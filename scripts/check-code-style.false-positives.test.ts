@@ -136,14 +136,7 @@ export async function readThing(response: Response) {
 });
 
 describe("ST003 — manual pending state", () => {
-  it("does not let one component's useTransition excuse another's manual flag", () => {
-    // File-level `useTransition` detection is itself a proxy: it asks "does this
-    // file mention the right API" when it means "does this function use it".
-    const repoRoot = createRepo();
-    writeRepoFile(
-      repoRoot,
-      "src/components/two-components.tsx",
-      `
+  const twoComponents = `
 "use client";
 
 import { useTransition } from "react";
@@ -162,14 +155,65 @@ export function Loader() {
   }
   return <button onClick={load}>Load</button>;
 }
+`.trim();
+
+  it("does not let one component's useTransition excuse another's manual flag", () => {
+    // The gap this rule shipped with: the bail-out was file-level, so `Saver`
+    // adopting a transition silently exempted `Loader` from the rule. A file
+    // with two components is the normal case, not an edge one.
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/components/two-components.tsx", twoComponents);
+
+    expect(findingsFor(repoRoot, "ST003")).toEqual([
+      expect.objectContaining({ ruleId: "ST003", path: "src/components/two-components.tsx" }),
+    ]);
+  });
+
+  it("leaves a component that does drive its pending state through a transition", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/saver.tsx",
+      `
+"use client";
+
+import { useTransition } from "react";
+
+export function Saver() {
+  const [isPending, startTransition] = useTransition();
+
+  async function persist() {
+    await save();
+  }
+
+  const handleClick = () => startTransition(persist);
+  return <button onClick={handleClick}>{isPending ? "Saving" : "Save"}</button>;
+}
 `.trim(),
     );
 
-    // Documents current behaviour rather than asserting it is right: the second
-    // component hand-rolls pending state and is not flagged, because the first
-    // one imports useTransition. Left as a known gap rather than fixed blind —
-    // narrowing it to the enclosing function is the change, and it wants a
-    // real case to design against.
     expect(findingsFor(repoRoot, "ST003")).toEqual([]);
+  });
+
+  it("flags a lone component that hand-rolls pending state", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/loader.tsx",
+      `
+"use client";
+
+export function Loader() {
+  async function load() {
+    setLoading(true);
+    await fetchThing();
+    setLoading(false);
+  }
+  return <button onClick={load}>Load</button>;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ST003")).toEqual([expect.objectContaining({ ruleId: "ST003" })]);
   });
 });

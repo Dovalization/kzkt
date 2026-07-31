@@ -29,10 +29,17 @@ import ts from "typescript";
  *   CS005  "starts with Load"        for "restates the line below"
  *   CS009  "is a numeric literal"    for "is an unexplained duration"
  *   ZD001  "calls `.json()`"         for "consumes JSON unparsed"
+ *   ST003  "file mentions useTransition" for "this component uses it"
  *
  * The tell is the same every time: the *fixed* version trips the rule as
  * loudly as the broken one. `Payload.parse(await response.json())` still calls
  * `.json()`; a comment explaining why still starts with "Load".
+ *
+ * ST003 is the variant worth naming separately, because it failed the other
+ * way. A proxy in an *exemption* does not cry wolf — it goes quiet, and one
+ * component adopting `useTransition` excused every sibling in the file. Silent
+ * is the harder failure to notice, so check the escape hatches too, not only
+ * the predicates.
  *
  * A false positive is not the smaller failure. A rule that fires on correct
  * code gets worked around — renamed, restructured, or disabled — and takes the
@@ -1355,14 +1362,30 @@ function derivedStateEffectFindings(file: SourceFile): Finding[] {
   });
 }
 
+const isFunctionNode = (node: ts.Node): boolean =>
+  ts.isFunctionDeclaration(node) ||
+  ts.isFunctionExpression(node) ||
+  ts.isArrowFunction(node) ||
+  ts.isMethodDeclaration(node);
+
+/** Every function enclosing `node`, outermost first. */
+function enclosingFunctions(node: ts.Node): ts.Node[] {
+  if (!node.parent) return [];
+  const above = enclosingFunctions(node.parent);
+  return isFunctionNode(node.parent) ? [...above, node.parent] : above;
+}
+
+const callsUseTransition = (scope: ts.Node): boolean =>
+  hasNodeMatching(
+    scope,
+    (child) =>
+      ts.isCallExpression(child) &&
+      ts.isIdentifier(child.expression) &&
+      child.expression.text === "useTransition",
+  );
+
 function manualPendingStateFindings(file: SourceFile): Finding[] {
-  if (
-    !file.path.endsWith(".tsx") ||
-    isTestOrStoryFile(file) ||
-    /\buseTransition\s*\(/.test(file.content)
-  ) {
-    return [];
-  }
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
   return Array.from(walkAst(file)).flatMap((node) => {
     if (
@@ -1406,6 +1429,24 @@ function manualPendingStateFindings(file: SourceFile): Finding[] {
     );
 
     if (!hasAwait || !resetsPending || pendingSetters.length === 0) return [];
+
+    /**
+     * Scoped to the enclosing component, not the file.
+     *
+     * The bail-out used to be `useTransition` appearing anywhere in the file,
+     * which is the same proxy shape as the rest: it asked "does this file
+     * mention the right API" when it meant "does this component use it". One
+     * component adopting a transition silently excused every sibling in the
+     * file from the rule — and a file with two components is the normal case.
+     *
+     * The outermost enclosing function is the component in practice. Staying at
+     * that granularity rather than the offending function keeps a component
+     * that genuinely drives its pending state through a transition from being
+     * flagged for a nested helper, which is the miss-over-false-positive
+     * direction this checker prefers.
+     */
+    const [component] = enclosingFunctions(node);
+    if (callsUseTransition(component ?? node)) return [];
 
     return [
       finding({

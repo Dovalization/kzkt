@@ -1276,14 +1276,17 @@ the point rather than the bookkeeping:
 A rule that tests something merely _correlated_ with the violation will flag correct code. Five in this checker did:
 
 ```txt
-RC004  "has a <form>"           for "is a real form"
-CS004  "is named ok"            for "uses the competing Result shape"
-CS005  "starts with Load"       for "restates the line below"
-CS009  "is a numeric literal"   for "is an unexplained duration"
-ZD001  "calls .json()"          for "consumes JSON unparsed"
+RC004  "has a <form>"                for "is a real form"
+CS004  "is named ok"                 for "uses the competing Result shape"
+CS005  "starts with Load"            for "restates the line below"
+CS009  "is a numeric literal"        for "is an unexplained duration"
+ZD001  "calls .json()"               for "consumes JSON unparsed"
+ST003  "file mentions useTransition" for "this component uses it"
 ```
 
 The tell is that the fixed version trips the rule as loudly as the broken one.
+
+Check the **exemptions** as well as the predicates. `ST003` failed the other way round: its proxy sat in the escape hatch, so instead of crying wolf it went quiet, and one component adopting `useTransition` excused every sibling in the file. A rule that stops firing is the harder failure to notice.
 
 A false positive is not the smaller failure. A rule that fires on correct code gets worked around — renamed, restructured, or disabled — and takes the checker's credibility with it. `CS004` was silenced by renaming a function that was already correct.
 
