@@ -1,0 +1,29 @@
+.app {
+  display: grid;
+  grid-template-columns: 1fr var(--inspector-width);
+  height: 100%;
+}
+
+.canvas-host {
+  position: relative;
+  overflow: hidden;
+  background: var(--canvas-field);
+}
+
+.canvas-host canvas {
+  display: block;
+}
+
+.inspector {
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.inspector__empty {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}

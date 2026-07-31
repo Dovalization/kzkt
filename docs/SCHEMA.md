@@ -1,0 +1,240 @@
+# System Design Canvas — schema v0.1 (draft)
+
+Four document kinds. All plain data, all diffable, none containing renderer state.
+
+| Kind           | What it is                  | Who writes it        |
+| -------------- | --------------------------- | -------------------- |
+| `ComponentDef` | what a block _is_           | contributors         |
+| `Rule`         | a static check              | contributors         |
+| `Scenario`     | a problem + workload + SLOs | contributors         |
+| `Scene`        | the design                  | the user, in the app |
+
+The engine hardcodes none of them. Adding Elasticsearch, or "Design Dropbox", or a
+check for unbounded queues, is a pull request against a folder.
+
+---
+
+## The one constraint that makes this work
+
+A component format that can express arbitrary behaviour is a programming language,
+and a programming language in your data files means sandboxing, versioning, and a
+contribution bar nobody clears.
+
+So the solver knows how to simulate **seven archetypes**: `client`, `proxy`,
+`service`, `datastore`, `cache`, `queue`, `stream`. A contributor adding Memcached
+picks `cache` and sets numbers. They never write behaviour.
+
+Adding an eighth archetype is an engine change and should happen roughly never.
+If you find yourself wanting one, the honest question is usually whether the thing
+you're modelling is really a `service` with unusual parameters.
+
+There's a narrow escape hatch — `Expr`, a string like `"50000 * params.shardCount"`,
+evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. No
+loops, no calls, no assignment. Most components should never need it.
+
+---
+
+## Traffic classes
+
+Load propagates as a **per-class vector**, not a scalar. Classes are an open set
+declared in the workload — `read`, `write`, `batch`, `analytics`, whatever a scenario
+needs — so a third class never requires a schema change.
+
+Each class names its **own source node**. This is the part that's easy to miss: batch
+and analytics traffic almost never arrives through the front door. It comes from a
+scheduler, a worker, a replication process. If load could only enter at one entry
+point, you couldn't express the most common third class even after adding it.
+
+Rates are either a `share` of the headline `workload.rps` or an absolute `rps`. The
+traffic slider multiplies the headline, so shares scale with it and absolutes don't —
+which is correct: turning up user traffic doesn't make your nightly rollup busier.
+
+Edges declare `carries: string[]` (omit for all), and `ByClass<T>` handles per-class
+`fanout`, `share`, `timeoutMs` and `retry`. One helper rather than parallel fields.
+Per-class fan-out is not a nicety — it's the case that was inexpressible before: a
+timeline write fans out to 150 followers, the analytics rollup reading the same edge
+fans out once.
+
+Costs roughly 20% more solver code. Buys the finding a scalar can never produce:
+_"this store is at 320%, of which 78% is analytics reads."_ That points at a fix.
+"320%" alone doesn't.
+
+`share` survives only as a branching mechanism — one node splitting a class across two
+paths — rather than doing double duty as the read/write split.
+
+---
+
+## The solver, and why retries change everything
+
+Without retries, load propagation is a single forward pass: start at the entry node,
+multiply by each edge's fan-out, compare against each node's ceiling, mark what
+saturates. Sum the synchronous path for latency. A few hundred lines, instant, and
+it already beats a whiteboard.
+
+**With retries it stops being a forward pass and becomes a fixed point.**
+
+Offered load on a node depends on the failure rate of its callees. The failure rate
+of its callees depends on their offered load. So you iterate:
+
+```
+attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))
+```
+
+until the numbers stop moving. Three consequences, all good:
+
+1. **Cascading failure is emergent, not scripted.** Saturate a node → its latency
+   rises past the caller's timeout → the caller retries → offered load rises →
+   deeper saturation. You don't write a "cascade" feature. It falls out.
+
+2. **Non-convergence is the retry storm.** If the iteration amplifies without
+   settling, that's not a solver bug to be caught and logged — it's the finding.
+   Report it as `divergence`, name the node, show the amplification factor. This is
+   the single most valuable output the engine can produce, and it comes free with
+   the algorithm.
+
+3. **Circuit breakers become legible.** A breaker is the thing that caps the
+   iteration. Add one and watch the same design converge. That's a lesson no amount
+   of LLM prose delivers as well.
+
+Backpressure works the same way: bounded `concurrency` and `queueDepth` mean a
+saturated node rejects rather than queueing forever, and the rejection propagates
+upstream as error rate. Little's Law does most of the work.
+
+Cap iterations (~50) and treat the cap as divergence rather than failure.
+
+---
+
+## Notes on specific decisions
+
+**`doesNot` on components.** A list of what the thing does _not_ do — "a cache does
+NOT help writes". Cheapest known defence against fluent nonsense, and it teaches
+more per word than three paragraphs of definition.
+
+**`affects` on params.** Every parameter declares which solver inputs it feeds.
+Params affecting nothing are annotation only. This keeps the simulation honest:
+you can always tell which knobs move the numbers and which are commentary.
+
+**Text params never touch the solver.** The "implementation notes" field is the
+bridge between the deterministic layer and the language layer. The grader reads it;
+the maths ignores it. Keeping that boundary sharp is what stops the LLM's
+plausibility from leaking into your numbers.
+
+**`keySkew` on sharded datastores.** The parameter that makes "just add replicas"
+visibly fail to fix a hot partition. Worth having on day one.
+
+**Containers are typed.** `deployment | trust_zone | ownership | logical`. An
+untyped group is a rectangle. A typed one lets you ask what fails together, what
+crosses a trust boundary, who owns this. Half the interesting checks need the field,
+and it cannot be inferred later.
+
+**`owners` on nodes.** Unused by the solver. Carried anyway, because a graph that
+knows which team owns which service can answer questions no other tool in this space
+can — bus factor, unowned services, boundaries that cut across teams. Costs one
+optional field now; costs a migration later.
+
+**Layout is a sidecar.** Positions live apart from semantics, so a second renderer
+keeps its own hints without forking the document. Test: deleting `layout` entirely
+must leave a valid, simulable scene.
+
+**Params are sparse.** A scene stores only what the user touched; registry defaults
+resolve at solve time. Three consequences: defaults improve retroactively instead of
+freezing at whatever they were the day a scene was drawn; diffs stay readable rather
+than noisy with untouched values; and `default` vs `stated` provenance is free as
+absence vs presence. The cost is that a scene isn't self-contained — it needs the
+registry to be interpretable, which is why `SolveInput` pins `registryVersion`. A
+self-contained scene is an _export_ format, not the storage format.
+
+**Provenance is deferred, not rejected.** Only `measured` and `derived` need storing
+(the other two are encoded by absence/presence), and import is post-v1. Shape is
+agreed: a sparse sidecar map on `NodeInstance` and `Edge`, with timestamps so stale
+imports can be greyed out rather than presented with false confidence. Purely additive.
+
+**Ports are required, and `accepts` ranks rather than forbids.** Drag-from-port is the
+primary insertion affordance, so ports are load-bearing UI and not just validation —
+a component without them degrades the insertion menu to the full catalogue. But
+`accepts` sorts the menu; it never blocks a connection. Hard-blocking is a gate, and
+gates contradict the always-simulable principle. Let someone wire a cache to a load
+balancer, then have a Rule say it's odd.
+
+**Capacity numbers carry a confidence tier** — `benchmarked | vendor_claim |
+rule_of_thumb | estimate`, plus optional `url` and `note`. Scoped to `capacity` only;
+confidence is meaningless for an eviction policy. The real reason isn't user trust,
+it's **contribution review**: a PR containing `rpsPerReplica: 40000` is unreviewable on
+its own. Without a tier you either accept everything and the registry becomes
+unreliable, or accept nothing and the openness is theatre. A tier is also more honest
+than a bare citation — five years of running Redis justifies `rule_of_thumb` truthfully,
+and that beats a stale benchmark URL presented authoritatively. Surfaces on request in
+the derivation panel; hedging findings by tier can come later.
+
+**A new scene is seeded with a `client` node.** Contextual insertion can't place the
+first node, and `TrafficClass.source` must name one — so an empty scene can't carry a
+workload at all. Seeding is schema-implied, not a UI convenience.
+
+**Both modes read the same Scene.** Practice mode takes `workload` and `slos` from
+the Scenario and withholds findings until submission. Team mode takes them from the
+Scene itself and streams findings live. Mode is a session concern, not a schema one —
+if it ever leaks into the document format, something has gone wrong.
+
+---
+
+## Sharing and content addressing
+
+Storage is sparse and needs the registry. **A share link is an export**, so it
+dense-resolves — the capacity actually used gets embedded, and the link reproduces
+forever with no infrastructure. Hosting every past registry version instead would be a
+permanent operational burden for a benefit recipients don't want: if I open your link, I
+want to see what you saw. A recipient's copy stays pinned until they explicitly choose
+current defaults; neither silent default is acceptable.
+
+Every bundle carries a **content hash over the canonical semantic form** — sorted keys,
+normalised numbers, **`layout` excluded**, registry snapshot included. Nudging a node
+4px must not change a design's identity; rearranging isn't redesigning.
+
+That one canonicalisation pays for four things:
+
+- `SceneDiff` compares exactly this form, so equal hashes mean an empty diff
+- `solve` is pure, so the hash is its cache key — and semantically identical history
+  entries collapse without special handling
+- share links become integrity-checked: a URL mangled by a mail client reports as
+  damaged rather than rendering a subtly wrong scene
+- a short prefix is quotable — "design `a3f9c2`" in a PR or an ADR
+
+Two accepted limits. Node ids are in the hash, so regenerating ids changes it even when
+the design is identical (id-independent hashing is graph isomorphism). And **it is not a
+secret** — recomputable by anyone from public content. An identifier, never a
+capability; don't let a long URL imply access control.
+
+---
+
+## Build order
+
+1. `ComponentDef` + `Scene` + forward-pass propagation, per-class. No retries. This is
+   a weekend, and it's the point at which you find out whether the thing is fun.
+   Do the class vector from the start — retrofitting scalar→vector is the one change
+   that touches every line of the solver.
+2. Retries and timeouts → the fixed-point solver → cascade and divergence.
+3. `Rule` + the matcher. Ship six rules, not sixty.
+4. `Scenario` + beats + grading.
+5. Circuit breakers, fallbacks, cost.
+
+Steps 1 and 2 are the differentiated part. Everything after is table stakes.
+
+---
+
+## Open questions
+
+_(Traffic classes, sparse params, insertion affordance, confidence tiers and
+share/content-addressing: resolved — see above.)_
+
+- **Versioning.** Every file carries `schema: "sdc/thing@1"`. Migration strategy
+  still needed before anyone else's files exist in the wild — cheap now, expensive
+  once there are contributions.
+- **Async latency.** Currently async edges are excluded from the caller's latency
+  budget entirely. That's right for fire-and-forget, wrong for
+  request/reply-over-a-queue. May need an explicit `awaited` flag.
+- **Stream fan-out semantics.** One message to N consumers multiplies load in a way
+  `fanout` on a single edge doesn't cleanly express. May need consumer groups.
+- **Registry validator.** Coverage of `confidence` across capacity fields can't be
+  enforced by the type system — needs a CI check before contributions open.
+- **Canonicalisation spec.** Key ordering, number normalisation and float handling need
+  pinning down, or hashes won't agree across implementations.

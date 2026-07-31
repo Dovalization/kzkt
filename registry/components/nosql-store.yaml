@@ -1,0 +1,92 @@
+schema: sdc/component@1
+id: storage.nosql
+name: NoSQL Store
+archetype: datastore
+category: Storage
+summary: >-
+  Sharded key-value or document store. Capacity scales with shard count until
+  the keys stop cooperating — which is what keySkew exists to make visible.
+
+doesNot:
+  - Does NOT get faster by adding replicas when one partition is hot
+  - Does NOT give you cross-shard transactions
+  - Does NOT absorb read load the way a cache does; every read costs capacity
+
+icon: database
+
+ports:
+  in:
+    - key: queries
+      label: Queries
+      required: true
+      accepts: [service, cache]
+
+params:
+  - key: shardCount
+    label: Shards
+    kind: number
+    min: 1
+    max: 1024
+    step: 1
+    scale: log
+    default: 4
+    affects: [shardCount]
+
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 0
+    max: 0.9
+    step: 0.01
+    default: 0
+    affects: [keySkew]
+    help: >-
+      Fraction of traffic landing on the hottest shard beyond an even split.
+      Turn this up and watch adding replicas stop helping.
+
+  - key: strategy
+    label: Partitioning strategy
+    kind: enum
+    default: hash
+    options:
+      - value: hash
+        label: Hash
+        help: Even distribution, no range scans.
+      - value: range
+        label: Range
+        help: Range scans work; sequential keys create a hot shard.
+      - value: round_robin
+        label: Round robin
+        help: Even by construction, but you cannot route a read to a known shard.
+      - value: geo
+        label: Geographic
+        help: Locality wins; skew follows population.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, partition key, replication factor...
+
+capacity:
+  rpsPerReplica: 12000
+  serviceTimeMs:
+    p50: 3
+    p99: 18
+  concurrency: 256
+  queueDepth: 1024
+  shedAbove: 0.9
+  baseErrorRate: 0.0001
+  sharding:
+    shardCount: 4
+    strategy: hash
+    keySkew: 0
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        Single-digit-millisecond point reads on a warm working set. Generic
+        across engines on purpose — this is a reasoning tool, not a sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: Point-read latency on a warm cache. Range scans are not modelled.

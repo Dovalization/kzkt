@@ -1,0 +1,76 @@
+schema: sdc/component@1
+id: compute.app_server
+name: App Server
+archetype: service
+category: Compute
+summary: >-
+  Stateless request handler. Does work per request, holds bounded concurrency,
+  and queues behind whatever it calls. Most of what saturates in a first design
+  saturates here or behind here.
+
+doesNot:
+  - Does NOT hold state between requests — scaling out is a replica count, not a migration
+  - Does NOT absorb downstream latency; it inherits it and queues
+  - Does NOT shed load gracefully without a bounded queue and a shed threshold
+
+icon: server
+
+ports:
+  in:
+    - key: requests
+      label: Requests
+      required: true
+      accepts: [client, proxy, queue]
+  out:
+    - key: calls
+      label: Downstream calls
+      accepts: [datastore, cache, service, queue, stream]
+
+params:
+  - key: serviceTimeMs
+    label: Service time (p50)
+    kind: number
+    unit: ms
+    min: 1
+    max: 2000
+    step: 1
+    default: 12
+    affects: [serviceTimeMs]
+    help: Own work only, excluding time spent waiting on downstream calls.
+
+  - key: concurrency
+    label: Concurrency per replica
+    kind: number
+    min: 1
+    max: 4096
+    step: 1
+    scale: log
+    default: 128
+    affects: [concurrency]
+    help: Max in-flight requests per replica. Bounded concurrency is where backpressure comes from.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Runtime, framework, connection pool sizing...
+
+capacity:
+  rpsPerReplica: 3000
+  serviceTimeMs:
+    p50: 12
+    p99: 45
+  concurrency: 128
+  queueDepth: 512
+  shedAbove: 0.95
+  baseErrorRate: 0.0005
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A single modern app-server replica doing light work with a warm
+        connection pool. Deliberately conservative; real numbers vary by an
+        order of magnitude with workload.
+    serviceTimeMs:
+      tier: estimate
+      note: Placeholder until benchmarked. Honest label beats a confident wrong number.

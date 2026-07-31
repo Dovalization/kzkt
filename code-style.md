@@ -1,0 +1,1311 @@
+# Code Style
+
+This is the working style contract for `arch-type`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
+
+Rules are written as defaults for new code. Existing code can be migrated when touched unless the rule protects correctness, security, architecture boundaries, or runtime behavior.
+
+## Principles
+
+### Prefer Explicit Ownership
+
+Code should make ownership obvious: route, screen, module component, shared primitive, store, engine, data, authoring tool, or infrastructure.
+
+When ownership matters, enforce it with import rules instead of relying on review memory.
+
+### Prefer Immutable Flow
+
+Use `const` by default.
+
+Avoid `let`, mutable accumulators, and in-place mutation. Prefer small helpers, arrays, `map`, `filter`, `reduce`, `Object.fromEntries`, and immutable object spreads.
+
+Use mutation only when it is genuinely clearer for imperative control flow, such as algorithmic loops, side effects, early exit, or ordered async work. Call it out in review if the choice is not obvious.
+
+### Prefer Runtime Validation At Boundaries
+
+All external or persisted data should be parsed before app code consumes it.
+
+Use Zod at boundaries: route `params`, `searchParams`, request bodies, API responses, local storage, Supabase data, static JSON imports, generated files, and authoring outputs.
+
+### Prefer Self-Documenting Code
+
+Names should carry the meaning first. Comments must earn their keep by explaining constraints, version-specific bugs, counterintuitive behavior, invariants, external contracts, accessibility intent, or lint exceptions.
+
+Do not write comments that restate the next line of code.
+
+## Naming
+
+### Use Product Vocabulary
+
+Use the product terms consistently:
+
+```txt
+scenario
+round
+module
+concept
+badge
+leitner
+tutorial
+reference
+```
+
+Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known. `record` is fine for Studio generation records.
+
+### Match Case To Layer
+
+Use PascalCase for components and exported named types.
+
+Use camelCase for internal TypeScript values, functions, props, and object fields created by frontend code.
+
+Use kebab case for files and route segments.
+
+Use snake_case only when mirroring persisted schema, JSON, database, module keys, or external API fields.
+
+Translate snake_case into semantic camelCase at the boundary when code needs to work with the value locally.
+
+### Name Booleans As Predicates
+
+Boolean variables, boolean-returning functions, and boolean props should be predicate-shaped unless they directly mirror schema/API/persisted data.
+
+Good names:
+
+```ts
+const isSelected = pendingId === option.id;
+const hasCompletedTutorial = moduleState.tutorial_completed;
+const canPublish = record.approved && !record.published;
+const shouldShowNudge = sessionRounds >= SESSION_NUDGE_THRESHOLD && !isNudgeDismissed;
+```
+
+Schema fields can keep their source name:
+
+```ts
+record.published;
+moduleState.tutorial_completed;
+settings.sound_enabled;
+```
+
+Derived values should use frontend predicate names.
+
+### Name Complex Conditions
+
+Name complex booleans before JSX or branching.
+
+```tsx
+const shouldShowPrescription = step === "diagnosis" && diagnosisCorrect;
+```
+
+Avoid placing multi-clause conditions directly in JSX.
+
+## TypeScript
+
+### Use `interface` And `type` Deliberately
+
+Use `interface` for component props, context values, and named object shapes intended to be extended or read as entities.
+
+Use `type` for unions, discriminated unions, mapped types, function aliases, and derived schema types.
+
+```ts
+interface FeedbackPanelProps {
+  validity: Validity;
+  feedback: string;
+}
+
+type Validity = "strong" | "partial" | "weak";
+```
+
+### Derive Runtime Unions From Constants
+
+When a value exists both at runtime and type level, define the runtime value first and derive the type.
+
+```ts
+export const VALID_DECKS = ["patterns", "refactorings", "principles"] as const;
+export type Deck = (typeof VALID_DECKS)[number];
+```
+
+Use `as const` for literal discriminants and readonly registries when it improves inference.
+
+### Avoid Broad Assertions
+
+Avoid broad `as` assertions and non-null assertions in product code.
+
+Prefer Zod parsing, type guards, discriminated unions, early returns, or helper functions that narrow.
+
+Use `unknown` over `any` at boundaries, then parse or narrow immediately.
+
+### Type Exported Boundaries
+
+Exported non-component helpers, route helpers, and boundary functions should declare return types.
+
+Local component helpers can rely on inference when the return type is obvious.
+
+Use `ComponentProps<typeof Primitive>` or `ComponentProps<"button">` for primitive wrappers, not broad custom prop duplication.
+
+### Keep Files And Functions Within Budgets
+
+Use file and function size as a pressure signal.
+
+Product files should stay below the project line budget. Top-level functions should stay below the function line budget.
+
+When a file or function crosses the budget, extract a typed helper, local subcomponent, hook, schema owner, or feature-local module. Do not silence the budget by moving unrelated code into a generic dumping ground.
+
+## Components
+
+### Declare Components As Named Functions
+
+Use function declarations for React components.
+
+```tsx
+export function DesignKata({ scenario, isTutorial = false, onComplete }: DesignKataProps) {
+  // ...
+}
+```
+
+Do not use arrow-function components in product code.
+
+Do not use `React.FC` or `FunctionComponent`.
+
+Import React APIs and types by name. Do not use the `React.` namespace.
+
+```tsx
+import { useContext, useMemo, type ComponentProps, type ReactNode } from "react";
+```
+
+Use `useContext(...)`, `useMemo(...)`, `ReactNode`, and `ComponentProps`, not `React.useContext(...)`, `React.useMemo(...)`, `React.ReactNode`, or `React.ComponentProps`.
+
+### Use Named Props Interfaces
+
+Exported components use `interface ComponentNameProps`.
+
+Use named props interfaces for any component with more than one prop or any reusable prop shape.
+
+Inline prop types are acceptable only for tiny local components and framework boundary components where the shape is not reused.
+
+### Keep Local Subcomponents Named
+
+Local subcomponents should be named functions.
+
+Keep them local while they are small, stateless, parent-only, and easy to scan.
+
+Extract to a new file when they own state, effects, branching, reusable behavior, or make the parent hard to read.
+
+### Order Component Files Consistently
+
+Inside a component file, prefer this order:
+
+1. Props and local types
+2. Constants and local helpers
+3. Component function
+4. Hook reads
+5. State and refs
+6. Derived values
+7. Handlers
+8. Render helpers
+9. Return JSX
+10. Local subcomponents
+
+Exported component files should declare props before the first exported component. Local subcomponents should live below the primary exported component unless the file is a shared UI primitive with its own established primitive-export pattern.
+
+## Props And Component APIs
+
+### Name Callback Props By Intent
+
+Callback props use `onX` names from the child component's perspective.
+
+```tsx
+onSelect;
+onComplete;
+onOpen;
+onDismiss;
+onToggleFocus;
+```
+
+Use named payload types when the callback object has domain meaning.
+
+```ts
+interface PatternFlashcardsResult {
+  correct: boolean;
+  mode: PatternMode;
+  totalModes: number;
+}
+```
+
+### Prefer Slots For Extension Points
+
+Use `children` for the main body.
+
+Use named `ReactNode` slots for secondary regions:
+
+```tsx
+action?: ReactNode;
+statusText?: ReactNode;
+footer?: ReactNode;
+aside?: ReactNode;
+```
+
+Do not add boolean props that imply hidden layout branches when a slot or variant would make the API clearer.
+
+### Follow Controlled Component Conventions
+
+Generic controlled primitives use standard pairs:
+
+```tsx
+value / onValueChange;
+open / onOpenChange;
+checked / onCheckedChange;
+```
+
+Domain components use domain pairs:
+
+```tsx
+selectedRecord / onSelectRecord;
+focusMode / onToggleFocus;
+```
+
+### Keep Shared Components Presentational
+
+Shared UI and layout primitives receive props and callbacks.
+
+They should not import stores, routes, module-specific data, Supabase, or persistence.
+
+### Pass The Right Amount Of Data
+
+Pass a whole domain object only when the child renders or reasons about that domain entity.
+
+Pass specific fields when the child only needs specific fields.
+
+## State, Hooks, And Events
+
+### Store Source-Of-Truth State Only
+
+Store state that cannot be derived.
+
+Derive counts, booleans, labels, selected objects, grouped collections, and display state from existing state when practical.
+
+Separate state for independent fields. Group state only when the fields must update together to avoid impossible states.
+
+### Match State To Its Scope
+
+Use local `useState` for component-private UI state.
+
+Use Zustand for persisted or cross-route product state.
+
+Use Context for scoped orchestration APIs and provider-owned behavior.
+
+Use Server Actions or server data for server-owned mutations and data.
+
+### Select Store State Narrowly
+
+Use narrow Zustand selectors.
+
+Use `useShallow` when selecting multiple fields into an object.
+
+Do not read the whole store in render code.
+
+`useGameStore.getState()` is acceptable in effects, events, persistence helpers, initialization, and one-shot snapshots. Avoid it during render.
+
+### Use Hooks For One Concern
+
+Shared hooks used across routes or features live in `src/hooks/use-*.ts`.
+
+Feature-only hooks stay feature-local.
+
+Context accessor hooks live beside their provider.
+
+File-private hooks are fine when they are small and used by one component only.
+
+Hooks should own one concern. Split hooks that manage unrelated concerns.
+
+Hooks that perform effects must make the external system obvious from the name:
+
+```tsx
+useSupabaseSync(user);
+useSessionLogging();
+useStoreInit(initialState);
+```
+
+### Return Named Values From Hooks
+
+Hooks returning multiple named values or actions should return an object.
+
+```tsx
+return { showNudge, dismissNudge };
+```
+
+Tuples are reserved for React-like primitives where ordering is obvious and local.
+
+Exported hooks should avoid tuple APIs unless they intentionally mirror React's API shape.
+
+### Expose Domain Actions
+
+Context and hook APIs expose domain actions, not JSX handler names.
+
+Good:
+
+```ts
+submitRound;
+reopenTutorial;
+startTutorial;
+skipTutorial;
+dismissNudge;
+```
+
+Avoid leaking names like `handleTutorialStart` from hooks or context. Migrate those names when touched.
+
+### Use `handleX` For Local Event Adapters
+
+Use `handleX` for local JSX event handlers inside the component that wires them to DOM or component events.
+
+```tsx
+function handleOptionClick(id: string) {
+  if (committed) return;
+  setPendingId((previousId) => (previousId === id ? null : id));
+}
+```
+
+Async actions should read as commands:
+
+```ts
+publishRecord;
+generateScenario;
+signOutUser;
+```
+
+Avoid generic names such as `handleAsync`.
+
+Do not pass `handleX` across component boundaries unless the receiving prop is explicitly an event adapter.
+
+### Keep Inline Callbacks Tiny
+
+Inline callbacks are fine for tiny adapters.
+
+```tsx
+onClick={() => setReferenceOpen(true)}
+onSelect={() => selectRecord(record)}
+```
+
+Extract inline callbacks when they contain branching, async work, multiple statements, or domain meaning worth naming.
+
+If a handler needs an event object, name it `event`. Use `e` only for tiny inline stop-propagation adapters.
+
+### Guard Before Acting
+
+Event handlers should guard duplicate or impossible states at the top, then perform the action.
+
+```tsx
+async function handleCommit() {
+  if (!pendingId || committed) return;
+  // ...
+}
+```
+
+### Use Memoization When Identity Or Work Matters
+
+Use `useMemo` for meaningful derived work, stable object/array identity passed to memoized children, sorting/filtering/shuffling, expensive transforms, or random initialization that must not rerun.
+
+Do not wrap a plain property access in `useMemo`.
+
+Use `useCallback` when callback identity matters: memoized children, context values, hook dependencies, or components that depend on callback identity.
+
+Do not use `useCallback` for every native event handler by default.
+
+### Keep Effects For External Sync
+
+Effects synchronize with external systems: browser APIs, timers, storage, subscriptions, logs, network sync, and imperative animation.
+
+Do not use effects to derive render values from props or state.
+
+Exhaustive-deps disables must include a specific reason.
+
+## Rendering
+
+### Use Early Returns For Whole States
+
+Use early returns for whole-component states: loading, empty, missing data, unauthorized, or fatal error.
+
+```tsx
+if (!activeScenario) {
+  return <ModuleFrame.Empty message="No scenarios available." />;
+}
+```
+
+Avoid non-null assertions caused by wrapper components.
+
+### Keep Inline JSX Conditionals Small
+
+Inline `&&` is fine for small fragments.
+
+Use prepared variables, helper functions, or subcomponents for large branches.
+
+Avoid nested ternaries in JSX and in `cn()`.
+
+### Prepare Branching Props Above The Return
+
+If a prop is chosen by state, compute it before JSX.
+
+```tsx
+const inlineTitle = step === "diagnosis" ? "Diagnosis" : "Prescription";
+```
+
+### Extract Complex List Items
+
+If a `.map()` body has multiple derived values, branching, handlers, or nested layout, extract a named local component or helper.
+
+### Use Typed Registries For Static Rendering
+
+Use typed object registries for static slug, mode, status, or type rendering.
+
+```tsx
+const PROMPT_RENDERERS = {
+  name_to_code: renderNameToCodePrompt,
+  code_to_name: renderCodeToNamePrompt,
+} satisfies Record<Mode, (context: PromptContext) => ReactNode>;
+```
+
+Use `Map` only for dynamic grouping, accumulation, non-string keys, insertion-order behavior, or Map-specific operations.
+
+## Data, Schemas, And Results
+
+### Put Schemas At Boundaries
+
+Zod schemas live where data enters the app:
+
+```txt
+static JSON imports
+route params
+route searchParams
+route bodies
+API responses
+FormData
+local storage
+Supabase persistence
+generated files
+```
+
+UI consumes parsed and normalized data, not raw boundary shapes.
+
+### Export Types From Schema Owners
+
+Export parsed types from the schema owner with `z.infer` or `z.output`.
+
+```ts
+export const GenerationRecordSchema = z.object({ ... });
+export type GenerationRecord = z.output<typeof GenerationRecordSchema>;
+```
+
+Use `z.input` only when code intentionally accepts the raw pre-parse shape.
+
+### Normalize Data Before Render
+
+Use Zod defaults, transforms, and discriminated unions so render code does not need `!`, nullable branches, or type guesses.
+
+Optional fields should mean the absence is meaningful, not just unnormalized.
+
+Prefer Zod discriminated unions over broad objects with many optional fields when the type controls which fields exist.
+
+### Make Parse Failures Useful
+
+Use `safeParse` for request or user-controlled data so callers get a useful failure.
+
+Use `parse` for trusted static/build-time data where failure should be loud.
+
+Parse failures that can reach a user, log, or API response need route-specific or action-specific context, not only raw Zod output.
+
+### Keep Schema Ownership Feature-Local
+
+Keep schemas near the feature or boundary that owns them.
+
+Use `src/types.ts` only for truly cross-cutting domain types.
+
+Feature-specific schemas belong near the feature:
+
+```txt
+src/app/studio/studio-schemas.ts
+src/data/scenarios/scenario-schemas.ts
+src/store/persistence-schemas.ts
+```
+
+Avoid re-export-only `types` files unless they reduce coupling. Re-exports that hide the true owner make import-boundary rules harder.
+
+### Separate Data From Logic
+
+Static product data belongs in `src/data/*`.
+
+Pure logic that evaluates data belongs in `src/engine/*`.
+
+If both engine and UI need display metadata, put it in `src/data/*` or a shared display module in `src/lib/*`, not inside engine.
+
+Validation helpers should be neutral, generic, side-effect-free, and not import feature data.
+
+### Use One Result Pattern
+
+New helper-level results use the project result pattern:
+
+```ts
+type ActionResult<T> =
+  { success: true; data: T } | { success: false; message: string; statusCode: number };
+```
+
+HTTP handlers translate `statusCode` into HTTP status and return JSON failure payloads with `success: false` and `message`.
+
+Avoid adding new `ok` / `error` variants. Existing variants can be migrated when touched.
+
+## Async, Forms, And Feedback
+
+### Prefer React Pending Primitives
+
+Use React pending primitives when pending state belongs to a transition or Server Action:
+
+```tsx
+useTransition();
+useActionState();
+```
+
+Explicit loading state is fine for streams, subscriptions, long imperative workflows, or non-React async work.
+
+Avoid duplicating pending state when React Hook Form, `useTransition`, or `useActionState` already exposes the same state.
+
+### Parse Fetch Responses
+
+Client fetch code parses response payloads with Zod before consuming them.
+
+Error-body parsing must be defensive because error responses may be malformed or empty.
+
+Guard `response.body` before reading streams.
+
+### Use React Hook Form For Real Forms
+
+Use React Hook Form for real forms: multi-field input, validation, submission, server errors, and async actions.
+
+Simple local controls can stay as local state: search filters, toggles, segmented controls, and one-off UI inputs that are not submitted as a form.
+
+`react-hook-form` and `@hookform/resolvers` should be added before building new complex forms in this repo.
+
+Use Zod with `zodResolver`.
+
+```tsx
+const form = useForm<LoginFormValues>({
+  resolver: zodResolver(LoginFormSchema),
+  defaultValues: {
+    password: "",
+    rememberDevice: false,
+  },
+});
+```
+
+React Hook Form owns field values, validation errors, dirty state, and submission state.
+
+Do not mirror form fields in `useState` unless the state belongs to adjacent UI behavior rather than submitted data.
+
+Use `register` for native inputs. Use `Controller` or `useController` only for controlled custom inputs that cannot be registered directly.
+
+Use `form.setError("root.server", { message })` for server/action failures.
+
+### Name Submit Actions By Intent
+
+Use RHF's `handleSubmit` at the JSX boundary and give the submitted action a domain name.
+
+```tsx
+async function submitPassword(values: LoginFormValues): Promise<void> {
+  const result = await logIn(values);
+
+  if (!result.success) {
+    form.setError("root.server", { message: result.message });
+  }
+}
+
+return <form onSubmit={form.handleSubmit(submitPassword)} />;
+```
+
+### Use Toasts For Transient Events
+
+Use toasts for transient events: badge unlocks, save success, copy success, and background action failures where the user can keep working.
+
+Do not use toasts for blocking form validation, page load failures, or workflow errors that need to stay visible.
+
+### Use Inline Feedback For Contextual Failures
+
+Use inline alerts or errors for blocking and contextual failures: failed generation, failed submit, invalid state, missing setup, or unavailable data.
+
+Prefer the shared `Alert` primitive for user-visible error, success, and warning panels unless the layout needs custom treatment.
+
+Error messages at boundaries should include action, target or id when available, status code or network failure, and a human-readable message.
+
+```tsx
+setError(`Publish failed for ${scenarioId} (${statusCode}): ${message}`);
+```
+
+### Make Empty And Loading States Actionable
+
+Empty states should say what is empty and, when useful, what the next action is.
+
+```tsx
+No rounds yet - pick a module to start.
+```
+
+Loading and disabled labels should describe the current action:
+
+```txt
+Generating...
+Redirecting...
+Publishing...
+```
+
+Avoid generic `Loading...` when the action is known.
+
+## Next.js App Router
+
+### Keep Routes Server-First
+
+Routes and layouts are Server Components by default.
+
+Server Components fetch, parse, and normalize data.
+
+Client Components receive serializable props and own interactivity.
+
+### Add `"use client"` Only For Client Behavior
+
+Add `"use client"` only when the file uses client behavior:
+
+```txt
+state or effects
+browser APIs
+event handlers
+router hooks
+context providers
+Zustand hooks
+Motion runtime behavior
+client-only UI primitives
+```
+
+Avoid turning a whole route client-side because one child is interactive. Extract the interactive child.
+
+### Pass Serializable Props Across The Boundary
+
+Props crossing Server Component to Client Component boundaries must be serializable.
+
+Do not pass functions from Server Components to Client Components.
+
+Use Server Actions for mutations or define handlers inside the Client Component.
+
+Props crossing this boundary should be normalized app types, not raw request or search data.
+
+### Keep Providers Deep
+
+Providers should wrap the smallest subtree that needs them.
+
+Prefer thin client boundary files: hydrate state, compose providers, render an interactive child.
+
+Use `dynamic(..., { ssr: false })` only for components that truly depend on client-only state or hydration behavior.
+
+### Parse Route Inputs On The Server
+
+Route `params` and `searchParams` are promises in current App Router patterns. Await them and parse them with Zod before use.
+
+Client Components should receive typed, normalized values.
+
+Avoid `useSearchParams()` in a Client Component when the server page can parse and pass the value.
+
+### Use Suspense And Error Boundaries Deliberately
+
+Use `loading.tsx` for route-level fallbacks.
+
+Use local `Suspense` for subsection fallback inside an otherwise renderable route.
+
+`error.tsx` is a Client Component and should offer a retry path when possible.
+
+### Keep `proxy.ts` For Next 16 Middleware
+
+In Next 16, `proxy.ts` is the middleware filename. Do not delete it as dead code just because there is no `middleware.ts`.
+
+## Server Actions And Route Handlers
+
+### Default UI Mutations To Server Actions
+
+Use Server Actions for app-internal mutations started by React UI:
+
+```txt
+form submits
+button or event mutations
+create/update/delete actions with no external client
+actions that redirect or revalidate app data
+actions that integrate with useActionState or useTransition
+```
+
+Server Actions are not public API contracts. Do not use them when another client needs a stable URL.
+
+Server Actions live near the feature that owns them:
+
+```txt
+src/app/studio/actions.ts
+src/app/studio/gen/[id]/actions.ts
+src/app/(app)/(game)/profile/actions.ts
+```
+
+### Use Route Handlers For HTTP Endpoints
+
+Use Route Handlers for real HTTP endpoints:
+
+```txt
+GET data endpoints
+SWR/fetch read APIs
+webhooks
+external clients
+streaming responses
+file downloads or uploads
+custom headers
+auth callbacks
+local tooling endpoints
+```
+
+Examples:
+
+```txt
+/api/studio/generate -> Route Handler because it streams generator output
+/api/reference -> Route Handler because it is a GET data endpoint
+```
+
+Client-side `POST`, `PUT`, `PATCH`, and `DELETE` fetches are blocked outside explicit API surfaces. `src/app/studio/**` is currently an explicit Route Handler surface because Studio combines SWR reads, streaming generation, and local authoring APIs.
+
+Future Studio approve, publish, and delete UI mutations can become Server Actions if only Studio React UI uses them.
+
+### Keep Route Handlers Thin
+
+Route Handlers parse the request, call a helper, and return a response.
+
+Put file/domain work in route-local helpers or `src/lib/*` when reused.
+
+Local-only filesystem APIs must call a shared guard before any file access.
+
+Validate ids before using them in file paths. Allowlist characters; never trust path segments directly.
+
+## Styling And Layout
+
+### Use `cn()` For Dynamic Classes
+
+Use `cn()` when class composition has variants, conditions, base plus caller `className`, or repeated class logic.
+
+Plain `className` strings are fine when fully static.
+
+Order class sources as base classes, variant/state classes, then caller `className` last.
+
+Prefer variant maps for repeated visual states.
+
+Avoid nested ternaries in `cn()`; derive semantic state first.
+
+### Prefer Constrained Full-Width Layout
+
+Prefer constrained full-width containers over arbitrary fixed widths.
+
+```tsx
+className = "w-full max-w-2xl";
+```
+
+Use composition of layout primitives such as `flex`, `grid`, `gap`, `min-w-0`, and `max-w-*` before adding custom CSS.
+
+### Prevent Text Overflow
+
+Use `min-w-0` on flex and grid children that contain truncating or wrapping text.
+
+Use `truncate` only when losing text is acceptable. Otherwise allow wrapping with stable layout.
+
+Avoid viewport-scaled font sizes. Use explicit text scale classes.
+
+### Use Modern Viewport Units
+
+Use `100dvh` for viewport-height app shells, not `100vh`.
+
+Account for safe areas on fixed bottom or top UI.
+
+```tsx
+className = "bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)]";
+```
+
+### Keep Interactive Surfaces Stable
+
+Stable interactive surfaces should have stable dimensions: icon buttons, fixed bottom actions, cards, option rows, and nav bars.
+
+Avoid layout shifts from dynamic text by reserving height when needed.
+
+## Accessibility
+
+### Prefer Native Semantics
+
+Use native semantic elements first:
+
+```txt
+button
+Link / a
+form
+label
+input
+nav
+main
+section
+```
+
+Use `button` for actions and `Link` or `a` for navigation.
+
+Do not use clickable `div`s.
+
+If a custom interaction cannot use a native element, it must declare a role, be keyboard reachable, and handle the keyboard behavior for that role.
+
+### Name And Label Controls
+
+Icon-only controls need an accessible name through `aria-label` or `sr-only` text.
+
+Images need explicit `alt` text. Decorative images use `alt=""`.
+
+Labels must be explicitly associated with controls.
+
+Prefer `useId()` over deriving ids from display text.
+
+### Expose Custom Interaction Semantics
+
+Custom choice groups must expose their semantics:
+
+```tsx
+role="radiogroup";
+role="radio";
+aria-checked={isSelected};
+aria-label={title};
+```
+
+Keyboard behavior should match the component role. If we build custom interactions, we own keyboard behavior too.
+
+### Announce Dynamic Changes
+
+Use `aria-live="polite"` for dynamic status updates.
+
+Use `role="alert"` for user-facing errors that need immediate announcement.
+
+Dialogs and drawers need an accessible title. Use a visible title when possible and `sr-only` title when the title is redundant visually.
+
+If a dialog intentionally has no description, set `aria-describedby={undefined}` deliberately.
+
+### Preserve Focus And Disabled Semantics
+
+Preserve visible focus rings on every interactive element.
+
+Do not remove outlines unless an equivalent `focus-visible` style replaces them.
+
+Disabled controls must use real `disabled` or `aria-disabled` semantics.
+
+Disabled state should not be the only way the user learns why an action is unavailable. Render nearby explanatory text when the reason matters.
+
+## Motion
+
+### Use Motion For Product-Level Transitions
+
+Prefer Motion for intentional product-level transitions:
+
+```txt
+enter / exit
+layout transitions
+shared layout
+staged reveal
+option reveal
+round splash
+drawers
+counters
+```
+
+Use `LazyMotion` and `m.*` components for Motion usage in app code.
+
+### Keep CSS For Primitive Affordances
+
+Use CSS utilities for primitive hover, focus, disabled, color, opacity, and simple transition affordances.
+
+Do not replace every simple hover or focus state with Motion.
+
+### Share Repeated Motion Constants
+
+Repeated animations should be extracted to shared constants, usually in `src/lib/motion.ts`.
+
+Local animation constants are fine when behavior is specific to one component.
+
+Use `AnimatePresence` only when exit animation matters. Keys should represent the thing being animated, not incidental render state.
+
+Long-running timers and intervals must clean up in effects.
+
+Non-essential or looping animation should be subtle and compatible with reduced-motion expectations.
+
+## Constants, Collections, And Registries
+
+### Name Product Rules And Units
+
+Name domain rules, thresholds, timers, delays, cache durations, retry counts, and external limits as constants.
+
+Unit-bearing constants must include the unit:
+
+```txt
+AUTO_DISMISS_MS
+TAGLINE_INTERVAL_MS
+REVEAL_DURATION_SECONDS
+MAX_UPLOAD_BYTES
+RESULT_LIMIT
+OPACITY_PERCENT
+```
+
+Motion timing constants use seconds and should say `_SECONDS`.
+
+Timer and CSS animation constants use milliseconds and should say `_MS`.
+
+### Use Upper Snake Case For Registries
+
+Domain constants, static registries, and config maps use `UPPER_SNAKE_CASE`.
+
+```ts
+BADGE_CATALOG;
+CHALLENGE_CONFIG;
+PROMPT_RENDERERS;
+FLASHCARD_BOX_MODE_THRESHOLDS;
+```
+
+Prefer `satisfies Record<KeyUnion, Value>` for static config maps.
+
+Avoid `Record<string, Value>` when the keys are known.
+
+### Keep Constants Near Their Owner
+
+If a constant controls product behavior, put it near the behavior owner.
+
+Move it to shared config only once reused across owners.
+
+One-off visual Tailwind values can stay inline when they are layout composition.
+
+### Use Stable Keys
+
+React list keys should use stable domain identifiers:
+
+```tsx
+key={record.id}
+key={entry.round_id}
+key={entry.slug}
+key={tab.href}
+key={option.id}
+```
+
+Index keys are allowed only for static, display-only lists that never reorder, insert, delete, or hold per-row state.
+
+If list text can duplicate, do not use text alone as a key.
+
+### Make Reset Keys Obvious
+
+`key` can intentionally reset component state or drive animation, but the variable should make that intent obvious.
+
+```tsx
+key = { roundKey };
+key = { activeMode };
+key = { step };
+```
+
+### Choose Lookup Structures By Use
+
+Use `Set` for repeated membership checks.
+
+Use arrays with `includes` only when the list is small or checked once.
+
+Use `Map` for dynamic grouping, accumulation, non-string keys, or insertion-order behavior.
+
+Use typed objects for static registries.
+
+Build lookup maps once when doing repeated `find` lookups across renders or loops.
+
+### Treat Slugs And IDs As Data
+
+Slugs and ids should be treated as data, not recomputed ad hoc in render.
+
+Extract a helper when converting labels to slugs.
+
+Route slugs and ids from `params` must be parsed with Zod before use.
+
+Avoid interpolating raw ids into `querySelector`. Prefer refs keyed by id. If selector lookup is necessary, escape the id first.
+
+`data-*` ids are fine for tests, animation, and DOM lookup, but they should mirror stable data ids.
+
+## Imports, Files, And Boundaries
+
+### Keep Import Groups Predictable
+
+Use this import order:
+
+1. `"use client"` directive
+2. React and Next.js
+3. Third-party packages
+4. Internal `@/` imports
+5. Type-only imports
+6. Relative sibling imports
+
+Use `import type` for type-only imports.
+
+Use `@/` for imports across directories. Use relative imports for sibling files inside the same feature folder.
+
+### Split Files By Responsibility
+
+Extract by responsibility, testability, and scanability, not line count alone.
+
+Keep pure helpers before components in the same file until they become shared or independently testable.
+
+Keep config close until it is shared, large, or testable.
+
+Prefer feature-local siblings before global folders.
+
+Use:
+
+```txt
+src/lib/* -> cross-feature utilities and display helpers
+src/data/* -> static product data
+src/store/* -> state and state helpers
+src/components/shared/* -> reusable product UI
+src/components/ui/* -> generic primitives
+```
+
+### Enforce Import Boundaries
+
+Boundary rules should be enforced by import-linter or ESLint import rules, not left to review memory.
+
+Expected ownership direction:
+
+```txt
+app route -> game boundary -> screen -> module component -> shared/ui
+context -> store -> engine
+views -> store/context/shared data
+```
+
+Forbidden directions should be explicit:
+
+```txt
+components/shared -> app
+components/shared -> store
+components/shared -> context
+components/modules -> store
+components/modules -> app
+components/modules -> lib/supabase
+views -> engine
+views -> lib/supabase
+engine -> React
+engine -> store
+engine -> I/O
+```
+
+Use allowlists for intentional exceptions instead of broad path access.
+
+## Module Runtime Architecture
+
+### Keep Route Layers Thin
+
+Route `page.tsx` files load server or static data, parse inputs, and pass normalized props down.
+
+`game.tsx` is the client provider boundary: store hydration, provider composition, and dynamic screen loading.
+
+`screen.tsx` adapts orchestration state into module props: tutorial state, empty state, result mapping, and module-specific feedback enrichment.
+
+`components/modules/*` owns local interaction UI and local round state.
+
+Module components should not know about Zustand, routing, persistence, scenario selection, Supabase, or app route structure.
+
+### Put Cross-Module Logic In The Orchestrator
+
+Cross-module orchestration belongs in `GameManagerProvider`.
+
+Module-specific enrichment belongs in the screen or a module-local helper.
+
+### Keep Gameplay Deterministic
+
+Player-facing runtime must stay deterministic.
+
+Do not add runtime LLM calls to gameplay, scoring, scenario selection, feedback, or progression unless the product architecture changes explicitly.
+
+### Keep LLMs In Authoring Workflows
+
+LLMs belong in authoring and build-time workflows by default.
+
+Generated content is a candidate, not trusted app state. It must pass generator-side validation, app-side Zod validation, and human approval before publishing.
+
+Published scenarios become static data under `src/data/*`.
+
+Studio and generator code can use local filesystem access. Player runtime code cannot.
+
+Studio filesystem APIs must be local-only guarded before any file access.
+
+Production Studio UI should fail closed with a clear placeholder, not partial tooling.
+
+Authoring schemas may be shaped for LLM or tool constraints. Runtime schemas should be shaped for app correctness.
+
+Keep authoring imports out of runtime modules and enforce this with import-boundary rules.
+
+## Tests And Stories
+
+### Test Pure Logic Near The Code
+
+Pure logic in `engine`, `store`, and `lib` gets focused Vitest coverage near the code.
+
+Route Handlers get tests when they parse inputs, branch on status codes, stream, or touch filesystem/auth.
+
+Every bug fix should get the smallest test that would have caught it.
+
+### Use Playwright For User Workflows
+
+Playwright covers cross-component user workflows, persistence behavior, auth and route guards, and accessibility-critical flows.
+
+Prefer role and name selectors.
+
+Use `data-testid` only when accessible selectors are unstable or when the target is intentionally non-semantic.
+
+E2E selectors that interpolate ids into CSS selectors must escape ids or use safer locators.
+
+### Use Storybook For UI States
+
+Storybook covers reusable component states, visual variants, interaction states, and dense UI combinations.
+
+Do not use Storybook as a substitute for behavior tests.
+
+Stories document states. Tests prove guarantees.
+
+UI changes should include Storybook coverage when they add or change a reusable state or variant.
+
+### Keep Test Style Consistent
+
+Test names should state behavior, not implementation.
+
+Test helpers should use domain verbs:
+
+```ts
+skipTutorial(page);
+confirmSelection(page);
+selectStrongDesignKataOption(page);
+```
+
+Fixtures should be small and realistic.
+
+Avoid `let` in tests too. Use arrays, reducers, helpers, or explicit setup unless mutation is genuinely the clearest way to model progression.
+
+Comments in tests should explain setup constraints, environment behavior, or regression intent.
+
+## Enforcement
+
+### Classify Every Rule
+
+Every style rule should have an enforcement category:
+
+```txt
+Lint-enforced
+Test/script-enforced
+Review-enforced
+Migration note
+```
+
+Do not imply a rule is automated when it is only a review preference.
+
+### Current Enforcement Matrix
+
+| Rule area                            | Enforcement          | Gate or owner                      |
+| ------------------------------------ | -------------------- | ---------------------------------- |
+| Formatting                           | Test/script-enforced | `pnpm format:check`                |
+| Import sorting                       | Lint-enforced        | `simple-import-sort/imports`       |
+| Type-only imports                    | Lint-enforced        | `consistent-type-imports`          |
+| No `let`                             | Lint-enforced        | `no-restricted-syntax`             |
+| No `any`                             | Lint-enforced        | `no-explicit-any`                  |
+| No non-null assertions               | Lint-enforced        | `no-non-null-assertion`            |
+| Shared/UI import boundaries          | Lint-enforced        | `no-restricted-imports`            |
+| Module component import boundaries   | Lint-enforced        | `no-restricted-imports`            |
+| View-to-engine/infrastructure leaks  | Lint-enforced        | `no-restricted-imports`            |
+| Engine purity boundaries             | Lint-enforced        | `no-restricted-imports`            |
+| Oracle-style rule catalog            | Test/script-enforced | `pnpm check:style-rules`           |
+| Full code-style gate                 | Test/script-enforced | `pnpm check:code-style`            |
+| Static data and catalog contracts    | Test/script-enforced | focused Vitest or repo scripts     |
+| Zod parsing at HTTP/route boundaries | Test/script-enforced | `ZD001`, `NX001`, `NX002`          |
+| Static JSON Zod parsing              | Test/script-enforced | `ZD002`, `ZD003`                   |
+| Result pattern                       | Test/script-enforced | `CS004`                            |
+| Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
+| File and function size budgets       | Test/script-enforced | `CS011`, `CS012`                   |
+| Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
+| Complex JSX conditions               | Test/script-enforced | `PR004`                            |
+| Inline JSX callback shape            | Test/script-enforced | `PR005`                            |
+| Component declaration and file order | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
+| React named imports                  | Test/script-enforced | `RC009`                            |
+| React Hook Form for real forms       | Test/script-enforced | `RC004`, `RC005`                   |
+| Motion import/literal conventions    | Test/script-enforced | `RC006`, `RC007`                   |
+| Server Action vs Route Handler use   | Test/script-enforced | `NX003`, `NX004`                   |
+| Accessibility semantics              | Test/script-enforced | `AX001`, `AX002`, `AX003`          |
+| Comments earning their keep          | Test/script-enforced | `CS003`, `CS005`, `CS008`          |
+| Magic timer/threshold literals       | Test/script-enforced | `CS009`                            |
+| Extensible branch registries         | Test/script-enforced | `CS010`                            |
+| React state/effect ergonomics        | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
+
+### Code-Style Rule Catalog
+
+`pnpm check:style-rules` is the project-specific Oracle-style checker. It covers rules that are too semantic for stock ESLint:
+
+| Family | Scope                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------- |
+| `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets |
+| `RC`   | exported component declarations, file order, form conventions, motion conventions                    |
+| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape                       |
+| `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                           |
+| `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                   |
+| `ZD`   | raw JSON and static JSON boundary parsing                                                            |
+| `AX`   | clickable semantics, image alt text, icon-button names                                               |
+| `CT`   | badge and module catalog consistency                                                                 |
+| `BD`   | engine/view/runtime/Studio ownership boundaries                                                      |
+
+Use `pnpm check:style-rules -- --family RC` to run one family while iterating.
+
+### Use ESLint For Code Shape And Imports
+
+Use ESLint for syntax and import rules:
+
+```txt
+import boundaries
+no let
+no any
+no non-null assertions
+restricted imports
+type-only imports
+component declaration constraints where practical
+```
+
+Import-boundary rules should be hard errors once added.
+
+Prefer explicit allowlists over broad path access.
+
+### Use Tests And Scripts For Repo Contracts
+
+Use tests and scripts for behavior and repo-specific contracts:
+
+```txt
+static data validation
+badge/icon catalog sync
+Studio disabled in production
+public demo checks
+generated content gates
+route handler behavior
+```
+
+Prefer small custom scripts for repo contracts that generic ESLint cannot express cleanly.
+
+### Use Review For Semantic Judgment
+
+Use review enforcement for semantic judgment:
+
+```txt
+meaningful names
+component extraction
+comments earning their keep
+whether a boolean is complex enough to name
+whether an abstraction helps
+```
+
+Review-enforced rules should still be written concretely enough that reviewers can point to examples.
+
+### Enforce New Code First
+
+New code follows the rule immediately.
+
+Existing violations can be marked as migration notes and cleaned when touched, unless they are runtime bugs.
+
+Runtime bugs and boundary leaks should be fixed directly rather than left as migration notes.
+
+If we write that a rule must be enforced, the same change should add or update the ESLint rule, script, test, or CI gate.
+
+Avoid warning-only standards in CI. Either enforce as an error or document the rule as review-only until ready.

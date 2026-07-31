@@ -1,0 +1,433 @@
+# System Design Canvas — design doc
+
+**Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
+**Last updated:** 30 July 2026
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`types.ts`](./types.ts), `examples/`
+
+---
+
+## 1. What this is
+
+A canvas where you assemble a system from typed building blocks — app servers, caches,
+databases, queues, proxies — connect them, and then **run it**. Turn traffic up and
+watch what saturates, what queues, what cascades. An advisory layer explains the
+tradeoffs you've implicitly accepted.
+
+**Target: real systems, not interview prep.** _(Pivoted 30 Jul.)_ The
+practice-with-AI-feedback wedge is occupied by a free product with a working
+simulator; competing there means shipping a worse version of something free. This is a
+tool for designing and interrogating systems you actually run.
+
+Scenarios survive, **demoted**. Not the product — but they cost nothing (the schema
+already carries them) and they solve three problems a real tool otherwise has: the
+cold-start demo, onboarding, and test fixtures for the solver. "Try it on Twitter's
+feed first" beats an empty canvas as a landing page.
+
+**Reasoning tool, not sizing tool.** Closed-form archetypes and a fixed point are
+plenty to find structural problems — single points of failure, retry storms, sync
+chains that can't meet a budget — and not enough to answer "twelve instances or
+fourteen." Say so in the product. Overclaiming is the fastest way to lose an
+engineering team permanently: they check one number against reality, find it off by
+40%, and never open it again.
+
+**Naming:** unresolved. "System Design Canvas" is a working title.
+
+---
+
+## 2. Positioning
+
+### The landscape
+
+**Prompt-to-diagram tools** (Lucidchart AI, another project, another project, another project,
+Miro). You describe a system in English, an LLM draws it. These are _generation_ tools.
+They produce pictures with no model underneath. Not competitors — different product.
+
+**another project** (`another project`). Browser-only canvas: shapes, auto-snapping
+lines, ~80 architecture icons, IndexedDB autosave, URL sharing, no backend. PixiJS v8 +
+nanostores, no React. **Zero semantics** — Redis is a picture of Redis. This is the
+substrate, not a competitor. Architecture reference, and the visual reference for the
+dark spatial direction.
+
+⚠️ **No LICENSE file.** Public on GitHub without one means all rights reserved. Fine to
+read and learn from; cannot legally fork or lift code into anything commercial. Open an
+issue and ask — 15 commits, 29 stars, the author will probably say yes.
+
+**another project** (`another project`). Vector-isometric diagram tool, React + the another project
+library (forked to npm as `another project`), PWA, offline, browser-only. **Unlicense** — public
+domain. Considered as the isometric reference and rejected (§6). Worth knowing it exists:
+the projection maths is five lines and freely takeable if the decision ever reverses.
+
+**another project** (`another project`). The actual competitor, and stronger
+than its landing page suggests. Free, no card. Ships:
+
+- Problem library with difficulty tags and concept tags
+- Canvas _or_ Mermaid input
+- Live traffic simulation: traffic + speed multipliers, workload-specific read/write mix
+- Per-node replica counts, utilisation %, latency, `QUEUEING` → `BOTTLENECK` states
+- Edge-level `REQ` / `ERROR` / `CACHE` / `DB` / `WORK` / `ASYNC` labelling
+- Real failure breakdown (320% capacity, 69% connections rejected, 12% erroring)
+- SLOs from the problem spec, checked live, with error-budget burn
+- **A genuine hot-partition model** — shard count, partitioning strategy, partition key,
+  key skew. Scaling to ×19 and ×53 replicas still shows `BOTTLENECK`. That arc is the
+  best teaching moment in the product and it falls out of the model rather than being
+  narrated.
+- Per-node implementation notes that the AI judges read
+- Two AI judges (rigor vs pragmatism) that debate to consensus
+- 27-article learning library
+
+**Unknown:** the `Chaos` tab and `QUICK CHAOS` button. If those already cover node-kill
+and blast radius, the failure-analysis gap narrows further. **Watch that section of the
+video before committing to anything.**
+
+### What's left
+
+Honest reading: the "practice system design with AI feedback and a simulator" wedge is
+occupied, competently, for free. Price is not a lever. Better scenarios and better judge
+prompts are table stakes.
+
+Three axes remain, in descending order of defensibility:
+
+1. **Your own system, your own numbers.** another project is anchored to a fixed problem library
+   with preset workloads. No custom modelling, no cost anywhere (53 replicas is a very
+   different decision at $/month), no persistence as a living versioned document, no
+   ownership layer. This is the team-mode path, it's untouched, and it's the version
+   someone pays for. Cost: much longer to a demo; data import is genuinely hard.
+2. **A deeper failure model.** See §4.
+3. **Craft.** See §6.
+
+### Rejected
+
+- ~~Interview prep as the target market~~ — occupied by a free product with a working
+  simulator. Scenarios kept as onboarding; the wedge abandoned.
+- ~~Generous free tier as differentiation~~ — the competitor is already free.
+- ~~"Systems simulator that ships with interview scenarios"~~ — this positioning was
+  based on the belief that another project didn't simulate. It does. Retracted.
+- ~~Art direction as primary differentiator~~ — a prettier renderer does not beat a free
+  product with the same mechanics and better pedagogy. Aesthetics multiply a
+  differentiated product; they don't substitute for one.
+- ~~UX polish as differentiation~~ — UX advantage compounds with usage frequency, and a
+  practice tool is opened ten times. Superseded by UX-as-capability (§6), which the
+  pivot to daily-use team tooling now actually supports.
+- ~~Isometric / pixel art~~ — see §6.
+
+### Open source
+
+Not an acquisition lever — most users never look at the repo, and it lets a competitor
+read your simulation model while you can't read theirs. It _is_ worth doing for two
+reasons:
+
+- Credibility and portfolio value.
+- **The schema-as-standard play.** If component definitions, rules and scenarios are
+  declarative files, contributors extend the tool without touching the engine, and the
+  format itself becomes the thing people build on. A closed product with a hardcoded
+  component list can't be extended by anyone. That's a moat that doesn't depend on
+  out-executing a stranger.
+
+---
+
+## 3. Schema
+
+Full spec in [`SCHEMA.md`](./SCHEMA.md); types in [`types.ts`](./types.ts).
+
+Four document kinds — `ComponentDef`, `Rule`, `Scenario`, `Scene`. All plain data, all
+diffable, none containing renderer state. The engine hardcodes none of them.
+
+**The one constraint that makes it work:** the solver simulates **seven archetypes**
+(`client`, `proxy`, `service`, `datastore`, `cache`, `queue`, `stream`). Contributors
+pick an archetype and set numbers; they never write behaviour. Without this the
+component format becomes a programming language, and then you're sandboxing user code in
+a diagram tool. Adding an eighth archetype is an engine change and should be rare.
+
+Narrow escape hatch: `Expr`, a string like `"50000 * params.shardCount"`, evaluated with
+only `params` / `replicas` / `workload` in scope. No loops, calls, or assignment.
+
+Notable decisions:
+
+- **`doesNot`** on components — what the thing does _not_ do. Cheapest known defence
+  against fluent nonsense. Stolen from another project.
+- **`affects`** on params — every parameter declares which solver inputs it feeds. Params
+  affecting nothing are annotation only, and honestly labelled as such.
+- **Text params never touch the solver.** Implementation notes bridge the deterministic
+  layer and the language layer. The grader reads them; the maths ignores them. Keeping
+  that boundary sharp stops LLM plausibility leaking into the numbers.
+- **`keySkew`** on sharded datastores — makes "just add replicas" visibly fail.
+- **Containers are typed** (`deployment | trust_zone | ownership | logical`). An untyped
+  group is a rectangle. Half the interesting checks need this and it can't be inferred
+  later.
+- **`owners`** on nodes — unused by the solver, carried anyway. Bus factor, unowned
+  services, boundaries that cut across teams. One optional field now; a migration later.
+- **Layout is a sidecar.** Test: deleting `layout` entirely must leave a valid, simulable
+  scene.
+- **Capacity numbers carry a confidence tier** (`benchmarked | vendor_claim |
+rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Motivated
+  by contribution review more than user trust: `rpsPerReplica: 40000` in a PR is
+  unreviewable without one, and an open registry that accepts everything is unreliable.
+  Surfaces on request in the derivation panel (§6); hedging findings by tier later.
+- **Share links are a dense export with a content hash.** Sparse storage needs the
+  registry, so exports embed the resolved capacity actually used — reproducible forever,
+  no infrastructure, and recipients see what the sender saw. Hash covers the canonical
+  semantic form with `layout` excluded, which also gives free diff short-circuiting and
+  a solve cache key. Recipients stay pinned until they explicitly take current defaults.
+  The hash is an identifier, **not** a capability.
+- **Traffic is a per-class vector**, not a scalar. Open set of classes declared in the
+  workload, each naming its own source node so batch and analytics can enter mid-graph.
+  `ByClass<T>` carries per-class fanout, share, timeout and retry.
+- **Params are sparse.** _(RESOLVED 30 Jul.)_ A scene stores only what the user touched;
+  registry defaults resolve at solve time. Defaults then improve retroactively, diffs
+  stay readable, and `default` vs `stated` provenance is free as absence vs presence.
+  Cost: scenes aren't self-contained, hence `registryVersion` pinned in `SolveInput`.
+  A self-contained scene is an export format, not the storage format.
+- **Provenance is deferred, not rejected.** Only `measured` and `derived` need storing,
+  and import is post-v1. Shape agreed — a sparse sidecar map on `NodeInstance` and
+  `Edge`, with timestamps so stale imports can be greyed out rather than presented with
+  false confidence. Purely additive, so it costs nothing to wait. _(My earlier claim
+  that this was an expensive retrofit was wrong — it only would have been under the
+  dense convention.)_
+
+---
+
+## 4. The solver
+
+Without retries, load propagation is a single forward pass: from the entry node,
+multiply by each edge's fan-out, compare against ceilings, mark saturation, sum the
+synchronous path for latency. A few hundred lines. Already beats a whiteboard.
+
+**With retries it becomes a fixed point.**
+
+```
+attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))
+```
+
+Offered load depends on downstream failure rate; downstream failure rate depends on
+offered load. Iterate until stable. Three consequences:
+
+1. **Cascading failure is emergent, not scripted.** Node saturates → latency passes the
+   caller's timeout → caller retries → load rises → deeper saturation. You don't build a
+   "cascade" feature.
+2. **Non-convergence _is_ the retry storm.** If iteration amplifies without settling,
+   that's the finding, not a bug. Report `divergence` with the node and the amplification
+   factor. This is the single most valuable output the engine can produce and it comes
+   free with the algorithm. Cap at ~50 iterations and treat the cap as divergence.
+3. **Circuit breakers become legible.** A breaker caps the iteration. Add one, watch the
+   same design converge. No LLM prose teaches that as well.
+
+Backpressure works the same way — bounded `concurrency` and `queueDepth` mean a saturated
+node rejects rather than queueing forever, and rejection propagates upstream as error
+rate. Little's Law does most of the work.
+
+**Explicitly not building:** discrete-event simulation with real queues and packets. Far
+more work, demos beautifully, and is a trap — the input parameters can't be supplied
+accurately enough to justify it.
+
+---
+
+## 5. Architecture
+
+Structure borrowed from another project, which got it right:
+
+```
+state/        types, store, mutation actions      ← the document
+render/       scene, view builders, geometry      ← swappable
+interaction/  pointer/keyboard state machine, camera
+persistence/  local store, autosave, share encode
+ui/           chrome (React)
+solve/        propagation, fixed point, rules     ← the differentiated part
+```
+
+- **Renderer-agnostic by discipline.** No sprite coordinates in the model. Keeps the
+  pixel-art-vs-vector decision reversible.
+- **PixiJS for the canvas, React for the chrome.** another project avoids React deliberately
+  for perf, but their chrome is trivial and ours isn't (scenario picker, inspector,
+  advisory panel, grading view). React shell + Pixi canvas is the right split here.
+- **Diverge on the ticker.** another project stops the Pixi ticker and renders on demand from
+  a dirty set. Correct for a static editor, wrong the moment simulation runs. Need both:
+  dirty-set for editing, live ticker for sim, switching between them. Annoying to
+  retrofit — decide now.
+- **Deterministic engine runs entirely client-side.** Only LLM narration needs a server.
+  The tool works fully offline; AI is an enhancement, not a dependency.
+- **No-backend v1** (IndexedDB + compressed-URL sharing) is right for practice mode: zero
+  infra, instant load, shareable designs. Note the URL-share trick may not survive scenes
+  carrying full parameter sets.
+
+---
+
+## 6. Interface
+
+**Inspector is a sidebar, not a modal.** In a static editor a popup is annoying; in a
+simulator it's disqualifying. The reason to touch a parameter is to watch what it does to
+everything else — another project's own screenshots show the hit-rate slider covering the graph while
+the DB drops 169% → 92%. You cannot occlude the system while the user pokes it.
+
+- **Selection-driven, not node-driven.** Nodes, _edges_, and containers all get the same
+  panel with different contents. Edges matter more here than anywhere else — timeouts,
+  retries, breakers, fan-out and traffic class all live on them. another project's edges appear to
+  have no properties at all.
+- **Show the derivation, not just the inputs.** `320%` is a claim.
+  `38.4k rps ÷ (4 replicas × 3k) = 320%`, with contributing upstream edges listed and
+  clickable, is an argument. Same anti-fortune-cookie principle as `doesNot`, applied to
+  UI. This is what makes people trust the numbers.
+- **Insertion.** _(RESOLVED 30 Jul.)_ Drag from a node's output port and release on empty
+  canvas → a menu filtered by that port's `accepts`. Primary affordance. `/` command
+  palette as the accelerator. A full categorised panel exists but is closed by default.
+
+  Rationale is frequency: in a drawing tool you add shapes constantly, so a palette is
+  hot and deserves space. Here you place ~15 nodes and then spend the session tuning,
+  running and reading. The palette is a _setup_ tool, not a working tool — it shouldn't
+  hold 280px for the 90% of the session you're not adding anything. Contextual insertion
+  also matches how people build: you rarely place an orphan, you extend from something.
+
+  Three consequences, all now in the schema:
+  - **`ports` is required.** It's load-bearing UI, not validation — without it the
+    insertion menu has nothing to filter on.
+  - **`accepts` ranks, never forbids.** Valid targets sort to the top, `show all` sits
+    below. Blocking a connection is a gate, and gates contradict always-simulable. Let
+    someone wire a cache to a load balancer, then have a Rule say it's odd.
+  - **New scenes are seeded with a `client` node.** Contextual insertion can't place the
+    first one, and `TrafficClass.source` must name a node — an empty scene can't carry a
+    workload at all. Schema-implied, not convenience.
+
+- **Pan on selection** so the selected node clears the panel — otherwise occlusion is
+  reinvented with better manners.
+
+**Advisory must not nag.** Severity-ranked, collapsed by default, plus explicit
+interrogation modes: _what breaks if this dies_, _where's my bottleneck at 10×_, _compare
+this to before I added the queue_. Ship six rules, not sixty.
+
+### UX as capability, not polish
+
+Polish is a weak wedge here. UX advantages compound with usage frequency — Linear beat
+Jira because people live in Jira daily, so 5% less friction is worth thousands of hours.
+A candidate opens a practice tool maybe ten times before an interview loop. Nobody
+switches from a free tool that works to a smoother one they'll use twice more.
+
+The defensible version is UX that **unlocks capability**. The modal isn't ugly, it stops
+you performing the core loop. Missing edge properties isn't a rough edge, it means
+timeouts, retries and breakers cannot be expressed at all. Test every idea against: does
+this let someone do something they couldn't, or does it just feel nicer?
+
+Committed:
+
+1. **Edge properties** — where the whole failure model lives
+2. **Derivation on demand** — why is this 320%
+3. **Design diff** — two topologies, one pinned workload, side by side
+4. **Run history** — six changes ago p99 was 340ms; here's how it moved
+5. **Your own numbers** — still the biggest
+
+### Undo, diff and history are one mechanism
+
+(3), (4) and real undo need the same thing: an append-only log of serialisable commands
+over a snapshottable scene. Built the usual way — an ad-hoc stack of inverse operations —
+you get undo, then rebuild the machinery twice more.
+
+This forces two structural decisions:
+
+- **`solve` must be pure.** `solve(scene, workload, registryVersion, trafficFactor)` with
+  no ambient state, no clock, no unseeded RNG. Then results are never stored, only
+  re-derived, so history stays small and diffs are exactly attributable. Pin the registry
+  version or a contributor editing `cache.yaml` silently rewrites recorded history.
+- **Workload is not part of the Scene.** Corrected from the first schema draft. "Same
+  workload, different topology" and "same topology, different workload" are both
+  first-class; embedding the workload makes each require surgery. It's a pinned input to
+  `solve`.
+
+Also from day one: the solver emits a `Derivation` per node — formula, named terms,
+contributing upstream edges — not just the final number. Retrofitting means re-running
+instrumented, and by then trace and computation have drifted.
+
+### Art direction — DECIDED: dark spatial vector
+
+_(30 Jul.)_ another project's direction: dark, spatial, grid-backed, tilted group planes,
+chrome that collapses to a contextual bar. Isometric and pixel-art both dropped.
+
+This follows from the pivot rather than from taste. Isometric caps usable density
+around ~30 nodes and reads as playful — which suited practice mode, which is gone.
+Vector goes dense, prints, embeds in docs, and scales past 80 nodes, which is what a
+team tool needs.
+
+**⚠️ Reimplement, don't copy.** another project has no LICENSE (all rights reserved). The
+aesthetic direction is free to take — dark canvas, grid, contextual property bar and
+keyboard-first tooling are generic UI vocabulary, and the state/render/interaction
+split is a pattern, not expression. The code is not. Note the irony: another project, the one
+released under the Unlicense, is the one we're not using.
+
+**What this costs, and how to compensate.** The strongest argument for isometric was
+that a system _behaving_ wants to be watched, and vector diagrams want to be read. That
+argument still stands — so buy the motion back deliberately:
+
+- animated dash offset along edges, rate proportional to RPS
+- edge weight proportional to throughput, colour temperature for utilisation
+- the node face as the instrument: fill bar + % + latency
+
+another project's screenshots prove flat vector is perfectly legible for state — their saturation
+reads instantly off a plain rectangle with a bar. What's lost is charm and
+screenshot-shareability, not clarity. Given the target is now teams rather than
+candidates, that's the right trade.
+
+**Freed up:** no art pipeline (weeks), and density headroom for large graphs. The
+renderer-agnostic discipline in §5 stays, but as insurance rather than a live plan.
+
+---
+
+## 7. Build order
+
+1. `ComponentDef` + `Scene` + forward-pass propagation, **per-class from the start**.
+   No retries. This is a weekend and it's where you find out whether the thing is fun.
+   (Scalar→vector is the one retrofit that touches every line of the solver.)
+2. Retries + timeouts → fixed-point solver → cascade and divergence.
+3. `Rule` + matcher. Six rules.
+4. `Scenario` + beats + grading.
+5. Circuit breakers, fallbacks, cost.
+
+Steps 1–2 are the differentiated part. Everything after is table stakes.
+
+---
+
+## 8. Risks
+
+- **The interview-prep wedge is occupied by a free product with a working simulator.**
+  This is the big one. Every plan should be tested against "why wouldn't they just use
+  another project?"
+- **"Execution" is a bet on yourself, not a moat.** It's a real category — Linear beat
+  Jira on it — but it usually wins with distribution or capital behind it. Solo dev
+  out-executing solo dev is a coin flip. Mitigate by making it concrete: the three axes
+  in §2, not a vibe.
+- **The `Chaos` tab is unexamined.** May already close the failure-analysis gap.
+- **Team mode needs real data to be useful**, and repo/IaC import is hard. Without it the
+  diagram goes stale in a month and gets abandoned like every other one.
+- **Scope is large for one person.** §7 exists to keep steps 1–2 shippable alone.
+- **another project has no licence.** Resolve before lifting anything.
+
+---
+
+## 9. Open questions
+
+All three prototype-blocking decisions are resolved (traffic classes, sparse params,
+insertion affordance). What's left is answerable better with something running.
+
+**Schema**
+
+- Migration strategy for `schema: "sdc/thing@1"` — free now, expensive once contributed
+  files exist in the wild.
+- Registry validator: `confidence` coverage across capacity fields can't be type-enforced.
+  Needs a CI check before contributions open.
+- Canonicalisation spec: key ordering, number normalisation, float handling. Unpinned,
+  hashes won't agree across implementations.
+- Async latency: async edges are currently excluded from the caller's budget entirely.
+  Right for fire-and-forget, wrong for request/reply-over-a-queue. May need `awaited`.
+- Stream fan-out: one message to N consumers doesn't cleanly express as `fanout` on a
+  single edge. Only matters if streams are in v1.
+
+**Product**
+
+- Name.
+- Do scenarios survive as onboarding and demo material? _(Argued yes — they cost nothing,
+  and they solve cold-start, onboarding and solver test fixtures. Not ruled.)_
+- Does team mode ever import from anywhere — repo, IaC, OTel? Shapes the roadmap story
+  more than the v1 code.
+- Where does cost modelling sit: day one, or after the solver settles?
+
+**Housekeeping**
+
+- Ask another project about the another project licence.
+- Watch the `Chaos` / `QUICK CHAOS` section of the another project video — it may already close the
+  failure-analysis gap this bets on.

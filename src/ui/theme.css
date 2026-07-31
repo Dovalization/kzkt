@@ -1,0 +1,55 @@
+/*
+ * Dark spatial vector. Token scale carried over from arch-type, whose Swiss
+ * dark-by-default direction arrived independently at a compatible place —
+ * grid-driven, typographically rigorous, restrained enough that the running
+ * simulation is the only alive thing on screen.
+ *
+ * The quiz-specific correct/partial/incorrect triad is deliberately dropped.
+ * Node status colours belong to the solver, not to the chrome, and are added
+ * when there is a solver to drive them.
+ */
+
+:root {
+  --background: #0c0e1a;
+  --foreground: #dde4f0;
+  --card: #10121f;
+  --popover: #10121f;
+  --primary: #6b9fd4;
+  --primary-foreground: #0c0e1a;
+  --secondary: #181b2e;
+  --muted: #181b2e;
+  --muted-foreground: #627089;
+  --accent: #1e2236;
+  --destructive: #e07070;
+  --border: oklch(0.91 0.022 240 / 12%);
+  --input: oklch(0.91 0.022 240 / 14%);
+  --ring: oklch(0.65 0.11 235 / 40%);
+
+  /* Canvas-side. The ground is darker than the chrome so the board recedes. */
+  --canvas-field: #0a0f1a;
+  --canvas-grid-major: #38bdf8;
+  --canvas-grid-minor: #1f4a63;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --inspector-width: 320px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
