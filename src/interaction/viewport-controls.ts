@@ -1,18 +1,22 @@
 import { panCamera, rotateCamera, tiltCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
-import { nodesInScreenRect, pickNodeAt, screenRectFrom } from "@/engine/picking";
+import { resolvePositions } from "@/engine/layout";
+import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import { type InteractionStore, toggled } from "@/store/interaction-store";
 import { type SceneStore } from "@/store/scene-store";
 
+import type { ComponentDef } from "@/engine/schema";
+
 /**
- * Pointer and wheel input, translated into camera moves and selection.
+ * Pointer and wheel input, translated into camera moves, selection and
+ * commands.
  *
  * Deliberately the only module that knows about DOM events. Everything it
- * calls — the camera moves, the hit tests — is a pure function of a camera, a
- * projector and a scene, so the hard parts are testable without a pointer and
- * this file stays a translation layer rather than a place logic accumulates.
- * The reference implementation put all of it in one 1500-line controller that
- * also mutated the document and called the renderer; that is the shape being
+ * calls — the camera moves, the hit tests, the reducer — is a pure function of
+ * its arguments, so the hard parts are testable without a pointer and this file
+ * stays a translation layer rather than a place logic accumulates. The
+ * reference implementation put all of it in one 1500-line controller that also
+ * mutated the document and called the renderer; that is the shape being
  * avoided, not the behaviour.
  */
 
@@ -22,16 +26,32 @@ const MOVE_THRESHOLD = 4;
 const TILT_SPEED = 0.005;
 const ROTATE_SPEED = 0.004;
 
+export interface InsertionRequest {
+  fromNode: string;
+  fromPort: string;
+  /** Where to put the menu, and where the node lands if one is chosen. */
+  atScreen: Point;
+  atWorld: Point;
+}
+
 export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
   scene: SceneStore;
+  components: ReadonlyMap<string, ComponentDef>;
+  /**
+   * Called when an edge is released on empty board. The insertion menu is
+   * React, so the decision is handed up rather than reached for here.
+   */
+  onInsertRequested: (request: InsertionRequest) => void;
 }
 
 export function attachViewportControls({
   host,
   interaction,
   scene,
+  components,
+  onInsertRequested,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 
@@ -42,7 +62,55 @@ export function attachViewportControls({
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
 
+  const connect = (
+    fromNode: string,
+    fromPort: string,
+    toNode: string,
+    toPort: string | undefined,
+  ) => {
+    scene.getState().dispatch(
+      {
+        op: "addEdge",
+        edge: {
+          id: crypto.randomUUID(),
+          from: { node: fromNode, port: fromPort },
+          to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
+          mode: "sync",
+          fanout: { byClass: { default: 1 } },
+        },
+      },
+      "connected",
+    );
+  };
+
+  const stepReplicas = (nodeId: string, delta: -1 | 1) => {
+    const node = scene.getState().scene.nodes.find((each) => each.id === nodeId);
+    if (!node) return;
+
+    // Clamped here rather than left to the reducer to reject: pressing `−` on a
+    // node already at zero is a no-op the user expects, not a mistake to throw
+    // over.
+    const replicas = Math.max(0, node.replicas + delta);
+    if (replicas === node.replicas) return;
+
+    scene
+      .getState()
+      .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
+  };
+
+  /**
+   * The board's own surface, as opposed to a DOM overlay sitting on it.
+   *
+   * The insertion menu is a child of the host so it can position against it,
+   * and without this the board captured the pointer on `pointerdown` and the
+   * menu's button never received a `click` — it highlighted on hover and did
+   * nothing. Any later overlay gets the same protection for free.
+   */
+  const onBoardSurface = (event: Event) => event.target instanceof HTMLCanvasElement;
+
   const onPointerDown = (event: PointerEvent) => {
+    if (!onBoardSurface(event)) return;
+
     const point = localPoint(event);
     host.setPointerCapture(event.pointerId);
 
@@ -55,19 +123,72 @@ export function attachViewportControls({
 
     if (event.button !== 0) return;
 
-    const hit = pickNodeAt(scene.getState().scene, projector(), point);
-    if (hit) {
-      const { selection, setSelection } = interaction.getState();
-      setSelection(event.shiftKey ? toggled(selection, hit) : [hit]);
+    const hit = pickAt(scene.getState().scene, components, projector(), point);
+
+    if (!hit) {
+      interaction.getState().setGesture({
+        kind: "marquee",
+        fromScreen: point,
+        toScreen: point,
+        base: event.shiftKey ? interaction.getState().selection : new Set(),
+      });
       return;
     }
 
-    interaction.getState().setGesture({
-      kind: "marquee",
-      fromScreen: point,
-      toScreen: point,
-      base: event.shiftKey ? interaction.getState().selection : new Set(),
-    });
+    if (hit.kind === "replicas") {
+      stepReplicas(hit.nodeId, hit.delta);
+      return;
+    }
+
+    if (hit.kind === "port" && hit.side === "out") {
+      interaction
+        .getState()
+        .setGesture({ kind: "connect", fromNode: hit.nodeId, fromPort: hit.port, toScreen: point });
+      return;
+    }
+
+    const { selection, setSelection, setGesture } = interaction.getState();
+    setSelection(event.shiftKey ? toggled(selection, hit.nodeId) : [hit.nodeId]);
+
+    const world = projector().unprojectGround(point);
+    if (world) {
+      setGesture({
+        kind: "move",
+        nodeId: hit.nodeId,
+        lastWorld: world,
+        moved: false,
+        // One key per gesture, so the whole drag is one history entry.
+        coalesceKey: crypto.randomUUID(),
+      });
+    }
+  };
+
+  const dragNode = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "move" }>,
+    point: Point,
+  ) => {
+    const world = projector().unprojectGround(point);
+    if (!world) return;
+
+    const position = resolvePositions(scene.getState().scene).get(gesture.nodeId);
+    if (!position) return;
+
+    scene.getState().dispatch(
+      {
+        op: "move",
+        nodeId: gesture.nodeId,
+        // By the world delta rather than snapping the node's centre to the
+        // cursor, so a node grabbed by its corner keeps that grip.
+        to: {
+          x: position.x + world.x - gesture.lastWorld.x,
+          y: position.y + world.y - gesture.lastWorld.y,
+        },
+      },
+      "moved node",
+      { coalesceKey: gesture.coalesceKey },
+    );
+
+    interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -82,7 +203,42 @@ export function attachViewportControls({
       return;
     }
 
+    if (gesture.kind === "move") {
+      dragNode(gesture, point);
+      return;
+    }
+
     setGesture({ ...gesture, toScreen: point });
+  };
+
+  const finishConnect = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "connect" }>,
+    point: Point,
+  ) => {
+    const target = pickAt(scene.getState().scene, components, projector(), point);
+
+    // Onto a node connects; onto empty board asks for a new one. That second
+    // path is the primary way nodes get added, so it must not read as a failed
+    // connection.
+    if (target && target.nodeId !== gesture.fromNode) {
+      connect(
+        gesture.fromNode,
+        gesture.fromPort,
+        target.nodeId,
+        target.kind === "port" ? target.port : undefined,
+      );
+      return;
+    }
+
+    const world = projector().unprojectGround(point);
+    if (target || !world) return;
+
+    onInsertRequested({
+      fromNode: gesture.fromNode,
+      fromPort: gesture.fromPort,
+      atScreen: point,
+      atWorld: world,
+    });
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -91,6 +247,11 @@ export function attachViewportControls({
 
     if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     setGesture({ kind: "idle" });
+
+    if (gesture.kind === "connect") {
+      finishConnect(gesture, localPoint(event));
+      return;
+    }
 
     if (gesture.kind !== "marquee") return;
 
@@ -114,6 +275,10 @@ export function attachViewportControls({
   };
 
   const onWheel = (event: WheelEvent) => {
+    // Scrolling a long insertion menu should scroll the menu, not fly the board
+    // out from under it.
+    if (!onBoardSurface(event)) return;
+
     event.preventDefault();
 
     const { camera, setCamera } = interaction.getState();

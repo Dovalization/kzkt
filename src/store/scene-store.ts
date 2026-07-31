@@ -36,6 +36,21 @@ import type { Command, HistoryEntry, Scene } from "@/engine/schema";
  */
 const SNAPSHOT_INTERVAL = 50;
 
+export interface DispatchOptions {
+  /**
+   * Folds this command into the previous entry when it carries the same key —
+   * how a drag stays one undo. Minted per gesture by the caller, so two drags
+   * of the same node never merge.
+   *
+   * Only sound for commands that state a result rather than a change: the
+   * folded entry keeps the newest command and drops the ones before it, so
+   * replaying it has to land in the same place. Every arm of `Command` is
+   * absolute today — `move` names a position, `setReplicas` names a count — and
+   * a relative one would have to opt out of this.
+   */
+  coalesceKey?: string;
+}
+
 export interface SceneStoreState {
   /** Where replay starts. Only `load` replaces it. */
   base: Scene;
@@ -43,10 +58,12 @@ export interface SceneStoreState {
   history: HistoryEntry[];
   /** Index of the last applied entry; `-1` is the base scene. */
   cursor: number;
+  /** The key of the last dispatch, for folding a gesture into one entry. */
+  coalesceKey: string | undefined;
   /** Accumulates across dispatches until the renderer takes it. */
   dirty: DirtySet;
 
-  dispatch: (command: Command, label: string) => void;
+  dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
   /** Replace the document. History does not survive, because it would not apply. */
@@ -91,17 +108,30 @@ export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}
     scene: initial,
     history: [],
     cursor: -1,
+    coalesceKey: undefined,
     dirty: emptyDirty(),
 
-    dispatch: (command, label) => {
-      const { scene, history, cursor, dirty } = get();
-      const result = applyCommand(scene, command);
+    dispatch: (command, label, options = {}) => {
+      const state = get();
+      const result = applyCommand(state.scene, command);
 
       // Editing after an undo discards what was undone. The alternative is a
       // history tree, which is a real design and not this one: it needs a way
       // to show branches and choose between them, and nobody asked to.
-      const kept = history.slice(0, cursor + 1);
-      const seq = kept.length + 1;
+      const kept = state.history.slice(0, state.cursor + 1);
+
+      // A drag is one edit, not forty. Without this a single node drag left a
+      // history entry per frame, so undoing it took as many presses as the
+      // drag took to make. The key is minted per gesture by the caller, so two
+      // drags of the same node never fold into each other.
+      const shouldFoldIntoPrevious =
+        options.coalesceKey !== undefined &&
+        options.coalesceKey === state.coalesceKey &&
+        kept.length === state.history.length &&
+        kept.length > 0;
+
+      const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
+      const seq = base.length + 1;
 
       const entry: HistoryEntry = {
         seq,
@@ -113,9 +143,10 @@ export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}
 
       set({
         scene: result.scene,
-        history: [...kept, entry],
-        cursor: kept.length,
-        dirty: mergeDirty(dirty, result.dirty),
+        history: [...base, entry],
+        cursor: base.length,
+        coalesceKey: options.coalesceKey,
+        dirty: mergeDirty(state.dirty, result.dirty),
       });
     },
 
@@ -157,6 +188,7 @@ export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}
         scene,
         history: [],
         cursor: -1,
+        coalesceKey: undefined,
         // A whole document arriving means everything on screen is stale,
         // including whatever the outgoing scene had drawn.
         dirty: mergeDirty(wholeSceneDirty(get().scene), wholeSceneDirty(scene)),

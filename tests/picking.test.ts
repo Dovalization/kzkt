@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { resolvePositions } from "@/engine/layout";
-import { nodesInScreenRect, pickNodeAt, screenRectFrom } from "@/engine/picking";
-import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
+import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
+import { loadComponentRegistry } from "@/lib/registry";
 
 import type { Scene } from "@/engine/schema";
 
 const SCREEN = { width: 1200, height: 800 };
+const REGISTRY = loadComponentRegistry();
+
+/** Every `Hit` carries a `nodeId`, so the round-trip assertions stay unchanged. */
+const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) =>
+  pickAt(scene, REGISTRY, projector, point)?.nodeId;
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 

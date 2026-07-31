@@ -1,0 +1,110 @@
+import type { Point } from "./projection";
+import type { ComponentDef } from "./schema";
+
+/**
+ * Where the parts of a node are, on the ground, in world units.
+ *
+ * One module because the renderer and the hit tests must agree exactly. A
+ * painter and a picker with their own idea of where the `+` button sits is a
+ * bug you chase with a mouse and never reproduce in a test — so neither owns
+ * the answer, and both ask here.
+ */
+
+/** Roughly 3.5 × 2 minor grid cells. */
+export const NODE_FOOTPRINT = { width: 168, height: 96 };
+
+export interface WorldRect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export const nodeBounds = (position: Point): WorldRect => ({
+  minX: position.x - NODE_FOOTPRINT.width / 2,
+  maxX: position.x + NODE_FOOTPRINT.width / 2,
+  minY: position.y - NODE_FOOTPRINT.height / 2,
+  maxY: position.y + NODE_FOOTPRINT.height / 2,
+});
+
+export const containsPoint = (rect: WorldRect, point: Point): boolean =>
+  point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY;
+
+export const rectCentre = (rect: WorldRect): Point => ({
+  x: (rect.minX + rect.maxX) / 2,
+  y: (rect.minY + rect.maxY) / 2,
+});
+
+/**
+ * The replica stepper, seated on the node's near edge.
+ *
+ * The only parameter with permanent space on the face. Everything else lives in
+ * the inspector, because replicas are the one thing you reach for repeatedly
+ * while reading a graph — scaling a service is the answer to the question the
+ * whole tool exists to ask, and a panel round trip for it would be the
+ * difference between poking at a design and editing one.
+ */
+const STEPPER = { size: 30, inset: 8 };
+
+export const stepperBounds = (position: Point, delta: -1 | 1): WorldRect => {
+  const bounds = nodeBounds(position);
+  const centreX =
+    delta === -1
+      ? bounds.minX + STEPPER.inset + STEPPER.size / 2
+      : bounds.maxX - STEPPER.inset - STEPPER.size / 2;
+  // `minY` is the near edge: world y grows away from the viewer, so this is the
+  // corner closest to the person clicking it.
+  const centreY = bounds.minY + STEPPER.inset + STEPPER.size / 2;
+
+  return {
+    minX: centreX - STEPPER.size / 2,
+    maxX: centreX + STEPPER.size / 2,
+    minY: centreY - STEPPER.size / 2,
+    maxY: centreY + STEPPER.size / 2,
+  };
+};
+
+export const PORT_RADIUS = 11;
+
+export interface PortAnchor {
+  key: string;
+  side: "in" | "out";
+  point: Point;
+}
+
+/**
+ * Inputs on the left edge, outputs on the right, spread evenly along it.
+ *
+ * Left to right because that is how a request path reads, and because
+ * drag-from-output is the primary way nodes get added — a port on the far edge
+ * of a pitched quad would be the hardest pixel on the face to hit.
+ */
+export function portAnchors(position: Point, component: ComponentDef): PortAnchor[] {
+  const bounds = nodeBounds(position);
+  const spread = (index: number, count: number) =>
+    bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);
+
+  const inputs = component.ports.in ?? [];
+  const outputs = component.ports.out ?? [];
+
+  return [
+    ...inputs.map((port, index) => ({
+      key: port.key,
+      side: "in" as const,
+      point: { x: bounds.minX, y: spread(index, inputs.length) },
+    })),
+    ...outputs.map((port, index) => ({
+      key: port.key,
+      side: "out" as const,
+      point: { x: bounds.maxX, y: spread(index, outputs.length) },
+    })),
+  ];
+}
+
+/** A port's hit area, which is deliberately larger than the dot that marks it. */
+export const portBounds = (anchor: PortAnchor): WorldRect => ({
+  minX: anchor.point.x - PORT_RADIUS * 1.6,
+  maxX: anchor.point.x + PORT_RADIUS * 1.6,
+  minY: anchor.point.y - PORT_RADIUS * 1.6,
+  maxY: anchor.point.y + PORT_RADIUS * 1.6,
+});

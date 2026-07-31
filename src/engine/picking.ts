@@ -1,7 +1,8 @@
 import { resolvePositions } from "./layout";
+import { containsPoint, nodeBounds, portAnchors, portBounds, stepperBounds } from "./node-geometry";
 
 import type { Point, Projector } from "./projection";
-import type { Scene } from "./schema";
+import type { ComponentDef, Scene } from "./schema";
 
 /**
  * Hit-testing, in world space.
@@ -14,16 +15,6 @@ import type { Scene } from "./schema";
  * about the board.
  */
 
-/** Footprint on the ground, in world units. Roughly 3.5 × 2 minor grid cells. */
-export const NODE_FOOTPRINT = { width: 168, height: 96 };
-
-export interface WorldRect {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
 export interface ScreenRect {
   minX: number;
   maxX: number;
@@ -31,42 +22,73 @@ export interface ScreenRect {
   maxY: number;
 }
 
-export const nodeBounds = (position: Point): WorldRect => ({
-  minX: position.x - NODE_FOOTPRINT.width / 2,
-  maxX: position.x + NODE_FOOTPRINT.width / 2,
-  minY: position.y - NODE_FOOTPRINT.height / 2,
-  maxY: position.y + NODE_FOOTPRINT.height / 2,
-});
-
-const containsPoint = (rect: WorldRect, point: Point): boolean =>
-  point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY;
+/**
+ * What is under the pointer, as a union rather than an id plus a few booleans.
+ *
+ * A drag means something different for each of these — reposition, step a
+ * count, pull a new edge — so the controls switch on it once instead of asking
+ * three questions in a row and getting the order subtly wrong.
+ */
+export type Hit =
+  | { kind: "node"; nodeId: string }
+  | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
+  | { kind: "port"; nodeId: string; port: string; side: "in" | "out" };
 
 /**
- * The node under a screen point, or undefined.
- *
- * Overlaps resolve to whichever is nearest the camera, which is also what is
- * drawn on top — picking and painting have to agree about depth or clicking
- * the visible node selects the one behind it.
+ * Ports, then the stepper, then the body — the order they sit in on the face.
+ * The pointer has to agree with the eye about what is on top.
  */
-export function pickNodeAt(
+const hitWithin = (
+  nodeId: string,
+  position: Point,
+  component: ComponentDef | undefined,
+  world: Point,
+): Hit | undefined => {
+  const port = component
+    ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
+    : undefined;
+  if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
+
+  const stepped = ([-1, 1] as const).find((delta) =>
+    containsPoint(stepperBounds(position, delta), world),
+  );
+  if (stepped) return { kind: "replicas", nodeId, delta: stepped };
+
+  if (containsPoint(nodeBounds(position), world)) return { kind: "node", nodeId };
+
+  return undefined;
+};
+
+/**
+ * What the pointer is over, or undefined.
+ *
+ * Overlaps resolve to whichever node is nearest the camera, which is also what
+ * is drawn on top — picking and painting have to agree about depth or clicking
+ * the visible node hits the one behind it.
+ */
+export function pickAt(
   scene: Scene,
+  components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   screenPoint: Point,
-): string | undefined {
+): Hit | undefined {
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
   const positions = resolvePositions(scene);
 
-  return scene.nodes.reduce<{ id: string; depth: number } | undefined>((nearest, node) => {
+  return scene.nodes.reduce<{ hit: Hit; depth: number } | undefined>((nearest, node) => {
     const position = positions.get(node.id);
-    if (!position || !containsPoint(nodeBounds(position), world)) return nearest;
+    if (!position) return nearest;
+
+    const hit = hitWithin(node.id, position, components.get(node.component), world);
+    if (!hit) return nearest;
 
     const depth = projector.depthAt(position);
     if (nearest && nearest.depth <= depth) return nearest;
 
-    return { id: node.id, depth };
-  }, undefined)?.id;
+    return { hit, depth };
+  }, undefined)?.hit;
 }
 
 /** Just below the vanishing line, where unprojection is defined but enormous. */

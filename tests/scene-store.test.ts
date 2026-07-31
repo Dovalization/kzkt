@@ -57,6 +57,55 @@ describe("dispatch", () => {
   });
 });
 
+describe("coalescing", () => {
+  const drag = (target: ReturnType<typeof store>, key: string, to: number) => {
+    target.getState().dispatch({ op: "move", nodeId: "api", to: { x: to, y: 0 } }, "moved node", {
+      coalesceKey: key,
+    });
+  };
+
+  it("folds a whole drag into one history entry", () => {
+    // Found in the browser: a single drag left an entry per frame, so undoing
+    // one drag took five presses. A drag is one edit.
+    const scene = store();
+    [10, 20, 30, 40].forEach((x) => {
+      drag(scene, "drag-1", x);
+    });
+
+    expect(scene.getState().history).toHaveLength(1);
+    expect(scene.getState().scene.layout?.api).toEqual({ x: 40, y: 0 });
+  });
+
+  it("undoes the whole drag at once, back to where it started", () => {
+    const scene = store();
+    scene.getState().dispatch({ op: "move", nodeId: "api", to: { x: 5, y: 5 } }, "placed");
+    [10, 20, 30].forEach((x) => {
+      drag(scene, "drag-1", x);
+    });
+
+    scene.getState().undo();
+
+    expect(scene.getState().scene.layout?.api).toEqual({ x: 5, y: 5 });
+  });
+
+  it("keeps two drags of the same node apart", () => {
+    const scene = store();
+    drag(scene, "drag-1", 10);
+    drag(scene, "drag-2", 20);
+
+    expect(scene.getState().history).toHaveLength(2);
+  });
+
+  it("does not fold across an unkeyed command in between", () => {
+    const scene = store();
+    drag(scene, "drag-1", 10);
+    scene.getState().dispatch(scale(4), "scaled");
+    drag(scene, "drag-1", 20);
+
+    expect(scene.getState().history).toHaveLength(3);
+  });
+});
+
 describe("undo", () => {
   it("puts the scene back exactly", () => {
     const scene = store();

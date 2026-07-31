@@ -24,6 +24,17 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
 export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreen: Point }
+  /**
+   * Dragging a node. `lastWorld` rather than `lastScreen`, because the whole
+   * point is that the node follows the ground under the cursor — the same
+   * reason `panCamera` is written as a world constraint.
+   */
+  | { kind: "move"; nodeId: string; lastWorld: Point; moved: boolean; coalesceKey: string }
+  /**
+   * Pulling an edge out of an output port. Held until release, which is what
+   * decides whether it becomes a connection or an insertion.
+   */
+  | { kind: "connect"; fromNode: string; fromPort: string; toScreen: Point }
   | {
       kind: "marquee";
       fromScreen: Point;
