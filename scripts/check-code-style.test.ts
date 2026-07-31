@@ -1,0 +1,450 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import {
+  type Finding,
+  formatText,
+  hasFailingFindings,
+  runChecks,
+  summarize,
+} from "./check-code-style";
+
+function createRepo(): string {
+  return mkdtempSync(path.join(tmpdir(), "sdc-code-style-"));
+}
+
+function writeRepoFile(repoRoot: string, filePath: string, content: string): void {
+  const absolutePath = path.join(repoRoot, filePath);
+  mkdirSync(path.dirname(absolutePath), { recursive: true });
+  writeFileSync(absolutePath, content, "utf-8");
+}
+
+describe("check-code-style", () => {
+  it("reports exported arrow components as RC001", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example.tsx",
+      `
+export const ExampleCard = () => {
+  return <div />;
+};
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["RC"]) });
+
+    expect(findings).toEqual([
+      expect.objectContaining({
+        ruleId: "RC001",
+        severity: "error",
+        path: "src/components/example.tsx",
+        line: 1,
+      }),
+    ]);
+  });
+
+  it("reports React namespace access as RC009", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example.tsx",
+      `
+import * as React from "react";
+
+export function Example({ children }: { children: React.ReactNode }) {
+  const value = React.useMemo(() => children, [children]);
+  return <>{value}</>;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["RC"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ruleId: "RC009",
+          severity: "error",
+          path: "src/components/example.tsx",
+        }),
+      ]),
+    );
+  });
+
+  it("reports a server component importing the renderer as BD001", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/app/page.tsx",
+      `
+import { createScene } from "@/render/scene";
+
+export default function Page() {
+  return <div onClick={() => createScene} />;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["BD"]) });
+
+    expect(findings).toEqual([
+      expect.objectContaining({ ruleId: "BD001", severity: "error", path: "src/app/page.tsx" }),
+    ]);
+  });
+
+  it("allows a client component to import the renderer", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/app/board-host.tsx",
+      `
+"use client";
+
+import { createScene } from "@/render/scene";
+
+export function BoardHost() {
+  return <div onClick={() => createScene} />;
+}
+`.trim(),
+    );
+
+    expect(runChecks({ repoRoot, families: new Set(["BD"]) })).toEqual([]);
+  });
+
+  it("does not read prose in comments as code", () => {
+    // The regression that motivated splitting `lineFindings` from
+    // `anyLineFindings`: a doc comment explaining a rule read as a violation
+    // of it, and the only way to satisfy the checker was to write worse prose.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/note.ts",
+      `
+/**
+ * Diff is meaningful: any difference in output is attributable to input.
+ * Casting through as unknown as a shortcut is likewise only discussed here.
+ */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(runChecks({ repoRoot, families: new Set(["CS"]) })).toEqual([]);
+  });
+
+  it("still reads comments for the rules whose subject is the comment", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/disabled.ts",
+      `
+// eslint-disable-next-line no-console
+export const VALUE = 1;
+`.trim(),
+    );
+
+    expect(runChecks({ repoRoot, families: new Set(["CS"]) })).toEqual([
+      expect.objectContaining({ ruleId: "CS003", severity: "error" }),
+    ]);
+  });
+
+  it("reports semantic frontend ergonomics rules", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example.tsx",
+      `
+export function Example({ a, b, c, count }: ExampleProps) {
+  const valid = count > 0;
+  return <>{a && b && c && <span>{valid}</span>}</>;
+}
+
+interface ExampleProps {
+  a: boolean;
+  b: boolean;
+  c: boolean;
+  count: number;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["PR"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "PR003" }),
+        expect.objectContaining({ ruleId: "PR004" }),
+      ]),
+    );
+  });
+
+  it("reports component order, inline callback, and hook return rules", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example.tsx",
+      `
+function LocalBadge() {
+  return <span />;
+}
+
+export function Example() {
+  return (
+    <button
+      onClick={(event) => {
+        event.preventDefault();
+        LocalBadge();
+      }}
+    >
+      Save
+    </button>
+  );
+}
+
+interface ExampleProps {
+  label: string;
+}
+
+function useToggleThing() {
+  return [true] as const;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["RC", "PR", "ST"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "RC008" }),
+        expect.objectContaining({ ruleId: "PR005" }),
+        expect.objectContaining({ ruleId: "ST004" }),
+      ]),
+    );
+  });
+
+  it("reports exported helper API shape rules", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/helper.ts",
+      `
+export function readThing({ id }: { id: string }) {
+  return id;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["CS"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "CS006" }),
+        expect.objectContaining({ ruleId: "CS007" }),
+      ]),
+    );
+  });
+
+  it("reports size budgets", () => {
+    const repoRoot = createRepo();
+    const longFunction = [
+      "export function oversized() {",
+      ...Array.from({ length: 501 }, (_, index) => `  const value${index} = ${index};`),
+      "  return 1;",
+      "}",
+    ].join("\n");
+
+    writeRepoFile(repoRoot, "src/lib/oversized.ts", longFunction);
+
+    const findings = runChecks({ repoRoot, families: new Set(["CS"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "CS011" }),
+        expect.objectContaining({ ruleId: "CS012" }),
+      ]),
+    );
+  });
+
+  it("reports client files named actions and manual pending state", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/app/demo/actions.tsx",
+      `
+"use client";
+
+export function DemoAction() {
+  async function save() {
+    setActing(true);
+    await fetch("/api/demo");
+    setActing(false);
+  }
+  return <button onClick={save}>Save</button>;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["NX", "ST"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "NX003" }),
+        expect.objectContaining({ ruleId: "ST003" }),
+      ]),
+    );
+  });
+
+  it("reports client mutation fetches outside explicit API surfaces", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/app/demo/save-button.tsx",
+      `
+"use client";
+
+export function SaveButton() {
+  async function save() {
+    await fetch("/api/demo", { method: "POST" });
+  }
+
+  return <button onClick={save}>Save</button>;
+}
+`.trim(),
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/app/studio/save-button.tsx",
+      `
+"use client";
+
+export function StudioSaveButton() {
+  async function save() {
+    await fetch("/api/studio/demo", { method: "POST" });
+  }
+
+  return <button onClick={save}>Save</button>;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["NX"]) });
+
+    expect(findings).toEqual([
+      expect.objectContaining({
+        ruleId: "NX004",
+        path: "src/app/demo/save-button.tsx",
+      }),
+    ]);
+  });
+
+  it("accepts React Hook Form calls with explicit schema input and output types", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/example-form.tsx",
+      `
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+
+const ExampleFormSchema = z.object({
+  name: z.string(),
+});
+
+type ExampleFormInput = z.input<typeof ExampleFormSchema>;
+type ExampleFormValues = z.output<typeof ExampleFormSchema>;
+
+export function ExampleForm() {
+  const form = useForm<ExampleFormInput, unknown, ExampleFormValues>({
+    resolver: zodResolver(ExampleFormSchema),
+  });
+
+  return (
+    <form onSubmit={form.handleSubmit(() => undefined)}>
+      <input {...form.register("name")} />
+    </form>
+  );
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["RC"]) });
+    const formFindings = findings.filter((finding) => ["RC004", "RC005"].includes(finding.ruleId));
+
+    expect(formFindings).toEqual([]);
+  });
+
+  it("reports accessibility regressions", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/accessibility.tsx",
+      `
+export function AccessibilityExample({ onSelect }: AccessibilityExampleProps) {
+  return (
+    <>
+      <div onClick={onSelect}>Open</div>
+      <img src="/demo.png" />
+      <Button size="icon" onClick={onSelect}>
+        <Icon />
+      </Button>
+    </>
+  );
+}
+
+interface AccessibilityExampleProps {
+  onSelect: () => void;
+}
+`.trim(),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["AX"]) });
+
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ruleId: "AX001" }),
+        expect.objectContaining({ ruleId: "AX002" }),
+        expect.objectContaining({ ruleId: "AX003" }),
+      ]),
+    );
+  });
+
+  it("summarizes findings by severity and rule", () => {
+    const findings: Finding[] = [
+      { ruleId: "RC001", severity: "error", path: "a.tsx", message: "a" },
+      { ruleId: "RC001", severity: "error", path: "b.tsx", message: "b" },
+      { ruleId: "ZD001", severity: "warn", path: "c.ts", message: "c" },
+    ];
+
+    expect(summarize(findings)).toEqual({
+      total: 3,
+      bySeverity: { error: 2, warn: 1, info: 0 },
+      byRule: { RC001: 2, ZD001: 1 },
+    });
+  });
+
+  it("formats an empty text report", () => {
+    expect(formatText([])).toBe("No code-style findings.\n");
+  });
+
+  it("fails on errors and optionally warnings", () => {
+    const warning: Finding = {
+      ruleId: "ZD001",
+      severity: "warn",
+      path: "src/example.ts",
+      message: "warn",
+    };
+    const error: Finding = {
+      ruleId: "RC001",
+      severity: "error",
+      path: "src/example.tsx",
+      message: "error",
+    };
+
+    expect(hasFailingFindings([warning], false)).toBe(false);
+    expect(hasFailingFindings([warning], true)).toBe(true);
+    expect(hasFailingFindings([error], false)).toBe(true);
+  });
+});

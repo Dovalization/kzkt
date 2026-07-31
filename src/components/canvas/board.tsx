@@ -11,7 +11,7 @@ import { createScene, type Scene } from "@/render/scene";
  * and the `Application` that owns it have the same lifetime, and splitting them
  * across two components is part of what made the teardown race hard to see.
  */
-export const Board = () => {
+export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,4 +42,4 @@ export const Board = () => {
   }, []);
 
   return <div className="board" ref={hostRef} />;
-};
+}

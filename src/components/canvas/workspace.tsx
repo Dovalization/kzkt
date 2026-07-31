@@ -16,9 +16,11 @@ import { Inspector } from "./inspector";
  */
 const Board = dynamic(() => import("./board").then((module) => module.Board), { ssr: false });
 
-export const Workspace = () => (
-  <div className="workspace">
-    <Board />
-    <Inspector />
-  </div>
-);
+export function Workspace() {
+  return (
+    <div className="workspace">
+      <Board />
+      <Inspector />
+    </div>
+  );
+}

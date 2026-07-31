@@ -15,7 +15,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:style-rules": "tsx scripts/check-code-style.ts",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
+    "prepare": "husky"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
@@ -39,11 +42,29 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "globals": "^17.8.0",
+    "husky": "^9.1.7",
     "jiti": "^2.7.0",
+    "lint-staged": "^17.3.0",
     "prettier": "^3.9.6",
     "tsx": "^4.23.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.65.0",
     "vitest": "^4.1.10"
+  },
+  "lint-staged": {
+    "src/**/*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "scripts/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "{src,registry}/**/*.{css,json,yaml}": [
+      "prettier --write"
+    ],
+    "*.{json,md,ts}": [
+      "prettier --write"
+    ]
   }
 }

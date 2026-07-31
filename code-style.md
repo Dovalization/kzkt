@@ -1205,17 +1205,18 @@ Do not imply a rule is automated when it is only a review preference.
 | Import sorting                       | Lint-enforced        | `simple-import-sort/imports`       |
 | Type-only imports                    | Lint-enforced        | `consistent-type-imports`          |
 | No `let`                             | Lint-enforced        | `no-restricted-syntax`             |
-| No `any`                             | Lint-enforced        | `no-explicit-any`                  |
+| No `any` in engine/store             | Lint-enforced        | `no-explicit-any`                  |
 | No non-null assertions               | Lint-enforced        | `no-non-null-assertion`            |
-| Shared/UI import boundaries          | Lint-enforced        | `no-restricted-imports`            |
-| Module component import boundaries   | Lint-enforced        | `no-restricted-imports`            |
-| View-to-engine/infrastructure leaks  | Lint-enforced        | `no-restricted-imports`            |
 | Engine purity boundaries             | Lint-enforced        | `no-restricted-imports`            |
-| Oracle-style rule catalog            | Test/script-enforced | `pnpm check:style-rules`           |
-| Full code-style gate                 | Test/script-enforced | `pnpm check:code-style`            |
-| Static data and catalog contracts    | Test/script-enforced | focused Vitest or repo scripts     |
+| Store stays renderer-agnostic        | Lint-enforced        | `no-restricted-imports`            |
+| Renderer never reaches the server    | Test/script-enforced | `BD001`                            |
+| Server-only modules marked as such   | Test/script-enforced | `BD002`                            |
+| Project rule catalog                 | Test/script-enforced | `pnpm check:style-rules`           |
+| Full gate                            | Test/script-enforced | `pnpm check`                       |
+| Every commit                         | Test/script-enforced | `.husky/pre-commit`                |
+| Registry files match the schema      | Test/script-enforced | `pnpm build:registry`, at build    |
 | Zod parsing at HTTP/route boundaries | Test/script-enforced | `ZD001`, `NX001`, `NX002`          |
-| Static JSON Zod parsing              | Test/script-enforced | `ZD002`, `ZD003`                   |
+| Static JSON Zod parsing              | Test/script-enforced | `ZD002`                            |
 | Result pattern                       | Test/script-enforced | `CS004`                            |
 | Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
 | File and function size budgets       | Test/script-enforced | `CS011`, `CS012`                   |
@@ -1246,10 +1247,36 @@ Do not imply a rule is automated when it is only a review preference.
 | `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                   |
 | `ZD`   | raw JSON and static JSON boundary parsing                                                            |
 | `AX`   | clickable semantics, image alt text, icon-button names                                               |
-| `CT`   | badge and module catalog consistency                                                                 |
-| `BD`   | engine/view/runtime/Studio ownership boundaries                                                      |
+| `BD`   | the server/client boundary ESLint cannot see                                                         |
 
-Use `pnpm check:style-rules -- --family RC` to run one family while iterating.
+Use `pnpm check:style-rules --family RC` to run one family while iterating, and
+`--quiet` to print only failures — which is what the pre-commit hook does.
+
+Ported from arch-type. Two families changed on the way in, and the reasoning is
+the point rather than the bookkeeping:
+
+- **`CT` was dropped.** It checked that arch-type's badge and module catalogs
+  stayed in sync. There is no analogue here, and a rule that matches nothing is
+  worse than no rule — it reads as coverage.
+- **`BD` was rewritten.** arch-type fenced Studio and Supabase. The boundary
+  that matters here is the server/client one, and it is worth a script
+  specifically because ESLint cannot express it: whether importing `@/render` is
+  a mistake depends on whether the importing file carries `"use client"`, which
+  is file _content_, not a path pattern. Import boundaries that are expressible
+  as path patterns stay in ESLint, where they belong.
+
+### Migration Notes Are In The Code
+
+`MIGRATION_NOTES` in `scripts/check-code-style.ts` downgrades a known violation
+to `info` and prints the reason alongside it.
+
+It does not delete the finding. A finding that disappears stops being debt and
+starts being a lie; a gate that fails forever gets ignored. Downgrading is the
+only shape that avoids both — the debt still prints, and the gate still means
+something.
+
+There is one entry today: `src/engine/schema.ts` is 992 lines against a 500-line
+budget, because the canonical schema is deliberately one file.
 
 ### Use ESLint For Code Shape And Imports
 

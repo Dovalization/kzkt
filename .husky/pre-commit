@@ -1,0 +1,12 @@
+# Fast enough to run every time (~3s total), which is the only way a hook stays
+# on. The full gate — including the build — is `pnpm check`.
+#
+# lint-staged first: it rewrites staged files with eslint --fix and prettier, so
+# the checks below run against what is actually about to be committed.
+pnpm exec lint-staged
+
+# Whole-project, not per-file. A type error and a broken layer fence are both
+# things a staged file can cause in a file it does not touch.
+pnpm typecheck
+pnpm check:style-rules --quiet
+pnpm test

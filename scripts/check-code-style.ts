@@ -1,0 +1,1892 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import ts from "typescript";
+
+/**
+ * The project-specific style checker, ported from arch-type.
+ *
+ * It covers the rules in `code-style.md` that are too semantic for stock
+ * ESLint — shapes and conventions rather than syntax. ESLint keeps everything
+ * it can already express: import boundaries, no `let`, no `any`, no non-null
+ * assertions, type-only imports, import order.
+ *
+ * arch-type's `CT` family (badge and module catalogs) has no analogue here and
+ * was dropped rather than carried as dead code. `BD` was rewritten: arch-type
+ * fenced Studio and Supabase, whereas the boundary that matters here is the
+ * server/client one that ESLint structurally cannot see, because it depends on
+ * whether a file carries a `"use client"` directive.
+ */
+const RULE_FAMILIES = ["CS", "RC", "PR", "ST", "NX", "ZD", "AX", "BD"] as const;
+const SEVERITIES = ["error", "warn", "info"] as const;
+
+type RuleFamily = (typeof RULE_FAMILIES)[number];
+type Severity = (typeof SEVERITIES)[number];
+type OutputFormat = "text" | "json";
+
+export interface Finding {
+  ruleId: string;
+  severity: Severity;
+  path: string;
+  line?: number;
+  message: string;
+  context?: Record<string, unknown>;
+}
+
+interface SourceFile {
+  path: string;
+  absolutePath: string;
+  content: string;
+  lines: string[];
+  ast: ts.SourceFile;
+}
+
+interface CheckContext {
+  repoRoot: string;
+  sourceFiles: SourceFile[];
+}
+
+interface Rule {
+  id: string;
+  family: RuleFamily;
+  description: string;
+  run: (context: CheckContext) => Finding[];
+}
+
+interface RunOptions {
+  repoRoot: string;
+  families?: Set<RuleFamily>;
+  paths?: string[];
+}
+
+interface CliOptions {
+  format: OutputFormat;
+  failOnWarn: boolean;
+  /**
+   * Print nothing when nothing is failing. The pre-commit hook uses this: a
+   * standing migration note printed on every single commit stops being a
+   * reminder and becomes wallpaper. `pnpm check:style-rules` stays verbose, so
+   * the debt is one command away rather than hidden.
+   */
+  quiet: boolean;
+  families: Set<RuleFamily>;
+  paths: string[];
+}
+
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx"]);
+const EXCLUDED_DIRECTORIES = new Set([
+  ".git",
+  ".next",
+  ".claude",
+  ".codex",
+  "node_modules",
+  "dist",
+  "test-results",
+  "playwright-report",
+]);
+
+const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+
+/**
+ * Modules that must never reach a client bundle. `import "server-only"` turns
+ * that into a build error rather than a lint one, which is the stronger gate —
+ * BD002 only checks that the marker is present.
+ *
+ * Populated in Phase B with `src/lib/prisma.ts` and `src/lib/env.ts`.
+ */
+const SERVER_ONLY_MODULES = new Set<string>([]);
+const FILE_LINE_BUDGET = 500;
+const FUNCTION_LINE_BUDGET = 400;
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const CLIENT_MUTATION_ROUTE_HANDLER_PREFIXES = ["src/app/studio/"];
+
+function toPosixPath(filePath: string): string {
+  return filePath.split(path.sep).join("/");
+}
+
+function relativePath(repoRoot: string, absolutePath: string): string {
+  return toPosixPath(path.relative(repoRoot, absolutePath));
+}
+
+function readSourceFile(repoRoot: string, absolutePath: string): SourceFile {
+  const content = readFileSync(absolutePath, "utf-8");
+  const scriptKind = path.extname(absolutePath) === ".tsx" ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const relative = relativePath(repoRoot, absolutePath);
+  return {
+    path: relative,
+    absolutePath,
+    content,
+    lines: content.split(/\r?\n/),
+    ast: ts.createSourceFile(relative, content, ts.ScriptTarget.Latest, true, scriptKind),
+  };
+}
+
+function walkSourceFiles(repoRoot: string, roots: string[]): SourceFile[] {
+  function walk(absolutePath: string): SourceFile[] {
+    const stats = statSync(absolutePath);
+
+    if (stats.isDirectory()) {
+      const name = path.basename(absolutePath);
+      if (EXCLUDED_DIRECTORIES.has(name)) return [];
+
+      return readdirSync(absolutePath)
+        .sort()
+        .flatMap((entry) => walk(path.join(absolutePath, entry)));
+    }
+
+    if (!stats.isFile() || !SOURCE_EXTENSIONS.has(path.extname(absolutePath))) return [];
+    return [readSourceFile(repoRoot, absolutePath)];
+  }
+
+  return roots
+    .map((root) => path.resolve(repoRoot, root))
+    .filter((root) => existsSync(root))
+    .flatMap(walk);
+}
+
+function sourceFilesForOptions(repoRoot: string, paths: string[]): SourceFile[] {
+  if (paths.length === 0) return walkSourceFiles(repoRoot, ["src"]);
+
+  return paths
+    .map((inputPath) => path.resolve(repoRoot, inputPath))
+    .filter((absolutePath) => existsSync(absolutePath))
+    .flatMap((absolutePath) =>
+      statSync(absolutePath).isDirectory()
+        ? walkSourceFiles(repoRoot, [relativePath(repoRoot, absolutePath)])
+        : [readSourceFile(repoRoot, absolutePath)],
+    );
+}
+
+function finding(input: Finding): Finding {
+  return input;
+}
+
+/**
+ * Prose is not code.
+ *
+ * The line-regex rules below match source text, and a doc comment explaining
+ * why something is forbidden reads exactly like the thing it forbids. The
+ * sentence "any difference in output is attributable to a difference in input"
+ * tripped CS001 on `: any` — a false positive of the worst kind, because the
+ * comment was correct and the fix would have been to make the writing worse.
+ *
+ * Comment *lines* are where prose lives, so skipping them is enough; a trailing
+ * comment after real code stays in scope, which is the safe direction to err.
+ */
+function isCommentLine(line: string): boolean {
+  return /^\s*(?:\/\/|\/\*|\*)/.test(line);
+}
+
+/**
+ * Scans every line, comments included. Only for rules whose subject *is* the
+ * comment — CS003 and CS005. Everything else wants `lineFindings`.
+ */
+function anyLineFindings(
+  file: SourceFile,
+  ruleId: string,
+  severity: Severity,
+  predicate: (line: string) => boolean,
+  message: string,
+): Finding[] {
+  return file.lines.flatMap((line, index) =>
+    predicate(line)
+      ? [
+          finding({
+            ruleId,
+            severity,
+            path: file.path,
+            line: index + 1,
+            message,
+          }),
+        ]
+      : [],
+  );
+}
+
+/** Scans code lines only. The default — see `isCommentLine`. */
+function lineFindings(
+  file: SourceFile,
+  ruleId: string,
+  severity: Severity,
+  predicate: (line: string) => boolean,
+  message: string,
+): Finding[] {
+  return anyLineFindings(
+    file,
+    ruleId,
+    severity,
+    (line) => !isCommentLine(line) && predicate(line),
+    message,
+  );
+}
+
+function lineForText(file: SourceFile, text: string): number | undefined {
+  const index = file.lines.findIndex((line) => line.includes(text));
+  return index >= 0 ? index + 1 : undefined;
+}
+
+function lineForNode(file: SourceFile, node: ts.Node): number {
+  return file.ast.getLineAndCharacterOfPosition(node.getStart(file.ast)).line + 1;
+}
+
+function nodeEndLine(file: SourceFile, node: ts.Node): number {
+  return file.ast.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
+}
+
+function* walkAst(file: SourceFile, node: ts.Node = file.ast): Generator<ts.Node> {
+  yield node;
+  for (const child of node.getChildren(file.ast)) {
+    yield* walkAst(file, child);
+  }
+}
+
+function hasExportModifier(node: ts.Node): boolean {
+  return ts.canHaveModifiers(node)
+    ? (ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ??
+        false)
+    : false;
+}
+
+function isTopLevelStatement(node: ts.Node): boolean {
+  return node.parent?.kind === ts.SyntaxKind.SourceFile;
+}
+
+function propertyNameText(name: ts.PropertyName): string | null {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name))
+    return name.text;
+  return null;
+}
+
+function isNamedType(typeNode: ts.TypeNode, expectedName: string): boolean {
+  const text = typeNode.getText().replace(/\s+/g, "");
+  return (
+    text === expectedName ||
+    text.startsWith(`${expectedName}<`) ||
+    text === `Readonly<${expectedName}>` ||
+    text.startsWith(`Readonly<${expectedName}<`)
+  );
+}
+
+function isInlinePropsType(typeNode: ts.TypeNode): boolean {
+  return ts.isTypeLiteralNode(typeNode) || ts.isIntersectionTypeNode(typeNode);
+}
+
+function isRouteFile(file: SourceFile): boolean {
+  return /\/(?:page|layout|route|loading|error|not-found)\.tsx?$/.test(file.path);
+}
+
+function isTestOrStoryFile(file: SourceFile): boolean {
+  return (
+    /\.test\.[tj]sx?$/.test(file.path) ||
+    /\.stories\.[tj]sx?$/.test(file.path) ||
+    file.path.startsWith("src/stories/")
+  );
+}
+
+function isComponentName(name: string): boolean {
+  return /^[A-Z]/.test(name) && !ROUTE_HANDLER_NAMES.has(name);
+}
+
+function isUseClientFile(file: SourceFile): boolean {
+  return file.ast.statements.some(
+    (statement) =>
+      ts.isExpressionStatement(statement) &&
+      ts.isStringLiteral(statement.expression) &&
+      statement.expression.text === "use client",
+  );
+}
+
+function isRouteHandlerFunction(file: SourceFile, name: string): boolean {
+  return file.path.endsWith("/route.ts") || ROUTE_HANDLER_NAMES.has(name);
+}
+
+function isExportedNonComponentFunction(file: SourceFile, node: ts.FunctionDeclaration): boolean {
+  const name = node.name?.text;
+  if (!name || !hasExportModifier(node)) return false;
+  if (isComponentName(name)) return false;
+  if (isRouteHandlerFunction(file, name)) return false;
+  return true;
+}
+
+function isBooleanLiteral(node: ts.Node): boolean {
+  return node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword;
+}
+
+function expressionName(node: ts.Expression): string {
+  return node.getText().replace(/\s+/g, "");
+}
+
+function isBooleanCallName(name: string): boolean {
+  return (
+    isPredicateBooleanName(name) ||
+    ["includes", "some", "every", "has", "startsWith", "endsWith", "test"].includes(name)
+  );
+}
+
+function isBooleanishExpression(node: ts.Expression): boolean {
+  if (isBooleanLiteral(node)) return true;
+  if (ts.isParenthesizedExpression(node)) return isBooleanishExpression(node.expression);
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken)
+    return true;
+  if (ts.isBinaryExpression(node)) {
+    if (
+      node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken
+    ) {
+      return isBooleanishExpression(node.left) && isBooleanishExpression(node.right);
+    }
+
+    const comparisonOperators = new Set([
+      ts.SyntaxKind.EqualsEqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsEqualsToken,
+      ts.SyntaxKind.EqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsToken,
+      ts.SyntaxKind.GreaterThanToken,
+      ts.SyntaxKind.GreaterThanEqualsToken,
+      ts.SyntaxKind.LessThanToken,
+      ts.SyntaxKind.LessThanEqualsToken,
+      ts.SyntaxKind.InKeyword,
+      ts.SyntaxKind.InstanceOfKeyword,
+    ]);
+    return comparisonOperators.has(node.operatorToken.kind);
+  }
+  if (ts.isCallExpression(node)) {
+    const expression = node.expression;
+    if (ts.isIdentifier(expression)) return isBooleanCallName(expression.text);
+    if (ts.isPropertyAccessExpression(expression)) return isBooleanCallName(expression.name.text);
+  }
+  return false;
+}
+
+function isJsxNode(node: ts.Node): boolean {
+  if (ts.isParenthesizedExpression(node)) return isJsxNode(node.expression);
+  return ts.isJsxElement(node) || ts.isJsxFragment(node) || ts.isJsxSelfClosingElement(node);
+}
+
+function jsxConditionTermCount(node: ts.Expression): number {
+  if (ts.isParenthesizedExpression(node)) return jsxConditionTermCount(node.expression);
+  if (
+    ts.isBinaryExpression(node) &&
+    (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  ) {
+    const rightCount = isJsxNode(node.right) ? 0 : jsxConditionTermCount(node.right);
+    return jsxConditionTermCount(node.left) + rightCount;
+  }
+  return 1;
+}
+
+function isSetterCall(node: ts.Node, setterName?: string): boolean {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false;
+  if (!/^set[A-Z]/.test(node.expression.text)) return false;
+  return setterName ? node.expression.text === setterName : true;
+}
+
+function hasNodeMatching(node: ts.Node, predicate: (child: ts.Node) => boolean): boolean {
+  if (predicate(node)) return true;
+  return node.getChildren().some((child) => hasNodeMatching(child, predicate));
+}
+
+function jsxTagNameText(tagName: ts.JsxTagNameExpression): string {
+  if (ts.isIdentifier(tagName)) return tagName.text;
+  return tagName.getText();
+}
+
+function jsxAttributeName(attribute: ts.JsxAttributeLike): string | null {
+  if (!ts.isJsxAttribute(attribute)) return null;
+  return ts.isIdentifier(attribute.name) ? attribute.name.text : attribute.name.getText();
+}
+
+function jsxAttributes(node: ts.JsxOpeningLikeElement): ts.JsxAttribute[] {
+  return node.attributes.properties.filter(ts.isJsxAttribute);
+}
+
+function hasJsxAttribute(node: ts.JsxOpeningLikeElement, name: string): boolean {
+  return jsxAttributes(node).some((attribute) => jsxAttributeName(attribute) === name);
+}
+
+function jsxStringAttributeValue(node: ts.JsxOpeningLikeElement, name: string): string | undefined {
+  const attribute = jsxAttributes(node).find((item) => jsxAttributeName(item) === name);
+  if (!attribute?.initializer || !ts.isStringLiteral(attribute.initializer)) return undefined;
+  return attribute.initializer.text;
+}
+
+function isJsxOpeningLikeElement(node: ts.Node): node is ts.JsxOpeningLikeElement {
+  return ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
+}
+
+function exportedArrowComponentFindings(file: SourceFile): Finding[] {
+  return file.lines.flatMap((line, index) => {
+    if (!/^\s*export\s+const\s+[A-Z]\w+\s*(?::[^=]+)?=/.test(line)) return [];
+
+    const declarationWindow = file.lines.slice(index, index + 6).join("\n");
+    if (!/=>/.test(declarationWindow)) return [];
+
+    return [
+      finding({
+        ruleId: "RC001",
+        severity: "error",
+        path: file.path,
+        line: index + 1,
+        message:
+          "Exported React components should be declared with `export function ComponentName(...)`.",
+      }),
+    ];
+  });
+}
+
+function reactNamespaceFindings(file: SourceFile): Finding[] {
+  return lineFindings(
+    file,
+    "RC009",
+    "error",
+    (line) =>
+      /\bReact\./.test(line) ||
+      /import\s+(?:\*\s+as\s+React|type\s+React)\s+from\s+"react"/.test(line),
+    "Import React values and types by name instead of using the `React.` namespace.",
+  );
+}
+
+function exportedComponentPropsFindings(file: SourceFile): Finding[] {
+  if (isRouteFile(file) || file.path.startsWith("src/components/ui/")) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isFunctionDeclaration(node) || !node.name || !hasExportModifier(node)) return [];
+    const componentName = node.name.text;
+    if (!/^[A-Z]/.test(componentName)) return [];
+
+    const firstParam = node.parameters[0];
+    if (!firstParam?.type) return [];
+
+    const expectedName = `${componentName}Props`;
+    if (isNamedType(firstParam.type, expectedName)) return [];
+
+    return [
+      finding({
+        ruleId: "RC003",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, firstParam),
+        message: `Exported component props should be named \`${expectedName}\`, not inline or shared loosely.`,
+      }),
+    ];
+  });
+}
+
+function isPropsShape(node: ts.Node): node is ts.InterfaceDeclaration | ts.TypeAliasDeclaration {
+  const name =
+    ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ? node.name.text : "";
+  return name.endsWith("Props");
+}
+
+function propMembers(
+  node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration,
+): ts.PropertySignature[] {
+  if (ts.isInterfaceDeclaration(node)) return node.members.filter(ts.isPropertySignature);
+  if (ts.isTypeLiteralNode(node.type)) return node.type.members.filter(ts.isPropertySignature);
+  return [];
+}
+
+function isVoidCallback(typeNode: ts.TypeNode | undefined): boolean {
+  if (!typeNode || !ts.isFunctionTypeNode(typeNode)) return false;
+  const returnType = typeNode.type?.getText().replace(/\s+/g, "");
+  return returnType === "void" || returnType === "Promise<void>";
+}
+
+function isBooleanType(typeNode: ts.TypeNode | undefined): boolean {
+  return typeNode?.kind === ts.SyntaxKind.BooleanKeyword;
+}
+
+function isPredicateBooleanName(name: string): boolean {
+  return /^(is|has|can|should|was|were|did|does|shows|show|allows|allow|enables|enable)[A-Z]/.test(
+    name,
+  );
+}
+
+const BOOLEAN_PROP_EXCEPTIONS = new Set([
+  "active",
+  "approved",
+  "checked",
+  "collapsed",
+  "committed",
+  "correct",
+  "disabled",
+  "expanded",
+  "focusMode",
+  "hidden",
+  "invalid",
+  "loading",
+  "open",
+  "passed",
+  "pending",
+  "published",
+  "required",
+  "selected",
+  "valid",
+]);
+const BOOLEAN_LOCAL_EXCEPTIONS = new Set(
+  Array.from(BOOLEAN_PROP_EXCEPTIONS).filter((name) => !["invalid", "valid"].includes(name)),
+);
+
+function propsSignatureFindings(file: SourceFile): Finding[] {
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!isPropsShape(node)) return [];
+
+    return propMembers(node).flatMap((member) => {
+      const name = propertyNameText(member.name);
+      if (!name) return [];
+
+      const callbackFinding =
+        isVoidCallback(member.type) && !/^on[A-Z]/.test(name)
+          ? [
+              finding({
+                ruleId: "PR001",
+                severity: "error" as const,
+                path: file.path,
+                line: lineForNode(file, member),
+                message: `Void callback prop \`${name}\` should be named \`onEvent\`.`,
+              }),
+            ]
+          : [];
+
+      const booleanFinding =
+        isBooleanType(member.type) &&
+        !isPredicateBooleanName(name) &&
+        !BOOLEAN_PROP_EXCEPTIONS.has(name)
+          ? [
+              finding({
+                ruleId: "PR002",
+                severity: "error" as const,
+                path: file.path,
+                line: lineForNode(file, member),
+                message: `Boolean prop \`${name}\` should read like a predicate unless it mirrors an API or UI primitive.`,
+              }),
+            ]
+          : [];
+
+      return [...callbackFinding, ...booleanFinding];
+    });
+  });
+}
+
+function localBooleanNameFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || !node.initializer)
+      return [];
+
+    const name = node.name.text;
+    const isBoolean =
+      node.type?.kind === ts.SyntaxKind.BooleanKeyword || isBooleanishExpression(node.initializer);
+    if (!isBoolean || isPredicateBooleanName(name) || BOOLEAN_LOCAL_EXCEPTIONS.has(name)) return [];
+
+    return [
+      finding({
+        ruleId: "PR003",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `Boolean local \`${name}\` should use a predicate-shaped name.`,
+      }),
+    ];
+  });
+}
+
+function complexJsxConditionFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isJsxExpression(node) || !node.expression) return [];
+    const expression = node.expression;
+    if (!ts.isBinaryExpression(expression)) return [];
+    if (jsxConditionTermCount(expression) < 3) return [];
+
+    return [
+      finding({
+        ruleId: "PR004",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, expression),
+        message: "Extract complex JSX conditions into a semantic boolean before rendering.",
+      }),
+    ];
+  });
+}
+
+function inlineCallbackFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isJsxAttribute(node)) return [];
+    const attributeName = jsxAttributeName(node);
+    if (!attributeName || !/^on[A-Z]/.test(attributeName)) return [];
+    if (!node.initializer || !ts.isJsxExpression(node.initializer)) return [];
+
+    const expression = node.initializer.expression;
+    if (!expression || (!ts.isArrowFunction(expression) && !ts.isFunctionExpression(expression))) {
+      return [];
+    }
+
+    const hasMultiStatementBody =
+      ts.isBlock(expression.body) && expression.body.statements.length > 1;
+    const hasInlineAwait = hasNodeMatching(expression.body, ts.isAwaitExpression);
+    const hasInlineBranch = hasNodeMatching(
+      expression.body,
+      (child) =>
+        ts.isIfStatement(child) || ts.isSwitchStatement(child) || ts.isConditionalExpression(child),
+    );
+
+    if (!hasMultiStatementBody && !hasInlineAwait && !hasInlineBranch) return [];
+
+    return [
+      finding({
+        ruleId: "PR005",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: "Extract branching, async, or multi-statement JSX callbacks into a named handler.",
+      }),
+    ];
+  });
+}
+
+function exportedInlineParamTypeFindings(file: SourceFile): Finding[] {
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isFunctionDeclaration(node) || !isExportedNonComponentFunction(file, node)) return [];
+
+    return node.parameters.flatMap((parameter) =>
+      parameter.type && isInlinePropsType(parameter.type)
+        ? [
+            finding({
+              ruleId: "CS006",
+              severity: "error" as const,
+              path: file.path,
+              line: lineForNode(file, parameter),
+              message:
+                "Exported functions and hooks should use a named parameter type, not an inline object type.",
+            }),
+          ]
+        : [],
+    );
+  });
+}
+
+function exportedReturnTypeFindings(file: SourceFile): Finding[] {
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isFunctionDeclaration(node) || !isExportedNonComponentFunction(file, node)) return [];
+    if (node.type) return [];
+
+    return [
+      finding({
+        ruleId: "CS007",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: "Exported non-component functions should declare an explicit return type.",
+      }),
+    ];
+  });
+}
+
+function topLevelFunctionName(node: ts.Statement): string | null {
+  if (ts.isFunctionDeclaration(node) && node.name) return node.name.text;
+  if (!ts.isVariableStatement(node)) return null;
+
+  const [declaration] = node.declarationList.declarations;
+  if (!declaration || !ts.isIdentifier(declaration.name)) return null;
+  if (
+    !declaration.initializer ||
+    (!ts.isArrowFunction(declaration.initializer) &&
+      !ts.isFunctionExpression(declaration.initializer))
+  ) {
+    return null;
+  }
+  return declaration.name.text;
+}
+
+function componentFileOrderFindings(file: SourceFile): Finding[] {
+  if (
+    !file.path.endsWith(".tsx") ||
+    isTestOrStoryFile(file) ||
+    isRouteFile(file) ||
+    file.path.startsWith("src/components/ui/")
+  ) {
+    return [];
+  }
+
+  const firstExportedComponent = file.ast.statements.find(
+    (statement) =>
+      ts.isFunctionDeclaration(statement) &&
+      statement.name &&
+      hasExportModifier(statement) &&
+      isComponentName(statement.name.text),
+  );
+  if (!firstExportedComponent) return [];
+
+  const componentLine = lineForNode(file, firstExportedComponent);
+
+  return file.ast.statements.flatMap((statement) => {
+    if (
+      statement === firstExportedComponent ||
+      ts.isImportDeclaration(statement) ||
+      ts.isExpressionStatement(statement)
+    ) {
+      return [];
+    }
+
+    const name = topLevelFunctionName(statement);
+    if (
+      name &&
+      isComponentName(name) &&
+      !hasExportModifier(statement) &&
+      lineForNode(file, statement) < componentLine
+    ) {
+      return [
+        finding({
+          ruleId: "RC008",
+          severity: "error" as const,
+          path: file.path,
+          line: lineForNode(file, statement),
+          message: `Local subcomponent \`${name}\` should live after the primary exported component.`,
+        }),
+      ];
+    }
+
+    const declaredName =
+      ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+        ? statement.name.text
+        : null;
+    if (declaredName?.endsWith("Props") && lineForNode(file, statement) > componentLine) {
+      return [
+        finding({
+          ruleId: "RC008",
+          severity: "error" as const,
+          path: file.path,
+          line: lineForNode(file, statement),
+          message: `Props type \`${declaredName}\` should be declared before the component.`,
+        }),
+      ];
+    }
+
+    return [];
+  });
+}
+
+function sizeBudgetFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+  if (file.path.startsWith("src/components/ui/")) return [];
+
+  const fileFinding =
+    file.lines.length > FILE_LINE_BUDGET
+      ? [
+          finding({
+            ruleId: "CS011",
+            severity: "error" as const,
+            path: file.path,
+            message: `File has ${file.lines.length} lines; split it before it exceeds the ${FILE_LINE_BUDGET}-line budget.`,
+            context: { lines: file.lines.length, budget: FILE_LINE_BUDGET },
+          }),
+        ]
+      : [];
+
+  const functionFindings = Array.from(walkAst(file)).flatMap((node) => {
+    if (!isTopLevelStatement(node)) return [];
+    if (!ts.isFunctionDeclaration(node) || !node.name) return [];
+
+    const lineCount = nodeEndLine(file, node) - lineForNode(file, node) + 1;
+    if (lineCount <= FUNCTION_LINE_BUDGET) return [];
+
+    return [
+      finding({
+        ruleId: "CS012",
+        severity: "error" as const,
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `Function \`${node.name.text}\` has ${lineCount} lines; split it before it exceeds the ${FUNCTION_LINE_BUDGET}-line budget.`,
+        context: { functionName: node.name.text, lines: lineCount, budget: FUNCTION_LINE_BUDGET },
+      }),
+    ];
+  });
+
+  return [...fileFinding, ...functionFindings];
+}
+
+function hookTupleReturnFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isFunctionDeclaration(node) || !node.name || !/^use[A-Z]/.test(node.name.text)) {
+      return [];
+    }
+
+    return Array.from(walkAst(file, node)).flatMap((child) => {
+      if (!ts.isReturnStatement(child) || !child.expression) return [];
+      const expression = ts.isAsExpression(child.expression)
+        ? child.expression.expression
+        : child.expression;
+      if (!ts.isArrayLiteralExpression(expression)) return [];
+
+      return [
+        finding({
+          ruleId: "ST004",
+          severity: "error" as const,
+          path: file.path,
+          line: lineForNode(file, child),
+          message: `Hook \`${node.name?.text}\` should return a named object instead of a tuple.`,
+        }),
+      ];
+    });
+  });
+}
+
+function todoCommentFindings(file: SourceFile): Finding[] {
+  return file.lines.flatMap((line, index) => {
+    if (!/\b(?:TODO|FIXME)\b/i.test(line)) return [];
+    if (/\b(?:TODO|FIXME)\([^)]+\):\s+\S+/.test(line) || /https?:\/\/|#[0-9]+/.test(line)) {
+      return [];
+    }
+
+    return [
+      finding({
+        ruleId: "CS008",
+        severity: "error",
+        path: file.path,
+        line: index + 1,
+        message: "TODO/FIXME comments need an owner/context, e.g. `TODO(scope): reason`.",
+      }),
+    ];
+  });
+}
+
+function magicLiteralFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      ["setTimeout", "setInterval"].includes(node.expression.text)
+    ) {
+      const delay = node.arguments[1];
+      if (delay && ts.isNumericLiteral(delay)) {
+        return [
+          finding({
+            ruleId: "CS009",
+            severity: "error" as const,
+            path: file.path,
+            line: lineForNode(file, delay),
+            message: "Timer durations should be named constants.",
+          }),
+        ];
+      }
+    }
+
+    if (!ts.isBinaryExpression(node) || !ts.isNumericLiteral(node.right)) return [];
+    const leftName = expressionName(node.left);
+    const comparesRoundCount = /(?:roundCount|sessionRounds|totalRounds)$/.test(leftName);
+    const comparesThreshold =
+      node.operatorToken.kind === ts.SyntaxKind.GreaterThanToken ||
+      node.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
+      node.operatorToken.kind === ts.SyntaxKind.LessThanToken ||
+      node.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken;
+    if (!comparesRoundCount || !comparesThreshold || Number(node.right.text) === 0) return [];
+
+    return [
+      finding({
+        ruleId: "CS009",
+        severity: "error" as const,
+        path: file.path,
+        line: lineForNode(file, node.right),
+        message: "Round/session thresholds should be named constants.",
+      }),
+    ];
+  });
+}
+
+function branchExtensibilityFindings(file: SourceFile): Finding[] {
+  if (!file.path.startsWith("src/components/modules/") && !file.path.startsWith("src/store/")) {
+    return [];
+  }
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (
+      ts.isSwitchStatement(node) &&
+      /(module|mode|challenge_type)/.test(expressionName(node.expression))
+    ) {
+      return [
+        finding({
+          ruleId: "CS010",
+          severity: "error" as const,
+          path: file.path,
+          line: lineForNode(file, node),
+          message:
+            "Prefer a typed registry/map over switch dispatch for extensible module, mode, or challenge behavior.",
+        }),
+      ];
+    }
+
+    return [];
+  });
+}
+
+function formConventionFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  const hasFormElement = /<form\b/.test(file.content);
+  const usesReactHookForm = /\buseForm(?:\s*<[^)]*>)?\s*\(/.test(file.content);
+  const usesZodResolver = /\bzodResolver\s*\(/.test(file.content);
+
+  return [
+    ...(hasFormElement && !usesReactHookForm
+      ? [
+          finding({
+            ruleId: "RC004",
+            severity: "error" as const,
+            path: file.path,
+            message: "Real forms should use React Hook Form instead of hand-rolled form state.",
+          }),
+        ]
+      : []),
+    ...(usesReactHookForm && !usesZodResolver
+      ? [
+          finding({
+            ruleId: "RC005",
+            severity: "error" as const,
+            path: file.path,
+            message: "React Hook Form forms should use a Zod resolver.",
+          }),
+        ]
+      : []),
+  ];
+}
+
+function motionConventionFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx")) return [];
+
+  return [
+    ...lineFindings(
+      file,
+      "RC006",
+      "error",
+      (line) => /\bfrom\s+["']framer-motion["']/.test(line),
+      "Use `motion/react`; do not import from `framer-motion`.",
+    ),
+    ...lineFindings(
+      file,
+      "RC007",
+      "error",
+      (line) => /initial=\{\{\s*opacity:\s*0,\s*y:\s*8\s*\}\}/.test(line),
+      "Use the shared module enter animation constant instead of repeating the literal.",
+    ),
+  ];
+}
+
+function isInteractiveNativeTag(tagName: string): boolean {
+  return ["a", "button", "input", "select", "summary", "textarea"].includes(tagName);
+}
+
+function accessibilityFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!isJsxOpeningLikeElement(node)) return [];
+
+    const tagName = jsxTagNameText(node.tagName);
+    const hasOnClick = hasJsxAttribute(node, "onClick");
+
+    const clickFinding =
+      hasOnClick &&
+      /^[a-z]+$/.test(tagName) &&
+      !isInteractiveNativeTag(tagName) &&
+      (!hasJsxAttribute(node, "role") ||
+        !hasJsxAttribute(node, "tabIndex") ||
+        (!hasJsxAttribute(node, "onKeyDown") && !hasJsxAttribute(node, "onKeyUp")))
+        ? [
+            finding({
+              ruleId: "AX001",
+              severity: "error" as const,
+              path: file.path,
+              line: lineForNode(file, node),
+              message:
+                "Clickable non-interactive elements need role, tabIndex, and keyboard handling.",
+            }),
+          ]
+        : [];
+
+    const imageFinding =
+      (tagName === "img" || tagName === "Image") && !hasJsxAttribute(node, "alt")
+        ? [
+            finding({
+              ruleId: "AX002",
+              severity: "error" as const,
+              path: file.path,
+              line: lineForNode(file, node),
+              message: "Images need explicit alt text, even when decorative.",
+            }),
+          ]
+        : [];
+
+    const iconButtonSize = jsxStringAttributeValue(node, "size");
+    const isIconButton =
+      (tagName === "button" || tagName === "Button") &&
+      hasOnClick &&
+      (iconButtonSize === "icon" || iconButtonSize === "icon-sm");
+    const iconButtonFinding =
+      isIconButton && !hasJsxAttribute(node, "aria-label") && !hasJsxAttribute(node, "title")
+        ? [
+            finding({
+              ruleId: "AX003",
+              severity: "error" as const,
+              path: file.path,
+              line: lineForNode(file, node),
+              message: "Icon-only buttons need an accessible name.",
+            }),
+          ]
+        : [];
+
+    return [...clickFinding, ...imageFinding, ...iconButtonFinding];
+  });
+}
+
+/**
+ * arch-type pinned this to two known files. Generalised here: any module that
+ * imports a `.json` file has taken in data the type system will happily lie
+ * about — `resolveJsonModule` infers a structure from today's file contents and
+ * asserts it as truth. Zod at that boundary is the only thing that makes the
+ * inferred type honest.
+ */
+function staticJsonBoundaryFindings(file: SourceFile): Finding[] {
+  const bindings = Array.from(
+    file.content.matchAll(/import\s+([A-Za-z0-9_]+)\s+from\s+["'][^"']+\.json["']/g),
+    (match) => match[1],
+  ).filter((binding): binding is string => Boolean(binding));
+
+  return bindings.flatMap((binding) =>
+    new RegExp(`(?:parse|safeParse)\\s*\\(\\s*${binding}\\s*\\)`).test(file.content)
+      ? []
+      : [
+          finding({
+            ruleId: "ZD002",
+            severity: "error" as const,
+            path: file.path,
+            ...lineFor(lineForText(file, binding)),
+            message: `Static JSON import \`${binding}\` must be parsed with a Zod schema.`,
+          }),
+        ],
+  );
+}
+
+/**
+ * `exactOptionalPropertyTypes` distinguishes "absent" from "present and
+ * undefined", so an optional field cannot be assigned `undefined` directly.
+ */
+function lineFor(line: number | undefined): { line?: number } {
+  return line === undefined ? {} : { line };
+}
+
+function serverActionConventionFindings(file: SourceFile): Finding[] {
+  if (!/\/actions\.[tj]sx?$/.test(file.path)) return [];
+  if (/["']use server["']/.test(file.content)) return [];
+
+  return [
+    finding({
+      ruleId: "NX003",
+      severity: "error",
+      path: file.path,
+      message:
+        "Files named `actions` are reserved for Server Actions and must start with `use server`.",
+    }),
+  ];
+}
+
+function propertyAssignmentValue(
+  objectLiteral: ts.ObjectLiteralExpression,
+  propertyName: string,
+): ts.Expression | null {
+  const property = objectLiteral.properties.find((item) => {
+    if (!ts.isPropertyAssignment(item)) return false;
+    const name = item.name;
+    return (
+      (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+      name.text.toLowerCase() === propertyName.toLowerCase()
+    );
+  });
+
+  return property && ts.isPropertyAssignment(property) ? property.initializer : null;
+}
+
+function clientMutationFetchFindings(file: SourceFile): Finding[] {
+  if (
+    !isUseClientFile(file) ||
+    isTestOrStoryFile(file) ||
+    CLIENT_MUTATION_ROUTE_HANDLER_PREFIXES.some((prefix) => file.path.startsWith(prefix))
+  ) {
+    return [];
+  }
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isCallExpression(node) || expressionName(node.expression) !== "fetch") return [];
+    const [, init] = node.arguments;
+    if (!init || !ts.isObjectLiteralExpression(init)) return [];
+
+    const method = propertyAssignmentValue(init, "method");
+    if (!method || !ts.isStringLiteral(method) || !MUTATION_METHODS.has(method.text)) return [];
+
+    return [
+      finding({
+        ruleId: "NX004",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message:
+          "Client UI mutations should use Server Actions unless the route is an explicit API surface.",
+      }),
+    ];
+  });
+}
+
+function derivedStateEffectFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isCallExpression(node) || expressionName(node.expression) !== "useEffect") return [];
+    const callback = node.arguments[0];
+    if (!callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)))
+      return [];
+    if (!ts.isBlock(callback.body)) return [];
+    const statements = callback.body.statements;
+    if (statements.length !== 1) return [];
+    const [statement] = statements;
+    if (!statement || !ts.isExpressionStatement(statement) || !isSetterCall(statement.expression))
+      return [];
+
+    return [
+      finding({
+        ruleId: "ST002",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message:
+          "Do not mirror derived state in `useEffect`; compute it during render or with `useMemo`.",
+      }),
+    ];
+  });
+}
+
+function manualPendingStateFindings(file: SourceFile): Finding[] {
+  if (
+    !file.path.endsWith(".tsx") ||
+    isTestOrStoryFile(file) ||
+    /\buseTransition\s*\(/.test(file.content)
+  ) {
+    return [];
+  }
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (
+      (!ts.isFunctionDeclaration(node) &&
+        !ts.isFunctionExpression(node) &&
+        !ts.isArrowFunction(node)) ||
+      !node.body
+    ) {
+      return [];
+    }
+    if (!(
+      ts.canHaveModifiers(node) &&
+      ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+    )) {
+      return [];
+    }
+    if (!ts.isBlock(node.body)) return [];
+
+    const setterCalls = Array.from(walkAst(file, node.body)).filter((child) => isSetterCall(child));
+    const pendingSetters = setterCalls.flatMap((child) => {
+      if (!ts.isCallExpression(child) || !ts.isIdentifier(child.expression)) return [];
+      const [value] = child.arguments;
+      if (!value || value.kind !== ts.SyntaxKind.TrueKeyword) return [];
+      if (
+        !/^(setActing|setIsLoading|setLoading|setPending|setSubmitting)$/.test(
+          child.expression.text,
+        )
+      ) {
+        return [];
+      }
+      return [child.expression.text];
+    });
+
+    const hasAwait = hasNodeMatching(node.body, ts.isAwaitExpression);
+    const resetsPending = pendingSetters.some((setterName) =>
+      setterCalls.some((child) => {
+        if (!ts.isCallExpression(child) || !ts.isIdentifier(child.expression)) return false;
+        const [value] = child.arguments;
+        return child.expression.text === setterName && value?.kind === ts.SyntaxKind.FalseKeyword;
+      }),
+    );
+
+    if (!hasAwait || !resetsPending || pendingSetters.length === 0) return [];
+
+    return [
+      finding({
+        ruleId: "ST003",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message:
+          "Async pending UI should use `useTransition` instead of manually toggling loading state.",
+      }),
+    ];
+  });
+}
+
+const codeShapeRules: Rule[] = [
+  {
+    id: "CS001",
+    family: "CS",
+    description: "No broad any assertions.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        lineFindings(
+          file,
+          "CS001",
+          "error",
+          (line) => /\bas\s+any\b|:\s*any\b/.test(line),
+          "Avoid `any`; use `unknown`, a schema, or a narrow type.",
+        ),
+      ),
+  },
+  {
+    id: "CS002",
+    family: "CS",
+    description: "Double assertions are not used.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        lineFindings(
+          file,
+          "CS002",
+          "error",
+          (line) => /\bas\s+unknown\s+as\b/.test(line),
+          "Avoid double assertions; prefer a parser, type guard, or local adapter type.",
+        ),
+      ),
+  },
+  {
+    id: "CS003",
+    family: "CS",
+    description: "eslint-disable comments need a reason.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        anyLineFindings(
+          file,
+          "CS003",
+          "error",
+          (line) => /eslint-disable/.test(line) && !/\s--\s\S+/.test(line),
+          "Add a reason after `--` so the disable documents the constraint.",
+        ),
+      ),
+  },
+  {
+    id: "CS004",
+    family: "CS",
+    description: "Result discriminants use success/failure shape.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        lineFindings(
+          file,
+          "CS004",
+          "error",
+          (line) =>
+            /\bok\s*:\s*(?:true|false)\b/.test(line) ||
+            /\bexport\s+function\s+(?:ok|err)\b/.test(line),
+          "Fallible helpers should return `{ success: true, data }` or `{ success: false, message, statusCode }`.",
+        ),
+      ),
+  },
+  {
+    id: "CS005",
+    family: "CS",
+    description: "Comments do not document obvious mechanics.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        anyLineFindings(
+          file,
+          "CS005",
+          "error",
+          (line) =>
+            /^\s*\/\/\s*(Find|Load|Validate|Commit|Header|Layer|Main workspace)\b/.test(line),
+          "Remove obvious narration comments; keep comments for counterintuitive behavior, bugs, or constraints.",
+        ),
+      ),
+  },
+  {
+    id: "CS006",
+    family: "CS",
+    description: "Exported functions use named parameter types.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(exportedInlineParamTypeFindings),
+  },
+  {
+    id: "CS007",
+    family: "CS",
+    description: "Exported non-components declare return types.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(exportedReturnTypeFindings),
+  },
+  {
+    id: "CS008",
+    family: "CS",
+    description: "TODO/FIXME comments carry owner/context.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(todoCommentFindings),
+  },
+  {
+    id: "CS009",
+    family: "CS",
+    description: "Timing and round threshold literals are named.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(magicLiteralFindings),
+  },
+  {
+    id: "CS010",
+    family: "CS",
+    description: "Extensible branches use typed registries.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(branchExtensibilityFindings),
+  },
+  {
+    id: "CS011",
+    family: "CS",
+    description: "Files stay within the line budget.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(sizeBudgetFindings).filter((item) => item.ruleId === "CS011"),
+  },
+  {
+    id: "CS012",
+    family: "CS",
+    description: "Top-level functions stay within the line budget.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(sizeBudgetFindings).filter((item) => item.ruleId === "CS012"),
+  },
+];
+
+const reactComponentRules: Rule[] = [
+  {
+    id: "RC001",
+    family: "RC",
+    description: "Exported components use named function declarations.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.endsWith(".tsx") && !file.path.startsWith("src/stories/"))
+        .flatMap(exportedArrowComponentFindings),
+  },
+  {
+    id: "RC002",
+    family: "RC",
+    description: "React.FC is not used.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        lineFindings(
+          file,
+          "RC002",
+          "error",
+          (line) => /\bReact\.FC\b|\bFunctionComponent\b/.test(line),
+          "Avoid `React.FC`; use a named props interface and a function declaration.",
+        ),
+      ),
+  },
+  {
+    id: "RC003",
+    family: "RC",
+    description: "Exported components use component-named props.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.endsWith(".tsx") && !file.path.startsWith("src/stories/"))
+        .flatMap(exportedComponentPropsFindings),
+  },
+  {
+    id: "RC004",
+    family: "RC",
+    description: "Real forms use React Hook Form.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(formConventionFindings).filter((item) => item.ruleId === "RC004"),
+  },
+  {
+    id: "RC005",
+    family: "RC",
+    description: "React Hook Form uses Zod resolver.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(formConventionFindings).filter((item) => item.ruleId === "RC005"),
+  },
+  {
+    id: "RC006",
+    family: "RC",
+    description: "Motion imports use motion/react.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(motionConventionFindings).filter((item) => item.ruleId === "RC006"),
+  },
+  {
+    id: "RC007",
+    family: "RC",
+    description: "Shared motion literals are reused.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(motionConventionFindings).filter((item) => item.ruleId === "RC007"),
+  },
+  {
+    id: "RC008",
+    family: "RC",
+    description: "Component files keep props, primary component, then subcomponents ordered.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(componentFileOrderFindings),
+  },
+  {
+    id: "RC009",
+    family: "RC",
+    description: "React APIs and types are imported by name.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(reactNamespaceFindings),
+  },
+];
+
+const propRules: Rule[] = [
+  {
+    id: "PR001",
+    family: "PR",
+    description: "Void callback props use onEvent names.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.endsWith(".tsx"))
+        .flatMap(propsSignatureFindings)
+        .filter((item) => item.ruleId === "PR001"),
+  },
+  {
+    id: "PR002",
+    family: "PR",
+    description: "Boolean props use predicate names.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.endsWith(".tsx"))
+        .flatMap(propsSignatureFindings)
+        .filter((item) => item.ruleId === "PR002"),
+  },
+  {
+    id: "PR003",
+    family: "PR",
+    description: "Boolean locals use predicate names.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(localBooleanNameFindings),
+  },
+  {
+    id: "PR004",
+    family: "PR",
+    description: "Complex JSX conditions are extracted.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(complexJsxConditionFindings),
+  },
+  {
+    id: "PR005",
+    family: "PR",
+    description: "Inline JSX callbacks stay tiny.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(inlineCallbackFindings),
+  },
+];
+
+const storeRules: Rule[] = [
+  {
+    id: "ST001",
+    family: "ST",
+    description: "Zustand components select explicit slices.",
+    // The scene store arrives in Phase 1 step 2. Until then this matches
+    // nothing — which is a rule waiting, not a rule passing.
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap((file) =>
+        lineFindings(
+          file,
+          "ST001",
+          "error",
+          (line) =>
+            /\buseSceneStore\s*\(\s*\)/.test(line) ||
+            /\buseSceneStore\s*\(\s*\(?\s*state\s*\)?\s*=>\s*state\s*\)/.test(line),
+          "Use a selector for the exact store slice needed by the component. Subscribing to the whole scene re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
+        ),
+      ),
+  },
+  {
+    id: "ST002",
+    family: "ST",
+    description: "Derived state is not mirrored in effects.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(derivedStateEffectFindings),
+  },
+  {
+    id: "ST003",
+    family: "ST",
+    description: "Async pending UI uses transitions.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(manualPendingStateFindings),
+  },
+  {
+    id: "ST004",
+    family: "ST",
+    description: "Custom hooks return named objects.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(hookTupleReturnFindings),
+  },
+];
+
+const nextRules: Rule[] = [
+  {
+    id: "NX001",
+    family: "NX",
+    description: "Route client components do not read search params directly.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.startsWith("src/app/"))
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "NX001",
+            "error",
+            (line) => /\buseSearchParams\s*\(/.test(line),
+            "Parse `searchParams` in the server page and pass typed props into the client component.",
+          ),
+        ),
+  },
+  {
+    id: "NX002",
+    family: "NX",
+    description: "Route params and search params are parsed with Zod.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.startsWith("src/app/") && isRouteFile(file))
+        .filter((file) => /\b(params|searchParams)\b/.test(file.content))
+        .filter(
+          (file) =>
+            !/\.parse\s*\(|\.safeParse\s*\(|\bparseRouteParams\s*\(|\bparseSearchParams\s*\(/.test(
+              file.content,
+            ),
+        )
+        .map((file) =>
+          finding({
+            ruleId: "NX002",
+            severity: "error",
+            path: file.path,
+            message: "Parse route params/searchParams with a Zod schema before use.",
+          }),
+        ),
+  },
+  {
+    id: "NX003",
+    family: "NX",
+    description: "Server Action files are named honestly.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(serverActionConventionFindings),
+  },
+  {
+    id: "NX004",
+    family: "NX",
+    description: "Client UI mutations prefer Server Actions.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(clientMutationFetchFindings),
+  },
+];
+
+const accessibilityRules: Rule[] = [
+  {
+    id: "AX001",
+    family: "AX",
+    description: "Clickable non-interactive elements are keyboard reachable.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(accessibilityFindings).filter((item) => item.ruleId === "AX001"),
+  },
+  {
+    id: "AX002",
+    family: "AX",
+    description: "Images declare alt text.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(accessibilityFindings).filter((item) => item.ruleId === "AX002"),
+  },
+  {
+    id: "AX003",
+    family: "AX",
+    description: "Icon-only buttons have accessible names.",
+    run: ({ sourceFiles }) =>
+      sourceFiles.flatMap(accessibilityFindings).filter((item) => item.ruleId === "AX003"),
+  },
+];
+
+const zodBoundaryRules: Rule[] = [
+  {
+    id: "ZD001",
+    family: "ZD",
+    description: "Raw JSON consumption is isolated to the parser helper.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter(
+          (file) =>
+            !file.path.endsWith(".test.ts") &&
+            !file.path.endsWith(".test.tsx") &&
+            file.path !== "src/lib/http-json.ts",
+        )
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "ZD001",
+            "error",
+            (line) =>
+              /\.json\s*\(/.test(line) &&
+              !/Response\.json\s*\(/.test(line) &&
+              !/NextResponse\.json\s*\(/.test(line),
+            "Parse JSON boundary data through a Zod schema before product code consumes it.",
+          ),
+        ),
+  },
+  {
+    id: "ZD002",
+    family: "ZD",
+    description: "Static JSON imports are parsed with Zod.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(staticJsonBoundaryFindings),
+  },
+];
+
+const boundaryRules: Rule[] = [
+  {
+    id: "BD001",
+    family: "BD",
+    description: "Server components do not reach the renderer.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.startsWith("src/app/") && !isUseClientFile(file))
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "BD001",
+            "error",
+            (line) => /\bfrom\s+["']@\/render\//.test(line),
+            "Pixi touches `window` at import, so a server component that reaches `@/render` breaks prerender. Go through a Client Component that loads the board with `next/dynamic` and `ssr: false`.",
+          ),
+        ),
+  },
+  {
+    id: "BD002",
+    family: "BD",
+    description: "Server-only modules declare themselves server-only.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => SERVER_ONLY_MODULES.has(file.path))
+        .filter((file) => !/^import\s+["']server-only["'];/m.test(file.content))
+        .map((file) =>
+          finding({
+            ruleId: "BD002",
+            severity: "error",
+            path: file.path,
+            message:
+              'Start this module with `import "server-only";` — a build error if it ever reaches a client component, which is stronger than a lint rule.',
+          }),
+        ),
+  },
+];
+
+export const RULES: Rule[] = [
+  ...codeShapeRules,
+  ...reactComponentRules,
+  ...propRules,
+  ...storeRules,
+  ...nextRules,
+  ...zodBoundaryRules,
+  ...accessibilityRules,
+  ...boundaryRules,
+];
+
+function selectedRules(families?: Set<RuleFamily>): Rule[] {
+  if (!families || families.size === 0) return RULES;
+  return RULES.filter((rule) => families.has(rule.family));
+}
+
+/**
+ * Known, accepted violations — `code-style.md` calls these migration notes:
+ * "Existing violations can be marked as migration notes and cleaned when
+ * touched, unless they are runtime bugs."
+ *
+ * They are downgraded to `info` rather than dropped. A finding that disappears
+ * stops being debt and starts being a lie, and a gate that fails forever gets
+ * ignored — this is the only shape that avoids both.
+ *
+ * Adding an entry is a decision to defer, so each one carries its reason and is
+ * expected to leave again.
+ */
+const MIGRATION_NOTES = new Map<string, string>([
+  [
+    "CS011:src/engine/schema.ts",
+    "The canonical schema is deliberately one file — README and docs/SCHEMA.md both point at it as the single place the document format is defined. Splitting it is a real refactor (a `schema/` folder re-exported from one module), not a line-count fix, and it should happen when the solver lands and the file grows again.",
+  ],
+]);
+
+function applyMigrationNotes(item: Finding): Finding {
+  const note = MIGRATION_NOTES.get(`${item.ruleId}:${item.path}`);
+  if (!note) return item;
+
+  return { ...item, severity: "info", message: `${item.message} [migration note] ${note}` };
+}
+
+export function runChecks(options: RunOptions): Finding[] {
+  const repoRoot = path.resolve(options.repoRoot);
+  const sourceFiles = sourceFilesForOptions(repoRoot, options.paths ?? []);
+  const context: CheckContext = { repoRoot, sourceFiles };
+
+  return selectedRules(options.families)
+    .flatMap((rule) => rule.run(context))
+    .map(applyMigrationNotes)
+    .sort((a, b) =>
+      `${a.path}:${a.line ?? 0}:${a.ruleId}`.localeCompare(`${b.path}:${b.line ?? 0}:${b.ruleId}`),
+    );
+}
+
+export function summarize(findings: Finding[]): {
+  total: number;
+  bySeverity: Record<Severity, number>;
+  byRule: Record<string, number>;
+} {
+  const bySeverity = SEVERITIES.reduce<Record<Severity, number>>(
+    (counts, severity) => ({ ...counts, [severity]: 0 }),
+    { error: 0, warn: 0, info: 0 },
+  );
+
+  return findings.reduce(
+    (summary, item) => ({
+      total: summary.total + 1,
+      bySeverity: {
+        ...summary.bySeverity,
+        [item.severity]: summary.bySeverity[item.severity] + 1,
+      },
+      byRule: {
+        ...summary.byRule,
+        [item.ruleId]: (summary.byRule[item.ruleId] ?? 0) + 1,
+      },
+    }),
+    { total: 0, bySeverity, byRule: {} as Record<string, number> },
+  );
+}
+
+export function formatText(findings: Finding[]): string {
+  if (findings.length === 0) return "No code-style findings.\n";
+
+  const summary = summarize(findings);
+  const sections = SEVERITIES.flatMap((severity) => {
+    const bucket = findings.filter((item) => item.severity === severity);
+    if (bucket.length === 0) return [];
+
+    return [
+      `\n=== ${severity.toUpperCase()} (${bucket.length}) ===`,
+      ...bucket.map((item) => {
+        const location = item.line ? `${item.path}:${item.line}` : item.path;
+        return `  [${item.ruleId}] ${location}: ${item.message}`;
+      }),
+    ];
+  });
+
+  const ruleSummary = Object.entries(summary.byRule)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([ruleId, count]) => `  ${ruleId}: ${count}`);
+
+  return [
+    ...sections,
+    "\n=== Rule summary ===",
+    ...ruleSummary,
+    `\nTotal: ${summary.total} (${summary.bySeverity.error} error, ${summary.bySeverity.warn} warn, ${summary.bySeverity.info} info)`,
+    "",
+  ].join("\n");
+}
+
+export function formatJson(findings: Finding[]): string {
+  return JSON.stringify(
+    {
+      summary: summarize(findings),
+      findings,
+    },
+    null,
+    2,
+  );
+}
+
+export function hasFailingFindings(findings: Finding[], failOnWarn: boolean): boolean {
+  return findings.some(
+    (item) => item.severity === "error" || (failOnWarn && item.severity === "warn"),
+  );
+}
+
+function parseFamily(value: string): RuleFamily {
+  const normalized = value.toUpperCase();
+  if (RULE_FAMILIES.includes(normalized as RuleFamily)) return normalized as RuleFamily;
+  throw new Error(`Unknown rule family \`${value}\`. Expected one of: ${RULE_FAMILIES.join(", ")}`);
+}
+
+function parseOutputFormat(value: string): OutputFormat {
+  if (value === "text" || value === "json") return value;
+  throw new Error("`--format` must be `text` or `json`.");
+}
+
+function parseArgs(
+  args: string[],
+  options: CliOptions = {
+    format: "text",
+    failOnWarn: false,
+    quiet: false,
+    families: new Set<RuleFamily>(),
+    paths: [],
+  },
+): CliOptions {
+  const [arg, ...rest] = args;
+  if (!arg) return options;
+
+  if (arg === "--") {
+    return parseArgs(rest, options);
+  }
+
+  if (arg === "--format") {
+    const [value, ...tail] = rest;
+    if (!value) throw new Error("`--format` requires a value.");
+    return parseArgs(tail, { ...options, format: parseOutputFormat(value) });
+  }
+
+  if (arg === "--family" || arg === "-f") {
+    const [value, ...tail] = rest;
+    if (!value) throw new Error("`--family` requires a value.");
+    return parseArgs(tail, {
+      ...options,
+      families: new Set([...options.families, parseFamily(value)]),
+    });
+  }
+
+  if (arg === "--fail-on-warn") {
+    return parseArgs(rest, { ...options, failOnWarn: true });
+  }
+
+  if (arg === "--quiet" || arg === "-q") {
+    return parseArgs(rest, { ...options, quiet: true });
+  }
+
+  if (arg === "--help" || arg === "-h") {
+    throw new Error(
+      [
+        "Usage: tsx scripts/check-code-style.ts [--format text|json] [--family FAMILY] [--fail-on-warn] [--quiet] [paths...]",
+        `Families: ${RULE_FAMILIES.join(", ")}`,
+      ].join("\n"),
+    );
+  }
+
+  if (arg.startsWith("-")) throw new Error(`Unknown option \`${arg}\`.`);
+  return parseArgs(rest, { ...options, paths: [...options.paths, arg] });
+}
+
+function main(): number {
+  try {
+    const options = parseArgs(process.argv.slice(2));
+    const findings = runChecks({
+      repoRoot: process.cwd(),
+      families: options.families,
+      paths: options.paths,
+    });
+
+    const failing = hasFailingFindings(findings, options.failOnWarn);
+
+    if (!options.quiet || failing) {
+      process.stdout.write(options.format === "json" ? formatJson(findings) : formatText(findings));
+    }
+
+    return failing ? 1 : 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`${message}\n`);
+    return 2;
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  process.exitCode = main();
+}

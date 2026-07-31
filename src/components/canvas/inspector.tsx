@@ -7,8 +7,10 @@
  * all render here with different contents; edges matter most, since the
  * failure model lives on them.
  */
-export const Inspector = () => (
-  <aside className="inspector">
-    <p className="inspector__empty">Nothing selected</p>
-  </aside>
-);
+export function Inspector() {
+  return (
+    <aside className="inspector">
+      <p className="inspector__empty">Nothing selected</p>
+    </aside>
+  );
+}
