@@ -16,11 +16,11 @@ Read `CLAUDE.md` first — the invariants there are not negotiable within this m
 
 Load `registry/components/*.yaml` into a typed `ComponentDef` map at startup.
 
-- Validate against `types.ts` — a malformed component fails loudly at load, not lazily
+- Validate against `src/state/types.ts` — a malformed component fails loudly at load, not lazily
   at solve
 - Resolve `Expr` values with a sandboxed evaluator: `params`, `replicas`, `workload` in
   scope, nothing else. No loops, no calls, no property assignment
-- Start with the three in `examples/components/`. Add `client`, `load_balancer`,
+- Start with the three in `registry/components/`. Add `client`, `load_balancer`,
   `worker`, `queue` — seven total is enough to build something interesting
 
 **Done when:** the registry loads, and a deliberately broken YAML file produces a clear
@@ -28,7 +28,7 @@ error naming the file and field.
 
 ## 2. Scene state + commands
 
-- `Scene` per `types.ts`, held in a store (nanostores or Zustand — pick one, it doesn't
+- `Scene` per `src/state/types.ts`, held in a store (nanostores or Zustand — pick one, it doesn't
   matter much at this size)
 - Every mutation goes through the `Command` union. **No direct state writes anywhere.**
 - Command log with undo/redo. Snapshot every N commands
@@ -114,7 +114,7 @@ Retries, timeouts, circuit breakers, backpressure, the fixed-point solver, rules
 findings, scenarios and grading, any LLM call, share links, content hashing, cost
 modelling, provenance, ownership, containers beyond visual grouping.
 
-All of it is designed for in `types.ts`. None of it belongs in milestone 1.
+All of it is designed for in `src/state/types.ts`. None of it belongs in milestone 1.
 
 ## The check at the end
 

@@ -23,7 +23,9 @@ a number against reality.
 | `src/state/types.ts`  | **Canonical.** The schema is whatever this file says.             |
 | `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.     |
 | `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.         |
-| `docs/MILESTONE-1.md` | What to build first.                                              |
+| `ROADMAP.md`          | **Sequencing and status.** Phases, and what is locked.            |
+| `DEVLOG.md`           | Narrative log, one entry per phase. Written as it happens.        |
+| `docs/MILESTONE-1.md` | Phase 1 in detail — tasks and acceptance criteria.                |
 | `registry/`           | Real files that parse. Keep them valid — they're the test corpus. |
 | `code-style.md`       | TypeScript and React conventions, carried over from arch-type.    |
 | `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.  |

@@ -13,10 +13,13 @@ Working title. `sdc/` is the committed identifier.
 
 ## Status
 
-Scaffold. Boots to an empty dark board under a pitched camera — the grid
+Phase 0 done. Boots to an empty dark board under a pitched camera — the grid
 converges to a real vanishing point — with an inspector sidebar. No solver, no
-components on the canvas, no camera controls yet. See `docs/MILESTONE-1.md` for
-what comes first.
+components on the canvas, no camera controls yet.
+
+Sequencing and status: [`ROADMAP.md`](./ROADMAP.md). Phase 1 in detail:
+[`docs/MILESTONE-1.md`](./docs/MILESTONE-1.md). How it is going, bugs included:
+[`DEVLOG.md`](./DEVLOG.md).
 
 `src/render/projection.ts` is the camera seam: dependency-free, exact
 closed-form inverse, and the only place the world-to-screen convention lives.

@@ -2,7 +2,7 @@
 
 **Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
 **Last updated:** 30 July 2026
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`types.ts`](./types.ts), `examples/`
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/state/types.ts`](../src/state/types.ts), `registry/`
 
 ---
 
@@ -127,7 +127,7 @@ reasons:
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./SCHEMA.md); types in [`types.ts`](./types.ts).
+Full spec in [`SCHEMA.md`](./SCHEMA.md); types in [`src/state/types.ts`](../src/state/types.ts).
 
 Four document kinds — `ComponentDef`, `Rule`, `Scenario`, `Scene`. All plain data, all
 diffable, none containing renderer state. The engine hardcodes none of them.
@@ -397,15 +397,27 @@ renderer-agnostic discipline in §5 stays, but as insurance rather than a live p
 
 ## 7. Build order
 
-1. `ComponentDef` + `Scene` + forward-pass propagation, **per-class from the start**.
-   No retries. This is a weekend and it's where you find out whether the thing is fun.
-   (Scalar→vector is the one retrofit that touches every line of the solver.)
-2. Retries + timeouts → fixed-point solver → cascade and divergence.
-3. `Rule` + matcher. Six rules.
-4. `Scenario` + beats + grading.
-5. Circuit breakers, fallbacks, cost.
+**The sequence and its current state live in [`ROADMAP.md`](../ROADMAP.md).** This
+section keeps only the reasoning behind the order, so the two cannot drift.
 
-Steps 1–2 are the differentiated part. Everything after is table stakes.
+**Why solver before everything.** Steps 1–2 — forward-pass propagation, then retries
+and the fixed point — are the differentiated part. Everything after is table stakes a
+competitor already ships. Building rules or scenarios first would produce a worse
+version of a free product with none of the thing that makes this one worth using.
+
+**Why per-class from the very first commit.** Scalar→vector is the one retrofit that
+touches every line of the solver. Doing it later is not a refactor, it is a rewrite,
+and it buys the finding a scalar can never produce: _"this store is at 320%, of which
+78% is analytics reads."_
+
+**Why the fixed point is step 2 and not step 5.** It is where cascading failure stops
+being a feature you build and starts being something the algorithm produces. Deferring
+it means shipping a forward-pass toy and discovering late that the interesting output
+was always downstream of iteration.
+
+**Why the first milestone is deliberately unambitious.** It exists to answer one
+question — is watching a database saturate fun to poke at? — before anything is built
+on the assumption that it is.
 
 ---
 
