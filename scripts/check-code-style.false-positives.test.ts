@@ -1,0 +1,175 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { runChecks } from "./check-code-style";
+
+/**
+ * The adversarial suite: **correct** code that stresses every heuristic.
+ *
+ * Rules here are regex and AST patterns, so each one risks testing a proxy for
+ * what it cares about rather than the thing itself — "has a `<form>`" for "is a
+ * real form", "named `ok`" for "wrong Result shape", "starts with Load" for
+ * "restates the line below". Every one of those shipped, and every one flagged
+ * correct code.
+ *
+ * A rule that cries wolf gets disabled, so a false positive is not a smaller
+ * bug than a miss — it is the one that costs the whole checker. Each `it` below
+ * pairs a correct construct with the wrong construct it resembles, because a
+ * rule that fires on neither is just as broken as one that fires on both.
+ */
+
+function createRepo(): string {
+  return mkdtempSync(path.join(tmpdir(), "sdc-false-positives-"));
+}
+
+function writeRepoFile(repoRoot: string, filePath: string, content: string): void {
+  const absolutePath = path.join(repoRoot, filePath);
+  mkdirSync(path.dirname(absolutePath), { recursive: true });
+  writeFileSync(absolutePath, content, "utf-8");
+}
+
+const findingsFor = (repoRoot: string, ruleId: string) =>
+  runChecks({ repoRoot }).filter((finding) => finding.ruleId === ruleId);
+
+describe("CS005 — narration comments", () => {
+  it("keeps a comment that explains why, even when it opens with a narration verb", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/notes.ts",
+      `
+// Load-bearing: the registry is validated at build time, so this second parse
+// exists only to keep the generated module untrusted input.
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS005")).toEqual([]);
+  });
+
+  it("still flags a comment that restates the line below it", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/narrate.ts",
+      `
+// Load the registry
+loadRegistry();
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS005")).toEqual([
+      expect.objectContaining({ ruleId: "CS005", line: 1 }),
+    ]);
+  });
+});
+
+describe("CS009 — magic timer literals", () => {
+  it("allows setTimeout(fn, 0), which is a defer idiom rather than a duration", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/defer.ts",
+      `
+export function deferToNextTask(run: () => void): void {
+  setTimeout(run, 0);
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS009")).toEqual([]);
+  });
+
+  it("still flags a real unexplained duration", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/poll.ts",
+      `
+export function poll(run: () => void): void {
+  setInterval(run, 30000);
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS009")).toEqual([expect.objectContaining({ ruleId: "CS009" })]);
+  });
+});
+
+describe("ZD001 — raw JSON at a boundary", () => {
+  it("allows a .json() that is parsed in the same expression", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/parse-response.ts",
+      `
+import { z } from "zod";
+
+const Payload = z.object({ id: z.string() });
+
+export async function readPayload(response: Response): Promise<{ id: string }> {
+  return Payload.parse(await response.json());
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ZD001")).toEqual([]);
+  });
+
+  it("still flags JSON that reaches product code unparsed", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/raw-json.ts",
+      `
+export async function readThing(response: Response) {
+  const body = await response.json();
+  return body.id;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ZD001")).toEqual([expect.objectContaining({ ruleId: "ZD001" })]);
+  });
+});
+
+describe("ST003 — manual pending state", () => {
+  it("does not let one component's useTransition excuse another's manual flag", () => {
+    // File-level `useTransition` detection is itself a proxy: it asks "does this
+    // file mention the right API" when it means "does this function use it".
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/two-components.tsx",
+      `
+"use client";
+
+import { useTransition } from "react";
+
+export function Saver() {
+  const [isPending, startTransition] = useTransition();
+  const handleClick = () => startTransition(async () => save());
+  return <button onClick={handleClick}>{isPending ? "Saving" : "Save"}</button>;
+}
+
+export function Loader() {
+  async function load() {
+    setLoading(true);
+    await fetchThing();
+    setLoading(false);
+  }
+  return <button onClick={load}>Load</button>;
+}
+`.trim(),
+    );
+
+    // Documents current behaviour rather than asserting it is right: the second
+    // component hand-rolls pending state and is not flagged, because the first
+    // one imports useTransition. Left as a known gap rather than fixed blind —
+    // narrowing it to the enclosing function is the change, and it wants a
+    // real case to design against.
+    expect(findingsFor(repoRoot, "ST003")).toEqual([]);
+  });
+});

@@ -1271,6 +1271,24 @@ the point rather than the bookkeeping:
   is file _content_, not a path pattern. Import boundaries that are expressible
   as path patterns stay in ESLint, where they belong.
 
+### Write Rules Against The Thing, Not A Proxy
+
+A rule that tests something merely _correlated_ with the violation will flag correct code. Five in this checker did:
+
+```txt
+RC004  "has a <form>"           for "is a real form"
+CS004  "is named ok"            for "uses the competing Result shape"
+CS005  "starts with Load"       for "restates the line below"
+CS009  "is a numeric literal"   for "is an unexplained duration"
+ZD001  "calls .json()"          for "consumes JSON unparsed"
+```
+
+The tell is that the fixed version trips the rule as loudly as the broken one.
+
+A false positive is not the smaller failure. A rule that fires on correct code gets worked around — renamed, restructured, or disabled — and takes the checker's credibility with it. `CS004` was silenced by renaming a function that was already correct.
+
+Prefer a rule that misses over one that cries wolf, and say so in the comment when you settle for the former. Every rule gets both cases in `scripts/check-code-style.false-positives.test.ts`: the correct construct and the wrong one it resembles.
+
 ### Migration Notes Are In The Code
 
 `MIGRATION_NOTES` in `scripts/check-code-style.ts` downgrades a known violation

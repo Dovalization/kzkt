@@ -16,6 +16,35 @@ import ts from "typescript";
  * fenced Studio and Supabase, whereas the boundary that matters here is the
  * server/client one that ESLint structurally cannot see, because it depends on
  * whether a file carries a `"use client"` directive.
+ *
+ * ---
+ *
+ * ## Before adding a rule: do not encode a proxy
+ *
+ * Five rules here shipped testing something *correlated with* the violation
+ * instead of the violation, and every one of them flagged correct code:
+ *
+ *   RC004  "has a `<form>`"          for "is a real form"
+ *   CS004  "is named `ok`"           for "uses the competing Result shape"
+ *   CS005  "starts with Load"        for "restates the line below"
+ *   CS009  "is a numeric literal"    for "is an unexplained duration"
+ *   ZD001  "calls `.json()`"         for "consumes JSON unparsed"
+ *
+ * The tell is the same every time: the *fixed* version trips the rule as
+ * loudly as the broken one. `Payload.parse(await response.json())` still calls
+ * `.json()`; a comment explaining why still starts with "Load".
+ *
+ * A false positive is not the smaller failure. A rule that fires on correct
+ * code gets worked around — renamed, restructured, or disabled — and takes the
+ * rest of the checker's credibility with it. CS004 was silenced by renaming a
+ * function that was already right.
+ *
+ * So: write the predicate against the thing itself. When that is genuinely not
+ * expressible, prefer a rule that misses over one that cries wolf, and say so
+ * in the comment. Then add both cases to
+ * `check-code-style.false-positives.test.ts` — the correct construct *and* the
+ * wrong one it resembles, because a rule that fires on neither is as broken as
+ * one that fires on both.
  */
 const RULE_FAMILIES = ["CS", "RC", "PR", "ST", "NX", "ZD", "AX", "BD"] as const;
 const SEVERITIES = ["error", "warn", "info"] as const;
@@ -871,7 +900,11 @@ function magicLiteralFindings(file: SourceFile): Finding[] {
       ["setTimeout", "setInterval"].includes(node.expression.text)
     ) {
       const delay = node.arguments[1];
-      if (delay && ts.isNumericLiteral(delay)) {
+      // `setTimeout(fn, 0)` is not a duration — it is "after the current task",
+      // an idiom with no magic number in it. Naming it `DELAY_MS = 0` would be
+      // strictly worse, which is the tell that the rule was testing "is a
+      // numeric literal" when it meant "is an unexplained duration".
+      if (delay && ts.isNumericLiteral(delay) && delay.text !== "0") {
         return [
           finding({
             ruleId: "CS009",
@@ -973,6 +1006,88 @@ function resultShapeFindings(file: SourceFile): Finding[] {
       `${message} An \`ok\`/\`err\` constructor is fine over that shape, but this file never mentions it.`,
     ),
   ];
+}
+
+/**
+ * `code-style.md`: "Do not write comments that restate the next line of code."
+ *
+ * The original rule matched a word list — a comment starting `Load`, `Validate`,
+ * `Find` and so on. That is a proxy for narration, and it flags the opposite
+ * case too: "Load-bearing: the registry is validated at build time, so this
+ * second parse exists only to keep the generated module untrusted input" is
+ * precisely the comment the rule wants to keep, and it starts with "Load".
+ *
+ * Restatement is checkable directly. A narration comment is short and its words
+ * reappear in the line beneath it — `// Load the registry` over
+ * `loadComponentRegistry()`. A comment that explains *why* says something the
+ * code does not, so it shares almost nothing with it.
+ */
+const NARRATION_STOP_WORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "to",
+  "for",
+  "of",
+  "in",
+  "on",
+  "at",
+  "is",
+  "it",
+  "this",
+  "that",
+  "from",
+  "with",
+  "into",
+]);
+
+const significantWords = (text: string): string[] =>
+  text
+    // Split camelCase and PascalCase first, or `loadRegistry` is one opaque
+    // token and never matches the `// Load the registry` above it — which is
+    // the exact case this rule exists for.
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2 && !NARRATION_STOP_WORDS.has(word));
+
+/** Longest comment we will call narration. Anything longer is explaining. */
+const NARRATION_WORD_BUDGET = 6;
+
+function narrationCommentFindings(file: SourceFile): Finding[] {
+  return file.lines.flatMap((line, index) => {
+    const comment = /^\s*\/\/\s*(.+?)\s*$/.exec(line)?.[1];
+    if (comment === undefined) return [];
+
+    const commentWords = significantWords(comment);
+    if (commentWords.length === 0 || commentWords.length > NARRATION_WORD_BUDGET) return [];
+
+    // The next line that is actually code — a narration comment sits directly
+    // above what it narrates, but a blank line between is still the same thing.
+    const nextCode = file.lines
+      .slice(index + 1, index + 3)
+      .find((candidate) => candidate.trim().length > 0 && !isCommentLine(candidate));
+    if (nextCode === undefined) return [];
+
+    const codeWords = new Set(significantWords(nextCode));
+    const restated = commentWords.filter((word) => codeWords.has(word));
+
+    // Every significant word already appears in the code below it.
+    if (restated.length < commentWords.length) return [];
+
+    return [
+      finding({
+        ruleId: "CS005",
+        severity: "error",
+        path: file.path,
+        line: index + 1,
+        message:
+          "This comment restates the line below it. Keep comments for counterintuitive behavior, bugs, or constraints.",
+      }),
+    ];
+  });
 }
 
 function formConventionFindings(file: SourceFile): Finding[] {
@@ -1361,17 +1476,7 @@ const codeShapeRules: Rule[] = [
     id: "CS005",
     family: "CS",
     description: "Comments do not document obvious mechanics.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap((file) =>
-        anyLineFindings(
-          file,
-          "CS005",
-          "error",
-          (line) =>
-            /^\s*\/\/\s*(Find|Load|Validate|Commit|Header|Layer|Main workspace)\b/.test(line),
-          "Remove obvious narration comments; keep comments for counterintuitive behavior, bugs, or constraints.",
-        ),
-      ),
+    run: ({ sourceFiles }) => sourceFiles.flatMap(narrationCommentFindings),
   },
   {
     id: "CS006",
@@ -1676,7 +1781,12 @@ const zodBoundaryRules: Rule[] = [
             (line) =>
               /\.json\s*\(/.test(line) &&
               !/Response\.json\s*\(/.test(line) &&
-              !/NextResponse\.json\s*\(/.test(line),
+              !/NextResponse\.json\s*\(/.test(line) &&
+              // Already parsed, right here: `Payload.parse(await response.json())`.
+              // The rule wants JSON that reaches product code unparsed, and
+              // "calls .json()" was a proxy for that — it flagged the fixed
+              // version as loudly as the broken one.
+              !/\.(?:safeParse|parse)\s*\(/.test(line),
             "Parse JSON boundary data through a Zod schema before product code consumes it.",
           ),
         ),
