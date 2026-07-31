@@ -1,6 +1,8 @@
 # Code Style
 
-This is the working style contract for `arch-type`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
+This is the working style contract for `system-design-canvas`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
+
+Inherited from `arch-type`, which this project succeeds. The Next.js, Server Action and Tailwind conventions below were written for a stack this repo only adopted in Phase 1.5 — they are binding now rather than aspirational.
 
 Rules are written as defaults for new code. Existing code can be migrated when touched unless the rule protects correctness, security, architecture boundaries, or runtime behavior.
 
@@ -24,7 +26,9 @@ Use mutation only when it is genuinely clearer for imperative control flow, such
 
 All external or persisted data should be parsed before app code consumes it.
 
-Use Zod at boundaries: route `params`, `searchParams`, request bodies, API responses, local storage, Supabase data, static JSON imports, generated files, and authoring outputs.
+Use Zod at boundaries: route `params`, `searchParams`, request bodies, Server Action inputs, API responses, IndexedDB reads, share-link payloads, database rows, the generated registry, and `registry/*.yaml`.
+
+A client is not a trust boundary. Every Server Action re-parses what it was handed before it writes.
 
 ### Prefer Self-Documenting Code
 
@@ -39,17 +43,23 @@ Do not write comments that restate the next line of code.
 Use the product terms consistently:
 
 ```txt
-scenario
-round
-module
-concept
-badge
-leitner
-tutorial
-reference
+component      the definition of a block, from registry/components/*.yaml
+archetype      one of the seven behaviours the solver simulates
+node           an instance of a component on a board
+edge           a connection, and where the failure model lives
+container      a typed grouping — deployment, trust zone, ownership, logical
+scene          the document: nodes, edges, containers
+workload       rps and traffic classes, deliberately not part of the scene
+traffic class  read, write, batch, analytics — an open set
+solve          the pure function from scene to result
+finding        something the solver or a rule noticed
+derivation     the equation behind a number, emitted per node
+scenario       a problem statement with a workload and SLOs
 ```
 
-Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known. `record` is fine for Studio generation records.
+`component` means a `ComponentDef`, never a React component — say "React component" when that is what is meant, because this file is full of both.
+
+Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known.
 
 ### Match Case To Layer
 
@@ -118,8 +128,16 @@ type Validity = "strong" | "partial" | "weak";
 When a value exists both at runtime and type level, define the runtime value first and derive the type.
 
 ```ts
-export const VALID_DECKS = ["patterns", "refactorings", "principles"] as const;
-export type Deck = (typeof VALID_DECKS)[number];
+export const ARCHETYPES = [
+  "client",
+  "proxy",
+  "service",
+  "datastore",
+  "cache",
+  "queue",
+  "stream",
+] as const;
+export type Archetype = (typeof ARCHETYPES)[number];
 ```
 
 Use `as const` for literal discriminants and readonly registries when it improves inference.
@@ -155,7 +173,7 @@ When a file or function crosses the budget, extract a typed helper, local subcom
 Use function declarations for React components.
 
 ```tsx
-export function DesignKata({ scenario, isTutorial = false, onComplete }: DesignKataProps) {
+export function Inspector({ selection, isReadOnly = false, onParamChange }: InspectorProps) {
   // ...
 }
 ```
@@ -265,7 +283,7 @@ focusMode / onToggleFocus;
 
 Shared UI and layout primitives receive props and callbacks.
 
-They should not import stores, routes, module-specific data, Supabase, or persistence.
+They should not import stores, routes, the renderer, or persistence.
 
 ### Pass The Right Amount Of Data
 
@@ -318,9 +336,8 @@ Hooks should own one concern. Split hooks that manage unrelated concerns.
 Hooks that perform effects must make the external system obvious from the name:
 
 ```tsx
-useSupabaseSync(user);
-useSessionLogging();
-useStoreInit(initialState);
+useAutosaveScene(sceneId);
+useSceneStoreInit(initialScene);
 ```
 
 ### Return Named Values From Hooks
@@ -473,12 +490,13 @@ Zod schemas live where data enters the app:
 static JSON imports
 route params
 route searchParams
-route bodies
+Server Action inputs
 API responses
 FormData
-local storage
-Supabase persistence
-generated files
+IndexedDB autosave
+share-link payloads
+database rows
+the generated registry
 ```
 
 UI consumes parsed and normalized data, not raw boundary shapes.
@@ -760,13 +778,12 @@ local tooling endpoints
 Examples:
 
 ```txt
-/api/studio/generate -> Route Handler because it streams generator output
-/api/reference -> Route Handler because it is a GET data endpoint
+/api/auth/[...nextauth] -> Route Handler because Auth.js owns the protocol
 ```
 
-Client-side `POST`, `PUT`, `PATCH`, and `DELETE` fetches are blocked outside explicit API surfaces. `src/app/studio/**` is currently an explicit Route Handler surface because Studio combines SWR reads, streaming generation, and local authoring APIs.
+That is the only one so far, and it is not really a choice — an OAuth callback is an HTTP endpoint a third party calls.
 
-Future Studio approve, publish, and delete UI mutations can become Server Actions if only Studio React UI uses them.
+Everything the app itself mutates goes through a Server Action: saving a design, renaming one, deleting one. Client-side `POST`, `PUT`, `PATCH`, and `DELETE` fetches are blocked outside explicit API surfaces.
 
 ### Keep Route Handlers Thin
 
@@ -1075,46 +1092,45 @@ views -> store/context/shared data
 Forbidden directions should be explicit:
 
 ```txt
-components/shared -> app
-components/shared -> store
-components/shared -> context
-components/modules -> store
-components/modules -> app
-components/modules -> lib/supabase
-views -> engine
-views -> lib/supabase
-engine -> React
+engine -> app
+engine -> components
+engine -> render
 engine -> store
+engine -> lib
+engine -> React
 engine -> I/O
+store  -> app
+store  -> components
+store  -> render
 ```
+
+`engine -> lib` is on the list because nothing in `lib/` is pure — it holds Prisma, env and IndexedDB. If the engine needs a helper, the helper belongs in `engine/`.
 
 Use allowlists for intentional exceptions instead of broad path access.
 
-## Module Runtime Architecture
+## Runtime Architecture
 
 ### Keep Route Layers Thin
 
-Route `page.tsx` files load server or static data, parse inputs, and pass normalized props down.
+Route `page.tsx` files load server data, parse inputs, and pass normalized props down.
 
-`game.tsx` is the client provider boundary: store hydration, provider composition, and dynamic screen loading.
+`components/canvas/workspace.tsx` is the client boundary: it holds the chrome that is safe to prerender and pulls the board in beneath it with `next/dynamic` and `ssr: false`.
 
-`screen.tsx` adapts orchestration state into module props: tutorial state, empty state, result mapping, and module-specific feedback enrichment.
+`components/canvas/board.tsx` owns the Pixi `Application` and its lifecycle. Nothing above it touches the renderer.
 
-`components/modules/*` owns local interaction UI and local round state.
+Canvas components should not know about routing, persistence, or app route structure.
 
-Module components should not know about Zustand, routing, persistence, scenario selection, Supabase, or app route structure.
+### Keep The Renderer Downstream Of The Document
 
-### Put Cross-Module Logic In The Orchestrator
+The store owns the document and emits a dirty-set. The renderer consumes it.
 
-Cross-module orchestration belongs in `GameManagerProvider`.
+The renderer is never called into from the store, and the store never reads from the renderer. This is what makes a scene mutable headlessly — which is what makes `solve()` testable without a canvas.
 
-Module-specific enrichment belongs in the screen or a module-local helper.
+### Keep The Simulation Deterministic
 
-### Keep Gameplay Deterministic
+`solve()` is pure: same input, same output, no ambient state, no clock, no RNG unless seeded.
 
-Player-facing runtime must stay deterministic.
-
-Do not add runtime LLM calls to gameplay, scoring, scenario selection, feedback, or progression unless the product architecture changes explicitly.
+Do not add runtime LLM calls to the solver, findings, or any number the user sees. The language layer reads the deterministic layer's output; it never feeds it. Keeping that boundary sharp is what stops a model's plausibility from leaking into the maths.
 
 ### Keep LLMs In Authoring Workflows
 
@@ -1122,19 +1138,15 @@ LLMs belong in authoring and build-time workflows by default.
 
 Generated content is a candidate, not trusted app state. It must pass generator-side validation, app-side Zod validation, and human approval before publishing.
 
-Published scenarios become static data under `src/data/*`.
+Registry content lives in `registry/*.yaml` and is compiled into a typed module at build time by `scripts/build-registry.ts`.
 
-Studio and generator code can use local filesystem access. Player runtime code cannot.
-
-Studio filesystem APIs must be local-only guarded before any file access.
-
-Production Studio UI should fail closed with a clear placeholder, not partial tooling.
+Build-time scripts can use local filesystem access. Runtime code cannot — `registry/` sits outside the bundle graph, and reaching it at request time would put the engine behind a server round trip, which invariant 12 forbids.
 
 Authoring schemas may be shaped for LLM or tool constraints. Runtime schemas should be shaped for app correctness.
 
 Keep authoring imports out of runtime modules and enforce this with import-boundary rules.
 
-## Tests And Stories
+## Tests
 
 ### Test Pure Logic Near The Code
 
@@ -1153,16 +1165,6 @@ Prefer role and name selectors.
 Use `data-testid` only when accessible selectors are unstable or when the target is intentionally non-semantic.
 
 E2E selectors that interpolate ids into CSS selectors must escape ids or use safer locators.
-
-### Use Storybook For UI States
-
-Storybook covers reusable component states, visual variants, interaction states, and dense UI combinations.
-
-Do not use Storybook as a substitute for behavior tests.
-
-Stories document states. Tests prove guarantees.
-
-UI changes should include Storybook coverage when they add or change a reusable state or variant.
 
 ### Keep Test Style Consistent
 
@@ -1301,12 +1303,10 @@ Prefer explicit allowlists over broad path access.
 Use tests and scripts for behavior and repo-specific contracts:
 
 ```txt
-static data validation
-badge/icon catalog sync
-Studio disabled in production
-public demo checks
-generated content gates
-route handler behavior
+registry files parse and satisfy the schema
+the projection round-trips
+authorization: one user cannot read another's design
+the generated registry matches registry/*.yaml
 ```
 
 Prefer small custom scripts for repo contracts that generic ESLint cannot express cleanly.
