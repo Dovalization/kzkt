@@ -9,7 +9,7 @@ import {
   wholeSceneDirty,
 } from "@/engine/commands";
 
-import type { Command, HistoryEntry, Scene } from "@/engine/schema";
+import type { Command, HistoryEntry, Scene, WorkloadSpec } from "@/engine/schema";
 
 /**
  * The document, its history, and what the renderer still owes a repaint.
@@ -55,6 +55,13 @@ export interface SceneStoreState {
   /** Where replay starts. Only `load` replaces it. */
   base: Scene;
   scene: Scene;
+  /**
+   * Saved alongside the scene but deliberately not part of it, so diffing two
+   * topologies under one workload and one topology under two workloads are both
+   * ordinary operations rather than surgery. No `Command` touches it — editing
+   * the traffic model is not editing the design.
+   */
+  workload: WorkloadSpec;
   history: HistoryEntry[];
   /** Index of the last applied entry; `-1` is the base scene. */
   cursor: number;
@@ -66,8 +73,9 @@ export interface SceneStoreState {
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
+  setWorkload: (workload: WorkloadSpec) => void;
   /** Replace the document. History does not survive, because it would not apply. */
-  load: (scene: Scene) => void;
+  load: (scene: Scene, workload?: WorkloadSpec) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
@@ -100,12 +108,43 @@ const sceneAt = (state: Pick<SceneStoreState, "base" | "history">, cursor: numbe
   return applyCommands(start, since).scene;
 };
 
-export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}): SceneStore {
+/**
+ * Keeps a workload pointing at a node that exists.
+ *
+ * Returns nothing to change when the source still resolves, so an untouched
+ * workload keeps its identity rather than being rebuilt on every load.
+ */
+const repointedWorkload = (
+  workload: WorkloadSpec,
+  scene: Scene,
+): { workload: WorkloadSpec } | Record<string, never> => {
+  const known = new Set(scene.nodes.map((node) => node.id));
+  if (workload.classes.every((each) => known.has(each.source))) return {};
+
+  const fallback = scene.nodes[0]?.id;
+  if (!fallback) return {};
+
+  return {
+    workload: {
+      ...workload,
+      classes: workload.classes.map((each) =>
+        known.has(each.source) ? each : { ...each, source: fallback },
+      ),
+    },
+  };
+};
+
+export function createSceneStore(
+  initial: Scene,
+  initialWorkload: WorkloadSpec,
+  options: SceneStoreOptions = {},
+): SceneStore {
   const now = options.now ?? (() => new Date().toISOString());
 
   return createStore<SceneStoreState>()((set, get) => ({
     base: initial,
     scene: initial,
+    workload: initialWorkload,
     history: [],
     cursor: -1,
     coalesceKey: undefined,
@@ -182,10 +221,19 @@ export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}
       });
     },
 
-    load: (scene) =>
+    setWorkload: (workload) => set({ workload }),
+
+    load: (scene, workload) =>
       set({
+        // A workload names its source node, so a scene arriving from anywhere
+        // else can leave that name pointing at nothing — and a dangling source
+        // injects no traffic at all, which reads as a broken solver rather
+        // than a broken reference. Re-point rather than refuse: the traffic
+        // model is not the document, and losing it to a reload would be worse.
+        ...(workload ? { workload } : repointedWorkload(get().workload, scene)),
         base: scene,
         scene,
+        ...(workload ? { workload } : {}),
         history: [],
         cursor: -1,
         coalesceKey: undefined,

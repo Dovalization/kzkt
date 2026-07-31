@@ -44,16 +44,47 @@ export type Gesture =
        * replacing, and so nothing is committed until the pointer comes up — a
        * marquee you drag and then abandon leaves the selection alone.
        */
-      base: ReadonlySet<string>;
+      base: Selection;
     };
+
+/**
+ * What is selected, split by kind rather than a bare id set.
+ *
+ * The inspector renders different things for a node and an edge, and an id on
+ * its own cannot say which — edges are first-class here, so "the selection" has
+ * to carry that distinction rather than have every reader re-derive it.
+ */
+export interface Selection {
+  nodes: ReadonlySet<string>;
+  edges: ReadonlySet<string>;
+}
+
+export const EMPTY_SELECTION: Selection = { nodes: new Set(), edges: new Set() };
+
+export const selectNodes = (ids: Iterable<string>): Selection => ({
+  nodes: new Set(ids),
+  edges: new Set(),
+});
+
+export const selectEdge = (id: string): Selection => ({
+  nodes: new Set(),
+  edges: new Set([id]),
+});
 
 export interface InteractionState {
   camera: Camera;
-  selection: ReadonlySet<string>;
+  selection: Selection;
+  /**
+   * The traffic slider. Interaction state, not document state: turning the
+   * traffic up asks a question about a design, it does not change one — which
+   * is why `contentHash` excludes it and `solveKey` includes it.
+   */
+  trafficFactor: number;
   gesture: Gesture;
 
   setCamera: (camera: Camera) => void;
-  setSelection: (ids: Iterable<string>) => void;
+  setTrafficFactor: (factor: number) => void;
+  setSelection: (selection: Selection) => void;
   setGesture: (gesture: Gesture) => void;
 }
 
@@ -62,18 +93,20 @@ export type InteractionStore = StoreApi<InteractionState>;
 export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): InteractionStore {
   return createStore<InteractionState>()((set) => ({
     camera,
-    selection: new Set<string>(),
+    selection: EMPTY_SELECTION,
+    trafficFactor: 1,
     gesture: { kind: "idle" },
 
     setCamera: (next) => set({ camera: next }),
-    setSelection: (ids) => set({ selection: new Set(ids) }),
+    setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
+    setSelection: (selection) => set({ selection }),
     setGesture: (next) => set({ gesture: next }),
   }));
 }
 
 /** Shift-click semantics, kept here so the controls do not reimplement it. */
-export const toggled = (selection: ReadonlySet<string>, id: string): string[] => {
-  const next = new Set(selection);
-  if (!next.delete(id)) next.add(id);
-  return [...next];
+export const toggledNode = (selection: Selection, id: string): Selection => {
+  const nodes = new Set(selection.nodes);
+  if (!nodes.delete(id)) nodes.add(id);
+  return { nodes, edges: selection.edges };
 };

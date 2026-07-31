@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canonicalSceneForm } from "@/engine/content-hash";
+import { createDefaultWorkload } from "@/engine/workload";
 import { canRedo, canUndo, createSceneStore } from "@/store/scene-store";
 
 import type { Command, Edge, NodeInstance, Scene } from "@/engine/schema";
@@ -31,7 +32,9 @@ const chain = (): Scene => ({
 
 /** A pinned clock: `HistoryEntry.at` is the only non-determinism in here. */
 const store = (scene: Scene = chain()) =>
-  createSceneStore(scene, { now: () => "2026-01-01T00:00:00.000Z" });
+  createSceneStore(scene, createDefaultWorkload("client"), {
+    now: () => "2026-01-01T00:00:00.000Z",
+  });
 
 const scale = (replicas: number): Command => ({ op: "setReplicas", nodeId: "api", replicas });
 
@@ -103,6 +106,36 @@ describe("coalescing", () => {
     drag(scene, "drag-1", 20);
 
     expect(scene.getState().history).toHaveLength(3);
+  });
+});
+
+describe("load", () => {
+  it("re-points a workload whose source is not in the incoming scene", () => {
+    // Found in the browser: the store is built with a workload aimed at the
+    // seed scene's node, then a restored draft replaces the scene underneath
+    // it. The dangling source injected no traffic at all, which reads as a
+    // broken solver rather than a broken reference.
+    const scene = store();
+    const other: Scene = {
+      schema: "sdc/scene@1",
+      id: "scene-2",
+      title: "Other",
+      nodes: [{ id: "elsewhere", component: "traffic.client", replicas: 1 }],
+      edges: [],
+    };
+
+    scene.getState().load(other);
+
+    expect(scene.getState().workload.classes[0]?.source).toBe("elsewhere");
+  });
+
+  it("leaves a workload alone when its source still resolves", () => {
+    const scene = store();
+    const before = scene.getState().workload;
+
+    scene.getState().load(chain());
+
+    expect(scene.getState().workload).toBe(before);
   });
 });
 

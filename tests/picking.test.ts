@@ -10,9 +10,11 @@ import type { Scene } from "@/engine/schema";
 const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
 
-/** Every `Hit` carries a `nodeId`, so the round-trip assertions stay unchanged. */
-const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) =>
-  pickAt(scene, REGISTRY, projector, point)?.nodeId;
+/** The node under a point, ignoring edge hits — what these assertions are about. */
+const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) => {
+  const hit = pickAt(scene, REGISTRY, projector, point);
+  return hit && hit.kind !== "edge" ? hit.nodeId : undefined;
+};
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { createSeedScene } from "@/engine/new-scene";
+import { createDefaultWorkload } from "@/engine/workload";
 import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
@@ -41,7 +42,12 @@ interface SceneProviderProps {
 }
 
 export function SceneProvider({ children, design }: SceneProviderProps) {
-  const [store] = useState(() => createSceneStore(design?.scene ?? createSeedScene()));
+  const [store] = useState(() => {
+    const scene = design?.scene ?? createSeedScene();
+    // The workload names its source node, so it cannot be built before there is
+    // a scene to point at — which is also why the seed scene must have a node.
+    return createSceneStore(scene, createDefaultWorkload(scene.nodes[0]?.id ?? ""));
+  });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
   // overwrote the anonymous draft; see `sceneSlot`.

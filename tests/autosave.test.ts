@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedScene } from "@/engine/new-scene";
+import { createDefaultWorkload } from "@/engine/workload";
 import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore } from "@/store/scene-store";
@@ -30,7 +31,7 @@ const REGISTRY = loadComponentRegistry();
 const SCENE_KEY = "sdc:scene";
 const QUARANTINE_KEY = "sdc:scene:rejected";
 
-const store = () => createSceneStore(createSeedScene("Draft"));
+const store = () => createSceneStore(createSeedScene("Draft"), createDefaultWorkload("any"));
 
 beforeEach(() => {
   stored.clear();
@@ -162,12 +163,12 @@ describe("sceneSlot", () => {
     // one key, so opening a cloud design silently replaced an unsaved anonymous
     // draft — and then `/` showed the design *as* the draft. Everything was
     // green, because nothing here had ever run two documents at once.
-    const draft = createSceneStore(createSeedScene("My draft"));
+    const draft = createSceneStore(createSeedScene("My draft"), createDefaultWorkload("any"));
     const stopDraft = startAutosave(draft, sceneSlot(), { debounceMs: 500 });
     draft.getState().dispatch({ op: "setReplicas", nodeId: nodeId(draft), replicas: 2 }, "scaled");
     stopDraft();
 
-    const opened = createSceneStore(createSeedScene("Cloud design"));
+    const opened = createSceneStore(createSeedScene("Cloud design"), createDefaultWorkload("any"));
     const stopOpened = startAutosave(opened, sceneSlot("abc"), { debounceMs: 500 });
     opened
       .getState()

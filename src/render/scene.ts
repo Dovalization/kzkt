@@ -47,6 +47,8 @@ export interface Scene {
    */
   setScene: (scene: SceneDocument) => void;
   setSelection: (selection: ReadonlySet<string>) => void;
+  /** Selected edges, kept apart because the inspector treats them differently. */
+  setSelectedEdges: (edgeIds: ReadonlySet<string>) => void;
   /** Screen-space, and absent when no marquee is being dragged. */
   setMarquee: (rect?: ScreenRect) => void;
   /** The registry, for labels and port positions. Handed in, never loaded here. */
@@ -96,6 +98,7 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     components: ReadonlyMap<string, ComponentDef>;
     pending: PendingConnection | undefined;
     selection: ReadonlySet<string>;
+    selectedEdges: ReadonlySet<string>;
     marquee: ScreenRect | undefined;
     isAnimating: () => boolean;
   } = {
@@ -106,6 +109,7 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     components: new Map(),
     pending: undefined,
     selection: new Set(),
+    selectedEdges: new Set(),
     marquee: undefined,
     isAnimating: () => false,
   };
@@ -128,7 +132,7 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     const drawables = loop.scene ? drawableNodes(loop.scene, loop.components, projector) : [];
     const byId = new Map(drawables.map((drawable) => [drawable.id, drawable]));
 
-    if (loop.scene) drawEdges(edges, projector, loop.scene, byId);
+    if (loop.scene) drawEdges(edges, projector, loop.scene, byId, loop.selectedEdges);
     else edges.clear();
     drawNodes(nodes, projector, drawables, loop.selection);
     drawLabels(labels, labelPool, projector, drawables);
@@ -163,6 +167,10 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     },
     setSelection: (selection) => {
       loop.selection = selection;
+      requestRender();
+    },
+    setSelectedEdges: (edgeIds) => {
+      loop.selectedEdges = edgeIds;
       requestRender();
     },
     setMarquee: (rect) => {

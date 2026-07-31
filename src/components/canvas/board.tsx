@@ -87,7 +87,8 @@ export function Board() {
       created.setComponents(REGISTRY);
       created.setScene(sceneStore.getState().scene);
       created.setCamera(camera);
-      created.setSelection(selection);
+      created.setSelection(selection.nodes);
+      created.setSelectedEdges(selection.edges);
       created.setMarquee(marqueeRect(gesture));
       created.setPending(pendingFor(gesture, sceneStore));
 
@@ -101,7 +102,10 @@ export function Board() {
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
       if (state.camera !== previous.camera) view.current?.setCamera(state.camera);
-      if (state.selection !== previous.selection) view.current?.setSelection(state.selection);
+      if (state.selection !== previous.selection) {
+        view.current?.setSelection(state.selection.nodes);
+        view.current?.setSelectedEdges(state.selection.edges);
+      }
       if (state.gesture === previous.gesture) return;
 
       view.current?.setMarquee(marqueeRect(state.gesture));
@@ -153,7 +157,7 @@ export function Board() {
               from: { node: request.fromNode, port: request.fromPort },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
               mode: "sync",
-              fanout: { byClass: { default: 1 } },
+              fanout: 1,
             },
           },
         ],

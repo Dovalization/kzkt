@@ -1,3 +1,4 @@
+import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { containsPoint, nodeBounds, portAnchors, portBounds, stepperBounds } from "./node-geometry";
 
@@ -32,7 +33,8 @@ export interface ScreenRect {
 export type Hit =
   | { kind: "node"; nodeId: string }
   | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
-  | { kind: "port"; nodeId: string; port: string; side: "in" | "out" };
+  | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
+  | { kind: "edge"; edgeId: string };
 
 /**
  * Ports, then the stepper, then the body — the order they sit in on the face.
@@ -77,7 +79,7 @@ export function pickAt(
 
   const positions = resolvePositions(scene);
 
-  return scene.nodes.reduce<{ hit: Hit; depth: number } | undefined>((nearest, node) => {
+  const onNode = scene.nodes.reduce<{ hit: Hit; depth: number } | undefined>((nearest, node) => {
     const position = positions.get(node.id);
     if (!position) return nearest;
 
@@ -89,7 +91,49 @@ export function pickAt(
 
     return { hit, depth };
   }, undefined)?.hit;
+
+  // Nodes are drawn over edges, so they win the pointer over them too.
+  return onNode ?? nearestEdge(scene, components, positions, world);
 }
+
+/**
+ * The edge running closest to a world point, within a generous tolerance.
+ *
+ * Generous because an edge is a thin curve on a receding plane, and asking
+ * someone to hit it exactly at the far end of the board is asking them to zoom
+ * in first.
+ */
+const nearestEdge = (
+  scene: Scene,
+  components: ReadonlyMap<string, ComponentDef>,
+  positions: ReadonlyMap<string, Point>,
+  world: Point,
+): Hit | undefined => {
+  const componentOf = (nodeId: string) => {
+    const node = scene.nodes.find((each) => each.id === nodeId);
+    return node ? components.get(node.component) : undefined;
+  };
+
+  const closest = scene.edges.reduce<{ edgeId: string; distance: number } | undefined>(
+    (nearest, edge) => {
+      const from = positions.get(edge.from.node);
+      const to = positions.get(edge.to.node);
+      if (!from || !to) return nearest;
+
+      const distance = distanceToEdge(
+        edgeAnchorPoint(from, componentOf(edge.from.node), "out", edge.from.port),
+        edgeAnchorPoint(to, componentOf(edge.to.node), "in", edge.to.port),
+        world,
+      );
+      if (distance > EDGE_HIT_DISTANCE) return nearest;
+
+      return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };
+    },
+    undefined,
+  );
+
+  return closest ? { kind: "edge", edgeId: closest.edgeId } : undefined;
+};
 
 /** Just below the vanishing line, where unprojection is defined but enormous. */
 const HORIZON_MARGIN = 1;

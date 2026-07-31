@@ -1,5 +1,6 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
+import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import {
   nodeBounds,
@@ -156,29 +157,6 @@ export const drawNodes = (
 };
 
 /**
- * Where an edge leaves and arrives.
- *
- * The declared port when the edge names one, the node's first port on the
- * right side otherwise, and the centre as a last resort. An edge with no port
- * is still a real edge — `carries` and `fanout` are what the solver reads —
- * so it has to draw somewhere rather than vanish.
- */
-const edgeAnchor = (
-  drawable: DrawableNode,
-  side: "in" | "out",
-  portKey: string | undefined,
-): Point => {
-  if (!drawable.component) return drawable.position;
-
-  const anchors = portAnchors(drawable.position, drawable.component).filter(
-    (anchor) => anchor.side === side,
-  );
-  const named = portKey ? anchors.find((anchor) => anchor.key === portKey) : undefined;
-
-  return (named ?? anchors[0])?.point ?? drawable.position;
-};
-
-/**
  * Edges as curves, bowed toward the viewer.
  *
  * A straight line between two nodes on a pitched plane reads as a line *on*
@@ -191,6 +169,7 @@ export const drawEdges = (
   projector: Projector,
   scene: SceneDocument,
   byId: Map<string, DrawableNode>,
+  selected: ReadonlySet<string>,
 ): void => {
   graphics.clear();
 
@@ -199,23 +178,21 @@ export const drawEdges = (
     const to = byId.get(edge.to.node);
     if (!from || !to) return;
 
-    const start = edgeAnchor(from, "out", edge.from.port);
-    const end = edgeAnchor(to, "in", edge.to.port);
-    // Bow toward the viewer — world y decreases toward the camera.
-    const bow = {
-      x: (start.x + end.x) / 2,
-      y: (start.y + end.y) / 2 - Math.abs(end.x - start.x) * 0.12 - 24,
-    };
+    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
+    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
+    const bow = edgeControlPoint(start, end);
 
     const a = projector.project(start);
     const control = projector.project(bow);
     const b = projector.project(end);
-    const width = Math.max(1, 2 * projector.scaleAt(bow));
+    const isSelected = selected.has(edge.id);
+    const width = Math.max(1, (isSelected ? 3.4 : 2) * projector.scaleAt(bow));
+    const colour = isSelected ? PALETTE.nodeSelected : PALETTE.edge;
 
     graphics
       .moveTo(a.x, a.y)
       .quadraticCurveTo(control.x, control.y, b.x, b.y)
-      .stroke({ color: PALETTE.edge, width, alpha: 0.85, cap: "round" });
+      .stroke({ color: colour, width, alpha: 0.9, cap: "round" });
 
     // Arrowhead in screen space, aimed along the curve's final tangent, which
     // for a quadratic is the control-to-end direction.
@@ -234,7 +211,7 @@ export const drawEdges = (
         b.y - size * Math.sin(angle + Math.PI / wing),
       )
       .closePath()
-      .fill({ color: PALETTE.edge, alpha: 0.95 });
+      .fill({ color: colour, alpha: 0.95 });
   });
 };
 

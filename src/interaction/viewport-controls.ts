@@ -2,7 +2,13 @@ import { panCamera, rotateCamera, tiltCamera, wheelZoomFactor, zoomCamera } from
 import { resolvePositions } from "@/engine/layout";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
-import { type InteractionStore, toggled } from "@/store/interaction-store";
+import {
+  EMPTY_SELECTION,
+  type InteractionStore,
+  selectEdge,
+  selectNodes,
+  toggledNode,
+} from "@/store/interaction-store";
 import { type SceneStore } from "@/store/scene-store";
 
 import type { ComponentDef } from "@/engine/schema";
@@ -76,7 +82,7 @@ export function attachViewportControls({
           from: { node: fromNode, port: fromPort },
           to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
           mode: "sync",
-          fanout: { byClass: { default: 1 } },
+          fanout: 1,
         },
       },
       "connected",
@@ -130,8 +136,13 @@ export function attachViewportControls({
         kind: "marquee",
         fromScreen: point,
         toScreen: point,
-        base: event.shiftKey ? interaction.getState().selection : new Set(),
+        base: event.shiftKey ? interaction.getState().selection : EMPTY_SELECTION,
       });
+      return;
+    }
+
+    if (hit.kind === "edge") {
+      interaction.getState().setSelection(selectEdge(hit.edgeId));
       return;
     }
 
@@ -148,7 +159,7 @@ export function attachViewportControls({
     }
 
     const { selection, setSelection, setGesture } = interaction.getState();
-    setSelection(event.shiftKey ? toggled(selection, hit.nodeId) : [hit.nodeId]);
+    setSelection(event.shiftKey ? toggledNode(selection, hit.nodeId) : selectNodes([hit.nodeId]));
 
     const world = projector().unprojectGround(point);
     if (world) {
@@ -220,7 +231,7 @@ export function attachViewportControls({
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed
     // connection.
-    if (target && target.nodeId !== gesture.fromNode) {
+    if (target && target.kind !== "edge" && target.nodeId !== gesture.fromNode) {
       connect(
         gesture.fromNode,
         gesture.fromPort,
@@ -271,7 +282,10 @@ export function attachViewportControls({
           )
         : [];
 
-    setSelection([...gesture.base, ...inside]);
+    setSelection({
+      nodes: new Set([...gesture.base.nodes, ...inside]),
+      edges: gesture.base.edges,
+    });
   };
 
   const onWheel = (event: WheelEvent) => {
