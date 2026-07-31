@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "check:style-rules": "tsx scripts/check-code-style.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:db": "vitest run --dir tests/db"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

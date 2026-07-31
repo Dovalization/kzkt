@@ -1,0 +1,134 @@
+import "server-only";
+
+// `Prisma` is both a namespace of types and a runtime value — `Prisma.JsonNull`
+// is the sentinel that distinguishes a JSON `null` from an absent column.
+import { Prisma } from "@prisma/client";
+
+import { hashScene } from "@/engine/content-hash";
+import { Scene, WorkloadSpec } from "@/engine/schema";
+
+import { getPrisma } from "./prisma";
+
+/**
+ * Design persistence.
+ *
+ * **Every function here takes `userId` and every query filters on it.** That is
+ * the authorization boundary, and it is deliberately not optional or defaulted
+ * — a caller cannot forget to pass it, because it will not compile.
+ *
+ * Note the use of `updateMany`/`deleteMany` for single rows. `update` and
+ * `delete` require a *unique* where clause, so scoping them by owner is not
+ * expressible: you would have to fetch by id, check ownership in application
+ * code, then write. The `*Many` variants take a compound filter, which pushes
+ * the ownership check into the same statement as the write. One round trip, and
+ * no window between the check and the write.
+ */
+
+export interface DesignSummary {
+  id: string;
+  title: string;
+  contentHash: string;
+  updatedAt: Date;
+}
+
+export interface DesignRecord extends DesignSummary {
+  scene: Scene;
+  workload: WorkloadSpec | null;
+}
+
+export interface SaveDesignInput {
+  userId: string;
+  /** Absent creates; present updates, and only if the row is already theirs. */
+  id?: string;
+  scene: Scene;
+  workload?: WorkloadSpec | null;
+}
+
+/**
+ * A row's `scene` column is `Json` — Prisma types it as `JsonValue`, which is
+ * honest: nothing about the database guarantees it still matches the schema.
+ * A migration, a manual edit, or an older writer could all have left something
+ * else there, so it is parsed on the way out rather than cast.
+ */
+const parseRow = (row: {
+  id: string;
+  title: string;
+  contentHash: string;
+  updatedAt: Date;
+  scene: Prisma.JsonValue;
+  workload: Prisma.JsonValue | null;
+}): DesignRecord => ({
+  id: row.id,
+  title: row.title,
+  contentHash: row.contentHash,
+  updatedAt: row.updatedAt,
+  scene: Scene.parse(row.scene),
+  workload: row.workload === null ? null : WorkloadSpec.parse(row.workload),
+});
+
+/**
+ * Prisma's `InputJsonValue` does not accept an arbitrary typed object, and the
+ * usual workaround is `as unknown as Prisma.InputJsonValue` — an assertion that
+ * asserts precisely the thing nobody has checked.
+ *
+ * A round trip through JSON checks it instead. These values come from Zod, so
+ * they are already plain data, and this is what proves it: anything that is not
+ * JSON-representable does not survive, so it cannot reach the column
+ * unnoticed. The cost is one serialise per save, next to a query.
+ */
+const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
+  JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+export async function listDesigns(userId: string): Promise<DesignSummary[]> {
+  return getPrisma().design.findMany({
+    where: { userId },
+    select: { id: true, title: true, contentHash: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+  });
+}
+
+export async function getDesign(userId: string, id: string): Promise<DesignRecord | null> {
+  const row = await getPrisma().design.findFirst({ where: { id, userId } });
+  return row === null ? null : parseRow(row);
+}
+
+/**
+ * Returns null when an update targeted a row that is not the caller's — which
+ * is indistinguishable, on purpose, from one that does not exist.
+ */
+export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord | null> {
+  // Re-parsed even though the type says `Scene`: this value arrived from a
+  // client, and a client is not a trust boundary. This is what the schema being
+  // canonical is *for*.
+  const scene = Scene.parse(input.scene);
+  const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
+
+  const data = {
+    // Denormalised from the scene rather than passed separately, so the column
+    // and the document cannot disagree.
+    title: scene.title,
+    scene: toJsonValue(scene),
+    workload: workload === null ? Prisma.JsonNull : toJsonValue(workload),
+    contentHash: await hashScene(scene),
+  };
+
+  if (input.id === undefined) {
+    const created = await getPrisma().design.create({
+      data: { ...data, userId: input.userId },
+    });
+    return parseRow(created);
+  }
+
+  const { count } = await getPrisma().design.updateMany({
+    where: { id: input.id, userId: input.userId },
+    data,
+  });
+
+  return count === 0 ? null : getDesign(input.userId, input.id);
+}
+
+/** False when the design is not the caller's, or does not exist. */
+export async function deleteDesign(userId: string, id: string): Promise<boolean> {
+  const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
+  return count > 0;
+}

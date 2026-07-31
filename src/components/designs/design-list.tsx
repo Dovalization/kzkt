@@ -1,0 +1,60 @@
+"use client";
+
+import { useTransition } from "react";
+
+import { removeDesign } from "@/app/designs/actions";
+import { Button } from "@/components/ui/button";
+import { shortHash } from "@/engine/content-hash";
+
+import type { DesignSummary } from "@/lib/designs";
+
+interface DesignListProps {
+  designs: DesignSummary[];
+}
+
+interface DesignRowProps {
+  design: DesignSummary;
+}
+
+export function DesignList({ designs }: DesignListProps) {
+  if (designs.length === 0) {
+    return (
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Nothing saved yet. Designs you create here follow you across devices; the canvas itself
+        works without an account.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col divide-y divide-border border-y border-border">
+      {designs.map((design) => (
+        <DesignRow key={design.id} design={design} />
+      ))}
+    </ul>
+  );
+}
+
+function DesignRow({ design }: DesignRowProps) {
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await removeDesign(design.id);
+    });
+  };
+
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-sm">{design.title}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {shortHash(design.contentHash)}
+        </span>
+      </div>
+      <Button size="xs" variant="ghost" disabled={isPending} onClick={handleDelete}>
+        {isPending ? "Deleting…" : "Delete"}
+      </Button>
+    </li>
+  );
+}
