@@ -60,9 +60,13 @@ describe("content hash", () => {
 
 describe("a new scene", () => {
   it("is seeded with exactly one client node", () => {
+    // This line asserted `client` and passed, which is how the seed scene came
+    // to name a component that does not exist: the test copied the value out of
+    // the code instead of out of the registry. `tests/scene-integrity.test.ts`
+    // is the one that checks it resolves.
     const scene = createSeedScene();
     expect(scene.nodes).toHaveLength(1);
-    expect(scene.nodes[0]?.component).toBe("client");
+    expect(scene.nodes[0]?.component).toBe("traffic.client");
   });
 
   it("leaves params absent rather than empty, because storage is sparse", () => {
