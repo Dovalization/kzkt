@@ -3,7 +3,10 @@
 import dynamic from "next/dynamic";
 
 import { Inspector } from "./inspector";
+import { SaveButton } from "./save-button";
+import { SceneProvider } from "./scene-provider";
 
+import type { Scene } from "@/engine/schema";
 import type { ReactNode } from "react";
 
 /**
@@ -25,16 +28,37 @@ interface WorkspaceProps {
    * keeps session reads off the client entirely.
    */
   account: ReactNode;
+  /**
+   * Spelled `| undefined` rather than left to `?` alone, so the page can pass
+   * the result of a lookup straight through. Under
+   * `exactOptionalPropertyTypes` an optional prop refuses an explicit
+   * `undefined`, which forces callers into a conditional spread to express the
+   * same thing.
+   */
+  design?: OpenDesign | undefined;
 }
 
-export function Workspace({ account }: WorkspaceProps) {
+/** A design opened from the cloud: the row's id, and the scene to start from. */
+export interface OpenDesign {
+  id: string;
+  scene: Scene;
+}
+
+export function Workspace({ account, design }: WorkspaceProps) {
   return (
-    <div className="workspace">
-      <Board />
-      <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
-        <div className="border-b border-border p-4 empty:hidden">{account}</div>
-        <Inspector />
-      </aside>
-    </div>
+    <SceneProvider {...(design ? { initialScene: design.scene } : {})}>
+      <div className="workspace">
+        <Board />
+        <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
+          <div className="border-b border-border p-4 empty:hidden">{account}</div>
+          {design && (
+            <div className="border-b border-border p-4">
+              <SaveButton designId={design.id} />
+            </div>
+          )}
+          <Inspector />
+        </aside>
+      </div>
+    </SceneProvider>
   );
 }

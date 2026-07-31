@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import Link from "next/link";
 
 import { removeDesign } from "@/app/designs/actions";
 import { Button } from "@/components/ui/button";
@@ -46,12 +47,12 @@ function DesignRow({ design }: DesignRowProps) {
 
   return (
     <li className="flex items-center justify-between gap-4 py-3">
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-sm">{design.title}</span>
+      <Link href={`/?design=${design.id}`} className="flex min-w-0 flex-col">
+        <span className="truncate text-sm underline-offset-4 hover:underline">{design.title}</span>
         <span className="font-mono text-xs text-muted-foreground">
           {shortHash(design.contentHash)}
         </span>
-      </div>
+      </Link>
       <Button size="xs" variant="ghost" disabled={isPending} onClick={handleDelete}>
         {isPending ? "Deleting…" : "Delete"}
       </Button>
