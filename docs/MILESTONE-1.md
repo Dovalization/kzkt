@@ -14,6 +14,14 @@ driven by career rather than product (`ROADMAP.md` records the reasoning), and i
 this milestone's goal untouched: the question below is still unanswered, and answering
 it is still the only thing that matters here.
 
+**Build order is 2 → 3 → 5 → 4 → 6**, not the order they are numbered below. Step 4's
+own acceptance criterion is _"select an edge and change its fan-out, and the numbers
+move"_, which cannot pass before the step 5 solver exists. Built in written order the
+inspector ships twice: once to edit parameters against a static scene, again to display
+`Derivation`. Step 3's node face already carries the replica `−/+` stepper, so the solver
+can be driven without an inspector. The numbering is left alone because it is referenced
+elsewhere.
+
 ---
 
 ## 1. Registry loading — DONE
@@ -42,7 +50,7 @@ Load `registry/components/*.yaml` into a typed `ComponentDef` map.
 error naming the file and field. — Met. Fixtures in `tests/fixtures/broken/`, and the
 build fails the same way.
 
-## 2. Scene state + commands
+## 2. Scene state + commands — DONE
 
 - `Scene` per `src/engine/schema.ts`, held in a Zustand store under `src/store/`
 - Every mutation goes through the `Command` union. **No direct state writes anywhere.**
@@ -67,6 +75,25 @@ last-write-wins, no sync and no CRDT — see `ROADMAP.md` under "Not scheduled".
 
 **Done when:** you can add, move, connect, delete, undo all of it, reload the page, and
 find it as you left it — signed out. Then sign in, save, and find it from another browser.
+
+Met for the local half, driven through `window.sceneStore` in the browser because step 3
+is what gives the canvas edit affordances — the reducer, the history and the autosave are
+all headless by design, and that dev handle is what proves it. The signed-in half is
+written and typechecked but **unverified**: this `.env` has `DATABASE_URL` and no OAuth
+credentials, so `isAuthConfigured` is false and there is no account to save to. Registering
+an OAuth app is the owner's to do.
+
+Three things landed here that were not in the original list:
+
+- `src/engine/scene-integrity.ts` — the invariants the reducer maintains, checked where a
+  scene enters the system. `createSeedScene()` named `client` where the registry declares
+  `traffic.client`, and every test passed because nothing resolved component ids
+- The content hash split in two. `contentHash(scene)` answers _which design is this_;
+  `solveKey(scene ⊕ workload ⊕ registry)` answers _have I computed this_ and arrives with
+  the solver. Folded together, a design had no identity until someone set a workload, and
+  the traffic slider changed what design you were looking at
+- A refused autosave is quarantined rather than dropped, so a registry change cannot
+  silently eat a local draft
 
 ## 3. Canvas
 
