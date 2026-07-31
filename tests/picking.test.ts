@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+
+import { resolvePositions } from "@/engine/layout";
+import { nodesInScreenRect, pickNodeAt, screenRectFrom } from "@/engine/picking";
+import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+
+import type { Scene } from "@/engine/schema";
+
+const SCREEN = { width: 1200, height: 800 };
+
+const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
+
+const board = (): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Board",
+  nodes: [node("left"), node("middle"), node("right")],
+  edges: [],
+  layout: {
+    left: { x: -320, y: 0 },
+    middle: { x: 0, y: 0 },
+    right: { x: 320, y: 0 },
+  },
+});
+
+/**
+ * Cameras that between them exercise everything the projector does: default,
+ * zoomed both ways, nearly edge-on, nearly overhead, and turned. The
+ * acceptance criterion for this step is that picking holds at every zoom and
+ * pitch, so it is tested at every zoom and pitch rather than at one.
+ */
+const CAMERAS: { name: string; camera: Camera }[] = [
+  { name: "default", camera: DEFAULT_CAMERA },
+  { name: "zoomed in", camera: { ...DEFAULT_CAMERA, zoom: 3.5 } },
+  { name: "zoomed out", camera: { ...DEFAULT_CAMERA, zoom: 0.3 } },
+  { name: "shallow pitch", camera: { ...DEFAULT_CAMERA, pitch: 0.25 } },
+  { name: "steep pitch", camera: { ...DEFAULT_CAMERA, pitch: Math.PI / 2 - 0.05 } },
+  { name: "yawed", camera: { ...DEFAULT_CAMERA, yaw: 0.7 } },
+  { name: "yawed and shallow", camera: { ...DEFAULT_CAMERA, yaw: -1.2, pitch: 0.3 } },
+];
+
+describe("pickNodeAt", () => {
+  it("finds each node under its own projected centre, from every camera", () => {
+    // The round trip that matters: project a node's world centre to a pixel,
+    // then ask what is under that pixel. Anything that quietly mixes screen and
+    // world space passes at the default camera and fails at a shallow one.
+    const scene = board();
+    const positions = resolvePositions(scene);
+
+    CAMERAS.forEach(({ name, camera }) => {
+      const projector = createProjector(camera, SCREEN);
+
+      scene.nodes.forEach((each) => {
+        const position = positions.get(each.id);
+        if (!position) throw new Error(`no position for ${each.id}`);
+
+        const screenPoint = projector.project(position);
+        expect(pickNodeAt(scene, projector, screenPoint), `${each.id} from ${name}`).toBe(each.id);
+      });
+    });
+  });
+
+  it("finds nothing in the gap between two nodes, from every camera", () => {
+    // Runs across cameras rather than one, because that is what separates a
+    // world-space hit test from a screen-space one with a pixel radius. At the
+    // default camera both answer correctly; zoom out or flatten the pitch and
+    // the pixel version starts claiming the gap, since the same radius now
+    // covers far more board.
+    const scene = board();
+    // Halfway between `left` and `middle`, which are 320 apart with 168-wide
+    // footprints — so the gap is real rather than assumed.
+    const gapPosition = { x: -160, y: 0 };
+
+    CAMERAS.forEach(({ name, camera }) => {
+      const projector = createProjector(camera, SCREEN);
+
+      expect(pickNodeAt(scene, projector, projector.project(gapPosition)), name).toBeUndefined();
+    });
+  });
+
+  it("keeps its hit area tied to the footprint, not to a pixel radius", () => {
+    // A point just outside the footprint's world edge, checked while zoomed
+    // out far enough that the whole node covers a handful of pixels.
+    const scene = board();
+    const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
+    const projector = createProjector(camera, SCREEN);
+    const justOutside = projector.project({ x: 0, y: 60 });
+
+    expect(pickNodeAt(scene, projector, justOutside)).toBeUndefined();
+    expect(pickNodeAt(scene, projector, projector.project({ x: 0, y: 40 }))).toBe("middle");
+  });
+
+  it("finds nothing above the horizon", () => {
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    expect(pickNodeAt(board(), projector, { x: 600, y: projector.horizonY - 20 })).toBeUndefined();
+  });
+
+  it("resolves an overlap to the node nearest the camera", () => {
+    // Which must be the one drawn on top, or clicking what you see selects what
+    // you cannot.
+    const scene: Scene = {
+      ...board(),
+      nodes: [node("far"), node("near")],
+      layout: { far: { x: 0, y: 300 }, near: { x: 0, y: 280 } },
+    };
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const overlap = projector.project({ x: 0, y: 290 });
+
+    expect(pickNodeAt(scene, projector, overlap)).toBe("near");
+  });
+
+  it("still places a node with no layout entry", () => {
+    // `scene.layout` is sparse, so an unpositioned node has to be pickable
+    // wherever the renderer puts it — the two share `resolvePositions` exactly
+    // so they cannot disagree.
+    const scene: Scene = { ...board(), layout: { left: { x: -320, y: 0 } } };
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const position = resolvePositions(scene).get("middle");
+    if (!position) throw new Error("every node should resolve to a position");
+
+    expect(pickNodeAt(scene, projector, projector.project(position))).toBe("middle");
+  });
+});
+
+describe("nodesInScreenRect", () => {
+  const rectAround = (camera: Camera, ids: string[], padding: number) => {
+    const scene = board();
+    const projector = createProjector(camera, SCREEN);
+    const positions = resolvePositions(scene);
+    const points = ids.map((id) => {
+      const position = positions.get(id);
+      if (!position) throw new Error(`no position for ${id}`);
+      return projector.project(position);
+    });
+
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+
+    return {
+      projector,
+      rect: {
+        minX: Math.min(...xs) - padding,
+        maxX: Math.max(...xs) + padding,
+        minY: Math.min(...ys) - padding,
+        maxY: Math.max(...ys) + padding,
+      },
+    };
+  };
+
+  it("selects what the rectangle covers, from every camera", () => {
+    CAMERAS.forEach(({ name, camera }) => {
+      const { projector, rect } = rectAround(camera, ["left", "middle"], 4);
+
+      expect(nodesInScreenRect(board(), projector, rect).sort(), name).toEqual(["left", "middle"]);
+    });
+  });
+
+  it("selects everything under a rectangle spanning the screen", () => {
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const whole = { minX: 0, maxX: SCREEN.width, minY: 0, maxY: SCREEN.height };
+
+    expect(nodesInScreenRect(board(), projector, whole).sort()).toEqual([
+      "left",
+      "middle",
+      "right",
+    ]);
+  });
+
+  it("selects nothing from an empty patch of board", () => {
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const empty = screenRectFrom({ x: 10, y: 700 }, { x: 60, y: 760 });
+
+    expect(nodesInScreenRect(board(), projector, empty)).toEqual([]);
+  });
+
+  it("keeps working when dragged above the horizon instead of selecting nothing", () => {
+    // A marquee flung to the top of the screen reaches where no ground point
+    // exists. Clamping just below the vanishing line keeps the gesture meaning
+    // "everything from here back", which is what the drag asked for.
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const overTheTop = { minX: 0, maxX: SCREEN.width, minY: -400, maxY: SCREEN.height };
+
+    expect(nodesInScreenRect(board(), projector, overTheTop).length).toBeGreaterThan(0);
+  });
+});
+
+describe("screenRectFrom", () => {
+  it("normalises a drag made in any direction", () => {
+    expect(screenRectFrom({ x: 90, y: 80 }, { x: 10, y: 20 })).toEqual({
+      minX: 10,
+      maxX: 90,
+      minY: 20,
+      maxY: 80,
+    });
+  });
+});

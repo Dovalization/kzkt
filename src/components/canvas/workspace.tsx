@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 
 import { Inspector } from "./inspector";
+import { InteractionProvider } from "./interaction-provider";
 import { SaveButton } from "./save-button";
 import { SceneProvider } from "./scene-provider";
 
@@ -47,18 +48,20 @@ export interface OpenDesign {
 export function Workspace({ account, design }: WorkspaceProps) {
   return (
     <SceneProvider design={design}>
-      <div className="workspace">
-        <Board />
-        <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
-          <div className="border-b border-border p-4 empty:hidden">{account}</div>
-          {design && (
-            <div className="border-b border-border p-4">
-              <SaveButton designId={design.id} />
-            </div>
-          )}
-          <Inspector />
-        </aside>
-      </div>
+      <InteractionProvider>
+        <div className="workspace">
+          <Board />
+          <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
+            <div className="border-b border-border p-4 empty:hidden">{account}</div>
+            {design && (
+              <div className="border-b border-border p-4">
+                <SaveButton designId={design.id} />
+              </div>
+            )}
+            <Inspector />
+          </aside>
+        </div>
+      </InteractionProvider>
     </SceneProvider>
   );
 }

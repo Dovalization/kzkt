@@ -120,6 +120,10 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--canvas-field);
+  /* Without this the browser claims drags for scroll and pinch before the
+     pointer handlers see them, so a marquee turns into a page scroll on a
+     trackpad and a pinch zooms the document instead of the board. */
+  touch-action: none;
 }
 
 .board canvas {

@@ -1,10 +1,21 @@
 import { Application, Container, Graphics } from "pixi.js";
 
+import { resolvePositions } from "@/engine/layout";
+import { nodeBounds, type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
+
+// Aliased because this module already exports a `Scene` — the renderer handle.
+// The two are genuinely different things: one is the document, the other is the
+// thing that draws it.
+import type { Scene as SceneDocument } from "@/engine/schema";
 
 const FIELD_COLOR = 0x0a0f1a;
 const GRID_MAJOR_COLOR = 0x38bdf8;
 const GRID_MINOR_COLOR = 0x1f4a63;
+const NODE_FILL_COLOR = 0x132131;
+const NODE_STROKE_COLOR = 0x2b6c8f;
+const NODE_SELECTED_COLOR = 0x7dd3fc;
+const MARQUEE_COLOR = 0x38bdf8;
 
 /**
  * Board extent in world units, relative to the camera focus.
@@ -34,6 +45,14 @@ export interface Scene {
    */
   setAnimationPredicate: (predicate: () => boolean) => void;
   setCamera: (camera: Camera) => void;
+  /**
+   * The document to draw. Handed in rather than subscribed to, so the renderer
+   * has no idea a store exists and can be driven from a test or a fixture.
+   */
+  setScene: (scene: SceneDocument) => void;
+  setSelection: (selection: ReadonlySet<string>) => void;
+  /** Screen-space, and absent when no marquee is being dragged. */
+  setMarquee: (rect?: ScreenRect) => void;
   resize: () => void;
   destroy: () => void;
 }
@@ -145,6 +164,68 @@ const drawBoard = (board: Graphics, projector: Projector, camera: Camera): void 
   });
 };
 
+/**
+ * Nodes as their ground footprint, projected.
+ *
+ * Drawn far-to-near so a nearer node overdraws the one behind it — the same
+ * order `pickNodeAt` resolves overlaps in. If the two disagreed, clicking the
+ * node you can see would select the one hidden behind it.
+ */
+const drawNodes = (
+  graphics: Graphics,
+  projector: Projector,
+  scene: SceneDocument | undefined,
+  selection: ReadonlySet<string>,
+): void => {
+  graphics.clear();
+  if (!scene) return;
+
+  const positions = resolvePositions(scene);
+
+  scene.nodes
+    .flatMap((node) => {
+      const position = positions.get(node.id);
+      return position ? [{ id: node.id, position, depth: projector.depthAt(position) }] : [];
+    })
+    .filter((entry) => entry.depth > 0)
+    .sort((left, right) => right.depth - left.depth)
+    .forEach(({ id, position }) => {
+      const bounds = nodeBounds(position);
+      const corners = [
+        { x: bounds.minX, y: bounds.minY },
+        { x: bounds.maxX, y: bounds.minY },
+        { x: bounds.maxX, y: bounds.maxY },
+        { x: bounds.minX, y: bounds.maxY },
+      ].map((corner) => projector.project(corner));
+
+      const [first, ...rest] = corners;
+      if (!first) return;
+
+      const selected = selection.has(id);
+
+      graphics.moveTo(first.x, first.y);
+      rest.forEach((point) => graphics.lineTo(point.x, point.y));
+      graphics
+        .closePath()
+        .fill({ color: NODE_FILL_COLOR, alpha: 0.92 })
+        .stroke({
+          color: selected ? NODE_SELECTED_COLOR : NODE_STROKE_COLOR,
+          width: Math.max(1, (selected ? 2.6 : 1.4) * projector.scaleAt(position)),
+        });
+    });
+};
+
+/** Screen space, so it stays a rectangle while everything under it does not. */
+const drawMarquee = (graphics: Graphics, rect: ScreenRect | undefined): void => {
+  graphics.clear();
+  if (!rect) return;
+
+  graphics
+    .rect(rect.minX, rect.minY, rect.maxX - rect.minX, rect.maxY - rect.minY)
+    .fill({ color: MARQUEE_COLOR, alpha: 0.08 })
+    .stroke({ color: MARQUEE_COLOR, width: 1, alpha: 0.7 });
+};
+
 export const createScene = async (host: HTMLElement): Promise<Scene> => {
   const app = new Application();
   await app.init({
@@ -168,13 +249,26 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
   // derives its own screen-space geometry from the projector instead.
   const world = new Container();
   const board = new Graphics();
-  world.addChild(board);
+  const nodes = new Graphics();
+  const overlay = new Graphics();
+  world.addChild(board, nodes, overlay);
   app.stage.addChild(world);
 
-  const loop = {
+  const loop: {
+    frame: number;
+    destroyed: boolean;
+    camera: Camera;
+    scene: SceneDocument | undefined;
+    selection: ReadonlySet<string>;
+    marquee: ScreenRect | undefined;
+    isAnimating: () => boolean;
+  } = {
     frame: 0,
     destroyed: false,
     camera: DEFAULT_CAMERA,
+    scene: undefined,
+    selection: new Set(),
+    marquee: undefined,
     isAnimating: () => false,
   };
 
@@ -192,6 +286,8 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
       height: app.screen.height,
     });
     drawBoard(board, projector, loop.camera);
+    drawNodes(nodes, projector, loop.scene, loop.selection);
+    drawMarquee(overlay, loop.marquee);
     app.render();
 
     if (loop.isAnimating()) {
@@ -214,6 +310,18 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     },
     setCamera: (camera) => {
       loop.camera = camera;
+      requestRender();
+    },
+    setScene: (scene) => {
+      loop.scene = scene;
+      requestRender();
+    },
+    setSelection: (selection) => {
+      loop.selection = selection;
+      requestRender();
+    },
+    setMarquee: (rect) => {
+      loop.marquee = rect;
       requestRender();
     },
     resize: () => {
