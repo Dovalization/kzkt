@@ -3,23 +3,31 @@
 **Goal:** drop a client, an app server and a database on a canvas, turn traffic up, and
 watch the database saturate.
 
-That's it. No retries, no rules, no AI, no scenarios, no persistence beyond a local
-autosave. The point of this milestone is to find out whether the core loop is fun. If
-watching a bar fill and a node go red isn't satisfying at this scale, more features
-won't fix it.
+That's it. No retries, no rules, no AI, no scenarios. The point of this milestone is to
+find out whether the core loop is fun. If watching a bar fill and a node go red isn't
+satisfying at this scale, more features won't fix it.
 
 Read `CLAUDE.md` first — the invariants there are not negotiable within this milestone.
+
+**Phase 1.5 happened between steps 1 and 2** — Next.js, accounts, cloud save. It was
+driven by career rather than product (`ROADMAP.md` records the reasoning), and it left
+this milestone's goal untouched: the question below is still unanswered, and answering
+it is still the only thing that matters here.
 
 ---
 
 ## 1. Registry loading — DONE
 
-Load `registry/components/*.yaml` into a typed `ComponentDef` map at startup.
+Load `registry/components/*.yaml` into a typed `ComponentDef` map.
 
-- `ComponentDef` is a Zod schema in `src/state/schema.ts`, and the schema is canonical —
-  a malformed component fails loudly at load, not lazily at solve
-- Rules the shape cannot express are checks on the schema, so they fail at load too:
-  confidence coverage in both directions, and a component declaring no ports
+- `ComponentDef` is a Zod schema in `src/engine/schema.ts`, and the schema is canonical —
+  a malformed component fails loudly, not lazily at solve with a NaN three layers away
+- Phase 1.5 moved _where_ it fails. `scripts/build-registry.ts` compiles the YAML into a
+  typed module and validates it, so a broken file now fails `pnpm build` rather than the
+  page. The runtime still re-parses what the build emitted, so the generated module is
+  untrusted input rather than a second source of truth
+- Rules the shape cannot express are checks on the schema, so they fail at the same
+  point: confidence coverage in both directions, and a component declaring no ports
 - ~~Resolve `Expr` values with a sandboxed evaluator~~ — cut. Nothing used it and both
   documented examples were already archetype behaviour; whether the hatch should exist
   at all is now an open question in `docs/DESIGN.md` §3, to decide before Phase 2. It
@@ -31,20 +39,34 @@ Load `registry/components/*.yaml` into a typed `ComponentDef` map at startup.
   (The original list here named `client`, which already exists, and so only reached six)
 
 **Done when:** the registry loads, and a deliberately broken YAML file produces a clear
-error naming the file and field. — Met. Fixtures in `tests/fixtures/broken/`.
+error naming the file and field. — Met. Fixtures in `tests/fixtures/broken/`, and the
+build fails the same way.
 
 ## 2. Scene state + commands
 
-- `Scene` per `src/state/schema.ts`, held in a store (nanostores or Zustand — pick one, it doesn't
-  matter much at this size)
+- `Scene` per `src/engine/schema.ts`, held in a Zustand store under `src/store/`
 - Every mutation goes through the `Command` union. **No direct state writes anywhere.**
 - Command log with undo/redo. Snapshot every N commands
-- Autosave to IndexedDB, debounced
-- New scenes seed a single `client` node — contextual insertion can't place the first
-  one, and `TrafficClass.source` must name a node
+- Autosave to IndexedDB, debounced. **Local first and unconditional** — this is the path
+  that has to work signed out, and it is not the cloud path with an account check on it
+- New scenes start from `createSeedScene()` in `src/engine/new-scene.ts`, which already
+  exists: a single `client` node, because contextual insertion can't place the first one
+  and `TrafficClass.source` must name a node
+
+Phase 1.5 built the server half of this ahead of time, which changes what is left rather
+than what it does:
+
+- `src/lib/designs.ts` already saves and loads a `Scene` per user, re-parsed with the
+  canonical schema on write and scoped by owner inside the query
+- `src/engine/content-hash.ts` already produces the content hash, `layout` excluded
+- **What is missing is the store**, and the explicit save/open that connects it to the
+  actions in `src/app/designs/actions.ts`
+
+Keep the two paths distinct. IndexedDB is the autosave and cloud save is explicit,
+last-write-wins, no sync and no CRDT — see `ROADMAP.md` under "Not scheduled".
 
 **Done when:** you can add, move, connect, delete, undo all of it, reload the page, and
-find it as you left it.
+find it as you left it — signed out. Then sign in, save, and find it from another browser.
 
 ## 3. Canvas
 
@@ -118,10 +140,14 @@ time.
 ## Explicitly out of scope
 
 Retries, timeouts, circuit breakers, backpressure, the fixed-point solver, rules and
-findings, scenarios and grading, any LLM call, share links, content hashing, cost
-modelling, provenance, ownership, containers beyond visual grouping.
+findings, scenarios and grading, any LLM call, share links, cost modelling, provenance,
+ownership, containers beyond visual grouping.
 
-All of it is designed for in `src/state/schema.ts`. None of it belongs in milestone 1.
+All of it is designed for in `src/engine/schema.ts`. None of it belongs in milestone 1.
+
+Content hashing came off this list early — Phase 1.5 needed it to store a design, so it
+lives in `src/engine/content-hash.ts` now. Share links, which were the other reason to
+want it, are still out.
 
 ## The check at the end
 

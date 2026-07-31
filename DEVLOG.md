@@ -307,3 +307,112 @@ just the docs site.
 The registry loads and validates at boot, a broken file names itself and its
 field, and the riskiest code in the step was never written because the evidence
 said not to write it. Step 2 is the scene store and the command log.
+
+## Phase 1.5 — Moving the whole thing for a reason that isn't the product
+
+The honest framing first: this phase does not advance the bet. Phase 1 exists to
+answer whether watching a database saturate is fun to poke at, and that question
+is exactly as unanswered now as it was before. The driver was the job search — a
+browser-only canvas demonstrates frontend and architecture reasoning and no
+backend, no auth, no data layer.
+
+It landed between steps 1 and 2 rather than after Phase 1, because step 2 is the
+persistence step. That is the one piece worth building once against the real
+target instead of twice.
+
+### The invariant that decided the shape
+
+Invariant 12 said the engine runs client-side and the tool works offline. The
+easy version of this migration quietly breaks it: put the registry behind an API
+route, put the canvas behind a session, and every one of those is a small
+reasonable decision that adds up to a different product.
+
+So the rule became: with no auth variables configured, the app runs and the
+sign-in button is **absent**. Not disabled, not erroring — absent. `env.ts`
+treats "no auth at all" as a supported configuration rather than throwing, which
+also means a fresh clone runs `pnpm dev` without first registering an OAuth app.
+
+That decision propagated further than expected. The registry could not be read
+from the filesystem at request time, because that is a server round trip on the
+path that has to work offline — so it became a build-time codegen step, which
+had the side benefit of moving validation from page load to `pnpm build`.
+
+I got the grouping wrong the first time and found it by using it: `DATABASE_URL`
+was bundled into the all-or-nothing auth group, which made the normal setup order
+impossible. You need a database URL to run `prisma migrate`, and the rule
+demanded OAuth credentials first. The dependency only runs one way — auth needs a
+database, a database does not need auth.
+
+### `import.meta.glob` and three Vite-isms in one line
+
+The registry loader was `import.meta.glob("../../registry/components/*.yaml",
+{ eager: true, query: "?raw" })` — a Vite transform, a raw-text import, and a
+path outside `src/`, none of which Next has an equivalent for.
+
+The interesting part was deciding what the generated module should contain. Raw
+text means shipping a YAML parser to the browser. Zod output means the build
+validates one representation and the app consumes another, silently baking in
+every default and transform. Emitting the _parsed document_ is the honest
+midpoint: no parser in the bundle, and the browser still runs the same Zod gate
+over it, so the generated file stays untrusted input rather than becoming a
+second source of truth.
+
+### The split that builds clean and fails on deploy
+
+`proxy.ts` — Next 16's middleware — runs on the edge runtime, and Prisma does
+not. So `auth.config.ts` holds providers only and `auth.ts` adds the adapter.
+
+axm re-exports `auth` straight from its adapter-carrying module and is fine,
+because its adapter is Upstash Redis, which is edge-safe. Copying that shape here
+would have worked locally and failed on the first deploy. This is the second time
+this session that following a sibling project's pattern would have been wrong for
+a reason invisible at the call site.
+
+### Ownership is a query, not a check
+
+The bit worth getting right in cloud save is not authentication, it is
+authorization. Every repository function takes `userId` and every query filters
+on it — not defaulted, not optional, so a caller cannot forget it and compile.
+
+Single-row writes go through `updateMany`/`deleteMany` rather than
+`update`/`delete`. The singular forms require a _unique_ where clause, so
+"and it belongs to them" is not expressible: you would fetch by id, check
+ownership in application code, then write, leaving a window between the check and
+the write. The `*Many` variants take a compound filter, so the check and the
+write are the same statement.
+
+Other users' rows return 404, never 403. A 403 confirms the row exists, which
+turns a list of guessed ids into an enumeration oracle.
+
+Seven integration tests cover this against real Postgres, deliberately not
+mocked — a mocked Prisma only asserts the shape of a where clause, which is a
+test of the mock. Then I deleted the ownership filter and watched the read test
+fail, because a passing authorization test proves nothing until you have seen it
+fail.
+
+### What the tooling caught, and what it got wrong
+
+Porting arch-type's style checker in the same session turned out to be
+load-bearing. It flagged three real things in code written an hour earlier: two
+inline JSX callbacks, and an `as unknown as Prisma.InputJsonValue` that I
+replaced with a JSON round trip — which actually _checks_ the thing the assertion
+was asserting.
+
+It was also wrong twice, in opposite directions. `RC004` demanded React Hook Form
+for a `<form action={serverAction}>` containing one button and no fields; the rule
+matched any `<form` at all, while `code-style.md` scopes it to _real_ forms. And
+`CS004` fired on `export function ok` — it guards against a competing Result
+convention and cannot see that this one returns the right shape. I fixed the
+first rule and renamed the function for the second, on the grounds that the name
+was what signalled the wrong convention.
+
+The strict tsconfig earned its keep too: `user.id` is optional in Auth.js's own
+types, and my JWT callback dropped it silently. Every ownership check in the next
+phase would have compared against `undefined`.
+
+### Where this leaves things
+
+Same place as before, plus a server. The canvas still boots to an empty board,
+the solver still does not exist, and the question at the end of Milestone 1 is
+still the one that matters. Step 2 is the scene store — and it now has a
+persistence layer, a content hash and a seed scene already waiting for it.

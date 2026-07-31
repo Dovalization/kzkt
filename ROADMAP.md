@@ -16,6 +16,24 @@ Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 Locked means settled with reasoning recorded, not merely current. Reopening one
 is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
 
+### Reopened once, on the record
+
+**"No backend in v1" is no longer true.** Phase 0 chose Vite and no server, and
+Phase 1.5 replaced both with Next.js, GitHub sign-in and Postgres. Recording it
+rather than editing it away, because the reasoning matters more than the state:
+
+- The driver was **career, not product.** A browser-only canvas demonstrates
+  frontend and architecture reasoning and no backend, no auth, no data layer.
+  Vite was also inherited from the another project reference rather than chosen.
+- It cost the differentiated bet a weekend. Phase 1 exists to answer _is
+  watching a database saturate fun to poke at?_, and that stayed unanswered
+  while this landed. Decided with that understood.
+- It landed **before Phase 1 step 2** because step 2 is the persistence step,
+  and that is the one piece worth building once against the real target.
+- **Invariant 12 survived intact** and is now enforced rather than documented —
+  see the locked entry below. Had the migration required a login to draw a box,
+  it would have been the wrong trade at any career value.
+
 - **Real systems, not interview prep.** The practice-with-AI-feedback wedge is
   occupied by a free product with a working simulator. Scenarios survive as
   onboarding and solver fixtures; the wedge is abandoned.
@@ -46,9 +64,15 @@ is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
 - **Dark spatial vector, pitched camera.** The board plane is z = 0 projected
   through a camera pitched down at it. The aesthetic being borrowed is earned by
   that camera; taking it flat would take the half that does not work.
-- **Layer boundaries are mechanical.** `state/` cannot import `render/`;
-  `solve/` cannot import `render/`, `interaction/`, `persistence/` or `ui/`;
-  neither can import `registry/`. Enforced by eslint, not by discipline.
+- **Layer boundaries are mechanical.** `engine/` cannot import `app/`,
+  `components/`, `render/`, `store/` or `lib/`; `store/` cannot import `app/`,
+  `components/` or `render/`. Enforced by eslint, not by discipline. (Restated
+  at the paths Phase 1.5 moved them to; the decision itself did not change.)
+- **The account is an enhancement, never a gate.** The canvas loads, runs and
+  saves locally with no account and no network. Signing in adds cloud save and
+  nothing else. Enforced rather than documented: with no auth variables set the
+  app runs and the sign-in button is absent. Turning this into a login gate
+  would be a different product and must be an explicit decision.
 - **The schema is canonical, and it is Zod** for everything parsed from outside
   the process. Solver output stays plain interfaces — nothing parses it, and it
   is emitted per node per solve. A rule the shape cannot express belongs on the
@@ -61,6 +85,9 @@ is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
 Vite + TypeScript strict + PixiJS v8 + React 19 + Zustand + Vitest. Full source
 layout, registry directories, three seed component definitions, and the layer
 boundaries enforced from the first commit rather than added later.
+
+_(Vite was replaced by Next.js in Phase 1.5. Left as written — this is what was
+built at the time.)_
 
 The pitched-camera projection landed here rather than in Phase 1, because every
 view derives its screen geometry from the projector — retrofitting that onto a
@@ -82,6 +109,25 @@ Full task breakdown and acceptance criteria in `docs/MILESTONE-1.md`.
 | 4. Inspector — nodes _and_ edges                     |       |
 | 5. Forward-pass solver, per-class, with `Derivation` |       |
 | 6. Traffic controls                                  |       |
+
+### Phase 1.5 — Framework, auth, cloud save (done)
+
+Interrupts Phase 1 between steps 1 and 2. Driven by career rather than product —
+see "Reopened once, on the record" above.
+
+Vite to Next.js 16 App Router; GitHub sign-in over Auth.js v5; designs saved per
+user in Postgres via Prisma 7. The registry moved from `import.meta.glob` to a
+build-time codegen step, which also moved its validation from page load to build.
+
+Nothing about the product changed. The canvas still works signed out and offline,
+and the solver still does not exist.
+
+Two things worth carrying forward. `proxy.ts` must be built from `auth.config.ts`
+and not from `auth.ts` — the latter carries the Prisma adapter, which the edge
+runtime cannot run, and getting it wrong builds clean and fails on deploy. And
+design ownership is scoped inside the query via `updateMany`/`deleteMany`, not
+checked in application code first, so there is no window between the check and
+the write.
 
 **The check at the end is the whole bet.** Build a small design, turn the
 traffic up, and ask whether it is fun to poke at. If the answer is no, stop and
@@ -125,5 +171,10 @@ are not mistaken for oversights.
 - Import from a repo, IaC or OTel — shapes the roadmap story more than the code
 - LLM narration and grading. Explains and grades only; it never touches numbers
 - ~~Registry validator CI~~ — landed early, as schema checks rather than a
-  separate script. A contributor now sees the failure at load, not in review
+  separate script. A contributor now sees the failure at build, not in review
+- ~~Accounts and cloud save~~ — landed in Phase 1.5, well ahead of where a
+  product-driven order would have put them
+- Sync and conflict resolution. Cloud save is explicit save/open, last write
+  wins, and there is deliberately no CRDT
+- Sharing a design _to_ an account, as opposed to via a link
 - Open-sourcing the schema as a format others build on

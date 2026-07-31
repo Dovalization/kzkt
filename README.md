@@ -13,14 +13,27 @@ Working title. `sdc/` is the committed identifier.
 
 ## Status
 
-Phase 0 done, Phase 1 step 1 done. Boots to an empty dark board under a pitched
-camera — the grid converges to a real vanishing point — with an inspector
-sidebar, and loads the component registry at startup, validated against the
-schema. No solver, no components on the canvas, no camera controls yet.
+Phase 0 done, Phase 1 step 1 done, Phase 1.5 done. Boots to an empty dark board
+under a pitched camera — the grid converges to a real vanishing point — with an
+inspector sidebar, and loads the component registry validated against the
+schema. You can sign in with GitHub and save designs to an account.
+
+**No solver yet**, no components on the canvas, no camera controls. The
+differentiated bet — watching a database saturate — is still unanswered.
 
 Sequencing and status: [`ROADMAP.md`](./ROADMAP.md). Phase 1 in detail:
 [`docs/MILESTONE-1.md`](./docs/MILESTONE-1.md). How it is going, bugs included:
 [`DEVLOG.md`](./DEVLOG.md).
+
+## It works signed out
+
+The canvas loads, runs and saves locally with no account and no network. An
+account adds cloud save and nothing else.
+
+That is invariant 12, and it is enforced rather than documented: with no auth
+variables configured the app runs and the sign-in button is absent, not disabled.
+The registry is compiled into the bundle at build time for the same reason —
+putting it behind a server round trip would make the tool depend on one.
 
 `src/render/projection.ts` is the camera seam: dependency-free, exact
 closed-form inverse, and the only place the world-to-screen convention lives.
@@ -31,70 +44,99 @@ never project candidates into screen space.
 
 ```bash
 pnpm install
-pnpm dev        # vite dev server
-pnpm build      # tsc --noEmit && vite build
-pnpm typecheck
-pnpm lint
-pnpm test
+pnpm dev                 # next dev; compiles registry/*.yaml first
+pnpm build               # same, then next build
+pnpm check               # format, lint, typecheck, test, style rules, build
 ```
+
+Everything above works with no configuration. Auth and cloud save are optional —
+copy `.env.example` to `.env` and fill it in **completely or not at all**; setting
+some of it is the one thing that fails, loudly, at boot.
+
+```bash
+pnpm exec prisma dev     # a local Postgres, prints a DATABASE_URL
+pnpm exec prisma migrate dev
+pnpm test:db             # integration tests, needs the above
+```
+
+`pnpm test` is pure and needs nothing. `pnpm test:db` proves that one user cannot
+read, overwrite or delete another's designs, and is deliberately not part of
+`pnpm check` — CI has no database, and a test that silently skips is worse than
+one that is honestly absent.
 
 ## Layout
 
+Conventional Next.js. There is no `server/` folder — Next _is_ the server, and
+`import "server-only"` marks that boundary better than a directory name does.
+
 ```
 src/
-  state/         schema, store, command reducer      <- the document
-  registry/      load + validate registry/*.yaml
-  render/        Pixi scene, view builders, geometry <- swappable
-  interaction/   pointer/keyboard state machine, camera
-  solve/         propagation, fixed point, rules     <- the differentiated part
-  persistence/   IndexedDB, share encode/decode
-  ui/            React chrome
+  app/           routes, layouts, server actions    <- global CSS lives here
+  components/    ui/ (shadcn), canvas/, auth/, designs/
+  engine/        schema, projection, content hash   <- PURE, fenced
+  render/        Pixi scene, view builders          <- client-only, swappable
+  lib/           prisma, env, registry, designs     <- infrastructure, not pure
+  store/         scene store + command reducer      <- Phase 1 step 2
 registry/
   components/    *.yaml   <- the test corpus; keep it valid
   rules/         *.yaml
   scenarios/     *.yaml
+prisma/          schema.prisma + migrations
 docs/            DESIGN.md, SCHEMA.md, MILESTONE-1.md
-tests/
+tests/           pure; tests/db/ needs a database
 ```
 
-`src/state/schema.ts` is the **canonical schema**. `docs/SCHEMA.md` explains how
+`src/engine/schema.ts` is the **canonical schema**. `docs/SCHEMA.md` explains how
 it works and why — read it before changing types.
 
 ## Layer boundaries are mechanical
 
-`state/` must not import from `render/`, and `solve/` must not import from any
-of `render/`, `interaction/`, `persistence/` or `ui/`. Neither may import
-`registry/`: loading is one-directional, and the solver receives components as
-arguments rather than fetching them. All enforced by `no-restricted-imports` in
-`eslint.config.js`, for alias and relative forms alike.
+`engine/` must not import `@/app`, `@/components`, `@/render`, `@/store` or
+`@/lib`. `store/` must not import `@/app`, `@/components` or `@/render`.
+Enforced by `no-restricted-imports` in `eslint.config.ts`, for alias and
+relative forms alike.
+
+`lib/` is on the forbidden list despite reading like a utility folder, because
+nothing in it is pure: it holds Prisma, env and IndexedDB. If the engine needs a
+helper, the helper belongs in `engine/`.
 
 This is not style. `solve()` being pure is what makes run history, design diff
 and the solve cache possible, and a document that cannot be mutated headlessly
 cannot be solved without a renderer. The reference implementation this project
-borrows its structure from violates the first rule in five files and pays
+borrows its structure from violates the second rule in five files and pays
 exactly that price.
+
+Two boundaries depend on file _content_ rather than path, so ESLint cannot
+express them and `scripts/check-code-style.ts` does instead: a server component
+importing the renderer, and a server-only module missing its marker.
 
 ## Documents
 
-| File                  | Authority                                                     |
-| --------------------- | ------------------------------------------------------------- |
-| `src/state/schema.ts` | **Canonical.** The schema is whatever this file says.         |
-| `docs/SCHEMA.md`      | How the schema works and why.                                 |
-| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.     |
-| `docs/MILESTONE-1.md` | What to build first.                                          |
-| `CLAUDE.md`           | Invariants, stack, conventions, what not to do.               |
-| `registry/`           | Real files that parse. Keep them valid — they are the corpus. |
+| File                   | Authority                                                     |
+| ---------------------- | ------------------------------------------------------------- |
+| `src/engine/schema.ts` | **Canonical.** The schema is whatever this file says.         |
+| `docs/SCHEMA.md`       | How the schema works and why.                                 |
+| `docs/DESIGN.md`       | Product rationale, competitive context, rejected options.     |
+| `ROADMAP.md`           | Sequencing, status, and what is locked.                       |
+| `docs/MILESTONE-1.md`  | What to build first.                                          |
+| `CLAUDE.md`            | Invariants, stack, conventions, what not to do.               |
+| `code-style.md`        | TypeScript, React and Next conventions. Binding.              |
+| `registry/`            | Real files that parse. Keep them valid — they are the corpus. |
 
 ## Open
 
 Name. Whether the `Expr` escape hatch should exist at all (`docs/DESIGN.md` §3 —
-decide before Phase 2). Registry migration strategy. Canonicalisation spec.
-Async latency semantics. Whether scenarios survive as onboarding. When cost
-modelling lands.
+decide before Phase 2). Registry migration strategy. Async latency semantics.
+Whether scenarios survive as onboarding. When cost modelling lands.
 
 Registry validation is no longer open: `ComponentDef` is a Zod schema and the
 rules its shape cannot express are checks on it, so a malformed component fails
-at load rather than in CI.
+the build — naming the file and the field — rather than in CI.
+
+Canonicalisation is narrowed rather than open. `src/engine/content-hash.ts`
+settles it for the storage path; agreement across independent implementations is
+what remains. Treat that file as a format decision — changing it invalidates
+every stored hash.
 
 ## Before writing more
 

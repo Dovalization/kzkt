@@ -2,7 +2,7 @@
 
 **Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
 **Last updated:** 30 July 2026
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/state/schema.ts`](../src/state/schema.ts), `registry/`
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/engine/schema.ts`](../src/engine/schema.ts), `registry/`
 
 ---
 
@@ -127,7 +127,7 @@ reasons:
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/state/schema.ts`](../src/state/schema.ts).
+Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/engine/schema.ts`](../src/engine/schema.ts).
 
 Four document kinds — `ComponentDef`, `Rule`, `Scenario`, `Scene`. All plain data, all
 diffable, none containing renderer state. The engine hardcodes none of them.

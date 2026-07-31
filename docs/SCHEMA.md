@@ -209,6 +209,17 @@ the design is identical (id-independent hashing is graph isomorphism). And **it 
 secret** — recomputable by anyone from public content. An identifier, never a
 capability; don't let a long URL imply access control.
 
+**Implemented** in `src/engine/content-hash.ts`, ahead of share links — Phase 1.5 needed
+it to store a saved design. Recursive key sort, `layout` excluded, SHA-256 over the
+result via Web Crypto so the same code runs on both sides. Non-finite numbers throw
+rather than hash inconsistently, because a hash that silently differs is worse than one
+that refuses. `canonicalSceneForm` is exported for the same reason: a hash you cannot
+inspect is a hash you cannot debug.
+
+Array order is preserved rather than sorted. Element order in `nodes` and `edges` carries
+no meaning today, but sorting them needs a stable ordering key, and inventing one here
+would quietly become part of the format.
+
 ---
 
 ## Build order
@@ -236,7 +247,10 @@ share/content-addressing: resolved — see above.)_
   `fanout` on a single edge doesn't cleanly express. May need consumer groups.
 - ~~**Registry validator.**~~ Resolved. `ComponentDef` is a Zod schema, and the rules
   the shape cannot express — confidence coverage in both directions, and a component
-  declaring no ports — are checks on it. They fail at load rather than in CI, so a
+  declaring no ports — are checks on it. They fail at build rather than in CI, so a
   contributor sees them before opening a PR rather than after.
-- **Canonicalisation spec.** Key ordering, number normalisation and float handling need
-  pinning down, or hashes won't agree across implementations.
+- **Canonicalisation spec** — narrowed, not closed. `src/engine/content-hash.ts` pins
+  key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
+  values throw). What remains open is agreement across _independent_ implementations:
+  nothing yet says a second implementation must produce the same bytes. Until that is
+  written down, treat the file as the spec — changing it invalidates every stored hash.

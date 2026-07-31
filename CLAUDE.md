@@ -18,17 +18,17 @@ a number against reality.
 
 ## Documents
 
-| File                  | Authority                                                         |
-| --------------------- | ----------------------------------------------------------------- |
-| `src/state/schema.ts` | **Canonical.** The schema is whatever this file says.             |
-| `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.     |
-| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.         |
-| `ROADMAP.md`          | **Sequencing and status.** Phases, and what is locked.            |
-| `DEVLOG.md`           | Narrative log, one entry per phase. Written as it happens.        |
-| `docs/MILESTONE-1.md` | Phase 1 in detail — tasks and acceptance criteria.                |
-| `registry/`           | Real files that parse. Keep them valid — they're the test corpus. |
-| `code-style.md`       | TypeScript and React conventions, carried over from arch-type.    |
-| `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.  |
+| File                   | Authority                                                          |
+| ---------------------- | ------------------------------------------------------------------ |
+| `src/engine/schema.ts` | **Canonical.** The schema is whatever this file says.              |
+| `docs/SCHEMA.md`       | How the schema works and why. Read before changing the types.      |
+| `docs/DESIGN.md`       | Product rationale, competitive context, rejected options.          |
+| `ROADMAP.md`           | **Sequencing and status.** Phases, and what is locked.             |
+| `DEVLOG.md`            | Narrative log, one entry per phase. Written as it happens.         |
+| `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria.                 |
+| `registry/`            | Real files that parse. Keep them valid — they're the test corpus.  |
+| `code-style.md`        | TypeScript, React and Next conventions. Binding, not aspirational. |
+| `docs/pixi-notes.md`   | Pixi v8 traps found here. Not an API reference — use `context7`.   |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
@@ -63,15 +63,27 @@ disagreement, it's rework.
     boundary sharp is what stops LLM plausibility leaking into the numbers.
 11. **The content hash covers the canonical semantic form, `layout` excluded.** Moving a
     node must not change a design's identity.
-12. **The deterministic engine runs client-side.** Only LLM narration needs a server. The
-    tool works fully offline; AI is an enhancement, never a dependency.
+12. **The deterministic engine runs client-side, and the tool works signed out.** There
+    is a server now — auth, and designs saved to an account — but nothing the engine
+    does depends on it. The canvas loads, runs and saves locally with no account and no
+    network. An account is an enhancement, exactly as AI narration is.
+
+    This survived the Next.js move rather than being weakened by it, and the code
+    enforces it: with no auth variables set the app runs and the sign-in button is
+    absent, not disabled. The registry is bundled at build time rather than served for
+    the same reason. **Do not quietly turn this into a login gate** — that is a
+    different product, and it should be an explicit decision if it ever happens.
 
 ## Stack
 
-- TypeScript, Vite
-- **PixiJS v8** for the canvas, **React** for the chrome (inspector, panels, findings)
-- No backend in v1. IndexedDB for persistence, compressed URL for sharing
-- YAML for component/rule/scenario files
+- TypeScript, **Next.js 16** (App Router, Turbopack)
+- **PixiJS v8** for the canvas, **React 19** for the chrome (inspector, panels, findings)
+- **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — for accounts and cloud
+  save only. See invariant 12: the engine never touches either
+- IndexedDB for local persistence, compressed URL for sharing
+- **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for chrome
+- YAML for component/rule/scenario files, compiled to a typed module at build time by
+  `scripts/build-registry.ts`
 - Dark spatial vector aesthetic — grid background, tilted group planes, chrome that
   collapses to a contextual bar. Not isometric, not pixel art.
 - **Pitched camera, not flat top-down.** _(DECIDED.)_ The board plane is z = 0 in a 3D
@@ -87,33 +99,41 @@ live ticker while simulating. Get this in early — retrofitting it is unpleasan
 
 ## Layout
 
+Conventional Next.js. There is no `server/` folder: Next _is_ the server, and
+`import "server-only"` marks that boundary better than a directory name.
+
 ```
 src/
-  state/         schema, store, command reducer    ← the document
-  registry/      load + validate registry/*.yaml
-  render/        Pixi scene, view builders, geometry ← swappable
-  interaction/   pointer/keyboard state machine, camera
-  solve/         propagation, fixed point, rules   ← the differentiated part
-  persistence/   IndexedDB, share encode/decode
-  ui/            React chrome
-registry/
-  components/    *.yaml
-  rules/         *.yaml
-  scenarios/     *.yaml
+  app/           routes, layouts, server actions   ← global CSS lives here, only here
+  components/
+    ui/          shadcn primitives
+    canvas/      workspace, board, inspector       ← the client boundary
+    auth/  designs/
+  engine/        schema, projection, content hash, solve ← PURE, fenced
+  render/        Pixi scene, view builders         ← client-only, swappable
+  lib/           prisma, env, registry, designs, result  ← infrastructure, not pure
+  store/         scene store + command reducer     ← arrives in Phase 1 step 2
+  auth.ts  auth.config.ts  proxy.ts
+registry/        components/ rules/ scenarios/ — *.yaml, compiled at build time
+prisma/          schema.prisma + migrations
 ```
 
-`state/` must not import from `render/`. That's the renderer-agnostic invariant made
-mechanical — **already enforced** by `no-restricted-imports` in `eslint.config.js`, for
-alias and relative forms alike. `solve/` is fenced the same way against `render/`,
-`interaction/`, `persistence/` and `ui/`, because invariant 1 says it is pure.
+**`engine/` must not import `@/app`, `@/components`, `@/render`, `@/store` or `@/lib`.**
+That is invariant 1 made mechanical. `lib/` is on that list because nothing in it is
+pure — it holds Prisma, env and IndexedDB — so if the engine needs a helper, the helper
+belongs in `engine/`.
 
-Both are also fenced against `src/registry/`. Loading is one-directional: `registry/`
-depends on the schema, the schema never depends on the loader, and the solver receives
-`ComponentDef`s as arguments rather than fetching them.
+**`store/` must not import `@/app`, `@/components` or `@/render`** — the renderer-agnostic
+invariant. Commands emit a dirty-set; the renderer consumes it, and is never called into.
 
-The reference implementation violates the first rule in five files, and as a result its
-document cannot be mutated headlessly and no mutation is testable without Pixi. Do not
-"temporarily" disable these rules.
+Both are enforced by `no-restricted-imports` in `eslint.config.ts`, for alias and relative
+forms alike. The reference implementation violates the second in five files, and as a
+result its document cannot be mutated headlessly and no mutation is testable without Pixi.
+Do not "temporarily" disable these rules.
+
+Two boundaries ESLint structurally cannot see live in `scripts/check-code-style.ts`
+instead, because they depend on file _content_ rather than paths: a server component
+importing `@/render` (BD001), and a server-only module missing its marker (BD002).
 
 ## Conventions
 
@@ -121,12 +141,19 @@ document cannot be mutated headlessly and no mutation is testable without Pixi. 
 - Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file
   deliberately does not duplicate the API surface
-- No `any` in `state/` or `solve/`. `strict: true`
+- No `any` in `engine/` or `store/`. `strict: true`, plus `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes` — stricter than Next's template, deliberately
 - Zod is canonical for anything parsed from outside the process — registry YAML,
-  IndexedDB, share links. Below the `Solver output` divider in `src/state/schema.ts`
-  nothing is ever parsed, so those stay plain interfaces: they erase at build time,
-  keeping `solve/` free of a runtime import. Schema and inferred type share a name
-  (`const ComponentDef` / `type ComponentDef`); no `Schema` suffix
+  IndexedDB, share links, **Server Action inputs and database rows**. Below the
+  `Solver output` divider in `src/engine/schema.ts` nothing is ever parsed, so those stay
+  plain interfaces: they erase at build time, keeping the solver free of a runtime
+  import. Schema and inferred type share a name (`const ComponentDef` /
+  `type ComponentDef`); no `Schema` suffix
+- **A client is not a trust boundary.** Every Server Action re-parses what it was handed
+  before it writes, and scopes the query by `session.user.id`. Single-row writes use
+  `updateMany`/`deleteMany` so the ownership filter and the write are one statement —
+  `update`/`delete` need a unique where clause, which cannot express "and it is theirs"
+- Anything owned by another user returns 404, never 403. A 403 confirms the row exists
 - A rule the shape cannot express belongs on the schema as a check, not in a test. It
   then fails at load, where a contributor sees it, rather than only in CI
 - The solver emits a `Derivation` per node from the start — equation, named terms,
@@ -149,6 +176,9 @@ document cannot be mutated headlessly and no mutation is testable without Pixi. 
   The aesthetic and the architectural pattern are fine; the code is not
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from `registry/`
+- Do not put the engine or the registry behind a server round trip. Invariant 12
+- Do not build `proxy.ts` from `@/auth` — it carries the Prisma adapter and the edge
+  runtime cannot run it. Use `@/auth.config`. This builds clean and fails on deploy
 
 ## Open, deliberately
 
@@ -162,8 +192,14 @@ Don't resolve these silently — flag them.
   decide before Phase 2
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
-- Canonicalisation spec: key ordering, number normalisation, float handling
-- Registry validator: `confidence` coverage can't be type-enforced, needs CI
+- Canonicalisation spec — **narrowed, not closed.** `src/engine/content-hash.ts` settles
+  it for the storage path: recursive key sort, `layout` excluded, non-finite numbers
+  throw rather than hash inconsistently. What is still open is agreement across
+  independent implementations. Treat that file as a format decision — changing it
+  invalidates every stored hash
+- ~~Registry validator~~ — resolved. `ComponentDef` is a Zod schema and the rules its
+  shape cannot express are checks on it, so a malformed file fails at build, naming the
+  file and field, rather than in review
 - Async latency semantics — async edges currently sit outside the caller's budget
   entirely, which is wrong for request/reply-over-a-queue
 - Whether scenarios survive as onboarding material
