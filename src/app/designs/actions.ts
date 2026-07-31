@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { createSeedScene } from "@/engine/new-scene";
 import { Scene } from "@/engine/schema";
 import * as designs from "@/lib/designs";
+import { isAuthConfigured } from "@/lib/env";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
 
 /**
@@ -21,6 +22,11 @@ import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result
  * account — and wrong for anything needing live user state.
  */
 async function requireUserId(): Promise<string | null> {
+  // Same guard as `page.tsx`: a Server Action is a public endpoint, reachable
+  // whatever the UI shows, and `auth()` throws rather than returning nothing
+  // when no OAuth app is configured.
+  if (!isAuthConfigured) return null;
+
   const session = await auth();
   return session?.user?.id ?? null;
 }

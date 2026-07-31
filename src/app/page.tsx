@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { type OpenDesign, Workspace } from "@/components/canvas/workspace";
 import { getDesign } from "@/lib/designs";
+import { isAuthConfigured } from "@/lib/env";
 import { loadComponentRegistry } from "@/lib/registry";
 
 // A malformed component definition fails here, during prerender, rather than
@@ -48,7 +49,13 @@ const SearchParams = z.object({
  * an id that behaves differently when it exists is an enumeration oracle.
  */
 async function openDesign(designId: string | undefined): Promise<OpenDesign | undefined> {
-  if (!designId) return undefined;
+  // `isAuthConfigured` before `auth()`, because Auth.js throws MissingSecret
+  // rather than returning an empty session when no OAuth app is set up. Without
+  // this, `?design=…` on a fresh clone logs a stack trace on a path invariant 12
+  // promises works — it renders the draft either way, which is exactly why it
+  // survived a green build and a browser check that never opened that URL
+  // unconfigured.
+  if (!designId || !isAuthConfigured) return undefined;
 
   const session = await auth();
   const userId = session?.user?.id;
