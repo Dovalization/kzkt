@@ -20,7 +20,7 @@ a number against reality.
 
 | File                  | Authority                                                         |
 | --------------------- | ----------------------------------------------------------------- |
-| `src/state/types.ts`  | **Canonical.** The schema is whatever this file says.             |
+| `src/state/schema.ts` | **Canonical.** The schema is whatever this file says.             |
 | `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.     |
 | `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.         |
 | `ROADMAP.md`          | **Sequencing and status.** Phases, and what is locked.            |
@@ -89,7 +89,8 @@ live ticker while simulating. Get this in early — retrofitting it is unpleasan
 
 ```
 src/
-  state/         types, store, command reducer     ← the document
+  state/         schema, store, command reducer    ← the document
+  registry/      load + validate registry/*.yaml
   render/        Pixi scene, view builders, geometry ← swappable
   interaction/   pointer/keyboard state machine, camera
   solve/         propagation, fixed point, rules   ← the differentiated part
@@ -106,6 +107,10 @@ mechanical — **already enforced** by `no-restricted-imports` in `eslint.config
 alias and relative forms alike. `solve/` is fenced the same way against `render/`,
 `interaction/`, `persistence/` and `ui/`, because invariant 1 says it is pure.
 
+Both are also fenced against `src/registry/`. Loading is one-directional: `registry/`
+depends on the schema, the schema never depends on the loader, and the solver receives
+`ComponentDef`s as arguments rather than fetching them.
+
 The reference implementation violates the first rule in five files, and as a result its
 document cannot be mutated headlessly and no mutation is testable without Pixi. Do not
 "temporarily" disable these rules.
@@ -117,11 +122,20 @@ document cannot be mutated headlessly and no mutation is testable without Pixi. 
   here and are in no documentation. Use `context7` for Pixi API questions; that file
   deliberately does not duplicate the API surface
 - No `any` in `state/` or `solve/`. `strict: true`
-- The solver emits a `Derivation` per node from the start — formula, named terms,
+- Zod is canonical for anything parsed from outside the process — registry YAML,
+  IndexedDB, share links. Below the `Solver output` divider in `src/state/schema.ts`
+  nothing is ever parsed, so those stay plain interfaces: they erase at build time,
+  keeping `solve/` free of a runtime import. Schema and inferred type share a name
+  (`const ComponentDef` / `type ComponentDef`); no `Schema` suffix
+- A rule the shape cannot express belongs on the schema as a check, not in a test. It
+  then fails at load, where a contributor sees it, rather than only in CI
+- The solver emits a `Derivation` per node from the start — equation, named terms,
   contributing edges. Not just the final number. Retrofitting means re-running
   instrumented, by which point trace and computation have drifted apart
 - Prefer editing `registry/` over inventing new fixtures; it's the corpus, and
-  `tests/registry-corpus.test.ts` guards it. Note the `examples/` folder the design docs
+  `tests/registry-corpus.test.ts` guards it. The one exception is deliberately
+  malformed files, which live in `tests/fixtures/broken/` — a corpus that fails to
+  load is not a corpus. Note the `examples/` folder the design docs
   refer to was not part of the handoff — the three seed components were authored fresh
 - Component summaries use the `doesNot` field honestly. "A cache does NOT help writes"
   teaches more per word than three paragraphs of definition
@@ -141,6 +155,11 @@ document cannot be mutated headlessly and no mutation is testable without Pixi. 
 Don't resolve these silently — flag them.
 
 - Project name
+- **Whether the `Expr` escape hatch should exist at all.** Removed rather than
+  implemented — nothing used it and both documented examples were already archetype
+  behaviour. The real question is whether a component that needs a formula is evidence
+  of a missing expression language or of a missing archetype. `docs/DESIGN.md` §3;
+  decide before Phase 2
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
 - Canonicalisation spec: key ordering, number normalisation, float handling

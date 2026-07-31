@@ -28,9 +28,14 @@ Adding an eighth archetype is an engine change and should happen roughly never.
 If you find yourself wanting one, the honest question is usually whether the thing
 you're modelling is really a `service` with unusual parameters.
 
-There's a narrow escape hatch — `Expr`, a string like `"50000 * params.shardCount"`,
-evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. No
-loops, no calls, no assignment. Most components should never need it.
+There was a narrow escape hatch — `Expr`, written `{ expr: "50000 * params.shardCount" }`
+and evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. It is
+**not implemented**, and whether it should exist at all is open: nothing in `registry/`
+used it, and both of its documented examples turned out to be behaviour the archetype
+already provides. See `DESIGN.md` §3 — to be decided before Phase 2.
+
+Until then `NumericValue` is a plain number, and the pressure the hatch was meant to
+relieve shows up instead as the honest question of whether an archetype is missing.
 
 ---
 
@@ -208,14 +213,9 @@ capability; don't let a long URL imply access control.
 
 ## Build order
 
-1. `ComponentDef` + `Scene` + forward-pass propagation, per-class. No retries. This is
-   a weekend, and it's the point at which you find out whether the thing is fun.
-   Do the class vector from the start — retrofitting scalar→vector is the one change
-   that touches every line of the solver.
-2. Retries and timeouts → the fixed-point solver → cascade and divergence.
-3. `Rule` + the matcher. Ship six rules, not sixty.
-4. `Scenario` + beats + grading.
-5. Circuit breakers, fallbacks, cost.
+**Sequencing and status live in [`ROADMAP.md`](../ROADMAP.md)**, and the reasoning behind
+the order in [`DESIGN.md`](./DESIGN.md) §7. This file used to carry a five-step list of
+its own, which is one more place for the plan to drift out of step with itself.
 
 Steps 1 and 2 are the differentiated part. Everything after is table stakes.
 
@@ -234,7 +234,9 @@ share/content-addressing: resolved — see above.)_
   request/reply-over-a-queue. May need an explicit `awaited` flag.
 - **Stream fan-out semantics.** One message to N consumers multiplies load in a way
   `fanout` on a single edge doesn't cleanly express. May need consumer groups.
-- **Registry validator.** Coverage of `confidence` across capacity fields can't be
-  enforced by the type system — needs a CI check before contributions open.
+- ~~**Registry validator.**~~ Resolved. `ComponentDef` is a Zod schema, and the rules
+  the shape cannot express — confidence coverage in both directions, and a component
+  declaring no ports — are checks on it. They fail at load rather than in CI, so a
+  contributor sees them before opening a PR rather than after.
 - **Canonicalisation spec.** Key ordering, number normalisation and float handling need
   pinning down, or hashes won't agree across implementations.

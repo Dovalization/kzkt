@@ -39,8 +39,9 @@ export type Unit = z.infer<typeof Unit>;
 /**
  * A number in a position that may one day accept a computed value.
  *
- * The schema originally allowed an escape hatch here — `Expr`, a string like
- * `"50000 * params.shardCount"` evaluated in a sandbox. It is not implemented,
+ * The schema originally allowed an escape hatch here — `Expr`, written
+ * `{ expr: "50000 * params.shardCount" }` and evaluated in a sandbox. It is not
+ * implemented,
  * nothing in `registry/` used it, and both of its documented examples turned out
  * to be behaviour the archetype already provides. Whether it comes back at all
  * is an open question — see `docs/DESIGN.md` §3.

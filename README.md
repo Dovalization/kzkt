@@ -13,9 +13,10 @@ Working title. `sdc/` is the committed identifier.
 
 ## Status
 
-Phase 0 done. Boots to an empty dark board under a pitched camera — the grid
-converges to a real vanishing point — with an inspector sidebar. No solver, no
-components on the canvas, no camera controls yet.
+Phase 0 done, Phase 1 step 1 done. Boots to an empty dark board under a pitched
+camera — the grid converges to a real vanishing point — with an inspector
+sidebar, and loads the component registry at startup, validated against the
+schema. No solver, no components on the canvas, no camera controls yet.
 
 Sequencing and status: [`ROADMAP.md`](./ROADMAP.md). Phase 1 in detail:
 [`docs/MILESTONE-1.md`](./docs/MILESTONE-1.md). How it is going, bugs included:
@@ -41,7 +42,8 @@ pnpm test
 
 ```
 src/
-  state/         types, store, command reducer       <- the document
+  state/         schema, store, command reducer      <- the document
+  registry/      load + validate registry/*.yaml
   render/        Pixi scene, view builders, geometry <- swappable
   interaction/   pointer/keyboard state machine, camera
   solve/         propagation, fixed point, rules     <- the differentiated part
@@ -55,15 +57,16 @@ docs/            DESIGN.md, SCHEMA.md, MILESTONE-1.md
 tests/
 ```
 
-`src/state/types.ts` is the **canonical schema**. `docs/SCHEMA.md` explains how
+`src/state/schema.ts` is the **canonical schema**. `docs/SCHEMA.md` explains how
 it works and why — read it before changing types.
 
 ## Layer boundaries are mechanical
 
 `state/` must not import from `render/`, and `solve/` must not import from any
-of `render/`, `interaction/`, `persistence/` or `ui/`. Both are enforced by
-`no-restricted-imports` in `eslint.config.js`, for alias and relative forms
-alike.
+of `render/`, `interaction/`, `persistence/` or `ui/`. Neither may import
+`registry/`: loading is one-directional, and the solver receives components as
+arguments rather than fetching them. All enforced by `no-restricted-imports` in
+`eslint.config.js`, for alias and relative forms alike.
 
 This is not style. `solve()` being pure is what makes run history, design diff
 and the solve cache possible, and a document that cannot be mutated headlessly
@@ -75,7 +78,7 @@ exactly that price.
 
 | File                  | Authority                                                     |
 | --------------------- | ------------------------------------------------------------- |
-| `src/state/types.ts`  | **Canonical.** The schema is whatever this file says.         |
+| `src/state/schema.ts` | **Canonical.** The schema is whatever this file says.         |
 | `docs/SCHEMA.md`      | How the schema works and why.                                 |
 | `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.     |
 | `docs/MILESTONE-1.md` | What to build first.                                          |
@@ -84,9 +87,14 @@ exactly that price.
 
 ## Open
 
-Name. Registry migration strategy. Canonicalisation spec. Registry validator
-CI. Async latency semantics. Whether scenarios survive as onboarding. When cost
+Name. Whether the `Expr` escape hatch should exist at all (`docs/DESIGN.md` §3 —
+decide before Phase 2). Registry migration strategy. Canonicalisation spec.
+Async latency semantics. Whether scenarios survive as onboarding. When cost
 modelling lands.
+
+Registry validation is no longer open: `ComponentDef` is a Zod schema and the
+rules its shape cannot express are checks on it, so a malformed component fails
+at load rather than in CI.
 
 ## Before writing more
 

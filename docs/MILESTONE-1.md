@@ -12,23 +12,30 @@ Read `CLAUDE.md` first — the invariants there are not negotiable within this m
 
 ---
 
-## 1. Registry loading
+## 1. Registry loading — DONE
 
 Load `registry/components/*.yaml` into a typed `ComponentDef` map at startup.
 
-- Validate against `src/state/types.ts` — a malformed component fails loudly at load, not lazily
-  at solve
-- Resolve `Expr` values with a sandboxed evaluator: `params`, `replicas`, `workload` in
-  scope, nothing else. No loops, no calls, no property assignment
-- Start with the three in `registry/components/`. Add `client`, `load_balancer`,
-  `worker`, `queue` — seven total is enough to build something interesting
+- `ComponentDef` is a Zod schema in `src/state/schema.ts`, and the schema is canonical —
+  a malformed component fails loudly at load, not lazily at solve
+- Rules the shape cannot express are checks on the schema, so they fail at load too:
+  confidence coverage in both directions, and a component declaring no ports
+- ~~Resolve `Expr` values with a sandboxed evaluator~~ — cut. Nothing used it and both
+  documented examples were already archetype behaviour; whether the hatch should exist
+  at all is now an open question in `docs/DESIGN.md` §3, to decide before Phase 2. It
+  could not have worked as specified anyway: a formula over `params` depends on a node
+  instance, so it is parse-at-load _and_ evaluate-at-solve, not resolve-at-load
+- The corpus stays at the three in `registry/components/`. Adding `load_balancer`,
+  `worker`, `queue` and `cache` takes it to seven and covers six of the seven
+  archetypes — deferred to step 3 or 5, where there is something to see them do.
+  (The original list here named `client`, which already exists, and so only reached six)
 
 **Done when:** the registry loads, and a deliberately broken YAML file produces a clear
-error naming the file and field.
+error naming the file and field. — Met. Fixtures in `tests/fixtures/broken/`.
 
 ## 2. Scene state + commands
 
-- `Scene` per `src/state/types.ts`, held in a store (nanostores or Zustand — pick one, it doesn't
+- `Scene` per `src/state/schema.ts`, held in a store (nanostores or Zustand — pick one, it doesn't
   matter much at this size)
 - Every mutation goes through the `Command` union. **No direct state writes anywhere.**
 - Command log with undo/redo. Snapshot every N commands
@@ -90,7 +97,7 @@ system p99 = Σ latency along the longest SYNCHRONOUS path
 - Cache archetype: `offered_to_origin = offered × (1 − hitRate)`, reads only
 - Async edges don't contribute to the caller's latency budget (see the open question in
   `CLAUDE.md` — flag it, don't solve it here)
-- **Emit a `Derivation` per node.** Formula, named terms, contributing edges. From the
+- **Emit a `Derivation` per node.** Equation, named terms, contributing edges. From the
   first version, not later
 - Cache results keyed by content hash
 
@@ -114,7 +121,7 @@ Retries, timeouts, circuit breakers, backpressure, the fixed-point solver, rules
 findings, scenarios and grading, any LLM call, share links, content hashing, cost
 modelling, provenance, ownership, containers beyond visual grouping.
 
-All of it is designed for in `src/state/types.ts`. None of it belongs in milestone 1.
+All of it is designed for in `src/state/schema.ts`. None of it belongs in milestone 1.
 
 ## The check at the end
 

@@ -2,7 +2,7 @@
 
 **Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
 **Last updated:** 30 July 2026
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/state/types.ts`](../src/state/types.ts), `registry/`
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/state/schema.ts`](../src/state/schema.ts), `registry/`
 
 ---
 
@@ -127,7 +127,7 @@ reasons:
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./SCHEMA.md); types in [`src/state/types.ts`](../src/state/types.ts).
+Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/state/schema.ts`](../src/state/schema.ts).
 
 Four document kinds — `ComponentDef`, `Rule`, `Scenario`, `Scene`. All plain data, all
 diffable, none containing renderer state. The engine hardcodes none of them.
@@ -138,8 +138,47 @@ pick an archetype and set numbers; they never write behaviour. Without this the
 component format becomes a programming language, and then you're sandboxing user code in
 a diagram tool. Adding an eighth archetype is an engine change and should be rare.
 
-Narrow escape hatch: `Expr`, a string like `"50000 * params.shardCount"`, evaluated with
-only `params` / `replicas` / `workload` in scope. No loops, calls, or assignment.
+### The escape hatch, and whether it should exist — OPEN
+
+The schema carried a narrow escape hatch: `Expr`, written `{ expr: "50000 *
+params.shardCount" }`, evaluated with only `params` / `replicas` / `workload` in scope.
+No loops, calls, or assignment. It let a capacity number be a function of how a node is
+configured rather than a constant.
+
+It has been removed rather than implemented, because the evidence for it did not
+survive contact with the corpus:
+
+- **Nothing used it.** Every capacity value in every seed component is a plain literal.
+- **Both documented examples are already archetype behaviour.** `"50000 *
+params.shardCount"` — but the solver already computes datastore capacity as `replicas
+× rpsPerReplica × shards ÷ (1 + keySkew)`. `"params.hitRate > 0 ? 200000 : 0"` — but
+  the cache archetype already applies `offered × (1 − hitRate)`, and that expression is
+  dubious anyway; a cache with a zero hit rate does not have zero capacity.
+- **`affects` is the mechanism.** Every param already declares which solver field it
+  feeds. That is how `shardCount` and `keySkew` reach the solver today, declaratively,
+  with no expression language.
+
+It is also more expensive than the milestone doc assumed. A formula over `params`
+depends on a node instance, so it cannot be resolved at load — it means parsing at load
+_and_ evaluating at solve, across two layers, with a tokeniser, a parser, an AST and a
+sandbox behind it.
+
+So the question is not "how do we build it" but:
+
+> If a component cannot be expressed with an archetype plus `affects`, is that evidence
+> of a missing expression language, or of a missing archetype?
+
+`SCHEMA.md` already argues the second — a programming language in your data files means
+sandboxing, versioning and a contribution bar nobody clears — which makes the hatch a
+hole in the constraint the whole registry design rests on. The counter-argument is real
+though: seven archetypes is a bet that seven is enough, and the hatch is the pressure
+valve for when it isn't.
+
+**Decide before Phase 2.** Reinstating it is additive — one arm on the `NumericValue`
+union, which is kept as a named alias at every position such a value could occupy
+precisely so this stays a one-line change. Until then a component that writes one gets a
+loud failure naming the field, which is the honest behaviour for a hatch that does not
+exist.
 
 Notable decisions:
 
@@ -330,7 +369,7 @@ This forces two structural decisions:
   first-class; embedding the workload makes each require surgery. It's a pinned input to
   `solve`.
 
-Also from day one: the solver emits a `Derivation` per node — formula, named terms,
+Also from day one: the solver emits a `Derivation` per node — equation, named terms,
 contributing upstream edges — not just the final number. Retrofitting means re-running
 instrumented, and by then trace and computation have drifted.
 

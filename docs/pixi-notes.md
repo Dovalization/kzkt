@@ -87,10 +87,10 @@ Application plugins install their methods with `Object.defineProperty` during
 quietly no-op, it throws `app.resize is not a function`.
 
 That is the same two-halves rule as the animation frame above: guard the call
-site *and* mark the scene destroyed. Guarding only one leaves the other path.
+site _and_ mark the scene destroyed. Guarding only one leaves the other path.
 
 The cause is usually upstream, though. `createScene` is async, and React's strict
-double-mount runs the effect twice — so the *first* run's promise can resolve
+double-mount runs the effect twice — so the _first_ run's promise can resolve
 after the second has taken over and park an already-destroyed scene in the ref.
 Every later resize then calls into it. A cancellation flag captured per effect
 run is what actually fixes it; the guard in `resize` is belt and braces.

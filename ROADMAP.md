@@ -47,8 +47,12 @@ is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
   through a camera pitched down at it. The aesthetic being borrowed is earned by
   that camera; taking it flat would take the half that does not work.
 - **Layer boundaries are mechanical.** `state/` cannot import `render/`;
-  `solve/` cannot import `render/`, `interaction/`, `persistence/` or `ui/`.
-  Enforced by eslint, not by discipline.
+  `solve/` cannot import `render/`, `interaction/`, `persistence/` or `ui/`;
+  neither can import `registry/`. Enforced by eslint, not by discipline.
+- **The schema is canonical, and it is Zod** for everything parsed from outside
+  the process. Solver output stays plain interfaces — nothing parses it, and it
+  is emitted per node per solve. A rule the shape cannot express belongs on the
+  schema as a check, so it fails at load rather than in CI.
 
 ## Phases
 
@@ -72,8 +76,8 @@ Full task breakdown and acceptance criteria in `docs/MILESTONE-1.md`.
 
 | Step                                                 | State |
 | ---------------------------------------------------- | ----- |
-| 1. Registry loading                                  | next  |
-| 2. Scene state and commands                          |       |
+| 1. Registry loading                                  | done  |
+| 2. Scene state and commands                          | next  |
 | 3. Canvas — pan, zoom, marquee, insertion menu       |       |
 | 4. Inspector — nodes _and_ edges                     |       |
 | 5. Forward-pass solver, per-class, with `Derivation` |       |
@@ -120,5 +124,6 @@ are not mistaken for oversights.
 - Team mode and the ownership layer — the paid version, and the least explored
 - Import from a repo, IaC or OTel — shapes the roadmap story more than the code
 - LLM narration and grading. Explains and grades only; it never touches numbers
-- Registry validator CI, needed before contributions open
+- ~~Registry validator CI~~ — landed early, as schema checks rather than a
+  separate script. A contributor now sees the failure at load, not in review
 - Open-sourcing the schema as a format others build on
