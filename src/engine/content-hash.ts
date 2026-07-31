@@ -6,10 +6,17 @@ import type { Scene } from "./schema";
  * `layout` is excluded, which is the whole point: nudging a node four pixels
  * must not change a design's identity. Rearranging is not redesigning.
  *
- * That one exclusion pays for several things at once — `SceneDiff` compares
- * exactly this form so equal hashes mean an empty diff, `solve()` is pure so
- * the hash is its cache key, and semantically identical history entries
- * collapse without special handling.
+ * That one exclusion pays for two things at once — `SceneDiff` compares exactly
+ * this form, so equal hashes mean an empty diff, and semantically identical
+ * history entries collapse without special handling.
+ *
+ * This hash covers the scene and nothing else, which makes it the answer to
+ * *which design is this*. The solve cache asks a different question and needs a
+ * different key: scene ⊕ workload ⊕ registry, since the same topology under
+ * twice the traffic is a different answer. That is `solveKey`, and it arrives
+ * with the solver. Folding the workload in here instead would mean a design had
+ * no identity until someone had set one, and would change a design's identity
+ * every time the traffic slider moved.
  *
  * Two limits, both accepted rather than overlooked:
  *
