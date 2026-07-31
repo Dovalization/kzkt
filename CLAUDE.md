@@ -18,15 +18,16 @@ a number against reality.
 
 ## Documents
 
-| File             | Authority                                                         |
-| ---------------- | ----------------------------------------------------------------- |
-| `types.ts`       | **Canonical.** The schema is whatever this file says.             |
-| `SCHEMA.md`      | How the schema works and why. Read before changing `types.ts`.    |
-| `DESIGN.md`      | Product rationale, competitive context, rejected options.         |
-| `MILESTONE-1.md` | What to build first.                                              |
-| `examples/`      | Real files that parse. Keep them valid — they're the test corpus. |
+| File                  | Authority                                                         |
+| --------------------- | ----------------------------------------------------------------- |
+| `src/state/types.ts`  | **Canonical.** The schema is whatever this file says.             |
+| `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.     |
+| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.         |
+| `docs/MILESTONE-1.md` | What to build first.                                              |
+| `registry/`           | Real files that parse. Keep them valid — they're the test corpus. |
+| `code-style.md`       | TypeScript and React conventions, carried over from arch-type.    |
 
-`DESIGN.md` records decisions **and the reasoning behind them**, including options that
+`docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
 check before changing it. Don't relitigate settled decisions without saying so
 explicitly.
@@ -98,7 +99,13 @@ registry/
 ```
 
 `state/` must not import from `render/`. That's the renderer-agnostic invariant made
-mechanical — enforce it with a lint rule.
+mechanical — **already enforced** by `no-restricted-imports` in `eslint.config.js`, for
+alias and relative forms alike. `solve/` is fenced the same way against `render/`,
+`interaction/`, `persistence/` and `ui/`, because invariant 1 says it is pure.
+
+The reference implementation violates the first rule in five files, and as a result its
+document cannot be mutated headlessly and no mutation is testable without Pixi. Do not
+"temporarily" disable these rules.
 
 ## Conventions
 
@@ -107,7 +114,9 @@ mechanical — enforce it with a lint rule.
 - The solver emits a `Derivation` per node from the start — formula, named terms,
   contributing edges. Not just the final number. Retrofitting means re-running
   instrumented, by which point trace and computation have drifted apart
-- Prefer editing `examples/` over inventing new fixtures; they're the corpus
+- Prefer editing `registry/` over inventing new fixtures; it's the corpus, and
+  `tests/registry-corpus.test.ts` guards it. Note the `examples/` folder the design docs
+  refer to was not part of the handoff — the three seed components were authored fresh
 - Component summaries use the `doesNot` field honestly. "A cache does NOT help writes"
   teaches more per word than three paragraphs of definition
 
@@ -126,6 +135,7 @@ mechanical — enforce it with a lint rule.
 Don't resolve these silently — flag them.
 
 - Project name
+- Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
 - Canonicalisation spec: key ordering, number normalisation, float handling
 - Registry validator: `confidence` coverage can't be type-enforced, needs CI
