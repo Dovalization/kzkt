@@ -1,8 +1,21 @@
 import { Application, Container, Graphics } from "pixi.js";
 
+import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "./projection";
+
 const FIELD_COLOR = 0x0a0f1a;
 const GRID_MAJOR_COLOR = 0x38bdf8;
 const GRID_MINOR_COLOR = 0x1f4a63;
+
+/**
+ * Board extent in world units, relative to the camera focus.
+ *
+ * Asymmetric on purpose. The camera sits behind the focus at ground distance
+ * `distance * cos(pitch)`, so a board that reaches as far toward the viewer as
+ * it does away from them puts its near edge on top of the lens — where scale
+ * goes to infinity and the grid fans out into noise. Reaching further away
+ * than toward is also what you actually want to see under a pitched camera.
+ */
+const BOARD = { near: 700, far: 2600, lateral: 2600 };
 const GRID_MINOR_STEP = 48;
 const GRID_MAJOR_EVERY = 5;
 
@@ -20,40 +33,114 @@ export interface Scene {
    * is what keeps the two paths from drifting apart.
    */
   setAnimationPredicate: (predicate: () => boolean) => void;
+  setCamera: (camera: Camera) => void;
   resize: () => void;
   destroy: () => void;
 }
 
-const drawGrid = (grid: Graphics, width: number, height: number): void => {
-  grid.clear();
-  grid.rect(0, 0, width, height).fill(FIELD_COLOR);
+const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
 
-  const columns = Math.ceil(width / GRID_MINOR_STEP);
-  const rows = Math.ceil(height / GRID_MINOR_STEP);
+/**
+ * Alpha from depth, so the board recedes rather than tiling flat.
+ *
+ * Under a pitched camera this is not decoration — near-to-far brightness is
+ * how the vanishing point reads as distance instead of as a skewed rectangle.
+ */
+const depthAlpha = (depth: number, near: number, far: number, bright: number, faint: number) => {
+  const t = Math.min(Math.max((depth - near) / Math.max(far - near, 1), 0), 1);
+  return lerp(bright, faint, t);
+};
 
-  Array.from({ length: columns + 1 }, (_, index) => index).forEach((index) => {
-    const x = index * GRID_MINOR_STEP;
-    const major = index % GRID_MAJOR_EVERY === 0;
-    grid
-      .moveTo(x, 0)
-      .lineTo(x, height)
-      .stroke({
-        color: major ? GRID_MAJOR_COLOR : GRID_MINOR_COLOR,
-        width: major ? 1 : 0.6,
-        alpha: major ? 0.18 : 0.1,
-      });
-  });
+interface GridLine {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  major: boolean;
+}
 
-  Array.from({ length: rows + 1 }, (_, index) => index).forEach((index) => {
-    const y = index * GRID_MINOR_STEP;
-    const major = index % GRID_MAJOR_EVERY === 0;
-    grid
-      .moveTo(0, y)
-      .lineTo(width, y)
-      .stroke({
-        color: major ? GRID_MAJOR_COLOR : GRID_MINOR_COLOR,
-        width: major ? 1 : 0.6,
-        alpha: major ? 0.18 : 0.1,
+interface BoardRect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+const boardRect = (camera: Camera): BoardRect => ({
+  minX: camera.focusX - BOARD.lateral,
+  maxX: camera.focusX + BOARD.lateral,
+  minY: camera.focusY - BOARD.near,
+  maxY: camera.focusY + BOARD.far,
+});
+
+const stepsBetween = (from: number, to: number): number[] => {
+  const first = Math.ceil(from / GRID_MINOR_STEP);
+  const last = Math.floor(to / GRID_MINOR_STEP);
+  return Array.from({ length: Math.max(last - first + 1, 0) }, (_, index) => first + index);
+};
+
+const collectGridLines = (rect: BoardRect): GridLine[] => [
+  ...stepsBetween(rect.minX, rect.maxX).map((index) => ({
+    from: { x: index * GRID_MINOR_STEP, y: rect.minY },
+    to: { x: index * GRID_MINOR_STEP, y: rect.maxY },
+    major: index % GRID_MAJOR_EVERY === 0,
+  })),
+  ...stepsBetween(rect.minY, rect.maxY).map((index) => ({
+    from: { x: rect.minX, y: index * GRID_MINOR_STEP },
+    to: { x: rect.maxX, y: index * GRID_MINOR_STEP },
+    major: index % GRID_MAJOR_EVERY === 0,
+  })),
+];
+
+const drawBoard = (board: Graphics, projector: Projector, camera: Camera): void => {
+  board.clear();
+
+  const rect = boardRect(camera);
+  const corners = [
+    { x: rect.minX, y: rect.minY },
+    { x: rect.maxX, y: rect.minY },
+    { x: rect.maxX, y: rect.maxY },
+    { x: rect.minX, y: rect.maxY },
+  ];
+  if (corners.some((corner) => projector.depthAt(corner) <= 0)) return;
+
+  const projected = corners.map((corner) => projector.project(corner));
+  const [first, ...rest] = projected;
+  if (!first) return;
+
+  board.moveTo(first.x, first.y);
+  rest.forEach((point) => board.lineTo(point.x, point.y));
+  board.closePath().fill(FIELD_COLOR);
+
+  const near = projector.depthAt({ x: camera.focusX, y: rect.minY });
+  const far = projector.depthAt({ x: camera.focusX, y: rect.maxY });
+
+  // Minors first so the majors overdraw them.
+  const lines = collectGridLines(rect);
+  [false, true].forEach((major) => {
+    lines
+      .filter((line) => line.major === major)
+      .forEach((line) => {
+        if (projector.depthAt(line.from) <= 0 || projector.depthAt(line.to) <= 0) return;
+
+        const from = projector.project(line.from);
+        const to = projector.project(line.to);
+        const midpoint = {
+          x: (line.from.x + line.to.x) / 2,
+          y: (line.from.y + line.to.y) / 2,
+        };
+        const scale = projector.scaleAt(midpoint);
+        const depth = projector.depthAt(midpoint);
+
+        board
+          .moveTo(from.x, from.y)
+          .lineTo(to.x, to.y)
+          .stroke({
+            color: major ? GRID_MAJOR_COLOR : GRID_MINOR_COLOR,
+            width: Math.max(major ? 0.6 : 0.4, (major ? 1.4 : 0.9) * scale),
+            alpha: major
+              ? depthAlpha(depth, near, far, 0.34, 0.05)
+              : depthAlpha(depth, near, far, 0.2, 0.02),
+            cap: "round",
+          });
       });
   });
 };
@@ -63,27 +150,31 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
   await app.init({
     resizeTo: host,
     antialias: true,
-    background: FIELD_COLOR,
+    background: 0x05080f,
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     preference: "webgl",
   });
 
-  // Pixi's event tree is off by design: hit-testing happens in world space,
-  // and frames are scheduled here rather than by its ticker.
+  // Pixi's event tree is off by design: picking happens by unprojecting the
+  // pointer into world space, and frames are scheduled here, not by its ticker.
   app.stage.eventMode = "none";
   app.ticker.stop();
 
   host.appendChild(app.canvas);
 
+  // The world container is held at identity forever. Under a pitched camera
+  // there is no single transform that expresses the projection, so every view
+  // derives its own screen-space geometry from the projector instead.
   const world = new Container();
-  const grid = new Graphics();
-  world.addChild(grid);
+  const board = new Graphics();
+  world.addChild(board);
   app.stage.addChild(world);
 
   const loop = {
     frame: 0,
     destroyed: false,
+    camera: DEFAULT_CAMERA,
     isAnimating: () => false,
   };
 
@@ -92,8 +183,17 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     // A frame can still be in flight when the host unmounts — React's strict
     // double-mount makes this reliable rather than rare.
     if (loop.destroyed) return;
-    drawGrid(grid, app.renderer.width, app.renderer.height);
+
+    // `app.screen` is the view rectangle in stage coordinates, which is what
+    // Graphics draws in. `renderer.width` is device pixels and would put the
+    // projection centre in the wrong place under autoDensity.
+    const projector = createProjector(loop.camera, {
+      width: app.screen.width,
+      height: app.screen.height,
+    });
+    drawBoard(board, projector, loop.camera);
     app.render();
+
     if (loop.isAnimating()) {
       requestRender();
     }
@@ -110,6 +210,10 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     requestRender,
     setAnimationPredicate: (predicate) => {
       loop.isAnimating = predicate;
+      requestRender();
+    },
+    setCamera: (camera) => {
+      loop.camera = camera;
       requestRender();
     },
     resize: () => {
