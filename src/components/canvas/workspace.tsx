@@ -46,7 +46,7 @@ export interface OpenDesign {
 
 export function Workspace({ account, design }: WorkspaceProps) {
   return (
-    <SceneProvider {...(design ? { initialScene: design.scene } : {})}>
+    <SceneProvider design={design}>
       <div className="workspace">
         <Board />
         <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">

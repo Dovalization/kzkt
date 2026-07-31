@@ -15,14 +15,27 @@ import type { SceneStore } from "@/store/scene-store";
  * round is how "local-first" quietly becomes "local fallback".
  */
 
-const SCENE_KEY = "sdc:scene";
+const DRAFT_SLOT = "sdc:scene";
+
+/**
+ * One slot per document, not one slot for "the scene".
+ *
+ * They shared a key until the browser caught it: opening a cloud design wrote
+ * over the anonymous draft, and going back to `/` then showed the cloud design
+ * *as* your draft. Two documents, one key, and the second one silently ate the
+ * first — which is the failure the two paths were meant to be distinct to
+ * avoid, so a green build and a passing suite proved nothing here.
+ */
+export function sceneSlot(designId?: string): string {
+  return designId ? `sdc:design:${designId}` : DRAFT_SLOT;
+}
 
 /**
  * Where a stored scene goes when it cannot be opened. Refusing to load is
  * right; deleting someone's work because the registry moved underneath it is
  * not, and the two are easy to conflate.
  */
-const QUARANTINE_KEY = "sdc:scene:rejected";
+const quarantineSlot = (slot: string) => `${slot}:rejected`;
 
 const DEBOUNCE_MS = 500;
 
@@ -42,7 +55,11 @@ export interface AutosaveOptions {
  * of someone's work, and a teardown is exactly when it is most likely to be
  * the only copy.
  */
-export function startAutosave(store: SceneStore, options: AutosaveOptions = {}): () => void {
+export function startAutosave(
+  store: SceneStore,
+  slot: string,
+  options: AutosaveOptions = {},
+): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
 
   // The one piece of mutable state here, isolated behind a const-owned object.
@@ -59,7 +76,7 @@ export function startAutosave(store: SceneStore, options: AutosaveOptions = {}):
     pending.scene = null;
     if (!scene) return;
 
-    void set(SCENE_KEY, scene);
+    void set(slot, scene);
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
@@ -78,15 +95,16 @@ export function startAutosave(store: SceneStore, options: AutosaveOptions = {}):
   };
 }
 
-const quarantine = async (stored: unknown, reason: string): Promise<null> => {
-  console.warn(`Refused the autosaved scene and moved it to \`${QUARANTINE_KEY}\` — ${reason}`);
-  await set(QUARANTINE_KEY, stored);
-  await del(SCENE_KEY);
+const quarantine = async (slot: string, stored: unknown, reason: string): Promise<null> => {
+  const rejected = quarantineSlot(slot);
+  console.warn(`Refused the scene in \`${slot}\` and moved it to \`${rejected}\` — ${reason}`);
+  await set(rejected, stored);
+  await del(slot);
   return null;
 };
 
 /**
- * The scene from the last session, or null.
+ * The scene last stored in this slot, or null.
  *
  * What comes back is untrusted: an older schema, a half-written record, or a
  * design naming a component the registry has since dropped. So it is parsed and
@@ -94,9 +112,10 @@ const quarantine = async (stored: unknown, reason: string): Promise<null> => {
  * nothing about storage guarantees what was put in is still valid.
  */
 export async function restoreScene(
+  slot: string,
   components: ReadonlyMap<string, ComponentDef>,
 ): Promise<Scene | null> {
-  const stored = await get(SCENE_KEY);
+  const stored = await get(slot);
   // `=== undefined` and not `!stored`, which is the one place in this file the
   // distinction bites: a stored `null` or `0` is a corrupt record, not an empty
   // slot, and it has to reach the parse below so it gets quarantined rather
@@ -104,12 +123,12 @@ export async function restoreScene(
   if (stored === undefined) return null;
 
   const parsed = Scene.safeParse(stored);
-  if (!parsed.success) return quarantine(stored, "it no longer matches the scene schema");
+  if (!parsed.success) return quarantine(slot, stored, "it no longer matches the scene schema");
 
   const problems = findIntegrityProblems(parsed.data, components);
   if (problems.length > 0) {
     const detail = problems.map((problem) => `${problem.subject}: ${problem.detail}`).join("; ");
-    return quarantine(stored, detail);
+    return quarantine(slot, stored, detail);
   }
 
   return parsed.data;

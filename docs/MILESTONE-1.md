@@ -76,14 +76,25 @@ last-write-wins, no sync and no CRDT — see `ROADMAP.md` under "Not scheduled".
 **Done when:** you can add, move, connect, delete, undo all of it, reload the page, and
 find it as you left it — signed out. Then sign in, save, and find it from another browser.
 
-Met for the local half, driven through `window.sceneStore` in the browser because step 3
-is what gives the canvas edit affordances — the reducer, the history and the autosave are
-all headless by design, and that dev handle is what proves it. The signed-in half is
-written and typechecked but **unverified**: this `.env` has `DATABASE_URL` and no OAuth
-credentials, so `isAuthConfigured` is false and there is no account to save to. Registering
-an OAuth app is the owner's to do.
+Met, both halves, driven through `window.sceneStore` in the browser because step 3 is what
+gives the canvas edit affordances — the reducer, the history and the autosave are all
+headless by design, and that dev handle is what proves it. Signed in through a GitHub
+OAuth app, created a design, opened it, edited it, saved it, and watched the row's
+`contentHash` move.
 
-Three things landed here that were not in the original list:
+**The browser found a bug the whole suite missed.** Autosave wrote every document to one
+key, so opening a cloud design silently overwrote an unsaved anonymous draft — and `/`
+then showed the design _as_ your draft. Two documents, one slot, and the second ate the
+first: exactly the failure "keep the two paths distinct" was meant to prevent. Fixed with
+one slot per document (`sceneSlot`), covered by a regression test that runs two documents
+at once, which is the thing no existing test did.
+
+A cloud design's slot is written but not read back on open — the server scene wins,
+because that is what was asked for by name. So unsaved local changes to a cloud design
+survive a crash but are not surfaced. Choosing between a newer local copy and a newer
+server one needs a prompt, and that is not this step.
+
+Four things landed here that were not in the original list:
 
 - `src/engine/scene-integrity.ts` — the invariants the reducer maintains, checked where a
   scene enters the system. `createSeedScene()` named `client` where the registry declares
@@ -94,6 +105,8 @@ Three things landed here that were not in the original list:
   the traffic slider changed what design you were looking at
 - A refused autosave is quarantined rather than dropped, so a registry change cannot
   silently eat a local draft
+- One autosave slot per document rather than one for "the scene", after the browser
+  caught the two paths sharing a key
 
 ## 3. Canvas
 

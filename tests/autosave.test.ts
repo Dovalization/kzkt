@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedScene } from "@/engine/new-scene";
-import { restoreScene, startAutosave } from "@/lib/autosave";
+import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore } from "@/store/scene-store";
 
@@ -45,7 +45,7 @@ afterEach(() => {
 describe("startAutosave", () => {
   it("writes after the scene settles", () => {
     const scene = store();
-    const stop = startAutosave(scene, { debounceMs: 500 });
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
 
     scene.getState().dispatch({ op: "setReplicas", nodeId: nodeId(scene), replicas: 3 }, "scaled");
     expect(stored.has(SCENE_KEY)).toBe(false);
@@ -60,7 +60,7 @@ describe("startAutosave", () => {
     // The reason for the debounce at all: a drag is a command per frame, and
     // every one of them would otherwise be an IndexedDB transaction.
     const scene = store();
-    const stop = startAutosave(scene, { debounceMs: 500 });
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
     const target = nodeId(scene);
 
     [2, 3, 4].forEach((replicas) => {
@@ -80,7 +80,7 @@ describe("startAutosave", () => {
     // A teardown is exactly when the pending write is most likely to be the
     // only copy — a closing tab, a navigation away.
     const scene = store();
-    const stop = startAutosave(scene, { debounceMs: 500 });
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
 
     scene.getState().dispatch({ op: "setReplicas", nodeId: nodeId(scene), replicas: 6 }, "scaled");
     stop();
@@ -90,7 +90,7 @@ describe("startAutosave", () => {
 
   it("stops writing once stopped", () => {
     const scene = store();
-    const stop = startAutosave(scene, { debounceMs: 500 });
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
     stop();
     stored.clear();
 
@@ -102,7 +102,7 @@ describe("startAutosave", () => {
 
   it("ignores changes that leave the scene alone", () => {
     const scene = store();
-    const stop = startAutosave(scene, { debounceMs: 500 });
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
 
     scene.getState().takeDirty();
     vi.advanceTimersByTime(1000);
@@ -114,20 +114,20 @@ describe("startAutosave", () => {
 
 describe("restoreScene", () => {
   it("returns nothing when there is nothing stored", async () => {
-    await expect(restoreScene(REGISTRY)).resolves.toBeNull();
+    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
   });
 
   it("returns the scene from the last session", async () => {
     stored.set(SCENE_KEY, createSeedScene("Yesterday"));
 
-    await expect(restoreScene(REGISTRY)).resolves.toMatchObject({ title: "Yesterday" });
+    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toMatchObject({ title: "Yesterday" });
   });
 
   it("refuses a payload that is no longer a scene, and keeps it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     stored.set(SCENE_KEY, { schema: "sdc/scene@1", nodes: "not an array" });
 
-    await expect(restoreScene(REGISTRY)).resolves.toBeNull();
+    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
 
     expect(stored.has(SCENE_KEY)).toBe(false);
     expect(stored.has(QUARANTINE_KEY)).toBe(true);
@@ -144,9 +144,49 @@ describe("restoreScene", () => {
       nodes: seed.nodes.map((node) => ({ ...node, component: "compute.retired" })),
     } satisfies Scene);
 
-    await expect(restoreScene(REGISTRY)).resolves.toBeNull();
+    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
 
     expect(stored.get(QUARANTINE_KEY)).toMatchObject({ title: "Stale" });
+  });
+});
+
+describe("sceneSlot", () => {
+  it("gives the draft and each design a slot of its own", () => {
+    expect(sceneSlot()).toBe("sdc:scene");
+    expect(sceneSlot("abc")).toBe("sdc:design:abc");
+    expect(sceneSlot("abc")).not.toBe(sceneSlot("def"));
+  });
+
+  it("does not let a design write over the local draft", () => {
+    // The bug this suite missed and the browser caught. Both documents wrote to
+    // one key, so opening a cloud design silently replaced an unsaved anonymous
+    // draft — and then `/` showed the design *as* the draft. Everything was
+    // green, because nothing here had ever run two documents at once.
+    const draft = createSceneStore(createSeedScene("My draft"));
+    const stopDraft = startAutosave(draft, sceneSlot(), { debounceMs: 500 });
+    draft.getState().dispatch({ op: "setReplicas", nodeId: nodeId(draft), replicas: 2 }, "scaled");
+    stopDraft();
+
+    const opened = createSceneStore(createSeedScene("Cloud design"));
+    const stopOpened = startAutosave(opened, sceneSlot("abc"), { debounceMs: 500 });
+    opened
+      .getState()
+      .dispatch({ op: "setReplicas", nodeId: nodeId(opened), replicas: 7 }, "scaled");
+    stopOpened();
+
+    expect(sceneIn(sceneSlot()).title).toBe("My draft");
+    expect(sceneIn(sceneSlot("abc")).title).toBe("Cloud design");
+  });
+
+  it("quarantines into the slot's own bin, not a shared one", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stored.set(sceneSlot("abc"), { schema: "sdc/scene@1", nodes: "not an array" });
+    stored.set(sceneSlot(), createSeedScene("Untouched draft"));
+
+    await expect(restoreScene(sceneSlot("abc"), REGISTRY)).resolves.toBeNull();
+
+    expect(stored.has("sdc:design:abc:rejected")).toBe(true);
+    expect(sceneIn(sceneSlot()).title).toBe("Untouched draft");
   });
 });
 

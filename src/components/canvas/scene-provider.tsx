@@ -5,11 +5,11 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { createSeedScene } from "@/engine/new-scene";
-import { restoreScene, startAutosave } from "@/lib/autosave";
+import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
 
-import type { Scene } from "@/engine/schema";
+import type { OpenDesign } from "./workspace";
 import type { ReactNode } from "react";
 
 /**
@@ -36,25 +36,31 @@ const REGISTRY = loadComponentRegistry();
 
 interface SceneProviderProps {
   children: ReactNode;
-  /**
-   * A design opened from the cloud. When present it wins over the local draft:
-   * the user asked for this one by name.
-   */
-  initialScene?: Scene;
+  /** A design opened from the cloud. Absent means this is the local draft. */
+  design?: OpenDesign | undefined;
 }
 
-export function SceneProvider({ children, initialScene }: SceneProviderProps) {
-  const [store] = useState(() => createSceneStore(initialScene ?? createSeedScene()));
+export function SceneProvider({ children, design }: SceneProviderProps) {
+  const [store] = useState(() => createSceneStore(design?.scene ?? createSeedScene()));
+
+  // Each document autosaves to its own slot. Sharing one meant opening a design
+  // overwrote the anonymous draft; see `sceneSlot`.
+  const slot = sceneSlot(design?.id);
 
   useEffect(() => {
-    if (initialScene) return;
+    // A cloud design loads what the server sent, because that is what was asked
+    // for by name. Its slot is still written below, so a crash mid-edit does not
+    // lose the work — but nothing reads it back yet, so unsaved local changes
+    // are recoverable rather than surfaced. Choosing between a newer local copy
+    // and a newer server one needs a prompt, and that is not this step.
+    if (design) return;
 
     // `restoreScene` is async and this effect runs twice under Strict Mode, so
     // a resolved restore can land after the component has moved on. Same guard
     // as `board.tsx` uses for `createScene`, and for the same reason.
     const active = { current: true };
 
-    void restoreScene(REGISTRY).then((restored) => {
+    void restoreScene(slot, REGISTRY).then((restored) => {
       if (!active.current || !restored) return;
 
       store.getState().load(restored);
@@ -63,9 +69,9 @@ export function SceneProvider({ children, initialScene }: SceneProviderProps) {
     return () => {
       active.current = false;
     };
-  }, [store, initialScene]);
+  }, [store, design, slot]);
 
-  useEffect(() => startAutosave(store), [store]);
+  useEffect(() => startAutosave(store, slot), [store, slot]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
