@@ -26,6 +26,7 @@ a number against reality.
 | `docs/MILESTONE-1.md` | What to build first.                                              |
 | `registry/`           | Real files that parse. Keep them valid — they're the test corpus. |
 | `code-style.md`       | TypeScript and React conventions, carried over from arch-type.    |
+| `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.  |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
@@ -110,6 +111,9 @@ document cannot be mutated headlessly and no mutation is testable without Pixi. 
 ## Conventions
 
 - Hit-testing in world space, not through Pixi's event tree
+- Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
+  here and are in no documentation. Use `context7` for Pixi API questions; that file
+  deliberately does not duplicate the API surface
 - No `any` in `state/` or `solve/`. `strict: true`
 - The solver emits a `Derivation` per node from the start — formula, named terms,
   contributing edges. Not just the final number. Retrofitting means re-running
