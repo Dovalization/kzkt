@@ -9,7 +9,7 @@ behind the order; where the two touch, the rationale lives there and the state
 lives here. Open questions are tracked in `CLAUDE.md` under "Open, deliberately"
 and expanded in `docs/DESIGN.md` §9 — not duplicated here.
 
-Steps 1 and 2 are the differentiated part. Everything after is table stakes.
+Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
 ## Design decisions (locked)
 

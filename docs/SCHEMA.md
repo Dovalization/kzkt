@@ -217,7 +217,7 @@ capability; don't let a long URL imply access control.
 the order in [`DESIGN.md`](./DESIGN.md) §7. This file used to carry a five-step list of
 its own, which is one more place for the plan to drift out of step with itself.
 
-Steps 1 and 2 are the differentiated part. Everything after is table stakes.
+Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
 ---
 
