@@ -21,6 +21,13 @@ function writeRepoFile(repoRoot: string, filePath: string, content: string): voi
   writeFileSync(absolutePath, content, "utf-8");
 }
 
+/** Findings for one rule. Other CS rules firing on a fixture is noise here. */
+function csFindings(repoRoot: string, ruleId: string) {
+  return runChecks({ repoRoot, families: new Set(["CS"]) }).filter(
+    (finding) => finding.ruleId === ruleId,
+  );
+}
+
 describe("check-code-style", () => {
   it("reports exported arrow components as RC001", () => {
     const repoRoot = createRepo();
@@ -133,7 +140,10 @@ export function SignOut() {
     expect(runChecks({ repoRoot, families: new Set(["RC"]) })).toEqual([]);
   });
 
-  it("still demands React Hook Form once a form has fields", () => {
+  it("leaves a single-field Server Action form alone", () => {
+    // code-style.md exempts "simple local controls" and scopes React Hook Form
+    // to "multi-field input". A one-input rename is the former, and it works
+    // with JavaScript disabled.
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
@@ -150,8 +160,88 @@ export function Rename() {
 `.trim(),
     );
 
+    expect(runChecks({ repoRoot, families: new Set(["RC"]) })).toEqual([]);
+  });
+
+  it("demands React Hook Form once a form is multi-field", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/profile.tsx",
+      `
+export function Profile() {
+  return (
+    <form action={saveProfile}>
+      <input name="name" />
+      <input name="email" />
+      <button type="submit">Save</button>
+    </form>
+  );
+}
+`.trim(),
+    );
+
     expect(runChecks({ repoRoot, families: new Set(["RC"]) })).toEqual([
       expect.objectContaining({ ruleId: "RC004", severity: "error" }),
+    ]);
+  });
+
+  it("allows an ok() constructor over the canonical Result shape", () => {
+    // The false positive this rule used to produce: the only way to satisfy it
+    // was to rename a function that returns exactly the right shape.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/result.ts",
+      `
+export type Result<T> =
+  | { success: true; data: T }
+  | { success: false; message: string; statusCode: number };
+
+export function ok<T>(data: T): Result<T> {
+  return { success: true, data };
+}
+`.trim(),
+    );
+
+    expect(csFindings(repoRoot, "CS004")).toEqual([]);
+  });
+
+  it("flags an ok() constructor when the canonical shape is nowhere in sight", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/other-result.ts",
+      `
+export function ok<T>(data: T) {
+  return { value: data };
+}
+`.trim(),
+    );
+
+    expect(csFindings(repoRoot, "CS004")).toEqual([
+      expect.objectContaining({ ruleId: "CS004", severity: "error" }),
+    ]);
+  });
+
+  it("always flags the competing ok:true shape, even beside the canonical one", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/mixed-result.ts",
+      `
+export function succeed<T>(data: T) {
+  return { success: true, data };
+}
+
+export function legacy<T>(data: T) {
+  return { ok: true, data };
+}
+`.trim(),
+    );
+
+    expect(csFindings(repoRoot, "CS004")).toEqual([
+      expect.objectContaining({ ruleId: "CS004", severity: "error" }),
     ]);
   });
 

@@ -932,6 +932,49 @@ function branchExtensibilityFindings(file: SourceFile): Finding[] {
   });
 }
 
+/**
+ * `code-style.md`: "Avoid adding new `ok` / `error` variants."
+ *
+ * The thing being forbidden is a competing result *shape*, not a helper name.
+ * The original rule flagged `export function ok` outright, which fires on a
+ * constructor that returns the canonical `{ success, data }` — a false positive
+ * that can only be silenced by renaming a correct function.
+ *
+ * So the name is now evidence rather than a verdict. A file that already speaks
+ * the canonical shape is using the right convention with a shorter name for it;
+ * a file that does not is introducing the variant the document rules out.
+ *
+ * `ok: true` in an object literal stays an unconditional error, because that is
+ * the competing shape itself rather than a hint of it.
+ */
+function resultShapeFindings(file: SourceFile): Finding[] {
+  const message =
+    "Fallible helpers should return `{ success: true, data }` or `{ success: false, message, statusCode }`.";
+
+  const declaresCanonicalShape = /\bsuccess\s*:\s*(?:true|false)\b/.test(file.content);
+
+  const variantFindings = lineFindings(
+    file,
+    "CS004",
+    "error",
+    (line) => /\bok\s*:\s*(?:true|false)\b/.test(line),
+    message,
+  );
+
+  if (declaresCanonicalShape) return variantFindings;
+
+  return [
+    ...variantFindings,
+    ...lineFindings(
+      file,
+      "CS004",
+      "error",
+      (line) => /\bexport\s+function\s+(?:ok|err)\b/.test(line),
+      `${message} An \`ok\`/\`err\` constructor is fine over that shape, but this file never mentions it.`,
+    ),
+  ];
+}
+
 function formConventionFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
@@ -939,19 +982,29 @@ function formConventionFindings(file: SourceFile): Finding[] {
    * "Real" is doing the work in the rule name, and the original check ignored
    * it — any `<form` at all counted.
    *
-   * A Server Action form with no fields is a submit button: `<form action={fn}>`
-   * wrapping one `<Button type="submit">`. There is no state to manage, so
-   * React Hook Form would add a client bundle and a hydration dependency to
-   * something that currently works with JavaScript disabled. Requiring a field
-   * is what separates the two cases.
+   * `code-style.md` defines the threshold and this now matches it: "Use React
+   * Hook Form for real forms: **multi-field input**, validation, submission,
+   * server errors, and async actions", against "simple local controls can stay
+   * as local state".
+   *
+   * So two fields, not one. A `<form action={serverAction}>` around a single
+   * input — rename, search, one-line capture — is the local control the document
+   * exempts, and it works with JavaScript disabled. Demanding React Hook Form
+   * there adds a client bundle and a hydration dependency to something that
+   * needs neither.
+   *
+   * A single field with genuine validation is a judgment call, and stays one:
+   * this rule is deliberately quiet about it rather than guessing.
    */
   const hasFormElement = /<form\b/.test(file.content);
-  const hasFields = /<(?:input|textarea|select|Input|Textarea|Select|Field)\b/.test(file.content);
+  const fieldCount = (
+    file.content.match(/<(?:input|textarea|select|Input|Textarea|Select|Field)\b/g) ?? []
+  ).length;
   const usesReactHookForm = /\buseForm(?:\s*<[^)]*>)?\s*\(/.test(file.content);
   const usesZodResolver = /\bzodResolver\s*\(/.test(file.content);
 
   return [
-    ...(hasFormElement && hasFields && !usesReactHookForm
+    ...(hasFormElement && fieldCount >= 2 && !usesReactHookForm
       ? [
           finding({
             ruleId: "RC004",
@@ -1302,18 +1355,7 @@ const codeShapeRules: Rule[] = [
     id: "CS004",
     family: "CS",
     description: "Result discriminants use success/failure shape.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap((file) =>
-        lineFindings(
-          file,
-          "CS004",
-          "error",
-          (line) =>
-            /\bok\s*:\s*(?:true|false)\b/.test(line) ||
-            /\bexport\s+function\s+(?:ok|err)\b/.test(line),
-          "Fallible helpers should return `{ success: true, data }` or `{ success: false, message, statusCode }`.",
-        ),
-      ),
+    run: ({ sourceFiles }) => sourceFiles.flatMap(resultShapeFindings),
   },
   {
     id: "CS005",

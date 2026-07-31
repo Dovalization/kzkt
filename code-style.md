@@ -567,6 +567,8 @@ HTTP handlers translate `statusCode` into HTTP status and return JSON failure pa
 
 Avoid adding new `ok` / `error` variants. Existing variants can be migrated when touched.
 
+This is about the **shape**, not the helper names. `{ ok: true }` as an alternative discriminant is the thing being ruled out; a constructor called `ok()` that returns `{ success: true, data }` is the right convention with a shorter name for it. `CS004` reads it that way — it flags the shape unconditionally, and the name only in a file that never mentions the canonical one.
+
 ## Async, Forms, And Feedback
 
 ### Prefer React Pending Primitives
@@ -595,6 +597,8 @@ Guard `response.body` before reading streams.
 Use React Hook Form for real forms: multi-field input, validation, submission, server errors, and async actions.
 
 Simple local controls can stay as local state: search filters, toggles, segmented controls, and one-off UI inputs that are not submitted as a form.
+
+A `<form action={serverAction}>` around one field or none is a local control, not a real form, and stays exempt — it needs no client state and works with JavaScript disabled. `RC004` enforces the "multi-field" line literally, at two fields. A single field with genuine validation is a review call, and the rule deliberately stays quiet about it rather than guessing.
 
 `react-hook-form` and `@hookform/resolvers` should be added before building new complex forms in this repo.
 
