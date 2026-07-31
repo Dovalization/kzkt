@@ -51,9 +51,6 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.1.8(eslint@10.8.0)
-      eslint-formatter-compact:
-        specifier: ^9.0.1
-        version: 9.0.1
       eslint-plugin-react-hooks:
         specifier: ^7.1.1
         version: 7.1.1(eslint@10.8.0)
@@ -569,10 +566,6 @@ packages:
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
-
-  eslint-formatter-compact@9.0.1:
-    resolution: {integrity: sha512-mBAti2tb403dQGMyilQTYHU80stem3N7jdtKW+tmn5gj3JNF7ki0rgCZtJFw4iMayTH862FTUIqCdp70ug0S0Q==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   eslint-plugin-react-hooks@7.1.1:
     resolution: {integrity: sha512-f2I7Gw6JbvCexzIInuSbZpfdQ44D7iqdWX01FKLvrPgqxoE7oMj8clOfto8U6vYiz4yd5oKu39rRSVOe1zRu0g==}
@@ -1647,8 +1640,6 @@ snapshots:
   eslint-config-prettier@10.1.8(eslint@10.8.0):
     dependencies:
       eslint: 10.8.0
-
-  eslint-formatter-compact@9.0.1: {}
 
   eslint-plugin-react-hooks@7.1.1(eslint@10.8.0):
     dependencies:
