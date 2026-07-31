@@ -1,77 +1,85 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parse } from "yaml";
 
-import type { Archetype, ComponentDef } from "@/state/types";
+import { loadComponentRegistry, parseComponentFile } from "@/registry/load";
+import { Archetype } from "@/state/schema";
 
 /**
- * The registry files are the test corpus, so they have to stay valid. This is
- * the seed of the registry validator that has to exist before contributions
- * open — coverage of `confidence` across capacity fields cannot be enforced by
- * the type system.
+ * The registry files are the test corpus, so they have to stay valid.
+ *
+ * Shape is no longer asserted here — `ComponentDef` is a Zod schema, so a file
+ * that does not match cannot be loaded at all and this suite fails at the call.
+ * What is left is what a schema cannot say: that the corpus exists, that ids are
+ * unique across files, and that the failure paths produce a message a
+ * contributor can act on.
  */
 
-const ARCHETYPES: readonly Archetype[] = [
-  "client",
-  "proxy",
-  "service",
-  "datastore",
-  "cache",
-  "queue",
-  "stream",
-];
+const BROKEN = join(import.meta.dirname, "fixtures", "broken");
 
-const COMPONENTS_DIR = join(import.meta.dirname, "..", "registry", "components");
-
-const loadComponents = (): { file: string; def: ComponentDef }[] =>
-  readdirSync(COMPONENTS_DIR)
-    .filter((file) => file.endsWith(".yaml"))
-    .map((file) => ({
-      file,
-      def: parse(readFileSync(join(COMPONENTS_DIR, file), "utf8")) as ComponentDef,
-    }));
+const parseBroken = (file: string) =>
+  parseComponentFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
 
 describe("registry/components", () => {
-  const components = loadComponents();
+  const registry = loadComponentRegistry();
 
   it("ships a seed corpus", () => {
-    expect(components.length).toBeGreaterThanOrEqual(3);
+    expect(registry.size).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(components)("$file self-identifies its schema", ({ def }) => {
-    expect(def.schema).toBe("sdc/component@1");
+  it("covers distinct archetypes", () => {
+    // Not a shape check — the schema already rejects an unknown archetype. This
+    // asserts the corpus is worth solving against, rather than three services.
+    const archetypes = new Set([...registry.values()].map((component) => component.archetype));
+    expect(archetypes.size).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(components)("$file uses a known archetype", ({ def }) => {
-    expect(ARCHETYPES).toContain(def.archetype);
+  it("derives its archetype list from the schema", () => {
+    // Guards the drift this file used to carry: a hand-maintained copy of the
+    // union that could fall out of step with it silently.
+    expect(Archetype.options).toContain("client");
+    expect(Archetype.options).toHaveLength(7);
   });
 
-  it.each(components)("$file declares ports", ({ def }) => {
-    // Ports are load-bearing UI, not validation: drag-from-port is the primary
-    // insertion affordance, and `accepts` is what filters the menu.
-    const ports = [...(def.ports.in ?? []), ...(def.ports.out ?? [])];
-    expect(ports.length).toBeGreaterThan(0);
+  it("keys every component by its own id", () => {
+    [...registry.entries()].forEach(([id, component]) => expect(component.id).toBe(id));
   });
+});
 
-  it.each(components)("$file only ranks against known archetypes", ({ def }) => {
-    const accepted = [...(def.ports.in ?? []), ...(def.ports.out ?? [])].flatMap(
-      (port) => port.accepts ?? [],
+describe("a malformed component", () => {
+  it("names the file", () => {
+    expect(() => parseBroken("unknown-archetype.yaml")).toThrow(
+      /tests\/fixtures\/broken\/unknown-archetype\.yaml/,
     );
-    accepted.forEach((archetype) => expect(ARCHETYPES).toContain(archetype));
   });
 
-  it.each(components)("$file cites a confidence tier for every capacity number", ({ def }) => {
-    // The type system cannot enforce this, which is exactly why it is a test.
-    const cited = Object.keys(def.capacity.confidence ?? {});
-    const numeric = (["rpsPerReplica", "serviceTimeMs", "hitRate"] as const).filter(
-      (field) => def.capacity[field] !== undefined,
+  it("reports a YAML syntax error as a syntax error", () => {
+    expect(() => parseBroken("yaml-syntax.yaml")).toThrow(/\(yaml\)/);
+  });
+
+  it("names the field for an unknown archetype", () => {
+    // The exact mistake DEVLOG.md records: `worker` is a `service`, not an
+    // archetype of its own.
+    expect(() => parseBroken("unknown-archetype.yaml")).toThrow(
+      /ports\.in\.0\.accepts\.1[\s\S]*expected one of/,
     );
-    numeric.forEach((field) => expect(cited).toContain(field));
   });
 
-  it("has unique ids", () => {
-    const ids = components.map(({ def }) => def.id);
-    expect(new Set(ids).size).toBe(ids.length);
+  it("rejects a capacity number with no confidence tier", () => {
+    expect(() => parseBroken("uncited-capacity.yaml")).toThrow(
+      /capacity\.confidence\.rpsPerReplica[\s\S]*cites no confidence tier/,
+    );
+  });
+
+  it("rejects a confidence tier for a capacity field that is not set", () => {
+    // The direction the old test could not see: a citation for a field the
+    // component never states reads as diligence and means nothing.
+    expect(() => parseBroken("orphan-confidence.yaml")).toThrow(
+      /capacity\.confidence\.hitRate[\s\S]*does not set/,
+    );
+  });
+
+  it("rejects a component with no ports", () => {
+    expect(() => parseBroken("no-ports.yaml")).toThrow(/ports[\s\S]*declares no ports/);
   });
 });

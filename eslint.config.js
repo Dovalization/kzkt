@@ -72,16 +72,16 @@ export default tseslint.config(
     // Invariant: the document is renderer-agnostic and headlessly mutable.
     files: ["src/state/**/*.ts"],
     rules: forbid(
-      ["render", "interaction", "persistence", "ui"],
-      "state/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it.",
+      ["render", "interaction", "persistence", "ui", "registry"],
+      "state/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it. registry/ loads documents, so it depends on state/ and never the reverse.",
     ),
   },
   {
     // Invariant 1: solve() is pure. Same input, same output.
     files: ["src/solve/**/*.ts"],
     rules: forbid(
-      ["render", "interaction", "persistence", "ui"],
-      "solve() must be pure — no renderer, no I/O, no ambient state. It reads state/ types and nothing else.",
+      ["render", "interaction", "persistence", "ui", "registry"],
+      "solve() must be pure — no renderer, no I/O, no ambient state. It reads state/ types and nothing else. ComponentDefs arrive as arguments; the solver never loads them.",
     ),
   },
   {

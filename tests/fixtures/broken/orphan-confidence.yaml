@@ -1,0 +1,18 @@
+# Cites a tier for `hitRate`, which this component never sets. Looks like
+# diligence, means nothing — the failure the old test could not see.
+schema: sdc/component@1
+id: broken.orphan_confidence
+name: Broken
+archetype: service
+category: Compute
+summary: Cites a capacity field it does not state.
+ports:
+  in:
+    - key: requests
+      label: Requests
+capacity:
+  confidence:
+    hitRate:
+      tier: rule_of_thumb
+      note: For a field this component does not have.
+params: []
