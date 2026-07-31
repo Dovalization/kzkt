@@ -75,7 +75,17 @@ export default defineConfig([
       "simple-import-sort/imports": [
         "error",
         {
-          groups: [["^react", "^next"], ["^@?\\w"], ["^@/"], ["^\\."], ["^.*\\u0000$"]],
+          groups: [
+            // Side-effect imports first, and on their own. `import "server-only"`
+            // is a marker whose whole job is to be visible at the top of the
+            // file; sorting it in among the value imports buries it.
+            ["^\\u0000"],
+            ["^react", "^next"],
+            ["^@?\\w"],
+            ["^@/"],
+            ["^\\."],
+            ["^.*\\u0000$"],
+          ],
         },
       ],
       "simple-import-sort/exports": "error",

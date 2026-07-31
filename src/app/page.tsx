@@ -1,3 +1,4 @@
+import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { loadComponentRegistry } from "@/lib/registry";
 
@@ -11,5 +12,5 @@ import { loadComponentRegistry } from "@/lib/registry";
 loadComponentRegistry();
 
 export default function Page() {
-  return <Workspace />;
+  return <Workspace account={<AccountPanel />} />;
 }

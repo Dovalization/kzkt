@@ -9,8 +9,8 @@
  */
 export function Inspector() {
   return (
-    <aside className="inspector">
-      <p className="inspector__empty">Nothing selected</p>
-    </aside>
+    <div className="p-4">
+      <p className="text-[13px] tracking-wide text-muted-foreground">Nothing selected</p>
+    </div>
   );
 }

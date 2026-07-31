@@ -114,6 +114,47 @@ export function BoardHost() {
     expect(runChecks({ repoRoot, families: new Set(["BD"]) })).toEqual([]);
   });
 
+  it("does not demand React Hook Form for a fieldless Server Action form", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/auth/sign-out.tsx",
+      `
+export function SignOut() {
+  return (
+    <form action={signOutOfAccount}>
+      <button type="submit">Sign out</button>
+    </form>
+  );
+}
+`.trim(),
+    );
+
+    expect(runChecks({ repoRoot, families: new Set(["RC"]) })).toEqual([]);
+  });
+
+  it("still demands React Hook Form once a form has fields", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/rename.tsx",
+      `
+export function Rename() {
+  return (
+    <form action={renameDesign}>
+      <input name="title" />
+      <button type="submit">Rename</button>
+    </form>
+  );
+}
+`.trim(),
+    );
+
+    expect(runChecks({ repoRoot, families: new Set(["RC"]) })).toEqual([
+      expect.objectContaining({ ruleId: "RC004", severity: "error" }),
+    ]);
+  });
+
   it("does not read prose in comments as code", () => {
     // The regression that motivated splitting `lineFindings` from
     // `anyLineFindings`: a doc comment explaining a rule read as a violation

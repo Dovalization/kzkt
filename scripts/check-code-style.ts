@@ -92,9 +92,11 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * that into a build error rather than a lint one, which is the stronger gate —
  * BD002 only checks that the marker is present.
  *
- * Populated in Phase B with `src/lib/prisma.ts` and `src/lib/env.ts`.
+ * `env.ts` is on the list because it holds secrets, and `prisma.ts` because it
+ * holds the connection that uses them. Both are imported by `auth.ts`, which is
+ * one prop away from a Client Component at all times.
  */
-const SERVER_ONLY_MODULES = new Set<string>([]);
+const SERVER_ONLY_MODULES = new Set<string>(["src/lib/env.ts", "src/lib/prisma.ts"]);
 const FILE_LINE_BUDGET = 500;
 const FUNCTION_LINE_BUDGET = 400;
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -933,12 +935,23 @@ function branchExtensibilityFindings(file: SourceFile): Finding[] {
 function formConventionFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
+  /**
+   * "Real" is doing the work in the rule name, and the original check ignored
+   * it — any `<form` at all counted.
+   *
+   * A Server Action form with no fields is a submit button: `<form action={fn}>`
+   * wrapping one `<Button type="submit">`. There is no state to manage, so
+   * React Hook Form would add a client bundle and a hydration dependency to
+   * something that currently works with JavaScript disabled. Requiring a field
+   * is what separates the two cases.
+   */
   const hasFormElement = /<form\b/.test(file.content);
+  const hasFields = /<(?:input|textarea|select|Input|Textarea|Select|Field)\b/.test(file.content);
   const usesReactHookForm = /\buseForm(?:\s*<[^)]*>)?\s*\(/.test(file.content);
   const usesZodResolver = /\bzodResolver\s*\(/.test(file.content);
 
   return [
-    ...(hasFormElement && !usesReactHookForm
+    ...(hasFormElement && hasFields && !usesReactHookForm
       ? [
           finding({
             ruleId: "RC004",

@@ -1,0 +1,89 @@
+// Auth.js owns User, Account, Session and VerificationToken. Their shape is a
+// contract with `@auth/prisma-adapter`, not a design decision — the adapter
+// reads and writes these exact property names.
+//
+// Two of its conventions collide with code-style.md and win here:
+//
+//   - `refresh_token`, `access_token`, `expires_at`, `id_token`, `token_type`
+//     and `session_state` are snake_case *properties*, not just columns. They
+//     mirror the OAuth token response verbatim. code-style.md allows this —
+//     "snake_case only when mirroring persisted schema, JSON, database, or
+//     external API fields" — and renaming them breaks sign-in at runtime with
+//     no type error, because the adapter builds these objects dynamically.
+//
+//   - `Session` and `VerificationToken` stay empty in practice. The session
+//     strategy is JWT, so no session row is ever written, and GitHub OAuth
+//     never issues a verification token. Both models exist because the adapter
+//     references `prisma.session` and `prisma.verificationToken`, so dropping
+//     them is a compile error rather than a saving.
+//
+// House conventions from clini apply to everything else: uuid ids,
+// `@db.Timestamptz(3)` on every datetime, `@@map` to snake_case plural,
+// explicit `@@index` on foreign keys.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Prisma 7 removed `url` from this block. The connection string lives in
+// `prisma.config.ts` for the CLI, and reaches the client as a driver adapter.
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime? @map("email_verified") @db.Timestamptz(3)
+  image         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  accounts Account[]
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime @db.Timestamptz(3)
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}

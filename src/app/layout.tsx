@@ -1,7 +1,7 @@
+import "./globals.css";
+
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-
-import "./globals.css";
 
 const description =
   "Assemble a system from typed blocks, then run traffic through it and watch what saturates.";
