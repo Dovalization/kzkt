@@ -1,6 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "./projection";
+import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
 
 const FIELD_COLOR = 0x0a0f1a;
 const GRID_MAJOR_COLOR = 0x38bdf8;

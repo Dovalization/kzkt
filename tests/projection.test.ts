@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  type Camera,
-  createProjector,
-  DEFAULT_CAMERA,
-  roundTripError,
-} from "@/render/projection";
+import { type Camera, createProjector, DEFAULT_CAMERA, roundTripError } from "@/engine/projection";
 
 const SCREEN = { width: 1280, height: 800 };
 

@@ -1,0 +1,11 @@
+.next/
+node_modules/
+coverage/
+pnpm-lock.yaml
+
+# Generated — the codegen and prettier would fight over the formatting forever.
+src/lib/registry.generated.ts
+
+# Deliberately malformed. These fixtures exist to fail parsing, which is exactly
+# what prettier objects to.
+tests/fixtures/broken/

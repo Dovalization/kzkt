@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry, parseComponentFile } from "@/registry/load";
-import { Archetype } from "@/state/schema";
+import { Archetype } from "@/engine/schema";
+import { loadComponentRegistry } from "@/lib/registry";
+import { parseComponentFile } from "@/lib/registry-yaml";
 
 /**
  * The registry files are the test corpus, so they have to stay valid.

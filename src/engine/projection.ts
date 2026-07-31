@@ -81,8 +81,7 @@ export const DEFAULT_CAMERA: Camera = {
  */
 export const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
 
-const clampPitch = (pitch: number): number =>
-  Math.min(Math.max(pitch, MIN_PITCH), Math.PI / 2);
+const clampPitch = (pitch: number): number => Math.min(Math.max(pitch, MIN_PITCH), Math.PI / 2);
 
 export const createProjector = (camera: Camera, screen: ScreenSize): Projector => {
   const pitch = clampPitch(camera.pitch);

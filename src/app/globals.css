@@ -7,6 +7,10 @@
  * The quiz-specific correct/partial/incorrect triad is deliberately dropped.
  * Node status colours belong to the solver, not to the chrome, and are added
  * when there is a solver to drive them.
+ *
+ * App Router permits global CSS only here, imported from `app/layout.tsx`.
+ * Tailwind v4 and shadcn land in Phase B; the tokens below become `@theme
+ * inline` entries then, which is why they already use shadcn's names.
  */
 
 :root {
@@ -40,9 +44,12 @@
   box-sizing: border-box;
 }
 
+/*
+ * App Router renders `children` straight into `<body>` — there is no wrapper
+ * element to give a height to, so the chain has to reach `.workspace` itself.
+ */
 html,
-body,
-#root {
+body {
   height: 100%;
   margin: 0;
 }
@@ -52,4 +59,34 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   overflow: hidden;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr var(--inspector-width);
+  height: 100%;
+}
+
+.board {
+  position: relative;
+  overflow: hidden;
+  background: var(--canvas-field);
+}
+
+.board canvas {
+  display: block;
+}
+
+.inspector {
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.inspector__empty {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  letter-spacing: 0.02em;
 }
