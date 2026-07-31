@@ -334,10 +334,37 @@ Also from day one: the solver emits a `Derivation` per node — formula, named t
 contributing upstream edges — not just the final number. Retrofitting means re-running
 instrumented, and by then trace and computation have drifted.
 
-### Art direction — DECIDED: dark spatial vector
+### Art direction — DECIDED: dark spatial vector, pitched camera
 
 _(30 Jul.)_ another project's direction: dark, spatial, grid-backed, tilted group planes,
 chrome that collapses to a contextual bar. Isometric and pixel-art both dropped.
+
+**Camera — DECIDED: pitched, not flat top-down.** _(30 Jul, after reading the
+reference.)_ This section ruled out isometric and pixel art but never actually settled
+whether the canvas is flat. It is not. The board plane is z = 0 in a 3D world, projected
+through a pinhole camera pitched down at it, so the grid converges to a genuine vanishing
+point and "tilted group planes" are literal elevated floors rather than a metaphor.
+
+The reason this had to be decided rather than deferred: another project's entire visual
+vocabulary — the glow, the extruded pedestals, the rim halos, the depth fade — is _earned_
+by its camera. Each effect encodes real spatial information. Imported into a flat
+top-down tool the same vocabulary reads as decoration, which is the failure mode where a
+systems tool looks like a screensaver. Taking the aesthetic without the camera would have
+been taking the part that doesn't work.
+
+Three consequences, all now live:
+
+- **Everything derives screen geometry from a projector.** There is no single container
+  transform that expresses a perspective projection, so the world container stays at
+  identity and views reproject when the camera changes. Retrofitting that onto a
+  transform-based renderer is a rewrite.
+- **Picking stays in world space, as an unprojected ray.** another project hit-tests in
+  _screen_ space because a ground-plane test is wrong once tokens are elevated — but that
+  couples picking to the projector and forces every candidate through a projection.
+  Unprojecting the pointer at the relevant height and intersecting in world space keeps
+  the invariant and avoids the coupling.
+- **Zoom is a dolly at constant focal length**, not a change of field of view. That pins
+  the horizon so the board does not appear to fold while zooming.
 
 This follows from the pivot rather than from taste. Isometric caps usable density
 around ~30 nodes and reads as playful — which suited practice mode, which is gone.

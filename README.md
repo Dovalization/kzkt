@@ -13,9 +13,15 @@ Working title. `sdc/` is the committed identifier.
 
 ## Status
 
-Scaffold. Boots to an empty dark canvas with an inspector sidebar. No solver,
-no components on the canvas, no interaction yet. See `docs/MILESTONE-1.md` for
+Scaffold. Boots to an empty dark board under a pitched camera — the grid
+converges to a real vanishing point — with an inspector sidebar. No solver, no
+components on the canvas, no camera controls yet. See `docs/MILESTONE-1.md` for
 what comes first.
+
+`src/render/projection.ts` is the camera seam: dependency-free, exact
+closed-form inverse, and the only place the world-to-screen convention lives.
+Picking will unproject the pointer into a world-space ray and intersect there —
+never project candidates into screen space.
 
 ## Getting started
 
@@ -77,7 +83,7 @@ exactly that price.
 
 Name. Registry migration strategy. Canonicalisation spec. Registry validator
 CI. Async latency semantics. Whether scenarios survive as onboarding. When cost
-modelling lands. Flat top-down versus a pitched camera.
+modelling lands.
 
 ## Before writing more
 
