@@ -13,8 +13,14 @@ export const App = () => {
     const host = hostRef.current;
     if (!host) return;
 
+    // Strict mode runs this effect twice and `createScene` is async, so the
+    // first run's promise can resolve *after* the second has taken over. Without
+    // this flag it parks its already-destroyed scene in the ref, and the next
+    // resize calls into a torn-down Application.
+    const active = { current: true };
+
     const pending = createScene(host).then((scene) => {
-      sceneRef.current = scene;
+      if (active.current) sceneRef.current = scene;
       return scene;
     });
 
@@ -22,6 +28,7 @@ export const App = () => {
     window.addEventListener("resize", onResize);
 
     return () => {
+      active.current = false;
       window.removeEventListener("resize", onResize);
       void pending.then((scene) => scene.destroy());
       sceneRef.current = null;

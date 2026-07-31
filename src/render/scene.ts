@@ -217,6 +217,15 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
       requestRender();
     },
     resize: () => {
+      // ResizePlugin sets its own `resize` to null when the app is destroyed, so
+      // a late call throws rather than quietly doing nothing. Same two-halves
+      // rule as renderFrame: guard the call here, cancel the frame in destroy.
+      if (loop.destroyed) return;
+      // ResizePlugin already listens on window, but it only resizes the
+      // renderer — it never draws, and this app's ticker is stopped. Forcing the
+      // resize synchronously rather than letting the plugin defer it to its own
+      // animation frame is what guarantees the frame we then request draws at
+      // the new size instead of the old one.
       app.resize();
       requestRender();
     },

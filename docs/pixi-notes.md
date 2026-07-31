@@ -78,3 +78,40 @@ Check `projector.depthAt(point) > 0` before drawing anything derived from it.
 `unprojectAt` already returns `null` for the inverse direction — above the
 horizon, or where the ray never meets the plane — so callers must handle null
 rather than assume a hit.
+
+## `ResizePlugin` nulls its own methods on destroy
+
+Application plugins install their methods with `Object.defineProperty` during
+`init` and tear them down in `destroy` — `ResizePlugin.destroy()` literally does
+`this.resize = null`. So a resize handler that fires after teardown does not
+quietly no-op, it throws `app.resize is not a function`.
+
+That is the same two-halves rule as the animation frame above: guard the call
+site *and* mark the scene destroyed. Guarding only one leaves the other path.
+
+The cause is usually upstream, though. `createScene` is async, and React's strict
+double-mount runs the effect twice — so the *first* run's promise can resolve
+after the second has taken over and park an already-destroyed scene in the ref.
+Every later resize then calls into it. A cancellation flag captured per effect
+run is what actually fixes it; the guard in `resize` is belt and braces.
+
+## The plugin resizes, but it never draws
+
+`resizeTo` is not redundant with a manual `window` resize listener, and neither
+replaces the other.
+
+`ResizePlugin` attaches its own `globalThis` resize listener, throttles to an
+animation frame, and calls `renderer.resize()` with the target's client size. It
+updates `app.screen` and the canvas dimensions — and stops. It does not render,
+because normally the ticker would. Here the ticker is stopped by design.
+
+So this app still needs its own listener to request a frame. Calling `app.resize()`
+synchronously inside that handler, rather than letting the plugin's queued resize
+land whenever it lands, is what guarantees the frame we then request draws at the
+new size rather than the old one.
+
+Check the API against `node_modules/pixi.js/lib/**/*.d.ts`, not just the docs
+site: `Application.destroy` is `destroy(rendererDestroyOptions?, options?)` in
+8.19, renderer options **first**, while the published docs show a
+`{ removeView: true }`-first form from a later branch. Reading the installed
+types is what stops a correct call being "fixed" into a wrong one.
