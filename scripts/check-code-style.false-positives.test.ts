@@ -135,6 +135,88 @@ export async function readThing(response: Response) {
   });
 });
 
+describe("ST001 — store subscriptions", () => {
+  it("leaves the handle accessor alone, which does not subscribe at all", () => {
+    // The gap this rule shipped with: it was written against a guessed API and
+    // flagged every argument-less `useSceneStore()`. That name belongs to the
+    // non-subscribing handle, so the rule fired on the pattern it wants.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/save.tsx",
+      `
+"use client";
+
+export function Save() {
+  const store = useSceneStore();
+  const handleClick = () => persist(store.getState().scene);
+  return <button onClick={handleClick}>Save</button>;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ST001")).toEqual([]);
+  });
+
+  it("leaves a narrow selector alone", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/count.tsx",
+      `
+"use client";
+
+export function Count() {
+  const total = useScene((state) => state.scene.nodes.length);
+  return <span>{total}</span>;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ST001")).toEqual([]);
+  });
+
+  it("still flags a subscription to the whole document", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/whole.tsx",
+      `
+"use client";
+
+export function Whole() {
+  const scene = useScene((state) => state.scene);
+  return <span>{scene.title}</span>;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ST001")).toEqual([
+      expect.objectContaining({ ruleId: "ST001", path: "src/components/whole.tsx" }),
+    ]);
+  });
+
+  it("still flags a selectorless useStore", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/all.tsx",
+      `
+"use client";
+
+export function All() {
+  const state = useStore(sceneStore);
+  return <span>{state.scene.title}</span>;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "ST001")).toEqual([
+      expect.objectContaining({ ruleId: "ST001", path: "src/components/all.tsx" }),
+    ]);
+  });
+});
+
 describe("ST003 — manual pending state", () => {
   const twoComponents = `
 "use client";

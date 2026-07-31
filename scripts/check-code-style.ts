@@ -1687,8 +1687,18 @@ const storeRules: Rule[] = [
     id: "ST001",
     family: "ST",
     description: "Zustand components select explicit slices.",
-    // The scene store arrives in Phase 1 step 2. Until then this matches
-    // nothing — which is a rule waiting, not a rule passing.
+    /**
+     * Written before the store existed, against a guessed API: it flagged any
+     * argument-less `useSceneStore()`. The store that shipped uses that name for
+     * the *handle* — no subscription at all, which is how `save-button.tsx`
+     * reads the scene at click time without re-rendering on every command — so
+     * the rule fired on the exact pattern it wants.
+     *
+     * The fourth rule in this file to test a proxy for what it meant. The tell
+     * each time was a rule naming an identifier rather than describing a shape.
+     * What it actually cares about is a subscription that spans more than the
+     * component needs, which is visible in the selector.
+     */
     run: ({ sourceFiles }) =>
       sourceFiles.flatMap((file) =>
         lineFindings(
@@ -1696,8 +1706,11 @@ const storeRules: Rule[] = [
           "ST001",
           "error",
           (line) =>
-            /\buseSceneStore\s*\(\s*\)/.test(line) ||
-            /\buseSceneStore\s*\(\s*\(?\s*state\s*\)?\s*=>\s*state\s*\)/.test(line),
+            // `useScene(s => s)` or `useScene(s => s.scene)` — the whole state
+            // or the whole document, either of which re-renders on every edit.
+            /\buseScene\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1(\.scene)?\s*\)/.test(line) ||
+            // `useStore(store)` with no selector at all.
+            /\buseStore\s*\(\s*[\w.]+\s*\)/.test(line),
           "Use a selector for the exact store slice needed by the component. Subscribing to the whole scene re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
         ),
       ),
