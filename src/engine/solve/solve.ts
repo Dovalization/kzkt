@@ -264,71 +264,113 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }));
   };
 
+  // Latency has to resolve across the whole graph before any node's status can
+  // be decided, because a caller's occupancy depends on how long its callees
+  // keep it waiting. Computing status first and adding downstream latency
+  // afterwards — which is what this did — means backpressure never reaches the
+  // concurrency check at all.
+  const facts = new Map(
+    input.scene.nodes.map((node) => {
+      const component = components.get(node.component);
+      const capacity = capacityOf(node, component);
+      const offeredByClass = flow.offered.get(node.id) ?? new Map<string, number>();
+      const servedByClass = flow.served.get(node.id) ?? new Map<string, number>();
+      const offeredRps = totalOf(offeredByClass);
+      const utilisation = capacity.effectiveRps > 0 ? offeredRps / capacity.effectiveRps : 0;
+
+      return [
+        node.id,
+        {
+          node,
+          component,
+          capacity,
+          offeredByClass,
+          servedByClass,
+          offeredRps,
+          servedRps: totalOf(servedByClass),
+          utilisation,
+          ownLatencyMs: (component?.capacity.serviceTimeMs?.p99 ?? 0) * queueingFactor(utilisation),
+          // Per replica, as `CapacitySpec` says in as many words: "All values
+          // are per replica. The solver multiplies by `replicas`." Used raw,
+          // a six-replica service looked six times more crowded than it was.
+          concurrencyLimit: (component?.capacity.concurrency ?? 0) * node.replicas,
+        },
+      ] as const;
+    }),
+  );
+
+  const latencyOf = totalLatency(input.scene.edges, facts);
   const nodes: Record<string, NodeState> = {};
 
-  input.scene.nodes.forEach((node) => {
-    const component = components.get(node.component);
-    const capacity = capacityOf(node, component);
-    const offeredByClass = flow.offered.get(node.id) ?? new Map<string, number>();
-    const servedByClass = flow.served.get(node.id) ?? new Map<string, number>();
+  facts.forEach((fact, nodeId) => {
+    const latencyMs = latencyOf(nodeId);
+    // Little's Law. The occupancy that matters is measured against the TOTAL
+    // wait, not the node's own service time, because a worker blocked on a
+    // synchronous call downstream is just as unavailable as one doing work.
+    const inFlight = (fact.offeredRps * latencyMs) / 1000;
+    const inFlightRatio = fact.concurrencyLimit > 0 ? inFlight / fact.concurrencyLimit : 0;
 
-    const offeredRps = totalOf(offeredByClass);
-    const servedRps = totalOf(servedByClass);
-    const utilisation = capacity.effectiveRps > 0 ? offeredRps / capacity.effectiveRps : 0;
+    const baseErrorRate = fact.component?.capacity.baseErrorRate ?? 0;
+    const shedRate =
+      fact.offeredRps > 0 ? Math.max(0, fact.offeredRps - fact.servedRps) / fact.offeredRps : 0;
+    const errorRate = baseErrorRate + shedRate;
 
-    const serviceMs = component?.capacity.serviceTimeMs?.p99 ?? 0;
-    const ownLatency = serviceMs * queueingFactor(utilisation);
-    const concurrency = component?.capacity.concurrency ?? 0;
-    const inFlight = (offeredRps * ownLatency) / 1000;
-    const inFlightRatio = concurrency > 0 ? inFlight / concurrency : 0;
-
-    const baseErrorRate = component?.capacity.baseErrorRate ?? 0;
-    const shedRate = offeredRps > 0 ? Math.max(0, offeredRps - servedRps) / offeredRps : 0;
-
-    nodes[node.id] = {
-      offeredRps,
-      servedRps,
+    nodes[nodeId] = {
+      offeredRps: fact.offeredRps,
+      servedRps: fact.servedRps,
       byClass: Object.fromEntries(
-        [...offeredByClass.entries()].map(([classId, rate]) => [
+        [...fact.offeredByClass.entries()].map(([classId, rate]) => [
           classId,
-          {
-            offeredRps: rate,
-            servedRps: servedByClass.get(classId) ?? 0,
-            errorRate: baseErrorRate + shedRate,
-          },
+          { offeredRps: rate, servedRps: fact.servedByClass.get(classId) ?? 0, errorRate },
         ]),
       ),
-      utilisation,
-      queueDepth: Math.max(0, inFlight - concurrency),
-      latencyMs: ownLatency,
-      errorRate: baseErrorRate + shedRate,
-      status: statusFor(offeredRps, utilisation, inFlightRatio, component, node.replicas),
-      ...(capacity.shardCount > 1
+      utilisation: fact.utilisation,
+      queueDepth: Math.max(0, inFlight - fact.concurrencyLimit),
+      // One number for two populations: the requests that get served wait this
+      // long, the ones shed above fail fast. Splitting them needs a second
+      // latency field, and nothing reads one yet.
+      latencyMs,
+      errorRate,
+      status: statusFor(
+        fact.offeredRps,
+        fact.utilisation,
+        inFlightRatio,
+        fact.component,
+        fact.node.replicas,
+      ),
+      ...(fact.capacity.shardCount > 1
         ? {
             hottestShardUtilisation:
-              capacity.nominalRps > 0
-                ? (offeredRps * capacity.hottestShardShare) /
-                  (capacity.nominalRps / capacity.shardCount)
+              fact.capacity.nominalRps > 0
+                ? (fact.offeredRps * fact.capacity.hottestShardShare) /
+                  (fact.capacity.nominalRps / fact.capacity.shardCount)
                 : 0,
           }
         : {}),
-      trace: utilisationDerivation(offeredRps, capacity, node, component, contributorsTo(node.id)),
+      trace: utilisationDerivation(
+        fact.offeredRps,
+        fact.capacity,
+        fact.node,
+        fact.component,
+        contributorsTo(nodeId),
+      ),
     };
   });
-
-  const withDownstream = addSynchronousLatency(input.scene.edges, nodes);
-  const edges = edgeStates(input.scene.edges, flow);
-  const findings = solveFindings(input.scene.edges, flow);
 
   return {
     converged: flow.converged,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
-    nodes: withDownstream,
-    edges,
-    system: systemMetrics(withDownstream, entries),
-    findings,
+    nodes,
+    edges: edgeStates(input.scene.edges, flow),
+    system: systemMetrics(nodes, entries),
+    findings: solveFindings(input.scene.edges, flow),
   };
+}
+
+/** The one field the latency walk needs, so it can be called with anything. */
+interface HasOwnLatency {
+  ownLatencyMs: number;
 }
 
 /**
@@ -339,28 +381,23 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
  * Walked with a visiting set rather than a topological sort, so a cycle costs a
  * bounded walk instead of a stack overflow.
  */
-const addSynchronousLatency = (
+const totalLatency = (
   edges: Edge[],
-  nodes: Record<string, NodeState>,
-): Record<string, NodeState> => {
-  const totalFor = (nodeId: string, visiting: ReadonlySet<string>): number => {
-    const own = nodes[nodeId]?.latencyMs ?? 0;
+  facts: ReadonlyMap<string, HasOwnLatency>,
+): ((nodeId: string) => number) => {
+  const walk = (nodeId: string, visiting: ReadonlySet<string>): number => {
+    const own = facts.get(nodeId)?.ownLatencyMs ?? 0;
     if (visiting.has(nodeId)) return own;
 
     const seen = new Set(visiting).add(nodeId);
     const downstream = edges
       .filter((edge) => edge.from.node === nodeId && edge.mode === "sync")
-      .map((edge) => totalFor(edge.to.node, seen));
+      .map((edge) => walk(edge.to.node, seen));
 
     return own + Math.max(0, ...downstream);
   };
 
-  return Object.fromEntries(
-    Object.entries(nodes).map(([nodeId, state]) => [
-      nodeId,
-      { ...state, latencyMs: totalFor(nodeId, new Set()) },
-    ]),
-  );
+  return (nodeId) => walk(nodeId, new Set());
 };
 
 const edgeStates = (edges: Edge[], flow: Flow): Record<string, EdgeState> =>

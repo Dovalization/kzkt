@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { solve } from "@/engine/solve";
+import { QUEUEING_UTILISATION, solve } from "@/engine/solve";
 import { solveKey } from "@/engine/solve/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -151,6 +151,49 @@ describe("latency", () => {
     expect(result.findings.map((finding) => finding.ruleId)).toContain(
       "solve.async-latency-not-modelled",
     );
+  });
+});
+
+describe("backpressure", () => {
+  /**
+   * Twenty replicas is far more throughput than the traffic needs, so this app
+   * server is comfortable by every measure except the one that matters: every
+   * worker is blocked on a synchronous call to something that is not.
+   */
+  const roomy = { api: 20, db: 1 };
+
+  it("queues a node with throughput to spare when its callee is saturated", () => {
+    const result = solve(at(8, chain(roomy)), components);
+    const api = result.nodes.api;
+    if (!api) throw new Error("api should be in the result");
+
+    expect(result.nodes.db?.status).toBe("saturated");
+    // Comfortable on its own account — well under the utilisation threshold.
+    expect(api.utilisation).toBeLessThan(QUEUEING_UTILISATION);
+    // And queueing anyway, because of what it is waiting for.
+    expect(api.status).toBe("queueing");
+    expect(api.queueDepth).toBeGreaterThan(0);
+  });
+
+  it("leaves the same node healthy once the callee has room", () => {
+    // The control. Same app server, same traffic, same utilisation — only the
+    // datastore changes, and that alone is what flips the caller. Without this
+    // the test above would also pass if `queueing` came from somewhere else.
+    const relieved = solve(at(8, chain({ api: 20, db: 10 })), components);
+    const strained = solve(at(8, chain(roomy)), components);
+
+    expect(relieved.nodes.api?.utilisation).toBeCloseTo(strained.nodes.api?.utilisation ?? 0, 6);
+    expect(relieved.nodes.db?.status).not.toBe("saturated");
+    expect(relieved.nodes.api?.status).toBe("healthy");
+  });
+
+  it("measures occupancy against replicas, not against one of them", () => {
+    // `concurrency` is per replica — `CapacitySpec` says so — and using it raw
+    // made a six-replica service look six times more crowded than it was.
+    const few = solve(at(1, chain({ api: 1, db: 1 })), components);
+    const many = solve(at(1, chain({ api: 12, db: 1 })), components);
+
+    expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
   });
 });
 
