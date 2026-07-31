@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+
+import { canonicalSceneForm } from "@/engine/content-hash";
+import { canRedo, canUndo, createSceneStore } from "@/store/scene-store";
+
+import type { Command, Edge, NodeInstance, Scene } from "@/engine/schema";
+
+/**
+ * The store drives headlessly — no React, no canvas. That is the point of
+ * building on `zustand/vanilla` rather than `create`, and this suite is the
+ * evidence it holds.
+ */
+
+const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
+
+const edge = (id: string, from: string, to: string): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: { byClass: { default: 1 } },
+});
+
+const chain = (): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Chain",
+  nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node("api")],
+  edges: [edge("client-api", "client", "api")],
+});
+
+/** A pinned clock: `HistoryEntry.at` is the only non-determinism in here. */
+const store = (scene: Scene = chain()) =>
+  createSceneStore(scene, { now: () => "2026-01-01T00:00:00.000Z" });
+
+const scale = (replicas: number): Command => ({ op: "setReplicas", nodeId: "api", replicas });
+
+describe("dispatch", () => {
+  it("applies the command and records what it was for", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(4), "scaled api to 4");
+
+    expect(scene.getState().scene.nodes.find((each) => each.id === "api")?.replicas).toBe(4);
+    expect(scene.getState().history).toHaveLength(1);
+    expect(scene.getState().history[0]?.label).toBe("scaled api to 4");
+    expect(scene.getState().history[0]?.seq).toBe(1);
+  });
+
+  it("notifies subscribers, which is how the renderer hears about edits", () => {
+    const scene = store();
+    const seen: number[] = [];
+    scene.subscribe((state) => seen.push(state.scene.nodes.length));
+
+    scene.getState().dispatch({ op: "addNode", node: node("cache") }, "added cache");
+
+    expect(seen).toEqual([3]);
+  });
+});
+
+describe("undo", () => {
+  it("puts the scene back exactly", () => {
+    const scene = store();
+    const before = canonicalSceneForm(scene.getState().scene);
+
+    scene.getState().dispatch(scale(9), "scaled api");
+    scene.getState().undo();
+
+    expect(canonicalSceneForm(scene.getState().scene)).toBe(before);
+  });
+
+  it("restores what a cascading delete took with it", () => {
+    // The case an inverse-op undo has to carry state for: removing a node
+    // deletes its edges, and replay brings them back without the command
+    // having recorded them.
+    const scene = store();
+    const before = canonicalSceneForm(scene.getState().scene);
+
+    scene.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    expect(scene.getState().scene.edges).toEqual([]);
+
+    scene.getState().undo();
+
+    expect(canonicalSceneForm(scene.getState().scene)).toBe(before);
+  });
+
+  it("walks back through several commands one at a time", () => {
+    const scene = store();
+    [1, 2, 3].forEach((replicas) => scene.getState().dispatch(scale(replicas), `scaled`));
+
+    scene.getState().undo();
+    expect(scene.getState().scene.nodes.find((each) => each.id === "api")?.replicas).toBe(2);
+
+    scene.getState().undo();
+    expect(scene.getState().scene.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+  });
+
+  it("does nothing at the start of history", () => {
+    const scene = store();
+    const before = canonicalSceneForm(scene.getState().scene);
+
+    scene.getState().undo();
+    scene.getState().undo();
+
+    expect(canonicalSceneForm(scene.getState().scene)).toBe(before);
+    expect(scene.getState().cursor).toBe(-1);
+    expect(canUndo(scene.getState())).toBe(false);
+  });
+});
+
+describe("redo", () => {
+  it("returns the scene it undid", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(7), "scaled api");
+    const after = canonicalSceneForm(scene.getState().scene);
+
+    scene.getState().undo();
+    scene.getState().redo();
+
+    expect(canonicalSceneForm(scene.getState().scene)).toBe(after);
+    expect(canRedo(scene.getState())).toBe(false);
+  });
+
+  it("does nothing at the end of history", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(7), "scaled api");
+    scene.getState().redo();
+
+    expect(scene.getState().cursor).toBe(0);
+  });
+
+  it("is discarded by an edit made after an undo", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(2), "scaled to 2");
+    scene.getState().dispatch(scale(3), "scaled to 3");
+    scene.getState().undo();
+    scene.getState().dispatch(scale(8), "scaled to 8");
+
+    expect(canRedo(scene.getState())).toBe(false);
+    expect(scene.getState().history.map((entry) => entry.label)).toEqual([
+      "scaled to 2",
+      "scaled to 8",
+    ]);
+  });
+});
+
+describe("snapshots", () => {
+  const longSession = () => {
+    const scene = store();
+    Array.from({ length: 120 }, (_, index) =>
+      scene.getState().dispatch(scale(index + 1), `scaled to ${index + 1}`),
+    );
+    return scene;
+  };
+
+  it("lands every fiftieth entry, so replay does not restart from the base", () => {
+    const withSnapshot = longSession()
+      .getState()
+      .history.filter((entry) => entry.snapshot !== undefined)
+      .map((entry) => entry.seq);
+
+    expect(withSnapshot).toEqual([50, 100]);
+  });
+
+  it("replays correctly across one", () => {
+    // The off-by-one this design invites: `snapshot` holds the scene AFTER its
+    // own command, so replay must apply everything strictly after it. Read the
+    // other way, every scene past entry 50 comes back one command stale.
+    const scene = longSession();
+    scene.getState().undo();
+
+    expect(scene.getState().scene.nodes.find((each) => each.id === "api")?.replicas).toBe(119);
+  });
+
+  it("replays correctly back to before the first one", () => {
+    const scene = longSession();
+    Array.from({ length: 100 }, () => scene.getState().undo());
+
+    expect(scene.getState().scene.nodes.find((each) => each.id === "api")?.replicas).toBe(20);
+  });
+});
+
+describe("the dirty set", () => {
+  it("accumulates until it is taken", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(2), "scaled api");
+    scene.getState().dispatch({ op: "addNode", node: node("cache") }, "added cache");
+
+    expect([...scene.getState().dirty.nodes].sort()).toEqual(["api", "cache"]);
+  });
+
+  it("empties when taken, so the next frame starts clean", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(2), "scaled api");
+
+    expect([...scene.getState().takeDirty().nodes]).toEqual(["api"]);
+    expect([...scene.getState().dirty.nodes]).toEqual([]);
+  });
+
+  it("marks what an undo brings back, not just what it removes", () => {
+    const scene = store();
+    scene.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    scene.getState().takeDirty();
+
+    scene.getState().undo();
+
+    const dirty = scene.getState().takeDirty();
+    expect([...dirty.nodes].sort()).toEqual(["api", "client"]);
+    expect([...dirty.edges]).toEqual(["client-api"]);
+  });
+});
+
+describe("load", () => {
+  const other = (): Scene => ({
+    schema: "sdc/scene@1",
+    id: "scene-2",
+    title: "Other",
+    nodes: [node("worker")],
+    edges: [],
+  });
+
+  it("drops a history that would no longer apply", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(3), "scaled api");
+    scene.getState().load(other());
+
+    expect(scene.getState().history).toEqual([]);
+    expect(scene.getState().cursor).toBe(-1);
+    expect(canUndo(scene.getState())).toBe(false);
+  });
+
+  it("dirties the outgoing scene as well as the incoming one", () => {
+    const scene = store();
+    scene.getState().takeDirty();
+    scene.getState().load(other());
+
+    expect([...scene.getState().dirty.nodes].sort()).toEqual(["api", "client", "worker"]);
+  });
+});

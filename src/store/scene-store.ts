@@ -1,0 +1,175 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+
+import {
+  applyCommand,
+  applyCommands,
+  type DirtySet,
+  emptyDirty,
+  mergeDirty,
+  wholeSceneDirty,
+} from "@/engine/commands";
+
+import type { Command, HistoryEntry, Scene } from "@/engine/schema";
+
+/**
+ * The document, its history, and what the renderer still owes a repaint.
+ *
+ * Built on `createStore` from `zustand/vanilla` rather than `create`, which
+ * returns a React hook. A document layer that exports a hook cannot be driven
+ * without React, and headless mutability is the invariant this layer exists to
+ * hold — it is what lets the reducer, autosave and eventually a CLI or a test
+ * corpus all drive the same document. React binds at the edge, with
+ * `useStore(store, selector)` inside `components/`.
+ */
+
+/**
+ * Undo replays; it does not invert.
+ *
+ * Every mutation is already a serialisable `Command`, so walking the log
+ * backwards is a matter of replaying it from a known point — and the same log
+ * then gives diff and run history for free. The usual alternative, a stack of
+ * inverse operations, buys undo alone and has to grow an inverse for every
+ * command that cascades. `removeNode` deleting its edges is the case that would
+ * hurt: its inverse has to carry them.
+ *
+ * The cost is replay time, which snapshots bound.
+ */
+const SNAPSHOT_INTERVAL = 50;
+
+export interface SceneStoreState {
+  /** Where replay starts. Only `load` replaces it. */
+  base: Scene;
+  scene: Scene;
+  history: HistoryEntry[];
+  /** Index of the last applied entry; `-1` is the base scene. */
+  cursor: number;
+  /** Accumulates across dispatches until the renderer takes it. */
+  dirty: DirtySet;
+
+  dispatch: (command: Command, label: string) => void;
+  undo: () => void;
+  redo: () => void;
+  /** Replace the document. History does not survive, because it would not apply. */
+  load: (scene: Scene) => void;
+  /** Read and clear together, so a dispatch between the two cannot be lost. */
+  takeDirty: () => DirtySet;
+}
+
+export type SceneStore = StoreApi<SceneStoreState>;
+
+export interface SceneStoreOptions {
+  /** Injected because `HistoryEntry.at` is a clock, and a clock in a test is a flake. */
+  now?: () => string;
+}
+
+/**
+ * `snapshot` holds the scene AFTER its own entry's command, so replay starts at
+ * the snapshot and applies everything strictly after it. Stating this matters:
+ * the schema does not say which side it falls on, and reading it the other way
+ * puts every replayed scene one command behind.
+ */
+const sceneAt = (state: Pick<SceneStoreState, "base" | "history">, cursor: number): Scene => {
+  const applied = state.history.slice(0, cursor + 1);
+  // `findLastIndex` is ES2023 and this project's lib is ES2022. Bumping the
+  // baseline for one method would quietly admit `toSorted` and friends too,
+  // which is a browser-support decision rather than a convenience.
+  const snapshotIndex = applied.reduce(
+    (latest, entry, index) => (entry.snapshot === undefined ? latest : index),
+    -1,
+  );
+  const start = applied[snapshotIndex]?.snapshot ?? state.base;
+  const since = applied.slice(snapshotIndex + 1).map((entry) => entry.command);
+
+  return applyCommands(start, since).scene;
+};
+
+export function createSceneStore(initial: Scene, options: SceneStoreOptions = {}): SceneStore {
+  const now = options.now ?? (() => new Date().toISOString());
+
+  return createStore<SceneStoreState>()((set, get) => ({
+    base: initial,
+    scene: initial,
+    history: [],
+    cursor: -1,
+    dirty: emptyDirty(),
+
+    dispatch: (command, label) => {
+      const { scene, history, cursor, dirty } = get();
+      const result = applyCommand(scene, command);
+
+      // Editing after an undo discards what was undone. The alternative is a
+      // history tree, which is a real design and not this one: it needs a way
+      // to show branches and choose between them, and nobody asked to.
+      const kept = history.slice(0, cursor + 1);
+      const seq = kept.length + 1;
+
+      const entry: HistoryEntry = {
+        seq,
+        at: now(),
+        command,
+        label,
+        ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.scene } : {}),
+      };
+
+      set({
+        scene: result.scene,
+        history: [...kept, entry],
+        cursor: kept.length,
+        dirty: mergeDirty(dirty, result.dirty),
+      });
+    },
+
+    undo: () => {
+      const state = get();
+      const undone = state.history[state.cursor];
+      if (!undone) return;
+
+      const previous = sceneAt(state, state.cursor - 1);
+
+      set({
+        scene: previous,
+        cursor: state.cursor - 1,
+        // What an undo repaints is exactly what the command touched, so
+        // re-applying it to the scene underneath recovers the set. Cheaper
+        // than carrying a dirty set on `HistoryEntry`, which is a persisted
+        // schema type and has no business holding a rendering concern.
+        dirty: mergeDirty(state.dirty, applyCommand(previous, undone.command).dirty),
+      });
+    },
+
+    redo: () => {
+      const state = get();
+      const next = state.history[state.cursor + 1];
+      if (!next) return;
+
+      const result = applyCommand(state.scene, next.command);
+
+      set({
+        scene: result.scene,
+        cursor: state.cursor + 1,
+        dirty: mergeDirty(state.dirty, result.dirty),
+      });
+    },
+
+    load: (scene) =>
+      set({
+        base: scene,
+        scene,
+        history: [],
+        cursor: -1,
+        // A whole document arriving means everything on screen is stale,
+        // including whatever the outgoing scene had drawn.
+        dirty: mergeDirty(wholeSceneDirty(get().scene), wholeSceneDirty(scene)),
+      }),
+
+    takeDirty: () => {
+      const { dirty } = get();
+      set({ dirty: emptyDirty() });
+      return dirty;
+    },
+  }));
+}
+
+export const canUndo = (state: SceneStoreState): boolean => state.cursor >= 0;
+
+export const canRedo = (state: SceneStoreState): boolean => state.cursor < state.history.length - 1;

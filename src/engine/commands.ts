@@ -54,7 +54,17 @@ const dirtySet = (parts: Partial<DirtySet>): DirtySet => ({
   containers: parts.containers ?? new Set(),
 });
 
-const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
+export const emptyDirty = (): DirtySet => dirtySet({});
+
+/** Everything in a scene, for when a whole document arrives at once. */
+export const wholeSceneDirty = (scene: Scene): DirtySet =>
+  dirtySet({
+    nodes: new Set(scene.nodes.map((node) => node.id)),
+    edges: new Set(scene.edges.map((edge) => edge.id)),
+    containers: new Set((scene.containers ?? []).map((container) => container.id)),
+  });
+
+export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
   nodes: new Set([...left.nodes, ...right.nodes]),
   edges: new Set([...left.edges, ...right.edges]),
   containers: new Set([...left.containers, ...right.containers]),
@@ -152,7 +162,14 @@ const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResu
   return {
     scene: eraseLayout(bereft, command.nodeId),
     dirty: dirtySet({
-      nodes: new Set([command.nodeId]),
+      // The nodes at the far end of each cascaded edge repaint too — their
+      // ports are free now. `removeEdge` has always marked both ends; the
+      // cascade quietly did not, which would have left a connected-looking
+      // port on a node whose neighbour is gone.
+      nodes: new Set([
+        command.nodeId,
+        ...orphaned.flatMap((edge) => [edge.from.node, edge.to.node]),
+      ]),
       edges: orphanedIds,
       containers: new Set(evicted.map((container) => container.id)),
     }),

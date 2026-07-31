@@ -21,9 +21,9 @@ import tseslint from "typescript-eslint";
  * the second rule in five files, and as a result its document cannot be mutated
  * headlessly. That is the failure this config exists to prevent.
  *
- * A glob that matches nothing enforces nothing, silently. `src/store/**` has no
- * files yet — it arrives with the scene store in Phase 1 step 2 — so until then
- * that block is a placeholder, not a passing check.
+ * A glob that matches nothing enforces nothing, silently. Both globs match real
+ * files now, and both were checked by adding a forbidden import and watching
+ * lint reject it — a fence nobody has seen bite is a comment.
  */
 /**
  * `eslint-plugin-react-hooks@7` declares `configs.flat` in a shape eslint 10's
