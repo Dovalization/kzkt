@@ -535,8 +535,31 @@ function isBooleanType(typeNode: ts.TypeNode | undefined): boolean {
   return typeNode?.kind === ts.SyntaxKind.BooleanKeyword;
 }
 
+/**
+ * Predicate-shaped: an auxiliary (`isReady`, `hasRun`, `canEdit`) or one of the
+ * third-person verbs below (`showsLabel`, `scalesWithTraffic`).
+ *
+ * A closed list of verbs looks like the whitelist-for-a-shape proxy this
+ * checker has been caught on six times, and it is not. Generalising it to the
+ * structure — a word ending in `s` followed by a second word — was tried and
+ * reverted, because English marks a plural noun and a third-person verb
+ * identically. `portsOf` matched it, so `portsOf(node, side)` was read as
+ * boolean-returning via `isBooleanCallName`, and `const keys = portsOf(...)`
+ * became a false positive in a rule path the change was not even aimed at.
+ *
+ * The distinction worth keeping: the earlier six proxies each had a real
+ * structural fact underneath that the rule was declining to look at — whether a
+ * comment restates the line below it, whether a file declares `success:`.
+ * "Is this word a verb" has no such fact. It is lexical, so a list is the
+ * honest encoding, and its failure mode is the safe one: an unlisted verb
+ * reports loudly and costs one line here, where a loose structural test goes
+ * quiet on whole families of name.
+ */
 function isPredicateBooleanName(name: string): boolean {
-  return /^(is|has|can|should|was|were|did|does|shows|show|allows|allow|enables|enable)[A-Z]/.test(
+  // `scales` but not `scale`: the bare imperative made `scaleAt` read as a
+  // predicate, so `const scale = projector.scaleAt(p)` — a number — became a
+  // boolean local with a bad name. Only the third-person form belongs here.
+  return /^(is|has|can|should|was|were|did|does|shows|show|allows|allow|enables|enable|scales)[A-Z]/.test(
     name,
   );
 }

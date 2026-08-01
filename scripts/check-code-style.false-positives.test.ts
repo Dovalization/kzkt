@@ -299,3 +299,60 @@ export function Loader() {
     expect(findingsFor(repoRoot, "ST003")).toEqual([expect.objectContaining({ ruleId: "ST003" })]);
   });
 });
+
+describe("PR003 — boolean local names", () => {
+  it("accepts a third-person verb phrase, which reads as a predicate", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/rates.ts",
+      `
+export function rateOf(share: number): number {
+  const scalesWithTraffic = share > 0;
+  return scalesWithTraffic ? share : 0;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PR003")).toEqual([]);
+  });
+
+  it("still flags a bare noun, which does not", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/check.ts",
+      `
+export function check(count: number): boolean {
+  const validation = count > 3;
+  return validation;
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PR003")).toEqual([expect.objectContaining({ ruleId: "PR003" })]);
+  });
+
+  /**
+   * The regression from generalising the verb list to "a word ending in `s`,
+   * then a capital". English marks a plural noun and a third-person verb the
+   * same way, so `portsOf` matched, `isBooleanCallName` called it
+   * boolean-returning, and a `string[]` local became a PR003 violation in a
+   * rule path the change was not aimed at.
+   */
+  it("does not mistake a plural-noun accessor for a boolean-returning call", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/ports.ts",
+      `
+export function portsFor(nodeId: string): string[] {
+  const keys = portsOf(nodeId);
+  return keys ?? [];
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PR003")).toEqual([]);
+  });
+});
