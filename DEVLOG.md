@@ -416,3 +416,109 @@ Same place as before, plus a server. The canvas still boots to an empty board,
 the solver still does not exist, and the question at the end of Milestone 1 is
 still the one that matters. Step 2 is the scene store — and it now has a
 persistence layer, a content hash and a seed scene already waiting for it.
+
+---
+
+## Phase 1, step 6 — The slider, and the question it exists to ask
+
+Milestone 1 is six steps and the last one is a top bar. That framing undersells it: every
+step before this built something that could only be checked against a test, and this is
+the one where you drag a control and find out whether any of it was worth doing.
+
+`trafficFactor` had been wired end to end into `solve()` since step 5 and pinned at 1,
+because nothing set it. The whole solver had been running against a constant.
+
+### Three controls that could each be read wrong
+
+Play/pause is the one that invites the wrong reading. The solver is steady-state — no
+clock, no timestep, no integration — so pausing cannot stop a simulation, because there
+isn't one running. What it stops is the dashes moving. The numbers are identical either
+way, and a button labelled "stop" over a board still reading 275% would be a lie about
+what the tool does. It says Pause, its tooltip says "freeze the flow animation", and
+turning the traffic off is what the multiplier at 0 is for.
+
+Speed has the same shape: it scales the render clock and reaches nothing the solver sees.
+Letting time into `solve()` would cost purity — the property that makes run history cheap
+and a diff meaningful — in exchange for a dial that looks more impressive.
+
+The third only shows up with two traffic classes. A share scales with the slider and an
+absolute rate does not, which is correct behaviour rather than a simplification: turning
+up user traffic does not speed up your nightly batch job. It still reads as a stuck
+number, so the breakdown marks it `fixed`.
+
+### The rule that had to move before the bar could quote it
+
+The breakdown above the canvas states the same numbers the solver injects. Written twice,
+those drift the moment either grows a case, and the symptom is a breakdown that does not
+add up to the total beside it — with both halves individually plausible, which is the
+version nobody reports.
+
+So `classEntryRates` moved into `engine/workload` and the solver now consumes it. The
+test that makes the refactor worth anything asserts the two agree, per class and per
+source. Pinning the solver at 1× fails it, along with five existing solver tests.
+
+### A log scale, because the slider crosses orders of magnitude
+
+Dash speed proportional to throughput sounds like multiplication. It isn't, quite: a
+linear rate has to be calibrated against some assumed traffic level, and a graph an order
+of magnitude away from it is then either frozen or strobing. The slider's entire purpose
+is to move across orders of magnitude, so a linear rate is wrong by construction. A log
+rate keeps 200 rps and 200,000 rps both legible and still visibly different.
+
+The clamp on top of it is not cosmetic either. Past roughly 140 px/s at this dash period
+the pattern aliases against a 60Hz frame and appears to run backwards — a wagon-wheel
+effect that would read as traffic flowing the wrong way down an edge.
+
+### What the node face could not say until now
+
+Step 3 specified a face with a utilisation bar and a `%` readout, and built neither,
+because there was no solver to read. Both landed here.
+
+The tick on the bar is the part worth keeping. A bar alone makes 85% and 95% both read as
+"quite full"; with the component's own `shedAbove` marked on the track, one of them is
+visibly past the line the registry drew and the other is not. It comes from the registry
+rather than from current load, which is exactly what makes it useful — it stays put while
+the fill moves past it.
+
+Two things came back off the face after looking at it. The offered rps made three numbers
+where 168 world units fit two, and overflowed at every zoom. And a client was reporting
+`0%`, because a component with no throughput ceiling has nothing to be a fraction of —
+next to a client passing 8,000 rps that reads as "doing nothing" rather than "not the kind
+of thing that saturates". Capacity-less nodes now show latency alone.
+
+### A checker fix, and the distinction it clarified
+
+`scalesWithTraffic` tripped PR003, which wants boolean names to read as predicates. Its
+verb list holds `shows`, `allows` and `enables` but not `scales`.
+
+This looked exactly like the whitelist-standing-in-for-a-shape proxy the checker has been
+caught on six times, so the first fix generalised it to the structure: a word ending in
+`s` before a capital. That was wrong, and wrong in an instructive way. English marks a
+plural noun and a third-person verb identically, so `portsOf` matched, `isBooleanCallName`
+read `portsOf(node, side)` as boolean-returning, and a `string[]` local became a false
+positive in a rule path the change was not aimed at. Adding the bare `scale` alongside
+`scales` did the same thing to `scaleAt`, twice.
+
+The distinction worth keeping: those six proxies each had a real structural fact
+underneath that the rule was declining to look at — whether a comment restates the line
+below it, whether a file declares `success:`. "Is this word a verb" has no such fact. It
+is lexical, so a list is the honest encoding, and its failure mode is the safe one. An
+unlisted verb reports loudly and costs one line; a loose structural test goes quiet on
+whole families of name, and silence is the harder failure to notice.
+
+Filing it under the exceptions set was the other option and would have been worse. That
+set is for names which are not predicates but are idiomatic anyway — `checked`,
+`disabled`, `open`, mirroring DOM and UI primitives. A correctly-shaped predicate recorded
+there is a permitted violation, which leaves the rule still wrong for the next one.
+
+### Where this leaves things
+
+Every step of Milestone 1 is built. At 5.5× the store reads 275% behind a red face and a
+full bar, the app server is amber at 61%, the top bar reports 38.2% shed, and the
+derivation behind any of those numbers is one click away.
+
+What is left is the check the milestone was written around: build a small design, turn the
+traffic up, and decide whether it is fun to poke at. That one is deliberately not written
+here. The person who just spent a session making the numbers move is the worst-placed
+observer of whether watching them move is interesting, and a "yes" that was never actually
+tested is how a project spends six months elaborating a loop nobody enjoyed.

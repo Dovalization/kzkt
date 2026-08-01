@@ -12,9 +12,13 @@ Read `CLAUDE.md` first — the invariants there are not negotiable within this m
 **Phase 1.5 happened between steps 1 and 2** — Next.js, accounts, cloud save. It was
 driven by career rather than product (`ROADMAP.md` records the reasoning), and it left
 this milestone's goal untouched: the question below is still unanswered, and answering
-it is still the only thing that matters here.
+it is still the only thing that matters here. That remains true now the building is
+finished — the loop runs, and whether it is worth running is a separate question.
 
-**Build order is 2 → 3 → 5 → 4 → 6**, not the order they are numbered below. Step 4's
+**All six steps are built.** What is left in this milestone is the check at the end, and
+it is deliberately not a build task — see the last section.
+
+**Build order was 2 → 3 → 5 → 4 → 6**, not the order they are numbered below. Step 4's
 own acceptance criterion is _"select an edge and change its fan-out, and the numbers
 move"_, which cannot pass before the step 5 solver exists. Built in written order the
 inspector ships twice: once to edit parameters against a static scene, again to display
@@ -108,7 +112,7 @@ Four things landed here that were not in the original list:
 - One autosave slot per document rather than one for "the scene", after the browser
   caught the two paths sharing a key
 
-## 3. Canvas
+## 3. Canvas — DONE
 
 Pixi v8. Dark, grid background.
 
@@ -123,8 +127,11 @@ Pixi v8. Dark, grid background.
 - Dirty-set rendering while editing; ticker stopped when nothing is moving
 
 **Done when:** building a five-node graph feels good with a mouse and nothing stutters.
+— Met, with the node face finished in step 6 rather than here. The bar and the `%`
+readout need a solver, which did not exist yet; what landed here was the frame, the
+stepper, the ports and the picking. Camera gained tilt alongside pan and zoom.
 
-## 4. Inspector
+## 4. Inspector — DONE
 
 React sidebar, right-hand side. **Selection-driven, not node-driven.**
 
@@ -136,8 +143,24 @@ React sidebar, right-hand side. **Selection-driven, not node-driven.**
 - Canvas pans to keep the selection clear of the panel
 
 **Done when:** you can select an edge and change its fan-out, and the numbers move.
+— Met, verified by hand: changing `api → db` fan-out from 1 to 3 moved the store from
+2,000 to 6,000 rps, and the node panel showed it live with the derivation behind it.
 
-## 5. Forward-pass solver
+Params render by `ParamSpec.kind` through a lookup keyed on the union, so adding a kind
+makes the file fail to compile rather than silently fall through. Container selection is
+still unbuilt — containers are visual grouping only in this milestone — and the canvas
+does not yet pan to keep the selection clear of the panel.
+
+**The browser found two bugs no test would have.** The workload names its source node;
+the store built one against the seed scene at mount and the restored draft then replaced
+the scene underneath it, leaving `source` pointing at a node that no longer existed — so
+no traffic entered the graph at all, which reads as a broken solver rather than a broken
+reference. And new edges carried `fanout: { byClass: { default: 1 } }`, declaring a class
+literally named `default`, which worked only because ours happens to be. Same shape as the
+seed-scene component id in step 2: a value that was wrong but indistinguishable from
+correct, because the only data exercising it happened to match.
+
+## 5. Forward-pass solver — DONE
 
 `solve(SolveInput) → SolveResult`. Pure. Per-class from the start.
 
@@ -164,16 +187,57 @@ system p99 = Σ latency along the longest SYNCHRONOUS path
 - Cache results keyed by content hash
 
 **Done when:** a client → app server → NoSQL chain at 1× is green, and at 8× the
-database is red and the app server is queueing behind it.
+database is red and the app server is queueing behind it. — Met, and covered by tests.
 
-## 6. Traffic controls
+Two things arrived that were not on this list. Load propagates by iterating to a fixed
+point rather than in one topological sweep, because nothing stops someone drawing a
+cycle; non-convergence is reported as a finding, not thrown. And latency uses `S/(1−ρ)`
+— M/M/1's p99 scaling given the registry states an unloaded p99 — which is flat while
+there is headroom and vertical as it runs out. Its assumptions are now named in the code
+rather than implicit: one latency number covers both served and shed requests, and past
+the ρ=0.985 clamp it is `status` and `queueDepth` carrying the saturation signal.
+
+**Backpressure was claimed before it existed.** Latency resolved across the graph _after_
+status was computed, so the concurrency check only ever saw a node's own service time and
+the wait on a downstream call never reached it. `concurrency` is per replica, as
+`CapacitySpec` says outright, and was used raw. The two masked each other — fix the
+ordering alone and the understated limit pushes 1× traffic over the line, breaking "green
+at 1×". The app server queueing at 8× had been passing for the wrong reason. The test that
+isolates it now runs twenty replicas at 27% utilisation, comfortable by every measure
+except that every worker is blocked on a saturated store.
+
+## 6. Traffic controls — DONE
 
 Top bar: play/stop, traffic multiplier, speed multiplier, and a per-class breakdown
 readout. Edge dash animation at a rate proportional to throughput — switch to the live
 ticker while running.
 
 **Done when:** dragging the traffic slider makes the graph visibly change state in real
-time.
+time. — Met, verified in the browser: at 5.5× the store reads 275% with a red face and a
+full bar, the app server is amber at 61%, and the bar reports 38.2% shed.
+
+Three places where the obvious reading of a control would be wrong, so each is stated
+rather than left to be discovered:
+
+- **Play/pause animates the flow.** It does not start or stop a simulation. The solver is
+  steady-state and has no clock, so the numbers are identical either way. Turning the
+  traffic off is what the multiplier at 0 is for.
+- **Speed scales the render clock only.** Nothing time-shaped reaches `solve()`, which
+  would cost its purity for no gain.
+- **A class with an absolute rate holds still while the slider moves everything else.**
+  Correct — turning up user traffic does not speed up your nightly batch job — but it
+  reads as a stuck number, so the breakdown marks it `fixed`.
+
+The dash rate is logarithmic rather than linear. A linear rate has to be calibrated
+against an assumed traffic level, and the whole point of the slider is to cross orders of
+magnitude; a log rate keeps 200 rps and 200,000 rps both legible and still different.
+
+The node face was finished here rather than in step 3, since the bar and the `%` readout
+had nothing to show until the solver existed. `shedAbove` is ticked on the bar's track
+from the registry, which is what makes it more than a progress indicator — without it,
+85% and 95% both read as "quite full". The offered rps came back off the face: three
+numbers overflowed 168 world units at every zoom, and it is one click away in the
+inspector next to the derivation that explains it.
 
 ---
 
@@ -189,8 +253,29 @@ Content hashing came off this list early — Phase 1.5 needed it to store a desi
 lives in `src/engine/content-hash.ts` now. Share links, which were the other reason to
 want it, are still out.
 
+Two came off the list during step 5, both as consequences rather than decisions.
+**Backpressure** is modelled, because Little's Law falls out of a concurrency limit the
+schema already declared, and leaving it out would have meant a node reporting healthy
+while every worker sat blocked. And the propagation loop **iterates to a fixed point**,
+because a topological sweep needs a DAG and nothing stops someone drawing a cycle. That
+is not the Phase 2 fixed-point solver: the retry storm it was named for multiplies
+_attempts_ past any capacity, and that needs the retry model. What exists is the bounded
+walk that makes a cycle terminate instead of overflowing the stack.
+
 ## The check at the end
 
 Build a small design and turn the traffic up. If the answer to "is this fun to poke at?"
 is no, stop and work out why before building milestone 2. The strategy in `DESIGN.md`
 rests entirely on this loop being compelling — everything downstream is elaboration.
+
+**The loop works; whether it is fun is not recorded here yet, and should not be recorded
+by whoever built it.** What can be said mechanically: the slider moves, the store goes red
+before the app server does, the app server goes amber for a reason the derivation can
+explain, and nothing stutters. That is the criterion for step 6 and it is met. It is not
+the criterion for this section, which is a judgement about whether the thing is worth
+poking at for its own sake — and the person who just spent the session making the numbers
+move is the worst-placed observer of that.
+
+Answer it deliberately, at the seed scene and at a graph you built yourself, and write the
+answer down either way. A "yes" that was never actually tested is how a project spends six
+months elaborating a loop nobody enjoyed.
