@@ -249,20 +249,18 @@ offered load. Iterate until stable. Three consequences:
 1. **Cascading failure is emergent, not scripted.** Node saturates → latency passes the
    caller's timeout → caller retries → load rises → deeper saturation. You don't build a
    "cascade" feature.
-2. **Non-convergence _is_ the retry storm.** If iteration amplifies without settling,
-   that's the finding, not a bug. Report `divergence` with the node and the amplification
-   factor. This is the single most valuable output the engine can produce and it comes
-   free with the algorithm. Cap at ~50 iterations and treat the cap as divergence.
-
-   > **Challenged, planning Phase 2 — this point does not survive the closed form.**
-   > `expectedRetries` is bounded by the attempt budget and `served` is bounded by
-   > capacity, so a cycle containing anything with a ceiling is bounded too. A retry
-   > storm **converges**, to a terrible fixed point: failure high, multiplier pinned at
-   > the budget, mutual saturation. Non-convergence means something narrower and less
-   > interesting — a cycle with no ceiling anywhere. Building the headline finding on
-   > `converged: false` would have shipped one that never fires on the case it was
-   > written for. It is reported from amplification at a settled solution instead. See
-   > `docs/MILESTONE-2.md`; this paragraph is rewritten when that lands.
+2. **The retry storm is amplification at a settled solution — not non-convergence.**
+   `expectedRetries` is bounded by the attempt budget and `served` is bounded by
+   capacity, so a cycle containing anything with a ceiling is bounded too. A retry
+   storm **converges**, to a terrible fixed point: failure high, multiplier pinned at
+   the budget, mutual saturation. `solve()` reports a four-way `outcome`
+   (`"settled" | "growing" | "oscillating" | "unfinished"`); `solve.retry-storm` fires
+   when `outcome === "settled"` and some edge's amplification is over threshold into
+   an already-saturated node. Non-convergence — `outcome: "growing"`, reported as
+   `solve.did-not-converge` — means something narrower and less interesting: a cycle
+   with no ceiling anywhere. Either way this is the single most valuable output the
+   engine can produce, and it comes free with the algorithm. See `docs/MILESTONE-2.md`
+   §4, landed.
 
 3. **Circuit breakers become legible.** A breaker caps the iteration. Add one, watch the
    same design converge. No LLM prose teaches that as well.

@@ -2,13 +2,11 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { useStore } from "zustand";
-
 import { solve } from "@/engine/solver";
-import { loadComponentRegistry } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 
 import { useInteraction } from "./interaction-provider";
-import { useSceneStore } from "./scene-provider";
+import { useScene } from "./scene-provider";
 
 import type { SolveResult } from "@/engine/schema";
 import type { ReactNode } from "react";
@@ -29,8 +27,6 @@ import type { ReactNode } from "react";
  * numbers, so there is no narrower slice to select; this is the one consumer
  * for which "the document changed" is exactly the question.
  */
-const REGISTRY = loadComponentRegistry();
-
 const SolutionContext = createContext<SolveResult | null>(null);
 
 interface SolutionProviderProps {
@@ -38,14 +34,16 @@ interface SolutionProviderProps {
 }
 
 export function SolutionProvider({ children }: SolutionProviderProps) {
-  const store = useSceneStore();
-  const scene = useStore(store, (state) => state.scene);
-  const workload = useStore(store, (state) => state.workload);
+  const scene = useScene((state) => state.scene);
+  const workload = useScene((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
 
   const solution = useMemo(
     () =>
-      solve({ scene, workload, registryVersion: "dev", trafficFactor }, { components: REGISTRY }),
+      solve(
+        { scene, workload, registryVersion: REGISTRY_VERSION, trafficFactor },
+        { components: REGISTRY },
+      ),
     [scene, workload, trafficFactor],
   );
 

@@ -1,14 +1,13 @@
 "use client";
 
-import { useStore } from "zustand";
-
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useSceneStore } from "./scene-provider";
+import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
 
+import type { Finding } from "@/engine/schema";
 import type { ClassEntryRate } from "@/engine/workload";
 
 /**
@@ -45,8 +44,7 @@ interface ClassReadoutProps {
 }
 
 export function TrafficBar() {
-  const store = useSceneStore();
-  const workload = useStore(store, (state) => state.workload);
+  const workload = useScene((state) => state.workload);
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const speedFactor = useInteraction((state) => state.speedFactor);
@@ -102,13 +100,43 @@ export function TrafficBar() {
         <span className={cn(solution.system.errorRate > 0 && "text-destructive")}>
           {(solution.system.errorRate * 100).toFixed(1)}% shed
         </span>
-        {!solution.converged && (
-          <span className="text-destructive" title="Load keeps growing each pass">
-            diverging
-          </span>
-        )}
       </div>
+
+      <FindingsStrip findings={solution.findings} />
     </header>
+  );
+}
+
+const SEVERITY_CLASS: Record<Finding["severity"], string> = {
+  error: "bg-destructive/15 text-destructive",
+  warn: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  info: "bg-muted text-muted-foreground",
+};
+
+/**
+ * Read-only, minimal on purpose — severity, message, subject, nothing
+ * interactive. Phase 3 replaces this with the real rules UI; without this,
+ * `solve()`'s findings exist only in tests, and this milestone's headline
+ * output (the retry storm) has nowhere to surface at all.
+ */
+function FindingsStrip({ findings }: { findings: Finding[] }) {
+  if (findings.length === 0) return null;
+
+  return (
+    <div className="flex w-full flex-wrap items-center gap-1.5">
+      {findings.map((finding) => (
+        <span
+          key={finding.ruleId}
+          title={`${finding.explain}${finding.subjects.length > 0 ? `\n\n${finding.subjects.join(", ")}` : ""}`}
+          className={cn(
+            "max-w-xs truncate rounded px-1.5 py-0.5 text-[11px] font-medium",
+            SEVERITY_CLASS[finding.severity],
+          )}
+        >
+          {finding.message}
+        </span>
+      ))}
+    </div>
   );
 }
 

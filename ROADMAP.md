@@ -157,15 +157,14 @@ Promoted out of the Phase 1.5 notes, where it read as a closing aside. It was a
 gate, and it was the only thing standing between a built Phase 1 and the most
 differentiated work in the project.
 
-### Phase 2 — Retries, timeouts, and the fixed point (in progress)
+### Phase 2 — Retries, timeouts, and the fixed point (done)
 
-Where propagation stops being a forward pass. Offered load depends on downstream
-failure rate; downstream failure rate depends on offered load, so it iterates to
-a fixed point. Cascading failure then falls out of the algorithm rather than
-being built as a feature, and circuit breakers become legible because a breaker
-is what caps the iteration.
+Where propagation stopped being a forward pass. Offered load depends on
+downstream failure rate; downstream failure rate depends on offered load, so it
+iterates to a fixed point. Cascading failure falls out of the algorithm rather
+than being built as a feature.
 
-This is the most differentiated work in the project.
+This was the most differentiated work in the project.
 
 Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-2.md`.
 
@@ -173,41 +172,29 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-2.md`.
 | ------------------------------------------------ | ----- |
 | 0. Rename `engine/solve/` → `engine/solver/`     | done  |
 | 1. Failure arithmetic — `solver/failure.ts`      | done  |
-| 1b. Parity test pinning today's numbers          | next  |
-| 2. Restructure the iteration                     |       |
-| 3. Errors propagate upstream                     |       |
-| 4. Outcome classification and findings           |       |
-| 5. Latency cost of retries                       |       |
-| 6. Surface it — edge panel and findings strip    |       |
-| 7. Registry corpus — a cache to point a retry at |       |
+| 1b. Parity test pinning today's numbers          | done  |
+| 2. Restructure the iteration                     | done  |
+| 3. Errors propagate upstream                     | done  |
+| 4. Outcome classification and findings           | done  |
+| 5. Latency cost of retries                       | done  |
+| 6. Surface it — edge panel and findings strip    | done  |
+| 7. Registry corpus — a cache to point a retry at | done  |
 
-**One claim in the design docs does not survive contact with the closed form.**
-`DESIGN.md` §4 and `SCHEMA.md` both say non-convergence _is_ the retry storm.
+**One claim in the design docs did not survive contact with the closed form.**
+`DESIGN.md` §4 and `SCHEMA.md` both said non-convergence _is_ the retry storm.
 It is not: `attemptMultiplier` is bounded by the attempt budget and `served` is
 bounded by capacity, so a cycle containing anything with a ceiling is bounded
 too. **A retry storm converges — to a terrible fixed point.** It is reported
-from amplification at a settled solution rather than from `converged: false`.
-Both documents are corrected when step 4 lands; see `docs/MILESTONE-2.md`.
+from amplification at a settled solution (`solve.retry-storm`) rather than from
+`converged: false`. Both documents were corrected when step 4 landed.
 
-**Part of the machinery arrived early, in step 5.** Propagation already iterates
-rather than sweeping topologically, with an iteration cap, a convergence epsilon
-and a `divergence` finding — not as groundwork for this phase, but because a
-sweep needs a DAG and nothing stops someone drawing a cycle.
-
-Be precise about what that does and does not already do, because the names
-collide. What exists bounds a cycle so it terminates instead of overflowing the
-stack, and it only fails to settle when nothing in the loop declares a capacity
-— a cycle between nodes that both have ceilings converges on its own, into
-mutual saturation. **The retry storm is not that.** It multiplies _attempts_ past
-any capacity, so it needs the retry model, which is this phase.
-
-The seam for it is half-cut and worth knowing exactly. `solve` already reads
-`RetryPolicy.attempts` and reports `attemptedRps` and `amplification` per edge —
-but only in `edgeStates`, the readout. The propagation round multiplies by
-`fanout` and `share` and never by `attempts`, so retries are currently _shown_
-and do not _circulate_. Feeding them back into offered load is the change that
-turns the existing iteration into the differentiated thing, and no surface
-exposes `retry` yet either — the edge panel has no control for it.
+`solve()` now reports a four-way `outcome` — `settled | growing | oscillating |
+unfinished` — not just a `converged` boolean. Only `growing` (a cycle with no
+capacity ceiling anywhere) keeps the old `solve.did-not-converge` finding;
+`oscillating` and `unfinished` get their own, and a settled solution with
+amplification into a saturated node reports `solve.retry-storm`. The edge panel
+has controls for `retry.attempts` and `timeoutMs`, and `TrafficBar` renders a
+real read-only findings strip in place of the old bare `diverging` chip.
 
 ### Phase 3 — Rules and the matcher
 

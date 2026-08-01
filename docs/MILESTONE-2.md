@@ -30,17 +30,17 @@ answered yes on 2026-08-01 and recorded in `ROADMAP.md`, `docs/MILESTONE-1.md` a
 
 ## Status
 
-| Step                                             | State    |
-| ------------------------------------------------ | -------- |
-| 0. Rename `engine/solve/` → `engine/solver/`     | done     |
-| 1. Failure arithmetic — `solver/failure.ts`      | done     |
-| 1b. Parity test pinning today's numbers          | **next** |
-| 2. Restructure the iteration                     |          |
-| 3. Errors propagate upstream                     |          |
-| 4. Outcome classification and findings           |          |
-| 5. Latency cost of retries                       |          |
-| 6. Surface it — edge panel and findings strip    |          |
-| 7. Registry corpus — a cache to point a retry at |          |
+| Step                                             | State |
+| ------------------------------------------------ | ----- |
+| 0. Rename `engine/solve/` → `engine/solver/`     | done  |
+| 1. Failure arithmetic — `solver/failure.ts`      | done  |
+| 1b. Parity test pinning today's numbers          | done  |
+| 2. Restructure the iteration                     | done  |
+| 3. Errors propagate upstream                     | done  |
+| 4. Outcome classification and findings           | done  |
+| 5. Latency cost of retries                       | done  |
+| 6. Surface it — edge panel and findings strip    | done  |
+| 7. Registry corpus — a cache to point a retry at | done  |
 
 Step 0 was not planned. It came out of asking why the folder was the only verb in
 `engine/`, and it happened first because the rename gets more expensive with every file

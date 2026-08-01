@@ -279,8 +279,14 @@ describe("a cycle", () => {
     const result = solve(at(1, loop), components);
 
     expect(result.converged).toBe(true);
+    expect(result.outcome).toBe("settled");
     expect(result.nodes.api?.status).toBe("saturated");
     expect(result.nodes.db?.status).toBe("saturated");
+    // A genuine synchronous cycle — api and db call each other — so the
+    // latency walk's cycle guard bites, and the finding says so.
+    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+      "solve.sync-cycle-latency-truncated",
+    );
   });
 
   it("gives up rather than hanging when nothing in the loop has a ceiling", () => {
@@ -298,7 +304,337 @@ describe("a cycle", () => {
     const result = solve(at(1, uncapped), components);
 
     expect(result.converged).toBe(false);
+    expect(result.outcome).toBe("growing");
     expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
+    // The divergence-reducer fix: neither node in this loop declares a
+    // capacity, so the old reducer named nothing (`subjects: []`). It now
+    // falls back to the node carrying the most load.
+    const divergingFinding = result.findings.find((f) => f.ruleId === "solve.did-not-converge");
+    expect(divergingFinding?.subjects.length).toBeGreaterThan(0);
+    expect(result.divergence?.nodeId).toBeTruthy();
+  });
+});
+
+describe("retries and timeouts", () => {
+  const withApiDbEdge = (patch: Partial<Edge>, mode: Edge["mode"] = "sync"): Scene => ({
+    ...chain(),
+    edges: [
+      edge("client-api", "client", "api"),
+      { ...edge("api-db", "api", "db", 3), mode, ...patch },
+    ],
+  });
+
+  it("multiplies attempted load back into offered load, not just the display", () => {
+    // At 8×, db is already saturated (see "saturation" above) — its own
+    // shed rate is exactly the failure rate a retry policy on the edge into
+    // it inherits, so retrying should visibly inflate what db is offered.
+    const withoutRetry = solve(at(8), components);
+    const withRetry = solve(
+      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 3 } }) },
+      components,
+    );
+
+    expect(withRetry.nodes.db?.offeredRps ?? 0).toBeGreaterThan(
+      withoutRetry.nodes.db?.offeredRps ?? 0,
+    );
+    const edgeState = withRetry.edges["api-db"];
+    expect(edgeState?.attemptedRps ?? 0).toBeGreaterThan(edgeState?.baseRps ?? 0);
+    expect(withRetry.converged).toBe(true);
+  });
+
+  it("produces a nonzero EdgeState.timeoutRate when a timeout is tight enough to bite", () => {
+    // db's latency at 8× is well over 1000ms (see the parity fixture); a 5ms
+    // timeout on the edge into it should time out on nearly every attempt.
+    const result = solve({ ...at(8), scene: withApiDbEdge({ timeoutMs: 5 }) }, components);
+
+    const rate = result.edges["api-db"]?.timeoutRate ?? -1;
+    expect(rate).toBeGreaterThan(0);
+    expect(rate).toBeLessThan(1);
+  });
+
+  it("treats an explicit attempts: 1 as a true no-op, identically to no retry policy at all", () => {
+    // Invariant 3/6: absent `retry` means one attempt, never a registry-level
+    // default — this is the mechanical check that the two are the same
+    // number, not just similar ones.
+    const absent = solve(at(8), components);
+    const explicitOne = solve(
+      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 1 } }) },
+      components,
+    );
+
+    expect(explicitOne.nodes.db?.offeredRps).toBeCloseTo(absent.nodes.db?.offeredRps ?? 0, 6);
+    expect(explicitOne.nodes.api?.latencyMs).toBeCloseTo(absent.nodes.api?.latencyMs ?? 0, 6);
+  });
+
+  it("drives a caller's error rate up when its callee saturates, with no retry policy anywhere", () => {
+    // The step 3 acceptance criterion, verbatim: cascading failure is
+    // emergent, not scripted, and does not require a retry policy to exist
+    // anywhere in the scene — `attempts: 1` still lets `residualFailure`
+    // flow upward even though it leaves the load multiplier at exactly 1.
+    const result = solve(at(8), components);
+    const api = result.nodes.api;
+    const apiDefault = REGISTRY.get("compute.app_server");
+    const baseErrorRate = apiDefault?.capacity.baseErrorRate ?? 0;
+    if (!api) throw new Error("api should be in the result");
+
+    // db is saturated at 8× (see "saturation" above) — api's error rate
+    // should sit well above its own base rate, inheriting db's failure.
+    expect(api.errorRate).toBeGreaterThan(baseErrorRate * 10);
+  });
+
+  it("stays close to a node's own base rate when nothing downstream is under real pressure", () => {
+    // `db` never fully stops contributing — `baseErrorRate` is "failure
+    // under no load at all," not zero — so this checks order of magnitude
+    // against the saturated case, not bitwise equality against `api`'s own
+    // quoted rate alone.
+    const comfortable = solve(at(0.5), components).nodes.api?.errorRate ?? 0;
+    const saturated = solve(at(8), components).nodes.api?.errorRate ?? 0;
+    const apiDefault = REGISTRY.get("compute.app_server");
+    const baseErrorRate = apiDefault?.capacity.baseErrorRate ?? 0;
+
+    expect(comfortable).toBeLessThan(saturated);
+    expect(comfortable).toBeLessThan(baseErrorRate * 2);
+  });
+
+  it("lets an async edge's retries add load without adding to the caller's latency", () => {
+    const withAsyncRetry = solve(
+      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 3 }, timeoutMs: 5 }, "async") },
+      components,
+    );
+    const asyncNoRetry = solve({ ...at(1), scene: withApiDbEdge({}, "async") }, components);
+
+    expect(withAsyncRetry.nodes.db?.offeredRps ?? 0).toBeGreaterThan(
+      asyncNoRetry.nodes.db?.offeredRps ?? 0,
+    );
+    expect(withAsyncRetry.nodes.api?.latencyMs).toBeCloseTo(
+      asyncNoRetry.nodes.api?.latencyMs ?? 0,
+      6,
+    );
+  });
+
+  it("stays finite on a cyclic scene with a retry policy on one leg", () => {
+    const loop: Scene = {
+      ...chain(),
+      edges: [
+        edge("client-api", "client", "api"),
+        { ...edge("api-db", "api", "db", 2), retry: { attempts: 2 } },
+        edge("db-api", "db", "api", 2),
+      ],
+    };
+
+    const result = solve(at(1, loop), components);
+
+    expect(result.converged).toBe(true);
+    expect(result.iterations).toBeLessThan(20);
+  });
+
+  it("converges on a scene with single-digit total traffic", () => {
+    // The opposite end of the range from the parity fixtures (500-48,000
+    // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps scene.
+    const tinyWorkload: SolveInput["workload"] = {
+      rps: 5,
+      classes: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
+    };
+
+    const result = solve(
+      { scene: chain(), workload: tinyWorkload, registryVersion: "test", trafficFactor: 1 },
+      components,
+    );
+
+    expect(result.converged).toBe(true);
+  });
+
+  it("never engages damping on an ordinary converging scene", () => {
+    // An iteration-count assertion, not a value one — damped iteration still
+    // reaches the same fixed point, just slower, so a value-based check
+    // alone would not catch an always-damped regression.
+    expect(solve(at(1), components).iterations).toBeLessThanOrEqual(5);
+  });
+
+  it("reports solve.retry-storm when retries multiply load onto a saturated node", () => {
+    const result = solve(
+      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 3 } }) },
+      components,
+    );
+
+    expect(result.outcome).toBe("settled");
+    expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.retry-storm");
+  });
+
+  it("does not report solve.retry-storm when nothing is actually amplifying", () => {
+    const result = solve(at(1), components);
+
+    expect(result.findings.map((finding) => finding.ruleId)).not.toContain("solve.retry-storm");
+  });
+
+  it("reports solve.retry-backoff-not-modelled when an edge declares real backoff or jitter", () => {
+    const withBackoff = solve(
+      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2, backoff: "exponential" } }) },
+      components,
+    );
+    const withJitter = solve(
+      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2, jitter: true } }) },
+      components,
+    );
+    const withoutEither = solve(
+      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2 } }) },
+      components,
+    );
+
+    expect(withBackoff.findings.map((f) => f.ruleId)).toContain("solve.retry-backoff-not-modelled");
+    expect(withJitter.findings.map((f) => f.ruleId)).toContain("solve.retry-backoff-not-modelled");
+    expect(withoutEither.findings.map((f) => f.ruleId)).not.toContain(
+      "solve.retry-backoff-not-modelled",
+    );
+  });
+
+  it("lets a tight timeout lower the caller's latency while raising its error rate", () => {
+    // The trade the tool exists to make visible, stated in docs/MILESTONE-2.md
+    // step 5. Isolated from retry-driven load amplification on purpose — no
+    // `retry` here, so `attempts` defaults to 1 and db sees identical load
+    // either way; only the timeout's effect on the wait itself is measured.
+    const withTimeout = solve({ ...at(8), scene: withApiDbEdge({ timeoutMs: 5 }) }, components);
+    const withoutTimeout = solve(at(8), components);
+
+    expect(withTimeout.nodes.db?.offeredRps).toBeCloseTo(
+      withoutTimeout.nodes.db?.offeredRps ?? 0,
+      6,
+    );
+    expect(withTimeout.nodes.api?.latencyMs ?? 0).toBeLessThan(
+      withoutTimeout.nodes.api?.latencyMs ?? 0,
+    );
+    expect(withTimeout.nodes.api?.errorRate ?? 0).toBeGreaterThan(
+      withoutTimeout.nodes.api?.errorRate ?? 0,
+    );
+  });
+
+  it("collapses the retry-aware wait to today's plain downstream latency when nothing is configured", () => {
+    // `waitMsFor`'s identity case: no timeout means the full target latency,
+    // no retry means `attempts × wait === wait`. Already implied by the
+    // parity suite staying green, asserted directly here as the property it
+    // actually is.
+    const chained = solve(at(1), components).nodes.api?.latencyMs ?? 0;
+    const explicitNoRetry = solve(
+      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 1 } }) },
+      components,
+    ).nodes.api?.latencyMs;
+
+    expect(explicitNoRetry).toBeCloseTo(chained, 6);
+  });
+
+  it("raises the caller's error rate when the same edge fans out wider", () => {
+    // Qualitative check on the real solve, not the isolated formula (below,
+    // in tests/resolve.test.ts): everything else held constant, only the
+    // fan-out changes.
+    const narrow: Scene = {
+      ...chain(),
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 1)],
+    };
+    const wide: Scene = {
+      ...chain(),
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
+    };
+
+    const fanoutOne = solve({ ...at(0.5), scene: narrow }, components);
+    const fanoutThree = solve({ ...at(0.5), scene: wide }, components);
+
+    expect(fanoutThree.nodes.api?.errorRate ?? 0).toBeGreaterThan(
+      fanoutOne.nodes.api?.errorRate ?? 0,
+    );
+  });
+});
+
+describe("param overrides", () => {
+  const withDbParams = (params: Record<string, number>): Scene => ({
+    ...chain(),
+    nodes: chain().nodes.map((node) => (node.id === "db" ? { ...node, params } : node)),
+  });
+
+  const withApiParams = (params: Record<string, number>): Scene => ({
+    ...chain(),
+    nodes: chain().nodes.map((node) => (node.id === "api" ? { ...node, params } : node)),
+  });
+
+  it("resolves shardCount and keySkew identically to editing the registry", () => {
+    // keySkew must be nonzero: capacityOf's formula makes shardCount alone a
+    // no-op at keySkew 0 (nominalRps is not shard-scaled), so a
+    // shardCount-only override would correctly assert nothing changed and
+    // prove nothing about the wiring.
+    const overridden = solve(
+      { ...at(1), scene: withDbParams({ shardCount: 8, keySkew: 0.4 }) },
+      components,
+    );
+
+    const dbDefault = REGISTRY.get("storage.nosql");
+    if (!dbDefault) throw new Error("storage.nosql should be in the registry");
+
+    const registryEdited: ComponentDef = {
+      ...dbDefault,
+      capacity: {
+        ...dbDefault.capacity,
+        sharding: {
+          shardCount: 8,
+          keySkew: 0.4,
+          strategy: dbDefault.capacity.sharding?.strategy ?? "hash",
+        },
+      },
+    };
+
+    const viaRegistry = solve(at(1), {
+      components: new Map([...REGISTRY, [dbDefault.id, registryEdited]]),
+    });
+
+    expect(overridden.nodes.db?.utilisation).toBeCloseTo(
+      viaRegistry.nodes.db?.utilisation ?? -1,
+      6,
+    );
+    expect(overridden.nodes.db?.status).toBe(viaRegistry.nodes.db?.status);
+    expect(overridden.nodes.db?.hottestShardUtilisation).toBeCloseTo(
+      viaRegistry.nodes.db?.hottestShardUtilisation ?? -1,
+      6,
+    );
+  });
+
+  it("scales p99 by the ratio the service-time param moves p50, leaving api's own capacity alone", () => {
+    const apiDefault = REGISTRY.get("compute.app_server");
+    if (!apiDefault) throw new Error("compute.app_server should be in the registry");
+    const defaultP50 = apiDefault.capacity.serviceTimeMs?.p50 ?? 0;
+
+    const baseline = solve(at(1), components);
+    const doubled = solve(
+      { ...at(1), scene: withApiParams({ serviceTimeMs: defaultP50 * 2 }) },
+      components,
+    );
+
+    const baselineDb = baseline.nodes.db?.latencyMs ?? 0;
+    const doubledDb = doubled.nodes.db?.latencyMs ?? 0;
+    // The override doesn't touch capacityOf, so db's own numbers — and
+    // therefore its contribution to api's latency — are untouched.
+    expect(doubledDb).toBeCloseTo(baselineDb, 6);
+
+    const baselineOwn = (baseline.nodes.api?.latencyMs ?? 0) - baselineDb;
+    const doubledOwn = (doubled.nodes.api?.latencyMs ?? 0) - doubledDb;
+    // p99 scales by the same 2× the param moved p50, and utilisation — and so
+    // queueingFactor — is unchanged, so api's own latency exactly doubles.
+    expect(doubledOwn).toBeCloseTo(baselineOwn * 2, 6);
+
+    expect(doubled.nodes.api?.utilisation).toBeCloseTo(baseline.nodes.api?.utilisation ?? -1, 6);
+    expect(doubled.nodes.api?.status).toBe(baseline.nodes.api?.status);
+  });
+
+  it("lowers concurrencyLimit enough to flip a healthy node to queueing", () => {
+    const baseline = solve(at(1), components);
+    expect(baseline.nodes.api?.status).toBe("healthy");
+
+    const constrained = solve({ ...at(1), scene: withApiParams({ concurrency: 1 }) }, components);
+
+    expect(constrained.nodes.api?.status).toBe("queueing");
+    expect(constrained.nodes.api?.queueDepth).toBeGreaterThan(0);
+  });
+
+  it("changes the solve key when a node's params differ", () => {
+    const withParams: SolveInput = { ...at(1), scene: withDbParams({ shardCount: 8 }) };
+    expect(solveKey(at(1), {})).not.toBe(solveKey(withParams, {}));
   });
 });
 

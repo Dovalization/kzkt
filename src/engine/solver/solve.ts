@@ -1,26 +1,30 @@
-import { classEntryRates } from "../workload";
-import { forClass, forClassOr } from "./by-class";
+import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
+import { classIdsOf, edgeContribution, entryRates, totalOf } from "./class-rates";
+import { attemptMultiplier } from "./failure";
+import { solveFindings } from "./findings";
+import { type Flow, propagate } from "./propagate";
 import {
-  capacityOf,
-  QUEUEING_UTILISATION,
-  queueingFactor,
-  utilisationDerivation,
-} from "./capacity";
+  attemptsFor,
+  buildSceneIndex,
+  edgeFailureRate,
+  edgeTimeoutRate,
+  type SceneIndex,
+} from "./resolve";
 
 import type {
+  CapacitySpec,
   ComponentDef,
   Derivation,
   Edge,
   EdgeState,
-  Finding,
   NodeState,
-  RetryPolicy,
+  Scene,
   SolveInput,
   SolveResult,
 } from "../schema";
 
 /**
- * The forward pass.
+ * The assembly point.
  *
  * Per class from the first line, because retrofitting classes onto a scalar
  * solver means touching every line of it — and the per-class breakdown is the
@@ -31,192 +35,28 @@ import type {
  * lookup of its own. That is what makes run history cheap (store scenes,
  * re-derive results) and what makes a diff meaningful (any difference in the
  * output is attributable to a difference in the input).
- */
-
-/**
- * Load propagates until it stops changing, rather than in one topological
- * sweep.
  *
- * A sweep needs a DAG, and nothing stops someone drawing a cycle — a retry
- * loop, a service calling back into its caller. Iterating handles both: an
- * acyclic graph settles in as many rounds as it is deep, and a cyclic one
- * either settles or does not. Not settling is not an error. It is reported as
- * a finding rather than thrown.
- *
- * Worth knowing what non-convergence currently means, because it is narrower
- * than it sounds. A cycle between nodes that both declare a capacity settles
- * on its own — each can only serve what it can serve, so the loop is bounded
- * and reaches a fixed point with both ends pinned. The cap only bites when
- * nothing in the loop has a ceiling. The retry storm this was named for
- * multiplies *attempts* past any capacity, and that needs the retry model,
- * which is Phase 2.
+ * The fixed point itself — `propagate` — and the per-round walk that derives
+ * latency, failure and timeout rates from it — `resolve` — live in their own
+ * files. This one builds the `SceneIndex` once, calls `propagate`, and shapes
+ * the result into `SolveResult`.
  */
-const MAX_ITERATIONS = 24;
-const CONVERGENCE_EPSILON = 0.5;
-
-type ClassRates = Map<string, number>;
-
-const totalOf = (rates: ClassRates): number =>
-  [...rates.values()].reduce((sum, rate) => sum + rate, 0);
-
-const addRate = (rates: ClassRates, classId: string, amount: number): void => {
-  rates.set(classId, (rates.get(classId) ?? 0) + amount);
-};
-
-/**
- * Where each class enters, and at what rate.
- *
- * A share scales with the traffic slider and an absolute rate does not, which
- * is the correct behaviour rather than a simplification: turning up user
- * traffic does not speed up your nightly batch job. That rule lives in
- * `engine/workload` because the readout above the canvas quotes the same
- * numbers; this only groups them by the node they arrive at.
- */
-const entryRates = (input: SolveInput): Map<string, ClassRates> => {
-  const entries = new Map<string, ClassRates>();
-
-  classEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
-    const atSource = entries.get(entry.source) ?? new Map<string, number>();
-    addRate(atSource, entry.classId, entry.rps);
-    entries.set(entry.source, atSource);
-  });
-
-  return entries;
-};
-
-interface Flow {
-  offered: Map<string, ClassRates>;
-  served: Map<string, ClassRates>;
-  iterations: number;
-  converged: boolean;
-  /** Worst amplification seen while not converging — the retry-storm number. */
-  divergence?: SolveResult["divergence"];
-}
-
-/**
- * What a node passes downstream.
- *
- * A cache is the one archetype that absorbs rather than forwards: only the
- * misses reach whatever is behind it, and that single line is the difference
- * between a cache looking like a decoration and looking like the reason the
- * database survives.
- */
-const forwardedFraction = (component: ComponentDef | undefined): number =>
-  component?.archetype === "cache" ? 1 - (component.capacity.hitRate ?? 0) : 1;
-
-const propagate = (
-  input: SolveInput,
-  components: ReadonlyMap<string, ComponentDef>,
-  entries: Map<string, ClassRates>,
-): Flow => {
-  const componentFor = (nodeId: string) => {
-    const node = input.scene.nodes.find((each) => each.id === nodeId);
-    return node ? components.get(node.component) : undefined;
-  };
-
-  const capacityFor = (nodeId: string) => {
-    const node = input.scene.nodes.find((each) => each.id === nodeId);
-    return node ? capacityOf(node, components.get(node.component)) : undefined;
-  };
-
-  const round = (previous: Map<string, ClassRates>) => {
-    const offered = new Map<string, ClassRates>(
-      input.scene.nodes.map((node) => [node.id, new Map(entries.get(node.id) ?? [])]),
-    );
-
-    input.scene.edges.forEach((edge) => {
-      const upstream = previous.get(edge.from.node);
-      const downstream = offered.get(edge.to.node);
-      if (!upstream || !downstream) return;
-
-      const forwarded = forwardedFraction(componentFor(edge.from.node));
-
-      upstream.forEach((rate, classId) => {
-        // `carries` narrows an edge to particular classes; absent means all.
-        if (edge.carries && !edge.carries.includes(classId)) return;
-
-        const fanout = forClassOr<number>(edge.fanout, classId, 1);
-        const share = forClassOr<number>(edge.share, classId, 1);
-        addRate(downstream, classId, rate * forwarded * fanout * share);
-      });
-    });
-
-    return offered;
-  };
-
-  /** Shedding is proportional: a saturated node drops classes evenly. */
-  const servedFrom = (offered: Map<string, ClassRates>) =>
-    new Map(
-      [...offered.entries()].map(([nodeId, rates]) => {
-        const capacity = capacityFor(nodeId);
-        const total = totalOf(rates);
-        const fraction =
-          capacity && capacity.effectiveRps > 0 && total > capacity.effectiveRps
-            ? capacity.effectiveRps / total
-            : 1;
-
-        return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
-      }),
-    );
-
-  const settle = (
-    offered: Map<string, ClassRates>,
-    iteration: number,
-  ): Omit<Flow, "served"> & { offered: Map<string, ClassRates> } => {
-    if (iteration >= MAX_ITERATIONS) {
-      const worst = [...offered.entries()].reduce<{ nodeId: string; amplification: number }>(
-        (found, [nodeId, rates]) => {
-          const capacity = capacityFor(nodeId);
-          const amplification =
-            capacity && capacity.effectiveRps > 0 ? totalOf(rates) / capacity.effectiveRps : 0;
-          return amplification > found.amplification ? { nodeId, amplification } : found;
-        },
-        { nodeId: "", amplification: 0 },
-      );
-
-      return {
-        offered,
-        iterations: iteration,
-        converged: false,
-        ...(worst.nodeId ? { divergence: worst } : {}),
-      };
-    }
-
-    const next = round(servedFrom(offered));
-    const hasSettled = input.scene.nodes.every((node) => {
-      const before = offered.get(node.id) ?? new Map();
-      const after = next.get(node.id) ?? new Map();
-      return Math.abs(totalOf(before) - totalOf(after)) < CONVERGENCE_EPSILON;
-    });
-
-    return hasSettled
-      ? { offered: next, iterations: iteration + 1, converged: true }
-      : settle(next, iteration + 1);
-  };
-
-  const start = new Map<string, ClassRates>(
-    input.scene.nodes.map((node) => [node.id, new Map(entries.get(node.id) ?? [])]),
-  );
-  const result = settle(start, 0);
-
-  return { ...result, served: servedFrom(result.offered) };
-};
 
 const statusFor = (
   offeredRps: number,
   utilisation: number,
   inFlightRatio: number,
-  component: ComponentDef | undefined,
+  resolved: CapacitySpec,
   replicas: number,
 ): NodeState["status"] => {
   // A source has no ceiling, so it is never anything but idle or healthy.
-  const hasCapacity = (component?.capacity.rpsPerReplica ?? 0) > 0;
+  const hasCapacity = (resolved.rpsPerReplica ?? 0) > 0;
 
   if (hasCapacity && replicas <= 0) return "down";
   if (offeredRps <= 0) return "idle";
   if (!hasCapacity) return "healthy";
   if (utilisation >= 1) return "saturated";
-  if (utilisation >= (component?.capacity.shedAbove ?? 1)) return "shedding";
+  if (utilisation >= (resolved.shedAbove ?? 1)) return "shedding";
   // Little's Law: a node whose in-flight work exceeds its concurrency is
   // queueing even with throughput headroom — which is how a healthy-looking
   // service ends up stuck behind a saturated database it calls synchronously.
@@ -225,78 +65,93 @@ const statusFor = (
   return "healthy";
 };
 
+/**
+ * Which edges fed a node its load, largest first — the working behind
+ * `Derivation.contributors`. Goes through `edgeContribution` for the same
+ * reason `round` and `edgeStates` do: before that extraction this omitted
+ * the forwarded fraction, so an edge leaving a cache reported ten times the
+ * load that actually arrived.
+ */
+const contributorsTo = (
+  nodeId: string,
+  scene: Scene,
+  sceneIndex: SceneIndex,
+  flow: Flow,
+): NonNullable<Derivation["contributors"]> => {
+  const raw = scene.edges
+    .filter((edge) => edge.to.node === nodeId)
+    .flatMap((edge) => {
+      const upstream = flow.served.get(edge.from.node);
+      if (!upstream) return [];
+      const sourceEntry = sceneIndex.nodes.get(edge.from.node);
+
+      return [...upstream.entries()]
+        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
+        .map(([classId, rate]) => ({
+          edgeId: edge.id,
+          classId,
+          rps: edgeContribution(edge, classId, rate, sourceEntry?.component, sourceEntry?.resolved),
+        }));
+    })
+    .sort((left, right) => right.rps - left.rps);
+
+  const total = raw.reduce((sum, each) => sum + each.rps, 0);
+  return raw.map((contributor) => ({
+    ...contributor,
+    sharePct: total > 0 ? (contributor.rps / total) * 100 : 0,
+  }));
+};
+
 export interface SolveOptions {
   /** The registry, as an argument — `engine/` never loads it. */
   components: ReadonlyMap<string, ComponentDef>;
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
+  const sceneIndex = buildSceneIndex(input.scene, components);
   const entries = entryRates(input);
-  const flow = propagate(input, components, entries);
-
-  const contributorsTo = (nodeId: string): NonNullable<Derivation["contributors"]> => {
-    const raw = input.scene.edges
-      .filter((edge) => edge.to.node === nodeId)
-      .flatMap((edge) => {
-        const upstream = flow.served.get(edge.from.node);
-        if (!upstream) return [];
-
-        return [...upstream.entries()]
-          .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-          .map(([classId, rate]) => ({
-            edgeId: edge.id,
-            classId,
-            rps:
-              rate *
-              forClassOr<number>(edge.fanout, classId, 1) *
-              forClassOr<number>(edge.share, classId, 1),
-          }));
-      })
-      .sort((left, right) => right.rps - left.rps);
-
-    const total = raw.reduce((sum, each) => sum + each.rps, 0);
-    return raw.map((contributor) => ({
-      ...contributor,
-      sharePct: total > 0 ? (contributor.rps / total) * 100 : 0,
-    }));
-  };
+  const classIds = classIdsOf(input);
+  const flow = propagate(sceneIndex, entries, classIds);
 
   // Latency has to resolve across the whole graph before any node's status can
   // be decided, because a caller's occupancy depends on how long its callees
-  // keep it waiting. Computing status first and adding downstream latency
-  // afterwards — which is what this did — means backpressure never reaches the
-  // concurrency check at all.
+  // keep it waiting — `propagate` already did that, per round, so this reads
+  // the settled answer rather than recomputing it.
   const facts = new Map(
-    input.scene.nodes.map((node) => {
-      const component = components.get(node.component);
-      const capacity = capacityOf(node, component);
-      const offeredByClass = flow.offered.get(node.id) ?? new Map<string, number>();
-      const servedByClass = flow.served.get(node.id) ?? new Map<string, number>();
+    [...sceneIndex.nodes.entries()].map(([nodeId, entry]) => {
+      const offeredByClass = flow.offered.get(nodeId) ?? new Map<string, number>();
+      const servedByClass = flow.served.get(nodeId) ?? new Map<string, number>();
       const offeredRps = totalOf(offeredByClass);
-      const utilisation = capacity.effectiveRps > 0 ? offeredRps / capacity.effectiveRps : 0;
+      const utilisation =
+        entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0;
 
       return [
-        node.id,
+        nodeId,
         {
-          node,
-          component,
-          capacity,
+          node: entry.node,
+          resolved: entry.resolved,
+          capacity: entry.capacity,
           offeredByClass,
           servedByClass,
           offeredRps,
           servedRps: totalOf(servedByClass),
           utilisation,
-          ownLatencyMs: (component?.capacity.serviceTimeMs?.p99 ?? 0) * queueingFactor(utilisation),
           // Per replica, as `CapacitySpec` says in as many words: "All values
           // are per replica. The solver multiplies by `replicas`." Used raw,
           // a six-replica service looked six times more crowded than it was.
-          concurrencyLimit: (component?.capacity.concurrency ?? 0) * node.replicas,
+          concurrencyLimit: (entry.resolved.concurrency ?? 0) * entry.node.replicas,
         },
       ] as const;
     }),
   );
 
-  const latencyOf = totalLatency(input.scene.edges, facts);
+  const latencyOf = (nodeId: string): number => {
+    const byClass = flow.latencyByNodeClass.get(nodeId);
+    // Latency stays class-blind by construction — see `resolve.ts`'s
+    // `walkNode` — so any single class's entry is the node's answer.
+    return byClass ? ([...byClass.values()][0] ?? 0) : 0;
+  };
+
   const nodes: Record<string, NodeState> = {};
 
   facts.forEach((fact, nodeId) => {
@@ -307,10 +162,27 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     const inFlight = (fact.offeredRps * latencyMs) / 1000;
     const inFlightRatio = fact.concurrencyLimit > 0 ? inFlight / fact.concurrencyLimit : 0;
 
-    const baseErrorRate = fact.component?.capacity.baseErrorRate ?? 0;
-    const shedRate =
-      fact.offeredRps > 0 ? Math.max(0, fact.offeredRps - fact.servedRps) / fact.offeredRps : 0;
-    const errorRate = baseErrorRate + shedRate;
+    // The probability this class's request through this node ultimately
+    // fails — `walkNode`'s own base-error-and-shed term, combined with
+    // `residualFailure` inherited from every synchronous callee that still
+    // fails after its own retries are spent. Real regardless of whether any
+    // edge into this node carries a retry policy: with `attempts: 1` the
+    // multiplier on load is exactly 1, but `residualFailure` still equals
+    // the failure rate itself and still flows upward — this is the line
+    // that makes cascading failure emergent rather than a feature.
+    const failureByClass = flow.failureByNodeClass.get(nodeId) ?? new Map<string, number>();
+    // The node-level scalar has no class dimension to key off, so it is the
+    // offered-weighted average across classes — the same weighting
+    // `edgeStates` uses for `EdgeState.timeoutRate`, for the same reason: a
+    // class carrying more of the load should dominate the headline number
+    // more than one contributing an equal but much smaller share.
+    const errorRate =
+      fact.offeredRps > 0
+        ? [...fact.offeredByClass.entries()].reduce(
+            (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
+            0,
+          ) / fact.offeredRps
+        : 0;
 
     nodes[nodeId] = {
       offeredRps: fact.offeredRps,
@@ -318,7 +190,11 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       byClass: Object.fromEntries(
         [...fact.offeredByClass.entries()].map(([classId, rate]) => [
           classId,
-          { offeredRps: rate, servedRps: fact.servedByClass.get(classId) ?? 0, errorRate },
+          {
+            offeredRps: rate,
+            servedRps: fact.servedByClass.get(classId) ?? 0,
+            errorRate: failureByClass.get(classId) ?? 0,
+          },
         ]),
       ),
       utilisation: fact.utilisation,
@@ -332,7 +208,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         fact.offeredRps,
         fact.utilisation,
         inFlightRatio,
-        fact.component,
+        fact.resolved,
         fact.node.replicas,
       ),
       ...(fact.capacity.shardCount > 1
@@ -348,75 +224,74 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         fact.offeredRps,
         fact.capacity,
         fact.node,
-        fact.component,
-        contributorsTo(nodeId),
+        fact.resolved,
+        contributorsTo(nodeId, input.scene, sceneIndex, flow),
       ),
     };
   });
 
+  const edges = edgeStates(input.scene.edges, sceneIndex, flow);
+
   return {
     converged: flow.converged,
+    outcome: flow.outcome,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
-    edges: edgeStates(input.scene.edges, flow),
+    edges,
     system: systemMetrics(nodes, entries),
-    findings: solveFindings(input.scene.edges, flow),
+    findings: solveFindings(input.scene.edges, edges, nodes, flow),
   };
-}
-
-/** The one field the latency walk needs, so it can be called with anything. */
-interface HasOwnLatency {
-  ownLatencyMs: number;
 }
 
 /**
- * A synchronous caller waits for its callee, so the callee's latency is part of
- * the caller's. Async edges are deliberately left out: the caller has already
- * replied by the time the work happens.
- *
- * Walked with a visiting set rather than a topological sort, so a cycle costs a
- * bounded walk instead of a stack overflow.
+ * Per edge, per class: the base load, the retry-inflated attempted load, and
+ * the timeout rate that drives the multiplier between them. `attemptedRps`
+ * and `timeoutRate` were display-only worst-case numbers before this step —
+ * `attempts` was read but never fed back into `offered`, and `timeoutRate`
+ * was hardcoded `0`. Both are real now, sourced from the same per-round walk
+ * `propagate` already ran.
  */
-const totalLatency = (
-  edges: Edge[],
-  facts: ReadonlyMap<string, HasOwnLatency>,
-): ((nodeId: string) => number) => {
-  const walk = (nodeId: string, visiting: ReadonlySet<string>): number => {
-    const own = facts.get(nodeId)?.ownLatencyMs ?? 0;
-    if (visiting.has(nodeId)) return own;
-
-    const seen = new Set(visiting).add(nodeId);
-    const downstream = edges
-      .filter((edge) => edge.from.node === nodeId && edge.mode === "sync")
-      .map((edge) => walk(edge.to.node, seen));
-
-    return own + Math.max(0, ...downstream);
-  };
-
-  return (nodeId) => walk(nodeId, new Set());
-};
-
-const edgeStates = (edges: Edge[], flow: Flow): Record<string, EdgeState> =>
+const edgeStates = (edges: Edge[], sceneIndex: SceneIndex, flow: Flow): Record<string, EdgeState> =>
   Object.fromEntries(
     edges.map((edge) => {
       const upstream = flow.served.get(edge.from.node) ?? new Map<string, number>();
+      const sourceEntry = sceneIndex.nodes.get(edge.from.node);
+
+      const perClass = [...upstream.entries()]
+        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
+        .map(([classId, rate]) => {
+          const baseRps = edgeContribution(
+            edge,
+            classId,
+            rate,
+            sourceEntry?.component,
+            sourceEntry?.resolved,
+          );
+          const targetLatency = flow.latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+          const targetFailure = flow.failureByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+          const rate99 = edgeTimeoutRate(edge, classId, targetLatency);
+          const failure = edgeFailureRate(edge, classId, targetLatency, targetFailure);
+          const attemptedRps = baseRps * attemptMultiplier(failure, attemptsFor(edge, classId));
+
+          return { classId, baseRps, attemptedRps, rate99 };
+        });
 
       const byClass = Object.fromEntries(
-        [...upstream.entries()]
-          .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-          .map(([classId, rate]) => {
-            const base =
-              rate *
-              forClassOr<number>(edge.fanout, classId, 1) *
-              forClassOr<number>(edge.share, classId, 1);
-            const attempts = forClass<RetryPolicy>(edge.retry, classId)?.attempts ?? 1;
-            return [classId, { attemptedRps: base * attempts, baseRps: base }];
-          }),
+        perClass.map(({ classId, baseRps, attemptedRps }) => [classId, { attemptedRps, baseRps }]),
       );
 
-      const baseRps = Object.values(byClass).reduce((sum, each) => sum + each.baseRps, 0);
-      const attemptedRps = Object.values(byClass).reduce((sum, each) => sum + each.attemptedRps, 0);
+      const baseRps = perClass.reduce((sum, each) => sum + each.baseRps, 0);
+      const attemptedRps = perClass.reduce((sum, each) => sum + each.attemptedRps, 0);
+      // Weighted by attempted rps rather than base: a class being retried more
+      // (because it is failing more) should dominate the edge's headline
+      // number more than one contributing equal base traffic but succeeding
+      // cleanly. With no `timeoutMs` anywhere every `rate99` is `0`, so this
+      // collapses to today's hardcoded value.
+      const timeoutRateForEdge =
+        attemptedRps > 0
+          ? perClass.reduce((sum, each) => sum + each.rate99 * each.attemptedRps, 0) / attemptedRps
+          : 0;
 
       return [
         edge.id,
@@ -425,47 +300,16 @@ const edgeStates = (edges: Edge[], flow: Flow): Record<string, EdgeState> =>
           baseRps,
           byClass,
           amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
-          timeoutRate: 0,
+          timeoutRate: timeoutRateForEdge,
           breakerOpen: false,
         },
       ];
     }),
   );
 
-/**
- * Facts about the solve itself, not about the design. Rules produce the latter,
- * and they are a separate mechanism.
- */
-const solveFindings = (edges: Edge[], flow: Flow): Finding[] => [
-  ...(flow.converged
-    ? []
-    : [
-        {
-          ruleId: "solve.did-not-converge",
-          severity: "error" as const,
-          subjects: flow.divergence ? [flow.divergence.nodeId] : [],
-          message: "Load keeps growing each pass — nothing in this loop has a capacity ceiling.",
-          explain:
-            "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation.",
-        },
-      ]),
-  ...(edges.some((edge) => edge.mode === "async")
-    ? [
-        {
-          ruleId: "solve.async-latency-not-modelled",
-          severity: "info" as const,
-          subjects: edges.filter((edge) => edge.mode === "async").map((edge) => edge.id),
-          message: "Async edges are outside the latency budget shown here.",
-          explain:
-            "The caller has replied before this work happens, so it does not add to the caller's p99. What it does add — queue depth, eventual-consistency lag, load on the consumer — is real and is not modelled yet.",
-        },
-      ]
-    : []),
-];
-
 const systemMetrics = (
   nodes: Record<string, NodeState>,
-  entries: Map<string, ClassRates>,
+  entries: Map<string, Map<string, number>>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalOf(rates), 0);
 

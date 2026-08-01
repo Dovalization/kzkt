@@ -1,0 +1,69 @@
+schema: sdc/component@1
+id: cache.redis
+name: Cache
+archetype: cache
+category: Storage
+summary: >-
+  In-memory key-value cache in front of a datastore. Absorbs reads at the hit
+  rate; only misses reach whatever sits behind it.
+
+doesNot:
+  - Does NOT help writes — every write still reaches the datastore behind it
+  - Does NOT guarantee consistency with the datastore; a stale hit is a hit
+  - Does NOT get slower as it fills; eviction keeps memory bounded, not latency
+
+icon: cache
+
+ports:
+  in:
+    - key: reads
+      label: Reads
+      required: true
+      accepts: [service, proxy]
+  out:
+    - key: misses
+      label: Misses
+      accepts: [datastore]
+
+params:
+  - key: hitRate
+    label: Hit rate
+    kind: number
+    min: 0
+    max: 0.99
+    step: 0.01
+    default: 0.85
+    affects: [hitRate]
+    help: >-
+      Fraction of reads served from cache. Turn this down and watch the
+      datastore behind it take the difference.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, eviction policy, TTL...
+
+capacity:
+  rpsPerReplica: 50000
+  serviceTimeMs:
+    p50: 1
+    p99: 4
+  concurrency: 4096
+  queueDepth: 2048
+  shedAbove: 0.95
+  baseErrorRate: 0.0001
+  hitRate: 0.85
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        Single-digit-microsecond in-memory point lookups on a warm dataset.
+        Generic across engines on purpose — this is a reasoning tool, not a
+        sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: In-memory lookup latency, network round trip included.
+    hitRate:
+      tier: estimate
+      note: Depends entirely on working-set size and access pattern. Set per design.

@@ -246,6 +246,15 @@ cache with a zero hit rate does not have zero capacity.
 it feeds. That is how `shardCount` and `keySkew` reach the solver today, and it
 is declarative, which is the entire point of the seven-archetype constraint.
 
+> **Errata, 2026-08-01.** The claim above was wrong when written. `affects` was
+> declared on every param but consumed nowhere — no code in `engine/` read
+> `node.params` at all, so editing a param in the inspector had zero effect on
+> the solve. A QA pass caught it; `src/engine/solver/resolve-capacity.ts` is
+> what actually makes the paragraph above true now. The evidence for cutting
+> `Expr` still holds — the fix was to build the mechanism this entry assumed
+> already existed, not to reconsider the decision — but the record should say
+> so rather than leave the original claim standing uncorrected.
+
 There was also a specification bug. "Resolve `Expr` values at load" is not
 possible: a formula over `params` depends on a node instance, and node instances
 don't exist until step 2. Building it honestly means parsing at load _and_
@@ -536,3 +545,124 @@ Worth keeping that shape. The cheapest way to spend six months elaborating a loo
 enjoys is to never phrase the question as one that could come back no.
 
 Phase 2 is unblocked: retries, timeouts, and the fixed point.
+
+---
+
+## Phase 2 — Retries, timeouts, and the fixed point
+
+A QA pass came first, and it found something worse than a style nit: `ParamSpec.affects`
+was declared on every param, the inspector wrote `node.params` faithfully, and nothing in
+`engine/` ever read it back. Shard count, key skew, service time, concurrency — every slider
+in the inspector was decorative. `DEVLOG.md` itself had asserted the opposite, back at the
+`Expr` decision: "`affects` was already the mechanism." It was not, and the record now says
+so where it said the wrong thing.
+
+The fix is `engine/solver/resolve-capacity.ts` — one function, walked in registry-declared
+order so resolution stays deterministic, folding each number param onto the registry's
+`CapacitySpec` through whichever `SolverField` it declares. One case wasn't a rename:
+`errorRate` maps to `baseErrorRate`, not a same-named key nobody reads — the exact failure
+shape of the bug being fixed, if the mapping had been generic. And one needed an actual
+modelling decision instead of a lookup. The only param that feeds `serviceTimeMs` is labelled
+"Service time (p50)"; the solver only ever reads `.p99`. Writing the override onto `p50` alone
+would have moved a field nothing consumes and left the answer exactly where the registry
+default put it — the same bug, renamed. `p99` scales by the same ratio the param moves `p50`,
+so the curve's shape is preserved rather than left to drift for free.
+
+### The fixed point, rebuilt around one state variable
+
+Milestone 2 turned out to already have its design written — `docs/MILESTONE-2.md`, steps 1b
+through 7, formulas and acceptance criteria included, sitting unbuilt. The instruction that
+mattered most going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts`
+did that — the chain at five traffic factors, a cache scene, a capped cycle, six decimal places
+— and it is the reason every step after could be checked by running the suite rather than by
+argument.
+
+`propagate` now iterates over `offered` alone; everything else — served, latency, failure rate,
+timeout rate, attempt multiplier — is derived fresh each round in `resolve.ts`'s post-order
+walk. Latency and failure are computed together, in one recursive call, because a node's
+failure rate needs its children's latency and its own residual failure feeds the caller one
+level up — sequencing them as two passes would need a second walk with a circular dependency
+between them. Latency stays class-blind on purpose: the schema has no per-class `latencyMs`,
+and giving the walk one would break the parity suite the moment any edge used `carries`, with
+no retry or timeout anywhere in the scene.
+
+The seam retries actually circulate through is `attemptMultiplier`, applied to each edge's
+forwarded load, sourced from the target's failure rate that same round. Shedding and retrying
+turned out to be two multipliers at different stages, not one combined factor: shedding happens
+once, at the source, before an edge is even considered — admission control, "I refuse to try."
+Retrying happens at the edge, on top of whatever already got shed — "I tried, it didn't land, I
+try again." Because a shedding node's own failure rate feeds every caller's retry multiplier,
+its rejections cause more retried load to land back on it next round. That closing loop is the
+whole model.
+
+The relative convergence predicate needed a magnitude, and the one chosen — `0.0001`, with a
+floor at `0.001` rps — was picked so its crossover against the old flat `0.5` threshold sits at
+exactly 5,000 rps, matching the parity suite's own stated tradeoff on the nose rather than
+approximately. Damping starts at `α = 1` (no damping at all) and only engages on a detected sign
+flip in a node's round-over-round delta — the one non-monotonicity the model has, per-class
+fan-out interacting with proportional shedding. It never actually engaged on any fixture built
+this session; the `α === 1` fast path exists specifically so a scene that never oscillates stays
+bit-for-bit identical to the undamped arithmetic, because `before + 1×(after−before)` is not
+always the same float as `after`.
+
+Two bugs the milestone doc named in advance turned out to be real. `contributorsTo` and
+`edgeStates` both omitted the forwarded fraction a cache applies, so an edge leaving a
+`hitRate: 0.9` cache reported ten times the load that actually flowed — fixed by extracting
+`edgeContribution` as the one place fan-out, share, and forwarding multiply, used by the round,
+the derivation, and the edge readout alike. The one sanctioned parity literal that changed
+(`cache-db`'s `baseRps`, `6000` → `599.9999999999999`) is exactly that fix landing, and it now
+agrees with the node-level number that was already correct.
+
+### Errors that actually cascade, and a storm that has to converge to be found
+
+Wiring `residualFailure` into `NodeState.errorRate` turned out to already be sitting in the walk
+— `failureByNodeClass` was computing the right number since the iteration rewrite; the step was
+mostly deciding it was allowed to leave the boundary step 2 had deliberately drawn around it.
+Verified live: a saturated store with no retry policy anywhere in the scene still drives its
+caller's error rate from its own base rate up to 75%, because `residualFailure` flows upward
+regardless of whether anything is being retried.
+
+The design docs' own headline claim didn't survive contact with the arithmetic. `DESIGN.md` and
+`SCHEMA.md` both said non-convergence _is_ the retry storm. It isn't — `attemptMultiplier` is
+bounded by the attempt budget and `served` is bounded by capacity, so a cycle containing
+anything with a ceiling is bounded too. A retry storm converges, to a terrible fixed point.
+`solve()` now reports one of four outcomes instead of a converged boolean — `settled`, `growing`,
+`oscillating`, `unfinished` — and `solve.retry-storm` fires on amplification at a _settled_
+solution, into an already-saturated node, not on `converged: false`. Both docs now say so.
+
+The old divergence reducer had a real bug hiding behind the one scene ever built to trigger it:
+it picked the worst node by `offered / capacity.effectiveRps`, which is `0` for every
+capacity-less node — so the one scene with no ceiling anywhere in the loop always found
+`amplification: 0` on every node and named nothing. `subjects: []` on a finding whose entire
+job is to name a node. Fixed by falling back to the largest offered total, reporting its
+round-over-round growth as the amplification instead.
+
+### The trade, watched happening
+
+Fan-out multiplies load but not latency — three parallel calls don't take three times as long
+— but it does multiply failure: a request needing three responses fails if any one does,
+`1 − (1 − residual)^fanout`, not the bare residual. And a retried request's wait is
+`attempts × min(targetLatency, timeout)`, which produces the trade the milestone exists to make
+visible: a tight timeout _lowers_ a caller's p99 while _raising_ its error rate, because giving
+up early costs less time and more correctness. Confirmed with the app actually running, not just
+the suite — added a 5ms timeout to a saturated edge and watched p99 drop from 6600ms to 3015ms
+while shed rate climbed from 74% to 75%, the findings strip carrying a live `solve.retry-storm`
+chip the whole time.
+
+The edge panel's new `retry.attempts` and `timeoutMs` controls deliberately did not copy
+`setFanout`'s existing habit of writing a scalar and silently collapsing whatever per-class
+values were already there. A small `mergeByClass` helper writes into one class's slot without
+touching the others — `fanout` still has the old habit, left alone, since fixing it was not
+this milestone's job.
+
+One display bug surfaced live and stayed out of scope: a skewed shard's derivation panel shows
+`hottestShardShare` as "1 percent" instead of "100 percent" — a term-formatting issue in the
+inspector, invisible until this session because `keySkew` never reached the solver before
+`resolveCapacity` existed to carry it there. Noted, not fixed here.
+
+The answer this phase was built around — does the amplification read as _legible_, can you see
+that a store is at 400% because the app server in front of it is trying three times, not just
+that it's at 400% — was checked the same way Milestone 1's was: at the canvas, traffic turned up,
+watching the numbers move. They do.
+
+Phase 3 is unblocked: rules and the matcher.

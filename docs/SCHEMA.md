@@ -91,17 +91,16 @@ until the numbers stop moving. Three consequences, all good:
    rises past the caller's timeout → the caller retries → offered load rises →
    deeper saturation. You don't write a "cascade" feature. It falls out.
 
-2. **Non-convergence is the retry storm.** If the iteration amplifies without
-   settling, that's not a solver bug to be caught and logged — it's the finding.
-   Report it as `divergence`, name the node, show the amplification factor. This is
-   the single most valuable output the engine can produce, and it comes free with
-   the algorithm.
-
-   > **Challenged, planning Phase 2.** Bounded attempts and bounded capacity mean a
-   > retry storm _converges_ — to a terrible fixed point — so the finding comes from
-   > amplification at a settled solution rather than from failing to settle. The
-   > second sentence still holds: it is the most valuable output, and it still comes
-   > free. See `docs/MILESTONE-2.md`.
+2. **The retry storm is amplification at a settled solution, not non-convergence.**
+   Bounded attempts and bounded capacity mean a retry storm _converges_ — to a
+   terrible fixed point, not a runaway. `solve.retry-storm` fires when `outcome` is
+   `"settled"` and some edge's amplification is over threshold into an already-
+   saturated node. Non-convergence (`outcome: "growing"`) is the narrower, less
+   interesting case: a cycle with no capacity ceiling anywhere in it, reported as
+   `solve.did-not-converge`. It comes free with the algorithm either way. Corrected
+   from the original claim ("non-convergence is the retry storm") once
+   `docs/MILESTONE-2.md`'s step 4 landed and the closed-form arithmetic showed the
+   claim didn't survive contact with it.
 
 3. **Circuit breakers become legible.** A breaker is the thing that caps the
    iteration. Add one and watch the same design converge. That's a lesson no amount

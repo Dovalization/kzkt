@@ -860,13 +860,24 @@ export interface SolveInput {
   trafficFactor?: number;
 }
 
+/**
+ * Which of four ways a solve landed. Only `settled` means the numbers below
+ * are a fixed point rather than the state of an iteration still in flight.
+ *
+ * Non-convergence is not an error — it is reported as a finding, not a stack
+ * trace — but it is not the retry storm either. Bounded attempts and bounded
+ * capacity mean a retry storm converges, to a terrible fixed point:
+ * `solve.retry-storm` fires on amplification at a SETTLED solution, not on
+ * `converged: false`. `growing` is the narrower, less interesting case a
+ * cycle with no ceiling anywhere produces. See `docs/MILESTONE-2.md` §4.
+ */
+export type SolveOutcome = "settled" | "growing" | "oscillating" | "unfinished";
+
 export interface SolveResult {
   converged: boolean;
+  outcome: SolveOutcome;
   iterations: number;
-  /**
-   * Non-convergence is not an error — it IS the retry storm.
-   * Surface it as a finding, not a stack trace.
-   */
+  /** Worst amplification found when `outcome` is not `"settled"` — which node to name, and by how much. */
   divergence?: { nodeId: string; amplification: number };
   nodes: Record<string, NodeState>;
   edges: Record<string, EdgeState>;

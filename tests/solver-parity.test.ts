@@ -1,0 +1,363 @@
+import { describe, expect, it } from "vitest";
+
+import { solve } from "@/engine/solver";
+import { createDefaultWorkload } from "@/engine/workload";
+import { loadComponentRegistry } from "@/lib/registry";
+
+import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/schema";
+
+/**
+ * Pins today's solver output before Milestone 2 step 2 restructures the
+ * iteration. `docs/MILESTONE-2.md` step 1b: the only mechanical enforcement
+ * the identity constraint (a scene with no `retry`/`timeoutMs` produces
+ * identical numbers) can have, and the only way to find out whether the
+ * relative convergence predicate lands safely rather than merely argued.
+ *
+ * Every literal below is captured output, not hand-computed — that is the
+ * point of a parity test. When a later step changes one on purpose, update it
+ * here with the reason recorded in `docs/MILESTONE-2.md`, not silently.
+ */
+
+const REGISTRY = loadComponentRegistry();
+const components = { components: REGISTRY };
+
+const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout,
+});
+
+const chain = (replicas = { api: 6, db: 1 }): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Chain",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "api", component: "compute.app_server", replicas: replicas.api },
+    { id: "db", component: "storage.nosql", replicas: replicas.db },
+  ],
+  edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
+});
+
+const at = (trafficFactor: number, scene: Scene = chain()): SolveInput => ({
+  scene,
+  workload: createDefaultWorkload("client"),
+  registryVersion: "test",
+  trafficFactor,
+});
+
+interface NodePin {
+  offeredRps: number;
+  servedRps: number;
+  utilisation: number;
+  latencyMs: number;
+  queueDepth: number;
+  status: NodeState["status"];
+}
+
+const assertNode = (actual: NodeState | undefined, expected: NodePin): void => {
+  if (!actual) throw new Error("expected node to be in the result");
+  expect(actual.offeredRps).toBeCloseTo(expected.offeredRps, 6);
+  expect(actual.servedRps).toBeCloseTo(expected.servedRps, 6);
+  expect(actual.utilisation).toBeCloseTo(expected.utilisation, 6);
+  expect(actual.latencyMs).toBeCloseTo(expected.latencyMs, 6);
+  expect(actual.queueDepth).toBeCloseTo(expected.queueDepth, 6);
+  expect(actual.status).toBe(expected.status);
+};
+
+const assertEdgeBaseRps = (
+  edges: ReturnType<typeof solve>["edges"],
+  id: string,
+  baseRps: number,
+): void => {
+  expect(edges[id]?.baseRps).toBeCloseTo(baseRps, 6);
+};
+
+describe("solver parity — the chain", () => {
+  it("0.5×", () => {
+    const result = solve(at(0.5), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 1000,
+      servedRps: 1000,
+      utilisation: 0,
+      latencyMs: 71.64705882352942,
+      queueDepth: 71.64705882352942,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 1000,
+      servedRps: 1000,
+      utilisation: 0.05555555555555555,
+      latencyMs: 71.64705882352942,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 3000,
+      servedRps: 3000,
+      utilisation: 0.25,
+      latencyMs: 24,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 1000);
+    assertEdgeBaseRps(result.edges, "api-db", 3000);
+  });
+
+  it("1×", () => {
+    const result = solve(at(1), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0,
+      latencyMs: 86.625,
+      queueDepth: 173.25,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0.1111111111111111,
+      latencyMs: 86.625,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 6000,
+      servedRps: 6000,
+      utilisation: 0.5,
+      latencyMs: 36,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 2000);
+    assertEdgeBaseRps(result.edges, "api-db", 6000);
+  });
+
+  it("1.5×", () => {
+    const result = solve(at(1.5), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 3000,
+      servedRps: 3000,
+      utilisation: 0,
+      latencyMs: 126,
+      queueDepth: 378,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 3000,
+      servedRps: 3000,
+      utilisation: 0.16666666666666666,
+      latencyMs: 126,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 9000,
+      servedRps: 9000,
+      utilisation: 0.75,
+      latencyMs: 72,
+      queueDepth: 392,
+      status: "queueing",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 3000);
+    assertEdgeBaseRps(result.edges, "api-db", 9000);
+  });
+
+  it("4×", () => {
+    const result = solve(at(4), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 8000,
+      servedRps: 8000,
+      utilisation: 0,
+      latencyMs: 1280.999999999999,
+      queueDepth: 10247.999999999993,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 8000,
+      servedRps: 8000,
+      utilisation: 0.4444444444444444,
+      latencyMs: 1280.999999999999,
+      queueDepth: 9479.999999999993,
+      status: "queueing",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 24000,
+      servedRps: 12000,
+      utilisation: 2,
+      latencyMs: 1199.999999999999,
+      queueDepth: 28543.999999999978,
+      status: "saturated",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 8000);
+    assertEdgeBaseRps(result.edges, "api-db", 24000);
+  });
+
+  it("8×", () => {
+    const result = solve(at(8), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 16000,
+      servedRps: 16000,
+      utilisation: 0,
+      latencyMs: 1604.9999999999989,
+      queueDepth: 25679.99999999998,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 16000,
+      servedRps: 16000,
+      utilisation: 0.8888888888888888,
+      latencyMs: 1604.9999999999989,
+      queueDepth: 24911.99999999998,
+      status: "queueing",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 48000,
+      servedRps: 12000,
+      utilisation: 4,
+      latencyMs: 1199.999999999999,
+      queueDepth: 57343.999999999956,
+      status: "saturated",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 16000);
+    assertEdgeBaseRps(result.edges, "api-db", 48000);
+  });
+});
+
+describe("solver parity — a cache in front of the store", () => {
+  const cache: ComponentDef = {
+    schema: "sdc/component@1",
+    id: "cache.test",
+    name: "Cache",
+    archetype: "cache",
+    category: "Storage",
+    summary: "A cache, for testing that only misses reach the origin.",
+    ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
+    params: [],
+    capacity: {
+      rpsPerReplica: 100000,
+      hitRate: 0.9,
+      confidence: {
+        rpsPerReplica: { tier: "estimate" },
+        hitRate: { tier: "estimate" },
+      },
+    },
+  };
+
+  it("1×", () => {
+    const withCache: Scene = {
+      ...chain(),
+      nodes: [...chain().nodes, { id: "cache", component: "cache.test", replicas: 1 }],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-cache", "api", "cache", 3),
+        edge("cache-db", "cache", "db"),
+      ],
+    };
+
+    const result = solve(
+      { ...at(1), scene: withCache },
+      { components: new Map([...REGISTRY, [cache.id, cache]]) },
+    );
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0,
+      latencyMs: 69.57236842105263,
+      queueDepth: 139.14473684210526,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0.1111111111111111,
+      latencyMs: 69.57236842105263,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 599.9999999999999,
+      servedRps: 599.9999999999999,
+      utilisation: 0.04999999999999999,
+      latencyMs: 18.94736842105263,
+      queueDepth: 0,
+      status: "healthy",
+    });
+    assertNode(result.nodes.cache, {
+      offeredRps: 6000,
+      servedRps: 6000,
+      utilisation: 0.06,
+      latencyMs: 18.94736842105263,
+      queueDepth: 113.68421052631578,
+      status: "healthy",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 2000);
+    assertEdgeBaseRps(result.edges, "api-cache", 6000);
+    // Literal changed with step 2, per this file's own docstring: `edgeStates`
+    // (and `contributorsTo`) omitted the forwarded fraction before this step,
+    // so an edge leaving a cache with `hitRate: 0.9` reported ten times the
+    // load that actually flowed. `db.offeredRps` was already pinned at
+    // `599.9999999999999` above — this is that same number, now agreeing
+    // with the edge that carries it, which is the bug getting fixed.
+    assertEdgeBaseRps(result.edges, "cache-db", 599.9999999999999);
+  });
+});
+
+describe("solver parity — the capped cycle", () => {
+  it("settles into mutual saturation", () => {
+    const loop: Scene = {
+      ...chain(),
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", 2),
+        edge("db-api", "db", "api", 2),
+      ],
+    };
+
+    const result = solve(at(1, loop), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.client, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0,
+      latencyMs: 7199.9999999999945,
+      queueDepth: 14399.999999999989,
+      status: "healthy",
+    });
+    assertNode(result.nodes.api, {
+      offeredRps: 26000,
+      servedRps: 18000,
+      utilisation: 1.4444444444444444,
+      latencyMs: 7199.9999999999945,
+      queueDepth: 186431.99999999985,
+      status: "saturated",
+    });
+    assertNode(result.nodes.db, {
+      offeredRps: 36000,
+      servedRps: 12000,
+      utilisation: 3,
+      latencyMs: 5399.999999999995,
+      queueDepth: 194143.99999999985,
+      status: "saturated",
+    });
+    assertEdgeBaseRps(result.edges, "client-api", 2000);
+    assertEdgeBaseRps(result.edges, "api-db", 36000);
+    assertEdgeBaseRps(result.edges, "db-api", 24000);
+  });
+});

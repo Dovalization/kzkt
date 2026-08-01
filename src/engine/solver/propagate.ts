@@ -1,0 +1,297 @@
+import { type ClassRates, totalOf } from "./class-rates";
+import { resolveRoundFacts, round, type SceneIndex, servedFrom } from "./resolve";
+
+import type { SolveOutcome, SolveResult } from "../schema";
+
+/**
+ * Load propagates until it stops changing, rather than in one topological
+ * sweep.
+ *
+ * A sweep needs a DAG, and nothing stops someone drawing a cycle — a retry
+ * loop, a service calling back into its caller. Iterating handles both: an
+ * acyclic graph settles in as many rounds as it is deep, and a cyclic one
+ * either settles or does not. Not settling is not an error. It is reported as
+ * a finding rather than thrown.
+ *
+ * Graph depth plus a geometric tail near criticality — the docs estimate
+ * ~50, and 64 costs nothing against a loop that always settled well inside
+ * the old cap of 24.
+ */
+const MAX_ITERATIONS = 64;
+
+/**
+ * Relative and per-class rather than absolute and class-blind, over the
+ * union of both rounds' class keys. `0.0001` is chosen so its crossover
+ * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
+ * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
+ * to check. The floor exists only so the check stays finite near zero
+ * traffic; at this magnitude it never binds inside the fixture range.
+ */
+const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
+const CONVERGENCE_FLOOR_RPS = 0.001;
+
+const hasConverged = (
+  before: ReadonlyMap<string, ClassRates>,
+  after: ReadonlyMap<string, ClassRates>,
+  nodeIds: readonly string[],
+): boolean =>
+  nodeIds.every((nodeId) => {
+    const beforeRates = before.get(nodeId) ?? new Map<string, number>();
+    const afterRates = after.get(nodeId) ?? new Map<string, number>();
+    const classIds = new Set([...beforeRates.keys(), ...afterRates.keys()]);
+
+    return [...classIds].every((classId) => {
+      const beforeValue = beforeRates.get(classId) ?? 0;
+      const afterValue = afterRates.get(classId) ?? 0;
+      return (
+        Math.abs(afterValue - beforeValue) / Math.max(beforeValue, CONVERGENCE_FLOOR_RPS) <
+        RELATIVE_CONVERGENCE_EPSILON
+      );
+    });
+  });
+
+/**
+ * Damping state, threaded through the recursion so detection history and the
+ * current factor ride along without growing `settle`'s parameter list.
+ *
+ * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
+ * feedback signal in this model is a function of node totals and every stage
+ * is non-decreasing, so started from the minimum state a scene that never
+ * oscillates reaches a non-decreasing, convergent sequence on its own —
+ * damping exists only for the one non-monotonicity this model has: per-class
+ * `fanout`/`share`/`carries` combined with proportional shedding, where one
+ * class's growth can push another's served share down enough that a
+ * downstream total falls while an upstream one rises.
+ */
+interface SettleState {
+  readonly alpha: number;
+  readonly previousDelta: ReadonlyMap<string, number> | undefined;
+}
+
+const INITIAL_SETTLE_STATE: SettleState = { alpha: 1, previousDelta: undefined };
+
+/** A sign flip in any node's round-over-round delta, the model's one oscillation source. */
+const detectOscillation = (
+  previous: ReadonlyMap<string, number> | undefined,
+  current: ReadonlyMap<string, number>,
+): boolean =>
+  previous !== undefined &&
+  [...current].some(([nodeId, delta]) => {
+    const previousValue = previous.get(nodeId) ?? 0;
+    return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
+  });
+
+/**
+ * `0.5` is the right first value for a reason worth stating: the damped
+ * eigenvalue is `1 + α(λ−1)`, a clean period-2 alternation is `λ = −1`, and
+ * `α = 0.5` maps that to exactly 0. Halves again on persistent oscillation,
+ * floored at `0.125` so damping can never fully stall the iteration.
+ */
+const nextAlpha = (current: number, oscillating: boolean): number =>
+  oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
+
+const rawDeltaOf = (
+  offered: ReadonlyMap<string, ClassRates>,
+  raw: ReadonlyMap<string, ClassRates>,
+  nodeIds: readonly string[],
+): Map<string, number> =>
+  new Map(
+    nodeIds.map((nodeId) => [
+      nodeId,
+      totalOf(raw.get(nodeId) ?? new Map()) - totalOf(offered.get(nodeId) ?? new Map()),
+    ]),
+  );
+
+/**
+ * `offered + α(F(offered) − offered)`, elementwise over every node and class.
+ *
+ * The `α === 1` fast path in `settle` below — using `raw` directly rather
+ * than routing it through this arithmetic — is load-bearing, not a style
+ * choice: `before + 1×(after−before)` is not always bit-identical to `after`
+ * in floating point, so without that branch a scene that never oscillates
+ * could still drift in its last digit from the damping algebra alone,
+ * breaking parity silently.
+ */
+const applyDamping = (
+  offered: ReadonlyMap<string, ClassRates>,
+  raw: ReadonlyMap<string, ClassRates>,
+  alpha: number,
+  nodeIds: readonly string[],
+  classIds: readonly string[],
+): Map<string, ClassRates> =>
+  new Map(
+    nodeIds.map((nodeId) => {
+      const before = offered.get(nodeId) ?? new Map<string, number>();
+      const after = raw.get(nodeId) ?? new Map<string, number>();
+      const damped: ClassRates = new Map(
+        classIds.map((classId) => {
+          const beforeValue = before.get(classId) ?? 0;
+          const afterValue = after.get(classId) ?? 0;
+          return [classId, beforeValue + alpha * (afterValue - beforeValue)];
+        }),
+      );
+      return [nodeId, damped] as const;
+    }),
+  );
+
+/**
+ * How much the total offered load is still moving, round over round, as a
+ * fraction of the total itself — the signal that tells a stalled iteration
+ * apart from a merely slow one.
+ */
+const GROWTH_THRESHOLD_RATIO = 0.01;
+
+/**
+ * Which of the three ways an iteration can fail to settle within budget.
+ *
+ * `alpha < 1` first: damping only ever engages on a detected sign flip, so if
+ * it is still active at the cap the iteration was oscillating, whether or not
+ * it also happens to be trending in one direction. Otherwise, compare the
+ * final round's movement against the current total — still growing by more
+ * than `GROWTH_THRESHOLD_RATIO` is `growing`; anything smaller is `unfinished`,
+ * a scene that is basically flat but has not yet crossed the (deliberately
+ * strict) relative-epsilon threshold.
+ */
+export const classifyStalledOutcome = (
+  alpha: number,
+  offered: ReadonlyMap<string, ClassRates>,
+  previousDelta: ReadonlyMap<string, number> | undefined,
+  nodeIds: readonly string[],
+): Exclude<SolveOutcome, "settled"> => {
+  if (alpha < 1) return "oscillating";
+
+  const totalOffered = nodeIds.reduce(
+    (sum, nodeId) => sum + totalOf(offered.get(nodeId) ?? new Map()),
+    0,
+  );
+  const totalDelta = previousDelta
+    ? [...previousDelta.values()].reduce((sum, delta) => sum + Math.abs(delta), 0)
+    : 0;
+
+  return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
+    ? "growing"
+    : "unfinished";
+};
+
+/**
+ * The worst node to name when the iteration did not settle.
+ *
+ * Capacity-based first, unchanged from the original: the node offering the
+ * most relative to its own ceiling. That reduce reads `0` for every
+ * capacity-less node, so a cycle where NOTHING declares a ceiling — the one
+ * scene that actually reaches this function — always finds `amplification:
+ * 0` everywhere and never picks a node; the finding used to ship with
+ * `subjects: []`, naming nothing. The fallback below is what closes that:
+ * name the node carrying the most load instead, and report its
+ * round-over-round growth as the amplification, since a capacity ratio would
+ * be zero for it by construction.
+ */
+export const divergenceAt = (
+  sceneIndex: SceneIndex,
+  offered: ReadonlyMap<string, ClassRates>,
+  previousDelta: ReadonlyMap<string, number> | undefined,
+): SolveResult["divergence"] | undefined => {
+  const nodeIds = [...sceneIndex.nodes.keys()];
+
+  const capacityBased = nodeIds.reduce<{ nodeId: string; amplification: number }>(
+    (found, nodeId) => {
+      const capacity = sceneIndex.nodes.get(nodeId)?.capacity;
+      const amplification =
+        capacity && capacity.effectiveRps > 0
+          ? totalOf(offered.get(nodeId) ?? new Map()) / capacity.effectiveRps
+          : 0;
+      return amplification > found.amplification ? { nodeId, amplification } : found;
+    },
+    { nodeId: "", amplification: 0 },
+  );
+
+  if (capacityBased.nodeId) return capacityBased;
+
+  const largest = nodeIds.reduce<{ nodeId: string; total: number }>(
+    (found, nodeId) => {
+      const total = totalOf(offered.get(nodeId) ?? new Map());
+      return total > found.total ? { nodeId, total } : found;
+    },
+    { nodeId: "", total: 0 },
+  );
+
+  if (!largest.nodeId) return undefined;
+
+  const growth = previousDelta?.get(largest.nodeId) ?? 0;
+  const amplification = largest.total > 0 ? Math.abs(growth) / largest.total : 0;
+
+  return { nodeId: largest.nodeId, amplification };
+};
+
+export interface Flow {
+  offered: Map<string, ClassRates>;
+  served: Map<string, ClassRates>;
+  iterations: number;
+  converged: boolean;
+  outcome: SolveOutcome;
+  /** Worst amplification seen while not converging — the runaway-cycle number. */
+  divergence?: SolveResult["divergence"];
+  latencyByNodeClass: Map<string, Map<string, number>>;
+  failureByNodeClass: Map<string, Map<string, number>>;
+  truncatedCycleNodeIds: readonly string[];
+}
+
+const settle = (
+  sceneIndex: SceneIndex,
+  entries: Map<string, ClassRates>,
+  classIds: readonly string[],
+  offered: Map<string, ClassRates>,
+  iteration: number,
+  state: SettleState,
+): Omit<Flow, "served" | "latencyByNodeClass" | "failureByNodeClass" | "truncatedCycleNodeIds"> & {
+  offered: Map<string, ClassRates>;
+} => {
+  const nodeIds = [...sceneIndex.nodes.keys()];
+
+  if (iteration >= MAX_ITERATIONS) {
+    const outcome = classifyStalledOutcome(state.alpha, offered, state.previousDelta, nodeIds);
+    const divergence = divergenceAt(sceneIndex, offered, state.previousDelta);
+
+    return {
+      offered,
+      iterations: iteration,
+      converged: false,
+      outcome,
+      ...(divergence ? { divergence } : {}),
+    };
+  }
+
+  const raw = round(offered, sceneIndex, entries, classIds);
+  const rawDelta = rawDeltaOf(offered, raw, nodeIds);
+  const oscillating = detectOscillation(state.previousDelta, rawDelta);
+  const alpha = nextAlpha(state.alpha, oscillating);
+  const next = alpha === 1 ? raw : applyDamping(offered, raw, alpha, nodeIds, classIds);
+
+  return hasConverged(offered, next, nodeIds)
+    ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
+    : settle(sceneIndex, entries, classIds, next, iteration + 1, {
+        alpha,
+        previousDelta: rawDelta,
+      });
+};
+
+export function propagate(
+  sceneIndex: SceneIndex,
+  entries: Map<string, ClassRates>,
+  classIds: readonly string[],
+): Flow {
+  const start = new Map<string, ClassRates>(
+    [...sceneIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+  );
+
+  const result = settle(sceneIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
+  const served = servedFrom(result.offered, sceneIndex);
+  const { latencyByNodeClass, failureByNodeClass, truncatedCycleNodeIds } = resolveRoundFacts(
+    sceneIndex,
+    result.offered,
+    served,
+    classIds,
+  );
+
+  return { ...result, served, latencyByNodeClass, failureByNodeClass, truncatedCycleNodeIds };
+}

@@ -1,0 +1,81 @@
+import { classEntryRates } from "../workload";
+import { forClassOr } from "./by-class";
+
+import type { CapacitySpec, ComponentDef, Edge, SolveInput } from "../schema";
+
+/**
+ * Per-class request rates at a node — the vector this solver never collapses
+ * to a scalar, per invariant 2.
+ */
+export type ClassRates = Map<string, number>;
+
+export const totalOf = (rates: ClassRates): number =>
+  [...rates.values()].reduce((sum, rate) => sum + rate, 0);
+
+export const addRate = (rates: ClassRates, classId: string, amount: number): void => {
+  rates.set(classId, (rates.get(classId) ?? 0) + amount);
+};
+
+/**
+ * Where each class enters, and at what rate.
+ *
+ * A share scales with the traffic slider and an absolute rate does not, which
+ * is the correct behaviour rather than a simplification: turning up user
+ * traffic does not speed up your nightly batch job. That rule lives in
+ * `engine/workload` because the readout above the canvas quotes the same
+ * numbers; this only groups them by the node they arrive at.
+ */
+export const entryRates = (input: SolveInput): Map<string, ClassRates> => {
+  const entries = new Map<string, ClassRates>();
+
+  classEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+    const atSource = entries.get(entry.source) ?? new Map<string, number>();
+    addRate(atSource, entry.classId, entry.rps);
+    entries.set(entry.source, atSource);
+  });
+
+  return entries;
+};
+
+/** Every traffic class id the workload declares, in declaration order. */
+export const classIdsOf = (input: SolveInput): readonly string[] =>
+  input.workload.classes.map((each) => each.id);
+
+/**
+ * What a node passes downstream.
+ *
+ * A cache is the one archetype that absorbs rather than forwards: only the
+ * misses reach whatever is behind it, and that single line is the difference
+ * between a cache looking like a decoration and looking like the reason the
+ * database survives.
+ */
+export const forwardedFraction = (
+  component: ComponentDef | undefined,
+  resolved: CapacitySpec | undefined,
+): number => (component?.archetype === "cache" ? 1 - (resolved?.hitRate ?? 0) : 1);
+
+/**
+ * One edge's contribution to its target's offered load, for one class —
+ * forwarded fraction × fan-out × share, `0` when `carries` excludes the
+ * class. The single site the propagation round and the readouts
+ * (`contributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
+ * applied exactly once rather than risking three copies of the formula
+ * drifting apart. Before this extraction, `contributorsTo` and `edgeStates`
+ * omitted the forwarded fraction entirely — an edge leaving a cache with
+ * `hitRate: 0.9` reported ten times the load that actually flowed.
+ */
+export function edgeContribution(
+  edge: Edge,
+  classId: string,
+  servedFromSource: number,
+  sourceComponent: ComponentDef | undefined,
+  sourceResolved: CapacitySpec | undefined,
+): number {
+  if (edge.carries && !edge.carries.includes(classId)) return 0;
+
+  const forwarded = forwardedFraction(sourceComponent, sourceResolved);
+  const fanout = forClassOr<number>(edge.fanout, classId, 1);
+  const share = forClassOr<number>(edge.share, classId, 1);
+
+  return servedFromSource * forwarded * fanout * share;
+}

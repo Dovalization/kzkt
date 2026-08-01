@@ -14,14 +14,14 @@
  */
 export type ByClass<T> = T | { byClass: Record<string, T>; default?: T | undefined };
 
-const isWrapped = <T>(
+export const isByClassWrapped = <T>(
   value: ByClass<T>,
 ): value is { byClass: Record<string, T>; default?: T | undefined } =>
   typeof value === "object" && value !== null && "byClass" in value;
 
 export function forClass<T>(value: ByClass<T> | undefined, classId: string): T | undefined {
   if (value === undefined) return undefined;
-  if (!isWrapped(value)) return value;
+  if (!isByClassWrapped(value)) return value;
 
   return value.byClass[classId] ?? value.default;
 }
