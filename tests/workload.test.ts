@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { solve } from "@/engine/solve";
+import { solve } from "@/engine/solver";
 import { classEntryRates, createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 

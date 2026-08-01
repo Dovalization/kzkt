@@ -109,7 +109,7 @@ src/
     ui/          shadcn primitives
     canvas/      workspace, board, inspector       ← the client boundary
     auth/  designs/
-  engine/        schema, projection, content hash, solve ← PURE, fenced
+  engine/        schema, projection, content hash, solver/ ← PURE, fenced
   render/        Pixi scene, view builders         ← client-only, swappable
   lib/           prisma, env, registry, designs, result  ← infrastructure, not pure
   store/         scene store + command reducer     ← arrives in Phase 1 step 2

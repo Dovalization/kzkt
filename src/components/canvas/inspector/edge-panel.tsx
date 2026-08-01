@@ -2,7 +2,7 @@
 
 import { useStore } from "zustand";
 
-import { forClassOr } from "@/engine/solve";
+import { forClassOr } from "@/engine/solver";
 
 import { useSceneStore } from "../scene-provider";
 

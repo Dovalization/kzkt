@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 
 import { useStore } from "zustand";
 
-import { solve } from "@/engine/solve";
+import { solve } from "@/engine/solver";
 import { loadComponentRegistry } from "@/lib/registry";
 
 import { useInteraction } from "./interaction-provider";

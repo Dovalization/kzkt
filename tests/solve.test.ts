@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { QUEUEING_UTILISATION, solve } from "@/engine/solve";
-import { solveKey } from "@/engine/solve/solve-key";
+import { QUEUEING_UTILISATION, solve } from "@/engine/solver";
+import { solveKey } from "@/engine/solver/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 

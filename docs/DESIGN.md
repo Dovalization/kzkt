@@ -273,6 +273,11 @@ ui/           chrome (React)
 solve/        propagation, fixed point, rules     ← the differentiated part
 ```
 
+_Left as proposed. The shipped layout diverged — `engine/` (with `solver/` inside it),
+`render/`, `store/`, `components/`, `lib/` — and `CLAUDE.md` is the authority on it. What
+survived from this sketch is the part that mattered: the renderer is swappable, the
+document is headlessly mutable, and the solver is fenced away from both._
+
 - **Renderer-agnostic by discipline.** No sprite coordinates in the model. Keeps the
   pixel-art-vs-vector decision reversible.
 - **PixiJS for the canvas, React for the chrome.** another project avoids React deliberately
