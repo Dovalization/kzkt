@@ -25,7 +25,8 @@ a number against reality.
 | `docs/DESIGN.md`       | Product rationale, competitive context, rejected options.          |
 | `ROADMAP.md`           | **Sequencing and status.** Phases, and what is locked.             |
 | `DEVLOG.md`            | Narrative log, one entry per phase. Written as it happens.         |
-| `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria.                 |
+| `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
+| `docs/MILESTONE-2.md`  | **Phase 2 in detail — the current milestone.**                     |
 | `registry/`            | Real files that parse. Keep them valid — they're the test corpus.  |
 | `code-style.md`        | TypeScript, React and Next conventions. Binding, not aspirational. |
 | `docs/pixi-notes.md`   | Pixi v8 traps found here. Not an API reference — use `context7`.   |
@@ -185,11 +186,13 @@ importing `@/render` (BD001), and a server-only module missing its marker (BD002
 Don't resolve these silently — flag them.
 
 - Project name
-- **Whether the `Expr` escape hatch should exist at all.** Removed rather than
-  implemented — nothing used it and both documented examples were already archetype
-  behaviour. The real question is whether a component that needs a formula is evidence
-  of a missing expression language or of a missing archetype. `docs/DESIGN.md` §3;
-  decide before Phase 2
+- ~~Whether the `Expr` escape hatch should exist at all~~ — **asked and declined at the
+  Phase 2 gate (2026-08-01).** Stays removed. Phase 2 applies no pressure to it: retries
+  and timeouts are plain numbers on edges, not capacity formulas, so no archetype gap
+  appears. Reinstating stays additive — one arm on `NumericValue`, which is kept as a
+  named alias at every position such a value could occupy precisely so this remains a
+  one-line change. Re-ask when a component actually cannot be expressed by an archetype
+  plus `affects`, not on a schedule. `docs/DESIGN.md` §3
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
 - Canonicalisation spec — **narrowed, not closed.** `src/engine/content-hash.ts` settles

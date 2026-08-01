@@ -30,9 +30,9 @@ you're modelling is really a `service` with unusual parameters.
 
 There was a narrow escape hatch — `Expr`, written `{ expr: "50000 * params.shardCount" }`
 and evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. It is
-**not implemented**, and whether it should exist at all is open: nothing in `registry/`
+**not implemented**, and as of the Phase 2 gate it stays that way: nothing in `registry/`
 used it, and both of its documented examples turned out to be behaviour the archetype
-already provides. See `DESIGN.md` §3 — to be decided before Phase 2.
+already provides. See `DESIGN.md` §3.
 
 Until then `NumericValue` is a plain number, and the pressure the hatch was meant to
 relieve shows up instead as the honest question of whether an archetype is missing.
@@ -96,6 +96,12 @@ until the numbers stop moving. Three consequences, all good:
    Report it as `divergence`, name the node, show the amplification factor. This is
    the single most valuable output the engine can produce, and it comes free with
    the algorithm.
+
+   > **Challenged, planning Phase 2.** Bounded attempts and bounded capacity mean a
+   > retry storm _converges_ — to a terrible fixed point — so the finding comes from
+   > amplification at a settled solution rather than from failing to settle. The
+   > second sentence still holds: it is the most valuable output, and it still comes
+   > free. See `docs/MILESTONE-2.md`.
 
 3. **Circuit breakers become legible.** A breaker is the thing that caps the
    iteration. Add one and watch the same design converge. That's a lesson no amount

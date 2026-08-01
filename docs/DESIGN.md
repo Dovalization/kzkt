@@ -174,11 +174,17 @@ hole in the constraint the whole registry design rests on. The counter-argument 
 though: seven archetypes is a bet that seven is enough, and the hatch is the pressure
 valve for when it isn't.
 
-**Decide before Phase 2.** Reinstating it is additive — one arm on the `NumericValue`
-union, which is kept as a named alias at every position such a value could occupy
-precisely so this stays a one-line change. Until then a component that writes one gets a
-loud failure naming the field, which is the honest behaviour for a hatch that does not
-exist.
+**Decided at the Phase 2 gate, 2026-08-01: it stays removed.** Phase 2 applies no pressure
+to it — retries, timeouts and breakers are plain numbers on edges, not capacity formulas,
+so the archetype question never arises. The answer to the question above is therefore "not
+yet demonstrated either way", and the honest thing was to record that rather than build a
+sandbox against a hypothetical.
+
+Reinstating stays additive — one arm on the `NumericValue` union, which is kept as a named
+alias at every position such a value could occupy precisely so this stays a one-line change.
+Until then a component that writes one gets a loud failure naming the field, which is the
+honest behaviour for a hatch that does not exist. **Re-ask when a real component cannot be
+expressed by an archetype plus `affects` — not on a schedule.**
 
 Notable decisions:
 
@@ -247,6 +253,17 @@ offered load. Iterate until stable. Three consequences:
    that's the finding, not a bug. Report `divergence` with the node and the amplification
    factor. This is the single most valuable output the engine can produce and it comes
    free with the algorithm. Cap at ~50 iterations and treat the cap as divergence.
+
+   > **Challenged, planning Phase 2 — this point does not survive the closed form.**
+   > `expectedRetries` is bounded by the attempt budget and `served` is bounded by
+   > capacity, so a cycle containing anything with a ceiling is bounded too. A retry
+   > storm **converges**, to a terrible fixed point: failure high, multiplier pinned at
+   > the budget, mutual saturation. Non-convergence means something narrower and less
+   > interesting — a cycle with no ceiling anywhere. Building the headline finding on
+   > `converged: false` would have shipped one that never fires on the case it was
+   > written for. It is reported from amplification at a settled solution instead. See
+   > `docs/MILESTONE-2.md`; this paragraph is rewritten when that lands.
+
 3. **Circuit breakers become legible.** A breaker caps the iteration. Add one, watch the
    same design converge. No LLM prose teaches that as well.
 

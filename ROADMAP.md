@@ -157,16 +157,37 @@ Promoted out of the Phase 1.5 notes, where it read as a closing aside. It was a
 gate, and it was the only thing standing between a built Phase 1 and the most
 differentiated work in the project.
 
-### Phase 2 — Retries, timeouts, and the fixed point
+### Phase 2 — Retries, timeouts, and the fixed point (in progress)
 
 Where propagation stops being a forward pass. Offered load depends on downstream
 failure rate; downstream failure rate depends on offered load, so it iterates to
-a fixed point. Three things then fall out of the algorithm rather than being
-built as features: cascading failure is emergent, non-convergence _is_ the retry
-storm, and circuit breakers become legible because a breaker is what caps the
-iteration.
+a fixed point. Cascading failure then falls out of the algorithm rather than
+being built as a feature, and circuit breakers become legible because a breaker
+is what caps the iteration.
 
 This is the most differentiated work in the project.
+
+Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-2.md`.
+
+| Step                                             | State |
+| ------------------------------------------------ | ----- |
+| 0. Rename `engine/solve/` → `engine/solver/`     | done  |
+| 1. Failure arithmetic — `solver/failure.ts`      | done  |
+| 1b. Parity test pinning today's numbers          | next  |
+| 2. Restructure the iteration                     |       |
+| 3. Errors propagate upstream                     |       |
+| 4. Outcome classification and findings           |       |
+| 5. Latency cost of retries                       |       |
+| 6. Surface it — edge panel and findings strip    |       |
+| 7. Registry corpus — a cache to point a retry at |       |
+
+**One claim in the design docs does not survive contact with the closed form.**
+`DESIGN.md` §4 and `SCHEMA.md` both say non-convergence _is_ the retry storm.
+It is not: `attemptMultiplier` is bounded by the attempt budget and `served` is
+bounded by capacity, so a cycle containing anything with a ceiling is bounded
+too. **A retry storm converges — to a terrible fixed point.** It is reported
+from amplification at a settled solution rather than from `converged: false`.
+Both documents are corrected when step 4 lands; see `docs/MILESTONE-2.md`.
 
 **Part of the machinery arrived early, in step 5.** Propagation already iterates
 rather than sweeping topologically, with an iteration cap, a convergence epsilon

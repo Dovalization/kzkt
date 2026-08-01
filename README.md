@@ -137,13 +137,22 @@ importing the renderer, and a server-only module missing its marker.
 
 ## Open
 
-Name. Whether the `Expr` escape hatch should exist at all (`docs/DESIGN.md` §3 —
-decide before Phase 2). Registry migration strategy. Async latency semantics.
+Name. Registry migration strategy. Async latency semantics — async edges sit
+outside the caller's budget, which is wrong for request/reply over a queue.
 Whether scenarios survive as onboarding. When cost modelling lands.
 
-Registry validation is no longer open: `ComponentDef` is a Zod schema and the
-rules its shape cannot express are checks on it, so a malformed component fails
-the build — naming the file and the field — rather than in CI.
+Two things came off this list rather than being answered by drift.
+
+**Registry validation.** `ComponentDef` is a Zod schema and the rules its shape
+cannot express are checks on it, so a malformed component fails the build —
+naming the file and the field — rather than in CI.
+
+**The `Expr` escape hatch**, asked and declined at the Phase 2 gate. It stays
+removed: nothing in the corpus used it, both documented examples turned out to
+be behaviour the archetype already provides, and Phase 2 applies no pressure to
+it either. Reinstating is one arm on a union, so the cost of waiting is nil.
+Re-ask when a real component cannot be expressed by an archetype plus `affects`
+— not on a schedule. `docs/DESIGN.md` §3.
 
 Canonicalisation is narrowed rather than open. `src/engine/content-hash.ts`
 settles it for the storage path; agreement across independent implementations is
