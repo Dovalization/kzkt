@@ -96,10 +96,12 @@ const mapNode = (
  * one of them is tidy: deleting the last positioned node should hand back the
  * scene you started with, not one carrying an empty husk.
  */
-const withLayout = (scene: Scene, layout: Record<string, LayoutHint>): Scene =>
-  Object.keys(layout).length > 0
-    ? { ...scene, layout }
-    : (Object.fromEntries(Object.entries(scene).filter(([key]) => key !== "layout")) as Scene);
+const withLayout = (scene: Scene, layout: Record<string, LayoutHint>): Scene => {
+  if (Object.keys(layout).length > 0) return { ...scene, layout };
+  const withoutLayout = { ...scene };
+  delete withoutLayout.layout;
+  return withoutLayout;
+};
 
 const writeLayout = (scene: Scene, nodeId: string, hint: LayoutHint): Scene =>
   withLayout(scene, { ...scene.layout, [nodeId]: hint });

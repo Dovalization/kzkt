@@ -17,15 +17,21 @@ import { type Scene } from "./schema";
  *
  * That indirection is exactly why the id went unnoticed. `assertSceneIntegrity`
  * is the check that now resolves it; see `scene-integrity.ts`.
+ *
+ * `idFactory` is a parameter, not a call to `crypto.randomUUID()` in here —
+ * invariant 1 forbids unseeded randomness anywhere in `engine/`. Every other
+ * id in the app is minted by its caller (`board.tsx`, `viewport-controls.ts`);
+ * this is the one factory function, so it takes the same mint as an argument
+ * instead of being the one exception.
  */
-export function createSeedScene(title = "Untitled design"): Scene {
+export function createSeedScene(idFactory: () => string, title = "Untitled design"): Scene {
   return {
     schema: "sdc/scene@1",
-    id: crypto.randomUUID(),
+    id: idFactory(),
     title,
     nodes: [
       {
-        id: crypto.randomUUID(),
+        id: idFactory(),
         component: "traffic.client",
         replicas: 1,
         // `params` stays absent, not `{}`. Sparse is the storage contract:

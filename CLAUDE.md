@@ -90,7 +90,7 @@ disagreement, it's rework.
 - **Pitched camera, not flat top-down.** _(DECIDED.)_ The board plane is z = 0 in a 3D
   world, projected through a pinhole camera pitched down at it — the grid converges to a
   real vanishing point, and `height` lifts nodes and group planes off the plane. All of
-  it goes through `src/render/projection.ts`, which is dependency-free with an exact
+  it goes through `src/engine/projection.ts`, which is dependency-free with an exact
   closed-form inverse. That inverse is what makes world-space picking possible: unproject
   the pointer into a world-space ray and intersect there, never project N candidates into
   screen space.
@@ -112,6 +112,7 @@ src/
     auth/  designs/
   engine/        schema, projection, content hash, solver/ ← PURE, fenced
   render/        Pixi scene, view builders         ← client-only, swappable
+  interaction/   viewport controls — gesture and pointer state → command
   lib/           prisma, env, registry, designs, result  ← infrastructure, not pure
   store/         scene store + command reducer     ← arrives in Phase 1 step 2
   auth.ts  auth.config.ts  proxy.ts

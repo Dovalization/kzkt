@@ -18,7 +18,7 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
  * `panStart: Point | null` alongside `marqueeFrom: Point | null` admits states
  * that cannot happen — both set at once, one set without the other — and every
  * reader then has to check for them. This shape has exactly the states a
- * pointer can be in, and grows a `move` arm in step 3b without touching any of
+ * pointer can be in — the `move` arm, added in step 3b, needed no changes to
  * the existing ones.
  */
 export type Gesture =

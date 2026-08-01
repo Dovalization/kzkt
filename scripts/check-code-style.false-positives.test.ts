@@ -300,6 +300,87 @@ export function Loader() {
   });
 });
 
+describe("PU001 — engine purity", () => {
+  it("leaves crypto.subtle alone, which is deterministic hashing rather than an RNG", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/hash.ts",
+      `
+export async function hashOf(bytes: Uint8Array): Promise<ArrayBuffer> {
+  return crypto.subtle.digest("SHA-256", bytes);
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+  });
+
+  it("leaves a comment that mentions the forbidden calls in prose", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/notes.ts",
+      `
+// No crypto.randomUUID(), no Date.now(), no Math.random() anywhere here.
+export const PURE = true;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+  });
+
+  it("leaves crypto.randomUUID() alone outside engine/, where purity is not the rule", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/ids.ts",
+      `
+export function newId(): string {
+  return crypto.randomUUID();
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+  });
+
+  it("still flags crypto.randomUUID() inside engine/", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/new-thing.ts",
+      `
+export function createThing(): { id: string } {
+  return { id: crypto.randomUUID() };
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "PU001")).toEqual([expect.objectContaining({ ruleId: "PU001" })]);
+  });
+
+  it("still flags Date.now() and Math.random() inside engine/", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/engine/clock.ts",
+      `
+export function stamp(): number {
+  return Date.now();
+}
+
+export function jitter(): number {
+  return Math.random();
+}
+`.trim(),
+    );
+
+    const findings = findingsFor(repoRoot, "PU001");
+    expect(findings).toHaveLength(2);
+  });
+});
+
 describe("PR003 — boolean local names", () => {
   it("accepts a third-person verb phrase, which reads as a predicate", () => {
     const repoRoot = createRepo();

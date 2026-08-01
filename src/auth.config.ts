@@ -19,11 +19,9 @@ import type { NextAuthConfig } from "next-auth";
  * throwing, so a fresh clone runs. See `env.ts` for why that is the invariant
  * and not a convenience.
  */
-export const authConfig = {
+export default {
   providers: isAuthConfigured ? [GitHub] : [],
   pages: {
     signIn: "/sign-in",
   },
 } satisfies NextAuthConfig;
-
-export default authConfig;

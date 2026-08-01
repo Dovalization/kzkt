@@ -2,12 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 
+import { z } from "zod";
+
 import { auth } from "@/auth";
 import { createSeedScene } from "@/engine/new-scene";
 import { Scene } from "@/engine/schema";
 import * as designs from "@/lib/designs";
 import { isAuthConfigured } from "@/lib/env";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
+
+/** Design ids are cuids minted by Prisma — never trust the client's claim. */
+const DesignId = z.string().min(1);
 
 /**
  * Design mutations.
@@ -35,7 +40,10 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
-  const created = await designs.saveDesign({ userId, scene: createSeedScene() });
+  const created = await designs.saveDesign({
+    userId,
+    scene: createSeedScene(() => crypto.randomUUID()),
+  });
   if (created === null) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
@@ -51,23 +59,27 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
  * case this would mostly be protecting against.
  *
  * `scene` is `unknown` because it arrives from a client, and typing a parameter
- * `Scene` at a trust boundary asserts exactly what has not been checked.
+ * `Scene` at a trust boundary asserts exactly what has not been checked. `id`
+ * is `unknown` for the same reason — a TypeScript annotation is not a check.
  */
-export async function saveScene(id: string, scene: unknown): Promise<Result<{ hash: string }>> {
+export async function saveScene(id: unknown, scene: unknown): Promise<Result<{ hash: string }>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(id);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
 
   const parsed = Scene.safeParse(scene);
   if (!parsed.success) return fail("That does not look like a scene.", 400);
 
   // Read first, so saving a scene cannot silently wipe a workload: `saveDesign`
   // treats an absent `workload` the same as an explicit null.
-  const existing = await designs.getDesign(userId, id);
+  const existing = await designs.getDesign(userId, parsedId.data);
   if (existing === null) return notFound();
 
   const saved = await designs.saveDesign({
     userId,
-    id,
+    id: parsedId.data,
     scene: parsed.data,
     workload: existing.workload,
   });
@@ -77,35 +89,14 @@ export async function saveScene(id: string, scene: unknown): Promise<Result<{ ha
   return succeed({ hash: saved.contentHash });
 }
 
-export async function renameDesign(id: string, title: string): Promise<Result<null>> {
+export async function removeDesign(id: unknown): Promise<Result<null>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
-  const trimmed = title.trim();
-  if (trimmed.length === 0) return fail("A design needs a title.", 400);
+  const parsedId = DesignId.safeParse(id);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
 
-  const existing = await designs.getDesign(userId, id);
-  if (existing === null) return notFound();
-
-  // The title lives in the scene; the column is a projection of it. Writing
-  // through the scene is what keeps that true.
-  const saved = await designs.saveDesign({
-    userId,
-    id,
-    scene: { ...existing.scene, title: trimmed },
-    workload: existing.workload,
-  });
-  if (saved === null) return notFound();
-
-  revalidatePath("/designs");
-  return succeed(null);
-}
-
-export async function removeDesign(id: string): Promise<Result<null>> {
-  const userId = await requireUserId();
-  if (!userId) return unauthorized();
-
-  const deleted = await designs.deleteDesign(userId, id);
+  const deleted = await designs.deleteDesign(userId, parsedId.data);
   if (!deleted) return notFound();
 
   revalidatePath("/designs");

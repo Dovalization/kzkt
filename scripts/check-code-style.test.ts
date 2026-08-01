@@ -427,7 +427,7 @@ export function DemoAction() {
     );
   });
 
-  it("reports client mutation fetches outside explicit API surfaces", () => {
+  it("reports client mutation fetches that bypass Server Actions", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
@@ -438,21 +438,6 @@ export function DemoAction() {
 export function SaveButton() {
   async function save() {
     await fetch("/api/demo", { method: "POST" });
-  }
-
-  return <button onClick={save}>Save</button>;
-}
-`.trim(),
-    );
-    writeRepoFile(
-      repoRoot,
-      "src/app/studio/save-button.tsx",
-      `
-"use client";
-
-export function StudioSaveButton() {
-  async function save() {
-    await fetch("/api/studio/demo", { method: "POST" });
   }
 
   return <button onClick={save}>Save</button>;

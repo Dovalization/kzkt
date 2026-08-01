@@ -1,10 +1,12 @@
+"use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { resolvePositions } from "@/engine/layout";
 import { portAnchors } from "@/engine/node-geometry";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
-import { loadComponentRegistry } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { createScene, type PendingConnection, type Scene as SceneView } from "@/render/scene";
 
 import { InsertionMenu } from "./insertion-menu";
@@ -31,7 +33,6 @@ import type { SceneStore } from "@/store/scene-store";
  * with no canvas at all.
  */
 
-const REGISTRY = loadComponentRegistry();
 const COMPONENTS = [...REGISTRY.values()];
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
@@ -41,9 +42,9 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
 const pendingFor = (gesture: Gesture, scene: SceneStore): PendingConnection | undefined => {
   if (gesture.kind !== "connect") return undefined;
 
-  const document_ = scene.getState().scene;
-  const node = document_.nodes.find((each) => each.id === gesture.fromNode);
-  const position = resolvePositions(document_).get(gesture.fromNode);
+  const sceneDocument = scene.getState().scene;
+  const node = sceneDocument.nodes.find((each) => each.id === gesture.fromNode);
+  const position = resolvePositions(sceneDocument).get(gesture.fromNode);
   const component = node ? REGISTRY.get(node.component) : undefined;
   if (!position || !component) return undefined;
 

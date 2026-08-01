@@ -1217,6 +1217,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Store stays renderer-agnostic        | Lint-enforced        | `no-restricted-imports`            |
 | Renderer never reaches the server    | Test/script-enforced | `BD001`                            |
 | Server-only modules marked as such   | Test/script-enforced | `BD002`                            |
+| engine/ has no clock, RNG, I/O       | Test/script-enforced | `PU001`                            |
 | Project rule catalog                 | Test/script-enforced | `pnpm check:style-rules`           |
 | Full gate                            | Test/script-enforced | `pnpm check`                       |
 | Every commit                         | Test/script-enforced | `.husky/pre-commit`                |
@@ -1254,6 +1255,7 @@ Do not imply a rule is automated when it is only a review preference.
 | `ZD`   | raw JSON and static JSON boundary parsing                                                            |
 | `AX`   | clickable semantics, image alt text, icon-button names                                               |
 | `BD`   | the server/client boundary ESLint cannot see                                                         |
+| `PU`   | engine/ purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see   |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.

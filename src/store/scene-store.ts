@@ -233,7 +233,6 @@ export function createSceneStore(
         ...(workload ? { workload } : repointedWorkload(get().workload, scene)),
         base: scene,
         scene,
-        ...(workload ? { workload } : {}),
         history: [],
         cursor: -1,
         coalesceKey: undefined,

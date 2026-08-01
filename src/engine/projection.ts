@@ -73,13 +73,8 @@ export const DEFAULT_CAMERA: Camera = {
   yaw: 0,
 };
 
-/**
- * Camera distance for a zoom level. Exported because interaction needs it to
- * know when the camera would sink below the top of an elevated node — past
- * that point a ray at that height never meets the plane and unprojection
- * correctly returns null.
- */
-export const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
+/** Camera distance for a zoom level. */
+const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
 
 const clampPitch = (pitch: number): number => Math.min(Math.max(pitch, MIN_PITCH), Math.PI / 2);
 
@@ -115,9 +110,9 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
     };
   };
 
-  const unprojectAt = (screen_: Point, height: number): Point | null => {
-    const u = (screen_.x - centerX) / focal;
-    const v = -(screen_.y - centerY) / focal;
+  const unprojectAt = (screenPoint: Point, height: number): Point | null => {
+    const u = (screenPoint.x - centerX) / focal;
+    const v = -(screenPoint.y - centerY) / focal;
 
     const denominator = sinPitch - v * cosPitch;
     if (denominator <= EPSILON) return null;
@@ -139,7 +134,7 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
     depthAt: (world, height = 0) => toEye(world, height).z,
     scaleAt: (world, height = 0) => focal / toEye(world, height).z,
     unprojectAt,
-    unprojectGround: (screen_) => unprojectAt(screen_, 0),
+    unprojectGround: (screenPoint) => unprojectAt(screenPoint, 0),
     horizonY: centerY - focal * (sinPitch / cosPitch),
   };
 };

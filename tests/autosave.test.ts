@@ -31,7 +31,11 @@ const REGISTRY = loadComponentRegistry();
 const SCENE_KEY = "sdc:scene";
 const QUARANTINE_KEY = "sdc:scene:rejected";
 
-const store = () => createSceneStore(createSeedScene("Draft"), createDefaultWorkload("any"));
+const store = () =>
+  createSceneStore(
+    createSeedScene(() => crypto.randomUUID(), "Draft"),
+    createDefaultWorkload("any"),
+  );
 
 beforeEach(() => {
   stored.clear();
@@ -119,7 +123,10 @@ describe("restoreScene", () => {
   });
 
   it("returns the scene from the last session", async () => {
-    stored.set(SCENE_KEY, createSeedScene("Yesterday"));
+    stored.set(
+      SCENE_KEY,
+      createSeedScene(() => crypto.randomUUID(), "Yesterday"),
+    );
 
     await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toMatchObject({ title: "Yesterday" });
   });
@@ -139,7 +146,7 @@ describe("restoreScene", () => {
     // Structurally perfect and unopenable — the case Zod cannot catch, and the
     // reason `findIntegrityProblems` runs here too.
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const seed = createSeedScene("Stale");
+    const seed = createSeedScene(() => crypto.randomUUID(), "Stale");
     stored.set(SCENE_KEY, {
       ...seed,
       nodes: seed.nodes.map((node) => ({ ...node, component: "compute.retired" })),
@@ -163,12 +170,18 @@ describe("sceneSlot", () => {
     // one key, so opening a cloud design silently replaced an unsaved anonymous
     // draft — and then `/` showed the design *as* the draft. Everything was
     // green, because nothing here had ever run two documents at once.
-    const draft = createSceneStore(createSeedScene("My draft"), createDefaultWorkload("any"));
+    const draft = createSceneStore(
+      createSeedScene(() => crypto.randomUUID(), "My draft"),
+      createDefaultWorkload("any"),
+    );
     const stopDraft = startAutosave(draft, sceneSlot(), { debounceMs: 500 });
     draft.getState().dispatch({ op: "setReplicas", nodeId: nodeId(draft), replicas: 2 }, "scaled");
     stopDraft();
 
-    const opened = createSceneStore(createSeedScene("Cloud design"), createDefaultWorkload("any"));
+    const opened = createSceneStore(
+      createSeedScene(() => crypto.randomUUID(), "Cloud design"),
+      createDefaultWorkload("any"),
+    );
     const stopOpened = startAutosave(opened, sceneSlot("abc"), { debounceMs: 500 });
     opened
       .getState()
@@ -182,7 +195,10 @@ describe("sceneSlot", () => {
   it("quarantines into the slot's own bin, not a shared one", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     stored.set(sceneSlot("abc"), { schema: "sdc/scene@1", nodes: "not an array" });
-    stored.set(sceneSlot(), createSeedScene("Untouched draft"));
+    stored.set(
+      sceneSlot(),
+      createSeedScene(() => crypto.randomUUID(), "Untouched draft"),
+    );
 
     await expect(restoreScene(sceneSlot("abc"), REGISTRY)).resolves.toBeNull();
 

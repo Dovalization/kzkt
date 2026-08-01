@@ -6,7 +6,7 @@ import { createSeedScene } from "@/engine/new-scene";
 import type { Scene } from "@/engine/schema";
 
 const sceneWith = (overrides: Partial<Scene>): Scene => ({
-  ...createSeedScene("Fixed"),
+  ...createSeedScene(() => crypto.randomUUID(), "Fixed"),
   ...overrides,
 });
 
@@ -64,16 +64,18 @@ describe("a new scene", () => {
     // to name a component that does not exist: the test copied the value out of
     // the code instead of out of the registry. `tests/scene-integrity.test.ts`
     // is the one that checks it resolves.
-    const scene = createSeedScene();
+    const scene = createSeedScene(() => crypto.randomUUID());
     expect(scene.nodes).toHaveLength(1);
     expect(scene.nodes[0]?.component).toBe("traffic.client");
   });
 
   it("leaves params absent rather than empty, because storage is sparse", () => {
-    expect(createSeedScene().nodes[0]).not.toHaveProperty("params");
+    expect(createSeedScene(() => crypto.randomUUID()).nodes[0]).not.toHaveProperty("params");
   });
 
   it("gets a fresh id each time", () => {
-    expect(createSeedScene().id).not.toBe(createSeedScene().id);
+    expect(createSeedScene(() => crypto.randomUUID()).id).not.toBe(
+      createSeedScene(() => crypto.randomUUID()).id,
+    );
   });
 });

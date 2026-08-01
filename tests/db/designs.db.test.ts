@@ -57,7 +57,10 @@ describe("design ownership", () => {
   it("does not let one user read another's design", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({ userId: alice.id, scene: createSeedScene("Alice's") });
+    const hers = await saveOrFail({
+      userId: alice.id,
+      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+    });
 
     expect(await getDesign(bob.id, hers.id)).toBeNull();
     expect(await getDesign(alice.id, hers.id)).not.toBeNull();
@@ -66,12 +69,15 @@ describe("design ownership", () => {
   it("does not let one user overwrite another's design", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({ userId: alice.id, scene: createSeedScene("Alice's") });
+    const hers = await saveOrFail({
+      userId: alice.id,
+      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+    });
 
     const attempt = await saveDesign({
       userId: bob.id,
       id: hers.id,
-      scene: createSeedScene("Bob was here"),
+      scene: createSeedScene(() => crypto.randomUUID(), "Bob was here"),
     });
 
     expect(attempt).toBeNull();
@@ -82,7 +88,10 @@ describe("design ownership", () => {
   it("does not let one user delete another's design", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({ userId: alice.id, scene: createSeedScene("Alice's") });
+    const hers = await saveOrFail({
+      userId: alice.id,
+      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+    });
 
     expect(await deleteDesign(bob.id, hers.id)).toBe(false);
     expect(await getDesign(alice.id, hers.id)).not.toBeNull();
@@ -95,8 +104,11 @@ describe("design ownership", () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
 
-    await saveOrFail({ userId: alice.id, scene: createSeedScene("Hers") });
-    await saveOrFail({ userId: bob.id, scene: createSeedScene("His") });
+    await saveOrFail({
+      userId: alice.id,
+      scene: createSeedScene(() => crypto.randomUUID(), "Hers"),
+    });
+    await saveOrFail({ userId: bob.id, scene: createSeedScene(() => crypto.randomUUID(), "His") });
 
     expect((await listDesigns(alice.id)).map((design) => design.title)).toEqual(["Hers"]);
     expect((await listDesigns(bob.id)).map((design) => design.title)).toEqual(["His"]);
@@ -106,7 +118,10 @@ describe("design ownership", () => {
 describe("saving", () => {
   it("derives the title column from the scene", async () => {
     const alice = await createUser("alice@example.test");
-    const saved = await saveOrFail({ userId: alice.id, scene: createSeedScene("From the scene") });
+    const saved = await saveOrFail({
+      userId: alice.id,
+      scene: createSeedScene(() => crypto.randomUUID(), "From the scene"),
+    });
 
     const row = await prisma.design.findUniqueOrThrow({ where: { id: saved.id } });
     expect(row.title).toBe("From the scene");
@@ -114,7 +129,7 @@ describe("saving", () => {
 
   it("stores a content hash that survives a round trip", async () => {
     const alice = await createUser("alice@example.test");
-    const scene = createSeedScene("Round trip");
+    const scene = createSeedScene(() => crypto.randomUUID(), "Round trip");
     const saved = await saveOrFail({ userId: alice.id, scene });
 
     const loaded = await getDesign(alice.id, saved.id);

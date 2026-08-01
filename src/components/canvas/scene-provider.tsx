@@ -7,7 +7,7 @@ import { useStore } from "zustand";
 import { createSeedScene } from "@/engine/new-scene";
 import { createDefaultWorkload } from "@/engine/workload";
 import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
-import { loadComponentRegistry } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
 
 import type { OpenDesign } from "./workspace";
@@ -32,9 +32,6 @@ declare global {
   }
 }
 
-/** Registry lookups happen on this side of the wire, so the map is loaded here. */
-const REGISTRY = loadComponentRegistry();
-
 interface SceneProviderProps {
   children: ReactNode;
   /** A design opened from the cloud. Absent means this is the local draft. */
@@ -43,7 +40,7 @@ interface SceneProviderProps {
 
 export function SceneProvider({ children, design }: SceneProviderProps) {
   const [store] = useState(() => {
-    const scene = design?.scene ?? createSeedScene();
+    const scene = design?.scene ?? createSeedScene(() => crypto.randomUUID());
     // The workload names its source node, so it cannot be built before there is
     // a scene to point at — which is also why the seed scene must have a node.
     return createSceneStore(scene, createDefaultWorkload(scene.nodes[0]?.id ?? ""));

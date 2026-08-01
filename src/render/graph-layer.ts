@@ -159,11 +159,11 @@ export const drawNodes = (
       ];
 
       strokes.forEach(([from, to]) => {
-        const a = projector.project(from);
-        const b = projector.project(to);
+        const fromScreen = projector.project(from);
+        const toScreen = projector.project(to);
         graphics
-          .moveTo(a.x, a.y)
-          .lineTo(b.x, b.y)
+          .moveTo(fromScreen.x, fromScreen.y)
+          .lineTo(toScreen.x, toScreen.y)
           .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.8 * scale), cap: "round" });
       });
     });
@@ -253,9 +253,9 @@ export const drawEdges = (
     const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
     const bow = edgeControlPoint(start, end);
 
-    const a = projector.project(start);
+    const startScreen = projector.project(start);
     const control = projector.project(bow);
-    const b = projector.project(end);
+    const endScreen = projector.project(end);
     const isSelected = selected.has(edge.id);
     const width = Math.max(1, (isSelected ? 3.4 : 2) * projector.scaleAt(bow));
     const colour = isSelected ? PALETTE.nodeSelected : PALETTE.edge;
@@ -266,12 +266,12 @@ export const drawEdges = (
     // gaps passed under it, and an edge is a fact about the design whether or
     // not anything is flowing down it.
     graphics
-      .moveTo(a.x, a.y)
-      .quadraticCurveTo(control.x, control.y, b.x, b.y)
+      .moveTo(startScreen.x, startScreen.y)
+      .quadraticCurveTo(control.x, control.y, endScreen.x, endScreen.y)
       .stroke({ color: colour, width, alpha: state ? 0.45 : 0.9, cap: "round" });
 
     if (state && state.attemptedRps > 0) {
-      strokeFlowDashes(graphics, [a, control, b], {
+      strokeFlowDashes(graphics, [startScreen, control, endScreen], {
         phase: elapsedSeconds * dashSpeed(state),
         color: colour,
         width: width * 1.35,
@@ -280,19 +280,19 @@ export const drawEdges = (
 
     // Arrowhead in screen space, aimed along the curve's final tangent, which
     // for a quadratic is the control-to-end direction.
-    const angle = Math.atan2(b.y - control.y, b.x - control.x);
+    const angle = Math.atan2(endScreen.y - control.y, endScreen.x - control.x);
     const size = Math.max(6, 9 * projector.scaleAt(end));
     const wing = 2.5;
 
     graphics
-      .moveTo(b.x, b.y)
+      .moveTo(endScreen.x, endScreen.y)
       .lineTo(
-        b.x - size * Math.cos(angle - Math.PI / wing),
-        b.y - size * Math.sin(angle - Math.PI / wing),
+        endScreen.x - size * Math.cos(angle - Math.PI / wing),
+        endScreen.y - size * Math.sin(angle - Math.PI / wing),
       )
       .lineTo(
-        b.x - size * Math.cos(angle + Math.PI / wing),
-        b.y - size * Math.sin(angle + Math.PI / wing),
+        endScreen.x - size * Math.cos(angle + Math.PI / wing),
+        endScreen.y - size * Math.sin(angle + Math.PI / wing),
       )
       .closePath()
       .fill({ color: colour, alpha: 0.95 });

@@ -111,10 +111,22 @@ export default defineConfig([
   {
     // Invariant 1: solve() is pure. Same input, same output. `lib/` is where
     // Prisma, env and IndexedDB live, so it is on the wrong side of this line
-    // even though it reads like a utility folder.
+    // even though it reads like a utility folder. `interaction/` touches the
+    // DOM and the viewport; `auth`/`auth.config`/`proxy` are Next.js and
+    // Prisma concerns — none of them belong on the pure side of this line.
     files: ["src/engine/**/*.ts"],
     rules: forbid(
-      ["app", "components", "render", "store", "lib"],
+      [
+        "app",
+        "components",
+        "render",
+        "store",
+        "lib",
+        "interaction",
+        "auth",
+        "auth.config",
+        "proxy",
+      ],
       "engine/ must stay pure — no renderer, no React, no I/O, no ambient state. ComponentDefs arrive as arguments; the engine never loads them. If it needs a helper, the helper belongs in engine/.",
     ),
   },
@@ -122,7 +134,7 @@ export default defineConfig([
     // The document is renderer-agnostic and headlessly mutable.
     files: ["src/store/**/*.ts"],
     rules: forbid(
-      ["app", "components", "render"],
+      ["app", "components", "render", "interaction", "auth", "auth.config", "proxy"],
       "store/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it.",
     ),
   },

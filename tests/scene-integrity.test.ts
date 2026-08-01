@@ -38,7 +38,7 @@ describe("a scene entering the system", () => {
     // The regression guard for the bug that motivated this module: the seed
     // scene named `client`, the registry declares `traffic.client`, and every
     // test passed because nothing resolved component ids.
-    expect(problems(createSeedScene())).toEqual([]);
+    expect(problems(createSeedScene(() => crypto.randomUUID()))).toEqual([]);
   });
 
   it("accepts a well-formed scene", () => {

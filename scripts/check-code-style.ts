@@ -53,7 +53,7 @@ import ts from "typescript";
  * wrong one it resembles, because a rule that fires on neither is as broken as
  * one that fires on both.
  */
-const RULE_FAMILIES = ["CS", "RC", "PR", "ST", "NX", "ZD", "AX", "BD"] as const;
+const RULE_FAMILIES = ["CS", "RC", "PR", "ST", "NX", "ZD", "AX", "BD", "PU"] as const;
 const SEVERITIES = ["error", "warn", "info"] as const;
 
 type RuleFamily = (typeof RULE_FAMILIES)[number];
@@ -136,7 +136,14 @@ const SERVER_ONLY_MODULES = new Set<string>(["src/lib/env.ts", "src/lib/prisma.t
 const FILE_LINE_BUDGET = 500;
 const FUNCTION_LINE_BUDGET = 400;
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const CLIENT_MUTATION_ROUTE_HANDLER_PREFIXES = ["src/app/studio/"];
+
+/**
+ * ST001's one deliberate exception. `solve()` reads the whole document — any
+ * command can change the numbers — so there is no narrower slice to select;
+ * see the file's own header comment. Named here, in the open, rather than an
+ * inline disable ST001 has no mechanism for.
+ */
+const WHOLE_SCENE_SUBSCRIBERS = new Set<string>(["src/components/canvas/solution-provider.tsx"]);
 
 function toPosixPath(filePath: string): string {
   return filePath.split(path.sep).join("/");
@@ -1328,11 +1335,7 @@ function propertyAssignmentValue(
 }
 
 function clientMutationFetchFindings(file: SourceFile): Finding[] {
-  if (
-    !isUseClientFile(file) ||
-    isTestOrStoryFile(file) ||
-    CLIENT_MUTATION_ROUTE_HANDLER_PREFIXES.some((prefix) => file.path.startsWith(prefix))
-  ) {
+  if (!isUseClientFile(file) || isTestOrStoryFile(file)) {
     return [];
   }
 
@@ -1723,20 +1726,22 @@ const storeRules: Rule[] = [
      * component needs, which is visible in the selector.
      */
     run: ({ sourceFiles }) =>
-      sourceFiles.flatMap((file) =>
-        lineFindings(
-          file,
-          "ST001",
-          "error",
-          (line) =>
-            // `useScene(s => s)` or `useScene(s => s.scene)` — the whole state
-            // or the whole document, either of which re-renders on every edit.
-            /\buseScene\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1(\.scene)?\s*\)/.test(line) ||
-            // `useStore(store)` with no selector at all.
-            /\buseStore\s*\(\s*[\w.]+\s*\)/.test(line),
-          "Use a selector for the exact store slice needed by the component. Subscribing to the whole scene re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
+      sourceFiles
+        .filter((file) => !WHOLE_SCENE_SUBSCRIBERS.has(file.path))
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "ST001",
+            "error",
+            (line) =>
+              // `useScene(s => s)` or `useScene(s => s.scene)` — the whole state
+              // or the whole document, either of which re-renders on every edit.
+              /\buseScene\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1(\.scene)?\s*\)/.test(line) ||
+              // `useStore(store)` with no selector at all.
+              /\buseStore\s*\(\s*[\w.]+\s*\)/.test(line),
+            "Use a selector for the exact store slice needed by the component. Subscribing to the whole scene re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
+          ),
         ),
-      ),
   },
   {
     id: "ST002",
@@ -1883,7 +1888,12 @@ const boundaryRules: Rule[] = [
     description: "Server components do not reach the renderer.",
     run: ({ sourceFiles }) =>
       sourceFiles
-        .filter((file) => file.path.startsWith("src/app/") && !isUseClientFile(file))
+        .filter(
+          (file) =>
+            file.path.startsWith("src/") &&
+            !file.path.startsWith("src/render/") &&
+            !isUseClientFile(file),
+        )
         .flatMap((file) =>
           lineFindings(
             file,
@@ -1914,6 +1924,41 @@ const boundaryRules: Rule[] = [
   },
 ];
 
+/**
+ * `no-restricted-imports` in `eslint.config.ts` fences `engine/` at the
+ * import level — it cannot see a call. `new-scene.ts` shipped `crypto
+ * .randomUUID()` inside `engine/` for exactly that reason: invariant 1 says
+ * no unseeded RNG anywhere in `engine/`, and nothing mechanical was watching
+ * for it. This is the line-level check that would have caught it.
+ */
+const purityRules: Rule[] = [
+  {
+    id: "PU001",
+    family: "PU",
+    description: "engine/ stays pure — no clock, no RNG, no I/O, no storage.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter((file) => file.path.startsWith("src/engine/"))
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "PU001",
+            "error",
+            (line) =>
+              /\bDate\.now\s*\(/.test(line) ||
+              /\bnew\s+Date\s*\(/.test(line) ||
+              /\bMath\.random\s*\(/.test(line) ||
+              /\bcrypto\.randomUUID\s*\(/.test(line) ||
+              /\bfetch\s*\(/.test(line) ||
+              /\blocalStorage\b/.test(line) ||
+              /\bsessionStorage\b/.test(line) ||
+              /\bindexedDB\b/.test(line),
+            "engine/ must stay pure (invariant 1) — no clock, no RNG, no I/O, no ambient storage. Take the value as an argument instead: ids arrive on the command, timestamps and randomness arrive from the caller.",
+          ),
+        ),
+  },
+];
+
 export const RULES: Rule[] = [
   ...codeShapeRules,
   ...reactComponentRules,
@@ -1923,6 +1968,7 @@ export const RULES: Rule[] = [
   ...zodBoundaryRules,
   ...accessibilityRules,
   ...boundaryRules,
+  ...purityRules,
 ];
 
 function selectedRules(families?: Set<RuleFamily>): Rule[] {
