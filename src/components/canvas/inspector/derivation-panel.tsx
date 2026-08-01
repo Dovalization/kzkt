@@ -8,6 +8,17 @@ const round = (value: number) =>
   Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2));
 
 /**
+ * A `percent` term stores the same 0–1 fraction every status readout in the
+ * inspector does (see `node-panel.tsx`'s `state.utilisation * 100`) — it is
+ * not pre-scaled, so the renderer is what turns it into the number and the
+ * `%` a reader expects, the same way every other percent in this app is shown.
+ */
+const formatTermValue = (term: Derivation["terms"][number]): string => {
+  if (term.unit === "percent") return `${round(term.value * 100)}%`;
+  return `${round(term.value)}${term.unit && term.unit !== "count" ? ` ${term.unit}` : ""}`;
+};
+
+/**
  * The solver's working, which is the answer to "why is this 320%?".
  *
  * The equation is shown and never evaluated — it is a sentence about how the
@@ -26,10 +37,7 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
         {derivation.terms.map((term) => (
           <div key={term.label} className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-muted-foreground">{term.label}</dt>
-            <dd className="font-mono text-xs">
-              {round(term.value)}
-              {term.unit && term.unit !== "count" ? ` ${term.unit}` : ""}
-            </dd>
+            <dd className="font-mono text-xs">{formatTermValue(term)}</dd>
           </div>
         ))}
       </dl>
