@@ -95,7 +95,7 @@ transform-based renderer is a rewrite, not a refactor.
 
 Boots to an empty dark board whose grid converges to a real vanishing point.
 
-### Phase 1 — The thing runs (built; the check is open)
+### Phase 1 — The thing runs (done)
 
 **Goal:** drop a client, an app server and a database on a canvas, turn traffic
 up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
@@ -115,9 +115,8 @@ an edge and change its fan-out, and the numbers move"_, which cannot pass before
 the solver exists; the numbering is left alone because it is referenced
 elsewhere.
 
-**Phase 1 is not finished.** Every step is built; the check that closes it is
-not answered, and that is the only thing left in it — see "The check between
-Phase 1 and Phase 2" below.
+**Phase 1 is closed.** All six steps built, and the check that closes it answered
+yes on 2026-08-01 — see "The check between Phase 1 and Phase 2" below.
 
 ### Phase 1.5 — Framework, auth, cloud save (done)
 
@@ -139,23 +138,24 @@ design ownership is scoped inside the query via `updateMany`/`deleteMany`, not
 checked in application code first, so there is no window between the check and
 the write.
 
-### The check between Phase 1 and Phase 2 — OPEN
+### The check between Phase 1 and Phase 2 — ANSWERED YES, 2026-08-01
 
-**This is the whole bet.** Build a small design, turn the traffic up, and ask
-whether it is fun to poke at. If the answer is no, stop and work out why before
-Phase 2 — everything downstream is elaboration on this loop being compelling.
+**This was the whole bet.** Build a small design, turn the traffic up, and ask
+whether it is fun to poke at. If the answer had been no, the instruction was to
+stop and work out why before Phase 2, because everything downstream is
+elaboration on this loop being compelling.
 
-Promoted out of the Phase 1.5 notes, where it read as a closing aside. It is a
-gate, and it is the only thing standing between a built Phase 1 and the most
+Answered by Guilherme, at the canvas: **it's fun.** Phase 2 is unblocked.
+
+Recorded verbatim and short rather than written up, because the value of this
+gate is that it was asked before the answer was assumed — not that the answer
+came with an essay. The mechanical half was never the question and was already
+met: at 5.5x the store reads 275% behind a red face, the app server is amber at
+61%, the bar reports 38.2% shed, and nothing stutters.
+
+Promoted out of the Phase 1.5 notes, where it read as a closing aside. It was a
+gate, and it was the only thing standing between a built Phase 1 and the most
 differentiated work in the project.
-
-The mechanical half is met and is not the question: at 5.5x the store reads 275%
-behind a red face, the app server is amber at 61%, the bar reports 38.2% shed,
-and nothing stutters. Whether that is _interesting_ is a judgement, it has not
-been made, and it should not be made by whoever built it on the day they built
-it. Answer it deliberately, at the seed scene and at a graph you built yourself,
-and record the answer here either way — a "yes" that was never tested is how a
-project spends six months elaborating a loop nobody enjoyed.
 
 ### Phase 2 — Retries, timeouts, and the fixed point
 

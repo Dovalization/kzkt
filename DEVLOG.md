@@ -522,3 +522,17 @@ traffic up, and decide whether it is fun to poke at. That one is deliberately no
 here. The person who just spent a session making the numbers move is the worst-placed
 observer of whether watching them move is interesting, and a "yes" that was never actually
 tested is how a project spends six months elaborating a loop nobody enjoyed.
+
+### The answer
+
+**It's fun.** Answered at the canvas on 2026-08-01, and Milestone 1 closes on it.
+
+Two words is the whole entry, and that is the right length. The point of the gate was
+never to produce a verdict worth quoting — it was to make the question survive being
+asked at the end of a session that had every incentive to assume it. Written down before
+the work started, kept out of the hands of whoever did the work, answered separately.
+
+Worth keeping that shape. The cheapest way to spend six months elaborating a loop nobody
+enjoys is to never phrase the question as one that could come back no.
+
+Phase 2 is unblocked: retries, timeouts, and the fixed point.

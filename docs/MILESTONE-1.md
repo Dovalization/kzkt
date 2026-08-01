@@ -262,20 +262,22 @@ is not the Phase 2 fixed-point solver: the retry storm it was named for multipli
 _attempts_ past any capacity, and that needs the retry model. What exists is the bounded
 walk that makes a cycle terminate instead of overflowing the stack.
 
-## The check at the end
+## The check at the end — ANSWERED YES, 2026-08-01
 
 Build a small design and turn the traffic up. If the answer to "is this fun to poke at?"
 is no, stop and work out why before building milestone 2. The strategy in `DESIGN.md`
 rests entirely on this loop being compelling — everything downstream is elaboration.
 
-**The loop works; whether it is fun is not recorded here yet, and should not be recorded
-by whoever built it.** What can be said mechanically: the slider moves, the store goes red
-before the app server does, the app server goes amber for a reason the derivation can
-explain, and nothing stutters. That is the criterion for step 6 and it is met. It is not
-the criterion for this section, which is a judgement about whether the thing is worth
-poking at for its own sake — and the person who just spent the session making the numbers
-move is the worst-placed observer of that.
+**Answered by Guilherme, at the canvas: it's fun.** Milestone 1 is closed and Phase 2 is
+unblocked.
 
-Answer it deliberately, at the seed scene and at a graph you built yourself, and write the
-answer down either way. A "yes" that was never actually tested is how a project spends six
-months elaborating a loop nobody enjoyed.
+Left short on purpose. The value of this gate was that it got asked as a real question
+before the answer was assumed, not that the answer arrived with an essay attached — and
+the mechanical half was never what was in doubt. That half: the slider moves, the store
+goes red before the app server does, the app server goes amber for a reason the derivation
+can explain, and nothing stutters.
+
+Worth keeping the shape of this section for the next milestone. The question was written
+down before the work started, kept out of the hands of the person who did the work, and
+answered separately at the end. A "yes" that was never actually tested is how a project
+spends six months elaborating a loop nobody enjoyed.
