@@ -64,6 +64,46 @@ export const stepperBounds = (position: Point, delta: -1 | 1): WorldRect => {
   };
 };
 
+/**
+ * The utilisation bar, seated on the node's far edge.
+ *
+ * Opposite the stepper on purpose. Those are the two halves of the loop this
+ * tool exists for — change the replicas, read what it did — and putting them at
+ * opposite edges keeps the pointer off the number it is meant to be watching.
+ *
+ * Here rather than in the renderer because it is a rule about where a node's
+ * parts are, and `node-geometry` is where the painter and the picker agree on
+ * that. Nothing picks the bar today; it will read as clickable long before it
+ * is, and the answer should already be in one place when it becomes so.
+ */
+const UTILISATION_BAR = { height: 9, inset: 9 };
+
+export const utilisationBarBounds = (position: Point): WorldRect => {
+  const bounds = nodeBounds(position);
+
+  return {
+    minX: bounds.minX + UTILISATION_BAR.inset,
+    maxX: bounds.maxX - UTILISATION_BAR.inset,
+    maxY: bounds.maxY - UTILISATION_BAR.inset,
+    minY: bounds.maxY - UTILISATION_BAR.inset - UTILISATION_BAR.height,
+  };
+};
+
+/**
+ * The filled portion, clamped to the track.
+ *
+ * A bar cannot show 320% — it runs out of node — so past 100% it is full and
+ * the readout beside it carries the number. That is a real limitation of the
+ * form rather than a rounding choice, which is why `status` colours the whole
+ * face: the colour still moves after the bar has stopped being able to.
+ */
+export const utilisationFillBounds = (position: Point, utilisation: number): WorldRect => {
+  const track = utilisationBarBounds(position);
+  const filled = Math.min(1, Math.max(0, utilisation));
+
+  return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
+};
+
 export const PORT_RADIUS = 11;
 
 export interface PortAnchor {

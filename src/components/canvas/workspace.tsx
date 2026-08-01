@@ -6,6 +6,8 @@ import { Inspector } from "./inspector";
 import { InteractionProvider } from "./interaction-provider";
 import { SaveButton } from "./save-button";
 import { SceneProvider } from "./scene-provider";
+import { SolutionProvider } from "./solution-provider";
+import { TrafficBar } from "./traffic-bar";
 
 import type { Scene } from "@/engine/schema";
 import type { ReactNode } from "react";
@@ -49,18 +51,21 @@ export function Workspace({ account, design }: WorkspaceProps) {
   return (
     <SceneProvider design={design}>
       <InteractionProvider>
-        <div className="workspace">
-          <Board />
-          <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
-            <div className="border-b border-border p-4 empty:hidden">{account}</div>
-            {design && (
-              <div className="border-b border-border p-4">
-                <SaveButton designId={design.id} />
-              </div>
-            )}
-            <Inspector />
-          </aside>
-        </div>
+        <SolutionProvider>
+          <div className="workspace">
+            <TrafficBar />
+            <Board />
+            <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
+              <div className="border-b border-border p-4 empty:hidden">{account}</div>
+              {design && (
+                <div className="border-b border-border p-4">
+                  <SaveButton designId={design.id} />
+                </div>
+              )}
+              <Inspector />
+            </aside>
+          </div>
+        </SolutionProvider>
       </InteractionProvider>
     </SceneProvider>
   );

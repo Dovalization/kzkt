@@ -16,4 +16,26 @@ export const PALETTE = {
   portOut: 0x7dd3fc,
   edge: 0x5eb3d6,
   label: 0xdbeafe,
+  labelDim: 0x8fa9c4,
+  /** The unfilled part of a utilisation bar. Darker than the node it sits on. */
+  meterTrack: 0x0b1520,
+} as const;
+
+/**
+ * One colour per status, and the ramp is the point.
+ *
+ * Green through amber to red is the one encoding a reader does not have to be
+ * taught, which matters more here than palette harmony: the whole milestone is
+ * whether a database going red is legible at a glance. `down` breaks the ramp
+ * deliberately — it is not the far end of "busy", it is a different kind of
+ * thing, and colouring it darkest red would read as merely worse than
+ * saturated.
+ */
+export const STATUS_COLOUR = {
+  idle: 0x40566d,
+  healthy: 0x34d399,
+  queueing: 0xfbbf24,
+  shedding: 0xfb923c,
+  saturated: 0xf87171,
+  down: 0x8b5cf6,
 } as const;

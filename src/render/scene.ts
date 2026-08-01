@@ -13,7 +13,7 @@ import {
   type PendingConnection,
 } from "./graph-layer";
 
-import type { ComponentDef, Scene as SceneDocument } from "@/engine/schema";
+import type { ComponentDef, Scene as SceneDocument, SolveResult } from "@/engine/schema";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -51,6 +51,17 @@ export interface Scene {
   setSelectedEdges: (edgeIds: ReadonlySet<string>) => void;
   /** Screen-space, and absent when no marquee is being dragged. */
   setMarquee: (rect?: ScreenRect) => void;
+  /**
+   * The solver's answer, for status colour, the utilisation bars and the flow
+   * rate on each edge. Handed in like everything else — the renderer never
+   * calls `solve()`, so a fixture can draw a saturated board without one.
+   */
+  setSolution: (solution: SolveResult) => void;
+  /**
+   * Animation playback rate. Scales the render clock only; it reaches nothing
+   * the solver sees, which is what keeps `solve()` free of a time dimension.
+   */
+  setSpeed: (multiple: number) => void;
   /** The registry, for labels and port positions. Handed in, never loaded here. */
   setComponents: (components: ReadonlyMap<string, ComponentDef>) => void;
   /** The rubber-band line while an edge is being pulled from a port. */
@@ -58,6 +69,9 @@ export interface Scene {
   resize: () => void;
   destroy: () => void;
 }
+
+/** Longest interval a single frame may advance the animation clock by. */
+const MAX_FRAME_MS = 100;
 
 export const createScene = async (host: HTMLElement): Promise<Scene> => {
   const app = new Application();
@@ -95,30 +109,56 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     destroyed: boolean;
     camera: Camera;
     scene: SceneDocument | undefined;
+    solution: SolveResult | undefined;
     components: ReadonlyMap<string, ComponentDef>;
     pending: PendingConnection | undefined;
     selection: ReadonlySet<string>;
     selectedEdges: ReadonlySet<string>;
     marquee: ScreenRect | undefined;
     isAnimating: () => boolean;
+    speed: number;
+    /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
+    elapsed: number;
+    /** Timestamp of the previous animated frame, absent while paused. */
+    lastFrameAt: number | undefined;
   } = {
     frame: 0,
     destroyed: false,
     camera: DEFAULT_CAMERA,
     scene: undefined,
+    solution: undefined,
     components: new Map(),
     pending: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
     marquee: undefined,
     isAnimating: () => false,
+    speed: 1,
+    elapsed: 0,
+    lastFrameAt: undefined,
   };
 
-  const renderFrame = (): void => {
+  const renderFrame = (timestamp: number): void => {
     loop.frame = 0;
     // A frame can still be in flight when the host unmounts — React's strict
     // double-mount makes this reliable rather than rare.
     if (loop.destroyed) return;
+
+    // The clock advances only while animating, and only from the previous
+    // *animated* frame. Measuring from the last frame of any kind would bank
+    // the whole paused interval — and every pan and every parameter edit draws
+    // a frame — so resuming would jump the flow forward by however long you
+    // spent stopped, which reads as a glitch rather than as time passing.
+    const isAnimating = loop.isAnimating();
+    if (isAnimating && loop.lastFrameAt !== undefined) {
+      // Clamped, because a backgrounded tab suspends rAF entirely and the first
+      // frame back would otherwise carry the whole hidden interval. The dash
+      // pattern is periodic, so today that jump is invisible — this is here so
+      // the next thing driven off `elapsed` does not have to discover it.
+      const delta = Math.min(timestamp - loop.lastFrameAt, MAX_FRAME_MS);
+      loop.elapsed += (delta / 1000) * loop.speed;
+    }
+    loop.lastFrameAt = isAnimating ? timestamp : undefined;
 
     // `app.screen` is the view rectangle in stage coordinates, which is what
     // Graphics draws in. `renderer.width` is device pixels and would put the
@@ -129,17 +169,28 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     });
     drawBoard(board, projector, loop.camera);
 
-    const drawables = loop.scene ? drawableNodes(loop.scene, loop.components, projector) : [];
+    const drawables = loop.scene
+      ? drawableNodes(loop.scene, loop.components, projector, loop.solution)
+      : [];
     const byId = new Map(drawables.map((drawable) => [drawable.id, drawable]));
 
-    if (loop.scene) drawEdges(edges, projector, loop.scene, byId, loop.selectedEdges);
-    else edges.clear();
+    if (loop.scene) {
+      drawEdges(
+        edges,
+        projector,
+        loop.scene,
+        byId,
+        loop.selectedEdges,
+        loop.solution,
+        loop.elapsed,
+      );
+    } else edges.clear();
     drawNodes(nodes, projector, drawables, loop.selection);
     drawLabels(labels, labelPool, projector, drawables);
     drawOverlay(overlay, projector, loop.marquee, loop.pending);
     app.render();
 
-    if (loop.isAnimating()) {
+    if (isAnimating) {
       requestRender();
     }
   };
@@ -163,6 +214,14 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
     },
     setScene: (scene) => {
       loop.scene = scene;
+      requestRender();
+    },
+    setSolution: (solution) => {
+      loop.solution = solution;
+      requestRender();
+    },
+    setSpeed: (multiple) => {
+      loop.speed = multiple;
       requestRender();
     },
     setSelection: (selection) => {

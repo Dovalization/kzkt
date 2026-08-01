@@ -8,7 +8,7 @@ import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { useInteraction } from "./interaction-provider";
 import { useSceneStore } from "./scene-provider";
-import { useSolution } from "./use-solution";
+import { useSolution } from "./solution-provider";
 
 /**
  * Selection-driven, never node-driven, and never a modal — a popup over the

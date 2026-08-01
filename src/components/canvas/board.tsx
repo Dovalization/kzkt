@@ -10,6 +10,7 @@ import { createScene, type PendingConnection, type Scene as SceneView } from "@/
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
 import { useSceneStore } from "./scene-provider";
+import { useSolution } from "./solution-provider";
 
 import type { ComponentDef } from "@/engine/schema";
 import type { Gesture } from "@/store/interaction-store";
@@ -58,6 +59,24 @@ export function Board() {
   const sceneStore = useSceneStore();
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
+  const solution = useSolution();
+
+  /**
+   * The live scene handle, and the latest solution for the creation path to
+   * pick up.
+   *
+   * `createScene` is async, so the effect below cannot close over a solution
+   * that may have changed by the time it resolves — and the effect must not
+   * depend on the solution either, or every traffic change would tear the
+   * canvas down and build a new one.
+   */
+  const viewRef = useRef<SceneView | null>(null);
+  const solutionRef = useRef(solution);
+
+  useEffect(() => {
+    solutionRef.current = solution;
+    viewRef.current?.setSolution(solution);
+  }, [solution]);
 
   // Stable, or the effect below tears the canvas down on every render.
   const onInsertRequested = useCallback((request: InsertionRequest) => {
@@ -73,7 +92,7 @@ export function Board() {
     // this flag it parks its already-destroyed scene in the ref, and the next
     // resize calls into a torn-down Application.
     const active = { current: true };
-    const view = { current: null as SceneView | null };
+    const view = viewRef;
 
     const pending = createScene(host).then((created) => {
       if (!active.current) return created;
@@ -83,14 +102,20 @@ export function Board() {
       // Push what the stores already hold, then follow them. Subscriptions fire
       // only on change, so a canvas created after the last edit would otherwise
       // draw an empty board until something happened to move.
-      const { camera, selection, gesture } = interaction.getState();
+      const { camera, selection, gesture, speedFactor } = interaction.getState();
       created.setComponents(REGISTRY);
       created.setScene(sceneStore.getState().scene);
+      created.setSolution(solutionRef.current);
       created.setCamera(camera);
       created.setSelection(selection.nodes);
       created.setSelectedEdges(selection.edges);
       created.setMarquee(marqueeRect(gesture));
       created.setPending(pendingFor(gesture, sceneStore));
+      created.setSpeed(speedFactor);
+      // Read lazily rather than pushed on change: the loop asks once per frame,
+      // so a predicate over the store cannot fall out of step with it the way a
+      // cached flag could.
+      created.setAnimationPredicate(() => interaction.getState().isRunning);
 
       return created;
     });
@@ -106,6 +131,10 @@ export function Board() {
         view.current?.setSelection(state.selection.nodes);
         view.current?.setSelectedEdges(state.selection.edges);
       }
+      if (state.speedFactor !== previous.speedFactor) view.current?.setSpeed(state.speedFactor);
+      // The predicate reads this itself, but only when a frame is already being
+      // drawn — and once paused, no frame is. Kicking one restarts the loop.
+      if (state.isRunning !== previous.isRunning) view.current?.requestRender();
       if (state.gesture === previous.gesture) return;
 
       view.current?.setMarquee(marqueeRect(state.gesture));

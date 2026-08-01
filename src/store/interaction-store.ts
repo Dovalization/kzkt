@@ -80,10 +80,28 @@ export interface InteractionState {
    * is why `contentHash` excludes it and `solveKey` includes it.
    */
   trafficFactor: number;
+  /**
+   * Whether traffic is animating along the edges.
+   *
+   * Worth being exact about, because the button invites a wrong reading: the
+   * solver is steady-state and has no clock, so this does not start or stop a
+   * simulation. The numbers are the same either way — what changes is whether
+   * the board draws the flow moving. Stopping is a way to read a busy graph, not
+   * a way to turn the traffic off; that is what the multiplier at 0 is for.
+   */
+  isRunning: boolean;
+  /**
+   * How fast the flow animates, as a multiple. Purely a playback control — it
+   * scales the render clock and nothing reaches `solve()`, which would break
+   * purity for no gain.
+   */
+  speedFactor: number;
   gesture: Gesture;
 
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
+  setRunning: (running: boolean) => void;
+  setSpeedFactor: (factor: number) => void;
   setSelection: (selection: Selection) => void;
   setGesture: (gesture: Gesture) => void;
 }
@@ -95,10 +113,18 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     camera,
     selection: EMPTY_SELECTION,
     trafficFactor: 1,
+    // Starts running. A board that opens frozen looks broken rather than
+    // paused, and the first thing anyone does with this tool is watch it move.
+    isRunning: true,
+    speedFactor: 1,
     gesture: { kind: "idle" },
 
     setCamera: (next) => set({ camera: next }),
     setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
+    setRunning: (running) => set({ isRunning: running }),
+    // Floored above zero: speed 0 is a stopped animation wearing a different
+    // name, and having two controls that mean "paused" makes neither reliable.
+    setSpeedFactor: (factor) => set({ speedFactor: Math.max(0.1, factor) }),
     setSelection: (selection) => set({ selection }),
     setGesture: (next) => set({ gesture: next }),
   }));

@@ -8,14 +8,17 @@ import {
   portAnchors,
   rectCentre,
   stepperBounds,
+  utilisationBarBounds,
+  utilisationFillBounds,
   type WorldRect,
 } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { PALETTE } from "./palette";
+import { dashSpeed, strokeFlowDashes } from "./flow-dashes";
+import { PALETTE, STATUS_COLOUR } from "./palette";
 
-import type { ComponentDef, Scene as SceneDocument } from "@/engine/schema";
+import type { ComponentDef, NodeState, Scene as SceneDocument, SolveResult } from "@/engine/schema";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges
@@ -56,6 +59,12 @@ export interface DrawableNode {
   component: ComponentDef | undefined;
   replicas: number;
   depth: number;
+  /**
+   * The solver's answer for this node, absent before the first solve. Handed
+   * down with everything else rather than looked up here — this module reads no
+   * store and holds no state, which is what keeps it drivable from a fixture.
+   */
+  state: NodeState | undefined;
 }
 
 /**
@@ -67,6 +76,7 @@ export const drawableNodes = (
   scene: SceneDocument,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
+  solution?: SolveResult,
 ): DrawableNode[] => {
   const positions = resolvePositions(scene);
 
@@ -81,6 +91,7 @@ export const drawableNodes = (
           component: components.get(node.component),
           replicas: node.replicas,
           depth: projector.depthAt(position),
+          state: solution?.nodes[node.id],
         },
       ];
     })
@@ -96,16 +107,28 @@ export const drawNodes = (
 ): void => {
   graphics.clear();
 
-  drawables.forEach(({ id, position, component }) => {
+  drawables.forEach(({ id, position, component, state }) => {
     const selected = selection.has(id);
     const scale = projector.scaleAt(position);
+    const status = state?.status;
 
     if (traceRect(graphics, projector, nodeBounds(position))) {
+      // Selection wins the outline, because you need to know what you are about
+      // to edit more than you need the status colour on that one node — and the
+      // bar underneath is still carrying it.
+      const outline = selected
+        ? PALETTE.nodeSelected
+        : status && status !== "idle"
+          ? STATUS_COLOUR[status]
+          : PALETTE.nodeStroke;
+
       graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
-        color: selected ? PALETTE.nodeSelected : PALETTE.nodeStroke,
-        width: Math.max(1, (selected ? 2.6 : 1.4) * scale),
+        color: outline,
+        width: Math.max(1, (selected ? 2.6 : 1.7) * scale),
       });
     }
+
+    if (state) drawUtilisationBar(graphics, projector, position, state, component, scale);
 
     // The stepper, as two plates with a bar and a cross on them. Drawn as
     // geometry rather than glyphs so it scales with the board instead of
@@ -157,6 +180,52 @@ export const drawNodes = (
 };
 
 /**
+ * The utilisation bar: a track, a fill, and a tick where the node starts
+ * shedding.
+ *
+ * The tick is what makes the bar readable as more than a progress indicator.
+ * Without it, 85% and 95% look like "quite full" and "quite full"; with the
+ * component's own `shedAbove` marked on the track, one of them is visibly past
+ * the line the registry drew and the other is not.
+ */
+const drawUtilisationBar = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  state: NodeState,
+  component: ComponentDef | undefined,
+  scale: number,
+): void => {
+  const track = utilisationBarBounds(position);
+  if (!traceRect(graphics, projector, track)) return;
+  graphics.fill({ color: PALETTE.meterTrack, alpha: 0.85 });
+
+  if (state.utilisation > 0) {
+    const fill = utilisationFillBounds(position, state.utilisation);
+    // Below about a world unit the quad degenerates and Pixi draws a hairline
+    // artefact at the left edge, which reads as a node under load when it is
+    // not. A sliver of traffic is what the colour and the readout are for.
+    if (fill.maxX - fill.minX > 1 && traceRect(graphics, projector, fill)) {
+      graphics.fill({ color: STATUS_COLOUR[state.status], alpha: 0.95 });
+    }
+  }
+
+  // The registry's own number, not one derived from the current load — the
+  // whole value of the tick is that it stays put while the fill moves past it.
+  const shedAbove = component?.capacity.shedAbove;
+  if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
+
+  const markX = track.minX + (track.maxX - track.minX) * shedAbove;
+  const top = projector.project({ x: markX, y: track.minY });
+  const bottom = projector.project({ x: markX, y: track.maxY });
+
+  graphics
+    .moveTo(top.x, top.y)
+    .lineTo(bottom.x, bottom.y)
+    .stroke({ color: PALETTE.labelDim, width: Math.max(0.8, 1.2 * scale), alpha: 0.85 });
+};
+
+/**
  * Edges as curves, bowed toward the viewer.
  *
  * A straight line between two nodes on a pitched plane reads as a line *on*
@@ -170,6 +239,8 @@ export const drawEdges = (
   scene: SceneDocument,
   byId: Map<string, DrawableNode>,
   selected: ReadonlySet<string>,
+  solution?: SolveResult,
+  elapsedSeconds = 0,
 ): void => {
   graphics.clear();
 
@@ -188,11 +259,24 @@ export const drawEdges = (
     const isSelected = selected.has(edge.id);
     const width = Math.max(1, (isSelected ? 3.4 : 2) * projector.scaleAt(bow));
     const colour = isSelected ? PALETTE.nodeSelected : PALETTE.edge;
+    const state = solution?.edges[edge.id];
 
+    // The line always draws; the dashes ride on top of it. A carrying edge that
+    // rendered as dashes alone would flicker in and out of existence as the
+    // gaps passed under it, and an edge is a fact about the design whether or
+    // not anything is flowing down it.
     graphics
       .moveTo(a.x, a.y)
       .quadraticCurveTo(control.x, control.y, b.x, b.y)
-      .stroke({ color: colour, width, alpha: 0.9, cap: "round" });
+      .stroke({ color: colour, width, alpha: state ? 0.45 : 0.9, cap: "round" });
+
+    if (state && state.attemptedRps > 0) {
+      strokeFlowDashes(graphics, [a, control, b], {
+        phase: elapsedSeconds * dashSpeed(state),
+        color: colour,
+        width: width * 1.35,
+      });
+    }
 
     // Arrowhead in screen space, aimed along the curve's final tangent, which
     // for a quadratic is the control-to-end direction.
@@ -213,6 +297,40 @@ export const drawEdges = (
       .closePath()
       .fill({ color: colour, alpha: 0.95 });
   });
+};
+
+const formatLatency = (ms: number): string =>
+  ms >= 100 ? `${Math.round(ms)}ms` : `${ms.toFixed(1)}ms`;
+
+/**
+ * Name and replicas, then utilisation and latency.
+ *
+ * Those two rather than offered rps, because they are what answer "is this the
+ * problem?" — throughput alone is a big number with no opinion about whether it
+ * is too big. The rps is one click away in the inspector, next to the
+ * derivation that explains it. It also did not fit: the face is 168 world units
+ * wide and a third number overflowed it at every zoom.
+ *
+ * A node with no throughput ceiling shows latency alone. Its utilisation is
+ * always zero — there is nothing to be a fraction of — and `0%` beside a client
+ * passing 8,000 rps reads as "doing nothing" rather than "not the kind of thing
+ * that saturates".
+ *
+ * A node the solver has not reached shows only its name. Padding the face with
+ * `0% · 0.0ms` would claim an answer where there is none, and "no traffic gets
+ * here" is worth being able to see.
+ */
+const captionFor = (drawable: DrawableNode): string => {
+  const heading = `${drawable.component?.name ?? drawable.id}  ×${drawable.replicas}`;
+  const { state } = drawable;
+  if (!state || state.status === "idle") return heading;
+
+  const latency = formatLatency(state.latencyMs);
+  const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
+
+  return hasCeiling
+    ? `${heading}\n${Math.round(state.utilisation * 100)}% · ${latency}`
+    : `${heading}\n${latency}`;
 };
 
 /**
@@ -238,13 +356,19 @@ export const drawLabels = (
   });
 
   drawables.forEach((drawable) => {
-    const caption = `${drawable.component?.name ?? drawable.id}  ×${drawable.replicas}`;
+    const caption = captionFor(drawable);
     const existing = pool.get(drawable.id);
     const text =
       existing ??
       new Text({
         text: caption,
-        style: { fill: PALETTE.label, fontFamily: "ui-sans-serif, system-ui", fontSize: 16 },
+        style: {
+          fill: PALETTE.label,
+          fontFamily: "ui-sans-serif, system-ui",
+          fontSize: 16,
+          align: "center",
+          lineHeight: 19,
+        },
       });
 
     if (!existing) {
@@ -254,9 +378,10 @@ export const drawLabels = (
     }
     if (text.text !== caption) text.text = caption;
 
-    // Seated slightly toward the far edge so the stepper on the near edge stays
-    // clear of it.
-    const anchor = projector.project({ x: drawable.position.x, y: drawable.position.y + 14 });
+    // Between the stepper on the near edge and the bar on the far one. The
+    // caption grew a second line, so it is centred in that band rather than
+    // sitting where a single line used to.
+    const anchor = projector.project({ x: drawable.position.x, y: drawable.position.y + 8 });
     text.position.set(anchor.x, anchor.y);
     text.scale.set(Math.max(0.35, projector.scaleAt(drawable.position)));
   });
