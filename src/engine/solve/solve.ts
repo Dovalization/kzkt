@@ -1,3 +1,4 @@
+import { classEntryRates } from "../workload";
 import { forClass, forClassOr } from "./by-class";
 import {
   capacityOf,
@@ -67,21 +68,17 @@ const addRate = (rates: ClassRates, classId: string, amount: number): void => {
  *
  * A share scales with the traffic slider and an absolute rate does not, which
  * is the correct behaviour rather than a simplification: turning up user
- * traffic does not speed up your nightly batch job.
+ * traffic does not speed up your nightly batch job. That rule lives in
+ * `engine/workload` because the readout above the canvas quotes the same
+ * numbers; this only groups them by the node they arrive at.
  */
 const entryRates = (input: SolveInput): Map<string, ClassRates> => {
-  const factor = input.trafficFactor ?? 1;
   const entries = new Map<string, ClassRates>();
 
-  input.workload.classes.forEach((trafficClass) => {
-    const rate =
-      "share" in trafficClass.rate
-        ? input.workload.rps * trafficClass.rate.share * factor
-        : trafficClass.rate.rps;
-
-    const atSource = entries.get(trafficClass.source) ?? new Map<string, number>();
-    addRate(atSource, trafficClass.id, rate);
-    entries.set(trafficClass.source, atSource);
+  classEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+    const atSource = entries.get(entry.source) ?? new Map<string, number>();
+    addRate(atSource, entry.classId, entry.rps);
+    entries.set(entry.source, atSource);
   });
 
   return entries;
