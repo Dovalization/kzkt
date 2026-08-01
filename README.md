@@ -13,13 +13,25 @@ Working title. `sdc/` is the committed identifier.
 
 ## Status
 
-Phase 0 done, Phase 1 step 1 done, Phase 1.5 done. Boots to an empty dark board
-under a pitched camera — the grid converges to a real vanishing point — with an
-inspector sidebar, and loads the component registry validated against the
-schema. You can sign in with GitHub and save designs to an account.
+Phase 0, Phase 1.5, and all six steps of Phase 1 are built.
 
-**No solver yet**, no components on the canvas, no camera controls. The
-differentiated bet — watching a database saturate — is still unanswered.
+Drop a client, an app server and a datastore on a pitched dark board, wire them
+by dragging out of an output port, and turn the traffic up. Nodes carry their
+own status: outline coloured by state, a utilisation bar with the component's
+shedding threshold ticked on it, and a `%` + latency readout. Edges flow at a
+rate set by throughput. Select any node and the inspector shows the solver's
+working — the equation, its named terms, and which upstream edges brought the
+load. Pan, zoom and tilt; undo everything; reload and find it as you left it.
+Sign in with GitHub to save designs to an account.
+
+At 5.5x on the seed chain the datastore reads 275% behind a red face while the
+app server sits amber at 61% — queueing not because it lacks throughput, but
+because every worker is blocked on a call to something saturated.
+
+**What is not done is the question the milestone was written to ask.** The loop
+runs; whether it is _fun to poke at_ has not been answered, and Phase 2 is gated
+on it. Retries, timeouts and the fixed point come after — that is where
+cascading failure stops being a feature and starts being emergent.
 
 Sequencing and status: [`ROADMAP.md`](./ROADMAP.md). Phase 1 in detail:
 [`docs/MILESTONE-1.md`](./docs/MILESTONE-1.md). How it is going, bugs included:
@@ -73,10 +85,10 @@ Conventional Next.js. There is no `server/` folder — Next _is_ the server, and
 src/
   app/           routes, layouts, server actions    <- global CSS lives here
   components/    ui/ (shadcn), canvas/, auth/, designs/
-  engine/        schema, projection, content hash   <- PURE, fenced
-  render/        Pixi scene, view builders          <- client-only, swappable
+  engine/        schema, projection, solver, hash   <- PURE, fenced
+  render/        Pixi scene, layers, flow dashes    <- client-only, swappable
   lib/           prisma, env, registry, designs     <- infrastructure, not pure
-  store/         scene store + command reducer      <- Phase 1 step 2
+  store/         scene + interaction stores         <- headless, no renderer
 registry/
   components/    *.yaml   <- the test corpus; keep it valid
   rules/         *.yaml

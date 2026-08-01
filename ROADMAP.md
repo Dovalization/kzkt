@@ -95,7 +95,7 @@ transform-based renderer is a rewrite, not a refactor.
 
 Boots to an empty dark board whose grid converges to a real vanishing point.
 
-### Phase 1 — The thing runs (in progress)
+### Phase 1 — The thing runs (built; the check is open)
 
 **Goal:** drop a client, an app server and a database on a canvas, turn traffic
 up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
@@ -104,11 +104,20 @@ Full task breakdown and acceptance criteria in `docs/MILESTONE-1.md`.
 | Step                                                 | State |
 | ---------------------------------------------------- | ----- |
 | 1. Registry loading                                  | done  |
-| 2. Scene state and commands                          | next  |
-| 3. Canvas — pan, zoom, marquee, insertion menu       |       |
-| 4. Inspector — nodes _and_ edges                     |       |
-| 5. Forward-pass solver, per-class, with `Derivation` |       |
-| 6. Traffic controls                                  |       |
+| 2. Scene state and commands                          | done  |
+| 3. Canvas — pan, zoom, marquee, insertion menu       | done  |
+| 4. Inspector — nodes _and_ edges                     | done  |
+| 5. Forward-pass solver, per-class, with `Derivation` | done  |
+| 6. Traffic controls                                  | done  |
+
+Built in the order 2 → 3 → 5 → 4 → 6. Step 4's acceptance criterion is _"select
+an edge and change its fan-out, and the numbers move"_, which cannot pass before
+the solver exists; the numbering is left alone because it is referenced
+elsewhere.
+
+**Phase 1 is not finished.** Every step is built; the check that closes it is
+not answered, and that is the only thing left in it — see "The check between
+Phase 1 and Phase 2" below.
 
 ### Phase 1.5 — Framework, auth, cloud save (done)
 
@@ -120,7 +129,8 @@ user in Postgres via Prisma 7. The registry moved from `import.meta.glob` to a
 build-time codegen step, which also moved its validation from page load to build.
 
 Nothing about the product changed. The canvas still works signed out and offline,
-and the solver still does not exist.
+and at the time this landed the solver did not yet exist — it arrived in step 5,
+after this interruption was over.
 
 Two things worth carrying forward. `proxy.ts` must be built from `auth.config.ts`
 and not from `auth.ts` — the latter carries the Prisma adapter, which the edge
@@ -129,10 +139,23 @@ design ownership is scoped inside the query via `updateMany`/`deleteMany`, not
 checked in application code first, so there is no window between the check and
 the write.
 
-**The check at the end is the whole bet.** Build a small design, turn the
-traffic up, and ask whether it is fun to poke at. If the answer is no, stop and
-work out why before Phase 2 — everything downstream is elaboration on this loop
-being compelling.
+### The check between Phase 1 and Phase 2 — OPEN
+
+**This is the whole bet.** Build a small design, turn the traffic up, and ask
+whether it is fun to poke at. If the answer is no, stop and work out why before
+Phase 2 — everything downstream is elaboration on this loop being compelling.
+
+Promoted out of the Phase 1.5 notes, where it read as a closing aside. It is a
+gate, and it is the only thing standing between a built Phase 1 and the most
+differentiated work in the project.
+
+The mechanical half is met and is not the question: at 5.5x the store reads 275%
+behind a red face, the app server is amber at 61%, the bar reports 38.2% shed,
+and nothing stutters. Whether that is _interesting_ is a judgement, it has not
+been made, and it should not be made by whoever built it on the day they built
+it. Answer it deliberately, at the seed scene and at a graph you built yourself,
+and record the answer here either way — a "yes" that was never tested is how a
+project spends six months elaborating a loop nobody enjoyed.
 
 ### Phase 2 — Retries, timeouts, and the fixed point
 
@@ -144,6 +167,26 @@ storm, and circuit breakers become legible because a breaker is what caps the
 iteration.
 
 This is the most differentiated work in the project.
+
+**Part of the machinery arrived early, in step 5.** Propagation already iterates
+rather than sweeping topologically, with an iteration cap, a convergence epsilon
+and a `divergence` finding — not as groundwork for this phase, but because a
+sweep needs a DAG and nothing stops someone drawing a cycle.
+
+Be precise about what that does and does not already do, because the names
+collide. What exists bounds a cycle so it terminates instead of overflowing the
+stack, and it only fails to settle when nothing in the loop declares a capacity
+— a cycle between nodes that both have ceilings converges on its own, into
+mutual saturation. **The retry storm is not that.** It multiplies _attempts_ past
+any capacity, so it needs the retry model, which is this phase.
+
+The seam for it is half-cut and worth knowing exactly. `solve` already reads
+`RetryPolicy.attempts` and reports `attemptedRps` and `amplification` per edge —
+but only in `edgeStates`, the readout. The propagation round multiplies by
+`fanout` and `share` and never by `attempts`, so retries are currently _shown_
+and do not _circulate_. Feeding them back into offered load is the change that
+turns the existing iteration into the differentiated thing, and no surface
+exposes `retry` yet either — the edge panel has no control for it.
 
 ### Phase 3 — Rules and the matcher
 
