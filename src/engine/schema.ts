@@ -933,6 +933,10 @@ export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
  * The alternative — hosting every past registry version — is a permanent
  * operational burden for a benefit recipients don't want. If I open your link,
  * I want to see what you saw.
+ *
+ * `contentHash` identifies the SCENE (see `content-hash.ts`), so it catches a
+ * link mangled in the scene and not one mangled in the workload. Whole-bundle
+ * integrity would be a third hash, and is open.
  */
 export const ShareBundle = z.object({
   schema: z.literal("sdc/share@1"),
@@ -1115,48 +1119,4 @@ export interface SceneDiff {
     before: SolveResult["system"];
     after: SolveResult["system"];
   };
-}
-
-/**
- * TWO hashes, over one canonicalisation — sorted keys, normalised numbers,
- * `layout` excluded. Nudging a node 4px must not change a design's identity:
- * rearranging isn't redesigning.
- *
- * This was one hash until the two questions were written down side by side and
- * turned out to want different inputs.
- *
- * `ContentHashInput` — the scene alone. Answers *which design is this*. It is
- * what `Design.contentHash` stores and what `SceneDiff` compares, so equal
- * hashes mean an empty diff, and semantically identical history entries
- * collapse by themselves. A short prefix is quotable: "design a3f9c2" in a PR
- * or an ADR. Excluding the workload is the point: a design saved before anyone
- * set a workload still has an identity, and dragging the traffic slider does
- * not turn a design into a different design.
- *
- * `SolveKeyInput` — plus the other two pinned inputs to `solve()`. Answers
- * *have I computed this already*. solve() is pure, so scene ⊕ workload ⊕
- * registry is a sound cache key, and it has to be all three: the same topology
- * under twice the traffic is a different answer.
- *
- * Two limits on both, accepted rather than overlooked:
- *  - node ids are included, so regenerating ids changes the hash even when the
- *    design is identical. Id-independent hashing is graph isomorphism.
- *  - NOT A SECRET. Recomputable by anyone from public content. It's an
- *    identifier, never a capability — don't let a long URL imply access control.
- *
- * One thing the split leaves uncovered: `ShareBundle.contentHash` identifies
- * the scene, so it catches a link mangled in the scene and not one mangled in
- * the workload. Whole-bundle integrity is a third hash, and open.
- */
-export interface ContentHashInput {
-  nodes: NodeInstance[];
-  edges: Edge[];
-  containers?: Container[];
-  // layout and workload both deliberately absent
-}
-
-export interface SolveKeyInput extends ContentHashInput {
-  workload: WorkloadSpec;
-  /** Included: same topology + different resolved defaults IS a different artifact. */
-  registrySnapshot: RegistrySnapshot;
 }
