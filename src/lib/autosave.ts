@@ -1,7 +1,8 @@
 import { del, get, set } from "idb-keyval";
+import { z } from "zod";
 
 import { findIntegrityProblems } from "@/engine/scene-integrity";
-import { Scene } from "@/engine/schema";
+import { Scene, WorkloadSpec } from "@/engine/schema";
 
 import type { ComponentDef } from "@/engine/schema";
 import type { SceneStore } from "@/store/scene-store";
@@ -18,6 +19,34 @@ import type { SceneStore } from "@/store/scene-store";
 const DRAFT_SLOT = "sdc:scene";
 
 /**
+ * What a slot holds: the document, which is the scene AND the workload.
+ *
+ * The workload is deliberately not part of the Scene (invariant 4) and is not
+ * derivable from one either, so storage has to carry both or lose one. It lost
+ * one — this path persisted `state.scene` alone. Invisible while the workload
+ * was always `createDefaultWorkload`, and silent data loss the moment a traffic
+ * class is something anyone can author.
+ */
+const StoredDocument = z.object({
+  scene: Scene,
+  workload: WorkloadSpec.optional(),
+});
+export type StoredDocument = z.infer<typeof StoredDocument>;
+
+/**
+ * Slots written before the workload was stored hold a bare `Scene`.
+ *
+ * A union rather than a version field, because the two shapes are already
+ * self-describing: a scene has `schema: "sdc/scene@1"` at its root and the
+ * wrapper does not. Adding a version to distinguish them would be storing an
+ * answer the data already gives.
+ */
+const StoredPayload = z.union([
+  StoredDocument,
+  Scene.transform((scene): StoredDocument => ({ scene })),
+]);
+
+/**
  * One slot per document, not one slot for "the scene".
  *
  * They shared a key until the browser caught it: opening a cloud design wrote
@@ -26,7 +55,7 @@ const DRAFT_SLOT = "sdc:scene";
  * first — which is the failure the two paths were meant to be distinct to
  * avoid, so a green build and a passing suite proved nothing here.
  */
-export function sceneSlot(designId?: string): string {
+export function documentSlot(designId?: string): string {
   return designId ? `sdc:design:${designId}` : DRAFT_SLOT;
 }
 
@@ -44,7 +73,7 @@ export interface AutosaveOptions {
 }
 
 /**
- * Persist the store's scene, debounced, and return a function that stops.
+ * Persist the store's document, debounced, and return a function that stops.
  *
  * Subscribed to the store directly rather than through a component. The
  * renderer already subscribes outside React so drags stay at 60Hz, and routing
@@ -63,28 +92,34 @@ export function startAutosave(
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
 
   // The one piece of mutable state here, isolated behind a const-owned object.
-  const pending: { timer: ReturnType<typeof setTimeout> | null; scene: Scene | null } = {
-    timer: null,
-    scene: null,
-  };
+  const pending: { timer: ReturnType<typeof setTimeout> | null; document: StoredDocument | null } =
+    {
+      timer: null,
+      document: null,
+    };
 
   const flush = () => {
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = null;
 
-    const scene = pending.scene;
-    pending.scene = null;
-    if (!scene) return;
+    const document = pending.document;
+    pending.document = null;
+    if (!document) return;
 
-    void set(slot, scene);
+    void set(slot, document);
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
-    // Undo, redo and dispatch all replace the scene object, and nothing else in
-    // the store is persisted — so identity is the whole test.
-    if (state.scene === previous.scene) return;
+    // Undo, redo and dispatch all replace the scene object, and `setWorkload`
+    // replaces the workload — nothing else in the store is persisted, so
+    // identity on those two is the whole test.
+    //
+    // The workload belongs here even though it is not undoable: not losing it
+    // and being able to reverse it are different guarantees, and the traffic
+    // slider is the precedent for having the first without the second.
+    if (state.scene === previous.scene && state.workload === previous.workload) return;
 
-    pending.scene = state.scene;
+    pending.document = { scene: state.scene, workload: state.workload };
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = setTimeout(flush, debounceMs);
   });
@@ -104,17 +139,22 @@ const quarantine = async (slot: string, stored: unknown, reason: string): Promis
 };
 
 /**
- * The scene last stored in this slot, or null.
+ * The document last stored in this slot, or null.
  *
  * What comes back is untrusted: an older schema, a half-written record, or a
  * design naming a component the registry has since dropped. So it is parsed and
  * checked on the way out, the same way `lib/designs.ts` treats a database row —
  * nothing about storage guarantees what was put in is still valid.
+ *
+ * A workload whose `source` no longer names a node is NOT rejected here. It is
+ * a dangling reference in the traffic model rather than in the document, the
+ * store re-points it on `load`, and refusing to open someone's design over it
+ * would trade a repairable reference for lost work.
  */
-export async function restoreScene(
+export async function restoreDocument(
   slot: string,
   components: ReadonlyMap<string, ComponentDef>,
-): Promise<Scene | null> {
+): Promise<StoredDocument | null> {
   const stored = await get(slot);
   // `=== undefined` and not `!stored`, which is the one place in this file the
   // distinction bites: a stored `null` or `0` is a corrupt record, not an empty
@@ -122,10 +162,10 @@ export async function restoreScene(
   // than silently read as "nothing saved yet".
   if (stored === undefined) return null;
 
-  const parsed = Scene.safeParse(stored);
+  const parsed = StoredPayload.safeParse(stored);
   if (!parsed.success) return quarantine(slot, stored, "it no longer matches the scene schema");
 
-  const problems = findIntegrityProblems(parsed.data, components);
+  const problems = findIntegrityProblems(parsed.data.scene, components);
   if (problems.length > 0) {
     const detail = problems.map((problem) => `${problem.subject}: ${problem.detail}`).join("; ");
     return quarantine(slot, stored, detail);

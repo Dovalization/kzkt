@@ -6,7 +6,8 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { createSeedScene } from "@/engine/new-scene";
-import { Scene } from "@/engine/schema";
+import { Scene, WorkloadSpec } from "@/engine/schema";
+import { createDefaultWorkload } from "@/engine/workload";
 import * as designs from "@/lib/designs";
 import { isAuthConfigured } from "@/lib/env";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
@@ -40,9 +41,14 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
+  // Created with a workload rather than leaving the column null and letting the
+  // canvas synthesise the same one on open. Both give a design one class at the
+  // seed node; only one of them is a complete row.
+  const scene = createSeedScene(() => crypto.randomUUID());
   const created = await designs.saveDesign({
     userId,
-    scene: createSeedScene(() => crypto.randomUUID()),
+    scene,
+    workload: createDefaultWorkload(scene.nodes[0]?.id ?? ""),
   });
   if (created === null) return fail("Could not create the design.", 500);
 
@@ -62,7 +68,11 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
  * `Scene` at a trust boundary asserts exactly what has not been checked. `id`
  * is `unknown` for the same reason — a TypeScript annotation is not a check.
  */
-export async function saveScene(id: unknown, scene: unknown): Promise<Result<{ hash: string }>> {
+export async function saveScene(
+  id: unknown,
+  scene: unknown,
+  workload: unknown,
+): Promise<Result<{ hash: string }>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
@@ -72,8 +82,12 @@ export async function saveScene(id: unknown, scene: unknown): Promise<Result<{ h
   const parsed = Scene.safeParse(scene);
   if (!parsed.success) return fail("That does not look like a scene.", 400);
 
-  // Read first, so saving a scene cannot silently wipe a workload: `saveDesign`
-  // treats an absent `workload` the same as an explicit null.
+  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
+
+  // Still read first. The workload now arrives with the scene, so this is no
+  // longer what keeps it from being wiped — it is the ownership check, and
+  // `saveDesign` returning null on a foreign row is the one that enforces it.
   const existing = await designs.getDesign(userId, parsedId.data);
   if (existing === null) return notFound();
 
@@ -81,7 +95,7 @@ export async function saveScene(id: unknown, scene: unknown): Promise<Result<{ h
     userId,
     id: parsedId.data,
     scene: parsed.data,
-    workload: existing.workload,
+    workload: parsedWorkload.data,
   });
   if (saved === null) return notFound();
 

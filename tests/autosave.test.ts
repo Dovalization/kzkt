@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedScene } from "@/engine/new-scene";
 import { createDefaultWorkload } from "@/engine/workload";
-import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
+import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore } from "@/store/scene-store";
 
-import type { Scene } from "@/engine/schema";
+import type { Scene, WorkloadSpec } from "@/engine/schema";
 
 /**
  * IndexedDB in memory. Mocking the storage rather than the module under test
@@ -105,7 +105,7 @@ describe("startAutosave", () => {
     expect(stored.has(SCENE_KEY)).toBe(false);
   });
 
-  it("ignores changes that leave the scene alone", () => {
+  it("ignores changes that leave the document alone", () => {
     const scene = store();
     const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
 
@@ -115,29 +115,95 @@ describe("startAutosave", () => {
     expect(stored.has(SCENE_KEY)).toBe(false);
     stop();
   });
-});
 
-describe("restoreScene", () => {
-  it("returns nothing when there is nothing stored", async () => {
-    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
+  it("persists the workload, not just the scene", () => {
+    // The hole this suite had: `state.scene` was the only thing written, so a
+    // workload survived exactly as long as the tab did. Invisible while nothing
+    // could change it, and lost work as soon as a class became authorable.
+    const scene = store();
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
+
+    scene.getState().setWorkload({
+      rps: 5000,
+      classes: [
+        { id: "read", label: "Reads", source: nodeId(scene), rate: { share: 0.8 } },
+        { id: "write", label: "Writes", source: nodeId(scene), rate: { share: 0.2 } },
+      ],
+    });
+    vi.advanceTimersByTime(500);
+
+    expect(documentIn(SCENE_KEY).workload?.classes).toHaveLength(2);
+    stop();
   });
 
-  it("returns the scene from the last session", async () => {
+  it("writes when only the workload changed", () => {
+    // `setWorkload` touches nothing else, so a subscription keyed on the scene
+    // alone never fires for it — the exact shape of the bug above.
+    const scene = store();
+    const stop = startAutosave(scene, SCENE_KEY, { debounceMs: 500 });
+
+    scene.getState().setWorkload({ rps: 9000, classes: [] });
+    vi.advanceTimersByTime(500);
+
+    expect(documentIn(SCENE_KEY).workload?.rps).toBe(9000);
+    stop();
+  });
+});
+
+describe("restoreDocument", () => {
+  it("returns nothing when there is nothing stored", async () => {
+    await expect(restoreDocument(SCENE_KEY, REGISTRY)).resolves.toBeNull();
+  });
+
+  it("returns the document from the last session", async () => {
+    const workload = createDefaultWorkload("any");
+    stored.set(SCENE_KEY, {
+      scene: createSeedScene(() => crypto.randomUUID(), "Yesterday"),
+      workload,
+    });
+
+    await expect(restoreDocument(SCENE_KEY, REGISTRY)).resolves.toMatchObject({
+      scene: { title: "Yesterday" },
+      workload,
+    });
+  });
+
+  it("reads a slot written before the workload was stored", async () => {
+    // A bare scene at the root, which is what every slot on disk holds today.
+    // The two shapes are told apart by their own contents rather than by a
+    // version field, so this has to keep working without one.
     stored.set(
       SCENE_KEY,
-      createSeedScene(() => crypto.randomUUID(), "Yesterday"),
+      createSeedScene(() => crypto.randomUUID(), "From the old format"),
     );
 
-    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toMatchObject({ title: "Yesterday" });
+    const restored = await restoreDocument(SCENE_KEY, REGISTRY);
+
+    expect(restored?.scene.title).toBe("From the old format");
+    expect(restored?.workload).toBeUndefined();
   });
 
   it("refuses a payload that is no longer a scene, and keeps it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    stored.set(SCENE_KEY, { schema: "sdc/scene@1", nodes: "not an array" });
+    stored.set(SCENE_KEY, { scene: { schema: "sdc/scene@1", nodes: "not an array" } });
 
-    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
+    await expect(restoreDocument(SCENE_KEY, REGISTRY)).resolves.toBeNull();
 
     expect(stored.has(SCENE_KEY)).toBe(false);
+    expect(stored.has(QUARANTINE_KEY)).toBe(true);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("refuses a document whose workload is not a workload", async () => {
+    // The half of the record that had no parse until it had somewhere to live.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    stored.set(SCENE_KEY, {
+      scene: createSeedScene(() => crypto.randomUUID(), "Fine"),
+      workload: { rps: 2000, classes: "not an array" },
+    });
+
+    await expect(restoreDocument(SCENE_KEY, REGISTRY)).resolves.toBeNull();
+
     expect(stored.has(QUARANTINE_KEY)).toBe(true);
     expect(warn).toHaveBeenCalled();
   });
@@ -148,21 +214,23 @@ describe("restoreScene", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const seed = createSeedScene(() => crypto.randomUUID(), "Stale");
     stored.set(SCENE_KEY, {
-      ...seed,
-      nodes: seed.nodes.map((node) => ({ ...node, component: "compute.retired" })),
-    } satisfies Scene);
+      scene: {
+        ...seed,
+        nodes: seed.nodes.map((node) => ({ ...node, component: "compute.retired" })),
+      } satisfies Scene,
+    });
 
-    await expect(restoreScene(SCENE_KEY, REGISTRY)).resolves.toBeNull();
+    await expect(restoreDocument(SCENE_KEY, REGISTRY)).resolves.toBeNull();
 
-    expect(stored.get(QUARANTINE_KEY)).toMatchObject({ title: "Stale" });
+    expect(stored.get(QUARANTINE_KEY)).toMatchObject({ scene: { title: "Stale" } });
   });
 });
 
-describe("sceneSlot", () => {
+describe("documentSlot", () => {
   it("gives the draft and each design a slot of its own", () => {
-    expect(sceneSlot()).toBe("sdc:scene");
-    expect(sceneSlot("abc")).toBe("sdc:design:abc");
-    expect(sceneSlot("abc")).not.toBe(sceneSlot("def"));
+    expect(documentSlot()).toBe("sdc:scene");
+    expect(documentSlot("abc")).toBe("sdc:design:abc");
+    expect(documentSlot("abc")).not.toBe(documentSlot("def"));
   });
 
   it("does not let a design write over the local draft", () => {
@@ -174,7 +242,7 @@ describe("sceneSlot", () => {
       createSeedScene(() => crypto.randomUUID(), "My draft"),
       createDefaultWorkload("any"),
     );
-    const stopDraft = startAutosave(draft, sceneSlot(), { debounceMs: 500 });
+    const stopDraft = startAutosave(draft, documentSlot(), { debounceMs: 500 });
     draft.getState().dispatch({ op: "setReplicas", nodeId: nodeId(draft), replicas: 2 }, "scaled");
     stopDraft();
 
@@ -182,28 +250,27 @@ describe("sceneSlot", () => {
       createSeedScene(() => crypto.randomUUID(), "Cloud design"),
       createDefaultWorkload("any"),
     );
-    const stopOpened = startAutosave(opened, sceneSlot("abc"), { debounceMs: 500 });
+    const stopOpened = startAutosave(opened, documentSlot("abc"), { debounceMs: 500 });
     opened
       .getState()
       .dispatch({ op: "setReplicas", nodeId: nodeId(opened), replicas: 7 }, "scaled");
     stopOpened();
 
-    expect(sceneIn(sceneSlot()).title).toBe("My draft");
-    expect(sceneIn(sceneSlot("abc")).title).toBe("Cloud design");
+    expect(sceneIn(documentSlot()).title).toBe("My draft");
+    expect(sceneIn(documentSlot("abc")).title).toBe("Cloud design");
   });
 
   it("quarantines into the slot's own bin, not a shared one", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    stored.set(sceneSlot("abc"), { schema: "sdc/scene@1", nodes: "not an array" });
-    stored.set(
-      sceneSlot(),
-      createSeedScene(() => crypto.randomUUID(), "Untouched draft"),
-    );
+    stored.set(documentSlot("abc"), { scene: { schema: "sdc/scene@1", nodes: "not an array" } });
+    stored.set(documentSlot(), {
+      scene: createSeedScene(() => crypto.randomUUID(), "Untouched draft"),
+    });
 
-    await expect(restoreScene(sceneSlot("abc"), REGISTRY)).resolves.toBeNull();
+    await expect(restoreDocument(documentSlot("abc"), REGISTRY)).resolves.toBeNull();
 
     expect(stored.has("sdc:design:abc:rejected")).toBe(true);
-    expect(sceneIn(sceneSlot()).title).toBe("Untouched draft");
+    expect(sceneIn(documentSlot()).title).toBe("Untouched draft");
   });
 });
 
@@ -214,7 +281,11 @@ function nodeId(scene: ReturnType<typeof store>): string {
 }
 
 function sceneIn(key: string): Scene {
+  return documentIn(key).scene;
+}
+
+function documentIn(key: string): { scene: Scene; workload?: WorkloadSpec } {
   const value = stored.get(key);
   if (value === undefined) throw new Error(`nothing stored at ${key}`);
-  return value as Scene;
+  return value as { scene: Scene; workload?: WorkloadSpec };
 }

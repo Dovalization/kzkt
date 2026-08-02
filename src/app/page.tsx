@@ -64,7 +64,10 @@ async function openDesign(designId: string | undefined): Promise<OpenDesign | un
   const design = await getDesign(userId, designId);
   if (!design) return undefined;
 
-  return { id: design.id, scene: design.scene };
+  // `?? undefined` rather than passing the null through: the column is nullable
+  // because a design predating it has no workload, and "absent" is what the
+  // provider already answers with a default.
+  return { id: design.id, scene: design.scene, workload: design.workload ?? undefined };
 }
 
 /**

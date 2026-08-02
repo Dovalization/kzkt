@@ -6,7 +6,7 @@ import { useStore } from "zustand";
 
 import { createSeedScene } from "@/engine/new-scene";
 import { createDefaultWorkload } from "@/engine/workload";
-import { restoreScene, sceneSlot, startAutosave } from "@/lib/autosave";
+import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
 
@@ -43,12 +43,15 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
     const scene = design?.scene ?? createSeedScene(() => crypto.randomUUID());
     // The workload names its source node, so it cannot be built before there is
     // a scene to point at — which is also why the seed scene must have a node.
-    return createSceneStore(scene, createDefaultWorkload(scene.nodes[0]?.id ?? ""));
+    // A design that saved one brings it; a default is what a design predating
+    // the column gets, and it is what a fresh draft starts with.
+    const workload = design?.workload ?? createDefaultWorkload(scene.nodes[0]?.id ?? "");
+    return createSceneStore(scene, workload);
   });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
-  // overwrote the anonymous draft; see `sceneSlot`.
-  const slot = sceneSlot(design?.id);
+  // overwrote the anonymous draft; see `documentSlot`.
+  const slot = documentSlot(design?.id);
 
   useEffect(() => {
     // A cloud design loads what the server sent, because that is what was asked
@@ -63,10 +66,10 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
     // as `board.tsx` uses for `createBoardView`, and for the same reason.
     const active = { current: true };
 
-    void restoreScene(slot, REGISTRY).then((restored) => {
+    void restoreDocument(slot, REGISTRY).then((restored) => {
       if (!active.current || !restored) return;
 
-      store.getState().load(restored);
+      store.getState().load(restored.scene, restored.workload);
     });
 
     return () => {

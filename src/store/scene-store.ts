@@ -111,26 +111,22 @@ const sceneAt = (state: Pick<SceneStoreState, "base" | "history">, cursor: numbe
 /**
  * Keeps a workload pointing at a node that exists.
  *
- * Returns nothing to change when the source still resolves, so an untouched
- * workload keeps its identity rather than being rebuilt on every load.
+ * Returns the same object when every source still resolves, so an untouched
+ * workload keeps its identity rather than being rebuilt on every load — which
+ * is what the autosave subscription tests to decide whether to write.
  */
-const repointedWorkload = (
-  workload: WorkloadSpec,
-  scene: Scene,
-): { workload: WorkloadSpec } | Record<string, never> => {
+const repointedWorkload = (workload: WorkloadSpec, scene: Scene): WorkloadSpec => {
   const known = new Set(scene.nodes.map((node) => node.id));
-  if (workload.classes.every((each) => known.has(each.source))) return {};
+  if (workload.classes.every((each) => known.has(each.source))) return workload;
 
   const fallback = scene.nodes[0]?.id;
-  if (!fallback) return {};
+  if (!fallback) return workload;
 
   return {
-    workload: {
-      ...workload,
-      classes: workload.classes.map((each) =>
-        known.has(each.source) ? each : { ...each, source: fallback },
-      ),
-    },
+    ...workload,
+    classes: workload.classes.map((each) =>
+      known.has(each.source) ? each : { ...each, source: fallback },
+    ),
   };
 };
 
@@ -229,14 +225,21 @@ export function createSceneStore(
 
     setWorkload: (workload) => set({ workload }),
 
-    load: (scene, workload) =>
+    load: (scene, workload) => {
+      // A workload names its source node, so a scene arriving from anywhere
+      // else can leave that name pointing at nothing — and a dangling source
+      // injects no traffic at all, which reads as a broken solver rather
+      // than a broken reference. Re-point rather than refuse: the traffic
+      // model is not the document, and losing it to a reload would be worse.
+      //
+      // Re-pointed whether the workload came WITH the scene or was already
+      // here. An incoming one used to be taken verbatim, which was safe only
+      // while no incoming one existed: both storage paths now carry a workload,
+      // so a design saved before a node was deleted arrives naming it.
+      const incoming = workload ?? get().workload;
+
       set({
-        // A workload names its source node, so a scene arriving from anywhere
-        // else can leave that name pointing at nothing — and a dangling source
-        // injects no traffic at all, which reads as a broken solver rather
-        // than a broken reference. Re-point rather than refuse: the traffic
-        // model is not the document, and losing it to a reload would be worse.
-        ...(workload ? { workload } : repointedWorkload(get().workload, scene)),
+        workload: repointedWorkload(incoming, scene),
         base: scene,
         scene,
         history: [],
@@ -245,7 +248,8 @@ export function createSceneStore(
         // A whole document arriving means everything on screen is stale,
         // including whatever the outgoing scene had drawn.
         dirty: mergeDirty(wholeSceneDirty(get().scene), wholeSceneDirty(scene)),
-      }),
+      });
+    },
 
     takeDirty: () => {
       const { dirty } = get();

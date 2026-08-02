@@ -27,7 +27,8 @@ export function SaveButton({ designId }: SaveButtonProps) {
       // Read at click time rather than subscribing. `useScene(s => s.scene)`
       // would re-render this button on every command in the document, to
       // display something that only changes when it is pressed.
-      const result = await saveScene(designId, store.getState().scene);
+      const { scene, workload } = store.getState();
+      const result = await saveScene(designId, scene, workload);
       setStatus(result.success ? `Saved ${shortHash(result.data.hash)}` : result.message);
     });
   };

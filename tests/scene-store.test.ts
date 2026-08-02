@@ -137,6 +137,29 @@ describe("load", () => {
 
     expect(scene.getState().workload).toBe(before);
   });
+
+  it("takes an incoming workload over the one already here", () => {
+    const scene = store();
+
+    scene.getState().load(chain(), { rps: 7500, classes: [] });
+
+    expect(scene.getState().workload.rps).toBe(7500);
+  });
+
+  it("re-points an INCOMING workload too, not just the resident one", () => {
+    // An incoming workload used to be taken verbatim, which was safe only
+    // while no storage path carried one. Both do now, so a design saved
+    // before a node was deleted arrives naming it — and a dangling source
+    // injects no traffic, the same silent failure the resident case fixes.
+    const scene = store();
+
+    scene.getState().load(chain(), {
+      rps: 2000,
+      classes: [{ id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } }],
+    });
+
+    expect(scene.getState().workload.classes[0]?.source).toBe(chain().nodes[0]?.id);
+  });
 });
 
 describe("undo", () => {

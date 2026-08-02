@@ -11,7 +11,7 @@ import { SceneProvider } from "./scene-provider";
 import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
-import type { Scene } from "@/engine/schema";
+import type { Scene, WorkloadSpec } from "@/engine/schema";
 import type { ReactNode } from "react";
 
 /**
@@ -43,10 +43,17 @@ interface WorkspaceProps {
   design?: OpenDesign | undefined;
 }
 
-/** A design opened from the cloud: the row's id, and the scene to start from. */
+/**
+ * A design opened from the cloud: the row's id, and the document to start from.
+ *
+ * The workload is absent for a design saved before it was stored, not for one
+ * that has none — every solve needs a workload, so the provider supplies a
+ * default rather than treating this as an empty traffic model.
+ */
 export interface OpenDesign {
   id: string;
   scene: Scene;
+  workload?: WorkloadSpec | undefined;
 }
 
 export function Workspace({ account, design }: WorkspaceProps) {
