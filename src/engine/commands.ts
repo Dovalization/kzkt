@@ -376,21 +376,6 @@ const move = (scene: Scene, command: CommandOf<"move">): CommandResult => {
 };
 
 /**
- * A batch is all-or-nothing, and gets that for free from purity: a command that
- * throws halfway leaves the caller holding the scene it passed in, because
- * nothing was ever mutated. The same guarantee costs a rollback path in a
- * design that edits in place.
- */
-const batch = (scene: Scene, command: CommandOf<"batch">): CommandResult =>
-  command.commands.reduce<CommandResult>(
-    (accumulated, next) => {
-      const result = applyCommand(accumulated.scene, next);
-      return { scene: result.scene, dirty: mergeDirty(accumulated.dirty, result.dirty) };
-    },
-    { scene, dirty: dirtySet({}) },
-  );
-
-/**
  * Apply one command to a scene and hand back a new one.
  *
  * Pure and deterministic: no clock, no id generation, no ambient state. Ids
@@ -424,8 +409,13 @@ export function applyCommand(scene: Scene, command: Command): CommandResult {
       return setContainer(scene, command);
     case "move":
       return move(scene, command);
+    // A batch is a fold, which is what `applyCommands` already is. It is also
+    // all-or-nothing for free, from purity: a command that throws halfway
+    // leaves the caller holding the scene it passed in, because nothing was
+    // ever mutated. The same guarantee costs a rollback path in a design that
+    // edits in place.
     case "batch":
-      return batch(scene, command);
+      return applyCommands(scene, command.commands);
   }
 }
 

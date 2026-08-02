@@ -89,23 +89,21 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
         ),
       };
 
-    case "all": {
-      // Intersection. Note what this makes of `all` over a node matcher and an
-      // edge matcher: empty on both kinds, so the rule parses, validates, and
-      // never fires. Neither the type system nor a schema check can see that —
-      // the corpus test is the guard.
-      const arms = matcher.of.map((arm) => matchSubjects(arm, context));
-      return {
-        nodes: nodesWhere((id) => arms.every((arm) => arm.nodes.has(id))),
-        edges: edgesWhere((id) => arms.every((arm) => arm.edges.has(id))),
-      };
-    }
-
+    // Intersection and union differ only in the quantifier. Note what `all`
+    // makes of a node matcher and an edge matcher together: empty on both
+    // kinds, so the rule parses, validates, and never fires. Neither the type
+    // system nor a schema check can see that — the corpus test is the guard.
+    case "all":
     case "any": {
       const arms = matcher.of.map((arm) => matchSubjects(arm, context));
+      const holds =
+        matcher.kind === "all"
+          ? (has: (arm: MatchSet) => boolean) => arms.every(has)
+          : (has: (arm: MatchSet) => boolean) => arms.some(has);
+
       return {
-        nodes: nodesWhere((id) => arms.some((arm) => arm.nodes.has(id))),
-        edges: edgesWhere((id) => arms.some((arm) => arm.edges.has(id))),
+        nodes: nodesWhere((id) => holds((arm) => arm.nodes.has(id))),
+        edges: edgesWhere((id) => holds((arm) => arm.edges.has(id))),
       };
     }
 
