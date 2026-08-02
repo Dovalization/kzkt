@@ -1,0 +1,26 @@
+import { cn } from "@/lib/utils";
+
+interface ReadoutProps {
+  label: string;
+  /** Pre-formatted, including its unit. This decides layout, never precision. */
+  value: string;
+  /** Draws the value as a consequence rather than a fact. */
+  isWorse?: boolean;
+}
+
+/**
+ * One labelled number, the way every panel in the inspector states one.
+ *
+ * Monospaced and right-aligned so a column of them lines up digit for digit —
+ * which is the entire reason this is a shared component rather than a class
+ * string copied around: a stack of readouts that disagree about alignment
+ * reads as unrelated facts instead of one measurement.
+ */
+export function Readout({ label, value, isWorse = false }: ReadoutProps) {
+  return (
+    <div className="flex items-baseline justify-between">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={cn("font-mono text-xs", isWorse && "text-destructive")}>{value}</span>
+    </div>
+  );
+}

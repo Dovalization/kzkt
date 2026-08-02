@@ -3,6 +3,7 @@
 import { type ByClass, forClass, forClassOr, isByClassWrapped } from "@/engine/solver";
 
 import { useScene, useSceneStore } from "../scene-provider";
+import { Readout } from "./readout";
 
 import type { Edge, EdgeState, RetryPolicy } from "@/engine/schema";
 
@@ -194,22 +195,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       {state && (
         <section className="flex flex-col gap-1 border-t border-border p-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">carries</span>
-            <span className="font-mono text-xs">{Math.round(state.baseRps)} rps</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">attempted</span>
-            <span className="font-mono text-xs">{Math.round(state.attemptedRps)} rps</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">amplification</span>
-            <span className="font-mono text-xs">{state.amplification.toFixed(2)}×</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">timeout rate</span>
-            <span className="font-mono text-xs">{(state.timeoutRate * 100).toFixed(1)}%</span>
-          </div>
+          <Readout label="carries" value={`${String(Math.round(state.baseRps))} rps`} />
+          <Readout label="attempted" value={`${String(Math.round(state.attemptedRps))} rps`} />
+          <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
+          <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
         </section>
       )}
     </div>

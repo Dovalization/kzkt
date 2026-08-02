@@ -4,6 +4,8 @@ import { useSceneStore } from "../scene-provider";
 import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
+import { Readout } from "./readout";
+import { STATUS_LABEL } from "./status";
 
 import type { ComponentDef, NodeInstance, NodeState } from "@/engine/schema";
 
@@ -12,15 +14,6 @@ interface NodePanelProps {
   component: ComponentDef;
   state: NodeState | undefined;
 }
-
-const STATUS_LABEL: Record<NodeState["status"], string> = {
-  idle: "Idle",
-  healthy: "Healthy",
-  queueing: "Queueing",
-  saturated: "Saturated",
-  shedding: "Shedding",
-  down: "Down",
-};
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
   const store = useSceneStore();
@@ -34,18 +27,12 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
       {state && (
         <section className="flex flex-col gap-1 border-t border-border p-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">{STATUS_LABEL[state.status]}</span>
-            <span className="font-mono text-xs">{Math.round(state.utilisation * 100)}%</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">offered</span>
-            <span className="font-mono text-xs">{Math.round(state.offeredRps)} rps</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs text-muted-foreground">p99</span>
-            <span className="font-mono text-xs">{Math.round(state.latencyMs)} ms</span>
-          </div>
+          <Readout
+            label={STATUS_LABEL[state.status]}
+            value={`${String(Math.round(state.utilisation * 100))}%`}
+          />
+          <Readout label="offered" value={`${String(Math.round(state.offeredRps))} rps`} />
+          <Readout label="p99" value={`${String(Math.round(state.latencyMs))} ms`} />
         </section>
       )}
 

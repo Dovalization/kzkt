@@ -7,10 +7,13 @@ import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
 
+import { nodeLabel } from "../node-label";
 import { useSolution, useSolveInput } from "../solution-provider";
+import { Readout } from "./readout";
+import { STATUS_LABEL } from "./status";
 
 import type { NodeImpact } from "@/engine/counterfactual";
-import type { NodeInstance, NodeStatus } from "@/engine/schema";
+import type { NodeInstance } from "@/engine/schema";
 
 /**
  * Interrogation rather than advisory: you ask, and the board answers.
@@ -36,15 +39,6 @@ interface ImpactRowProps {
   label: string;
   impact: NodeImpact;
 }
-
-const STATUS_LABEL: Record<NodeStatus, string> = {
-  idle: "Idle",
-  healthy: "Healthy",
-  queueing: "Queueing",
-  saturated: "Saturated",
-  shedding: "Shedding",
-  down: "Down",
-};
 
 /** Signed and explicit: "+340 ms" reads as a consequence, "340 ms" as a fact. */
 const signed = (value: number, unit: string, digits = 0): string =>
@@ -75,19 +69,6 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   // this dies" should not answer with "this dies".
   const elsewhere = comparison?.affected.filter((impact) => impact.nodeId !== node.id) ?? [];
 
-  /**
-   * A node's own label, then what the registry calls it, and only then an id.
-   * Nodes are unlabelled until someone renames one, so the id fallback was what
-   * the panel actually showed — "4badaa52 · +99.9% errors" names nothing a
-   * reader can find on the board.
-   */
-  const nameOf = (nodeId: string): string => {
-    const subject = input.scene.nodes.find((each) => each.id === nodeId);
-    if (subject?.label) return subject.label;
-
-    return REGISTRY.get(subject?.component ?? "")?.name ?? nodeId.slice(0, 8);
-  };
-
   return (
     <section className="flex flex-col gap-2 border-t border-border p-4">
       <h3 className="text-xs tracking-wide text-muted-foreground uppercase">If this dies</h3>
@@ -102,11 +83,15 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 
       {comparison && (
         <div className="flex flex-col gap-1">
-          <Delta label="p99" value={signed(comparison.p99Ms, " ms")} worse={comparison.p99Ms > 0} />
-          <Delta
+          <Readout
+            label="p99"
+            value={signed(comparison.p99Ms, " ms")}
+            isWorse={comparison.p99Ms > 0}
+          />
+          <Readout
             label="errors"
             value={signed(comparison.errorRate * 100, "%", 1)}
-            worse={comparison.errorRate > 0}
+            isWorse={comparison.errorRate > 0}
           />
           {/*
             Only when it moved. `system.totalRps` is the rate ENTERING the
@@ -116,10 +101,10 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
             the field stays on `SolveComparison`.
           */}
           {comparison.totalRps !== 0 && (
-            <Delta
+            <Readout
               label="traffic"
               value={signed(comparison.totalRps, " rps")}
-              worse={comparison.totalRps < 0}
+              isWorse={comparison.totalRps < 0}
             />
           )}
 
@@ -129,7 +114,11 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
                 Takes with it
               </h4>
               {elsewhere.map((impact) => (
-                <ImpactRow key={impact.nodeId} label={nameOf(impact.nodeId)} impact={impact} />
+                <ImpactRow
+                  key={impact.nodeId}
+                  label={nodeLabel(impact.nodeId, input.scene, REGISTRY)}
+                  impact={impact}
+                />
               ))}
             </div>
           ) : (
@@ -141,19 +130,6 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
         </div>
       )}
     </section>
-  );
-}
-
-function Delta({ label, value, worse }: { label: string; value: string; worse: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span
-        className={cn("font-mono text-xs", worse ? "text-destructive" : "text-muted-foreground")}
-      >
-        {value}
-      </span>
-    </div>
   );
 }
 

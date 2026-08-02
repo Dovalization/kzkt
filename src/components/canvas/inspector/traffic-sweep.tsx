@@ -6,9 +6,9 @@ import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/engine/cou
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { nodeLabel } from "../node-label";
 import { useSolveInput } from "../solution-provider";
-
-import type { NodeStatus } from "@/engine/schema";
+import { STATUS_VERB } from "./status";
 
 /**
  * The second interrogation: not what breaks if something dies, but what breaks
@@ -24,15 +24,6 @@ interface BreakingPointRowProps {
   label: string;
   point: BreakingPoint;
 }
-
-const STATUS_VERB: Record<NodeStatus, string> = {
-  idle: "goes idle",
-  healthy: "stays healthy",
-  queueing: "starts queueing",
-  saturated: "saturates",
-  shedding: "starts shedding",
-  down: "goes down",
-};
 
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
 
@@ -66,13 +57,6 @@ export function TrafficSweep() {
     );
   }, [hasAsked, scene, workload, registryVersion]);
 
-  const nameOf = (nodeId: string): string => {
-    const node = scene.nodes.find((each) => each.id === nodeId);
-    if (node?.label) return node.label;
-
-    return REGISTRY.get(node?.component ?? "")?.name ?? nodeId.slice(0, 8);
-  };
-
   return (
     <section className="flex flex-col gap-2 p-4">
       <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Where it gives way</h3>
@@ -92,7 +76,11 @@ export function TrafficSweep() {
           {points.length > 0 ? (
             <>
               {points.map((point) => (
-                <BreakingPointRow key={point.nodeId} label={nameOf(point.nodeId)} point={point} />
+                <BreakingPointRow
+                  key={point.nodeId}
+                  label={nodeLabel(point.nodeId, scene, REGISTRY)}
+                  point={point}
+                />
               ))}
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/70">
                 Turning up user traffic only. A class with an absolute rate — a nightly batch —
