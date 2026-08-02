@@ -126,42 +126,8 @@ export const drawNodes = (
 
     if (state) drawUtilisationBar(graphics, projector, position, state, component, scale);
 
-    // The stepper, as two plates with a bar and a cross on them. Drawn as
-    // geometry rather than glyphs so it scales with the board instead of
-    // floating at a fixed size over a receding surface.
     ([-1, 1] as const).forEach((delta) => {
-      const bounds = stepperBounds(position, delta);
-      if (!traceRect(graphics, projector, bounds)) return;
-
-      graphics
-        .fill({ color: PALETTE.stepperFill, alpha: 0.9 })
-        .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, 1 * scale) });
-
-      const centre = rectCentre(bounds);
-      const arm = (bounds.maxX - bounds.minX) * 0.28;
-      const strokes: [Point, Point][] = [
-        [
-          { x: centre.x - arm, y: centre.y },
-          { x: centre.x + arm, y: centre.y },
-        ],
-        ...(delta === 1
-          ? ([
-              [
-                { x: centre.x, y: centre.y - arm },
-                { x: centre.x, y: centre.y + arm },
-              ],
-            ] as [Point, Point][])
-          : []),
-      ];
-
-      strokes.forEach(([from, to]) => {
-        const fromScreen = projector.project(from);
-        const toScreen = projector.project(to);
-        graphics
-          .moveTo(fromScreen.x, fromScreen.y)
-          .lineTo(toScreen.x, toScreen.y)
-          .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.8 * scale), cap: "round" });
-      });
+      drawStepper(graphics, projector, position, delta, scale);
     });
 
     if (!component) return;
@@ -172,6 +138,60 @@ export const drawNodes = (
         .circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale))
         .fill({ color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn, alpha: 0.95 });
     });
+  });
+};
+
+type Segment = readonly [Point, Point];
+
+/**
+ * The glyph on a stepper plate: a minus, or a plus, as line segments.
+ *
+ * Segments rather than a font glyph because the plate is a quad on a receding
+ * plane — a `Text` would sit at a fixed pixel size over a surface that does
+ * not, and drift off the plate as the board tilts. A plus is a minus with one
+ * more stroke, which is what this says.
+ */
+const stepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Segment[] => {
+  const horizontal: Segment = [
+    { x: centre.x - arm, y: centre.y },
+    { x: centre.x + arm, y: centre.y },
+  ];
+  if (delta === -1) return [horizontal];
+
+  const vertical: Segment = [
+    { x: centre.x, y: centre.y - arm },
+    { x: centre.x, y: centre.y + arm },
+  ];
+  return [horizontal, vertical];
+};
+
+/** How much of the plate the glyph spans, as a fraction of its width. */
+const GLYPH_ARM_RATIO = 0.28;
+
+/** One plate of the replica stepper, with its glyph on it. */
+const drawStepper = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  delta: -1 | 1,
+  scale: number,
+): void => {
+  const bounds = stepperBounds(position, delta);
+  if (!traceRect(graphics, projector, bounds)) return;
+
+  graphics
+    .fill({ color: PALETTE.stepperFill, alpha: 0.9 })
+    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, 1 * scale) });
+
+  const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
+
+  stepperGlyph(rectCentre(bounds), arm, delta).forEach(([from, to]) => {
+    const fromScreen = projector.project(from);
+    const toScreen = projector.project(to);
+    graphics
+      .moveTo(fromScreen.x, fromScreen.y)
+      .lineTo(toScreen.x, toScreen.y)
+      .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.8 * scale), cap: "round" });
   });
 };
 

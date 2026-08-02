@@ -54,11 +54,13 @@ export function InsertionMenu({
     };
   }, [onDismiss]);
 
-  const suggested = accepts
-    ? components.filter((component) => accepts.includes(component.archetype))
-    : [];
-  const rest = components.filter((component) => !suggested.includes(component));
-  const listed = showAll ? [...suggested, ...rest] : suggested.length > 0 ? suggested : rest;
+  const isSuggested = (component: ComponentDef) => accepts?.includes(component.archetype) ?? false;
+  const suggested = components.filter(isSuggested);
+  const rest = components.filter((component) => !isSuggested(component));
+  // A port with no `accepts`, or one whose suggestions matched nothing, has no
+  // ranking to show — so it lists everything rather than an empty menu with a
+  // "show all" underneath it.
+  const listed = showAll || suggested.length === 0 ? [...suggested, ...rest] : suggested;
   // Only worth offering when it would reveal something: a port with no
   // `accepts` already lists everything, and so does one that accepts them all.
   const canShowMore = !showAll && suggested.length > 0 && rest.length > 0;

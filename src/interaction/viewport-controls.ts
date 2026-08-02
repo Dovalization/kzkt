@@ -151,6 +151,10 @@ export function attachViewportControls({
       return;
     }
 
+    // Only an OUTPUT port starts a connection. An input port falls through to
+    // the node case below and selects the node, which is the honest reading of
+    // the gesture: edges are pulled from the side that calls, and grabbing the
+    // receiving end is how you miss a small target, not a second way to wire.
     if (hit.kind === "port" && hit.side === "out") {
       interaction
         .getState()
