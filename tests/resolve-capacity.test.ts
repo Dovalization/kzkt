@@ -62,28 +62,62 @@ const nodeWith = (component: string, params?: NodeInstance["params"]): NodeInsta
 });
 
 describe("resolveCapacity", () => {
-  it("returns the registry capacity unchanged when params is absent", () => {
-    const resolved = resolveCapacity(nodeWith("test.all-fields"), allFields);
-    expect(resolved).toEqual(allFields.capacity);
+  /** The registry's own numbers, with the solver's defaults filled in around them. */
+  const allFieldsResolved = {
+    rpsPerReplica: 1000,
+    serviceTimeMs: { p50: 12, p99: 45 },
+    concurrency: 128,
+    queueDepth: 512,
+    hitRate: 0.5,
+    baseErrorRate: 0.001,
+    shedAbove: 1,
+    sharding: { shardCount: 4, keySkew: 0 },
+  };
+
+  it("passes every stated number through when params is absent", () => {
+    expect(resolveCapacity(nodeWith("test.all-fields"), allFields)).toEqual(allFieldsResolved);
   });
 
-  it("returns the registry capacity unchanged when params is empty", () => {
-    const resolved = resolveCapacity(nodeWith("test.all-fields", {}), allFields);
-    expect(resolved).toEqual(allFields.capacity);
+  it("passes every stated number through when params is empty", () => {
+    expect(resolveCapacity(nodeWith("test.all-fields", {}), allFields)).toEqual(allFieldsResolved);
   });
 
-  it("returns an empty capacity when the component is unresolved", () => {
-    expect(resolveCapacity(nodeWith("nothing.here"), undefined)).toEqual({});
+  it("is entirely defaults when the component is unresolved", () => {
+    // Not `{}`. A node naming a component the registry does not have is still
+    // simulable (invariant 6), and the solver needs a number for every field —
+    // so the answer is the neutral one: no ceiling, no work, no queue bound.
+    expect(resolveCapacity(nodeWith("nothing.here"), undefined)).toEqual({
+      rpsPerReplica: 0,
+      serviceTimeMs: { p50: 0, p99: 0 },
+      concurrency: 0,
+      queueDepth: Infinity,
+      shedAbove: 1,
+      baseErrorRate: 0,
+      hitRate: 0,
+      sharding: { shardCount: 1, keySkew: 0 },
+    });
   });
 
-  it("overrides shardCount, leaving keySkew and strategy at their registry defaults", () => {
+  it("overrides shardCount, leaving keySkew at its registry default", () => {
+    // `strategy` is gone from the resolved view: it is an enum for the language
+    // layer and the solver has never read it.
     const resolved = resolveCapacity(nodeWith("test.all-fields", { shardCount: 16 }), allFields);
-    expect(resolved.sharding).toEqual({ shardCount: 16, strategy: "hash", keySkew: 0 });
+    expect(resolved.sharding).toEqual({ shardCount: 16, keySkew: 0 });
   });
 
-  it("overrides keySkew, leaving shardCount and strategy at their registry defaults", () => {
+  it("overrides keySkew, leaving shardCount at its registry default", () => {
     const resolved = resolveCapacity(nodeWith("test.all-fields", { keySkew: 0.7 }), allFields);
-    expect(resolved.sharding).toEqual({ shardCount: 4, strategy: "hash", keySkew: 0.7 });
+    expect(resolved.sharding).toEqual({ shardCount: 4, keySkew: 0.7 });
+  });
+
+  it("clamps a nonsensical shard count and skew rather than passing them on", () => {
+    // The clamps used to live in `capacityOf`, which meant every other reader
+    // was trusting a number nobody had checked.
+    const wild = resolveCapacity(nodeWith("test.all-fields", { shardCount: 0 }), allFields);
+    expect(wild.sharding.shardCount).toBe(1);
+
+    const overskewed = resolveCapacity(nodeWith("test.all-fields", { keySkew: 4 }), allFields);
+    expect(overskewed.sharding.keySkew).toBe(1);
   });
 
   it("scales p99 by the same ratio the param moves p50, rather than writing p50 alone", () => {
@@ -123,12 +157,15 @@ describe("resolveCapacity", () => {
   });
 
   it("ignores a shardCount override when the component declares no sharding block", () => {
+    // Still inert, just spelled as "one shard" rather than as absence — a
+    // component with the param and no `sharding` is a registry bug, and the
+    // override staying visibly ineffective is what surfaces it.
     const resolved = resolveCapacity(nodeWith("test.unsharded", { shardCount: 8 }), unsharded);
-    expect(resolved.sharding).toBeUndefined();
+    expect(resolved.sharding).toEqual({ shardCount: 1, keySkew: 0 });
   });
 
   it("ignores a keySkew override when the component declares no sharding block", () => {
     const resolved = resolveCapacity(nodeWith("test.unsharded", { keySkew: 0.5 }), unsharded);
-    expect(resolved.sharding).toBeUndefined();
+    expect(resolved.sharding).toEqual({ shardCount: 1, keySkew: 0 });
   });
 });

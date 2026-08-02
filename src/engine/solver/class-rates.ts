@@ -1,7 +1,8 @@
 import { classEntryRates } from "../workload";
 import { forClassOr } from "./by-class";
 
-import type { CapacitySpec, ComponentDef, Edge, SolveInput } from "../schema";
+import type { ComponentDef, Edge, SolveInput } from "../schema";
+import type { ResolvedCapacity } from "./resolve-capacity";
 
 /**
  * Per-class request rates at a node — the vector this solver never collapses
@@ -66,7 +67,7 @@ export const classIdsOf = (input: SolveInput): readonly string[] =>
  */
 export const forwardedFraction = (
   component: ComponentDef | undefined,
-  resolved: CapacitySpec | undefined,
+  resolved: ResolvedCapacity | undefined,
 ): number => (component?.archetype === "cache" ? 1 - (resolved?.hitRate ?? 0) : 1);
 
 /**
@@ -84,7 +85,7 @@ export function edgeContribution(
   classId: string,
   servedFromSource: number,
   sourceComponent: ComponentDef | undefined,
-  sourceResolved: CapacitySpec | undefined,
+  sourceResolved: ResolvedCapacity | undefined,
 ): number {
   if (edge.carries && !edge.carries.includes(classId)) return 0;
 

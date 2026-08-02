@@ -1,6 +1,45 @@
 import type { CapacitySpec, ComponentDef, NodeInstance, SolverField } from "../schema";
 
 /**
+ * The solver's view of a component: every field present, every default already
+ * decided.
+ *
+ * `CapacitySpec` is what a contributor writes, so almost all of it is optional —
+ * a client states no throughput, a service states no hit rate. The solver then
+ * spelled `?? 0` and `?? 1` at every read, which put a MODELLING DECISION at
+ * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
+ * places, and each one could have drifted. They are decided once, here, where
+ * they can be argued with together.
+ *
+ * `strategy` is deliberately absent. It is an enum for the language layer and
+ * the solver has never read it; carrying it would suggest otherwise.
+ */
+export interface ResolvedCapacity {
+  /**
+   * `0` means no throughput ceiling AT ALL — a traffic source rather than a
+   * server. Both `servedFraction` and `statusFor` discriminate on exactly this,
+   * and it is why a client with zero replicas is not "down": it was never
+   * serving.
+   */
+  rpsPerReplica: number;
+  /** `0` contributes nothing to a latency budget, which is what a client does. */
+  serviceTimeMs: { p50: number; p99: number };
+  /** `0` means unbounded — the in-flight ratio is only computed above zero. */
+  concurrency: number;
+  /** `Infinity` means an unbounded queue, so `min(waiting, …)` needs no branch. */
+  queueDepth: number;
+  /** `1` means it never sheds early: nothing is refused until capacity is gone. */
+  shedAbove: number;
+  /** `0` means nothing fails on its own account. Nothing is perfect, but the
+   *  registry is where imperfection gets stated. */
+  baseErrorRate: number;
+  /** `0` absorbs nothing. Only a `cache` forwards less than it receives. */
+  hitRate: number;
+  /** One shard, evenly keyed — the shape every unsharded component has. */
+  sharding: { shardCount: number; keySkew: number };
+}
+
+/**
  * The registry states a default; a node's sparse `params` can override some of
  * it. `ParamSpec.affects` is the declared bridge between the two — this is
  * where it actually gets walked. Before this, nothing in `engine/` read
@@ -14,10 +53,12 @@ import type { CapacitySpec, ComponentDef, NodeInstance, SolverField } from "../s
 export function resolveCapacity(
   node: NodeInstance,
   component: ComponentDef | undefined,
-): CapacitySpec {
-  if (!component) return {};
+): ResolvedCapacity {
+  return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
+}
 
-  return component.params.reduce((resolved, spec) => {
+const overriddenCapacity = (node: NodeInstance, component: ComponentDef): CapacitySpec =>
+  component.params.reduce((resolved, spec) => {
     const value = node.params?.[spec.key];
 
     // Invariant 10: text never reaches the solver. A stored value that
@@ -31,7 +72,27 @@ export function resolveCapacity(
       resolved,
     );
   }, component.capacity);
-}
+
+/**
+ * Every default the solver used to restate at its call sites, in one list.
+ *
+ * The clamps live here too, for the same reason: `shardCount` below one and
+ * `keySkew` outside `[0, 1]` are nonsense the arithmetic downstream should not
+ * have to keep defending against, and `capacityOf` was the only thing doing so.
+ */
+const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
+  rpsPerReplica: capacity.rpsPerReplica ?? 0,
+  serviceTimeMs: { p50: capacity.serviceTimeMs?.p50 ?? 0, p99: capacity.serviceTimeMs?.p99 ?? 0 },
+  concurrency: capacity.concurrency ?? 0,
+  queueDepth: capacity.queueDepth ?? Infinity,
+  shedAbove: capacity.shedAbove ?? 1,
+  baseErrorRate: capacity.baseErrorRate ?? 0,
+  hitRate: capacity.hitRate ?? 0,
+  sharding: {
+    shardCount: Math.max(1, capacity.sharding?.shardCount ?? 1),
+    keySkew: Math.min(Math.max(capacity.sharding?.keySkew ?? 0, 0), 1),
+  },
+});
 
 /**
  * One `SolverField` landing on the `CapacitySpec` it actually feeds.

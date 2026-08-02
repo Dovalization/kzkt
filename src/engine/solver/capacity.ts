@@ -1,4 +1,5 @@
-import type { CapacitySpec, Derivation, NodeInstance } from "../schema";
+import type { Derivation, NodeInstance } from "../schema";
+import type { ResolvedCapacity } from "./resolve-capacity";
 
 /**
  * What a node can absorb, and how a shard skew eats into it.
@@ -30,13 +31,12 @@ export interface Capacity {
  * replicas" visibly fail to fix a hot key, which is arguably the most valuable
  * thing the simulator can show anyone.
  */
-export function capacityOf(node: NodeInstance, resolved: CapacitySpec): Capacity {
-  const perReplica = resolved.rpsPerReplica ?? 0;
-  const nominalRps = perReplica * node.replicas;
+export function capacityOf(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
+  const nominalRps = resolved.rpsPerReplica * node.replicas;
 
-  const sharding = resolved.sharding;
-  const shardCount = Math.max(1, sharding?.shardCount ?? 1);
-  const keySkew = Math.min(Math.max(sharding?.keySkew ?? 0, 0), 1);
+  // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
+  // below can just be arithmetic.
+  const { shardCount, keySkew } = resolved.sharding;
   const evenShare = 1 / shardCount;
   const hottestShardShare = evenShare + keySkew * (1 - evenShare);
 
@@ -76,7 +76,7 @@ export function utilisationDerivation(
   offeredRps: number,
   capacity: Capacity,
   node: NodeInstance,
-  resolved: CapacitySpec,
+  resolved: ResolvedCapacity,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
   const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
@@ -88,7 +88,7 @@ export function utilisationDerivation(
     terms: [
       { label: "offered", value: offeredRps, unit: "rps" },
       { label: "replicas", value: node.replicas, unit: "count" },
-      { label: "rpsPerReplica", value: resolved.rpsPerReplica ?? 0, unit: "rps" },
+      { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
       ...(isSkewed
         ? [
             { label: "shards", value: capacity.shardCount, unit: "count" as const },

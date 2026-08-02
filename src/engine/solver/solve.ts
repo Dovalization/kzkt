@@ -12,7 +12,6 @@ import {
 } from "./resolve";
 
 import type {
-  CapacitySpec,
   ComponentDef,
   Derivation,
   Edge,
@@ -25,6 +24,7 @@ import type {
 } from "../schema";
 import type { Capacity } from "./capacity";
 import type { ClassRates } from "./class-rates";
+import type { ResolvedCapacity } from "./resolve-capacity";
 
 /**
  * The assembly point.
@@ -49,17 +49,17 @@ const statusFor = (
   offeredRps: number,
   utilisation: number,
   inFlightRatio: number,
-  resolved: CapacitySpec,
+  resolved: ResolvedCapacity,
   replicas: number,
 ): NodeState["status"] => {
   // A source has no ceiling, so it is never anything but idle or healthy.
-  const hasCapacity = (resolved.rpsPerReplica ?? 0) > 0;
+  const hasCapacity = resolved.rpsPerReplica > 0;
 
   if (hasCapacity && replicas <= 0) return "down";
   if (offeredRps <= 0) return "idle";
   if (!hasCapacity) return "healthy";
   if (utilisation >= 1) return "saturated";
-  if (utilisation >= (resolved.shedAbove ?? 1)) return "shedding";
+  if (utilisation >= resolved.shedAbove) return "shedding";
   // Little's Law: a node whose in-flight work exceeds its concurrency is
   // queueing even with throughput headroom — which is how a healthy-looking
   // service ends up stuck behind a saturated database it calls synchronously.
@@ -119,7 +119,7 @@ export interface SolveOptions {
  */
 interface SettledNode {
   node: NodeInstance;
-  resolved: CapacitySpec;
+  resolved: ResolvedCapacity;
   capacity: Capacity;
   offeredByClass: ClassRates;
   servedByClass: ClassRates;
@@ -163,7 +163,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           servedRps: totalOf(servedByClass),
           utilisation:
             entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0,
-          concurrencyLimit: (entry.resolved.concurrency ?? 0) * entry.node.replicas,
+          concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
         },
       ] as const;
     }),
@@ -266,9 +266,9 @@ const perClassStates = (
  */
 const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
-  // No declared queue is an unbounded one, which `Infinity` says directly —
-  // `min(waiting, Infinity)` is `waiting`, so absence needs no branch.
-  const bound = (settled.resolved.queueDepth ?? Infinity) * settled.node.replicas;
+  // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
+  // branch — see `ResolvedCapacity`.
+  const bound = settled.resolved.queueDepth * settled.node.replicas;
 
   return Math.min(waiting, bound);
 };

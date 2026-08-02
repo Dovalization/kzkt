@@ -8,9 +8,9 @@ import {
   residualFailure,
   timeoutRate,
 } from "./failure";
-import { resolveCapacity } from "./resolve-capacity";
+import { resolveCapacity, type ResolvedCapacity } from "./resolve-capacity";
 
-import type { CapacitySpec, ComponentDef, Edge, NodeInstance, RetryPolicy, Scene } from "../schema";
+import type { ComponentDef, Edge, NodeInstance, RetryPolicy, Scene } from "../schema";
 
 /**
  * One node, resolved once per `solve()` call rather than once per round.
@@ -24,7 +24,7 @@ import type { CapacitySpec, ComponentDef, Edge, NodeInstance, RetryPolicy, Scene
 export interface SceneIndexEntry {
   node: NodeInstance;
   component: ComponentDef | undefined;
-  resolved: CapacitySpec;
+  resolved: ResolvedCapacity;
   capacity: Capacity;
 }
 
@@ -79,9 +79,9 @@ export function buildSceneIndex(
  * of the component, not of how many copies are running.
  */
 const servedFraction = (entry: SceneIndexEntry | undefined, offeredTotal: number): number => {
-  if ((entry?.resolved.rpsPerReplica ?? 0) <= 0) return 1;
+  if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
-  const effectiveRps = entry?.capacity.effectiveRps ?? 0;
+  const effectiveRps = entry.capacity.effectiveRps;
   if (effectiveRps <= 0) return 0;
 
   // Shedding is proportional: a saturated node drops classes evenly.
@@ -248,8 +248,8 @@ function walkNode(
   // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
   // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
   const congestion = queueingFactor(utilisation);
-  const own = (entry?.resolved.serviceTimeMs?.p99 ?? 0) * congestion;
-  const ownP50 = (entry?.resolved.serviceTimeMs?.p50 ?? 0) * congestion;
+  const own = (entry?.resolved.serviceTimeMs.p99 ?? 0) * congestion;
+  const ownP50 = (entry?.resolved.serviceTimeMs.p50 ?? 0) * congestion;
 
   const servedTotal = totalAt(served, nodeId);
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
