@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fanoutAmplifiedFailure, waitMsFor } from "@/engine/solver/resolve";
+import { edgeTimeoutRate, fanoutAmplifiedFailure, waitMsFor } from "@/engine/solver/resolve";
 
 import type { Edge } from "@/engine/schema";
 
@@ -63,6 +63,31 @@ describe("waitMsFor", () => {
     expect(waitMsFor(withPerClass, "reads", 200, 1)).toBe(20);
     expect(waitMsFor(withPerClass, "reads", 200, 0)).toBe(10);
     expect(waitMsFor(withPerClass, "writes", 200, 1)).toBe(100);
+  });
+});
+
+describe("edgeTimeoutRate", () => {
+  it("is zero when the caller declares no timeout, rather than an error", () => {
+    // Waiting forever is a real configuration, not a missing value.
+    expect(edgeTimeoutRate(edge(), "default", { p50Ms: 20, p99Ms: 200 })).toBe(0);
+  });
+
+  it("fires one percent of the time at the target's own p99, whatever the pair's width", () => {
+    // The calibration both tail models share — it is what a p99 MEANS — so
+    // moving from one assumed shape to the fitted pair holds this point still.
+    expect(
+      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 20, p99Ms: 200 }),
+    ).toBeCloseTo(0.01, 4);
+    expect(
+      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 90, p99Ms: 200 }),
+    ).toBeCloseTo(0.01, 4);
+  });
+
+  it("respects the declared tail: the wider pair keeps failing past the p99", () => {
+    const wide = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 20, p99Ms: 200 });
+    const tight = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 90, p99Ms: 200 });
+
+    expect(wide).toBeGreaterThan(tight);
   });
 });
 

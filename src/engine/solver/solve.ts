@@ -379,15 +379,18 @@ const edgeClassLoads = (edge: Edge, sceneIndex: SceneIndex, flow: Flow): EdgeCla
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.
-      const targetLatency = ratesAt(flow.latencyByNodeClass, edge.to.node).get(classId) ?? 0;
+      const target = {
+        p50Ms: ratesAt(flow.latencyP50ByNodeClass, edge.to.node).get(classId) ?? 0,
+        p99Ms: ratesAt(flow.latencyByNodeClass, edge.to.node).get(classId) ?? 0,
+      };
       const targetFailure = ratesAt(flow.failureByNodeClass, edge.to.node).get(classId) ?? 0;
-      const failure = edgeFailureRate(edge, classId, targetLatency, targetFailure);
+      const failure = edgeFailureRate(edge, classId, target, targetFailure);
 
       return {
         classId,
         baseRps,
         attemptedRps: baseRps * attemptMultiplier(failure, attemptsFor(edge, classId)),
-        timeoutRate: edgeTimeoutRate(edge, classId, targetLatency),
+        timeoutRate: edgeTimeoutRate(edge, classId, target),
       };
     });
 };

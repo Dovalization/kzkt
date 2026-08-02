@@ -7,14 +7,8 @@ import {
   forwardedFraction,
   totalAt,
 } from "./class-rates";
-import {
-  attemptMultiplier,
-  combineFailures,
-  meanFromP99,
-  residualFailure,
-  timeoutRate,
-} from "./failure";
-import { maxOfN } from "./quantiles";
+import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
+import { exceedance, maxOfN } from "./quantiles";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
 import type { Edge, RetryPolicy } from "../schema";
@@ -29,21 +23,40 @@ import type { Edge, RetryPolicy } from "../schema";
 export const attemptsFor = (edge: Edge, classId: string): number =>
   forClass<RetryPolicy>(edge.retry, classId)?.attempts ?? 1;
 
+/** The two walked quantiles of a target's total latency, as one argument. */
+export interface LatencyPair {
+  p50Ms: number;
+  p99Ms: number;
+}
+
 /**
  * The fraction of calls on this edge, for this class, that time out — derived
  * from the TARGET's total latency (its own work plus whatever is behind it),
  * because that is what the caller is actually waiting on.
+ *
+ * Both walked quantiles, not just the p99: `exceedance` fits the pair, so a
+ * timeout's firing rate respects the tail the path actually has. One
+ * assumption for every component was the alternative, and the registry's own
+ * pairs — 45/12, 18/3, 4/1 — are three different tail shapes. A path with no
+ * p50 keeps the exponential the old model assumed, and both agree at the one
+ * calibration point that matters: a timeout at the p99 fires 1% of the time.
  */
-export const edgeTimeoutRate = (edge: Edge, classId: string, targetLatencyMs: number): number =>
-  timeoutRate(meanFromP99(targetLatencyMs), forClass<number>(edge.timeoutMs, classId));
+export const edgeTimeoutRate = (edge: Edge, classId: string, target: LatencyPair): number => {
+  const timeoutMs = forClass<number>(edge.timeoutMs, classId);
+  // No timeout means the caller waits forever — a real and common
+  // configuration, not a missing value (invariant 6).
+  if (timeoutMs === undefined || timeoutMs <= 0) return 0;
+
+  return exceedance(target.p50Ms, target.p99Ms, timeoutMs);
+};
 
 /** At least one of "this edge timed out" or "the target had already failed". */
 export const edgeFailureRate = (
   edge: Edge,
   classId: string,
-  targetLatencyMs: number,
+  target: LatencyPair,
   targetFailureRate: number,
-): number => combineFailures(edgeTimeoutRate(edge, classId, targetLatencyMs), targetFailureRate);
+): number => combineFailures(edgeTimeoutRate(edge, classId, target), targetFailureRate);
 
 interface WalkResult {
   latencyMs: number;
@@ -245,7 +258,12 @@ function walkNode(
       edge,
       reach: reachOf(edge),
       result,
-      edgeFailure: edgeFailureRate(edge, classId, result.latencyMs, result.failureRate),
+      edgeFailure: edgeFailureRate(
+        edge,
+        classId,
+        { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
+        result.failureRate,
+      ),
     };
   });
 
@@ -407,7 +425,7 @@ export function advanceRound(
   classIds: readonly string[],
 ): Map<string, ClassRates> {
   const served = servedFrom(offered, sceneIndex);
-  const { latencyByNodeClass, failureByNodeClass } = resolveRoundFacts(
+  const { latencyByNodeClass, latencyP50ByNodeClass, failureByNodeClass } = resolveRoundFacts(
     sceneIndex,
     offered,
     served,
@@ -435,9 +453,15 @@ export function advanceRound(
       );
       if (base === 0) return;
 
-      const targetLatency = latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const target99 = latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const target50 = latencyP50ByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
       const targetFailure = failureByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
-      const failure = edgeFailureRate(edge, classId, targetLatency, targetFailure);
+      const failure = edgeFailureRate(
+        edge,
+        classId,
+        { p50Ms: target50, p99Ms: target99 },
+        targetFailure,
+      );
       const multiplier = attemptMultiplier(failure, attemptsFor(edge, classId));
 
       addRate(target, classId, base * multiplier);

@@ -149,21 +149,18 @@ function applyField(
  * Moves the whole latency curve, not just the median.
  *
  * The only registry param declaring `affects: [serviceTimeMs]` today is
- * labelled "Service time (p50)" and carries one number — but the solver only
- * ever reads `.p99` (`solve.ts`'s `ownLatencyMs`); `.p50` is otherwise unread
- * anywhere. Overlaying the param onto `p50` alone would move a field nothing
- * consumes and leave the solver's answer exactly where the registry default
- * put it — the same bug, renamed.
+ * labelled "Service time (p50)" and carries one number, while the solver
+ * reads BOTH quantiles — the walk carries two tracks, and `quantiles.ts`
+ * fits its distribution to the pair. Overlaying the param onto `p50` alone
+ * would move the median and leave the declared tail where the registry
+ * default put it, silently narrowing the distribution.
  *
- * `p99` scales by the same factor the param moves `p50` away from the
- * registry default, keeping the p99/p50 ratio the registry shipped fixed
- * across the override — the same tail-shape stand-in `solver/failure.ts`'s
- * `meanFromP99` already leans on. The assumption: tuning a component's own
- * work (a leaner handler, a slower disk) shifts its whole latency
- * distribution uniformly rather than reshaping its tail; reshaping the tail
- * would need a second number this schema doesn't carry. `p50` is written
- * into the result even though nothing currently reads it — the honest value
- * for that field, and free.
+ * So `p99` scales by the same factor the param moves `p50` away from the
+ * registry default, keeping the p99/p50 ratio — the tail shape — the
+ * registry shipped fixed across the override. The assumption: tuning a
+ * component's own work (a leaner handler, a slower disk) shifts its whole
+ * latency distribution uniformly rather than reshaping its tail; reshaping
+ * the tail would need a second number this schema doesn't carry.
  */
 function scaleServiceTime(
   p50Override: number,

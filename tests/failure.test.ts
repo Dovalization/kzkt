@@ -1,82 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  attemptMultiplier,
-  combineFailures,
-  meanFromP99,
-  residualFailure,
-  timeoutRate,
-} from "@/engine/solver/failure";
+import { attemptMultiplier, combineFailures, residualFailure } from "@/engine/solver/failure";
 
 /**
- * The whole of Phase 2's arithmetic, pinned before anything consumes it.
+ * The whole of Phase 2's retry arithmetic, pinned before anything consumes it.
  *
- * These four functions are where a retry storm either is or is not a real
- * number. Wrong here, and the graph still draws something plausible.
+ * These three functions are where a retry storm either is or is not a real
+ * number. Wrong here, and the graph still draws something plausible. The
+ * timeout model's own calibration — 1% at the p99, smooth everywhere,
+ * monotone in the threshold — is pinned in `quantiles.test.ts`, where the
+ * model now lives.
  */
-
-describe("mean from p99", () => {
-  /**
-   * The property, rather than the arithmetic: a timeout set exactly at the
-   * callee's p99 must fire one percent of the time. That is what a p99 means,
-   * and it is the whole reason the conversion exists — feeding a p99 straight
-   * in as if it were a mean reports 37% instead, which would make every
-   * sensibly-configured timeout look like a catastrophe.
-   */
-  it("is calibrated so a timeout at the p99 fires one percent of the time", () => {
-    expect(timeoutRate(meanFromP99(450), 450)).toBeCloseTo(0.01, 9);
-    expect(timeoutRate(meanFromP99(18), 18)).toBeCloseTo(0.01, 9);
-  });
-
-  it("is zero for a component that declares no service time", () => {
-    expect(meanFromP99(0)).toBe(0);
-  });
-});
-
-describe("timeout rate", () => {
-  /**
-   * The three figures the exponential model was chosen on. A timeout set well
-   * clear of the mean barely fires; one set near it fires constantly.
-   */
-  it("rises smoothly as latency approaches the timeout", () => {
-    expect(timeoutRate(100, 500)).toBeCloseTo(0.0067, 4);
-    expect(timeoutRate(400, 500)).toBeCloseTo(0.2865, 4);
-    expect(timeoutRate(900, 500)).toBeCloseTo(0.5738, 4);
-  });
-
-  it("has no cliff anywhere, including where a step model would have one", () => {
-    // The reason this is not a step function on p99. Swept right across the
-    // threshold, no single step moves the rate much — where a step model puts
-    // its entire output into one gap, and one rps either side of it flips the
-    // whole system between healthy and cascading.
-    const swept = Array.from({ length: 41 }, (_, index) => timeoutRate(400 + index * 5, 500));
-    const jumps = swept.slice(1).map((rate, index) => Math.abs(rate - (swept[index] ?? 0)));
-
-    expect(Math.max(...jumps)).toBeLessThan(0.006);
-  });
-
-  it("rises with latency, never falls", () => {
-    const swept = [50, 100, 200, 400, 800, 1600].map((latency) => timeoutRate(latency, 500));
-
-    swept.forEach((rate, index) => {
-      if (index === 0) return;
-      expect(rate).toBeGreaterThan(swept[index - 1] ?? 0);
-    });
-  });
-
-  it("is zero when the caller declares no timeout, rather than an error", () => {
-    // Waiting forever is a real configuration, not a missing value.
-    expect(timeoutRate(900, undefined)).toBe(0);
-  });
-
-  it("is zero for a node that is not doing anything", () => {
-    expect(timeoutRate(0, 500)).toBe(0);
-  });
-
-  it("never reaches 1 — a timeout does not stop the fast calls succeeding", () => {
-    expect(timeoutRate(1_000_000, 1)).toBeLessThan(1);
-  });
-});
 
 describe("combining failures", () => {
   it("returns the single rate when there is only one", () => {

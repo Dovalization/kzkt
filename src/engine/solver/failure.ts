@@ -1,51 +1,19 @@
 /**
  * The arithmetic of failing and trying again.
  *
- * Everything Phase 2 adds to the solver reduces to these four functions, so they
- * live apart from the propagation that calls them and are tested on their own.
- * A wrong number here is invisible in a graph and obvious in a table.
+ * Everything Phase 2 added to the solver reduces to these three functions, so
+ * they live apart from the propagation that calls them and are tested on their
+ * own. A wrong number here is invisible in a graph and obvious in a table.
+ *
+ * The timeout model used to live here too — an exponential tail, the fourth
+ * function — and moved to `quantiles.ts` when the walk started carrying both
+ * stated quantiles: `exceedance` fits the pair each path actually has, and
+ * keeps this file's exponential as its fallback when there is no p50 to fit.
  *
  * All of it is closed-form. No sampling, no clock, no RNG — `solve()` is pure
  * (invariant 1), and a retry model that needed a random draw would take run
  * history, the solve cache and diff down with it.
  */
-
-/**
- * Turning a p99 into the mean of an exponential distribution.
- *
- * The registry states an unloaded p99 and the solver inflates it by the M/M/1
- * queueing factor, so a p99 is what the timeout model is handed. But
- * `exp(−T/mean)` is the tail of an exponential and needs the mean, and feeding
- * it a p99 would overstate every timeout rate by a factor of four and a half.
- *
- * For an exponential, `p99 = mean × ln(100)`. Deriving the mean that way rather
- * than reading `serviceTimeMs.p50` keeps one distributional assumption in play
- * instead of two — the same assumption `S/(1−ρ)` already rests on. It is worth
- * being clear that this is an assumption and not a measurement: a service with
- * a heavier tail than exponential times out more than this predicts.
- */
-const P99_OVER_MEAN = Math.log(100);
-
-export const meanFromP99 = (p99Ms: number): number => (p99Ms > 0 ? p99Ms / P99_OVER_MEAN : 0);
-
-/**
- * The fraction of calls that take longer than the caller is willing to wait.
- *
- * Exponential tail. Smooth by construction, which is the point: a step function
- * on "is p99 over the timeout" puts a cliff in the middle of the traffic slider,
- * and one rps either side of it would flip the whole system between healthy and
- * cascading. That reads as a bug even when the arithmetic is right.
- *
- * No timeout means the caller waits forever, which is a real and common
- * configuration rather than a missing value — so the answer is zero, not an
- * error. Invariant 6: every scene stays simulable.
- */
-export function timeoutRate(meanLatencyMs: number, timeoutMs: number | undefined): number {
-  if (timeoutMs === undefined || timeoutMs <= 0) return 0;
-  if (meanLatencyMs <= 0) return 0;
-
-  return Math.exp(-timeoutMs / meanLatencyMs);
-}
 
 /**
  * Independent ways of failing, combined.
