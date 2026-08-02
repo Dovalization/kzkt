@@ -1,0 +1,338 @@
+import { describe, expect, it } from "vitest";
+
+import { ruleContext } from "@/engine/rules/context";
+import { collectFindings, evaluateRules } from "@/engine/rules/evaluate";
+import { solve } from "@/engine/solver";
+import { createDefaultWorkload } from "@/engine/workload";
+import { loadComponentRegistry } from "@/lib/registry";
+import { checkSupersession } from "@/lib/registry-validate";
+
+import type { Edge, Matcher, Rule, Scene } from "@/engine/schema";
+
+/**
+ * Rules to findings, and both lists ranked as one.
+ *
+ * The rules here are written inline rather than read from `registry/`. The
+ * shipped corpus is step 5's subject and has its own suite; what is under test
+ * is the pipeline, and a pipeline test that depends on the corpus starts
+ * failing whenever someone edits a `message`.
+ */
+
+const REGISTRY = loadComponentRegistry();
+
+const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...rest,
+});
+
+const SCENE: Scene = {
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Evaluate",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "api", component: "compute.app_server", replicas: 6 },
+    { id: "db", component: "storage.nosql", replicas: 1 },
+  ],
+  edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+};
+
+const contextAt = (trafficFactor: number) =>
+  ruleContext(
+    SCENE,
+    solve(
+      {
+        scene: SCENE,
+        workload: createDefaultWorkload("client"),
+        registryVersion: "test",
+        trafficFactor,
+      },
+      { components: REGISTRY },
+    ),
+    REGISTRY,
+  );
+
+const rule = (id: string, severity: Rule["severity"], match: Matcher, rest: Partial<Rule> = {}) =>
+  ({
+    schema: "sdc/rule@1",
+    id,
+    severity,
+    title: id,
+    message: `${id} fired`,
+    explain: `why ${id} fired`,
+    match,
+    ...rest,
+  }) satisfies Rule;
+
+const anyNode: Matcher = { kind: "node", where: { node: { replicas: { gte: 1 } } } };
+const singleReplicaStore: Matcher = {
+  kind: "all",
+  of: [
+    { kind: "node", where: { node: { archetype: "datastore" } } },
+    { kind: "node", where: { node: { replicas: { eq: 1 } } } },
+  ],
+};
+const syncEdge: Matcher = { kind: "edge", where: { edge: { mode: "sync" } } };
+const matchesNothing: Matcher = { kind: "node", where: { node: { archetype: "stream" } } };
+
+describe("evaluateRules", () => {
+  const context = contextAt(1);
+
+  it("emits one finding per rule, with every subject on it", () => {
+    // Not one finding per subject: supersededBy names a rule rather than a
+    // subject, and a row saying "3 nodes" beats the same sentence three times.
+    const [finding, ...rest] = evaluateRules([rule("r", "warn", anyNode)], context);
+
+    expect(rest).toHaveLength(0);
+    expect(finding?.subjects).toEqual([
+      { kind: "node", id: "client" },
+      { kind: "node", id: "api" },
+      { kind: "node", id: "db" },
+    ]);
+  });
+
+  it("emits nothing for a rule that matches nothing", () => {
+    // There is no "passed" finding. An advisory surface that lists what is fine
+    // is a surface nobody reads.
+    expect(evaluateRules([rule("r", "error", matchesNothing)], context)).toEqual([]);
+  });
+
+  it("carries the rule's own three levels of detail through", () => {
+    const [finding] = evaluateRules([rule("r", "warn", singleReplicaStore)], context);
+
+    expect(finding?.title).toBe("r");
+    expect(finding?.message).toBe("r fired");
+    expect(finding?.explain).toBe("why r fired");
+  });
+
+  it("names subjects of both kinds when a rule matches both", () => {
+    const both: Matcher = { kind: "any", of: [singleReplicaStore, syncEdge] };
+    const [finding] = evaluateRules([rule("r", "warn", both)], context);
+
+    expect(finding?.subjects).toEqual([
+      { kind: "node", id: "db" },
+      { kind: "edge", id: "client-api" },
+      { kind: "edge", id: "api-db" },
+    ]);
+  });
+});
+
+describe("ranking", () => {
+  const context = contextAt(1);
+
+  it("puts errors above warnings above info", () => {
+    const findings = collectFindings(
+      [
+        rule("c-info", "info", anyNode),
+        rule("a-warn", "warn", anyNode),
+        rule("b-error", "error", anyNode),
+      ],
+      context,
+    );
+
+    expect(findings.map((each) => each.ruleId)).toEqual(["b-error", "a-warn", "c-info"]);
+  });
+
+  it("breaks a severity tie on how much of the design is implicated", () => {
+    const findings = collectFindings(
+      [rule("narrow", "warn", singleReplicaStore), rule("broad", "warn", anyNode)],
+      context,
+    );
+
+    expect(findings.map((each) => each.ruleId)).toEqual(["broad", "narrow"]);
+  });
+
+  it("is total, so the merge order cannot leak into the result", () => {
+    const rules = [rule("a", "warn", anyNode), rule("b", "warn", anyNode)];
+    const forwards = collectFindings(rules, context).map((each) => each.ruleId);
+    const backwards = collectFindings([...rules].reverse(), context).map((each) => each.ruleId);
+
+    expect(forwards).toEqual(backwards);
+  });
+
+  it("leaves a merely saturated design to the rules", () => {
+    // Worth pinning, because it is the boundary in one assertion: at 8x the
+    // store is well past capacity and the solver says nothing at all. That a
+    // design is bad is not a fact about the solve — solveFindings reports how
+    // the iteration went, and this iteration went fine.
+    expect(contextAt(8).solution.findings).toEqual([]);
+  });
+
+  it("interleaves solver findings with rule findings by severity", () => {
+    // Both lists reach one surface through one comparator. The solver's are
+    // concatenated FIRST in the merge, so a rule warning coming out ahead of a
+    // solver info is the evidence they are ranked rather than appended.
+    const withAsync: Scene = {
+      ...SCENE,
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { fanout: 3, mode: "async" }),
+      ],
+    };
+
+    const loaded = ruleContext(
+      withAsync,
+      solve(
+        {
+          scene: withAsync,
+          workload: createDefaultWorkload("client"),
+          registryVersion: "test",
+          trafficFactor: 1,
+        },
+        { components: REGISTRY },
+      ),
+      REGISTRY,
+    );
+
+    const findings = collectFindings([rule("a-warn", "warn", anyNode)], loaded);
+
+    expect(findings.map((each) => each.ruleId)).toEqual([
+      "a-warn",
+      "solve.async-latency-not-modelled",
+    ]);
+  });
+});
+
+describe("supersededBy", () => {
+  const context = contextAt(1);
+
+  it("drops a finding when the rule it defers to also fired", () => {
+    const findings = collectFindings(
+      [
+        rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
+        rule("headline", "error", anyNode),
+      ],
+      context,
+    );
+
+    expect(findings.map((each) => each.ruleId)).toEqual(["headline"]);
+  });
+
+  it("keeps it when the rule it defers to did not fire", () => {
+    const findings = collectFindings(
+      [
+        rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
+        rule("headline", "error", matchesNothing),
+      ],
+      context,
+    );
+
+    expect(findings.map((each) => each.ruleId)).toEqual(["detail"]);
+  });
+
+  it("lets a rule defer to a solver finding", () => {
+    // Cross-mechanism, and deliberately so: when the storm is actually
+    // happening, the storm is the headline and the config note is noise.
+    const storming: Scene = {
+      ...SCENE,
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
+      ],
+    };
+
+    const loaded = ruleContext(
+      storming,
+      solve(
+        {
+          scene: storming,
+          workload: createDefaultWorkload("client"),
+          registryVersion: "test",
+          trafficFactor: 8,
+        },
+        { components: REGISTRY },
+      ),
+      REGISTRY,
+    );
+
+    const retryConfig = rule(
+      "retry.config",
+      "error",
+      { kind: "edge", where: { edge: { hasRetry: true } } },
+      {
+        supersededBy: ["solve.retry-storm"],
+      },
+    );
+
+    expect(loaded.solution.findings.map((each) => each.ruleId)).toContain("solve.retry-storm");
+    expect(collectFindings([retryConfig], loaded).map((each) => each.ruleId)).not.toContain(
+      "retry.config",
+    );
+  });
+
+  it("suppresses on what fired, not on what survived", () => {
+    // A chain of three: `first` defers to `middle`, `middle` defers to `last`.
+    // `middle` is dropped, and `first` still stands down — because `middle` did
+    // match, so first's reason for deferring holds. Single pass, no fixed
+    // point, and a cycle cannot silence everything.
+    const findings = collectFindings(
+      [
+        rule("first", "warn", anyNode, { supersededBy: ["middle"] }),
+        rule("middle", "warn", anyNode, { supersededBy: ["last"] }),
+        rule("last", "warn", anyNode),
+      ],
+      context,
+    );
+
+    expect(findings.map((each) => each.ruleId)).toEqual(["last"]);
+  });
+
+  it("would silence both ends of a mutual deferral, which is why the loader rejects one", () => {
+    // Single-pass buys termination, not cycle-safety: two rules each saying
+    // "the other one covers it" suppress each other, and the problem they were
+    // both written to report goes unreported. Nothing appears and nothing
+    // complains — the failure code-style.md calls the harder one to notice.
+    //
+    // Pinned here as the reason `checkSupersession` exists, and rejected where
+    // rules enter the process rather than papered over in the evaluator.
+    const mutual = [
+      rule("left", "warn", anyNode, { supersededBy: ["right"] }),
+      rule("right", "warn", anyNode, { supersededBy: ["left"] }),
+    ];
+
+    expect(collectFindings(mutual, context)).toEqual([]);
+    expect(() => checkSupersession(mutual, "registry/rules")).toThrow(/leads back to it/);
+  });
+
+  it("accepts a deferral to something that is not a rule", () => {
+    // `solve.retry-storm` is not in the rules list and never will be. Unlike a
+    // cycle this fails safe — the suppression just never happens — so it is not
+    // an error.
+    expect(() =>
+      checkSupersession(
+        [rule("r", "warn", anyNode, { supersededBy: ["solve.retry-storm"] })],
+        "registry/rules",
+      ),
+    ).not.toThrow();
+  });
+
+  it("catches a longer cycle, not just a mutual pair", () => {
+    expect(() =>
+      checkSupersession(
+        [
+          rule("a", "warn", anyNode, { supersededBy: ["b"] }),
+          rule("b", "warn", anyNode, { supersededBy: ["c"] }),
+          rule("c", "warn", anyNode, { supersededBy: ["a"] }),
+        ],
+        "registry/rules",
+      ),
+    ).toThrow(/leads back to it/);
+  });
+
+  it("allows a chain that does not close", () => {
+    expect(() =>
+      checkSupersession(
+        [
+          rule("a", "warn", anyNode, { supersededBy: ["b"] }),
+          rule("b", "warn", anyNode, { supersededBy: ["c"] }),
+          rule("c", "warn", anyNode),
+        ],
+        "registry/rules",
+      ),
+    ).not.toThrow();
+  });
+});

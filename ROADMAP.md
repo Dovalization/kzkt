@@ -210,7 +210,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 1. The trust boundary — rules load and validate | done  |
 | 2. Leaf predicates                              | done  |
 | 3. The matcher                                  | done  |
-| 4. Ranking and supersession                     | todo  |
+| 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | todo  |
 | 6. Where rules run                              | todo  |
 | 7. The findings surface                         | todo  |

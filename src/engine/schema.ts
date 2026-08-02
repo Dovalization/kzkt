@@ -1041,10 +1041,21 @@ export interface FindingSubject {
   id: string;
 }
 
+/**
+ * Three levels of detail, and the surface picks how far to go.
+ *
+ * `title` names the finding in three or four words — what a collapsed row shows
+ * and what someone scanning reads. `message` is the specific claim about this
+ * design. `explain` is the paragraph that teaches, shown when the user asks
+ * why. `Rule` has carried all three since Phase 0; the solver's findings gained
+ * a `title` when the two lists were merged, rather than leaving one side of a
+ * shared shape unable to fill it in.
+ */
 export interface Finding {
   ruleId: string;
   severity: Severity;
   subjects: FindingSubject[];
+  title: string;
   message: string;
   explain: string;
 }

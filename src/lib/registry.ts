@@ -1,7 +1,7 @@
 import { type ComponentDef, type Rule } from "@/engine/schema";
 
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS } from "./registry.generated";
-import { indexById, validateComponent, validateRule } from "./registry-validate";
+import { checkSupersession, indexById, validateComponent, validateRule } from "./registry-validate";
 
 /**
  * The runtime registry. Reads the documents the build emitted and validates
@@ -31,14 +31,23 @@ export const loadComponentRegistry = (): Map<string, ComponentDef> =>
  * but it is deterministic, and a rules list that reordered between runs would
  * break run history the same way an unseeded RNG would.
  */
-export const loadRuleRegistry = (): Rule[] => [
-  ...indexById(
-    Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
-      validateRule(document, `registry/rules/${name}`),
-    ),
-    "registry/rules",
-  ).values(),
-];
+export const loadRuleRegistry = (): Rule[] => {
+  const rules = [
+    ...indexById(
+      Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
+        validateRule(document, `registry/rules/${name}`),
+      ),
+      "registry/rules",
+    ).values(),
+  ];
+
+  // The one check that needs every rule at once, so it cannot live on the
+  // schema: a `supersededBy` cycle silences both ends, and silence is the
+  // failure nobody notices.
+  checkSupersession(rules, "registry/rules");
+
+  return rules;
+};
 
 /**
  * One shared instance for the client tree. `board.tsx`, `scene-provider.tsx`,

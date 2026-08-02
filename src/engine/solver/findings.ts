@@ -59,6 +59,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.did-not-converge",
+          title: "Load never settles",
           severity: "error" as const,
           subjects: nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []),
           message: "Load keeps growing each pass — nothing in this loop has a capacity ceiling.",
@@ -71,6 +72,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.oscillates",
+          title: "Load oscillates",
           severity: "error" as const,
           subjects: nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []),
           message:
@@ -84,6 +86,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.still-settling",
+          title: "Still settling",
           severity: "warn" as const,
           subjects: nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []),
           message: "The solve hit its iteration cap while still closing in on a fixed point.",
@@ -99,6 +102,7 @@ export const solveFindings = (
           ? [
               {
                 ruleId: "solve.retry-storm",
+                title: "Retry storm",
                 severity: "error" as const,
                 subjects: edgeSubjects(stormy),
                 message: "Retries are multiplying load onto a node that is already saturated.",
@@ -113,6 +117,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.async-latency-not-modelled",
+          title: "Async work is outside the budget",
           severity: "info" as const,
           subjects: edgeSubjects(edges.filter((edge) => edge.mode === "async")),
           message: "Async edges are outside the latency budget shown here.",
@@ -125,6 +130,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.retry-backoff-not-modelled",
+          title: "Backoff is not modelled",
           severity: "info" as const,
           subjects: edgeSubjects(edges.filter(declaresUnmodelledBackoff)),
           message: "Retry backoff and jitter are declared but not modelled.",
@@ -137,6 +143,7 @@ export const solveFindings = (
     ? [
         {
           ruleId: "solve.sync-cycle-latency-truncated",
+          title: "Latency here is a floor",
           severity: "warn" as const,
           subjects: nodeSubjects(flow.truncatedCycleNodeIds),
           message: "A synchronous cycle truncates the latency walk here — the numbers are a floor.",

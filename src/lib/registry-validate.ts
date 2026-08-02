@@ -79,3 +79,46 @@ export const indexById = <T extends { id: string }>(
 
     return registry.set(document.id, document);
   }, new Map<string, T>());
+
+/**
+ * No rule may defer, directly or through a chain, back to itself.
+ *
+ * `supersededBy` suppresses a finding when the rule it names also fired, so two
+ * rules each naming the other silence each other and the problem they were both
+ * written to report goes unreported. That is the failure `code-style.md` singles
+ * out as the harder one to notice: nothing appears, and nothing complains.
+ *
+ * Rejected here rather than worked around at evaluation time. A cycle is a
+ * defect in the corpus, not a case the evaluator should hold an opinion about,
+ * and a contributor should meet it while editing the file.
+ *
+ * A name matching no rule is deliberately NOT an error. It may legitimately be
+ * a solver finding — `solve.retry-storm` is the one the shipped corpus defers
+ * to — and unlike a cycle it fails safe: the suppression never happens and the
+ * finding still appears. Guard the silent failure, not the loud one.
+ */
+export const checkSupersession = (
+  rules: readonly { id: string; supersededBy?: string[] | undefined }[],
+  source: string,
+): void => {
+  const defersTo = new Map(rules.map((rule) => [rule.id, rule.supersededBy ?? []]));
+
+  // `next === target` is tested BEFORE the visited guard. Seeding `seen` with
+  // the starting rule — or checking the guard first — blocks the one edge that
+  // closes the cycle, so every cycle reads as acyclic and the check passes
+  // everything. The guard exists only to bound the walk, never to decide it.
+  const reaches = (from: string, target: string, seen: ReadonlySet<string>): boolean =>
+    (defersTo.get(from) ?? []).some((next) => {
+      if (next === target) return true;
+      if (!defersTo.has(next) || seen.has(next)) return false;
+      return reaches(next, target, new Set([...seen, next]));
+    });
+
+  const cyclic = rules.find((rule) => reaches(rule.id, rule.id, new Set()));
+
+  if (cyclic) {
+    throw new Error(
+      `${source}: "${cyclic.id}" is superseded by a rule that leads back to it — a cycle suppresses every finding on it, so the problem they describe goes unreported`,
+    );
+  }
+};

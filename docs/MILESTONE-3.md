@@ -34,7 +34,7 @@ over a presentation failure.**
 | 1. The trust boundary — rules load and validate | done  |
 | 2. Leaf predicates                              | done  |
 | 3. The matcher                                  | done  |
-| 4. Ranking and supersession                     | todo  |
+| 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | todo  |
 | 6. Where rules run                              | todo  |
 | 7. The findings surface                         | todo  |
@@ -348,13 +348,48 @@ means a rule id remains a usable key.
 
 - **Ranking** is severity descending, then subject count descending, then `ruleId`. A total
   order, no clock, no locale-sensitive comparison
-- **`supersededBy` is single-pass, not transitive.** Transitive suppression is a reachability
-  problem, and a cycle in it silences both ends — which is the failure mode the field exists
-  to prevent, arriving by a different door
+- **`supersededBy` is single-pass, not transitive.** It asks whether the other rule _fired_,
+  which is the schema's own wording, so the set is computed once rather than as a fixed point
 - **It resolves against the merged list**, so a registry rule can be superseded by a `solve.*`
   finding. That is not incidental: `retry.without-timeout` yielding to `solve.retry-storm` is
   the shipped demonstration. When the storm is actually happening, the storm is the headline
   and the configuration note is noise
+
+**Done when:** ranking is total, suppression fires on what matched, and both lists reach one
+surface through one comparator. — **Met**, 17 tests.
+
+**The plan's own reasoning about `supersededBy` was wrong, and writing the test found it.**
+The draft above claimed single-pass _avoids_ the cycle problem that a fixed point would have.
+It does not. Single-pass buys termination and nothing else: two rules each saying "the other
+one covers it" suppress each other under either scheme, and the problem they were both written
+to report goes unreported. Nothing appears and nothing complains — the failure `code-style.md`
+names as the harder one to notice.
+
+So the guard moved to where rules enter the process. `checkSupersession` runs in
+`loadRuleRegistry` and rejects any cycle, direct or through a chain, for the same reason
+duplicate ids are rejected there: it needs every rule at once, so it cannot live on the schema.
+A `supersededBy` naming something that is not a rule is deliberately **not** an error — it may
+legitimately be a solver finding, and unlike a cycle it fails safe, since the suppression
+simply never happens and the finding still appears. Guard the silent failure, not the loud one.
+
+That check had a bug of exactly the kind it exists to catch, and the test caught it: seeding
+the visited set with the starting rule blocks the one edge that closes the cycle, so every
+cycle read as acyclic and the check passed everything. A guard that silently never fires is
+worse than no guard. `next === target` is now tested before the visited guard, and the guard
+bounds the walk rather than deciding it.
+
+**`Finding` gained a `title`.** Mapping `Rule` → `Finding` surfaced that `Rule.title` had
+nowhere to go — a declared field about to be silently dropped, which is the pattern this
+milestone keeps finding. Rather than widen `Finding` again at step 7, it happens here and the
+seven solver findings get titles too. Three levels of detail now exist on both sides: `title`
+names it in a few words for a collapsed row, `message` is the specific claim, `explain` is the
+paragraph that teaches.
+
+**One assertion worth keeping for its own sake:** a merely saturated design produces _no_
+solver findings at all. At 8× the store is well past capacity and `solveFindings` says nothing,
+because that a design is bad is not a fact about the solve — the iteration went fine. It is the
+rules/solver boundary in a single line, and it is the clearest argument that rules were the
+missing half rather than a nicety.
 
 ## 5. The six rules
 
