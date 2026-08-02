@@ -4,6 +4,7 @@ import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
+import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
@@ -48,9 +49,7 @@ export function Inspector() {
     );
   }
 
-  return (
-    <div className="p-4">
-      <p className="text-[13px] tracking-wide text-muted-foreground">Nothing selected</p>
-    </div>
-  );
+  // "Nothing selected" was a dead end. A selection-driven inspector with no
+  // selection is exactly where a question about the whole design belongs.
+  return <TrafficSweep />;
 }

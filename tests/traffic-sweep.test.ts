@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+
+import { breakingPoints, TRAFFIC_LADDER } from "@/engine/counterfactual";
+import { solve } from "@/engine/solver";
+import { createDefaultWorkload } from "@/engine/workload";
+import { loadComponentRegistry } from "@/lib/registry";
+
+import type { Edge, Scene } from "@/engine/schema";
+
+/**
+ * Where a design gives way, and in what order.
+ *
+ * The answer has to be an ordering rather than a table — "the store goes first,
+ * at 2×" — so most of what is asserted here is what the sweep leaves OUT.
+ */
+
+const REGISTRY = loadComponentRegistry();
+
+const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...rest,
+});
+
+const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Sweep",
+  nodes,
+  edges,
+});
+
+const sweep = (subject: Scene) =>
+  breakingPoints(
+    TRAFFIC_LADDER.map((trafficFactor) => ({
+      trafficFactor,
+      solution: solve(
+        {
+          scene: subject,
+          workload: createDefaultWorkload("client"),
+          registryVersion: "test",
+          trafficFactor,
+        },
+        { components: REGISTRY },
+      ),
+    })),
+  );
+
+const CLIENT = { id: "client", component: "traffic.client", replicas: 1 };
+
+/** The store gives way well before the app server, which is the whole point. */
+const CHAIN = scene(
+  [
+    CLIENT,
+    { id: "api", component: "compute.app_server", replicas: 6 },
+    { id: "db", component: "storage.nosql", replicas: 1 },
+  ],
+  [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+);
+
+describe("TRAFFIC_LADDER", () => {
+  it("stays inside the traffic slider's own range", () => {
+    // Every answer has to be somewhere the user can go and check.
+    expect(Math.min(...TRAFFIC_LADDER)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...TRAFFIC_LADDER)).toBeLessThanOrEqual(16);
+  });
+
+  it("is finer than doubling", () => {
+    // A ladder of powers of two makes every answer a factor-of-two interval,
+    // and "somewhere between 2x and 4x" is not an ordering.
+    const ratios = TRAFFIC_LADDER.slice(1).map(
+      (rung, index) => rung / (TRAFFIC_LADDER[index] ?? 1),
+    );
+    expect(Math.max(...ratios)).toBeLessThan(2);
+  });
+});
+
+describe("breakingPoints", () => {
+  it("orders by when each node gives way", () => {
+    const points = sweep(CHAIN);
+
+    expect(points.map((point) => point.nodeId)).toEqual(["db", "api"]);
+    expect(points[0]?.atTrafficFactor).toBeLessThan(points[1]?.atTrafficFactor ?? Infinity);
+  });
+
+  it("reports a rung it actually solved", () => {
+    // Never an interpolated figure: claiming 3.4x from solves at 3x and 4x
+    // would be a precision this model does not have.
+    sweep(CHAIN).forEach((point) => {
+      expect(TRAFFIC_LADDER).toContain(point.atTrafficFactor);
+    });
+  });
+
+  it("reports the first strain rather than the first failure", () => {
+    // `queueing`, not `saturated`. A node crosses QUEUEING_UTILISATION well
+    // before it crosses 100%, and the earlier signal is the more useful answer:
+    // "the store starts queueing at 1.5x" leaves room to act, where "saturates
+    // at 2x" is a report on a decision already made.
+    const [first] = sweep(CHAIN);
+
+    expect(first?.status).toBe("queueing");
+    expect(first?.nodeId).toBe("db");
+  });
+
+  it("breaks a tie on how full each one is, not on scene order", () => {
+    // Backpressure means a service and its store routinely give way on the same
+    // rung: the store fills, latency rises, and the caller's concurrency runs
+    // out behind it. In document order the caller can come first, which reads
+    // as "the app server is the bottleneck" when it is the symptom.
+    const roomier = scene(
+      [
+        CLIENT,
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "db", component: "storage.nosql", replicas: 3 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+    );
+
+    const points = sweep(roomier);
+    const tied = points.filter((point) => point.atTrafficFactor === points[0]?.atTrafficFactor);
+
+    expect(tied.length).toBeGreaterThan(1);
+    expect(tied[0]?.nodeId).toBe("db");
+    expect(tied[0]?.utilisation).toBeGreaterThan(tied[1]?.utilisation ?? 1);
+  });
+
+  it("omits nodes that cope all the way up", () => {
+    // The client has no capacity and never breaks. Listing it as fine would
+    // turn an ordering into a table.
+    expect(sweep(CHAIN).map((point) => point.nodeId)).not.toContain("client");
+  });
+
+  it("returns nothing when nothing gives way", () => {
+    const roomy = scene(
+      [CLIENT, { id: "db", component: "storage.nosql", replicas: 200 }],
+      [edge("client-db", "client", "db")],
+    );
+
+    expect(sweep(roomy)).toEqual([]);
+  });
+
+  it("moves when the design is repaired", () => {
+    // The reason it stays live in the UI: scale what gives way first, and the
+    // ordering changes under you.
+    const scaled = scene(
+      [
+        CLIENT,
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "db", component: "storage.nosql", replicas: 8 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+    );
+
+    const before = sweep(CHAIN);
+    const after = sweep(scaled);
+
+    expect(after[0]?.atTrafficFactor).toBeGreaterThan(before[0]?.atTrafficFactor ?? 0);
+  });
+
+  it("does not depend on the order rungs are handed to it", () => {
+    const forwards = sweep(CHAIN);
+    const shuffled = breakingPoints(
+      [...TRAFFIC_LADDER].reverse().map((trafficFactor) => ({
+        trafficFactor,
+        solution: solve(
+          {
+            scene: CHAIN,
+            workload: createDefaultWorkload("client"),
+            registryVersion: "test",
+            trafficFactor,
+          },
+          { components: REGISTRY },
+        ),
+      })),
+    );
+
+    expect(shuffled).toEqual(forwards);
+  });
+});

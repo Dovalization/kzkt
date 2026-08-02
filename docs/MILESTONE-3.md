@@ -39,7 +39,7 @@ over a presentation failure.**
 | 6. Where rules run                              | done  |
 | 7. The findings surface                         | done  |
 | 8. Interrogation — what breaks if this dies     | done  |
-| 9. Interrogation — where's my bottleneck at 10× | todo  |
+| 9. Interrogation — where's my bottleneck at 10× | done  |
 | 10. Tests, and the false-positive guard         | todo  |
 
 ---
@@ -77,7 +77,8 @@ deciding and connecting.
   (`schema.ts:911`) and `statusFor` already returns it at `replicas <= 0` (`solver/solve.ts:55`).
   The counterfactual is `{ ...node, replicas: 0 }` and a second `solve()`
 - **`solve()` is pure**, so a counterfactual is a second call rather than a second engine
-- **`solveKey()` exists and has no consumer outside tests.** The 10× sweep is its first
+- **`solveKey()` exists and has no consumer outside tests.** The 10× sweep was expected to be
+  its first. It was not, and the reasoning is in §9 — the plan wanted it, and it did not fit
 - **Selection is already split by kind** and the renderer already takes both sets
   (`board.tsx:129-134`), so a finding that names subjects has somewhere to send them
 
@@ -697,7 +698,55 @@ node the first factor at which it stops being `healthy`. N pure solves, on deman
 per frame, memoised on `solveKey` — which finally gets a consumer outside a test.
 
 **Done when:** the answer is an ordering — _"the store goes first, at 2×; the app server
-follows at 6×"_ — and not a second copy of the utilisation column sorted differently.
+follows at 6×"_ — and not a second copy of the utilisation column sorted differently. —
+**Met**, 10 tests, and checked at the canvas:
+
+```
+WHERE IT GIVES WAY
+NoSQL Store starts queueing    67% · 4×
+App Server starts queueing     44% · 4×
+```
+
+**It lives in the inspector's empty state.** "Nothing selected" had always been a dead end, and
+a selection-driven inspector with no selection is exactly where a question about the _whole_
+design belongs. Select a node and you get that node; select nothing and you get the design.
+
+**The ladder is not powers of two**, and the reason is the acceptance criterion. Doubling makes
+every answer a factor-of-two interval, and "somewhere between 2× and 4×" is not an ordering.
+`[1, 1.5, 2, 3, 4, 6, 8, 12, 16]` — nine rungs, all solved, and only a solved rung is ever
+reported. Interpolating "3.4×" from solves at 3 and 4 would claim a precision this model does
+not have.
+
+**It reports the first strain, not the first failure** — `queueing` rather than `saturated`. A
+node crosses `QUEUEING_UTILISATION` well before it crosses 100%, and the earlier signal leaves
+room to act where the later one is a report on a decision already made.
+
+### Ties are the ordinary case, and scene order got them backwards
+
+The browser found this immediately. On the seed chain the store and the app server give way on
+the **same rung**, because that is what backpressure does: the store fills, its latency rises,
+and the caller's concurrency runs out behind it. Ordered by position in the document the app
+server came first — which reads as _"the app server is the bottleneck"_ when it is the symptom.
+
+Ties now break on utilisation, fullest first, and the panel shows the percentage so the tie is
+legible rather than merely resolved: `67% · 4×` against `44% · 4×` says which one is full and
+which is waiting.
+
+### `solveKey` did not earn its consumer
+
+The plan wanted the sweep memoised on `solveKey`, "which finally gets a consumer outside a
+test". It does not, and that was a goal in search of a justification. `useMemo` keyed on the
+provider's already-memoised input gives exactly the same caching by reference; `solveKey` is a
+content hash, for a cache that has to survive a change of object identity, and nothing here
+does. Using it to retire a TODO would be the API equivalent of a rule that matches nothing.
+
+What the sweep does need is narrower, and it is a correctness point as much as a cost one:
+**`trafficFactor` is deliberately not a dependency.** The sweep supplies its own ladder, so its
+answer does not depend on where the slider is — and including it would re-run nine solves per
+frame of a slider drag to produce an identical result.
+
+Once asked it stays live, which was worth having: scaling the store from 3 replicas to 12 drops
+it off the list entirely, in place, while you watch.
 
 ## 10. Tests, and the false-positive guard
 
