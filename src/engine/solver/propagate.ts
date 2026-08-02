@@ -248,6 +248,7 @@ export interface Settled {
 export interface Flow extends Settled {
   served: Map<string, ClassRates>;
   latencyByNodeClass: Map<string, Map<string, number>>;
+  latencyP50ByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
   truncatedCycleNodeIds: readonly string[];
 }
@@ -300,12 +301,15 @@ export function propagate(
 
   const result = settle(sceneIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
   const served = servedFrom(result.offered, sceneIndex);
-  const { latencyByNodeClass, failureByNodeClass, truncatedCycleNodeIds } = resolveRoundFacts(
-    sceneIndex,
-    result.offered,
-    served,
-    classIds,
-  );
+  const { latencyByNodeClass, latencyP50ByNodeClass, failureByNodeClass, truncatedCycleNodeIds } =
+    resolveRoundFacts(sceneIndex, result.offered, served, classIds);
 
-  return { ...result, served, latencyByNodeClass, failureByNodeClass, truncatedCycleNodeIds };
+  return {
+    ...result,
+    served,
+    latencyByNodeClass,
+    latencyP50ByNodeClass,
+    failureByNodeClass,
+    truncatedCycleNodeIds,
+  };
 }

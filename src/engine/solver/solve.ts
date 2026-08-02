@@ -171,8 +171,11 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 
   // Latency stays class-blind by construction — see `resolve.ts`'s `walkNode`
   // — so any single class's entry is the whole node's answer.
-  const latencyOf = (nodeId: string): number =>
-    [...ratesAt(flow.latencyByNodeClass, nodeId).values()][0] ?? 0;
+  const firstClassValue = (byNodeClass: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
+    [...ratesAt(byNodeClass, nodeId).values()][0] ?? 0;
+
+  const latencyOf = (nodeId: string) => firstClassValue(flow.latencyByNodeClass, nodeId);
+  const latencyP50Of = (nodeId: string) => firstClassValue(flow.latencyP50ByNodeClass, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
@@ -194,7 +197,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries),
+    system: systemMetrics(nodes, entries, latencyP50Of),
     findings: solveFindings(flow),
   };
 }
@@ -422,17 +425,43 @@ const edgeStates = (edges: Edge[], sceneIndex: SceneIndex, flow: Flow): Record<s
     edges.map((edge) => [edge.id, edgeStateFrom(edgeClassLoads(edge, sceneIndex, flow))]),
   );
 
+/**
+ * A third quantile, from the two the walk actually produced.
+ *
+ * Nothing in the registry states a p95, so it is interpolated rather than
+ * carried — but through a distribution fitted to the two real numbers rather
+ * than a constant. Log-normal is the usual model for service latency and is the
+ * cheapest two-parameter family that passes through both: with median `m` and
+ * shape `σ`, quantile q is `m·exp(z_q·σ)`, so
+ *
+ *     σ    = ln(p99/p50) / z₉₉
+ *     p95  = p50 · (p99/p50)^(z₉₅/z₉₉)
+ *
+ * and the exponent is the only constant left. It is a property of the normal
+ * distribution rather than a guess: 1.645/2.326.
+ *
+ * Degenerate inputs fall back to the p99, which is what a zero-width
+ * distribution means.
+ */
+const Z95_OVER_Z99 = 1.6449 / 2.3263;
+
+const interpolateP95 = (p50: number, p99: number): number =>
+  p50 > 0 && p99 > p50 ? p50 * (p99 / p50) ** Z95_OVER_Z99 : p99;
+
 const systemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
+  entryLatencyP50: (nodeId: string) => number,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalOf(rates), 0);
 
   // The longest synchronous path from any entry point, which is what a caller
   // actually waits for. Latencies already include downstream, so the entry
-  // nodes carry the whole path.
-  const entryLatencies = [...entries.keys()].map((nodeId) => nodes[nodeId]?.latencyMs ?? 0);
-  const p99 = Math.max(0, ...entryLatencies);
+  // nodes carry the whole path. Each quantile takes its own maximum: the
+  // slowest path at the median need not be the slowest at the tail.
+  const entryIds = [...entries.keys()];
+  const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
+  const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
 
   const served = Object.values(nodes).reduce((sum, state) => sum + state.servedRps, 0);
   const offered = Object.values(nodes).reduce((sum, state) => sum + state.offeredRps, 0);
@@ -440,11 +469,12 @@ const systemMetrics = (
 
   return {
     totalRps,
-    // p50 and p95 are scaled from p99 rather than tracked separately. Honest
-    // about what is modelled: one service-time distribution per component, so a
-    // second percentile would be the same number wearing a different label.
-    p50: p99 * 0.35,
-    p95: p99 * 0.8,
+    // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
+    // had nothing behind the 0.35, and no single ratio could have been right:
+    // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
+    // do not even share a tail shape.
+    p50,
+    p95: interpolateP95(p50, p99),
     p99,
     errorRate,
     availability: 1 - errorRate,

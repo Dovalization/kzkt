@@ -121,6 +121,20 @@ export const edgeFailureRate = (
 
 interface WalkResult {
   latencyMs: number;
+  /**
+   * The same walk on the registry's stated p50.
+   *
+   * Carried rather than scaled from `latencyMs`, because `serviceTimeMs.p50` is
+   * a number a contributor supplied and the alternative was a constant. The
+   * declared pairs are not exponential — 45/12, 18/3, 4/1, against the 6.64 an
+   * exponential demands — so no single ratio derives one from the other, and
+   * `system.p50` was `p99 × 0.35` with nothing behind the 0.35.
+   *
+   * Walking both costs one more `max` per node and keeps the two consistent by
+   * construction: same queueing factor, same timeout truncation, same expected
+   * attempts.
+   */
+  latencyP50Ms: number;
   failureRate: number;
   /** True if this result (or any child's) was truncated by the cycle guard. */
   wasTruncatedByCycleGuard: boolean;
@@ -230,14 +244,24 @@ function walkNode(
   const offeredTotal = totalAt(offered, nodeId);
   const utilisation =
     entry && entry.capacity.effectiveRps > 0 ? offeredTotal / entry.capacity.effectiveRps : 0;
-  const own = (entry?.resolved.serviceTimeMs?.p99 ?? 0) * queueingFactor(utilisation);
+  // Both quantiles inflate by the same queueing factor, which is exact rather
+  // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
+  // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
+  const congestion = queueingFactor(utilisation);
+  const own = (entry?.resolved.serviceTimeMs?.p99 ?? 0) * congestion;
+  const ownP50 = (entry?.resolved.serviceTimeMs?.p50 ?? 0) * congestion;
 
   const servedTotal = totalAt(served, nodeId);
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const ownFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
   if (visiting.has(nodeId)) {
-    return { latencyMs: own, failureRate: ownFailureRate, wasTruncatedByCycleGuard: true };
+    return {
+      latencyMs: own,
+      latencyP50Ms: ownP50,
+      failureRate: ownFailureRate,
+      wasTruncatedByCycleGuard: true,
+    };
   }
 
   const seen = new Set(visiting).add(nodeId);
@@ -255,14 +279,19 @@ function walkNode(
     };
   });
 
-  const latencyMs =
-    own +
+  // The slowest synchronous child decides the wait, per quantile. Which child
+  // is slowest can differ between the two tracks, and taking each on its own
+  // terms is the honest reading — a p50 path is not the p99 path scaled down.
+  const waitOn = (latencyOfChild: (result: WalkResult) => number): number =>
     Math.max(
       0,
       ...children.map(({ edge, result, edgeFailure }) =>
-        waitMsFor(edge, classId, result.latencyMs, edgeFailure),
+        waitMsFor(edge, classId, latencyOfChild(result), edgeFailure),
       ),
     );
+
+  const latencyMs = own + waitOn((result) => result.latencyMs);
+  const latencyP50Ms = ownP50 + waitOn((result) => result.latencyP50Ms);
 
   const residuals = children
     .filter(({ edge }) => !edge.carries || edge.carries.includes(classId))
@@ -275,7 +304,12 @@ function walkNode(
   const failureRate = combineFailures(ownFailureRate, ...residuals);
   const wasTruncatedByCycleGuard = children.some(({ result }) => result.wasTruncatedByCycleGuard);
 
-  const walkResult: WalkResult = { latencyMs, failureRate, wasTruncatedByCycleGuard };
+  const walkResult: WalkResult = {
+    latencyMs,
+    latencyP50Ms,
+    failureRate,
+    wasTruncatedByCycleGuard,
+  };
   if (!wasTruncatedByCycleGuard) memo.set(memoKey, walkResult);
 
   return walkResult;
@@ -283,6 +317,8 @@ function walkNode(
 
 export interface RoundFacts {
   latencyByNodeClass: Map<string, Map<string, number>>;
+  /** The same walk on the registry's stated p50 — see `WalkResult`. */
+  latencyP50ByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
   /**
    * Nodes whose walk, this round, was cut short by the cycle guard on the
@@ -318,6 +354,7 @@ export function resolveRoundFacts(
 ): RoundFacts {
   const round: RoundWalk = { sceneIndex, offered, served, memo: new Map<string, WalkResult>() };
   const latencyByNodeClass = new Map<string, Map<string, number>>();
+  const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
   const failureByNodeClass = new Map<string, Map<string, number>>();
   const truncatedCycleNodeIds = new Set<string>();
 
@@ -327,12 +364,14 @@ export function resolveRoundFacts(
       if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
 
       record(latencyByNodeClass, nodeId, classId, result.latencyMs);
+      record(latencyP50ByNodeClass, nodeId, classId, result.latencyP50Ms);
       record(failureByNodeClass, nodeId, classId, result.failureRate);
     });
   });
 
   return {
     latencyByNodeClass,
+    latencyP50ByNodeClass,
     failureByNodeClass,
     truncatedCycleNodeIds: [...truncatedCycleNodeIds],
   };
