@@ -14,7 +14,11 @@ import type { ComponentDef, Scene } from "@/engine/schema";
  */
 export const nodeLabel = (
   nodeId: string,
-  scene: Scene,
+  // `nodes` rather than the whole `Scene`, because that is all this reads and
+  // the wider type forced callers to subscribe to the whole document to name
+  // one node — a re-render of the chrome on every drag, for a string that
+  // changes only when a node is added, removed or renamed.
+  scene: Pick<Scene, "nodes">,
   components: ReadonlyMap<string, ComponentDef>,
 ): string => {
   const node = scene.nodes.find((each) => each.id === nodeId);

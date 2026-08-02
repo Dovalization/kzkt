@@ -5,6 +5,7 @@ import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
+import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
@@ -50,6 +51,14 @@ export function Inspector() {
   }
 
   // "Nothing selected" was a dead end. A selection-driven inspector with no
-  // selection is exactly where a question about the whole design belongs.
-  return <TrafficSweep />;
+  // selection is exactly where a question about the whole design belongs — and
+  // the workload is the other thing that is about the design rather than about
+  // a part of it. The traffic bar reads the classes out; this is where they
+  // come from.
+  return (
+    <div className="flex flex-col">
+      <TrafficSweep />
+      <WorkloadPanel />
+    </div>
+  );
 }

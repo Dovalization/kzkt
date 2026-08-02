@@ -117,6 +117,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       );
   };
 
+  const classes = workload.classes;
+
   const setMode = (value: string) => {
     patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
   };
@@ -141,9 +143,27 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${classId}`);
   };
 
-  // One class today, and the editor already reads per class rather than
-  // assuming a scalar — so a read/write split costs a row here, not a rewrite.
-  const classes = workload.classes;
+  /**
+   * Absent `carries` means every class, so the edit is expressed as the set of
+   * classes still ticked and collapses back to absent when that is all of them.
+   *
+   * Writing out the full list instead would be equivalent today and wrong
+   * tomorrow: an edge that named every class explicitly would silently stop
+   * carrying the next class anyone declares, which is the opposite of what
+   * ticking every box says.
+   */
+  const setCarries = (classId: string, isCarried: boolean) => {
+    const current = new Set(edge.carries ?? classes.map((each) => each.id));
+    if (isCarried) current.add(classId);
+    else current.delete(classId);
+
+    const carried = classes.map((each) => each.id).filter((id) => current.has(id));
+    patchEdge(
+      { carries: carried.length === classes.length ? undefined : carried },
+      "changed which classes this edge carries",
+    );
+  };
+
   const modelLimits = modelLimitsOf(edge);
 
   /**
@@ -209,6 +229,34 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             <option value="async">Asynchronous — outside the caller&rsquo;s budget</option>
           </select>
         </label>
+
+        {/*
+          Only worth showing when there is a choice to make. With one class,
+          "carries: [x] User traffic" is a checkbox that can only be wrong —
+          unticking it stops all traffic through the edge, which the board
+          already says more clearly by going idle.
+        */}
+        {classes.length > 1 && (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-xs text-muted-foreground">Carries</legend>
+            {classes.map((trafficClass) => (
+              <label key={trafficClass.id} className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={edge.carries === undefined || edge.carries.includes(trafficClass.id)}
+                  onChange={(event) => {
+                    setCarries(trafficClass.id, event.target.checked);
+                  }}
+                />
+                <span className="text-foreground">{trafficClass.label}</span>
+              </label>
+            ))}
+            <span className="text-[11px] text-muted-foreground/70">
+              Untick to route a class around this edge — writes past a cache, say.
+            </span>
+          </fieldset>
+        )}
 
         {numericFields.map((field) =>
           classes.map((trafficClass) => (
