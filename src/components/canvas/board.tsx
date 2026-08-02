@@ -7,7 +7,7 @@ import { portAnchors } from "@/engine/node-geometry";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { createScene, type PendingConnection, type Scene as SceneView } from "@/render/scene";
+import { type BoardView, createBoardView, type PendingConnection } from "@/render/board-view";
 
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
@@ -66,17 +66,17 @@ export function Board() {
    * The live scene handle, and the latest solution for the creation path to
    * pick up.
    *
-   * `createScene` is async, so the effect below cannot close over a solution
-   * that may have changed by the time it resolves — and the effect must not
-   * depend on the solution either, or every traffic change would tear the
-   * canvas down and build a new one.
+   * `createBoardView` is async, so the effect below cannot close over a
+   * solution that may have changed by the time it resolves — and the effect
+   * must not depend on the solution either, or every traffic change would tear
+   * the canvas down and build a new one.
    */
-  const viewRef = useRef<SceneView | null>(null);
+  const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
 
   useEffect(() => {
     solutionRef.current = solution;
-    viewRef.current?.setSolution(solution);
+    viewRef.current?.update({ solution });
   }, [solution]);
 
   // Stable, or the effect below tears the canvas down on every render.
@@ -88,14 +88,14 @@ export function Board() {
     const host = hostRef.current;
     if (!host) return;
 
-    // Strict mode runs this effect twice and `createScene` is async, so the
+    // Strict mode runs this effect twice and `createBoardView` is async, so the
     // first run's promise can resolve *after* the second has taken over. Without
-    // this flag it parks its already-destroyed scene in the ref, and the next
+    // this flag it parks its already-destroyed view in the ref, and the next
     // resize calls into a torn-down Application.
     const active = { current: true };
     const view = viewRef;
 
-    const pending = createScene(host).then((created) => {
+    const pending = createBoardView(host).then((created) => {
       if (!active.current) return created;
 
       view.current = created;
@@ -104,42 +104,50 @@ export function Board() {
       // only on change, so a canvas created after the last edit would otherwise
       // draw an empty board until something happened to move.
       const { camera, selection, gesture, speedFactor } = interaction.getState();
-      created.setComponents(REGISTRY);
-      created.setScene(sceneStore.getState().scene);
-      created.setSolution(solutionRef.current);
-      created.setCamera(camera);
-      created.setSelection(selection.nodes);
-      created.setSelectedEdges(selection.edges);
-      created.setMarquee(marqueeRect(gesture));
-      created.setPending(pendingFor(gesture, sceneStore));
-      created.setSpeed(speedFactor);
-      // Read lazily rather than pushed on change: the loop asks once per frame,
-      // so a predicate over the store cannot fall out of step with it the way a
-      // cached flag could.
-      created.setAnimationPredicate(() => interaction.getState().isRunning);
+      created.update({
+        components: REGISTRY,
+        scene: sceneStore.getState().scene,
+        solution: solutionRef.current,
+        camera,
+        selection: selection.nodes,
+        selectedEdges: selection.edges,
+        marquee: marqueeRect(gesture),
+        pending: pendingFor(gesture, sceneStore),
+        speed: speedFactor,
+        // Read lazily rather than pushed on change: the loop asks once per
+        // frame, so a predicate over the store cannot fall out of step with it
+        // the way a cached flag could.
+        isAnimating: () => interaction.getState().isRunning,
+      });
 
       return created;
     });
 
     const unsubscribeScene = sceneStore.subscribe((state, previous) => {
       if (state.scene === previous.scene) return;
-      view.current?.setScene(state.scene);
+      view.current?.update({ scene: state.scene });
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
-      if (state.camera !== previous.camera) view.current?.setCamera(state.camera);
+      if (state.camera !== previous.camera) view.current?.update({ camera: state.camera });
       if (state.selection !== previous.selection) {
-        view.current?.setSelection(state.selection.nodes);
-        view.current?.setSelectedEdges(state.selection.edges);
+        view.current?.update({
+          selection: state.selection.nodes,
+          selectedEdges: state.selection.edges,
+        });
       }
-      if (state.speedFactor !== previous.speedFactor) view.current?.setSpeed(state.speedFactor);
+      if (state.speedFactor !== previous.speedFactor) {
+        view.current?.update({ speed: state.speedFactor });
+      }
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
       if (state.isRunning !== previous.isRunning) view.current?.requestRender();
       if (state.gesture === previous.gesture) return;
 
-      view.current?.setMarquee(marqueeRect(state.gesture));
-      view.current?.setPending(pendingFor(state.gesture, sceneStore));
+      view.current?.update({
+        marquee: marqueeRect(state.gesture),
+        pending: pendingFor(state.gesture, sceneStore),
+      });
     });
 
     const detachControls = attachViewportControls({

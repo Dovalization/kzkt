@@ -87,10 +87,10 @@ export function Example({ children }: { children: React.ReactNode }) {
       repoRoot,
       "src/app/page.tsx",
       `
-import { createScene } from "@/render/scene";
+import { createBoardView } from "@/render/board-view";
 
 export default function Page() {
-  return <div onClick={() => createScene} />;
+  return <div onClick={() => createBoardView} />;
 }
 `.trim(),
     );
@@ -110,10 +110,10 @@ export default function Page() {
       `
 "use client";
 
-import { createScene } from "@/render/scene";
+import { createBoardView } from "@/render/board-view";
 
 export function BoardHost() {
-  return <div onClick={() => createScene} />;
+  return <div onClick={() => createBoardView} />;
 }
 `.trim(),
     );

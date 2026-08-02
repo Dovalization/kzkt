@@ -60,7 +60,7 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
 
     // `restoreScene` is async and this effect runs twice under Strict Mode, so
     // a resolved restore can land after the component has moved on. Same guard
-    // as `board.tsx` uses for `createScene`, and for the same reason.
+    // as `board.tsx` uses for `createBoardView`, and for the same reason.
     const active = { current: true };
 
     void restoreScene(slot, REGISTRY).then((restored) => {

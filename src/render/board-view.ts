@@ -13,7 +13,7 @@ import {
   type PendingConnection,
 } from "./graph-layer";
 
-import type { ComponentDef, Scene as SceneDocument, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -22,50 +22,69 @@ import type { ComponentDef, Scene as SceneDocument, SolveResult } from "@/engine
  * application, the render-on-demand loop, and the handle the rest of the app
  * drives it through. Nothing here reads a store — the seam is one-way, which is
  * what keeps `render/` drivable from a fixture.
+ *
+ * Named for the board rather than the scene because `Scene` already means the
+ * document, everywhere. When this interface was also called `Scene` every
+ * importer had to alias one of the two, which is a naming problem wearing an
+ * import alias.
  */
 
 export { type PendingConnection } from "./graph-layer";
 
-export interface Scene {
-  /**
-   * Schedules a frame. Coalesces to one animation frame no matter how many
-   * times it is called, so a burst of commands costs a single render.
-   */
-  requestRender: () => void;
-  /**
-   * Governs the two render modes. While this returns false the loop runs
-   * strictly on demand with the ticker stopped; while it returns true the
-   * loop re-arms itself every frame. Editing is the former, a running
-   * simulation the latter. Wiring it as a predicate rather than a mode flag
-   * is what keeps the two paths from drifting apart.
-   */
-  setAnimationPredicate: (predicate: () => boolean) => void;
-  setCamera: (camera: Camera) => void;
-  /**
-   * The document to draw. Handed in rather than subscribed to, so the renderer
-   * has no idea a store exists and can be driven from a test or a fixture.
-   */
-  setScene: (scene: SceneDocument) => void;
-  setSelection: (selection: ReadonlySet<string>) => void;
-  /** Selected edges, kept apart because the inspector treats them differently. */
-  setSelectedEdges: (edgeIds: ReadonlySet<string>) => void;
-  /** Screen-space, and absent when no marquee is being dragged. */
-  setMarquee: (rect?: ScreenRect) => void;
+/**
+ * Everything the board draws from — pushed in, never read from a store. That
+ * direction is what lets `render/` be driven from a fixture with no React, no
+ * stores and no `solve()` call.
+ *
+ * One state object with one setter rather than a setter per field. Eleven
+ * setters each assigning one property and scheduling a frame meant every new
+ * piece of drawable state came with a method to write, a call to remember at
+ * creation, and a subscription arm — and forgetting any of the three showed up
+ * as a stale pixel rather than a type error.
+ */
+export interface BoardViewState {
+  camera: Camera;
+  /** The document to draw. Absent until the first push. */
+  scene: Scene | undefined;
   /**
    * The solver's answer, for status colour, the utilisation bars and the flow
-   * rate on each edge. Handed in like everything else — the renderer never
-   * calls `solve()`, so a fixture can draw a saturated board without one.
+   * rate on each edge. Absent before the first solve — the renderer never
+   * calls `solve()` itself, so a fixture can draw a saturated board without one.
    */
-  setSolution: (solution: SolveResult) => void;
+  solution: SolveResult | undefined;
+  /** The registry, for labels and port positions. Handed in, never loaded here. */
+  components: ReadonlyMap<string, ComponentDef>;
+  selection: ReadonlySet<string>;
+  /** Kept apart from `selection` because the inspector treats edges differently. */
+  selectedEdges: ReadonlySet<string>;
+  /** Screen-space, and absent when no marquee is being dragged. */
+  marquee: ScreenRect | undefined;
+  /** The rubber-band line while an edge is being pulled from a port. */
+  pending: PendingConnection | undefined;
   /**
    * Animation playback rate. Scales the render clock only; it reaches nothing
    * the solver sees, which is what keeps `solve()` free of a time dimension.
    */
-  setSpeed: (multiple: number) => void;
-  /** The registry, for labels and port positions. Handed in, never loaded here. */
-  setComponents: (components: ReadonlyMap<string, ComponentDef>) => void;
-  /** The rubber-band line while an edge is being pulled from a port. */
-  setPending: (pending?: PendingConnection) => void;
+  speed: number;
+  /**
+   * Governs the two render modes. While this returns false the loop runs
+   * strictly on demand with the ticker stopped; while it returns true the loop
+   * re-arms itself every frame. Editing is the former, a running simulation the
+   * latter. A predicate rather than a flag, so the loop asks once per frame and
+   * cannot fall out of step with the store the way a cached boolean could.
+   */
+  isAnimating: () => boolean;
+}
+
+export interface BoardView {
+  /** Applies a patch and schedules a frame. Absent keys are left alone. */
+  update: (patch: Partial<BoardViewState>) => void;
+  /**
+   * Schedules a frame without changing anything. Coalesces to one animation
+   * frame no matter how many times it is called, so a burst of commands costs
+   * a single render.
+   */
+  requestRender: () => void;
   resize: () => void;
   destroy: () => void;
 }
@@ -73,7 +92,18 @@ export interface Scene {
 /** Longest interval a single frame may advance the animation clock by. */
 const MAX_FRAME_MS = 100;
 
-export const createScene = async (host: HTMLElement): Promise<Scene> => {
+/** The drawable state, plus the bookkeeping only the frame loop touches. */
+interface LoopState extends BoardViewState {
+  /** Handle of the frame already scheduled; `0` when none is. */
+  frame: number;
+  destroyed: boolean;
+  /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
+  elapsed: number;
+  /** Timestamp of the previous animated frame, absent while paused. */
+  lastFrameAt: number | undefined;
+}
+
+export const createBoardView = async (host: HTMLElement): Promise<BoardView> => {
   const app = new Application();
   await app.init({
     resizeTo: host,
@@ -104,24 +134,7 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
   world.addChild(board, edges, nodes, labels, overlay);
   app.stage.addChild(world);
 
-  const loop: {
-    frame: number;
-    destroyed: boolean;
-    camera: Camera;
-    scene: SceneDocument | undefined;
-    solution: SolveResult | undefined;
-    components: ReadonlyMap<string, ComponentDef>;
-    pending: PendingConnection | undefined;
-    selection: ReadonlySet<string>;
-    selectedEdges: ReadonlySet<string>;
-    marquee: ScreenRect | undefined;
-    isAnimating: () => boolean;
-    speed: number;
-    /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
-    elapsed: number;
-    /** Timestamp of the previous animated frame, absent while paused. */
-    lastFrameAt: number | undefined;
-  } = {
+  const loop: LoopState = {
     frame: 0,
     destroyed: false,
     camera: DEFAULT_CAMERA,
@@ -204,44 +217,8 @@ export const createScene = async (host: HTMLElement): Promise<Scene> => {
 
   return {
     requestRender,
-    setAnimationPredicate: (predicate) => {
-      loop.isAnimating = predicate;
-      requestRender();
-    },
-    setCamera: (camera) => {
-      loop.camera = camera;
-      requestRender();
-    },
-    setScene: (scene) => {
-      loop.scene = scene;
-      requestRender();
-    },
-    setSolution: (solution) => {
-      loop.solution = solution;
-      requestRender();
-    },
-    setSpeed: (multiple) => {
-      loop.speed = multiple;
-      requestRender();
-    },
-    setSelection: (selection) => {
-      loop.selection = selection;
-      requestRender();
-    },
-    setSelectedEdges: (edgeIds) => {
-      loop.selectedEdges = edgeIds;
-      requestRender();
-    },
-    setMarquee: (rect) => {
-      loop.marquee = rect;
-      requestRender();
-    },
-    setComponents: (components) => {
-      loop.components = components;
-      requestRender();
-    },
-    setPending: (pending) => {
-      loop.pending = pending;
+    update: (patch) => {
+      Object.assign(loop, patch);
       requestRender();
     },
     resize: () => {

@@ -18,7 +18,7 @@ import { type Point, type Projector } from "@/engine/projection";
 import { dashSpeed, strokeFlowDashes } from "./flow-dashes";
 import { PALETTE, STATUS_COLOUR } from "./palette";
 
-import type { ComponentDef, NodeState, Scene as SceneDocument, SolveResult } from "@/engine/schema";
+import type { ComponentDef, NodeState, Scene, SolveResult } from "@/engine/schema";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges
@@ -73,7 +73,7 @@ export interface DrawableNode {
  * can see would hit the one hidden behind it.
  */
 export const drawableNodes = (
-  scene: SceneDocument,
+  scene: Scene,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   solution?: SolveResult,
@@ -236,7 +236,7 @@ const drawUtilisationBar = (
 export const drawEdges = (
   graphics: Graphics,
   projector: Projector,
-  scene: SceneDocument,
+  scene: Scene,
   byId: Map<string, DrawableNode>,
   selected: ReadonlySet<string>,
   solution?: SolveResult,
