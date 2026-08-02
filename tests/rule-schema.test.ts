@@ -49,6 +49,14 @@ describe("Matcher", () => {
     expect(Matcher.safeParse(nested).success).toBe(true);
   });
 
+  it("rejects an empty `all` or `any`", () => {
+    // Same reasoning as the empty comparison: `all` over nothing conjoins over
+    // nothing and matches everything, `any` over nothing matches nothing, and
+    // both look deliberate on the page.
+    expect(Matcher.safeParse({ kind: "all", of: [] }).success).toBe(false);
+    expect(Matcher.safeParse({ kind: "any", of: [] }).success).toBe(false);
+  });
+
   it("rejects a `path` matcher, so an old rule fails loudly rather than silently", () => {
     // `path` was removed in favour of `EdgePredicate.from`/`.to` — see the note
     // on `Matcher`. A document still declaring one has to fail at the schema,

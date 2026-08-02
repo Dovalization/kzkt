@@ -209,7 +209,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 0. Schema — the changes that get dearer later   | done  |
 | 1. The trust boundary — rules load and validate | done  |
 | 2. Leaf predicates                              | done  |
-| 3. The matcher                                  | todo  |
+| 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | todo  |
 | 5. The six rules                                | todo  |
 | 6. Where rules run                              | todo  |

@@ -778,8 +778,11 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("node"), where: NodePredicate }),
     z.object({ kind: z.literal("edge"), where: EdgePredicate }),
-    z.object({ kind: z.literal("all"), of: z.array(Matcher) }),
-    z.object({ kind: z.literal("any"), of: z.array(Matcher) }),
+    // `.min(1)` for the same reason an empty `NumericPredicate` is rejected: an
+    // empty `all` conjoins over nothing and matches everything, an empty `any`
+    // disjoins over nothing and matches nothing, and both look deliberate.
+    z.object({ kind: z.literal("all"), of: z.array(Matcher).min(1) }),
+    z.object({ kind: z.literal("any"), of: z.array(Matcher).min(1) }),
     z.object({ kind: z.literal("none"), of: Matcher }),
   ]),
 );

@@ -33,7 +33,7 @@ over a presentation failure.**
 | 0. Schema — the changes that get dearer later   | done  |
 | 1. The trust boundary — rules load and validate | done  |
 | 2. Leaf predicates                              | done  |
-| 3. The matcher                                  | todo  |
+| 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | todo  |
 | 5. The six rules                                | todo  |
 | 6. Where rules run                              | todo  |
@@ -310,6 +310,34 @@ inputs would break run history the same way an unseeded RNG would.
 **The trap worth naming:** `all` of a node matcher and an edge matcher intersects to empty on
 both kinds. It parses, it validates, and it never fires. The type system cannot catch it and
 neither can a schema check — step 10's corpus test is the guard.
+
+**Done when:** each combinator is pinned, including what `none` does to the kind it was not
+given. — **Met**, 12 tests. The fixture's node and edge ids are deliberately anti-alphabetical,
+so a result that came out sorted rather than in document order fails loudly instead of looking
+right.
+
+**`none` needed a notion of what a matcher is _about_, and it needed it badly.** Complementing
+both kinds unconditionally is the obvious implementation and it is wrong: a node matcher's edge
+set is empty, and the complement of empty is everything — so `none: { of: <a node matcher> }`
+would have matched every edge in the scene. "No stateful node with one replica" would quietly
+also have meant "every edge", on a rule whose text says nothing about edges at all. Fixed with
+a structural `domainOf`, computed before the matcher is run against anything, so `none`
+complements only the kinds its inner matcher addresses.
+
+That is the second time this milestone that the honest answer was _absence is not the same as
+emptiness_ — `hasTimeout` in step 2 was the first. Worth watching for a third.
+
+**Every combinator is written as a filter over the scene, not as a set operation over the
+arms.** Same answers, but the ordering then belongs to the document rather than to whichever
+arm happened to run first, and `Finding.subjects` inherits it. A rule whose subjects reordered
+between identical inputs would break run history the same way an unseeded RNG would. There is
+a test asserting `all: [a, b]` and `all: [b, a]` agree, which is the cheap version of that
+claim.
+
+**One schema addition, not in the plan.** `all.of` and `any.of` are now `.min(1)`. An empty
+`all` conjoins over nothing and matches everything; an empty `any` matches nothing. Same class
+of mistake as the empty `NumericPredicate`, same treatment — rejected at build, where a
+contributor sees it.
 
 ## 4. Ranking and supersession
 
