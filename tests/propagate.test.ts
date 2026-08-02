@@ -90,7 +90,11 @@ describe("divergenceAt", () => {
     const result = divergenceAt(sceneIndex, offered, undefined);
 
     expect(result?.nodeId).toBe("api");
-    expect(result?.amplification).toBeGreaterThan(0);
+    // Named for what it is. `utilisation` here is the same quantity
+    // `NodeState.utilisation` reports, so 1_000_000 offered against six
+    // replicas is comfortably past 1 rather than merely "greater than 0".
+    expect(result?.kind).toBe("over-capacity");
+    expect(result?.kind === "over-capacity" && result.utilisation).toBeGreaterThan(1);
   });
 
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {
@@ -114,9 +118,13 @@ describe("divergenceAt", () => {
 
     const result = divergenceAt(sceneIndex, offered, previousDelta);
 
-    // Old bug: this reducer always found `amplification: 0` and named no
-    // node at all when nothing in the scene had a capacity ceiling.
+    // Old bug: this reducer scored 0 everywhere and named no node at all when
+    // nothing in the scene had a capacity ceiling.
     expect(result?.nodeId).toBe("echo");
-    expect(result?.amplification).toBeCloseTo(400 / 2000, 6);
+    // And a different quantity from the branch above — 20% growth per round,
+    // not 20% of a ceiling. Reporting both under one name was the defect this
+    // union exists to prevent.
+    expect(result?.kind).toBe("growth-per-round");
+    expect(result?.kind === "growth-per-round" && result.growthPerRound).toBeCloseTo(400 / 2000, 6);
   });
 });

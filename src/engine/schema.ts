@@ -985,12 +985,43 @@ export interface SolveInput {
  */
 export type SolveOutcome = "settled" | "growing" | "oscillating" | "unfinished";
 
+/**
+ * Which node to blame when the iteration did not settle, and in what sense.
+ *
+ * A union rather than one number, because the two cases measure genuinely
+ * different things and there is no honest name for both. Normally the worst
+ * node is the one furthest past its own ceiling. But the scene that most often
+ * fails to settle is a cycle in which NOTHING declares a ceiling — and there
+ * the only available signal is how fast load is still moving. Reporting a
+ * growth rate under a name that means a capacity ratio is how a number gets
+ * read as five times over capacity when it means five percent per round.
+ *
+ * Both were `amplification` before, and neither was amplification.
+ */
+export type Divergence =
+  | {
+      kind: "over-capacity";
+      nodeId: string;
+      /**
+       * Offered over what it can serve — the same quantity as
+       * `NodeState.utilisation`, and `3` means it was asked for three times
+       * what it can do.
+       */
+      utilisation: number;
+    }
+  | {
+      kind: "growth-per-round";
+      nodeId: string;
+      /** Round-over-round change as a fraction of the node's current load. */
+      growthPerRound: number;
+    };
+
 export interface SolveResult {
   converged: boolean;
   outcome: SolveOutcome;
   iterations: number;
-  /** Worst amplification found when `outcome` is not `"settled"` — which node to name, and by how much. */
-  divergence?: { nodeId: string; amplification: number };
+  /** Absent when `outcome` is `"settled"`, or when no node carries any load. */
+  divergence?: Divergence;
   nodes: Record<string, NodeState>;
   edges: Record<string, EdgeState>;
   system: {

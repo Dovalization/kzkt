@@ -1,7 +1,7 @@
 import { type ClassRates, totalAt } from "./class-rates";
 import { advanceRound, resolveRoundFacts, type SceneIndex, servedFrom } from "./resolve";
 
-import type { SolveOutcome, SolveResult } from "../schema";
+import type { Divergence, SolveOutcome } from "../schema";
 
 /**
  * Load propagates until it stops changing, rather than in one topological
@@ -185,21 +185,21 @@ const highestScoring = (
 /**
  * The worst node to name when the iteration did not settle.
  *
- * Capacity-based first, unchanged from the original: the node offering the
- * most relative to its own ceiling. That reduce reads `0` for every
- * capacity-less node, so a cycle where NOTHING declares a ceiling — the one
- * scene that actually reaches this function — always finds `amplification:
- * 0` everywhere and never picks a node; the finding used to ship with
- * `subjects: []`, naming nothing. The fallback below is what closes that:
- * name the node carrying the most load instead, and report its
- * round-over-round growth as the amplification, since a capacity ratio would
- * be zero for it by construction.
+ * Furthest past its own ceiling, when any node has one. That measure reads `0`
+ * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
+ * the scene that most often reaches this function — scores zero everywhere and
+ * picks nobody; the finding used to ship naming no node at all. The fallback
+ * closes that with the only signal such a scene has: the node carrying the most
+ * load, and how fast that load is still moving.
+ *
+ * The two answers are different quantities, so `Divergence` is a union and each
+ * arm names its own. See the note there.
  */
 export const divergenceAt = (
   sceneIndex: SceneIndex,
   offered: ReadonlyMap<string, ClassRates>,
   previousDelta: ReadonlyMap<string, number> | undefined,
-): SolveResult["divergence"] | undefined => {
+): Divergence | undefined => {
   const nodeIds = [...sceneIndex.nodes.keys()];
 
   const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
@@ -209,15 +209,25 @@ export const divergenceAt = (
   });
 
   if (mostOverCapacity) {
-    return { nodeId: mostOverCapacity.nodeId, amplification: mostOverCapacity.score };
+    return {
+      kind: "over-capacity",
+      nodeId: mostOverCapacity.nodeId,
+      utilisation: mostOverCapacity.score,
+    };
   }
 
   const busiest = highestScoring(nodeIds, (nodeId) => totalAt(offered, nodeId));
   if (!busiest) return undefined;
 
-  // `busiest.score` is positive by construction, so no divide-by-zero guard.
-  const growthPerRound = Math.abs(previousDelta?.get(busiest.nodeId) ?? 0);
-  return { nodeId: busiest.nodeId, amplification: growthPerRound / busiest.score };
+  // `busiest.score` is its offered total, positive by construction — so this
+  // needs no divide-by-zero guard.
+  const movedThisRound = Math.abs(previousDelta?.get(busiest.nodeId) ?? 0);
+
+  return {
+    kind: "growth-per-round",
+    nodeId: busiest.nodeId,
+    growthPerRound: movedThisRound / busiest.score,
+  };
 };
 
 /**
@@ -230,8 +240,8 @@ export interface Settled {
   iterations: number;
   converged: boolean;
   outcome: SolveOutcome;
-  /** Worst amplification seen while not converging — the runaway-cycle number. */
-  divergence?: SolveResult["divergence"];
+  /** Which node to blame, and in what sense. Absent when it settled. */
+  divergence?: Divergence;
 }
 
 /** The fixed point, plus everything derived from it in one post-settle walk. */
