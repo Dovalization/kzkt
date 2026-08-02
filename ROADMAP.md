@@ -212,7 +212,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | done  |
-| 6. Where rules run                              | todo  |
+| 6. Where rules run                              | done  |
 | 7. The findings surface                         | todo  |
 | 8. Interrogation — what breaks if this dies     | todo  |
 | 9. Interrogation — where's my bottleneck at 10× | todo  |

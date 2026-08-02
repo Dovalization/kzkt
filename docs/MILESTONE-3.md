@@ -36,7 +36,7 @@ over a presentation failure.**
 | 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | done  |
-| 6. Where rules run                              | todo  |
+| 6. Where rules run                              | done  |
 | 7. The findings surface                         | todo  |
 | 8. Interrogation — what breaks if this dies     | todo  |
 | 9. Interrogation — where's my bottleneck at 10× | todo  |
@@ -527,7 +527,33 @@ second way and put a contributor's YAML inside the function whose purity everyth
 on.
 
 **Done when:** `SolveResult.findings` is unchanged in content, and every consumer reads the
-merged list instead.
+merged list instead. — **Met**, and checked in the browser rather than only in the suite. At 8×
+on the chain the strip carries three findings, ranked: two errors then a warning, against a
+store at 133% and an app server at 89%. No console errors.
+
+**A provider of its own, not a wider `SolutionProvider`.** The engine keeps rules and the
+solver as separate mechanisms; the chrome mirrors that rather than flattening it. `FindingsProvider`
+nests inside `SolutionProvider`, which is the dependency direction made structural — rules read
+the solution and can never feed it.
+
+**The style checker caught the first attempt, and it was right to.** `FindingsProvider` needs
+the whole scene, so it selected `state.scene` and tripped ST001 — whose one exemption,
+`WHOLE_SCENE_SUBSCRIBERS`, currently names `solution-provider.tsx` alone. Adding a second entry
+would have been the easy fix and the wrong one: `code-style.md` is explicit that the escape
+hatch is where a rule quietly stops meaning what it says, and it has the scar to prove it.
+
+So `SolutionProvider` now hands out the scene it solved alongside the answer, and
+`FindingsProvider` subscribes to nothing. The exemption list stays at one entry, and the
+pairing gets stronger rather than merely quieter: anything reading a solution has to reason
+about the scene it came from — `Derivation.contributors` names edge ids, `Finding.subjects`
+names node and edge ids — and handing both out together means no reader can pair a fresh scene
+with a stale answer.
+
+**One behaviour worth recording as correct rather than missing.** At 8× the store is saturated
+and `retry.without-timeout` is still on screen, which looks like the `supersededBy` link not
+working. It is working: `solve.retry-storm` needs amplification past 1.5, and three attempts
+against a 25% shed rate give `(1 − p³)/(1 − p) ≈ 1.31`. A mild overload with retries on it is
+not a storm, and the configuration note is the right thing to be showing.
 
 ## 7. The findings surface
 

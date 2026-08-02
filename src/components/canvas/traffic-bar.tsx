@@ -3,6 +3,7 @@
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 
+import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
@@ -50,6 +51,7 @@ export function TrafficBar() {
   const speedFactor = useInteraction((state) => state.speedFactor);
   const isRunning = useInteraction((state) => state.isRunning);
   const solution = useSolution();
+  const findings = useFindings();
 
   const { setTrafficFactor, setSpeedFactor, setRunning } = interaction.getState();
   const entries = classEntryRates(workload, trafficFactor);
@@ -102,7 +104,7 @@ export function TrafficBar() {
         </span>
       </div>
 
-      <FindingsStrip findings={solution.findings} />
+      <FindingsStrip findings={findings} />
     </header>
   );
 }
@@ -115,9 +117,9 @@ const SEVERITY_CLASS: Record<Finding["severity"], string> = {
 
 /**
  * Read-only, minimal on purpose — severity, message, subject, nothing
- * interactive. Phase 3 replaces this with the real rules UI; without this,
- * `solve()`'s findings exist only in tests, and this milestone's headline
- * output (the retry storm) has nowhere to surface at all.
+ * interactive. Reads the merged list now rather than `solve()`'s alone, so the
+ * registry's rules reach a screen before the surface that does them justice
+ * exists. Step 7 replaces this with the collapsed, ranked, clickable one.
  */
 function FindingsStrip({ findings }: { findings: Finding[] }) {
   if (findings.length === 0) return null;

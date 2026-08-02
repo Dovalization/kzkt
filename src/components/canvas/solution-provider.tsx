@@ -8,7 +8,7 @@ import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { useInteraction } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 
-import type { SolveResult } from "@/engine/schema";
+import type { Scene, SolveResult } from "@/engine/schema";
 import type { ReactNode } from "react";
 
 /**
@@ -27,7 +27,24 @@ import type { ReactNode } from "react";
  * numbers, so there is no narrower slice to select; this is the one consumer
  * for which "the document changed" is exactly the question.
  */
-const SolutionContext = createContext<SolveResult | null>(null);
+/**
+ * The scene is carried alongside the answer, not just consumed to produce it.
+ *
+ * Anything reading a solution has to reason about the scene it came from —
+ * `Derivation.contributors` names edge ids, `Finding.subjects` names node and
+ * edge ids, and a rule matches on topology and solved state together. Handing
+ * both out from one place means those readers cannot pair a fresh scene with a
+ * stale answer, and it keeps this the only whole-scene subscriber in the
+ * chrome: a second one would be a second entry on `check-code-style.ts`'s
+ * `WHOLE_SCENE_SUBSCRIBERS`, and an exemption list is exactly where a rule
+ * quietly stops meaning what it says.
+ */
+interface Solved {
+  scene: Scene;
+  solution: SolveResult;
+}
+
+const SolutionContext = createContext<Solved | null>(null);
 
 interface SolutionProviderProps {
   children: ReactNode;
@@ -38,20 +55,27 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   const workload = useScene((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
 
-  const solution = useMemo(
-    () =>
-      solve(
+  const solved = useMemo(
+    () => ({
+      scene,
+      solution: solve(
         { scene, workload, registryVersion: REGISTRY_VERSION, trafficFactor },
         { components: REGISTRY },
       ),
+    }),
     [scene, workload, trafficFactor],
   );
 
-  return <SolutionContext value={solution}>{children}</SolutionContext>;
+  return <SolutionContext value={solved}>{children}</SolutionContext>;
 }
 
-export function useSolution(): SolveResult {
-  const solution = useContext(SolutionContext);
-  if (!solution) throw new Error("useSolution must be called inside <SolutionProvider>");
-  return solution;
-}
+const useSolved = (): Solved => {
+  const solved = useContext(SolutionContext);
+  if (!solved) throw new Error("useSolution must be called inside <SolutionProvider>");
+  return solved;
+};
+
+export const useSolution = (): SolveResult => useSolved().solution;
+
+/** The scene this answer was computed from — see `Solved` above. */
+export const useSolvedScene = (): Scene => useSolved().scene;
