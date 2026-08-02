@@ -1,11 +1,14 @@
 "use client";
 
 import { type ByClass, forClass, forClassOr, isByClassWrapped } from "@/engine/solver";
+import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
+import { useSolvedScene } from "../solution-provider";
 import { Readout } from "./readout";
 
-import type { Edge, EdgeState, RetryPolicy } from "@/engine/schema";
+import type { Edge, EdgeState, RetryPolicy, TrafficClass } from "@/engine/schema";
 
 interface EdgePanelProps {
   edge: Edge;
@@ -13,16 +16,45 @@ interface EdgePanelProps {
 }
 
 /**
+ * One per-class number on an edge: what to call it, how to read it off the
+ * edge, and what to do when it changes.
+ *
+ * `valueFor` returning `""` renders the placeholder — which is how "no timeout"
+ * stays reachable from the UI rather than only from the initial state.
+ */
+interface ClassFieldSpec {
+  label: string;
+  min: number;
+  hint: string;
+  placeholder?: string;
+  valueFor: (classId: string) => number | "";
+  onValueChange: (classId: string, raw: string) => void;
+}
+
+interface ClassFieldProps {
+  field: ClassFieldSpec;
+  trafficClass: TrafficClass;
+  /** Names the class in the label. Pointless, and noisy, with only one. */
+  isClassNamed: boolean;
+}
+
+/**
  * Writes one class's value into a `byClass` field without disturbing the
- * others. `setFanout` below does not do this — it writes a scalar and
- * collapses whatever wrapper was there, so with two traffic classes editing
- * either one silently overwrites both. Retry and timeout are explicitly
- * per-class fields ("reads are safe to retry and writes usually aren't"),
- * so they go through this instead of copying that wart forward.
+ * others. All three per-class numbers go through it; fan-out used to write a
+ * scalar instead, which with a second traffic class would have overwritten
+ * both on every edit.
  *
  * `value: undefined` clears that one class's entry — timeoutMs is genuinely
  * optional, and "no timeout" has to be reachable from the UI, not just the
  * initial state.
+ *
+ * KNOWN LIMIT, invisible with one traffic class: a uniform scalar is dropped
+ * rather than kept as `default`, so editing class A on an edge with
+ * `fanout: 3` leaves class B falling back to 1 instead of 3. Fixing it
+ * generically is not one change — preserving the default is right for fan-out
+ * and retry, and wrong for timeout, where falling back to a number is the
+ * opposite of "no timeout". Decide it when a second class exists to decide
+ * against.
  */
 function mergeByClass<T>(
   current: ByClass<T> | undefined,
@@ -54,6 +86,11 @@ const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefi
 export function EdgePanel({ edge, state }: EdgePanelProps) {
   const store = useSceneStore();
   const workload = useScene((storeState) => storeState.workload);
+  // The solved scene, not a fresh subscription: naming the endpoints needs the
+  // whole document, and subscribing to it here would re-render the inspector on
+  // every command. `SolutionProvider` already holds one, and it is the scene the
+  // numbers below came from — see `useSolvedScene`.
+  const scene = useSolvedScene();
 
   const setMode = (value: string) => {
     store.getState().dispatch(
@@ -66,12 +103,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     );
   };
 
-  const setFanout = (value: number) => {
-    store
-      .getState()
-      .dispatch({ op: "patchEdge", edgeId: edge.id, patch: { fanout: value } }, "changed fan-out", {
-        coalesceKey: `fanout:${edge.id}`,
-      });
+  const setFanout = (classId: string, value: number) => {
+    const nextFanout = mergeByClass<number>(edge.fanout, classId, value);
+    store.getState().dispatch(
+      // `fanout` is required on `Edge`, and `mergeByClass` only returns
+      // `undefined` for an empty result — unreachable here, since `value` is
+      // always a number. The fallback keeps the patch well-typed rather than
+      // asserting that.
+      { op: "patchEdge", edgeId: edge.id, patch: { fanout: nextFanout ?? value } },
+      "changed fan-out",
+      { coalesceKey: `fanout:${edge.id}:${classId}` },
+    );
   };
 
   const setAttempts = (classId: string, attempts: number) => {
@@ -104,12 +146,52 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   // assuming a scalar — so a read/write split costs a row here, not a rewrite.
   const classes = workload.classes;
 
+  /**
+   * The three per-class numbers, as data.
+   *
+   * Written out three times they diverged: fan-out wrote a scalar and collapsed
+   * whatever wrapper was there, so with a second traffic class editing one
+   * would have silently overwritten both. One shape means one place for that to
+   * be right.
+   */
+  const numericFields: ClassFieldSpec[] = [
+    {
+      label: "Fan-out",
+      min: 0,
+      hint: "Downstream calls per inbound request. 1 is pass-through.",
+      valueFor: (classId) => forClassOr<number>(edge.fanout, classId, 1),
+      onValueChange: (classId, raw) => {
+        setFanout(classId, Number(raw));
+      },
+    },
+    {
+      label: "Attempts",
+      min: 1,
+      hint: "1 is no retry. Bounds how far a failure can amplify load.",
+      valueFor: (classId) => forClassOr<RetryPolicy>(edge.retry, classId, { attempts: 1 }).attempts,
+      onValueChange: (classId, raw) => {
+        setAttempts(classId, Number(raw));
+      },
+    },
+    {
+      label: "Timeout (ms)",
+      min: 0,
+      placeholder: "none",
+      hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
+      valueFor: (classId) => forClass<number>(edge.timeoutMs, classId) ?? "",
+      onValueChange: (classId, raw) => {
+        setTimeoutMs(classId, parseTimeoutMs(raw));
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-sm">{edge.label ?? "Edge"}</h2>
-        <p className="font-mono text-[11px] text-muted-foreground">
-          {edge.from.node.slice(0, 8)} → {edge.to.node.slice(0, 8)}
+        {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
+        <p className="text-[11px] text-muted-foreground">
+          {nodeLabel(edge.from.node, scene, REGISTRY)} → {nodeLabel(edge.to.node, scene, REGISTRY)}
         </p>
       </header>
 
@@ -128,69 +210,16 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           </select>
         </label>
 
-        {classes.map((trafficClass) => (
-          <label key={trafficClass.id} className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">
-              Fan-out{classes.length > 1 ? ` · ${trafficClass.label}` : ""}
-            </span>
-            <input
-              type="number"
-              className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
-              min={0}
-              step={1}
-              value={forClassOr<number>(edge.fanout, trafficClass.id, 1)}
-              onChange={(event) => {
-                setFanout(Number(event.target.value));
-              }}
+        {numericFields.map((field) =>
+          classes.map((trafficClass) => (
+            <ClassField
+              key={`${field.label}:${trafficClass.id}`}
+              field={field}
+              trafficClass={trafficClass}
+              isClassNamed={classes.length > 1}
             />
-            <span className="text-[11px] text-muted-foreground/70">
-              Downstream calls per inbound request. 1 is pass-through.
-            </span>
-          </label>
-        ))}
-
-        {classes.map((trafficClass) => (
-          <label key={trafficClass.id} className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">
-              Attempts{classes.length > 1 ? ` · ${trafficClass.label}` : ""}
-            </span>
-            <input
-              type="number"
-              className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
-              min={1}
-              step={1}
-              value={forClassOr<RetryPolicy>(edge.retry, trafficClass.id, { attempts: 1 }).attempts}
-              onChange={(event) => {
-                setAttempts(trafficClass.id, Number(event.target.value));
-              }}
-            />
-            <span className="text-[11px] text-muted-foreground/70">
-              1 is no retry. Bounds how far a failure can amplify load.
-            </span>
-          </label>
-        ))}
-
-        {classes.map((trafficClass) => (
-          <label key={trafficClass.id} className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">
-              Timeout (ms){classes.length > 1 ? ` · ${trafficClass.label}` : ""}
-            </span>
-            <input
-              type="number"
-              className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
-              min={0}
-              step={1}
-              placeholder="none"
-              value={forClass<number>(edge.timeoutMs, trafficClass.id) ?? ""}
-              onChange={(event) => {
-                setTimeoutMs(trafficClass.id, parseTimeoutMs(event.target.value));
-              }}
-            />
-            <span className="text-[11px] text-muted-foreground/70">
-              Empty means the caller waits forever. Lowers p99, raises error rate.
-            </span>
-          </label>
-        ))}
+          )),
+        )}
       </section>
 
       {state && (
@@ -202,5 +231,28 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </section>
       )}
     </div>
+  );
+}
+
+function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-muted-foreground">
+        {field.label}
+        {isClassNamed ? ` · ${trafficClass.label}` : ""}
+      </span>
+      <input
+        type="number"
+        className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+        min={field.min}
+        step={1}
+        placeholder={field.placeholder ?? ""}
+        value={field.valueFor(trafficClass.id)}
+        onChange={(event) => {
+          field.onValueChange(trafficClass.id, event.target.value);
+        }}
+      />
+      <span className="text-[11px] text-muted-foreground/70">{field.hint}</span>
+    </label>
   );
 }
