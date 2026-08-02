@@ -808,3 +808,79 @@ to before I added the queue" is a different machine from a counterfactual solve.
 is already built and unused — `sceneAt()` reconstructs the scene at any cursor, `SceneDiff` is
 fully typed with a solved `impact` block, and `solve()` is pure, so re-solving an earlier
 snapshot is exact rather than approximate.
+
+## Interlude — the second math audit, where the model catches up with its own documentation
+
+Two sessions of solver work between phases, both shaped by the same test: does the number the
+board shows mean what the words beside it say. The first pass (recorded in
+`tests/solver-parity.test.ts`'s header) fixed what the model said about retries, shedding and
+occupancy. This one went after the places where the model contradicted **itself** — its own
+comments, its own registry copy, its own sibling fields.
+
+### One distribution instead of a different assumption per call site
+
+The registry states a p50 and a p99 per component, and the walk carries both — so every
+question about the shape between and beyond them now goes through one log-normal fitted to
+that pair, in `solver/quantiles.ts`: the p95, the mean, the chance of exceeding a timeout, and
+the cost of waiting for the slowest of N parallel calls. Before, each of those had its own
+assumption (a bare constant, an exponential, nothing at all), and the registry's own pairs —
+45/12, 18/3, 4/1 — are three different tail shapes that a single constant flattens. Degenerate
+pairs keep the old exponential, and both models agree at the one point the registry actually
+states: a timeout at the p99 fires one percent of the time.
+
+### The contradictions, each now resolved in favour of the words
+
+- **Shedding claimed to bound latency and didn't.** `servedFraction`'s comment says a shedder
+  refuses work "to keep latency bounded", and the congestion factor divided OFFERED by
+  capacity, charging the survivors the full clamp anyway. Congestion runs on the served rate
+  now, so a shedder plateaus at its own declared threshold.
+- **`queueDepth` claimed a bound the latency ignored.** A bounded queue cannot hold more wait
+  than its own drain time, so the saturation plateau is now `serviceTime + queueDepth ÷
+serviceRate` — a number the contributor stated — rather than the end of the display clamp.
+  Identical latency at 2× and 4× is what a full bounded queue does; what grows is loss.
+- **The registry promised replicas don't cure a hot partition, and they did.** Phase 3's log
+  recorded this as "the model is left alone" because moving numbers was forbidden then. Moved
+  now, deliberately: a shard is a unit of serialisation, so an even key reaches at most
+  `shardCount × rpsPerReplica` — replicas help until the hot leader has a machine to itself,
+  then stop. Shards, which cancelled out of the formula at zero skew, become the lever that
+  raises the ceiling.
+- **A cache saved the database and appeared to buy no latency.** The walk charged every
+  request the store's wait on both tracks. A child's wait now counts toward the q-quantile
+  only when enough requests reach it (`forwardedFraction × share > 1 − q`), so the store stays
+  in the p99 — 15% miss, far more than 1% — and leaves the p50, because the median request is
+  a hit. Failure residuals weight by the same reach: a dead store fails the reads that touch
+  it, not the ones its cache absorbed.
+- **Fan-out multiplied load and failure but not the wait.** A caller needing N responses waits
+  for the slowest; the wait is the target's pair requantiled at `q^(1/N)`. Zero widening for a
+  zero-width pair, because N deterministic calls finish together.
+- **Little's Law was fed a p99.** `L = λW` is a statement about the mean, and occupancy was
+  overstated by the width of the tail — ~4.6× under the model's own fit. `queueing` now fires
+  when workers are actually occupied, and the fixtures that relied on the inflation now pin
+  concurrency down to where a blocked node is genuinely blocked.
+- **The headline availability measured something else.** `(Σoffered − Σserved)/Σoffered` over
+  every node is hop-weighted shedding: it counted a request once per hop and never saw
+  `baseErrorRate` or timeouts, so a chain with visible entry failure headlined 100.0%. The
+  headline is now the walked failure at the entry points — the same quantity the node panel
+  shows, at the boundary "availability" means.
+
+Plus three that cost nothing visible today: convergence tests the undamped residual, so ε
+means the same thing when damping is engaged; oscillation detection is per (node, class),
+because the model's one oscillation source can flip two classes in antiphase under a flat
+total; and `NodeState.latencyMs` is the worst class's walk rather than the first-declared
+one's, since `carries` and per-class timeouts make latency genuinely per-class.
+
+### The rule that could finally say what it meant
+
+`datastore.hot-partition` matched "over its ceiling AND fine on an even key", which goes
+quiet the moment the store would be over anyway — at exactly the loads where skew does the
+most damage. The matcher deliberately has no arithmetic, so the ratio became a solved field:
+`NodeState.skewPenalty`, how many times over an even key would out-serve this one. The rule
+now says "over its ceiling and skew costs half again", which keeps firing when skew compounds
+an overload, cannot fire on an even key, and cannot fire on a store that is merely
+leader-bound.
+
+Every deliberate number move is recorded with its reason in the parity header, as before.
+Still open, and recorded rather than hidden: async latency semantics, queue overflow feeding
+back into `served` (the drain-time plateau reports fullness but rejection is a fixed-point
+change), and `mergeByClass` dropping a uniform scalar default — invisible until a second
+traffic class exists.
