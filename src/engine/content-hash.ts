@@ -1,35 +1,21 @@
 import type { Scene } from "./schema";
 
 /**
- * A content hash over the canonical semantic form of a scene.
+ * A content hash over the canonical semantic form of a scene — the answer to
+ * *which design is this*. `docs/SCHEMA.md` covers what the canonicalisation
+ * buys and why the workload is excluded; `solveKey` answers the other question,
+ * *have I computed this already*.
  *
- * `layout` is excluded, which is the whole point: nudging a node four pixels
- * must not change a design's identity. Rearranging is not redesigning.
+ * Three things a maintainer of this file has to know:
  *
- * That one exclusion pays for two things at once — `SceneDiff` compares exactly
- * this form, so equal hashes mean an empty diff, and semantically identical
- * history entries collapse without special handling.
- *
- * This hash covers the scene and nothing else, which makes it the answer to
- * *which design is this*. The solve cache asks a different question and needs a
- * different key: scene ⊕ workload ⊕ registry, since the same topology under
- * twice the traffic is a different answer. That is `solveKey`, and it arrives
- * with the solver. Folding the workload in here instead would mean a design had
- * no identity until someone had set one, and would change a design's identity
- * every time the traffic slider moved.
- *
- * Two limits, both accepted rather than overlooked:
- *
- *   - Node ids are in the hash, so regenerating ids changes it even when the
- *     design is identical. Id-independent hashing is graph isomorphism.
+ *   - **Changing it invalidates every stored hash.** Treat it as a format
+ *     decision, not an implementation detail. The canonicalisation is settled
+ *     for the storage path; cross-implementation agreement is still open.
  *   - **It is not a secret.** Anyone can recompute it from public content. It
  *     is an identifier, never a capability — a long URL must not be mistaken
  *     for access control.
- *
- * `docs/SCHEMA.md` lists the canonicalisation spec as open, and it still is for
- * *cross-implementation* agreement. What is settled here is the storage path:
- * this function is deterministic, and changing it invalidates every stored
- * hash, so treat it as a format decision rather than an implementation detail.
+ *   - Node ids are in the hash, so regenerating ids changes it even when the
+ *     design is identical. Id-independent hashing is graph isomorphism.
  */
 
 /**

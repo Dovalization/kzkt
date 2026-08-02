@@ -50,12 +50,10 @@ export const loadRuleRegistry = (): Rule[] => {
 };
 
 /**
- * One shared instance for the client tree. `board.tsx`, `scene-provider.tsx`,
- * `solution-provider.tsx` and `inspector.tsx` each used to call
- * `loadComponentRegistry()` on their own, re-running Zod over every component
- * and producing a distinct `Map` identity per module. Computed once here
- * instead — the registry is static for the life of the bundle, so a second
- * validation pass catches nothing the first did not.
+ * One shared instance for the client tree, so every consumer gets the same
+ * `Map` identity. Called per module it re-runs Zod over every component and
+ * hands back a distinct map, which breaks any memo keyed on the registry. It is
+ * static for the life of the bundle, so one validation pass is all there is.
  */
 export const CLIENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry();
 

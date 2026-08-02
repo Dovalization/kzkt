@@ -54,16 +54,10 @@ export type NodeStatus = z.infer<typeof NodeStatus>;
 /**
  * A number in a position that may one day accept a computed value.
  *
- * The schema originally allowed an escape hatch here — `Expr`, written
- * `{ expr: "50000 * params.shardCount" }` and evaluated in a sandbox. It is not
- * implemented,
- * nothing in `registry/` used it, and both of its documented examples turned out
- * to be behaviour the archetype already provides. Whether it comes back at all
- * is an open question — see `docs/DESIGN.md` §3.
- *
- * The alias is kept rather than inlining `z.number()` because it marks every
- * position such a value could occupy. Reinstating the hatch is then one union,
- * not a hunt through fifteen fields.
+ * An alias for `z.number()` rather than the thing itself, because it marks
+ * every position such a value could occupy: reinstating the `Expr` escape hatch
+ * is then one union arm, not a hunt through fifteen fields. Why the hatch was
+ * removed, and when to re-ask, is `docs/DESIGN.md` §3.
  */
 export const NumericValue = z.number();
 export type NumericValue = z.infer<typeof NumericValue>;
@@ -712,14 +706,11 @@ export const NodePredicate = z.object({
      * Derived from the last solve — this is what lets rules reason about
      * simulated state rather than only about topology.
      *
-     * All six mirror `NodeState` exactly, and the set is deliberately the whole
-     * of what the solver reports rather than a chosen subset. `utilisation` was
-     * the only one of them for a while, and the cost showed up immediately in
-     * the first corpus: with no `hottestShardUtilisation`, the hot-partition
-     * rule had to match `keySkew` and `utilisation` together and hope — a proxy,
-     * which still fires after you fix the skew by adding shards. `code-style.md`
-     * is blunt about that failure, and the tell is exactly that: the fixed
-     * version trips the rule as loudly as the broken one.
+     * All six mirror `NodeState` exactly, and the totality is the point: a rule
+     * that cannot name the number it means has to match a proxy instead, and a
+     * proxy keeps firing after the fix. Without `hottestShardUtilisation` the
+     * hot-partition rule would match `keySkew` and `utilisation` together and
+     * hope — still true once you have added shards.
      *
      * `status` is the one that is not a number, and it earns its place on its
      * own: a service `queueing` at 27% utilisation is the case where every
@@ -801,23 +792,8 @@ export type EdgePredicate = z.infer<typeof EdgePredicate>;
  * on its own. The same applies to `Command` below. These are the only two
  * hand-written types above the divider; keep them in step with the schema.
  *
- * ── The arm that was removed ─────────────────────────────────
- *
- * There was a `path` arm — a sequence of alternating node and edge predicates,
- * matched by walking the graph. It was declared before there was a rule corpus
- * to test it against, nothing ever imported it, and when the first six rules
- * were written down every one of them wanted exactly one thing from it: the
- * node at each end of an edge. So `EdgePredicate` gained `from` and `to`, which
- * is that shape at the position it is actually wanted, with no walker and no
- * backtracking — and the net schema is smaller than the arm it replaces.
- *
- * Same reasoning that removed `Expr`, and the pattern is worth naming rather
- * than rediscovering a third time: in a data format, the cost of a mechanism
- * nobody has used yet is not the code, it is that contributors can write
- * documents against it which parse, validate, and do nothing.
- *
- * Reinstating is one arm. Re-ask when a real rule cannot be written without a
- * walk — not on a schedule. See `docs/DESIGN.md` §3.
+ * A `path` arm was removed in favour of `EdgePredicate.from`/`to`; reinstating
+ * it is one arm. Why, and when to re-ask, is `docs/DESIGN.md` §3.
  */
 export type Matcher =
   | { kind: "node"; where: NodePredicate }
