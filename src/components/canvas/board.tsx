@@ -7,7 +7,12 @@ import { portAnchors } from "@/engine/node-geometry";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { type BoardView, createBoardView, type PendingConnection } from "@/render/board-view";
+import {
+  type BoardView,
+  type BoardViewState,
+  createBoardView,
+  type PendingConnection,
+} from "@/render/board-view";
 
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
@@ -95,6 +100,12 @@ export function Board() {
     const active = { current: true };
     const view = viewRef;
 
+    // The view exists only once its async creation resolves, and subscriptions
+    // start firing before that. Both are no-ops until it does, so the checks
+    // live here rather than at each of the six call sites below.
+    const update = (patch: Partial<BoardViewState>) => view.current?.update(patch);
+    const requestRender = () => view.current?.requestRender();
+
     const pending = createBoardView(host).then((created) => {
       if (!active.current) return created;
 
@@ -125,26 +136,21 @@ export function Board() {
 
     const unsubscribeScene = sceneStore.subscribe((state, previous) => {
       if (state.scene === previous.scene) return;
-      view.current?.update({ scene: state.scene });
+      update({ scene: state.scene });
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
-      if (state.camera !== previous.camera) view.current?.update({ camera: state.camera });
+      if (state.camera !== previous.camera) update({ camera: state.camera });
       if (state.selection !== previous.selection) {
-        view.current?.update({
-          selection: state.selection.nodes,
-          selectedEdges: state.selection.edges,
-        });
+        update({ selection: state.selection.nodes, selectedEdges: state.selection.edges });
       }
-      if (state.speedFactor !== previous.speedFactor) {
-        view.current?.update({ speed: state.speedFactor });
-      }
+      if (state.speedFactor !== previous.speedFactor) update({ speed: state.speedFactor });
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
-      if (state.isRunning !== previous.isRunning) view.current?.requestRender();
+      if (state.isRunning !== previous.isRunning) requestRender();
       if (state.gesture === previous.gesture) return;
 
-      view.current?.update({
+      update({
         marquee: marqueeRect(state.gesture),
         pending: pendingFor(state.gesture, sceneStore),
       });

@@ -166,6 +166,23 @@ export const classifyStalledOutcome = (
 };
 
 /**
+ * The highest-scoring node, or nothing when none scores above zero.
+ *
+ * Absence is `undefined` rather than a `{ nodeId: "" }` sentinel: an empty id
+ * reads as a node, and the "did anything win" test then hides inside a falsy
+ * string check that a real id could in principle fail.
+ */
+const highestScoring = (
+  nodeIds: readonly string[],
+  score: (nodeId: string) => number,
+): { nodeId: string; score: number } | undefined =>
+  nodeIds.reduce<{ nodeId: string; score: number } | undefined>((best, nodeId) => {
+    const value = score(nodeId);
+    if (value <= 0) return best;
+    return best && best.score >= value ? best : { nodeId, score: value };
+  }, undefined);
+
+/**
  * The worst node to name when the iteration did not settle.
  *
  * Capacity-based first, unchanged from the original: the node offering the
@@ -185,34 +202,22 @@ export const divergenceAt = (
 ): SolveResult["divergence"] | undefined => {
   const nodeIds = [...sceneIndex.nodes.keys()];
 
-  const capacityBased = nodeIds.reduce<{ nodeId: string; amplification: number }>(
-    (found, nodeId) => {
-      const capacity = sceneIndex.nodes.get(nodeId)?.capacity;
-      const amplification =
-        capacity && capacity.effectiveRps > 0
-          ? totalAt(offered, nodeId) / capacity.effectiveRps
-          : 0;
-      return amplification > found.amplification ? { nodeId, amplification } : found;
-    },
-    { nodeId: "", amplification: 0 },
-  );
+  const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
+    const capacity = sceneIndex.nodes.get(nodeId)?.capacity;
+    if (!capacity || capacity.effectiveRps <= 0) return 0;
+    return totalAt(offered, nodeId) / capacity.effectiveRps;
+  });
 
-  if (capacityBased.nodeId) return capacityBased;
+  if (mostOverCapacity) {
+    return { nodeId: mostOverCapacity.nodeId, amplification: mostOverCapacity.score };
+  }
 
-  const largest = nodeIds.reduce<{ nodeId: string; total: number }>(
-    (found, nodeId) => {
-      const total = totalAt(offered, nodeId);
-      return total > found.total ? { nodeId, total } : found;
-    },
-    { nodeId: "", total: 0 },
-  );
+  const busiest = highestScoring(nodeIds, (nodeId) => totalAt(offered, nodeId));
+  if (!busiest) return undefined;
 
-  if (!largest.nodeId) return undefined;
-
-  const growth = previousDelta?.get(largest.nodeId) ?? 0;
-  const amplification = largest.total > 0 ? Math.abs(growth) / largest.total : 0;
-
-  return { nodeId: largest.nodeId, amplification };
+  // `busiest.score` is positive by construction, so no divide-by-zero guard.
+  const growthPerRound = Math.abs(previousDelta?.get(busiest.nodeId) ?? 0);
+  return { nodeId: busiest.nodeId, amplification: growthPerRound / busiest.score };
 };
 
 /**
