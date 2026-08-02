@@ -13,18 +13,19 @@ export const totalOf = (rates: ClassRates): number =>
   [...rates.values()].reduce((sum, rate) => sum + rate, 0);
 
 /**
- * Every class's rate at one node, summed — `0` for a node the map does not
- * mention.
+ * One node's per-class rates, empty when the map does not mention it.
  *
- * These maps are keyed by node and are total over the scene in practice, but
- * `Map.get` cannot say so, so every call site was spelling the same
- * `totalOf(x.get(id) ?? new Map())` and allocating an empty map to throw away.
- * A node nothing reaches offers zero, which is the answer either way.
+ * These maps are keyed by node and total over the scene in practice, but
+ * `Map.get` cannot say so, so call sites were spelling `x.get(id) ?? new Map()`
+ * — naming the absent case at every read of a value that is always there. A
+ * node nothing reaches carries nothing, which is the same answer.
  */
-export const totalAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): number => {
-  const rates = byNode.get(nodeId);
-  return rates ? totalOf(rates) : 0;
-};
+export const ratesAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): ClassRates =>
+  byNode.get(nodeId) ?? new Map<string, number>();
+
+/** Every class's rate at one node, summed. `0` for a node nothing reaches. */
+export const totalAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
+  totalOf(ratesAt(byNode, nodeId));
 
 export const addRate = (rates: ClassRates, classId: string, amount: number): void => {
   rates.set(classId, (rates.get(classId) ?? 0) + amount);

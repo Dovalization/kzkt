@@ -1,5 +1,5 @@
 import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
-import { classIdsOf, edgeContribution, entryRates, totalOf } from "./class-rates";
+import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./class-rates";
 import { attemptMultiplier } from "./failure";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
@@ -81,14 +81,12 @@ const contributorsTo = (
   sceneIndex: SceneIndex,
   flow: Flow,
 ): NonNullable<Derivation["contributors"]> => {
-  const raw = scene.edges
+  const contributions = scene.edges
     .filter((edge) => edge.to.node === nodeId)
     .flatMap((edge) => {
-      const upstream = flow.served.get(edge.from.node);
-      if (!upstream) return [];
       const sourceEntry = sceneIndex.nodes.get(edge.from.node);
 
-      return [...upstream.entries()]
+      return [...ratesAt(flow.served, edge.from.node)]
         .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
         .map(([classId, rate]) => ({
           edgeId: edge.id,
@@ -98,10 +96,10 @@ const contributorsTo = (
     })
     .sort((left, right) => right.rps - left.rps);
 
-  const total = raw.reduce((sum, each) => sum + each.rps, 0);
-  return raw.map((contributor) => ({
-    ...contributor,
-    sharePct: total > 0 ? (contributor.rps / total) * 100 : 0,
+  const total = contributions.reduce((sum, each) => sum + each.rps, 0);
+  return contributions.map((contribution) => ({
+    ...contribution,
+    sharePct: total > 0 ? (contribution.rps / total) * 100 : 0,
   }));
 };
 
@@ -149,8 +147,8 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   // the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(
     [...sceneIndex.nodes.entries()].map(([nodeId, entry]) => {
-      const offeredByClass = flow.offered.get(nodeId) ?? new Map<string, number>();
-      const servedByClass = flow.served.get(nodeId) ?? new Map<string, number>();
+      const offeredByClass = ratesAt(flow.offered, nodeId);
+      const servedByClass = ratesAt(flow.served, nodeId);
       const offeredRps = totalOf(offeredByClass);
 
       return [
@@ -171,90 +169,21 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }),
   );
 
-  const latencyOf = (nodeId: string): number => {
-    const byClass = flow.latencyByNodeClass.get(nodeId);
-    // Latency stays class-blind by construction — see `resolve.ts`'s
-    // `walkNode` — so any single class's entry is the node's answer.
-    return byClass ? ([...byClass.values()][0] ?? 0) : 0;
-  };
+  // Latency stays class-blind by construction — see `resolve.ts`'s `walkNode`
+  // — so any single class's entry is the whole node's answer.
+  const latencyOf = (nodeId: string): number =>
+    [...ratesAt(flow.latencyByNodeClass, nodeId).values()][0] ?? 0;
 
-  const nodes: Record<string, NodeState> = {};
-
-  settledNodes.forEach((settled, nodeId) => {
-    const latencyMs = latencyOf(nodeId);
-    // Little's Law. The occupancy that matters is measured against the TOTAL
-    // wait, not the node's own service time, because a worker blocked on a
-    // synchronous call downstream is just as unavailable as one doing work.
-    const inFlight = (settled.offeredRps * latencyMs) / 1000;
-    const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
-
-    // The probability this class's request through this node ultimately
-    // fails — `walkNode`'s own base-error-and-shed term, combined with
-    // `residualFailure` inherited from every synchronous callee that still
-    // fails after its own retries are spent. Real regardless of whether any
-    // edge into this node carries a retry policy: with `attempts: 1` the
-    // multiplier on load is exactly 1, but `residualFailure` still equals
-    // the failure rate itself and still flows upward — this is the line
-    // that makes cascading failure emergent rather than a feature.
-    const failureByClass = flow.failureByNodeClass.get(nodeId) ?? new Map<string, number>();
-    // The node-level scalar has no class dimension to key off, so it is the
-    // offered-weighted average across classes — the same weighting
-    // `edgeStates` uses for `EdgeState.timeoutRate`, for the same reason: a
-    // class carrying more of the load should dominate the headline number
-    // more than one contributing an equal but much smaller share.
-    const errorRate =
-      settled.offeredRps > 0
-        ? [...settled.offeredByClass.entries()].reduce(
-            (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
-            0,
-          ) / settled.offeredRps
-        : 0;
-
-    nodes[nodeId] = {
-      offeredRps: settled.offeredRps,
-      servedRps: settled.servedRps,
-      byClass: Object.fromEntries(
-        [...settled.offeredByClass.entries()].map(([classId, rate]) => [
-          classId,
-          {
-            offeredRps: rate,
-            servedRps: settled.servedByClass.get(classId) ?? 0,
-            errorRate: failureByClass.get(classId) ?? 0,
-          },
-        ]),
-      ),
-      utilisation: settled.utilisation,
-      queueDepth: Math.max(0, inFlight - settled.concurrencyLimit),
-      // One number for two populations: the requests that get served wait this
-      // long, the ones shed above fail fast. Splitting them needs a second
-      // latency field, and nothing reads one yet.
-      latencyMs,
-      errorRate,
-      status: statusFor(
-        settled.offeredRps,
-        settled.utilisation,
-        inFlightRatio,
-        settled.resolved,
-        settled.node.replicas,
-      ),
-      ...(settled.capacity.shardCount > 1
-        ? {
-            hottestShardUtilisation:
-              settled.capacity.nominalRps > 0
-                ? (settled.offeredRps * settled.capacity.hottestShardShare) /
-                  (settled.capacity.nominalRps / settled.capacity.shardCount)
-                : 0,
-          }
-        : {}),
-      trace: utilisationDerivation(
-        settled.offeredRps,
-        settled.capacity,
-        settled.node,
-        settled.resolved,
-        contributorsTo(nodeId, input.scene, sceneIndex, flow),
-      ),
-    };
-  });
+  const nodes: Record<string, NodeState> = Object.fromEntries(
+    [...settledNodes].map(([nodeId, settled]) => [
+      nodeId,
+      nodeStateFrom(settled, {
+        latencyMs: latencyOf(nodeId),
+        failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
+        contributors: contributorsTo(nodeId, input.scene, sceneIndex, flow),
+      }),
+    ]),
+  );
 
   const edges = edgeStates(input.scene.edges, sceneIndex, flow);
 
@@ -271,6 +200,108 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 }
 
 /**
+ * How full the busiest shard is — the number that says WHY a skewed store is at
+ * its ceiling, where `utilisation` only says that it is.
+ */
+const hottestShardUtilisationOf = (capacity: Capacity, offeredRps: number): number =>
+  capacity.nominalRps > 0
+    ? (offeredRps * capacity.hottestShardShare) / (capacity.nominalRps / capacity.shardCount)
+    : 0;
+
+/**
+ * One failure rate for a node that has one per class, weighted by how much load
+ * each class carries.
+ *
+ * `NodeState.errorRate` has no class dimension to key off, so a class carrying
+ * most of the traffic should dominate it — the same weighting `edgeStates` uses
+ * for `EdgeState.timeoutRate`, for the same reason. An unweighted mean would let
+ * a trickle of failing batch traffic read as though the whole node were failing.
+ */
+const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates): number => {
+  if (settled.offeredRps <= 0) return 0;
+
+  const weighted = [...settled.offeredByClass].reduce(
+    (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
+    0,
+  );
+
+  return weighted / settled.offeredRps;
+};
+
+const perClassStates = (
+  settled: SettledNode,
+  failureByClass: ClassRates,
+): NonNullable<NodeState["byClass"]> =>
+  Object.fromEntries(
+    [...settled.offeredByClass].map(([classId, offeredRps]) => [
+      classId,
+      {
+        offeredRps,
+        servedRps: settled.servedByClass.get(classId) ?? 0,
+        errorRate: failureByClass.get(classId) ?? 0,
+      },
+    ]),
+  );
+
+/** What the walk found for this node, which the fixed point alone cannot say. */
+interface WalkedFacts {
+  latencyMs: number;
+  /**
+   * Per class, the chance a request through this node ultimately fails — the
+   * node's own base-error-and-shed term combined with what every synchronous
+   * callee still fails at after its retries are spent. Real whether or not any
+   * edge declares a retry: at `attempts: 1` the load multiplier is exactly 1,
+   * but the residual still equals the failure rate and still flows upward.
+   * That is the line that makes cascading failure emergent.
+   */
+  failureByClass: ClassRates;
+  contributors: NonNullable<Derivation["contributors"]>;
+}
+
+const nodeStateFrom = (
+  settled: SettledNode,
+  { latencyMs, failureByClass, contributors }: WalkedFacts,
+): NodeState => {
+  // Little's Law. The occupancy that matters is measured against the TOTAL
+  // wait, not the node's own service time, because a worker blocked on a
+  // synchronous call downstream is just as unavailable as one doing work.
+  const inFlight = (settled.offeredRps * latencyMs) / 1000;
+  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
+
+  return {
+    offeredRps: settled.offeredRps,
+    servedRps: settled.servedRps,
+    byClass: perClassStates(settled, failureByClass),
+    utilisation: settled.utilisation,
+    queueDepth: Math.max(0, inFlight - settled.concurrencyLimit),
+    // One number for two populations: the requests that get served wait this
+    // long, the ones shed above fail fast. Splitting them needs a second
+    // latency field, and nothing reads one yet.
+    latencyMs,
+    errorRate: offeredWeightedFailure(settled, failureByClass),
+    status: statusFor(
+      settled.offeredRps,
+      settled.utilisation,
+      inFlightRatio,
+      settled.resolved,
+      settled.node.replicas,
+    ),
+    ...(settled.capacity.shardCount > 1
+      ? {
+          hottestShardUtilisation: hottestShardUtilisationOf(settled.capacity, settled.offeredRps),
+        }
+      : {}),
+    trace: utilisationDerivation(
+      settled.offeredRps,
+      settled.capacity,
+      settled.node,
+      settled.resolved,
+      contributors,
+    ),
+  };
+};
+
+/**
  * Per edge, per class: the base load, the retry-inflated attempted load, and
  * the timeout rate that drives the multiplier between them. `attemptedRps`
  * and `timeoutRate` were display-only worst-case numbers before this step —
@@ -278,59 +309,79 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
  * was hardcoded `0`. Both are real now, sourced from the same per-round walk
  * `propagate` already ran.
  */
+/** What one class costs one edge: what it asked for, what it actually sent. */
+interface EdgeClassLoad {
+  classId: string;
+  baseRps: number;
+  /** `baseRps` inflated by the retries this class's failure rate provokes. */
+  attemptedRps: number;
+  timeoutRate: number;
+}
+
+const edgeClassLoads = (edge: Edge, sceneIndex: SceneIndex, flow: Flow): EdgeClassLoad[] => {
+  const sourceEntry = sceneIndex.nodes.get(edge.from.node);
+
+  return [...ratesAt(flow.served, edge.from.node)]
+    .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
+    .map(([classId, servedFromSource]) => {
+      const baseRps = edgeContribution(
+        edge,
+        classId,
+        servedFromSource,
+        sourceEntry?.component,
+        sourceEntry?.resolved,
+      );
+      // The caller waits on the TARGET's total latency and inherits its failure
+      // rate, so both come from the far end of the edge.
+      const targetLatency = ratesAt(flow.latencyByNodeClass, edge.to.node).get(classId) ?? 0;
+      const targetFailure = ratesAt(flow.failureByNodeClass, edge.to.node).get(classId) ?? 0;
+      const failure = edgeFailureRate(edge, classId, targetLatency, targetFailure);
+
+      return {
+        classId,
+        baseRps,
+        attemptedRps: baseRps * attemptMultiplier(failure, attemptsFor(edge, classId)),
+        timeoutRate: edgeTimeoutRate(edge, classId, targetLatency),
+      };
+    });
+};
+
+/**
+ * Weighted by attempted rps rather than base: a class being retried more
+ * (because it is failing more) should dominate the edge's headline number more
+ * than one contributing equal base traffic but succeeding cleanly. With no
+ * `timeoutMs` anywhere every per-class rate is `0`, so this collapses to zero.
+ */
+const attemptWeightedTimeoutRate = (
+  loads: readonly EdgeClassLoad[],
+  attemptedRps: number,
+): number =>
+  attemptedRps > 0
+    ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
+    : 0;
+
+const edgeStateFrom = (loads: readonly EdgeClassLoad[]): EdgeState => {
+  const baseRps = loads.reduce((sum, load) => sum + load.baseRps, 0);
+  const attemptedRps = loads.reduce((sum, load) => sum + load.attemptedRps, 0);
+
+  return {
+    attemptedRps,
+    baseRps,
+    byClass: Object.fromEntries(
+      loads.map((load) => [
+        load.classId,
+        { attemptedRps: load.attemptedRps, baseRps: load.baseRps },
+      ]),
+    ),
+    amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
+    timeoutRate: attemptWeightedTimeoutRate(loads, attemptedRps),
+    breakerOpen: false,
+  };
+};
+
 const edgeStates = (edges: Edge[], sceneIndex: SceneIndex, flow: Flow): Record<string, EdgeState> =>
   Object.fromEntries(
-    edges.map((edge) => {
-      const upstream = flow.served.get(edge.from.node) ?? new Map<string, number>();
-      const sourceEntry = sceneIndex.nodes.get(edge.from.node);
-
-      const perClass = [...upstream.entries()]
-        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-        .map(([classId, rate]) => {
-          const baseRps = edgeContribution(
-            edge,
-            classId,
-            rate,
-            sourceEntry?.component,
-            sourceEntry?.resolved,
-          );
-          const targetLatency = flow.latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
-          const targetFailure = flow.failureByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
-          const rate99 = edgeTimeoutRate(edge, classId, targetLatency);
-          const failure = edgeFailureRate(edge, classId, targetLatency, targetFailure);
-          const attemptedRps = baseRps * attemptMultiplier(failure, attemptsFor(edge, classId));
-
-          return { classId, baseRps, attemptedRps, rate99 };
-        });
-
-      const byClass = Object.fromEntries(
-        perClass.map(({ classId, baseRps, attemptedRps }) => [classId, { attemptedRps, baseRps }]),
-      );
-
-      const baseRps = perClass.reduce((sum, each) => sum + each.baseRps, 0);
-      const attemptedRps = perClass.reduce((sum, each) => sum + each.attemptedRps, 0);
-      // Weighted by attempted rps rather than base: a class being retried more
-      // (because it is failing more) should dominate the edge's headline
-      // number more than one contributing equal base traffic but succeeding
-      // cleanly. With no `timeoutMs` anywhere every `rate99` is `0`, so this
-      // collapses to today's hardcoded value.
-      const timeoutRateForEdge =
-        attemptedRps > 0
-          ? perClass.reduce((sum, each) => sum + each.rate99 * each.attemptedRps, 0) / attemptedRps
-          : 0;
-
-      return [
-        edge.id,
-        {
-          attemptedRps,
-          baseRps,
-          byClass,
-          amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
-          timeoutRate: timeoutRateForEdge,
-          breakerOpen: false,
-        },
-      ];
-    }),
+    edges.map((edge) => [edge.id, edgeStateFrom(edgeClassLoads(edge, sceneIndex, flow))]),
   );
 
 const systemMetrics = (
