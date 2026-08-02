@@ -133,10 +133,27 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "service.blocked-not-busy",
+    // Concurrency pinned low enough that the workers genuinely run out —
+    // occupancy runs on the mean wait, so a blocked node has to actually be
+    // blocked, and the registry's 128 slots per replica ride out this
+    // store's honest latency at any replica count.
     repair: "give the dependency room",
-    trips: { scene: chain(20, 1), trafficFactor: 8 },
+    trips: {
+      scene: scene(
+        [CLIENT, { ...api(20), params: { concurrency: 32 } }, store(1)],
+        [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+      ),
+      trafficFactor: 8,
+    },
     repaired: {
-      scene: chain(20, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
+      scene: scene(
+        [
+          CLIENT,
+          { ...api(20), params: { concurrency: 32 } },
+          store(ROOMY_STORE.replicas, ROOMY_STORE.params),
+        ],
+        [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+      ),
       trafficFactor: 8,
     },
   },

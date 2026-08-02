@@ -64,6 +64,15 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  * the store's p99 (36ms) to the slowest-of-three's (48.4ms). Fan-out already
  * multiplied load and failure; latency was the one axis it left untouched,
  * and `fanout: 1` reproduces the old numbers exactly.
+ *
+ * Every `queueDepth`, and the api's status at 4×, at the same audit. Little's
+ * Law is a statement about the MEAN, and occupancy was `served × p99` — an
+ * overstatement by the width of the tail, ~4.6× under the model's own fit.
+ * The mean now comes from the two walked tracks through `meanOf`, so
+ * `queueing` fires when the workers are actually occupied: the api at 4×
+ * held ~494 requests against 768 slots and was never blocked — it read
+ * `queueing` only through the inflation, and is `healthy` now. At 8× it
+ * holds ~2,384 against 768 and queues for real.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -133,7 +142,7 @@ describe("solver parity — the chain", () => {
       servedRps: 1000,
       utilisation: 0,
       latencyMs: 79.94618266764815,
-      queueDepth: 79.94618266764815,
+      queueDepth: 24.080916122711265,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -165,7 +174,7 @@ describe("solver parity — the chain", () => {
       servedRps: 2000,
       utilisation: 0,
       latencyMs: 99.07368576617809,
-      queueDepth: 198.14737153235617,
+      queueDepth: 59.17762026816288,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -197,7 +206,7 @@ describe("solver parity — the chain", () => {
       servedRps: 3000,
       utilisation: 0,
       latencyMs: 150.89737153235617,
-      queueDepth: 452.6921145970685,
+      queueDepth: 133.11115196893735,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -213,7 +222,7 @@ describe("solver parity — the chain", () => {
       servedRps: 9000,
       utilisation: 0.75,
       latencyMs: 72,
-      queueDepth: 392,
+      queueDepth: 0,
       status: "queueing",
     });
     assertEdgeBaseRps(result.edges, "client-api", 3000);
@@ -229,7 +238,7 @@ describe("solver parity — the chain", () => {
       servedRps: 8000,
       utilisation: 0,
       latencyMs: 207.84360776793858,
-      queueDepth: 1662.7488621435086,
+      queueDepth: 610.3288383190502,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -237,15 +246,15 @@ describe("solver parity — the chain", () => {
       servedRps: 8000,
       utilisation: 0.4444444444444444,
       latencyMs: 207.84360776793858,
-      queueDepth: 894.7488621435086,
-      status: "queueing",
+      queueDepth: 0,
+      status: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 24000,
       servedRps: 10800,
       utilisation: 2,
       latencyMs: 103.33333333333333,
-      queueDepth: 860,
+      queueDepth: 117.17974195225656,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
@@ -261,7 +270,7 @@ describe("solver parity — the chain", () => {
       servedRps: 16000,
       utilisation: 0,
       latencyMs: 342.5102744346052,
-      queueDepth: 5480.164390953683,
+      queueDepth: 2619.273806579539,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -269,7 +278,7 @@ describe("solver parity — the chain", () => {
       servedRps: 16000,
       utilisation: 0.8888888888888888,
       latencyMs: 342.5102744346052,
-      queueDepth: 3072,
+      queueDepth: 1851.2738065795388,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
@@ -277,7 +286,7 @@ describe("solver parity — the chain", () => {
       servedRps: 10800,
       utilisation: 4,
       latencyMs: 103.33333333333333,
-      queueDepth: 860,
+      queueDepth: 117.17974195225656,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
@@ -327,7 +336,7 @@ describe("solver parity — a cache in front of the store", () => {
       servedRps: 2000,
       utilisation: 0,
       latencyMs: 74.07869631457129,
-      queueDepth: 148.15739262914258,
+      queueDepth: 35.290288483587396,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
@@ -351,7 +360,7 @@ describe("solver parity — a cache in front of the store", () => {
       servedRps: 6000,
       utilisation: 0.06,
       latencyMs: 18.94736842105263,
-      queueDepth: 113.68421052631578,
+      queueDepth: 24.68621265555326,
       status: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
@@ -385,7 +394,7 @@ describe("solver parity — the capped cycle", () => {
       servedRps: 2000,
       utilisation: 0,
       latencyMs: 552.0532543504302,
-      queueDepth: 1104.1065087008603,
+      queueDepth: 852.0919276700771,
       status: "healthy",
     });
     assertNode(result.nodes.api, {

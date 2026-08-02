@@ -3,7 +3,7 @@ import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./cl
 import { attemptMultiplier } from "./failure";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
-import { interpolateP95 } from "./quantiles";
+import { interpolateP95, meanOf } from "./quantiles";
 import { attemptsFor, edgeFailureRate, edgeTimeoutRate } from "./resolve";
 import { buildSceneIndex, type SceneIndex } from "./scene-index";
 
@@ -183,6 +183,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       nodeId,
       nodeStateFrom(settled, {
         latencyMs: latencyOf(nodeId),
+        latencyP50Ms: latencyP50Of(nodeId),
         failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
         contributors: contributorsTo(nodeId, input.scene, sceneIndex, flow),
       }),
@@ -281,6 +282,8 @@ const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
 /** What the walk found for this node, which the fixed point alone cannot say. */
 interface WalkedFacts {
   latencyMs: number;
+  /** The p50 track — with `latencyMs`, the pair occupancy's mean is fitted to. */
+  latencyP50Ms: number;
   /**
    * Per class, the chance a request through this node ultimately fails — the
    * node's own base-error-and-shed term combined with what every synchronous
@@ -295,9 +298,9 @@ interface WalkedFacts {
 
 const nodeStateFrom = (
   settled: SettledNode,
-  { latencyMs, failureByClass, contributors }: WalkedFacts,
+  { latencyMs, latencyP50Ms, failureByClass, contributors }: WalkedFacts,
 ): NodeState => {
-  // Little's Law, L = λW, on the SERVED rate.
+  // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
   //
   // Offered was wrong: a request shed at admission is refused, not held, so it
   // never occupies a worker for the callee's full wait. Counting it did — at 8×
@@ -305,10 +308,16 @@ const nodeStateFrom = (
   // occupancy read four times what the node was actually holding, and the
   // concurrency ratio that drives `queueing` inherited the same factor.
   //
+  // And the p99 was wrong: L = λW is a statement about the mean, and feeding
+  // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
+  // under the model's own assumptions — so `queueing` fired while most
+  // workers were demonstrably idle. The mean comes from the same fit
+  // everything else uses: the two walked tracks through `meanOf`.
+  //
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
   // one doing work.
-  const inFlight = (settled.servedRps * latencyMs) / 1000;
+  const inFlight = (settled.servedRps * meanOf(latencyP50Ms, latencyMs)) / 1000;
   const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
 
   return {

@@ -26,13 +26,22 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
  * makes the datastore the thing that gives way first — the ordinary case in a
  * real system, and the one a solver that only counted requests would miss.
  */
-const chain = (replicas = { api: 6, db: 1 }, dbParams?: Record<string, number>): Scene => ({
+const chain = (
+  replicas = { api: 6, db: 1 },
+  dbParams?: Record<string, number>,
+  apiParams?: Record<string, number>,
+): Scene => ({
   schema: "sdc/scene@1",
   id: "scene-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: replicas.api },
+    {
+      id: "api",
+      component: "compute.app_server",
+      replicas: replicas.api,
+      ...(apiParams ? { params: apiParams } : {}),
+    },
     {
       id: "db",
       component: "storage.nosql",
@@ -286,11 +295,16 @@ describe("backpressure", () => {
    * Twenty replicas is far more throughput than the traffic needs, so this app
    * server is comfortable by every measure except the one that matters: every
    * worker is blocked on a synchronous call to something that is not.
+   *
+   * The concurrency is pinned low because occupancy runs on the MEAN wait —
+   * a blocked node has to genuinely run out of workers, and the registry's
+   * 128 slots per replica ride out this store's honest latency at any load.
    */
   const roomy = { api: 20, db: 1 };
+  const tightWorkers = { concurrency: 32 };
 
   it("queues a node with throughput to spare when its callee is saturated", () => {
-    const result = solve(at(8, chain(roomy)), components);
+    const result = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
     const api = result.nodes.api;
     if (!api) throw new Error("api should be in the result");
 
@@ -309,8 +323,11 @@ describe("backpressure", () => {
     // The room takes shards as well as replicas: ten replicas of a four-shard
     // store cap at the leader bound, which is exactly the load this chain
     // offers at 8×.
-    const relieved = solve(at(8, chain({ api: 20, db: 10 }, { shardCount: 10 })), components);
-    const strained = solve(at(8, chain(roomy)), components);
+    const relieved = solve(
+      at(8, chain({ api: 20, db: 10 }, { shardCount: 10 }, tightWorkers)),
+      components,
+    );
+    const strained = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
 
     expect(relieved.nodes.api?.utilisation).toBeCloseTo(strained.nodes.api?.utilisation ?? 0, 6);
     expect(relieved.nodes.db?.status).not.toBe("saturated");
@@ -320,8 +337,13 @@ describe("backpressure", () => {
   it("measures occupancy against replicas, not against one of them", () => {
     // `concurrency` is per replica — `CapacitySpec` says so — and using it raw
     // made a six-replica service look six times more crowded than it was.
-    const few = solve(at(1, chain({ api: 1, db: 1 })), components);
-    const many = solve(at(1, chain({ api: 12, db: 1 })), components);
+    // Tightened here too, so the single replica genuinely overflows its slots
+    // under the honest occupancy and has a queue to show.
+    const few = solve(at(1, chain({ api: 1, db: 1 }, undefined, { concurrency: 64 })), components);
+    const many = solve(
+      at(1, chain({ api: 12, db: 1 }, undefined, { concurrency: 64 })),
+      components,
+    );
 
     expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
   });
