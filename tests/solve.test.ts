@@ -434,6 +434,40 @@ describe("the leader bound", () => {
   });
 });
 
+describe("the headline availability", () => {
+  it("is the walked failure at the entry, not hop-counted shedding", () => {
+    // One entry, one class: the system's error rate IS the client's — the
+    // chance a request that entered ultimately failed. The old headline
+    // summed offered−served over every node, which counted a request once
+    // per hop and never saw baseErrorRate or timeouts at all.
+    const result = solve(at(1), components);
+
+    expect(result.system.errorRate).toBeCloseTo(result.nodes.client?.errorRate ?? -1, 9);
+    expect(result.system.availability).toBeCloseTo(1 - result.system.errorRate, 9);
+  });
+
+  it("sees the base error rates a healthy chain still carries", () => {
+    // At 1× nothing sheds and nothing times out, and the registry still
+    // declares that nothing is perfect — 5 in 10,000 at the app server, 1 in
+    // 10,000 at the store, the store's tripled by the fan-out. The old
+    // headline read exactly 100.0% here, which is an availability claim no
+    // engineer would let a tool make about their system.
+    const result = solve(at(1), components);
+
+    expect(result.system.errorRate).toBeGreaterThan(0.0005);
+    expect(result.system.errorRate).toBeLessThan(0.002);
+  });
+
+  it("collapses when a fanned-out dependency sheds", () => {
+    // Three queries per request into a store shedding over half of what it is
+    // offered: the request needs all three, so availability is the third
+    // power of one query's — the exposure fan-out actually buys.
+    const result = solve(at(4), components);
+
+    expect(result.system.errorRate).toBeGreaterThan(0.85);
+  });
+});
+
 describe("derivations", () => {
   it("shows its working for every node", () => {
     const result = solve(at(8), components);

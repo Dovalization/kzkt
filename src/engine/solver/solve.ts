@@ -199,7 +199,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries, latencyP50Of),
+    system: systemMetrics(nodes, entries, latencyP50Of, flow.failureByNodeClass),
     findings: solveFindings(flow),
   };
 }
@@ -446,6 +446,7 @@ const systemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
   entryLatencyP50: (nodeId: string) => number,
+  failureByNodeClass: ReadonlyMap<string, ClassRates>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalOf(rates), 0);
 
@@ -457,9 +458,27 @@ const systemMetrics = (
   const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
   const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
 
-  const served = Object.values(nodes).reduce((sum, state) => sum + state.servedRps, 0);
-  const offered = Object.values(nodes).reduce((sum, state) => sum + state.offeredRps, 0);
-  const errorRate = offered > 0 ? (offered - served) / offered : 0;
+  // The chance a request that ENTERED the system ultimately failed — the
+  // walked failure rate at each entry point, weighted by how much traffic
+  // enters there. The same quantity the node panel calls `errorRate`, at the
+  // same boundary a user means by "availability".
+  //
+  // It replaced `(Σoffered − Σserved) / Σoffered` summed over every node,
+  // which was a different quantity wearing the same name: hop-weighted
+  // shedding. A request crossing three nodes counted three times, and
+  // `baseErrorRate` and timeouts never reached it at all, so a chain whose
+  // entry failure was visibly nonzero still headlined 100.0% available.
+  const weightedEntryFailure = [...entries.entries()].reduce(
+    (sum, [nodeId, rates]) =>
+      sum +
+      [...rates].reduce(
+        (nodeSum, [classId, rps]) =>
+          nodeSum + rps * (ratesAt(failureByNodeClass, nodeId).get(classId) ?? 0),
+        0,
+      ),
+    0,
+  );
+  const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
 
   return {
     totalRps,
