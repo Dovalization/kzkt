@@ -29,3 +29,22 @@ export function forClass<T>(value: ByClass<T> | undefined, classId: string): T |
 /** The same read with a stated fallback, for the many places absence means one. */
 export const forClassOr = <T>(value: ByClass<T> | undefined, classId: string, fallback: T): T =>
   forClass(value, classId) ?? fallback;
+
+/**
+ * Every value declared, regardless of wrapping, with no class to key on.
+ *
+ * For the questions that are about the field rather than about a class: does
+ * this edge declare a retry at all, does any class fan out past one, is there a
+ * timeout anywhere. Answering those through `forClass` means inventing a class
+ * id to ask about, which is how "declared for some class" quietly becomes
+ * "declared for the class I happened to name".
+ *
+ * Empty means the field is absent — which is what `hasTimeout: false` is
+ * asking, and why absence has to be readable rather than merely falsy.
+ */
+export const declaredValues = <T>(value: ByClass<T> | undefined): T[] => {
+  if (value === undefined) return [];
+  if (!isByClassWrapped(value)) return [value];
+
+  return [...Object.values(value.byClass), ...(value.default === undefined ? [] : [value.default])];
+};

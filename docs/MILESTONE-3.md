@@ -32,7 +32,7 @@ over a presentation failure.**
 | ----------------------------------------------- | ----- |
 | 0. Schema — the changes that get dearer later   | done  |
 | 1. The trust boundary — rules load and validate | done  |
-| 2. Leaf predicates                              | todo  |
+| 2. Leaf predicates                              | done  |
 | 3. The matcher                                  | todo  |
 | 4. Ranking and supersession                     | todo  |
 | 5. The six rules                                | todo  |
@@ -253,6 +253,42 @@ Three things to write down in the code rather than leave to be discovered:
 - **`inContainer` and `crossesContainer` are implemented and currently unreachable.** No rule
   declares them because nothing can author a container. Say so at the code, so the next reader
   does not conclude they were forgotten
+
+**Done when:** each predicate field is exercised against a real scene, in both directions. —
+**Met**, 22 tests. Built on the shipped registry rather than a stub `ComponentDef`, because two
+of the decisions under test are about what the registry says and a stub would let both pass
+while proving neither. `utilisation` comes from an actual `solve()`, so it is the number the
+board would show.
+
+Three decisions that were not in the plan, all of them about absence.
+
+**A param resolves against its registry default, not off `node.params`.** This is invariant 3
+arriving somewhere new. Params are sparse — absence means the default is in force, not that
+there is no value — and the solver already resolves them through `affects`, while the
+inspector already falls back to `spec.default` for display. A rule reading `node.params` raw
+would be the only one of the three seeing something different, so a rule about a cache's hit
+rate would go quiet on every cache nobody had touched. It has to see `0.85`, because that is
+the hit rate.
+
+**A text param resolves to nothing, even when set.** Invariant 10 keeps free text out of the
+solver because that is where LLM plausibility would leak into the numbers. A finding is
+deterministic output too, so the boundary is the same one, one layer out. Enum params are also
+strings and match normally — _"partitioning strategy is `range`"_ is exactly the kind of claim
+a rule should be able to make, and `storage.nosql` already documents that range partitioning
+is how you get a hot shard.
+
+**`hasTimeout` reads emptiness, not falsiness.** A timeout of `0` is still a timeout, and
+reading it as absent would make the one rule about missing timeouts miss the tightest one
+anybody could set.
+
+Also, `satisfies(undefined, …)` is always false. That matters most for `utilisation`, which is
+absent for a node the solver did not reach: "no number" has to read as _this rule has nothing
+to say_ rather than as zero, or a rule fires on nodes that were never solved.
+
+One extraction. Unwrapping a `byClass` field to ask about the field rather than about a class
+is now its third occurrence — `retryPoliciesOf` in the solver was the first, `fanout` and
+`timeoutMs` here are the second and third — so `declaredValues` moves to `by-class.ts`, which
+is its honest home, and `retryPoliciesOf` is deleted in favour of it.
 
 ## 3. The matcher
 

@@ -1,0 +1,275 @@
+import { describe, expect, it } from "vitest";
+
+import { ruleContext } from "@/engine/rules/context";
+import { matchesEdge, matchesNode, satisfies } from "@/engine/rules/predicates";
+import { solve } from "@/engine/solver";
+import { createDefaultWorkload } from "@/engine/workload";
+import { loadComponentRegistry } from "@/lib/registry";
+
+import type { Edge, EdgePredicate, NodeInstance, NodePredicate, Scene } from "@/engine/schema";
+
+/**
+ * The leaves, in isolation. Set algebra belongs to the matcher's own suite.
+ *
+ * Built on the real registry rather than a hand-rolled `ComponentDef`, because
+ * two of the decisions under test are about what the registry says: that an
+ * untouched param resolves to its declared default, and that a text param
+ * resolves to nothing. A stub component would let both pass while proving
+ * neither.
+ */
+
+const REGISTRY = loadComponentRegistry();
+
+const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...rest,
+});
+
+const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Predicates",
+  nodes,
+  edges,
+});
+
+/** Solved for real, so `utilisation` is the number the board would show. */
+const contextFor = (subject: Scene, trafficFactor = 1) =>
+  ruleContext(
+    subject,
+    solve(
+      {
+        scene: subject,
+        workload: createDefaultWorkload(subject.nodes[0]?.id ?? ""),
+        registryVersion: "test",
+        trafficFactor,
+      },
+      { components: REGISTRY },
+    ),
+    REGISTRY,
+  );
+
+const CHAIN = scene(
+  [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "api", component: "compute.app_server", replicas: 6 },
+    { id: "db", component: "storage.nosql", replicas: 1 },
+  ],
+  [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+);
+
+/** Throws rather than falling back, so a typo in a test id fails as a typo. */
+const nodeIn = (subject: Scene, id: string): NodeInstance => {
+  const found = subject.nodes.find((each) => each.id === id);
+  if (!found) throw new Error(`no node "${id}" in this fixture`);
+  return found;
+};
+
+const edgeIn = (subject: Scene, id: string): Edge => {
+  const found = subject.edges.find((each) => each.id === id);
+  if (!found) throw new Error(`no edge "${id}" in this fixture`);
+  return found;
+};
+
+describe("satisfies", () => {
+  it("reads a bare number as equality", () => {
+    expect(satisfies(1, 1)).toBe(true);
+    expect(satisfies(2, 1)).toBe(false);
+  });
+
+  it("conjoins every bound present", () => {
+    expect(satisfies(0.9, { gte: 0.8, lt: 1 })).toBe(true);
+    expect(satisfies(1.2, { gte: 0.8, lt: 1 })).toBe(false);
+    expect(satisfies(0.5, { gte: 0.8, lt: 1 })).toBe(false);
+  });
+
+  it("distinguishes gt from gte at the boundary", () => {
+    expect(satisfies(1, { gte: 1 })).toBe(true);
+    expect(satisfies(1, { gt: 1 })).toBe(false);
+  });
+
+  it("never satisfies an absent value", () => {
+    // "No number" has to read as "this rule has nothing to say", not as zero.
+    // A rule firing on nodes the solver never reached is the worst kind of
+    // true finding.
+    expect(satisfies(undefined, { lt: 100 })).toBe(false);
+    expect(satisfies(undefined, { gte: 0 })).toBe(false);
+  });
+});
+
+describe("matchesNode", () => {
+  const context = contextFor(CHAIN);
+  const match = (id: string, where: NodePredicate) =>
+    matchesNode(nodeIn(CHAIN, id), where, context);
+
+  it("reads the archetype through the registry, not off the node", () => {
+    // A node stores a component id; only the registry knows what it is. This is
+    // why rules cannot run inside solve(), which never sees a ComponentDef.
+    expect(match("db", { node: { archetype: "datastore" } })).toBe(true);
+    expect(match("db", { node: { archetype: "cache" } })).toBe(false);
+  });
+
+  it("takes a list of archetypes", () => {
+    expect(match("db", { node: { archetype: ["cache", "datastore", "queue"] } })).toBe(true);
+    expect(match("api", { node: { archetype: ["cache", "datastore", "queue"] } })).toBe(false);
+  });
+
+  it("conjoins clauses within one predicate", () => {
+    expect(match("db", { node: { archetype: "datastore", replicas: { eq: 1 } } })).toBe(true);
+    expect(match("db", { node: { archetype: "datastore", replicas: { eq: 4 } } })).toBe(false);
+  });
+
+  it("reads utilisation from the solution", () => {
+    const loaded = contextFor(CHAIN, 8);
+    const where: NodePredicate = { node: { utilisation: { gte: 1 } } };
+
+    expect(matchesNode(nodeIn(CHAIN, "db"), where, loaded)).toBe(true);
+    expect(matchesNode(nodeIn(CHAIN, "db"), where, context)).toBe(false);
+  });
+
+  it("resolves an untouched param to its registry default", () => {
+    // Invariant 3: params are sparse, so absence means the default is in force
+    // rather than that there is no value. Reading node.params raw would make a
+    // rule disagree with the solver and with the inspector, both of which
+    // resolve. `keySkew` defaults to 0 on storage.nosql and is untouched here.
+    expect(match("db", { node: { params: { keySkew: { lt: 0.3 } } } })).toBe(true);
+    expect(match("db", { node: { params: { keySkew: { gte: 0.3 } } } })).toBe(false);
+  });
+
+  it("prefers a stated param over the default", () => {
+    const skewed = scene(
+      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } }],
+      [],
+    );
+
+    expect(
+      matchesNode(
+        nodeIn(skewed, "db"),
+        { node: { params: { keySkew: { gte: 0.3 } } } },
+        contextFor(skewed),
+      ),
+    ).toBe(true);
+  });
+
+  it("matches an enum param by value", () => {
+    // Enum params are strings and are legitimate rule material — "partitioning
+    // strategy is `range`" is exactly the kind of claim a rule should make.
+    expect(match("db", { node: { params: { strategy: "hash" } } })).toBe(true);
+    expect(match("db", { node: { params: { strategy: "range" } } })).toBe(false);
+  });
+
+  it("never matches a text param, even one that is set", () => {
+    // Invariant 10, applied one layer out from the solver: free text is for the
+    // language layer, and a finding is deterministic output too.
+    const noted = scene(
+      [
+        {
+          id: "db",
+          component: "storage.nosql",
+          replicas: 1,
+          params: { notes: "sharded by tenant" },
+        },
+      ],
+      [],
+    );
+
+    expect(
+      matchesNode(
+        nodeIn(noted, "db"),
+        { node: { params: { notes: "sharded by tenant" } } },
+        contextFor(noted),
+      ),
+    ).toBe(false);
+  });
+
+  it("does not match a param the component does not declare", () => {
+    expect(match("db", { node: { params: { nonesuch: { gte: 0 } } } })).toBe(false);
+  });
+});
+
+describe("matchesEdge", () => {
+  const context = contextFor(CHAIN);
+  const match = (id: string, where: EdgePredicate) =>
+    matchesEdge(edgeIn(CHAIN, id), where, context);
+
+  it("matches on the edge's own fields", () => {
+    expect(match("api-db", { edge: { mode: "sync" } })).toBe(true);
+    expect(match("api-db", { edge: { mode: "async" } })).toBe(false);
+  });
+
+  it("reads fan-out through the byClass wrapper", () => {
+    const perClass = scene(CHAIN.nodes, [
+      edge("api-db", "api", "db", { fanout: { byClass: { default: 3 } } }),
+    ]);
+
+    expect(
+      matchesEdge(
+        edgeIn(perClass, "api-db"),
+        { edge: { fanout: { gt: 1 } } },
+        contextFor(perClass),
+      ),
+    ).toBe(true);
+  });
+
+  it("treats a timeout of zero as a timeout", () => {
+    // Emptiness, not falsiness. A `0` read as absent would make the rule about
+    // missing timeouts miss the tightest one anybody could set.
+    const tight = scene(CHAIN.nodes, [edge("api-db", "api", "db", { timeoutMs: 0 })]);
+
+    expect(
+      matchesEdge(edgeIn(tight, "api-db"), { edge: { hasTimeout: true } }, contextFor(tight)),
+    ).toBe(true);
+  });
+
+  it("spells absence as hasTimeout: false", () => {
+    expect(match("api-db", { edge: { hasTimeout: false } })).toBe(true);
+    expect(match("api-db", { edge: { hasRetry: false } })).toBe(true);
+  });
+
+  it("sees a retry declared for one class among several", () => {
+    const perClass = scene(CHAIN.nodes, [
+      edge("api-db", "api", "db", { retry: { byClass: { reads: { attempts: 3 } } } }),
+    ]);
+
+    expect(
+      matchesEdge(edgeIn(perClass, "api-db"), { edge: { hasRetry: true } }, contextFor(perClass)),
+    ).toBe(true);
+  });
+
+  it("reaches the node at either end", () => {
+    // What `path` was removed in favour of.
+    expect(match("api-db", { edge: { from: { node: { archetype: "service" } } } })).toBe(true);
+    expect(match("api-db", { edge: { to: { node: { archetype: "datastore" } } } })).toBe(true);
+    expect(match("client-api", { edge: { to: { node: { archetype: "datastore" } } } })).toBe(false);
+  });
+
+  it("composes an endpoint clause with the edge's own", () => {
+    const loaded = contextFor(CHAIN, 8);
+    const where: EdgePredicate = {
+      edge: { mode: "sync", hasTimeout: false, to: { node: { utilisation: { gte: 1 } } } },
+    };
+
+    expect(matchesEdge(edgeIn(CHAIN, "api-db"), where, loaded)).toBe(true);
+    expect(matchesEdge(edgeIn(CHAIN, "client-api"), where, loaded)).toBe(false);
+  });
+
+  it("reads an unrestricted edge as carrying every class", () => {
+    // The solver's own convention: absent `carries` means it carries everything,
+    // so a predicate naming a class matches — because the edge does carry it.
+    expect(match("api-db", { edge: { carries: "default" } })).toBe(true);
+  });
+
+  it("respects an edge that does restrict itself", () => {
+    const restricted = scene(CHAIN.nodes, [edge("api-db", "api", "db", { carries: ["reads"] })]);
+    const subject = edgeIn(restricted, "api-db");
+
+    expect(matchesEdge(subject, { edge: { carries: "reads" } }, contextFor(restricted))).toBe(true);
+    expect(matchesEdge(subject, { edge: { carries: "writes" } }, contextFor(restricted))).toBe(
+      false,
+    );
+  });
+});

@@ -1,4 +1,4 @@
-import { isByClassWrapped } from "./by-class";
+import { declaredValues } from "./by-class";
 
 import type { Edge, EdgeState, Finding, FindingSubject, NodeState, RetryPolicy } from "../schema";
 import type { Flow } from "./propagate";
@@ -13,20 +13,10 @@ const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
 const edgeSubjects = (edges: readonly Edge[]): FindingSubject[] =>
   edges.map((edge) => ({ kind: "edge", id: edge.id }));
 
-/** Every `RetryPolicy` an edge declares, regardless of `byClass` wrapping. */
-function retryPoliciesOf(edge: Edge): RetryPolicy[] {
-  if (edge.retry === undefined) return [];
-  if (!isByClassWrapped(edge.retry)) return [edge.retry];
-  return [
-    ...Object.values(edge.retry.byClass),
-    ...(edge.retry.default ? [edge.retry.default] : []),
-  ];
-}
-
 const MODELLED_BACKOFF: RetryPolicy["backoff"][] = ["none", undefined];
 
 const declaresUnmodelledBackoff = (edge: Edge): boolean =>
-  retryPoliciesOf(edge).some(
+  declaredValues<RetryPolicy>(edge.retry).some(
     (policy) => !MODELLED_BACKOFF.includes(policy.backoff) || policy.jitter === true,
   );
 
