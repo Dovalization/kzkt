@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRps } from "@/engine/format";
 import { selectEdge } from "@/store/interaction-store";
 
 import { useInteractionStore } from "../interaction-provider";
@@ -18,9 +19,15 @@ const round = (value: number) =>
  * inspector does (see `engine/format.ts`'s `formatUtilisation`) — it is
  * not pre-scaled, so the renderer is what turns it into the number and the
  * `%` a reader expects, the same way every other percent in this app is shown.
+ *
+ * An `rps` term goes through `formatRps` so the working quotes the same figure
+ * the readouts above it do. A derivation exists to be argued with, and one that
+ * says `24000` beside a panel saying `24k` invites the reader to wonder whether
+ * they are the same number.
  */
 const formatTermValue = (term: Derivation["terms"][number]): string => {
   if (term.unit === "percent") return `${round(term.value * 100)}%`;
+  if (term.unit === "rps") return `${formatRps(term.value)} rps`;
   return `${round(term.value)}${term.unit && term.unit !== "count" ? ` ${term.unit}` : ""}`;
 };
 
@@ -75,7 +82,7 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
                 {contributor.classId ?? "all"}
               </span>
               <span className="font-mono text-xs">
-                {round(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
+                {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
               </span>
             </button>
           ))}

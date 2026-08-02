@@ -32,3 +32,34 @@ export const formatUtilisation = (utilisation: number): string => {
     ? `${percent.toString()}%`
     : `>${String(MAX_QUOTED_PERCENT)}%`;
 };
+
+/** Largest first, so the first match is the right one. */
+const RATE_UNITS = [
+  { scale: 1e6, suffix: "M" },
+  { scale: 1e3, suffix: "k" },
+] as const;
+
+/**
+ * A billion requests per second is not a system anyone is designing; it is a
+ * cycle that has not settled. Bounded for the same reason a utilisation is.
+ */
+const MAX_QUOTED_RPS = 1e9;
+
+/**
+ * A request rate, without the unit — callers append `rps` where they want it.
+ *
+ * One decimal below ten of a unit and none above, which is the rule the traffic
+ * bar already used: `2.4k` carries something `2k` loses, and `847k` does not
+ * need a tenth. Every other surface was printing `Math.round`, so the bar said
+ * `24k` while the inspector said `24000` — the same quantity, spelled two ways,
+ * a glance apart.
+ */
+export const formatRps = (rps: number): string => {
+  if (!Number.isFinite(rps) || Math.abs(rps) >= MAX_QUOTED_RPS) return ">999M";
+
+  const unit = RATE_UNITS.find(({ scale }) => Math.abs(rps) >= scale);
+  if (!unit) return Math.round(rps).toString();
+
+  const scaled = rps / unit.scale;
+  return `${scaled.toFixed(Math.abs(scaled) < 10 ? 1 : 0)}${unit.suffix}`;
+};

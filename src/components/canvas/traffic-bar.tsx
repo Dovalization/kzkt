@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 
@@ -26,9 +27,6 @@ import type { ClassEntryRate } from "@/engine/workload";
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };
 const SPEED = { min: 0.25, max: 4, step: 0.25 };
-
-const formatRps = (rps: number): string =>
-  rps >= 1000 ? `${(rps / 1000).toFixed(rps >= 10000 ? 0 : 1)}k` : `${Math.round(rps)}`;
 
 interface SliderFieldProps {
   label: string;

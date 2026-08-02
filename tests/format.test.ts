@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatUtilisation } from "@/engine/format";
+import { formatRps, formatUtilisation } from "@/engine/format";
 
 /**
  * The board, the inspector and the traffic sweep all print this number, so it
@@ -34,5 +34,34 @@ describe("formatUtilisation", () => {
     // an overflowed ratio, and it is what the bound already says.
     expect(formatUtilisation(Number.POSITIVE_INFINITY)).toBe(">999%");
     expect(formatUtilisation(Number.NaN)).toBe(">999%");
+  });
+});
+
+describe("formatRps", () => {
+  it("keeps the traffic bar's rule, which is now everyone's", () => {
+    // These four were the bar's behaviour before it was shared, and they are
+    // the contract: one decimal below ten of a unit, none above.
+    expect(formatRps(500)).toBe("500");
+    expect(formatRps(2000)).toBe("2.0k");
+    expect(formatRps(9999)).toBe("10.0k");
+    expect(formatRps(24000)).toBe("24k");
+  });
+
+  it("carries on into millions", () => {
+    expect(formatRps(2_400_000)).toBe("2.4M");
+    expect(formatRps(24_000_000)).toBe("24M");
+  });
+
+  it("bounds a rate no system has", () => {
+    // A billion requests per second is not a design, it is a cycle that has
+    // not settled — and the inspector was printing `2.4595658764946067e+22`.
+    expect(formatRps(1e9)).toBe(">999M");
+    expect(formatRps(2.4e22)).toBe(">999M");
+    expect(formatRps(Number.POSITIVE_INFINITY)).toBe(">999M");
+    expect(formatRps(Number.NaN)).toBe(">999M");
+  });
+
+  it("survives a negative, for the deltas that pass a magnitude through it", () => {
+    expect(formatRps(-2000)).toBe("-2.0k");
   });
 });

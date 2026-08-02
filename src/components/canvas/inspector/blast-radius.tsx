@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { compareSolves, type SolveComparison, withNodeDown } from "@/engine/counterfactual";
+import { formatRps } from "@/engine/format";
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
@@ -40,9 +41,19 @@ interface ImpactRowProps {
   impact: NodeImpact;
 }
 
-/** Signed and explicit: "+340 ms" reads as a consequence, "340 ms" as a fact. */
-const signed = (value: number, unit: string, digits = 0): string =>
-  `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(digits)}${unit}`;
+/**
+ * Signed and explicit: "+340 ms" reads as a consequence, "340 ms" as a fact.
+ *
+ * Takes the magnitude already written out, so each delta can use the formatter
+ * its unit deserves — a rate goes through `formatRps` and gets `2.4k`, a
+ * duration and a percentage do not.
+ */
+const signed = (value: number, magnitude: string): string =>
+  `${value >= 0 ? "+" : "−"}${magnitude}`;
+
+/** The common case: a fixed number of decimals and a literal unit. */
+const signedFixed = (value: number, unit: string, digits = 0): string =>
+  signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const input = useSolveInput();
@@ -85,12 +96,12 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
         <div className="flex flex-col gap-1">
           <Readout
             label="p99"
-            value={signed(comparison.p99Ms, " ms")}
+            value={signedFixed(comparison.p99Ms, " ms")}
             isWorse={comparison.p99Ms > 0}
           />
           <Readout
             label="errors"
-            value={signed(comparison.errorRate * 100, "%", 1)}
+            value={signedFixed(comparison.errorRate * 100, "%", 1)}
             isWorse={comparison.errorRate > 0}
           />
           {/*
@@ -103,7 +114,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
           {comparison.totalRps !== 0 && (
             <Readout
               label="traffic"
-              value={signed(comparison.totalRps, " rps")}
+              value={signed(comparison.totalRps, `${formatRps(Math.abs(comparison.totalRps))} rps`)}
               isWorse={comparison.totalRps < 0}
             />
           )}
@@ -153,7 +164,7 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
           </>
         )}
         <span className={cn(impact.errorRate > 0 ? "text-destructive" : "text-muted-foreground")}>
-          {signed(impact.errorRate * 100, "% errors", 1)}
+          {signedFixed(impact.errorRate * 100, "% errors", 1)}
         </span>
       </span>
     </div>

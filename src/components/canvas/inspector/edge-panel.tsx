@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRps } from "@/engine/format";
 import {
   type ByClass,
   forClass,
@@ -223,8 +224,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       {state && (
         <section className="flex flex-col gap-1 border-t border-border p-4">
-          <Readout label="carries" value={`${String(Math.round(state.baseRps))} rps`} />
-          <Readout label="attempted" value={`${String(Math.round(state.attemptedRps))} rps`} />
+          <Readout label="carries" value={`${formatRps(state.baseRps)} rps`} />
+          <Readout label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
           <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
           <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
         </section>
