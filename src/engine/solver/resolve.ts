@@ -14,6 +14,7 @@ import {
   residualFailure,
   timeoutRate,
 } from "./failure";
+import { maxOfN } from "./quantiles";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
 import type { Edge, RetryPolicy } from "../schema";
@@ -259,18 +260,27 @@ function walkNode(
   // p50 path is not the p99 path scaled down. This is a two-point reading of
   // the mixture, and its one sharp edge is stated rather than hidden: a reach
   // crossing 1−q moves that track in a step, not a slide.
-  const waitOn = (q: number, latencyOfChild: (result: WalkResult) => number): number =>
+  //
+  // A fanned-out edge waits for the slowest of its N parallel calls, so the
+  // target's latency is widened through `maxOfN` — its own two walked
+  // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
+  // The timeout side stays per call, deliberately: each of the N calls races
+  // the timeout on its own, and what fan-out multiplies about FAILURE is
+  // already `fanoutAmplifiedFailure`'s to say.
+  const waitOn = (q: number): number =>
     Math.max(
       0,
       ...children
         .filter(({ reach }) => reach > 1 - q)
-        .map(({ edge, result, edgeFailure }) =>
-          waitMsFor(edge, classId, latencyOfChild(result), edgeFailure),
-        ),
+        .map(({ edge, result, edgeFailure }) => {
+          const fanout = forClassOr<number>(edge.fanout, classId, 1);
+          const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
+          return waitMsFor(edge, classId, widened, edgeFailure);
+        }),
     );
 
-  const latencyMs = own + waitOn(0.99, (result) => result.latencyMs);
-  const latencyP50Ms = ownP50 + waitOn(0.5, (result) => result.latencyP50Ms);
+  const latencyMs = own + waitOn(0.99);
+  const latencyP50Ms = ownP50 + waitOn(0.5);
 
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
     if (reach <= 0) return 0;

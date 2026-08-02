@@ -220,19 +220,53 @@ describe("latency", () => {
     expect(api).toBeGreaterThan(db);
   });
 
+  it("waits for the slowest call of a fan-out, which is slower than any one of them", () => {
+    const direct = (fanout: number): Scene => ({
+      schema: "sdc/scene@1",
+      id: "scene-direct",
+      title: "Direct",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db", fanout)],
+    });
+
+    // The store sees 6,000 rps either way, so its own latency pair is
+    // identical — the only difference is three parallel calls versus one.
+    // The client adds no latency of its own, so its number IS the wait: one
+    // call waits the store's latency exactly; three wait for the slowest of
+    // three draws, which is strictly slower.
+    const spread = solve(at(1, direct(3)), components);
+    const serial = solve(at(3, direct(1)), components);
+
+    expect(spread.nodes.db?.latencyMs).toBeCloseTo(serial.nodes.db?.latencyMs ?? 0, 6);
+    expect(serial.nodes.client?.latencyMs).toBeCloseTo(serial.nodes.db?.latencyMs ?? 0, 6);
+    expect(spread.nodes.client?.latencyMs ?? 0).toBeGreaterThan(
+      serial.nodes.client?.latencyMs ?? 0,
+    );
+  });
+
   it("leaves an async callee out of the caller's budget, and says so", () => {
     // Compared against the same graph wired synchronously, because the caller
     // has its own service time either way — the question is whether the
-    // callee's is added to it.
+    // callee's is added to it. Fan-out 1 on both, so the synchronous wait IS
+    // the callee's latency and the subtraction below is an identity — a
+    // fanned-out wait is wider than the callee (max of N), which is its own
+    // test, not this one.
+    const syncScene: Scene = {
+      ...chain(),
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+    };
     const asyncScene: Scene = {
       ...chain(),
       edges: [
         edge("client-api", "client", "api"),
-        { ...edge("api-db", "api", "db", 3), mode: "async" },
+        { ...edge("api-db", "api", "db"), mode: "async" },
       ],
     };
 
-    const synchronous = solve(at(1), components).nodes.api?.latencyMs ?? 0;
+    const synchronous = solve(at(1, syncScene), components).nodes.api?.latencyMs ?? 0;
     const result = solve(at(1, asyncScene), components);
     const asynchronous = result.nodes.api?.latencyMs ?? 0;
 
@@ -820,9 +854,17 @@ describe("param overrides", () => {
     if (!apiDefault) throw new Error("compute.app_server should be in the registry");
     const defaultP50 = apiDefault.capacity.serviceTimeMs?.p50 ?? 0;
 
-    const baseline = solve(at(1), components);
+    // Fan-out 1, so api's wait is exactly db's latency and subtracting it
+    // isolates api's own share — a fanned-out wait is the max of N calls,
+    // wider than the callee itself.
+    const fanoutOne = (scene: Scene): Scene => ({
+      ...scene,
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+    });
+
+    const baseline = solve(at(1, fanoutOne(chain())), components);
     const doubled = solve(
-      { ...at(1), scene: withApiParams({ serviceTimeMs: defaultP50 * 2 }) },
+      { ...at(1), scene: fanoutOne(withApiParams({ serviceTimeMs: defaultP50 * 2 })) },
       components,
     );
 
