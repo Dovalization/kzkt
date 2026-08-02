@@ -246,6 +246,30 @@ const perClassStates = (
     ]),
   );
 
+/**
+ * Work waiting rather than being done — in-flight beyond what the node can hold
+ * concurrently, capped by the queue the component declares.
+ *
+ * `CapacitySpec.queueDepth` says "Bounded queue in front of the component.
+ * Overflow → rejection, not infinite wait", and until now nothing read it: the
+ * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
+ * bound nothing enforces is a bound that reads as a promise.
+ *
+ * Reporting the cap is honest and stops short of modelling what overflow DOES.
+ * Rejecting the excess is a second admission-control stage feeding back into
+ * `served`, which changes the fixed point — a real modelling decision rather
+ * than a display fix, and one for whoever wants queues to shed. Until then the
+ * number says "full", not "and here is how much it lost".
+ */
+const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
+  const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
+  // No declared queue is an unbounded one, which `Infinity` says directly —
+  // `min(waiting, Infinity)` is `waiting`, so absence needs no branch.
+  const bound = (settled.resolved.queueDepth ?? Infinity) * settled.node.replicas;
+
+  return Math.min(waiting, bound);
+};
+
 /** What the walk found for this node, which the fixed point alone cannot say. */
 interface WalkedFacts {
   latencyMs: number;
@@ -265,10 +289,18 @@ const nodeStateFrom = (
   settled: SettledNode,
   { latencyMs, failureByClass, contributors }: WalkedFacts,
 ): NodeState => {
-  // Little's Law. The occupancy that matters is measured against the TOTAL
-  // wait, not the node's own service time, because a worker blocked on a
-  // synchronous call downstream is just as unavailable as one doing work.
-  const inFlight = (settled.offeredRps * latencyMs) / 1000;
+  // Little's Law, L = λW, on the SERVED rate.
+  //
+  // Offered was wrong: a request shed at admission is refused, not held, so it
+  // never occupies a worker for the callee's full wait. Counting it did — at 8×
+  // on the milestone chain the store was offered 48,000 and served 12,000, so
+  // occupancy read four times what the node was actually holding, and the
+  // concurrency ratio that drives `queueing` inherited the same factor.
+  //
+  // The wait is the TOTAL one, not the node's own service time, because a
+  // worker blocked on a synchronous call downstream is just as unavailable as
+  // one doing work.
+  const inFlight = (settled.servedRps * latencyMs) / 1000;
   const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
 
   return {
@@ -276,7 +308,7 @@ const nodeStateFrom = (
     servedRps: settled.servedRps,
     byClass: perClassStates(settled, failureByClass),
     utilisation: settled.utilisation,
-    queueDepth: Math.max(0, inFlight - settled.concurrencyLimit),
+    queueDepth: queueDepthOf(inFlight, settled),
     // One number for two populations: the requests that get served wait this
     // long, the ones shed above fail fast. Splitting them needs a second
     // latency field, and nothing reads one yet.

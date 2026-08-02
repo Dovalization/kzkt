@@ -16,6 +16,22 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  * Every literal below is captured output, not hand-computed — that is the
  * point of a parity test. When a later step changes one on purpose, update it
  * here with the reason recorded in `docs/MILESTONE-2.md`, not silently.
+ *
+ * ── Deliberate moves since the pin ───────────────────────────
+ *
+ * `queueDepth`, six values, at the math audit. Two corrections landed on the
+ * same line and nothing else in this file moved:
+ *
+ *  - Little's Law now takes the SERVED rate. A request shed at admission is
+ *    refused rather than held, so counting offered had the store at 8× holding
+ *    48,000 when it was serving 12,000.
+ *  - The depth is capped by the queue the component declares. `CapacitySpec`
+ *    has said "bounded queue, overflow → rejection" since Phase 0 and nothing
+ *    read it, so a store declaring 1,024 reported 57,344 waiting.
+ *
+ * That `latencyMs`, `utilisation`, `servedRps` and every `status` here are
+ * untouched is the useful part: the corrections reach occupancy and nothing
+ * else, which is what they were supposed to do.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -189,7 +205,7 @@ describe("solver parity — the chain", () => {
       servedRps: 8000,
       utilisation: 0.4444444444444444,
       latencyMs: 1280.999999999999,
-      queueDepth: 9479.999999999993,
+      queueDepth: 3072,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
@@ -197,7 +213,7 @@ describe("solver parity — the chain", () => {
       servedRps: 12000,
       utilisation: 2,
       latencyMs: 1199.999999999999,
-      queueDepth: 28543.999999999978,
+      queueDepth: 1024,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
@@ -221,7 +237,7 @@ describe("solver parity — the chain", () => {
       servedRps: 16000,
       utilisation: 0.8888888888888888,
       latencyMs: 1604.9999999999989,
-      queueDepth: 24911.99999999998,
+      queueDepth: 3072,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
@@ -229,7 +245,7 @@ describe("solver parity — the chain", () => {
       servedRps: 12000,
       utilisation: 4,
       latencyMs: 1199.999999999999,
-      queueDepth: 57343.999999999956,
+      queueDepth: 1024,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
@@ -345,7 +361,7 @@ describe("solver parity — the capped cycle", () => {
       servedRps: 18000,
       utilisation: 1.4444444444444444,
       latencyMs: 7199.9999999999945,
-      queueDepth: 186431.99999999985,
+      queueDepth: 3072,
       status: "saturated",
     });
     assertNode(result.nodes.db, {
@@ -353,7 +369,7 @@ describe("solver parity — the capped cycle", () => {
       servedRps: 12000,
       utilisation: 3,
       latencyMs: 5399.999999999995,
-      queueDepth: 194143.99999999985,
+      queueDepth: 1024,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
