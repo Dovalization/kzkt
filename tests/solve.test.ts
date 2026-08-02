@@ -315,6 +315,51 @@ describe("a cycle", () => {
     const divergingFinding = result.findings.find((f) => f.ruleId === "solve.did-not-converge");
     expect(divergingFinding?.subjects.length).toBeGreaterThan(0);
     expect(result.divergence?.nodeId).toBeTruthy();
+
+    // Nothing here declares a ceiling, so the only signal is how fast load is
+    // still moving — and the message quotes it rather than stopping at the
+    // category. "Load keeps growing" is true of every runaway; the number is
+    // what tells you which one you have.
+    expect(result.divergence?.kind).toBe("growth-per-round");
+    expect(divergingFinding?.message).toMatch(/still moving \d+% per round\.$/);
+  });
+
+  it("quotes the capacity ratio instead when something does have a ceiling", () => {
+    // The other arm of `Divergence`, reached through `solve` rather than
+    // through `divergenceAt` directly. It needs a scene that both fails to
+    // settle AND contains a ceiling to measure against — so an uncapped loop
+    // that runs away, feeding a capped node that drowns in it. A loop whose
+    // own members all have ceilings settles into mutual saturation instead,
+    // which is what `solve.did-not-converge` says in as many words.
+    const runawayIntoCapped: Scene = {
+      ...chain(),
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "echo", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-echo", "client", "echo", 2),
+        edge("echo-client", "echo", "client", 2),
+        edge("client-api", "client", "api"),
+      ],
+    };
+
+    const result = solve(at(1, runawayIntoCapped), components);
+    const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
+
+    expect(result.converged).toBe(false);
+    expect(result.divergence?.kind).toBe("over-capacity");
+    expect(result.divergence?.nodeId).toBe("api");
+
+    // Bounded, not quoted. Load doubles every round for 64 rounds, so the raw
+    // ratio here is about 4e18 — digits that would claim a precision the last
+    // pass does not have. `divergenceAt` still reports the real number; this is
+    // the message declining to print all of it.
+    expect(
+      result.divergence?.kind === "over-capacity" && result.divergence.utilisation,
+    ).toBeGreaterThan(1000);
+    expect(finding?.message).toMatch(/past 1000× its own capacity\.$/);
   });
 });
 
