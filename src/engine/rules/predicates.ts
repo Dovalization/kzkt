@@ -48,7 +48,7 @@ export const satisfies = (value: number | undefined, predicate: NumericPredicate
 };
 
 /** `T | T[]` in the schema, so every reader would otherwise branch on it. */
-const oneOf = <T>(expected: T | T[], actual: T | undefined): boolean =>
+const matchesAny = <T>(expected: T | T[], actual: T | undefined): boolean =>
   actual !== undefined &&
   (Array.isArray(expected) ? expected.includes(actual) : expected === actual);
 
@@ -122,11 +122,11 @@ export const matchesNode = (
   const state = context.solution.nodes[node.id];
 
   return (
-    (where.archetype === undefined || oneOf(where.archetype, component?.archetype)) &&
-    (where.component === undefined || oneOf(where.component, node.component)) &&
+    (where.archetype === undefined || matchesAny(where.archetype, component?.archetype)) &&
+    (where.component === undefined || matchesAny(where.component, node.component)) &&
     (where.replicas === undefined || satisfies(node.replicas, where.replicas)) &&
     (where.utilisation === undefined || satisfies(state?.utilisation, where.utilisation)) &&
-    (where.status === undefined || oneOf(where.status, state?.status)) &&
+    (where.status === undefined || matchesAny(where.status, state?.status)) &&
     (where.queueDepth === undefined || satisfies(state?.queueDepth, where.queueDepth)) &&
     (where.latencyMs === undefined || satisfies(state?.latencyMs, where.latencyMs)) &&
     (where.errorRate === undefined || satisfies(state?.errorRate, where.errorRate)) &&

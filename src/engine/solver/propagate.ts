@@ -1,5 +1,5 @@
 import { type ClassRates, totalOf } from "./class-rates";
-import { resolveRoundFacts, round, type SceneIndex, servedFrom } from "./resolve";
+import { advanceRound, resolveRoundFacts, type SceneIndex, servedFrom } from "./resolve";
 
 import type { SolveOutcome, SolveResult } from "../schema";
 
@@ -90,22 +90,22 @@ const detectOscillation = (
 const nextAlpha = (current: number, oscillating: boolean): number =>
   oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
 
-const rawDeltaOf = (
+const undampedDeltaOf = (
   offered: ReadonlyMap<string, ClassRates>,
-  raw: ReadonlyMap<string, ClassRates>,
+  undamped: ReadonlyMap<string, ClassRates>,
   nodeIds: readonly string[],
 ): Map<string, number> =>
   new Map(
     nodeIds.map((nodeId) => [
       nodeId,
-      totalOf(raw.get(nodeId) ?? new Map()) - totalOf(offered.get(nodeId) ?? new Map()),
+      totalOf(undamped.get(nodeId) ?? new Map()) - totalOf(offered.get(nodeId) ?? new Map()),
     ]),
   );
 
 /**
  * `offered + α(F(offered) − offered)`, elementwise over every node and class.
  *
- * The `α === 1` fast path in `settle` below — using `raw` directly rather
+ * The `α === 1` fast path in `settle` below — using `undamped` directly rather
  * than routing it through this arithmetic — is load-bearing, not a style
  * choice: `before + 1×(after−before)` is not always bit-identical to `after`
  * in floating point, so without that branch a scene that never oscillates
@@ -114,7 +114,7 @@ const rawDeltaOf = (
  */
 const applyDamping = (
   offered: ReadonlyMap<string, ClassRates>,
-  raw: ReadonlyMap<string, ClassRates>,
+  undamped: ReadonlyMap<string, ClassRates>,
   alpha: number,
   nodeIds: readonly string[],
   classIds: readonly string[],
@@ -122,7 +122,7 @@ const applyDamping = (
   new Map(
     nodeIds.map((nodeId) => {
       const before = offered.get(nodeId) ?? new Map<string, number>();
-      const after = raw.get(nodeId) ?? new Map<string, number>();
+      const after = undamped.get(nodeId) ?? new Map<string, number>();
       const damped: ClassRates = new Map(
         classIds.map((classId) => {
           const beforeValue = before.get(classId) ?? 0;
@@ -223,14 +223,23 @@ export const divergenceAt = (
   return { nodeId: largest.nodeId, amplification };
 };
 
-export interface Flow {
+/**
+ * Where the iteration stopped, and why. All `settle` can answer on its own:
+ * everything derived FROM the fixed point — served rates, latency, failure —
+ * is walked once afterwards, by `propagate`.
+ */
+export interface Settled {
   offered: Map<string, ClassRates>;
-  served: Map<string, ClassRates>;
   iterations: number;
   converged: boolean;
   outcome: SolveOutcome;
   /** Worst amplification seen while not converging — the runaway-cycle number. */
   divergence?: SolveResult["divergence"];
+}
+
+/** The fixed point, plus everything derived from it in one post-settle walk. */
+export interface Flow extends Settled {
+  served: Map<string, ClassRates>;
   latencyByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
   truncatedCycleNodeIds: readonly string[];
@@ -243,9 +252,7 @@ const settle = (
   offered: Map<string, ClassRates>,
   iteration: number,
   state: SettleState,
-): Omit<Flow, "served" | "latencyByNodeClass" | "failureByNodeClass" | "truncatedCycleNodeIds"> & {
-  offered: Map<string, ClassRates>;
-} => {
+): Settled => {
   const nodeIds = [...sceneIndex.nodes.keys()];
 
   if (iteration >= MAX_ITERATIONS) {
@@ -261,17 +268,17 @@ const settle = (
     };
   }
 
-  const raw = round(offered, sceneIndex, entries, classIds);
-  const rawDelta = rawDeltaOf(offered, raw, nodeIds);
-  const oscillating = detectOscillation(state.previousDelta, rawDelta);
+  const undamped = advanceRound(offered, sceneIndex, entries, classIds);
+  const undampedDelta = undampedDeltaOf(offered, undamped, nodeIds);
+  const oscillating = detectOscillation(state.previousDelta, undampedDelta);
   const alpha = nextAlpha(state.alpha, oscillating);
-  const next = alpha === 1 ? raw : applyDamping(offered, raw, alpha, nodeIds, classIds);
+  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, classIds);
 
   return hasConverged(offered, next, nodeIds)
     ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
     : settle(sceneIndex, entries, classIds, next, iteration + 1, {
         alpha,
-        previousDelta: rawDelta,
+        previousDelta: undampedDelta,
       });
 };
 

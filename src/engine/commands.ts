@@ -117,10 +117,10 @@ const addNode = (scene: Scene, command: CommandOf<"addNode">): CommandResult => 
     throw new CommandError("addNode", `node \`${command.node.id}\` is already in this scene`);
   }
 
-  const seated: Scene = { ...scene, nodes: [...scene.nodes, command.node] };
+  const withNode: Scene = { ...scene, nodes: [...scene.nodes, command.node] };
 
   return {
-    scene: command.layout ? writeLayout(seated, command.node.id, command.layout) : seated,
+    scene: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
     dirty: dirtySet({ nodes: new Set([command.node.id]) }),
   };
 };
@@ -147,7 +147,7 @@ const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResu
   const containers = scene.containers ?? [];
   const evicted = containers.filter((container) => container.children.includes(command.nodeId));
 
-  const bereft: Scene = {
+  const withoutNode: Scene = {
     ...scene,
     nodes: scene.nodes.filter((node) => node.id !== command.nodeId),
     edges: scene.edges.filter((edge) => !orphanedIds.has(edge.id)),
@@ -162,7 +162,7 @@ const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResu
   };
 
   return {
-    scene: eraseLayout(bereft, command.nodeId),
+    scene: eraseLayout(withoutNode, command.nodeId),
     dirty: dirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
       // ports are free now. `removeEdge` has always marked both ends; the
@@ -260,7 +260,8 @@ const clearedBy = (patch: EdgePatch): Set<string> =>
 const omitting = (edge: Edge, keys: Set<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(edge).filter(([key]) => !keys.has(key)));
 
-const stated = (patch: EdgePatch): Record<string, unknown> =>
+/** The keys a patch names and gives a value to — its other half. */
+const setBy = (patch: EdgePatch): Record<string, unknown> =>
   Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
 
 /**
@@ -280,7 +281,7 @@ const stated = (patch: EdgePatch): Record<string, unknown> =>
  * restating the schema instead of asking it.
  */
 const patched = (edge: Edge, patch: EdgePatch): Edge => {
-  const result = Edge.safeParse({ ...omitting(edge, clearedBy(patch)), ...stated(patch) });
+  const result = Edge.safeParse({ ...omitting(edge, clearedBy(patch)), ...setBy(patch) });
 
   if (!result.success) {
     const detail = result.error.issues

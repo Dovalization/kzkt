@@ -17,11 +17,14 @@ import type {
   Derivation,
   Edge,
   EdgeState,
+  NodeInstance,
   NodeState,
   Scene,
   SolveInput,
   SolveResult,
 } from "../schema";
+import type { Capacity } from "./capacity";
+import type { ClassRates } from "./class-rates";
 
 /**
  * The assembly point.
@@ -68,7 +71,7 @@ const statusFor = (
 /**
  * Which edges fed a node its load, largest first — the working behind
  * `Derivation.contributors`. Goes through `edgeContribution` for the same
- * reason `round` and `edgeStates` do: before that extraction this omitted
+ * reason `advanceRound` and `edgeStates` do: before that extraction this omitted
  * the forwarded fraction, so an edge leaving a cache reported ten times the
  * load that actually arrived.
  */
@@ -107,6 +110,33 @@ export interface SolveOptions {
   components: ReadonlyMap<string, ComponentDef>;
 }
 
+/**
+ * Where the fixed point left one node: what it was offered, what it served, and
+ * the capacity both are measured against.
+ *
+ * Derived for every node before any `NodeState` is shaped, because several of
+ * these need each other — `utilisation` feeds `status`, `concurrencyLimit`
+ * feeds `queueDepth`, and both need the resolved capacity rather than the
+ * registry's.
+ */
+interface SettledNode {
+  node: NodeInstance;
+  resolved: CapacitySpec;
+  capacity: Capacity;
+  offeredByClass: ClassRates;
+  servedByClass: ClassRates;
+  offeredRps: number;
+  servedRps: number;
+  utilisation: number;
+  /**
+   * Multiplied out across replicas here. `CapacitySpec` states it per replica
+   * — "All values are per replica. The solver multiplies by `replicas`" — and
+   * used unmultiplied, a six-replica service looked six times more crowded
+   * than it was.
+   */
+  concurrencyLimit: number;
+}
+
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
   const sceneIndex = buildSceneIndex(input.scene, components);
   const entries = entryRates(input);
@@ -117,13 +147,11 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   // be decided, because a caller's occupancy depends on how long its callees
   // keep it waiting — `propagate` already did that, per round, so this reads
   // the settled answer rather than recomputing it.
-  const facts = new Map(
+  const settledNodes = new Map<string, SettledNode>(
     [...sceneIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredByClass = flow.offered.get(nodeId) ?? new Map<string, number>();
       const servedByClass = flow.served.get(nodeId) ?? new Map<string, number>();
       const offeredRps = totalOf(offeredByClass);
-      const utilisation =
-        entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0;
 
       return [
         nodeId,
@@ -135,10 +163,8 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           servedByClass,
           offeredRps,
           servedRps: totalOf(servedByClass),
-          utilisation,
-          // Per replica, as `CapacitySpec` says in as many words: "All values
-          // are per replica. The solver multiplies by `replicas`." Used raw,
-          // a six-replica service looked six times more crowded than it was.
+          utilisation:
+            entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0,
           concurrencyLimit: (entry.resolved.concurrency ?? 0) * entry.node.replicas,
         },
       ] as const;
@@ -154,13 +180,13 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 
   const nodes: Record<string, NodeState> = {};
 
-  facts.forEach((fact, nodeId) => {
+  settledNodes.forEach((settled, nodeId) => {
     const latencyMs = latencyOf(nodeId);
     // Little's Law. The occupancy that matters is measured against the TOTAL
     // wait, not the node's own service time, because a worker blocked on a
     // synchronous call downstream is just as unavailable as one doing work.
-    const inFlight = (fact.offeredRps * latencyMs) / 1000;
-    const inFlightRatio = fact.concurrencyLimit > 0 ? inFlight / fact.concurrencyLimit : 0;
+    const inFlight = (settled.offeredRps * latencyMs) / 1000;
+    const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
 
     // The probability this class's request through this node ultimately
     // fails — `walkNode`'s own base-error-and-shed term, combined with
@@ -177,54 +203,54 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     // class carrying more of the load should dominate the headline number
     // more than one contributing an equal but much smaller share.
     const errorRate =
-      fact.offeredRps > 0
-        ? [...fact.offeredByClass.entries()].reduce(
+      settled.offeredRps > 0
+        ? [...settled.offeredByClass.entries()].reduce(
             (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
             0,
-          ) / fact.offeredRps
+          ) / settled.offeredRps
         : 0;
 
     nodes[nodeId] = {
-      offeredRps: fact.offeredRps,
-      servedRps: fact.servedRps,
+      offeredRps: settled.offeredRps,
+      servedRps: settled.servedRps,
       byClass: Object.fromEntries(
-        [...fact.offeredByClass.entries()].map(([classId, rate]) => [
+        [...settled.offeredByClass.entries()].map(([classId, rate]) => [
           classId,
           {
             offeredRps: rate,
-            servedRps: fact.servedByClass.get(classId) ?? 0,
+            servedRps: settled.servedByClass.get(classId) ?? 0,
             errorRate: failureByClass.get(classId) ?? 0,
           },
         ]),
       ),
-      utilisation: fact.utilisation,
-      queueDepth: Math.max(0, inFlight - fact.concurrencyLimit),
+      utilisation: settled.utilisation,
+      queueDepth: Math.max(0, inFlight - settled.concurrencyLimit),
       // One number for two populations: the requests that get served wait this
       // long, the ones shed above fail fast. Splitting them needs a second
       // latency field, and nothing reads one yet.
       latencyMs,
       errorRate,
       status: statusFor(
-        fact.offeredRps,
-        fact.utilisation,
+        settled.offeredRps,
+        settled.utilisation,
         inFlightRatio,
-        fact.resolved,
-        fact.node.replicas,
+        settled.resolved,
+        settled.node.replicas,
       ),
-      ...(fact.capacity.shardCount > 1
+      ...(settled.capacity.shardCount > 1
         ? {
             hottestShardUtilisation:
-              fact.capacity.nominalRps > 0
-                ? (fact.offeredRps * fact.capacity.hottestShardShare) /
-                  (fact.capacity.nominalRps / fact.capacity.shardCount)
+              settled.capacity.nominalRps > 0
+                ? (settled.offeredRps * settled.capacity.hottestShardShare) /
+                  (settled.capacity.nominalRps / settled.capacity.shardCount)
                 : 0,
           }
         : {}),
       trace: utilisationDerivation(
-        fact.offeredRps,
-        fact.capacity,
-        fact.node,
-        fact.resolved,
+        settled.offeredRps,
+        settled.capacity,
+        settled.node,
+        settled.resolved,
         contributorsTo(nodeId, input.scene, sceneIndex, flow),
       ),
     };

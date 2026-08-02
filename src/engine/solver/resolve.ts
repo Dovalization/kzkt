@@ -320,7 +320,7 @@ export function resolveRoundFacts(
  * `SceneIndex.syncOutEdges` excluding them from the walk's own recursion,
  * not a check here.
  */
-export function round(
+export function advanceRound(
   offered: ReadonlyMap<string, ClassRates>,
   sceneIndex: SceneIndex,
   entries: ReadonlyMap<string, ClassRates>,
