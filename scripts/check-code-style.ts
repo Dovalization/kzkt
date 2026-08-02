@@ -841,24 +841,33 @@ function componentFileOrderFindings(file: SourceFile): Finding[] {
   });
 }
 
-function sizeBudgetFindings(file: SourceFile): Finding[] {
-  if (isTestOrStoryFile(file)) return [];
-  if (file.path.startsWith("src/components/ui/")) return [];
+/**
+ * Vendored primitives and test files are exempt from both size budgets: one is
+ * not ours to split, the other is expected to be long.
+ */
+function isExemptFromSizeBudget(file: SourceFile): boolean {
+  return isTestOrStoryFile(file) || file.path.startsWith("src/components/ui/");
+}
 
-  const fileFinding =
-    file.lines.length > FILE_LINE_BUDGET
-      ? [
-          finding({
-            ruleId: "CS011",
-            severity: "error" as const,
-            path: file.path,
-            message: `File has ${file.lines.length} lines; split it before it exceeds the ${FILE_LINE_BUDGET}-line budget.`,
-            context: { lines: file.lines.length, budget: FILE_LINE_BUDGET },
-          }),
-        ]
-      : [];
+function fileLineBudgetFindings(file: SourceFile): Finding[] {
+  if (isExemptFromSizeBudget(file)) return [];
+  if (file.lines.length <= FILE_LINE_BUDGET) return [];
 
-  const functionFindings = Array.from(walkAst(file)).flatMap((node) => {
+  return [
+    finding({
+      ruleId: "CS011",
+      severity: "error" as const,
+      path: file.path,
+      message: `File has ${file.lines.length} lines; split it before it exceeds the ${FILE_LINE_BUDGET}-line budget.`,
+      context: { lines: file.lines.length, budget: FILE_LINE_BUDGET },
+    }),
+  ];
+}
+
+function functionLineBudgetFindings(file: SourceFile): Finding[] {
+  if (isExemptFromSizeBudget(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
     if (!isTopLevelStatement(node)) return [];
     if (!ts.isFunctionDeclaration(node) || !node.name) return [];
 
@@ -876,8 +885,6 @@ function sizeBudgetFindings(file: SourceFile): Finding[] {
       }),
     ];
   });
-
-  return [...fileFinding, ...functionFindings];
 }
 
 function hookTupleReturnFindings(file: SourceFile): Finding[] {
@@ -1579,15 +1586,13 @@ const codeShapeRules: Rule[] = [
     id: "CS011",
     family: "CS",
     description: "Files stay within the line budget.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap(sizeBudgetFindings).filter((item) => item.ruleId === "CS011"),
+    run: ({ sourceFiles }) => sourceFiles.flatMap(fileLineBudgetFindings),
   },
   {
     id: "CS012",
     family: "CS",
     description: "Top-level functions stay within the line budget.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap(sizeBudgetFindings).filter((item) => item.ruleId === "CS012"),
+    run: ({ sourceFiles }) => sourceFiles.flatMap(functionLineBudgetFindings),
   },
 ];
 

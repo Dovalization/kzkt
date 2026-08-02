@@ -11,9 +11,9 @@ import type { RuleContext } from "./context";
  * name. `all` intersects, `any` unions, `none` complements.
  *
  * Every operation is written as a filter over the scene in document order
- * rather than as a set operation over the arms' results. Same answers, but the
+ * rather than as a set operation over the operands' results. Same answers, but the
  * ordering is then a property of the document instead of an accident of which
- * arm ran first — and `Finding.subjects` inherits it. Findings ride the same
+ * operand ran first — and `Finding.subjects` inherits it. Findings ride the same
  * determinism contract `solve()` does: a rule whose subjects reordered between
  * identical inputs would break run history exactly the way an unseeded RNG
  * would. The cost is O(V) per operation on a graph with tens of nodes.
@@ -54,9 +54,12 @@ const domainOf = (matcher: Matcher): Domain => {
       return domainOf(matcher.of);
     case "all":
     case "any":
-      return matcher.of.reduce<Domain>((domain, arm) => {
-        const armDomain = domainOf(arm);
-        return { nodes: domain.nodes || armDomain.nodes, edges: domain.edges || armDomain.edges };
+      return matcher.of.reduce<Domain>((domain, operand) => {
+        const operandDomain = domainOf(operand);
+        return {
+          nodes: domain.nodes || operandDomain.nodes,
+          edges: domain.edges || operandDomain.edges,
+        };
       }, NEITHER);
   }
 };
@@ -95,15 +98,15 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
     // system nor a schema check can see that — the corpus test is the guard.
     case "all":
     case "any": {
-      const arms = matcher.of.map((arm) => matchSubjects(arm, context));
+      const operands = matcher.of.map((operand) => matchSubjects(operand, context));
       const holds =
         matcher.kind === "all"
-          ? (has: (arm: MatchSet) => boolean) => arms.every(has)
-          : (has: (arm: MatchSet) => boolean) => arms.some(has);
+          ? (has: (operand: MatchSet) => boolean) => operands.every(has)
+          : (has: (operand: MatchSet) => boolean) => operands.some(has);
 
       return {
-        nodes: nodesWhere((id) => holds((arm) => arm.nodes.has(id))),
-        edges: edgesWhere((id) => holds((arm) => arm.edges.has(id))),
+        nodes: nodesWhere((id) => holds((operand) => operand.nodes.has(id))),
+        edges: edgesWhere((id) => holds((operand) => operand.edges.has(id))),
       };
     }
 
