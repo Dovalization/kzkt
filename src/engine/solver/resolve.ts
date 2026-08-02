@@ -257,16 +257,44 @@ function walkNode(
 
   const entry = sceneIndex.nodes.get(nodeId);
   const offeredTotal = totalAt(offered, nodeId);
+  const servedTotal = totalAt(served, nodeId);
+
+  // The SERVED rate sets the operating point, not the offered one. A shedder
+  // refuses work before saturation precisely so the requests it accepts see a
+  // bounded queue — `servedFraction`'s own rationale — and dividing offered by
+  // capacity here meant the survivors were charged the full clamp anyway, as
+  // if the admission control they paid for did nothing. Served can never
+  // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
+  // plateaus at its own declared threshold with no extra clamp: 10× for a 0.9,
+  // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
+  // whose served rate runs all the way to capacity.
   const utilisation =
-    entry && entry.capacity.effectiveRps > 0 ? offeredTotal / entry.capacity.effectiveRps : 0;
+    entry && entry.capacity.effectiveRps > 0 ? servedTotal / entry.capacity.effectiveRps : 0;
   // Both quantiles inflate by the same queueing factor, which is exact rather
   // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
   // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
   const congestion = queueingFactor(utilisation);
-  const own = (entry?.resolved.serviceTimeMs.p99 ?? 0) * congestion;
-  const ownP50 = (entry?.resolved.serviceTimeMs.p50 ?? 0) * congestion;
 
-  const servedTotal = totalAt(served, nodeId);
+  // A bounded queue cannot hold more wait than its own drain time. At the
+  // ceiling, a request's worst case is the whole declared queue ahead of it,
+  // which drains at the node's full service rate: `queueDepth × replicas ÷
+  // effectiveRps`. So the latency plateau past saturation is a number the
+  // contributor stated rather than the arbitrary end of the 1/(1−ρ) clamp —
+  // and identical latency at 133% and 533% is what a bounded queue actually
+  // does: past full, latency saturates and what grows is loss. An undeclared
+  // queue resolves to `Infinity` and keeps the clamp as its only ceiling.
+  const queueSlots =
+    entry && entry.node.replicas > 0 ? entry.resolved.queueDepth * entry.node.replicas : 0;
+  const drainMs =
+    entry && entry.capacity.effectiveRps > 0
+      ? (queueSlots / entry.capacity.effectiveRps) * 1000
+      : Infinity;
+
+  const ownServiceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
+  const ownServiceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
+  const own = Math.min(ownServiceP99 * congestion, ownServiceP99 + drainMs);
+  const ownP50 = Math.min(ownServiceP50 * congestion, ownServiceP50 + drainMs);
+
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const ownFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 

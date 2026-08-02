@@ -40,6 +40,22 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  * 10,800 rather than 12,000, which is its declared 90%. The cycle's offered
  * figures move with it, because less served upstream is less offered
  * downstream, and it still settles.
+ *
+ * `latencyMs` past the shed threshold, at the second audit. Two bounds landed
+ * together and every over-capacity latency moved; every fixed point —
+ * offered, served, utilisation, status — held to the last digit:
+ *
+ *  - Congestion now runs on the SERVED rate. Shedding exists to keep the
+ *    survivors' queue bounded, and dividing offered by capacity charged them
+ *    the full clamp anyway — the store at 4× read 1,200ms as if its admission
+ *    control did nothing. Served can never exceed `shedAbove × capacity`, so
+ *    a shedder's congestion plateaus at its own declared threshold.
+ *  - A bounded queue cannot hold more wait than its own drain time —
+ *    `queueDepth × replicas ÷ effectiveRps`, on top of the service time. The
+ *    saturation plateau is now a number the contributor stated (the store:
+ *    18ms + 1,024/12,000s ≈ 103ms) rather than the end of the 1/(1−ρ) clamp,
+ *    and identical latency at 2× and 4× is what a full bounded queue does:
+ *    latency saturates, loss grows.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -204,24 +220,24 @@ describe("solver parity — the chain", () => {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0,
-      latencyMs: 1280.999999999999,
-      queueDepth: 10247.999999999993,
+      latencyMs: 184.33333333333331,
+      queueDepth: 1474.6666666666665,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0.4444444444444444,
-      latencyMs: 1280.999999999999,
-      queueDepth: 3072,
+      latencyMs: 184.33333333333331,
+      queueDepth: 706.6666666666665,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
       offeredRps: 24000,
       servedRps: 10800,
       utilisation: 2,
-      latencyMs: 1199.999999999999,
-      queueDepth: 1024,
+      latencyMs: 103.33333333333333,
+      queueDepth: 860,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
@@ -236,15 +252,15 @@ describe("solver parity — the chain", () => {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0,
-      latencyMs: 1604.9999999999989,
-      queueDepth: 25679.99999999998,
+      latencyMs: 319,
+      queueDepth: 5104,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0.8888888888888888,
-      latencyMs: 1604.9999999999989,
+      latencyMs: 319,
       queueDepth: 3072,
       status: "queueing",
     });
@@ -252,8 +268,8 @@ describe("solver parity — the chain", () => {
       offeredRps: 48000,
       servedRps: 10800,
       utilisation: 4,
-      latencyMs: 1199.999999999999,
-      queueDepth: 1024,
+      latencyMs: 103.33333333333333,
+      queueDepth: 860,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
@@ -360,15 +376,15 @@ describe("solver parity — the capped cycle", () => {
       offeredRps: 2000,
       servedRps: 2000,
       utilisation: 0,
-      latencyMs: 7199.9999999999945,
-      queueDepth: 14399.999999999989,
+      latencyMs: 534.6666666666666,
+      queueDepth: 1069.3333333333333,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 23600,
       servedRps: 17100,
       utilisation: 1.3111111111111111,
-      latencyMs: 7199.9999999999945,
+      latencyMs: 534.6666666666666,
       queueDepth: 3072,
       status: "saturated",
     });
@@ -376,7 +392,7 @@ describe("solver parity — the capped cycle", () => {
       offeredRps: 34200,
       servedRps: 10800,
       utilisation: 2.85,
-      latencyMs: 5399.999999999995,
+      latencyMs: 422.3333333333333,
       queueDepth: 1024,
       status: "saturated",
     });

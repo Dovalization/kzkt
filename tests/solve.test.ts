@@ -155,6 +155,60 @@ describe("saturation", () => {
 
     expect(result.nodes.api?.status).toBe("down");
   });
+
+  it("caps a saturated node's latency at its own queue's drain time", () => {
+    // A bounded queue cannot hold more wait than it takes to drain: 18ms of
+    // service plus 1,024 declared slots at 12,000 rps. The same number at 4×
+    // and 8× is the point — past full, latency saturates and loss grows,
+    // which is what a bounded queue does. The old plateau (66.7 × p99) was
+    // the end of the display clamp, a number nothing declared.
+    const at4 = solve(at(4), components).nodes.db?.latencyMs ?? 0;
+    const at8 = solve(at(8), components).nodes.db?.latencyMs ?? 0;
+
+    expect(at4).toBeCloseTo(18 + (1024 / 12000) * 1000, 6);
+    expect(at8).toBeCloseTo(at4, 6);
+  });
+
+  it("bounds the survivors' latency at the shed threshold", () => {
+    // Shedding exists to keep the accepted requests' queue finite, so the
+    // congestion they see runs on the SERVED rate — which cannot exceed the
+    // shed threshold. A shedder with no declared queue plateaus at
+    // 1/(1 − shedAbove), not at the display clamp: 0.8 → 5×, exactly.
+    const shedder: ComponentDef = {
+      schema: "sdc/component@1",
+      id: "service.shedder",
+      name: "Shedder",
+      archetype: "service",
+      category: "Compute",
+      summary: "Sheds at 80% to keep its latency bounded, for testing that it does.",
+      ports: { in: [{ key: "in", label: "In" }], out: [] },
+      params: [],
+      capacity: {
+        rpsPerReplica: 1000,
+        serviceTimeMs: { p50: 10, p99: 100 },
+        shedAbove: 0.8,
+        confidence: { rpsPerReplica: { tier: "estimate" } },
+      },
+    };
+    const scene: Scene = {
+      schema: "sdc/scene@1",
+      id: "scene-shed",
+      title: "Shedder",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "svc", component: "service.shedder", replicas: 1 },
+      ],
+      edges: [edge("client-svc", "client", "svc")],
+    };
+
+    const result = solve(
+      { ...at(1), scene },
+      { components: new Map([...REGISTRY, [shedder.id, shedder]]) },
+    );
+
+    expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
+    expect(result.nodes.svc?.latencyMs).toBeCloseTo(500, 6);
+  });
 });
 
 describe("latency", () => {
