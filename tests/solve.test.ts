@@ -631,8 +631,8 @@ describe("param overrides", () => {
       6,
     );
     expect(overridden.nodes.db?.status).toBe(viaRegistry.nodes.db?.status);
-    expect(overridden.nodes.db?.hottestShardUtilisation).toBeCloseTo(
-      viaRegistry.nodes.db?.hottestShardUtilisation ?? -1,
+    expect(overridden.nodes.db?.evenlyDistributedUtilisation).toBeCloseTo(
+      viaRegistry.nodes.db?.evenlyDistributedUtilisation ?? -1,
       6,
     );
   });

@@ -221,24 +221,56 @@ describe("matchesNode", () => {
     expect(matchesNode(nodeIn(CHAIN, "api"), struggling, loaded)).toBe(false);
   });
 
-  it("matches the hot shard directly rather than through a proxy", () => {
-    // keySkew + utilisation together is a proxy for this, and a proxy that
-    // still fires after you fix the skew by adding shards. This reads the
-    // number the solver actually computed.
+  it("separates skew from load, which one number cannot", () => {
+    // The pair is the point. `utilisation` alone cannot tell a store that is
+    // over its ceiling BECAUSE of skew from one that is simply busy, and the
+    // old `hottestShardUtilisation` was algebraically `utilisation`, so it
+    // could not either.
     const skewed = scene(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
       [],
     );
-    const hot: NodePredicate = { node: { hottestShardUtilisation: { gte: 1 } } };
+    const skewIsTheCause: NodePredicate = {
+      node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } },
+    };
 
-    expect(matchesNode(nodeIn(skewed, "db"), hot, contextFor(skewed, 8))).toBe(true);
-    expect(matchesNode(nodeIn(skewed, "db"), hot, contextFor(skewed, 0))).toBe(false);
+    // 4×: over its ceiling at 227%, but only 67% of its nominal throughput.
+    // The skew is what put it over, so the rule has something to say.
+    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 4))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 0))).toBe(false);
+
+    // 8×: past its nominal capacity too, so an even key would not save it
+    // either. Skew is no longer the story, and the rule stands down — which is
+    // the discrimination the single-number version could not make.
+    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 8))).toBe(false);
   });
 
-  it("never matches hottestShardUtilisation on an unsharded component", () => {
+  it("cannot fire on an evenly distributed store, however busy", () => {
+    // With no skew the two numbers are equal by construction, so the clause
+    // `utilisation >= 1 AND evenlyDistributedUtilisation < 1` is unsatisfiable.
+    // That is what stops the rule being a second way of saying "saturated".
+    const even = scene(
+      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0 } }],
+      [],
+    );
+    const loaded = contextFor(even, 8);
+    const state = loaded.solution.nodes.db;
+
+    expect(state?.utilisation).toBeGreaterThan(1);
+    expect(state?.evenlyDistributedUtilisation).toBeCloseTo(state?.utilisation ?? -1, 12);
+    expect(
+      matchesNode(
+        nodeIn(even, "db"),
+        { node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } } },
+        loaded,
+      ),
+    ).toBe(false);
+  });
+
+  it("never matches evenlyDistributedUtilisation on an unsharded component", () => {
     // Absent rather than zero, and `satisfies` refuses `undefined` — so a
-    // rule about hot shards stays silent on things that have none.
-    expect(match("api", { node: { hottestShardUtilisation: { gte: 0 } } })).toBe(false);
+    // rule about shard skew stays silent on things that have no shards.
+    expect(match("api", { node: { evenlyDistributedUtilisation: { gte: 0 } } })).toBe(false);
   });
 
   it("reads the remaining solved numbers", () => {

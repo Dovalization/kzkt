@@ -143,8 +143,8 @@ export const matchesNode = (
     ifStated(where.queueDepth, (want) => satisfies(state?.queueDepth, want)) &&
     ifStated(where.latencyMs, (want) => satisfies(state?.latencyMs, want)) &&
     ifStated(where.errorRate, (want) => satisfies(state?.errorRate, want)) &&
-    ifStated(where.hottestShardUtilisation, (want) =>
-      satisfies(state?.hottestShardUtilisation, want),
+    ifStated(where.evenlyDistributedUtilisation, (want) =>
+      satisfies(state?.evenlyDistributedUtilisation, want),
     ) &&
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(

@@ -708,9 +708,7 @@ export const NodePredicate = z.object({
      *
      * All six mirror `NodeState` exactly, and the totality is the point: a rule
      * that cannot name the number it means has to match a proxy instead, and a
-     * proxy keeps firing after the fix. Without `hottestShardUtilisation` the
-     * hot-partition rule would match `keySkew` and `utilisation` together and
-     * hope — still true once you have added shards.
+     * proxy keeps firing after the fix.
      *
      * `status` is the one that is not a number, and it earns its place on its
      * own: a service `queueing` at 27% utilisation is the case where every
@@ -722,8 +720,15 @@ export const NodePredicate = z.object({
     queueDepth: NumericPredicate.optional(),
     latencyMs: NumericPredicate.optional(),
     errorRate: NumericPredicate.optional(),
-    /** Absent unless the component is sharded, so a rule on it skips the rest. */
-    hottestShardUtilisation: NumericPredicate.optional(),
+    /**
+     * What `utilisation` would be with an even key. Absent unless the component
+     * is sharded, so a rule on it skips the rest.
+     *
+     * Pair it with `utilisation` to ask about the GAP, which is the only way to
+     * write a skew rule that stops firing once the skew is gone: a store busy
+     * for ordinary reasons has the two close together.
+     */
+    evenlyDistributedUtilisation: NumericPredicate.optional(),
 
     inContainer: z.object({ kind: Container.shape.kind }).optional(),
   }),
@@ -1052,7 +1057,25 @@ export interface NodeState {
   latencyMs: number;
   errorRate: number;
   status: NodeStatus;
-  hottestShardUtilisation?: number;
+
+  /**
+   * What `utilisation` would be if the key were distributed evenly. Absent
+   * unless the component is sharded.
+   *
+   * The COUNTERFACTUAL, not the hot shard's own figure. That was the previous
+   * field, `hottestShardUtilisation`, and it was algebraically `utilisation` —
+   * `effectiveRps` already divides capacity by `shardCount × hottestShardShare`,
+   * so dividing offered load by it and computing the hot shard's own load
+   * against a single shard's capacity are the same expression. The two agreed
+   * to 1.1e-16, which is float noise, not a second measurement.
+   *
+   * A rule matching that was matching `utilisation` under another name, and the
+   * proxy problem `NodePredicate` warns about was still there. This is a
+   * genuinely different number: the gap between the two IS the skew penalty, so
+   * "187% now, 47% if the key were even" is expressible, and a rule can require
+   * that gap to be wide rather than merely require the store to be busy.
+   */
+  evenlyDistributedUtilisation?: number;
 
   /**
    * The solver's working, not just its answer. Feeds "why is this 320%?"
