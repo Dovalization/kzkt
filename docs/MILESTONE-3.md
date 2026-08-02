@@ -873,7 +873,7 @@ blocked on container authoring.
 - **Hedging findings by confidence tier.** `docs/SCHEMA.md` floats down-weighting a finding
   whose capacity number is only an `estimate`. Real, and not now
 
-## The check at the end
+## The check at the end — ANSWERED YES, 2026-08-02
 
 Build a design with a genuine structural problem and read the findings.
 
@@ -884,3 +884,9 @@ saturated, the amber one is queueing — then they are decoration, and six is fi
 A different question from Milestone 1's and Milestone 2's, and the same shape: written down
 before the work starts, kept out of the hands of the person doing it, answered separately at
 the end.
+
+**Answered by Guilherme, at the canvas: it's legible.** Milestone 3 is closed.
+
+Kept short on purpose, as its two predecessors were. The value of this gate is that it was
+asked as a real question before the answer was assumed — and this time the question had teeth,
+because applying it to the rule slate _before_ authoring cut one rule and rewrote another.

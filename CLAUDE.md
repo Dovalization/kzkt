@@ -27,7 +27,7 @@ a number against reality.
 | `DEVLOG.md`            | Narrative log, one entry per phase. Written as it happens.         |
 | `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
 | `docs/MILESTONE-2.md`  | Phase 2 in detail — retries and the fixed point. Closed.           |
-| `docs/MILESTONE-3.md`  | **Phase 3 in detail — the current milestone.**                     |
+| `docs/MILESTONE-3.md`  | Phase 3 in detail — rules, the matcher, interrogation. Closed.     |
 | `registry/`            | Real files that parse. Keep them valid — they're the test corpus.  |
 | `code-style.md`        | TypeScript, React and Next conventions. Binding, not aspirational. |
 | `docs/pixi-notes.md`   | Pixi v8 traps found here. Not an API reference — use `context7`.   |

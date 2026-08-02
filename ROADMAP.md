@@ -196,7 +196,7 @@ amplification into a saturated node reports `solve.retry-storm`. The edge panel
 has controls for `retry.attempts` and `timeoutMs`, and `TrafficBar` renders a
 real read-only findings strip in place of the old bare `diverging` chip.
 
-### Phase 3 — Rules and the matcher
+### Phase 3 — Rules and the matcher (done)
 
 Six rules, not sixty. Severity-ranked, collapsed by default, plus two explicit
 interrogation modes — what breaks if this dies, and where is my bottleneck at
@@ -217,6 +217,10 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 8. Interrogation — what breaks if this dies     | done  |
 | 9. Interrogation — where's my bottleneck at 10× | done  |
 | 10. Tests, and the false-positive guard         | done  |
+
+**Phase 3 is closed.** All eleven steps built, and the check that closes it —
+does a finding say anything the board did not already say, or is it decoration —
+answered yes on 2026-08-02. Recorded in `docs/MILESTONE-3.md` and `DEVLOG.md`.
 
 The rule format needed almost nothing invented — `Rule`, `Matcher`,
 `NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0

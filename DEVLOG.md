@@ -666,3 +666,145 @@ that it's at 400% — was checked the same way Milestone 1's was: at the canvas,
 watching the numbers move. They do.
 
 Phase 3 is unblocked: rules and the matcher.
+
+---
+
+## Phase 3 — Rules, and asking the board questions
+
+The rule format had been written in Phase 0 and never touched since. `Rule`, `Matcher`,
+`NodePredicate`, `EdgePredicate` — complete Zod schemas, ~80 lines, imported by nothing.
+`registry/rules/` was an empty folder the build script already walked. So this phase was
+mostly not invention. It was deciding what the format meant, connecting it, and discovering
+what a design goes wrong about when nobody has run it.
+
+### The pattern the whole phase kept finding
+
+Five things had been declared and never driven, and every one of them was wrong in a way
+nothing could have noticed.
+
+`Rule.title` had nowhere to go — `Finding` carried `message` and `explain` and no title, so
+mapping one to the other would have dropped a field silently. `Derivation.contributors` had
+carried the comment "Clickable in the UI" since the first solver and was not clickable.
+`Matcher.path` was an arm no rule wanted, removed on the same evidence-first basis as `Expr`
+and replaced by `from`/`to` on `EdgePredicate` — which is the fixed three-step shape every
+candidate rule actually wanted, at the one position it wanted it.
+
+The worst was `statusFor`'s `down` branch. It has returned `down` for a node with capacity
+and no replicas since Milestone 1, and nothing had ever produced such a node — so when the
+counterfactual finally did, it turned out **a node the solver reported as dead was serving
+100% of its load**. `Capacity.effectiveRps` is `0` both for a client, which declares no
+`rpsPerReplica` and is a traffic source, and for a node scaled to zero replicas, which is
+dead; `servedFrom`'s guard was `effectiveRps > 0` and read both as "no ceiling". A
+declared-and-never-driven branch agreeing with the rest of the model turns out to be a
+coincidence. `tests/solver-parity.test.ts` did not move a digit when it was fixed — the only
+behaviour that changed had never been coherent.
+
+### Absence is not emptiness
+
+Three times, in three different files, the honest answer was the same distinction.
+
+`hasTimeout` reads emptiness rather than falsiness, because a timeout of `0` is still a
+timeout and reading it as absent would make the one rule about missing timeouts miss the
+tightest one anybody could set. `none` needed a structural notion of which side of the graph
+its inner matcher was _about_ — a node matcher's edge set is empty, and the complement of
+empty is everything, so `none: { of: <a node matcher> }` would have matched every edge in the
+scene. And `checkSupersession` shipped with a walk that seeded its visited set with the
+starting rule, which blocks the one edge that closes a cycle: every cycle read as acyclic and
+the check passed everything. A guard that silently never fires is worse than no guard.
+
+### The plan was wrong twice, and writing the test is what found it
+
+`docs/MILESTONE-3.md` claimed single-pass `supersededBy` _avoids_ the cycle problem a fixed
+point would have. It does not — two rules each saying "the other one covers it" suppress each
+other under either scheme, and the problem they were both written to report goes unreported.
+Single-pass buys termination and nothing else. The guard moved to where rules enter the
+process, for the same reason duplicate ids are rejected there: it needs every rule at once, so
+it cannot live on the schema.
+
+And the blast radius was designed around "per-node status transitions", which would have
+shipped an empty answer for the case the feature exists to explain. **A hard-down dependency
+fails fast.** Its latency collapses to its own service time, so callers are never blocked,
+their occupancy never rises, and `status` does not move at all — the app server sits at
+`Healthy` while losing 99.9% of its requests. The same property shows up in the headline:
+killing the store makes p99 go _down_ by 4ms, which is correct and worth being willing to say.
+
+### Six rules, tested against their own closing question before they were written
+
+The milestone's closing check asks whether a finding says anything the board did not already
+say. Applying it to the draft slate _before_ authoring changed two of the six.
+
+`client.direct-to-datastore` was cut: the board draws the edge and the user drew it on purpose,
+so the rule amounted to noticing a deliberate decision. Its replacement is Milestone 1's own
+hard case — twenty replicas at 27% utilisation with every worker blocked on a saturated store,
+where the board shows amber beside a low number and reads as a contradiction.
+
+`datastore.hot-partition` was written against a proxy, which `code-style.md` forbids by name.
+Fixing that needed `NodePredicate` widened, because it exposed exactly one of the six numbers
+`NodeState` reports: the rule language could see less than the user could. That widening is
+what made the replacement rule possible at all — `status` is not a number, and _queueing at
+27%_ has no numeric threshold because the number in question is low.
+
+The proxy diagnosis then turned out to be wrong in an interesting way. `hottestShardUtilisation`
+is not independent information — it is _algebraically identical_ to `utilisation`, the same
+expression written twice. Matching it would have been matching `utilisation` under a name that
+implied otherwise, which is worse than the proxy it was meant to replace because it reads as
+precision. The rule matches `keySkew` with `utilisation` after all, and on inspection that is
+not a proxy: adding shards drops `utilisation`, so it does stop firing when the design is
+repaired.
+
+### Two things about the model, recorded rather than fixed
+
+`hottestShardUtilisation` duplicates `utilisation` exactly, and has since Milestone 1.
+
+And **`keySkew` does not defeat scaling**, though `capacity.ts` calls it "the parameter that
+makes 'just add replicas' visibly fail to fix a hot key" and `nosql-store.yaml` promises the
+same in its `doesNot`. Neither holds: `effectiveRps` scales linearly with `replicas` at any
+skew, so a skewed store at 140% drops to 47% on three replicas. Adding _shards_ does behave as
+advertised. The rule's copy is written to what the model does rather than what the docs claim,
+and the model is left alone — making replicas ineffective under skew moves numbers, and this
+milestone's identity constraint forbids that.
+
+### Two rules of the repo's own that bit, and one goal that did not survive
+
+`FindingsProvider` needs the whole scene, tripped ST001, and the easy fix was a second entry on
+`WHOLE_SCENE_SUBSCRIBERS` — an exemption list with exactly one entry, which `code-style.md`
+identifies as where a rule quietly stops meaning what it says. Instead `SolutionProvider` now
+hands out the scene it _solved_ alongside the answer, so the exemption list stays at one and
+the pairing gets stronger: no reader can put a fresh scene beside a stale result. RC008 caught
+the findings panel's file shape twice over.
+
+The plan wanted the traffic sweep memoised on `solveKey`, "which finally gets a consumer
+outside a test". It does not. `useMemo` over the provider's already-memoised input gives the
+same caching by reference, and `solveKey` is a content hash for a cache that must survive a
+change of object identity — nothing here does. Retiring a TODO by finding somewhere to use an
+API is the API equivalent of a rule that matches nothing.
+
+### The guard needed a guard
+
+Most of the suite landed alongside its own step, so step 10 was an audit — and the audit found
+the false-positive guard was enforced by convention. A hand-written `describe` per rule means a
+seventh rule added without one ships untested while the file still reads as complete: exactly
+the defect the rules themselves are written to avoid. It is a table checked against
+`loadRuleRegistry()` now, verified by dropping a seventh rule in and watching the suite fail,
+because a fence nobody has seen bite is a comment.
+
+408 tests, up from 292. Every exported function in `engine/rules/` and
+`engine/counterfactual.ts` is covered. Two gaps recorded rather than skipped: there are no
+component tests anywhere in this repo and this phase did not start the practice, and
+`solve.oscillates` / `solve.still-settling` still have no direct assertion, carried from
+Milestone 2 because both need a scene where damping engages and none of Phase 2's fixtures ever
+did.
+
+### The answer
+
+The question this phase was built around — does a finding say anything the board did not
+already say, or is it decoration — was checked the way the last two were: at the canvas, with
+a design that has a real problem, reading what came back.
+
+**It's legible.** Phase 3 is closed.
+
+Phase 3.5 is next: design diff and run history, split out of this phase because "compare this
+to before I added the queue" is a different machine from a counterfactual solve. The substrate
+is already built and unused — `sceneAt()` reconstructs the scene at any cursor, `SceneDiff` is
+fully typed with a solved `impact` block, and `solve()` is pure, so re-solving an earlier
+snapshot is exact rather than approximate.
