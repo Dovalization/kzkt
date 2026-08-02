@@ -1,0 +1,23 @@
+schema: sdc/rule@1
+id: service.blocked-not-busy
+severity: warn
+title: Blocked, not busy
+
+message: >-
+  This service is queueing while its own utilisation is low — its workers are
+  waiting, not working.
+
+explain: >-
+  Throughput headroom is not the constraint here. Every replica is occupied
+  holding a synchronous call open downstream, so concurrency runs out long
+  before capacity does, and adding replicas buys nothing until the callee has
+  room. The number to read is not this node's percentage — it is what this
+  node is waiting on.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: service
+      status: queueing
+      utilisation: { lt: 0.5 }

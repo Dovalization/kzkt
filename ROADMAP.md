@@ -211,7 +211,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 2. Leaf predicates                              | done  |
 | 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | done  |
-| 5. The six rules                                | todo  |
+| 5. The six rules                                | done  |
 | 6. Where rules run                              | todo  |
 | 7. The findings surface                         | todo  |
 | 8. Interrogation — what breaks if this dies     | todo  |

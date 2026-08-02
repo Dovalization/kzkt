@@ -1,0 +1,23 @@
+schema: sdc/rule@1
+id: spof.single-instance-store
+severity: warn
+title: One instance holding state
+
+message: >-
+  This is the only instance, and it holds state — losing it loses the data,
+  not just the capacity.
+
+explain: >-
+  Utilisation says nothing about this. A store at 10% is green, and it is
+  still one restart, one bad deploy or one disk from an outage that scaling
+  afterwards does not undo. Stateless services are left alone deliberately:
+  one replica of an app server is a number you change on the node face, and
+  often the right choice for something small. One replica of a datastore,
+  cache, queue or stream is a different kind of decision.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: [datastore, cache, queue, stream]
+      replicas: { eq: 1 }

@@ -1,0 +1,25 @@
+schema: sdc/rule@1
+id: retry.without-timeout
+severity: error
+title: Retrying a call that can wait forever
+
+message: >-
+  This edge retries, and has no timeout — so a slow callee is retried after
+  an unbounded wait rather than a bounded one.
+
+explain: >-
+  Attempts multiply load; a timeout is what bounds the cost of each one.
+  Without it the caller waits the callee's full latency before trying again,
+  so as the callee degrades the caller holds connections open longer AND
+  sends more of them. Setting a timeout makes the trade explicit rather than
+  implicit: it lowers the caller's p99 and raises its error rate, because
+  giving up early costs less time and more correctness.
+
+supersededBy: [solve.retry-storm]
+
+match:
+  kind: edge
+  where:
+    edge:
+      hasRetry: true
+      hasTimeout: false

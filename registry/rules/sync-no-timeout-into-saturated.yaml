@@ -1,0 +1,25 @@
+schema: sdc/rule@1
+id: sync.no-timeout-into-saturated
+severity: error
+title: Waiting indefinitely on something saturated
+
+message: >-
+  A synchronous call with no timeout into a node that is already past
+  capacity — the caller inherits however long that takes.
+
+explain: >-
+  The board shows the callee is red. What it does not show is that nothing
+  caps how long this caller waits for it, so the saturation does not stay
+  where it started: the caller's own workers fill up holding requests open,
+  and its callers queue behind that. This is the shape a single overloaded
+  dependency uses to take down everything upstream of it.
+
+match:
+  kind: edge
+  where:
+    edge:
+      mode: sync
+      hasTimeout: false
+      to:
+        node:
+          status: saturated

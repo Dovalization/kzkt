@@ -1,0 +1,25 @@
+schema: sdc/rule@1
+id: datastore.hot-partition
+severity: warn
+title: Skew is eating this store's capacity
+
+message: >-
+  Key skew means this store saturates well below its nominal throughput — the
+  busiest shard fills while the others still have room.
+
+explain: >-
+  Capacity here is set by the hottest shard, not by the total. At this skew
+  the busiest shard takes a share far above an even split, so it reaches its
+  limit while the rest of the store idles, and the aggregate number never
+  looks as bad as the experience. Adding shards does not help: a hot key
+  stays on one shard, so splitting further shrinks every shard's capacity
+  while the hot one keeps its share. What moves this is the key.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: datastore
+      params:
+        keySkew: { gte: 0.3 }
+      utilisation: { gte: 0.7 }

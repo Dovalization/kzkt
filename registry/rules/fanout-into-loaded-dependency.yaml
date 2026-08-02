@@ -1,0 +1,24 @@
+schema: sdc/rule@1
+id: fanout.into-loaded-dependency
+severity: warn
+title: One request, several calls, into something loaded
+
+message: >-
+  This edge multiplies each inbound request into several downstream calls,
+  and what it calls is running out of room.
+
+explain: >-
+  The derivation panel will show you that this edge is where the load comes
+  from. What it does not say is which lever is cheaper. Scaling the callee
+  buys capacity linearly; removing a call from the fan-out — batching them,
+  caching one, denormalising so the second read is unnecessary — removes it
+  at every traffic level at once, including the ones you have not reached.
+
+match:
+  kind: edge
+  where:
+    edge:
+      fanout: { gt: 1 }
+      to:
+        node:
+          utilisation: { gte: 0.8 }

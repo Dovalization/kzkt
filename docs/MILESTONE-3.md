@@ -35,7 +35,7 @@ over a presentation failure.**
 | 2. Leaf predicates                              | done  |
 | 3. The matcher                                  | done  |
 | 4. Ranking and supersession                     | done  |
-| 5. The six rules                                | todo  |
+| 5. The six rules                                | done  |
 | 6. Where rules run                              | todo  |
 | 7. The findings surface                         | todo  |
 | 8. Interrogation — what breaks if this dies     | todo  |
@@ -477,6 +477,42 @@ as coverage._
 
 Deferred for that reason and recorded here, so that whoever makes workload classes authorable
 knows there is a rule waiting for them.
+
+### Done when, and two things the model does not do
+
+**Done when:** every rule fires on a scene built to trip it and stays silent on the same scene
+repaired. — **Met**, 23 tests. The repair is a real fix in each case — scale the store, set a
+timeout, remove the fan-out — rather than a differently-shaped scene, because a rule that
+survives the fix is the failure `code-style.md` names.
+
+Also asserted: a freshly seeded scene produces **nothing**. The first thing anyone sees is one
+client on an empty board, and a tool that greets that with findings is a tool whose findings
+get ignored.
+
+**`hottestShardUtilisation` is algebraically identical to `utilisation`.** Not approximately —
+exactly. `utilisation = offered ÷ effectiveRps` where `effectiveRps = nominalRps ÷ (shards ×
+hottestShardShare)`, and `hottestShardUtilisation = offered × hottestShardShare × shards ÷
+nominalRps`. The same expression twice. So the field carries no information the other does not,
+and matching it would have been matching `utilisation` under a name that implied otherwise —
+which is worse than the proxy it was meant to replace, because it reads as precision.
+
+`datastore.hot-partition` therefore matches `keySkew` together with `utilisation` after all,
+which is not a proxy on inspection: adding shards raises `hottestShardShare` toward `keySkew`
+and drops `utilisation`, so the rule does stop firing when the design is repaired. The earlier
+reasoning that condemned it was wrong. What the widening genuinely bought was `status`, and
+`service.blocked-not-busy` still could not be written without it.
+
+**`keySkew` does not defeat scaling in this model, though the docs say it does.** `capacity.ts`
+calls it _"the parameter that makes 'just add replicas' visibly fail to fix a hot key"_, and
+`nosql-store.yaml` promises _"Does NOT get faster by adding replicas when one partition is
+hot."_ Neither is true as implemented: `effectiveRps` scales linearly with `replicas` at any
+skew, so a skewed store at 140% drops to 47% on three replicas. Adding _shards_ does behave as
+advertised — a hot key stays on one shard, so splitting further shrinks every shard while the
+hot one keeps its share.
+
+The rule's copy is written to what the model does, not to what the `doesNot` line claims. Left
+as a finding rather than fixed here: making replicas ineffective under skew is a solver change,
+it moves numbers, and this milestone's identity constraint says no number moves.
 
 ## 6. Where rules run
 
