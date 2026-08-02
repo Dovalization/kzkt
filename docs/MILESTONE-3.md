@@ -31,7 +31,7 @@ over a presentation failure.**
 | Step                                            | State |
 | ----------------------------------------------- | ----- |
 | 0. Schema — the changes that get dearer later   | done  |
-| 1. The trust boundary — rules load and validate | todo  |
+| 1. The trust boundary — rules load and validate | done  |
 | 2. Leaf predicates                              | todo  |
 | 3. The matcher                                  | todo  |
 | 4. Ranking and supersession                     | todo  |
@@ -198,7 +198,42 @@ Broken-rule fixtures join `tests/fixtures/broken/` — a corpus that fails to lo
 corpus, which is why the deliberately malformed ones live there and not in `registry/`.
 
 **Done when:** a malformed rule fails `pnpm build` naming the file and the field, exactly as a
-malformed component does, and a fresh clone builds.
+malformed component does, and a fresh clone builds. — **Met**, and both halves checked by hand
+rather than inferred, because neither is reachable from the test suite. A fixture proves the
+schema rejects a document; it does not prove the build is wired to the schema, and it says
+nothing at all about a directory that is not there.
+
+Dropping the empty-comparison fixture into `registry/rules/` and running `pnpm build:registry`:
+
+```
+registry build failed
+
+registry/rules/_tmp-check.yaml
+  match.where.node.replicas
+    states no comparison — an empty object matches every number, which is a rule that always fires
+```
+
+And with `registry/rules/` and `registry/scenarios/` removed — which is exactly what a clone
+sees, since git does not track empty directories — the build succeeds and emits a
+byte-identical `registry.generated.ts`.
+
+Two notes from doing it.
+
+**The missing-directory fix is tolerance, not a `.gitkeep`.** A placeholder file would have
+made the symptom go away while leaving the script asserting that a directory it does not
+control must exist. A registry with no scenarios in it is a registry with no scenarios, not a
+broken checkout — and `scenarios/` stays empty until Phase 4 either way.
+
+**Rules load as an array, not a map.** Nothing looks a rule up by id; the matcher runs all of
+them. They still go through `indexById` for the duplicate check, because `supersededBy` names
+a rule by id and two rules sharing one makes suppression ambiguous rather than untidy. That
+also gave `indexById` its `source` argument — it was hardcoded to `registry/components`, so a
+duplicate rule id would have pointed a contributor at the wrong folder, and the message is the
+whole value of that error.
+
+`scenarios/` is left unvalidated on purpose. `Scenario` is a schema, but nothing loads one and
+no file exists, so wiring it now would be wiring against nothing. It joins the `validate`
+column in Phase 4.
 
 ## 2. Leaf predicates
 

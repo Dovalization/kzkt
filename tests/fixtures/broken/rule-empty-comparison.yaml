@@ -1,0 +1,14 @@
+# `replicas: {}` is a conjunction over nothing, so it matches every number —
+# a rule that fires on every node in every scene while looking deliberate.
+schema: sdc/rule@1
+id: spof.broken-empty-comparison
+severity: warn
+title: Single instance
+message: This node has one replica.
+explain: One replica is one restart away from an outage.
+match:
+  kind: node
+  where:
+    node:
+      archetype: datastore
+      replicas: {}

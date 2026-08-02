@@ -24,30 +24,41 @@
  * anything has run.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { RegistryError, validateComponent } from "../src/lib/registry-validate";
+import { RegistryError, validateComponent, validateRule } from "../src/lib/registry-validate";
 import { parseYamlDocument } from "../src/lib/registry-yaml";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_FILE = join(ROOT, "src", "lib", "registry.generated.ts");
 
 /**
- * `rules/` and `scenarios/` exist and are empty. They are read now so that
- * filling them is a matter of adding a file rather than coming back here — but
- * neither has a schema yet, so only components are validated. When `Rule` and
- * `Scenario` land, they join the `validate` column.
+ * `scenarios/` is still unvalidated: `Scenario` is a schema, but nothing loads
+ * one yet and no file exists to validate, so wiring it now would be wiring
+ * against nothing. It joins the `validate` column in Phase 4.
  */
 const SOURCES = [
   { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: validateComponent },
-  { dir: "rules", constant: "RULE_DOCUMENTS", validate: null },
+  { dir: "rules", constant: "RULE_DOCUMENTS", validate: validateRule },
   { dir: "scenarios", constant: "SCENARIO_DOCUMENTS", validate: null },
 ] as const;
 
+/**
+ * A directory that is not there yields nothing, rather than throwing.
+ *
+ * Git does not track empty directories, so `registry/rules/` and
+ * `registry/scenarios/` existed on the machine they were created on and nowhere
+ * else — `readdirSync` threw ENOENT on a fresh clone, which meant `pnpm build`
+ * failed for anyone who had never run this repo, with a Node stack trace rather
+ * than anything a contributor could act on. Fixed here rather than with a
+ * `.gitkeep` because the tolerance is correct on its own terms: a registry with
+ * no scenarios in it is a registry with no scenarios, not a broken checkout.
+ */
 const readDirectory = (dir: string) => {
   const path = join(ROOT, "registry", dir);
+  if (!existsSync(path)) return [];
 
   return readdirSync(path)
     .filter((name) => name.endsWith(".yaml"))

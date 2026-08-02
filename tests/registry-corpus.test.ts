@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Archetype } from "@/engine/schema";
-import { loadComponentRegistry } from "@/lib/registry";
-import { parseComponentFile } from "@/lib/registry-yaml";
+import { loadComponentRegistry, loadRuleRegistry } from "@/lib/registry";
+import { parseComponentFile, parseRuleFile } from "@/lib/registry-yaml";
 
 /**
  * The registry files are the test corpus, so they have to stay valid.
@@ -20,6 +20,9 @@ const BROKEN = join(import.meta.dirname, "fixtures", "broken");
 
 const parseBroken = (file: string) =>
   parseComponentFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
+
+const parseBrokenRule = (file: string) =>
+  parseRuleFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
 
 describe("registry/components", () => {
   const registry = loadComponentRegistry();
@@ -82,5 +85,47 @@ describe("a malformed component", () => {
 
   it("rejects a component with no ports", () => {
     expect(() => parseBroken("no-ports.yaml")).toThrow(/ports[\s\S]*declares no ports/);
+  });
+});
+
+describe("registry/rules", () => {
+  it("loads", () => {
+    // Empty until step 5 authors the six. What this asserts is the wiring: the
+    // build emits `RULE_DOCUMENTS`, the loader re-validates it, and an empty
+    // corpus is an empty corpus rather than a throw. The "ships six rules"
+    // assertion arrives with the rules.
+    expect(() => loadRuleRegistry()).not.toThrow();
+  });
+
+  it("keeps rule ids unique, because supersededBy names them", () => {
+    const rules = loadRuleRegistry();
+    expect(new Set(rules.map((rule) => rule.id)).size).toBe(rules.length);
+  });
+});
+
+describe("a malformed rule", () => {
+  it("names the file, the same way a component does", () => {
+    expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(
+      /tests\/fixtures\/broken\/rule-unknown-severity\.yaml/,
+    );
+  });
+
+  it("rejects an empty comparison, which would match every number", () => {
+    // The failure this gate exists for. It parses as a rule, it names a real
+    // archetype, and it fires on every datastore in every scene — a finding
+    // that is always true carries nothing, and looks deliberate.
+    expect(() => parseBrokenRule("rule-empty-comparison.yaml")).toThrow(
+      /matches every number[\s\S]*always fires/,
+    );
+  });
+
+  it("rejects a matcher arm that no longer exists", () => {
+    // `path` was removed in favour of `EdgePredicate.from`/`.to`. Silently
+    // accepting one would produce a rule that validates and never matches.
+    expect(() => parseBrokenRule("rule-path-matcher.yaml")).toThrow(/match/);
+  });
+
+  it("rejects a severity outside the scale the ranking depends on", () => {
+    expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(/severity/);
   });
 });

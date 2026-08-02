@@ -1,7 +1,7 @@
-import { type ComponentDef } from "@/engine/schema";
+import { type ComponentDef, type Rule } from "@/engine/schema";
 
-import { COMPONENT_DOCUMENTS } from "./registry.generated";
-import { indexById, validateComponent } from "./registry-validate";
+import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS } from "./registry.generated";
+import { indexById, validateComponent, validateRule } from "./registry-validate";
 
 /**
  * The runtime registry. Reads the documents the build emitted and validates
@@ -17,7 +17,28 @@ export const loadComponentRegistry = (): Map<string, ComponentDef> =>
     Object.entries(COMPONENT_DOCUMENTS).map(([name, document]) =>
       validateComponent(document, `registry/components/${name}`),
     ),
+    "registry/components",
   );
+
+/**
+ * Rules come out as an array rather than a map, because nothing looks one up by
+ * id — the matcher runs all of them. They still go through `indexById` on the
+ * way, for the duplicate check: `supersededBy` names a rule by id, so two rules
+ * sharing one makes suppression ambiguous rather than merely untidy.
+ *
+ * Insertion order is file order, which the build sorts. Findings are ranked by
+ * severity before anything is shown, so this order is not what a reader sees —
+ * but it is deterministic, and a rules list that reordered between runs would
+ * break run history the same way an unseeded RNG would.
+ */
+export const loadRuleRegistry = (): Rule[] => [
+  ...indexById(
+    Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
+      validateRule(document, `registry/rules/${name}`),
+    ),
+    "registry/rules",
+  ).values(),
+];
 
 /**
  * One shared instance for the client tree. `board.tsx`, `scene-provider.tsx`,
@@ -29,10 +50,20 @@ export const loadComponentRegistry = (): Map<string, ComponentDef> =>
  */
 export const CLIENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry();
 
+/** Same reasoning, same lifetime — static for the life of the bundle. */
+export const CLIENT_RULES: Rule[] = loadRuleRegistry();
+
 /**
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into
  * the cache key precisely so a result invalidates when the registry changes —
  * a constant here would make the cache permanently blind to that.
+ *
+ * **Components only, deliberately.** Rules run beside `solve()` and cannot
+ * change a number, so folding them in would invalidate every cached solve
+ * because someone fixed a typo in a `message`. The key answers "have I computed
+ * this already", and a rule edit does not change the answer. If findings are
+ * ever cached in their own right they need their own version, not a share of
+ * this one.
  *
  * FNV-1a over the generated documents rather than `engine/content-hash.ts`'s
  * `crypto.subtle.digest`: that hash is Scene-shaped and async, and this needs

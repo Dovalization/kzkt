@@ -1,11 +1,11 @@
 import { parse as parseYaml } from "yaml";
 
-import { type ComponentDef } from "@/engine/schema";
+import { type ComponentDef, type Rule } from "@/engine/schema";
 
-import { RegistryError, validateComponent } from "./registry-validate";
+import { RegistryError, validateComponent, validateRule } from "./registry-validate";
 
 /**
- * YAML text in, validated component out. Build-time only — `scripts/build-registry.ts`
+ * YAML text in, validated document out. Build-time only — `scripts/build-registry.ts`
  * and the corpus tests are the callers.
  *
  * The browser never reaches this file, which is the point: the build emits
@@ -35,3 +35,6 @@ export const parseYamlDocument = (text: string, filename: string): unknown => {
  */
 export const parseComponentFile = (text: string, filename: string): ComponentDef =>
   validateComponent(parseYamlDocument(text, filename), filename);
+
+export const parseRuleFile = (text: string, filename: string): Rule =>
+  validateRule(parseYamlDocument(text, filename), filename);

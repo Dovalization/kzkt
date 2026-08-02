@@ -1,0 +1,15 @@
+# `path` was removed in favour of EdgePredicate.from/.to. A document still
+# declaring one has to fail loudly — the alternative is a rule that parses,
+# validates, and never fires.
+schema: sdc/rule@1
+id: sync.broken-path-matcher
+severity: error
+title: Unbounded call into a saturated store
+message: This call has no timeout and its target is saturated.
+explain: The caller inherits the callee's latency with nothing to cap it.
+match:
+  kind: path
+  steps:
+    - node: { archetype: service }
+    - edge: { mode: sync, hasTimeout: false }
+    - node: { archetype: datastore }
