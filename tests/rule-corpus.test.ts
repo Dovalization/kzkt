@@ -283,6 +283,32 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(idle, 0)).not.toContain("datastore.hot-partition");
   });
 
+  it("hot-partition: still fires when skew compounds a store that is overloaded anyway", () => {
+    // The case the previous match clause went quiet on: at 8× this store is
+    // over its ceiling even on the even-key counterfactual, so
+    // `evenlyDistributedUtilisation: { lt: 1 }` stopped matching at exactly
+    // the loads where the skew does the most damage. The penalty RATIO does
+    // not care how overloaded the baseline is.
+    const compounded = scene(
+      [CLIENT, store(1, { keySkew: 0.6 })],
+      [edge("client-db", "client", "db")],
+    );
+
+    expect(firedOn(compounded, 8)).toContain("datastore.hot-partition");
+  });
+
+  it("hot-partition: nothing about a store that is only leader-bound", () => {
+    // Replicas past the shard count cap the even-key counterfactual too, so
+    // the penalty stays 1 with an even key no matter how overloaded the
+    // store is — being leader-bound is a different finding, not this one.
+    const leaderBound = scene(
+      [CLIENT, store(12, { keySkew: 0 })],
+      [edge("client-db", "client", "db")],
+    );
+
+    expect(firedOn(leaderBound, 16)).not.toContain("datastore.hot-partition");
+  });
+
   it("fanout: nothing about fan-out into something with room", () => {
     expect(firedOn(chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params), 8)).not.toContain(
       "fanout.into-loaded-dependency",

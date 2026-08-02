@@ -243,15 +243,32 @@ describe("matchesNode", () => {
       node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } },
     };
 
-    // 4×: over its ceiling at 227%, but only 67% of its nominal throughput.
-    // The skew is what put it over, so the rule has something to say.
+    // 4×: over its ceiling at 227%, but only 67% of what an even key could
+    // serve. The skew is what put it over, so the rule has something to say.
     expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 4))).toBe(true);
     expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 0))).toBe(false);
 
-    // 8×: past its nominal capacity too, so an even key would not save it
-    // either. Skew is no longer the story, and the rule stands down — which is
-    // the discrimination the single-number version could not make.
+    // 8×: over even on the counterfactual, so the two-bound form stands down —
+    // at exactly the load where the skew is costing the most. That blind spot
+    // is why the shipped rule matches `skewPenalty`, the RATIO, instead.
     expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 8))).toBe(false);
+  });
+
+  it("keeps the skew penalty matchable however overloaded the baseline is", () => {
+    // The ratio is load-independent — shardCount × hottestShardShare, a
+    // property of the key — so "over its ceiling AND skew costs half again"
+    // fires at 4× and still at 8×, where the two-bound form above went quiet.
+    const skewed = scene(
+      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
+      [],
+    );
+    const skewCostsPlenty: NodePredicate = {
+      node: { utilisation: { gte: 1 }, skewPenalty: { gte: 1.5 } },
+    };
+
+    expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 4))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 8))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 0))).toBe(false);
   });
 
   it("cannot fire on an evenly distributed store, however busy", () => {
@@ -280,6 +297,7 @@ describe("matchesNode", () => {
     // Absent rather than zero, and `satisfies` refuses `undefined` — so a
     // rule about shard skew stays silent on things that have no shards.
     expect(match("api", { node: { evenlyDistributedUtilisation: { gte: 0 } } })).toBe(false);
+    expect(match("api", { node: { skewPenalty: { gte: 0 } } })).toBe(false);
   });
 
   it("reads the remaining solved numbers", () => {

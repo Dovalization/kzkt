@@ -4,8 +4,8 @@ severity: warn
 title: Skew is eating this store's capacity
 
 message: >-
-  Key skew means this store saturates well below its nominal throughput — the
-  busiest shard fills while the others still have room.
+  Key skew means this store saturates well below what an even key could
+  serve — the busiest shard fills while the others still have room.
 
 explain: >-
   Capacity here is set by the hottest shard, not by the total. At this skew
@@ -13,21 +13,28 @@ explain: >-
   limit while the rest of the store idles, and the aggregate number never
   looks as bad as the experience. Adding shards does not help: a hot key
   stays on one shard, so splitting further shrinks every shard's capacity
-  while the hot one keeps its share. What moves this is the key.
+  while the hot one keeps its share. Replicas help only until the hot
+  shard's leader has a machine to itself. What moves this is the key.
 
 # The two clauses together are the whole claim: this store is over its ceiling,
-# and it would NOT be over its ceiling if the key were even. That is skew doing
-# it rather than load, and it is a distinction the rule could not draw before —
-# `hottestShardUtilisation` was algebraically `utilisation`, so matching on it
-# and on `keySkew` was matching "skewed and busy", which stays true after you
-# have relieved it.
+# and skew is a material part of why — an even key would serve half again as
+# much. `skewPenalty` is the ratio between utilisation and its even-key
+# counterfactual, so the rule keeps firing when skew compounds a store that
+# would be over its ceiling even with an even key — the case the previous
+# `evenlyDistributedUtilisation: { lt: 1 }` clause went quiet on, at exactly
+# the loads where the skew does the most damage.
 #
-# On an even key the two numbers are equal by construction, so this cannot fire
-# on a store that is merely working hard.
+# On an even key the penalty is 1 by construction, so this cannot fire on a
+# store that is merely working hard — nor on one that is only leader-bound,
+# which caps the even-key counterfactual too.
+#
+# 1.5 is a judgement: skew costing a third of the reachable capacity is worth
+# a finding; less is tuning. It lives here rather than in the solver because
+# judgements belong where they can be argued with.
 match:
   kind: node
   where:
     node:
       archetype: datastore
       utilisation: { gte: 1 }
-      evenlyDistributedUtilisation: { lt: 1 }
+      skewPenalty: { gte: 1.5 }

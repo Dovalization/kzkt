@@ -729,6 +729,14 @@ export const NodePredicate = z.object({
      * for ordinary reasons has the two close together.
      */
     evenlyDistributedUtilisation: NumericPredicate.optional(),
+    /**
+     * The ratio between the two — how many times over an even key would
+     * out-serve this one. The gap as a multiplier rather than as two bounds,
+     * because "skew is most of why this is over its ceiling" must keep firing
+     * when the store would be over even on the counterfactual, and
+     * `evenlyDistributedUtilisation: { lt: 1 }` cannot.
+     */
+    skewPenalty: NumericPredicate.optional(),
 
     inContainer: z.object({ kind: Container.shape.kind }).optional(),
   }),
@@ -1076,6 +1084,20 @@ export interface NodeState {
    * that gap to be wide rather than merely require the store to be busy.
    */
   evenlyDistributedUtilisation?: number;
+
+  /**
+   * How many times over an even key would out-serve this one —
+   * `utilisation / evenlyDistributedUtilisation`, precomputed. Absent unless
+   * the component is sharded; `1` when the key is even.
+   *
+   * The RATIO of the two fields above, as its own field, because the matcher
+   * deliberately has no arithmetic: a rule wanting "over its ceiling AND skew
+   * is most of why" needs the gap to be wide RELATIVE to the load, and two
+   * absolute bounds cannot say that once the store is overloaded even on the
+   * counterfactual — `evenlyDistributedUtilisation: { lt: 1 }` goes quiet at
+   * exactly the loads where the skew is doing the most damage.
+   */
+  skewPenalty?: number;
 
   /**
    * The solver's working, not just its answer. Feeds "why is this 320%?"

@@ -146,6 +146,7 @@ export const matchesNode = (
     ifStated(where.evenlyDistributedUtilisation, (want) =>
       satisfies(state?.evenlyDistributedUtilisation, want),
     ) &&
+    ifStated(where.skewPenalty, (want) => satisfies(state?.skewPenalty, want)) &&
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
       where.inContainer,
