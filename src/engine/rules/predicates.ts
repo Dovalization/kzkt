@@ -47,6 +47,19 @@ export const satisfies = (value: number | undefined, predicate: NumericPredicate
   );
 };
 
+/**
+ * A clause the predicate did not state is satisfied.
+ *
+ * Every field on `NodePredicate` and `EdgePredicate` is optional, and absence
+ * means "this rule has no opinion" rather than "this rule requires nothing".
+ * Spelled out, each clause reads `where.x === undefined || check(where.x, …)` —
+ * twenty-two times across the two matchers, with the field named twice and the
+ * narrowing done by hand. This says the same thing once, and the callback only
+ * runs on a value that is there.
+ */
+const ifStated = <T>(clause: T | undefined, holds: (stated: T) => boolean): boolean =>
+  clause === undefined || holds(clause);
+
 /** `T | T[]` in the schema, so every reader would otherwise branch on it. */
 const matchesAny = <T>(expected: T | T[], actual: T | undefined): boolean =>
   actual !== undefined &&
@@ -122,19 +135,22 @@ export const matchesNode = (
   const state = context.solution.nodes[node.id];
 
   return (
-    (where.archetype === undefined || matchesAny(where.archetype, component?.archetype)) &&
-    (where.component === undefined || matchesAny(where.component, node.component)) &&
-    (where.replicas === undefined || satisfies(node.replicas, where.replicas)) &&
-    (where.utilisation === undefined || satisfies(state?.utilisation, where.utilisation)) &&
-    (where.status === undefined || matchesAny(where.status, state?.status)) &&
-    (where.queueDepth === undefined || satisfies(state?.queueDepth, where.queueDepth)) &&
-    (where.latencyMs === undefined || satisfies(state?.latencyMs, where.latencyMs)) &&
-    (where.errorRate === undefined || satisfies(state?.errorRate, where.errorRate)) &&
-    (where.hottestShardUtilisation === undefined ||
-      satisfies(state?.hottestShardUtilisation, where.hottestShardUtilisation)) &&
-    (where.params === undefined || matchesParams(node, component, where.params)) &&
-    (where.inContainer === undefined ||
-      containerOf(node.id, where.inContainer.kind, context.scene.containers ?? []) !== undefined)
+    ifStated(where.archetype, (want) => matchesAny(want, component?.archetype)) &&
+    ifStated(where.component, (want) => matchesAny(want, node.component)) &&
+    ifStated(where.replicas, (want) => satisfies(node.replicas, want)) &&
+    ifStated(where.utilisation, (want) => satisfies(state?.utilisation, want)) &&
+    ifStated(where.status, (want) => matchesAny(want, state?.status)) &&
+    ifStated(where.queueDepth, (want) => satisfies(state?.queueDepth, want)) &&
+    ifStated(where.latencyMs, (want) => satisfies(state?.latencyMs, want)) &&
+    ifStated(where.errorRate, (want) => satisfies(state?.errorRate, want)) &&
+    ifStated(where.hottestShardUtilisation, (want) =>
+      satisfies(state?.hottestShardUtilisation, want),
+    ) &&
+    ifStated(where.params, (want) => matchesParams(node, component, want)) &&
+    ifStated(
+      where.inContainer,
+      (want) => containerOf(node.id, want.kind, context.scene.containers ?? []) !== undefined,
+    )
   );
 };
 
@@ -186,28 +202,26 @@ export const matchesEdge = (
   // matching it at zero — the same reading `matchesNode` gives solved state.
   const state = context.solution.edges[edge.id];
 
-  // Bound out of the predicate so the closure below narrows: TypeScript cannot
-  // see that a property checked on the line above is still defined inside a
-  // callback, and `where.fanout!` would assert what a `const` proves.
-  const fanout = where.fanout;
-
   return (
-    (where.mode === undefined || edge.mode === where.mode) &&
-    (where.carries === undefined || carriesAny(edge, where.carries)) &&
+    ifStated(where.mode, (want) => edge.mode === want) &&
+    ifStated(where.carries, (want) => carriesAny(edge, want)) &&
     // Any declared class satisfying it is a match. There is one class today, so
     // the distinction is invisible until there is not — but "some class fans out
     // past one" is the question, and asking it per named class would need a
     // class list the predicate does not carry.
-    (fanout === undefined ||
-      declaredValues<number>(edge.fanout).some((value) => satisfies(value, fanout))) &&
-    (where.hasRetry === undefined || declares(edge.retry) === where.hasRetry) &&
-    (where.hasTimeout === undefined || declares(edge.timeoutMs) === where.hasTimeout) &&
-    (where.hasCircuitBreaker === undefined ||
-      (edge.circuitBreaker !== undefined) === where.hasCircuitBreaker) &&
-    (where.amplification === undefined || satisfies(state?.amplification, where.amplification)) &&
-    (where.crossesContainer === undefined ||
-      containerOf(edge.from.node, where.crossesContainer, containers) !==
-        containerOf(edge.to.node, where.crossesContainer, containers)) &&
+    ifStated(where.fanout, (want) =>
+      declaredValues<number>(edge.fanout).some((value) => satisfies(value, want)),
+    ) &&
+    ifStated(where.hasRetry, (want) => declares(edge.retry) === want) &&
+    ifStated(where.hasTimeout, (want) => declares(edge.timeoutMs) === want) &&
+    ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
+    ifStated(where.amplification, (want) => satisfies(state?.amplification, want)) &&
+    ifStated(
+      where.crossesContainer,
+      (kind) =>
+        containerOf(edge.from.node, kind, containers) !==
+        containerOf(edge.to.node, kind, containers),
+    ) &&
     endpointMatches(edge.from.node, where.from, context) &&
     endpointMatches(edge.to.node, where.to, context)
   );

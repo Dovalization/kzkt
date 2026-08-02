@@ -1,7 +1,7 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
 import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
-import { resolvePositions } from "@/engine/layout";
+import { placedNodes } from "@/engine/layout";
 import {
   nodeBounds,
   PORT_RADIUS,
@@ -78,25 +78,21 @@ export const drawableNodes = (
   projector: Projector,
   solution?: SolveResult,
 ): DrawableNode[] => {
-  const positions = resolvePositions(scene);
-
-  return scene.nodes
-    .flatMap((node) => {
-      const position = positions.get(node.id);
-      if (!position) return [];
-      return [
-        {
-          id: node.id,
-          position,
-          component: components.get(node.component),
-          replicas: node.replicas,
-          depth: projector.depthAt(position),
-          state: solution?.nodes[node.id],
-        },
-      ];
-    })
-    .filter((entry) => entry.depth > 0)
-    .sort((left, right) => right.depth - left.depth);
+  return (
+    placedNodes(scene)
+      .map(({ node, position }) => ({
+        id: node.id,
+        position,
+        component: components.get(node.component),
+        replicas: node.replicas,
+        depth: projector.depthAt(position),
+        state: solution?.nodes[node.id],
+      }))
+      // Behind the camera, so there is nothing to draw and `project` would put it
+      // on the wrong side of the vanishing point.
+      .filter((drawable) => drawable.depth > 0)
+      .sort((left, right) => right.depth - left.depth)
+  );
 };
 
 export const drawNodes = (

@@ -1,6 +1,6 @@
 import { forClass, forClassOr } from "./by-class";
 import { type Capacity, capacityOf, queueingFactor } from "./capacity";
-import { addRate, type ClassRates, edgeContribution, totalOf } from "./class-rates";
+import { addRate, type ClassRates, edgeContribution, totalAt, totalOf } from "./class-rates";
 import {
   attemptMultiplier,
   combineFailures,
@@ -209,12 +209,12 @@ function walkNode(
   if (cached) return cached;
 
   const entry = sceneIndex.nodes.get(nodeId);
-  const offeredTotal = totalOf(offered.get(nodeId) ?? new Map());
+  const offeredTotal = totalAt(offered, nodeId);
   const utilisation =
     entry && entry.capacity.effectiveRps > 0 ? offeredTotal / entry.capacity.effectiveRps : 0;
   const own = (entry?.resolved.serviceTimeMs?.p99 ?? 0) * queueingFactor(utilisation);
 
-  const servedTotal = totalOf(served.get(nodeId) ?? new Map());
+  const servedTotal = totalAt(served, nodeId);
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const ownFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 

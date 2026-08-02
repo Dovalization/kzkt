@@ -12,6 +12,20 @@ export type ClassRates = Map<string, number>;
 export const totalOf = (rates: ClassRates): number =>
   [...rates.values()].reduce((sum, rate) => sum + rate, 0);
 
+/**
+ * Every class's rate at one node, summed — `0` for a node the map does not
+ * mention.
+ *
+ * These maps are keyed by node and are total over the scene in practice, but
+ * `Map.get` cannot say so, so every call site was spelling the same
+ * `totalOf(x.get(id) ?? new Map())` and allocating an empty map to throw away.
+ * A node nothing reaches offers zero, which is the answer either way.
+ */
+export const totalAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): number => {
+  const rates = byNode.get(nodeId);
+  return rates ? totalOf(rates) : 0;
+};
+
 export const addRate = (rates: ClassRates, classId: string, amount: number): void => {
   rates.set(classId, (rates.get(classId) ?? 0) + amount);
 };

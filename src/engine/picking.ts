@@ -1,5 +1,5 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
-import { resolvePositions } from "./layout";
+import { placedNodes, resolvePositions } from "./layout";
 import { containsPoint, nodeBounds, portAnchors, portBounds, stepperBounds } from "./node-geometry";
 
 import type { Point, Projector } from "./projection";
@@ -77,23 +77,21 @@ export function pickAt(
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
-  const positions = resolvePositions(scene);
+  const nearestNode = placedNodes(scene).reduce<{ hit: Hit; depth: number } | undefined>(
+    (nearest, { node, position }) => {
+      const hit = hitWithin(node.id, position, components.get(node.component), world);
+      if (!hit) return nearest;
 
-  const onNode = scene.nodes.reduce<{ hit: Hit; depth: number } | undefined>((nearest, node) => {
-    const position = positions.get(node.id);
-    if (!position) return nearest;
+      const depth = projector.depthAt(position);
+      if (nearest && nearest.depth <= depth) return nearest;
 
-    const hit = hitWithin(node.id, position, components.get(node.component), world);
-    if (!hit) return nearest;
-
-    const depth = projector.depthAt(position);
-    if (nearest && nearest.depth <= depth) return nearest;
-
-    return { hit, depth };
-  }, undefined)?.hit;
+      return { hit, depth };
+    },
+    undefined,
+  );
 
   // Nodes are drawn over edges, so they win the pointer over them too.
-  return onNode ?? nearestEdge(scene, components, positions, world);
+  return nearestNode?.hit ?? nearestEdge(scene, components, resolvePositions(scene), world);
 }
 
 /**
@@ -188,14 +186,9 @@ export function nodesInScreenRect(scene: Scene, projector: Projector, rect: Scre
   const quad = groundQuad(projector, rect);
   if (quad.length !== 4) return [];
 
-  const positions = resolvePositions(scene);
-
-  return scene.nodes
-    .filter((node) => {
-      const position = positions.get(node.id);
-      return position !== undefined && insideConvex(quad, position);
-    })
-    .map((node) => node.id);
+  return placedNodes(scene)
+    .filter(({ position }) => insideConvex(quad, position))
+    .map(({ node }) => node.id);
 }
 
 export const screenRectFrom = (from: Point, to: Point): ScreenRect => ({

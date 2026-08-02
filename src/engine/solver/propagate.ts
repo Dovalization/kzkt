@@ -1,4 +1,4 @@
-import { type ClassRates, totalOf } from "./class-rates";
+import { type ClassRates, totalAt } from "./class-rates";
 import { advanceRound, resolveRoundFacts, type SceneIndex, servedFrom } from "./resolve";
 
 import type { SolveOutcome, SolveResult } from "../schema";
@@ -95,12 +95,7 @@ const undampedDeltaOf = (
   undamped: ReadonlyMap<string, ClassRates>,
   nodeIds: readonly string[],
 ): Map<string, number> =>
-  new Map(
-    nodeIds.map((nodeId) => [
-      nodeId,
-      totalOf(undamped.get(nodeId) ?? new Map()) - totalOf(offered.get(nodeId) ?? new Map()),
-    ]),
-  );
+  new Map(nodeIds.map((nodeId) => [nodeId, totalAt(undamped, nodeId) - totalAt(offered, nodeId)]));
 
 /**
  * `offered + α(F(offered) − offered)`, elementwise over every node and class.
@@ -160,10 +155,7 @@ export const classifyStalledOutcome = (
 ): Exclude<SolveOutcome, "settled"> => {
   if (alpha < 1) return "oscillating";
 
-  const totalOffered = nodeIds.reduce(
-    (sum, nodeId) => sum + totalOf(offered.get(nodeId) ?? new Map()),
-    0,
-  );
+  const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
   const totalDelta = previousDelta
     ? [...previousDelta.values()].reduce((sum, delta) => sum + Math.abs(delta), 0)
     : 0;
@@ -198,7 +190,7 @@ export const divergenceAt = (
       const capacity = sceneIndex.nodes.get(nodeId)?.capacity;
       const amplification =
         capacity && capacity.effectiveRps > 0
-          ? totalOf(offered.get(nodeId) ?? new Map()) / capacity.effectiveRps
+          ? totalAt(offered, nodeId) / capacity.effectiveRps
           : 0;
       return amplification > found.amplification ? { nodeId, amplification } : found;
     },
@@ -209,7 +201,7 @@ export const divergenceAt = (
 
   const largest = nodeIds.reduce<{ nodeId: string; total: number }>(
     (found, nodeId) => {
-      const total = totalOf(offered.get(nodeId) ?? new Map());
+      const total = totalAt(offered, nodeId);
       return total > found.total ? { nodeId, total } : found;
     },
     { nodeId: "", total: 0 },
