@@ -40,7 +40,7 @@ over a presentation failure.**
 | 7. The findings surface                         | done  |
 | 8. Interrogation — what breaks if this dies     | done  |
 | 9. Interrogation — where's my bottleneck at 10× | done  |
-| 10. Tests, and the false-positive guard         | todo  |
+| 10. Tests, and the false-positive guard         | done  |
 
 ---
 
@@ -763,6 +763,61 @@ _the tell is that the fixed version trips the rule as loudly as the broken one._
 correct code gets worked around — renamed, restructured, or disabled — and takes the checker's
 credibility with it._ And `:1291` — a rule that stops firing is the harder failure to notice,
 which is why the silent half is asserted rather than assumed.
+
+**Done when:** every shipped rule is asserted in both directions, and nothing exported by this
+milestone is untested. — **Met.** 408 tests, up from 292 at the start of the phase.
+
+| Suite             | Tests |
+| ----------------- | ----- |
+| `rule-schema`     | 12    |
+| `rule-predicates` | 27    |
+| `rule-matcher`    | 12    |
+| `rule-evaluate`   | 17    |
+| `rule-corpus`     | 24    |
+| `counterfactual`  | 8     |
+| `traffic-sweep`   | 10    |
+
+Named per subject rather than the `matcher.test.ts` / `rules.test.ts` this section first
+guessed at, so the prefix groups them and nothing collides with the solver's own suites.
+
+### The guard needed a guard
+
+Most of this landed alongside its own step, so the work here was auditing rather than writing —
+and the audit found the false-positive guard was enforced **by convention**. It was a hand-
+written `describe` per rule, which means a seventh rule added without one ships untested while
+the file still reads as complete. That is precisely the defect the rules themselves are written
+to avoid: it looked like coverage.
+
+It is a table now, checked against `loadRuleRegistry()`. Verified by dropping a seventh rule
+into `registry/rules/` and watching the suite fail on both `ships six rules, not sixty` and
+`tests every rule it ships` — because `eslint.config.ts` is right that a fence nobody has seen
+bite is a comment.
+
+Each case also names its repair — _"bound the wait with a timeout"_, _"batch the calls away"_ —
+so the generated test reads `goes quiet once you give the callee room`. A reader can check that
+the repair is a real fix rather than a differently-shaped scene that happens not to match, which
+is the only thing separating this guard from a second way of asserting the rule fires.
+
+The discriminations that are **not** repairs are kept separate and hand-written: a
+single-replica stateless service, an evenly distributed store at the same load, a service that
+is simply busy rather than blocked. Those are where each rule stops being another way of saying
+"something is busy", and they do not fit a generated pair.
+
+### What is not tested, deliberately
+
+**No component tests.** There are none anywhere in this repo and this milestone did not start
+the practice; the four new UI surfaces were checked in the browser instead, which is where the
+last three milestones found the bugs the suite missed — and did again here, twice.
+
+**`solve.oscillates` and `solve.still-settling` still have no direct assertion**, carried over
+from Milestone 2. Both need a scene where damping engages, and `DEVLOG.md` records that none of
+Phase 2's fixtures ever did. Constructing one is real work and it is Milestone 2's debt, not
+this one's. Recorded rather than quietly skipped.
+
+Five exported symbols are unreferenced by any test — `BreakingPoint`, `MatchSet`, `NodeImpact`,
+`RuleContext`, `SolveComparison`. All five are types, which erase at build and are exercised
+through the functions that return them. Every exported **function** in `engine/rules/` and
+`engine/counterfactual.ts` is covered.
 
 ---
 

@@ -216,7 +216,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 7. The findings surface                         | done  |
 | 8. Interrogation — what breaks if this dies     | done  |
 | 9. Interrogation — where's my bottleneck at 10× | done  |
-| 10. Tests, and the false-positive guard         | todo  |
+| 10. Tests, and the false-positive guard         | done  |
 
 The rule format needed almost nothing invented — `Rule`, `Matcher`,
 `NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0
