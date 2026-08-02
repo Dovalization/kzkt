@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyStalledOutcome, divergenceAt } from "@/engine/solver/propagate";
+import { classifyStalledOutcome, detectOscillation, divergenceAt } from "@/engine/solver/propagate";
 import { buildSceneIndex } from "@/engine/solver/scene-index";
 import { loadComponentRegistry } from "@/lib/registry";
 
@@ -24,8 +24,8 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 100]])],
     ]);
     const previousDelta = new Map([
-      ["a", 0.0001],
-      ["b", 0.0001],
+      ["a", new Map([["default", 0.0001]])],
+      ["b", new Map([["default", 0.0001]])],
     ]);
 
     expect(classifyStalledOutcome(0.5, offered, previousDelta, nodeIds)).toBe("oscillating");
@@ -39,8 +39,8 @@ describe("classifyStalledOutcome", () => {
     ]);
     // 500 / 2000 total = 25% round-over-round movement, well past the 1% cut.
     const previousDelta = new Map([
-      ["a", 500],
-      ["b", 0],
+      ["a", new Map([["default", 500]])],
+      ["b", new Map([["default", 0]])],
     ]);
 
     expect(classifyStalledOutcome(1, offered, previousDelta, nodeIds)).toBe("growing");
@@ -53,8 +53,8 @@ describe("classifyStalledOutcome", () => {
     ]);
     // 1 / 2000 total = 0.05% round-over-round movement, under the 1% cut.
     const previousDelta = new Map([
-      ["a", 1],
-      ["b", 0],
+      ["a", new Map([["default", 1]])],
+      ["b", new Map([["default", 0]])],
     ]);
 
     expect(classifyStalledOutcome(1, offered, previousDelta, nodeIds)).toBe("unfinished");
@@ -63,6 +63,47 @@ describe("classifyStalledOutcome", () => {
   it("reports unfinished rather than growing when there is no delta history at all", () => {
     const offered = new Map([["a", new Map([["default", 1000]])]]);
     expect(classifyStalledOutcome(1, offered, undefined, ["a"])).toBe("unfinished");
+  });
+});
+
+describe("detectOscillation", () => {
+  it("sees two classes flipping in antiphase under a flat node total", () => {
+    // The model's one oscillation source IS per-class — share and carries
+    // against proportional shedding — and that mechanism can flip two
+    // classes in opposite directions while the node's total never moves.
+    // A detector on totals would let exactly the oscillation damping exists
+    // for walk straight past it.
+    const previous = new Map([
+      [
+        "a",
+        new Map([
+          ["reads", 100],
+          ["writes", -100],
+        ]),
+      ],
+    ]);
+    const current = new Map([
+      [
+        "a",
+        new Map([
+          ["reads", -100],
+          ["writes", 100],
+        ]),
+      ],
+    ]);
+
+    expect(detectOscillation(previous, current)).toBe(true);
+  });
+
+  it("stays quiet while every class keeps its direction", () => {
+    const previous = new Map([["a", new Map([["reads", 100]])]]);
+    const current = new Map([["a", new Map([["reads", 40]])]]);
+
+    expect(detectOscillation(previous, current)).toBe(false);
+  });
+
+  it("needs history — the first round cannot flip", () => {
+    expect(detectOscillation(undefined, new Map([["a", new Map([["reads", -5]])]]))).toBe(false);
   });
 });
 
@@ -112,8 +153,8 @@ describe("divergenceAt", () => {
       ["echo", new Map([["default", 2000]])],
     ]);
     const previousDelta = new Map([
-      ["client", 50],
-      ["echo", 400],
+      ["client", new Map([["default", 50]])],
+      ["echo", new Map([["default", 400]])],
     ]);
 
     const result = divergenceAt(sceneIndex, offered, previousDelta);

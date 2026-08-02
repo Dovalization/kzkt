@@ -1,4 +1,4 @@
-import { type ClassRates, totalAt } from "./class-rates";
+import { type ClassRates, ratesAt, totalAt, totalOf } from "./class-rates";
 import { advanceRound, resolveRoundFacts } from "./resolve";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
@@ -27,6 +27,13 @@ const MAX_ITERATIONS = 64;
  * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
  * to check. The floor exists only so the check stays finite near zero
  * traffic; at this magnitude it never binds inside the fixture range.
+ *
+ * Tested against the UNDAMPED next round — the residual `F(x) − x` — never
+ * the damped step. A damped step is the residual times α, so testing it
+ * quietly loosens ε by 1/α exactly when damping is active: at the 0.125
+ * floor, a solve could declare itself settled while still 8ε from the fixed
+ * point. Measured on the residual, ε means the same thing damped or not,
+ * and with α = 1 the two tests are bit-identical.
  */
 const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
 const CONVERGENCE_FLOOR_RPS = 0.001;
@@ -66,21 +73,32 @@ const hasConverged = (
  */
 interface SettleState {
   readonly alpha: number;
-  readonly previousDelta: ReadonlyMap<string, number> | undefined;
+  readonly previousDelta: ReadonlyMap<string, ClassRates> | undefined;
 }
 
 const INITIAL_SETTLE_STATE: SettleState = { alpha: 1, previousDelta: undefined };
 
-/** A sign flip in any node's round-over-round delta, the model's one oscillation source. */
-const detectOscillation = (
-  previous: ReadonlyMap<string, number> | undefined,
-  current: ReadonlyMap<string, number>,
+/**
+ * A sign flip in any node's, for any class's, round-over-round delta.
+ *
+ * Per class rather than on node totals, because the model's one oscillation
+ * source IS per-class — share/`carries`/fan-out against proportional
+ * shedding — and that mechanism can flip two classes in antiphase while
+ * their node's total holds perfectly flat. Watching totals would let exactly
+ * the oscillation damping exists for walk past the detector, and the cap
+ * would then misreport it as `unfinished` rather than `oscillating`.
+ */
+export const detectOscillation = (
+  previous: ReadonlyMap<string, ClassRates> | undefined,
+  current: ReadonlyMap<string, ClassRates>,
 ): boolean =>
   previous !== undefined &&
-  [...current].some(([nodeId, delta]) => {
-    const previousValue = previous.get(nodeId) ?? 0;
-    return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
-  });
+  [...current].some(([nodeId, deltas]) =>
+    [...deltas].some(([classId, delta]) => {
+      const previousValue = previous.get(nodeId)?.get(classId) ?? 0;
+      return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
+    }),
+  );
 
 /**
  * `0.5` is the right first value for a reason worth stating: the damped
@@ -95,8 +113,24 @@ const undampedDeltaOf = (
   offered: ReadonlyMap<string, ClassRates>,
   undamped: ReadonlyMap<string, ClassRates>,
   nodeIds: readonly string[],
-): Map<string, number> =>
-  new Map(nodeIds.map((nodeId) => [nodeId, totalAt(undamped, nodeId) - totalAt(offered, nodeId)]));
+): Map<string, ClassRates> =>
+  new Map(
+    nodeIds.map((nodeId) => {
+      const before = ratesAt(offered, nodeId);
+      const after = ratesAt(undamped, nodeId);
+      const classIds = new Set([...before.keys(), ...after.keys()]);
+
+      return [
+        nodeId,
+        new Map(
+          [...classIds].map((classId) => [
+            classId,
+            (after.get(classId) ?? 0) - (before.get(classId) ?? 0),
+          ]),
+        ),
+      ] as const;
+    }),
+  );
 
 /**
  * `offered + α(F(offered) − offered)`, elementwise over every node and class.
@@ -151,14 +185,16 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
 export const classifyStalledOutcome = (
   alpha: number,
   offered: ReadonlyMap<string, ClassRates>,
-  previousDelta: ReadonlyMap<string, number> | undefined,
+  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
   nodeIds: readonly string[],
 ): Exclude<SolveOutcome, "settled"> => {
   if (alpha < 1) return "oscillating";
 
   const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
+  // Net per node — the growth question is about load still arriving, and a
+  // per-class rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
-    ? [...previousDelta.values()].reduce((sum, delta) => sum + Math.abs(delta), 0)
+    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalOf(deltas)), 0)
     : 0;
 
   return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
@@ -199,7 +235,7 @@ const highestScoring = (
 export const divergenceAt = (
   sceneIndex: SceneIndex,
   offered: ReadonlyMap<string, ClassRates>,
-  previousDelta: ReadonlyMap<string, number> | undefined,
+  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
 ): Divergence | undefined => {
   const nodeIds = [...sceneIndex.nodes.keys()];
 
@@ -222,7 +258,7 @@ export const divergenceAt = (
 
   // `busiest.score` is its offered total, positive by construction — so this
   // needs no divide-by-zero guard.
-  const movedThisRound = Math.abs(previousDelta?.get(busiest.nodeId) ?? 0);
+  const movedThisRound = previousDelta ? Math.abs(totalAt(previousDelta, busiest.nodeId)) : 0;
 
   return {
     kind: "growth-per-round",
@@ -283,7 +319,9 @@ const settle = (
   const alpha = nextAlpha(state.alpha, oscillating);
   const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, classIds);
 
-  return hasConverged(offered, next, nodeIds)
+  // Converged means the RESIDUAL is small — offered against F(offered), not
+  // against the damped step. See the note on the epsilon above.
+  return hasConverged(offered, undamped, nodeIds)
     ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
     : settle(sceneIndex, entries, classIds, next, iteration + 1, {
         alpha,
