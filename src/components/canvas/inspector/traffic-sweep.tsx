@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/engine/counterfactual";
+import { formatUtilisation } from "@/engine/format";
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
@@ -113,7 +114,7 @@ function BreakingPointRow({ label, point }: BreakingPointRowProps) {
           this the reader cannot tell which one is full and which is merely
           waiting behind it.
         */}
-        <span className="text-muted-foreground/70">{Math.round(point.utilisation * 100)}% · </span>
+        <span className="text-muted-foreground/70">{formatUtilisation(point.utilisation)} · </span>
         <span className="text-destructive">{formatFactor(point.atTrafficFactor)}</span>
       </span>
     </div>

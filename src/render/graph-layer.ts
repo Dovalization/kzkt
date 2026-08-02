@@ -1,6 +1,7 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
 import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
+import { formatUtilisation } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import {
   nodeBounds,
@@ -366,7 +367,7 @@ const captionFor = (drawable: DrawableNode): string => {
   const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
 
   return hasCeiling
-    ? `${heading}\n${Math.round(state.utilisation * 100)}% · ${latency}`
+    ? `${heading}\n${formatUtilisation(state.utilisation)} · ${latency}`
     : `${heading}\n${latency}`;
 };
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatUtilisation } from "@/engine/format";
+
 import { useSceneStore } from "../scene-provider";
 import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
@@ -29,7 +31,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <section className="flex flex-col gap-1 border-t border-border p-4">
           <Readout
             label={STATUS_LABEL[state.status]}
-            value={`${String(Math.round(state.utilisation * 100))}%`}
+            value={formatUtilisation(state.utilisation)}
           />
           <Readout label="offered" value={`${String(Math.round(state.offeredRps))} rps`} />
           <Readout label="p99" value={`${String(Math.round(state.latencyMs))} ms`} />
