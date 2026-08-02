@@ -26,7 +26,8 @@ a number against reality.
 | `ROADMAP.md`           | **Sequencing and status.** Phases, and what is locked.             |
 | `DEVLOG.md`            | Narrative log, one entry per phase. Written as it happens.         |
 | `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
-| `docs/MILESTONE-2.md`  | **Phase 2 in detail — the current milestone.**                     |
+| `docs/MILESTONE-2.md`  | Phase 2 in detail — retries and the fixed point. Closed.           |
+| `docs/MILESTONE-3.md`  | **Phase 3 in detail — the current milestone.**                     |
 | `registry/`            | Real files that parse. Keep them valid — they're the test corpus.  |
 | `code-style.md`        | TypeScript, React and Next conventions. Binding, not aspirational. |
 | `docs/pixi-notes.md`   | Pixi v8 traps found here. Not an API reference — use `context7`.   |
@@ -208,3 +209,17 @@ Don't resolve these silently — flag them.
   entirely, which is wrong for request/reply-over-a-queue
 - Whether scenarios survive as onboarding material
 - Whether cost modelling lands day one or after the solver settles
+- **Container authoring.** Containers are visual grouping only — nothing in the UI
+  creates one or assigns a child. `NodePredicate.inContainer` and
+  `EdgePredicate.crossesContainer` are implemented by the Phase 3 matcher and declared
+  by no rule for exactly that reason: a rule that matches nothing reads as coverage.
+  Half the interesting checks — what fails together, what crosses a trust boundary —
+  are waiting on this. `docs/MILESTONE-3.md` §5
+- **Multi-class workloads.** The default workload declares one class and nothing can add
+  a second, so `Edge.carries` and every per-class field are exercised by one value. It
+  is also what blocks `cache.on-write-path`, the rule that would carry the corpus's own
+  best line — _"a cache does NOT help writes"_ — into the matcher
+- **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
+  wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
+  about replica counts. A product decision about what a freshly-dropped node claims to
+  be, not a rule

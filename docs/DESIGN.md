@@ -186,6 +186,28 @@ Until then a component that writes one gets a loud failure naming the field, whi
 honest behaviour for a hatch that does not exist. **Re-ask when a real component cannot be
 expressed by an archetype plus `affects` — not on a schedule.**
 
+### The same precedent, applied to `Matcher.path` — REMOVED at the Phase 3 gate
+
+_(2026-08-01.)_ `Matcher` carried a `path` arm — a sequence of alternating node and edge
+predicates, matched by walking the graph. It was declared in the first schema draft, before
+there was a rule corpus to test it against, and nothing ever imported it.
+
+Cut on the same basis as `Expr`, and it is worth naming the pattern rather than treating
+this as a second isolated incident. Both were general mechanisms specified ahead of the
+concrete need. Both survived review because generality is hard to argue against in the
+abstract. Both fell the moment someone wrote down what the corpus actually required — for
+`Expr`, that every capacity value was a literal; for `path`, that every candidate rule wanted
+exactly one thing from it: the node at each end of an edge.
+
+So `EdgePredicate` gained `from` and `to` instead. That is the fixed node → edge → node shape,
+at the one position it is wanted, with no walker and no backtracking — and the net schema
+change is smaller than the arm it replaces. Longer paths stay unexpressible.
+
+**Re-ask when a real rule cannot be written without a walk.** Reinstating is one arm, the same
+as `Expr`. The general lesson is the one worth keeping: in a data format, the cost of a
+mechanism nobody has used yet is not the code, it is that contributors can write documents
+against it which parse, validate, and do nothing.
+
 Notable decisions:
 
 - **`doesNot`** on components — what the thing does _not_ do. Cheapest known defence

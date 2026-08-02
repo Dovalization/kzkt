@@ -198,9 +198,44 @@ real read-only findings strip in place of the old bare `diverging` chip.
 
 ### Phase 3 — Rules and the matcher
 
-Six rules, not sixty. Severity-ranked, collapsed by default, plus explicit
-interrogation modes — what breaks if this dies, where is my bottleneck at 10x,
-compare this to before I added the queue.
+Six rules, not sixty. Severity-ranked, collapsed by default, plus two explicit
+interrogation modes — what breaks if this dies, and where is my bottleneck at
+10x. Rules push, interrogation pulls; a tool with only the first is a linter.
+
+Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
+
+| Step                                            | State |
+| ----------------------------------------------- | ----- |
+| 0. Schema — the changes that get dearer later   | todo  |
+| 1. The trust boundary — rules load and validate | todo  |
+| 2. Leaf predicates                              | todo  |
+| 3. The matcher                                  | todo  |
+| 4. Ranking and supersession                     | todo  |
+| 5. The six rules                                | todo  |
+| 6. Where rules run                              | todo  |
+| 7. The findings surface                         | todo  |
+| 8. Interrogation — what breaks if this dies     | todo  |
+| 9. Interrogation — where's my bottleneck at 10× | todo  |
+| 10. Tests, and the false-positive guard         | todo  |
+
+The rule format needed almost nothing invented — `Rule`, `Matcher`,
+`NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0
+and are imported by nothing. What this phase does is decide and connect them.
+Two schema changes fall out of that: `Matcher.path` is removed on the same
+evidence-first basis as `Expr`, and `EdgePredicate` gains `from`/`to` instead —
+the fixed node → edge → node shape is what rules actually wanted from `path`.
+
+### Phase 3.5 — Design diff and run history
+
+**Split out of Phase 3**, which originally carried all three interrogation
+modes. _Compare this to before I added the queue_ is a different machine from a
+counterfactual solve: it needs `SceneDiff` implemented and a history rail to
+pick a point from.
+
+The substrate is already built and unused. `sceneAt()` reconstructs the scene at
+any cursor, `SceneDiff` is fully typed with a solved `impact` block, and `solve()`
+is pure so re-solving an earlier snapshot is exact rather than approximate. This
+is items 3 and 4 of `docs/DESIGN.md`'s committed UX-as-capability list.
 
 ### Phase 4 — Scenarios, beats, and grading
 
