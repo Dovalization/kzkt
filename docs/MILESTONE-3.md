@@ -38,7 +38,7 @@ over a presentation failure.**
 | 5. The six rules                                | done  |
 | 6. Where rules run                              | done  |
 | 7. The findings surface                         | done  |
-| 8. Interrogation — what breaks if this dies     | todo  |
+| 8. Interrogation — what breaks if this dies     | done  |
 | 9. Interrogation — where's my bottleneck at 10× | todo  |
 | 10. Tests, and the false-positive guard         | todo  |
 
@@ -630,7 +630,65 @@ competitor's `Chaos` tab as unexamined, and it sits directly in front of this mo
 before deciding how far this goes.
 
 **Done when:** killing a node answers with what changed, and the scene is provably untouched —
-same content hash before and after.
+same content hash before and after. — **Met**, 8 tests, and the untouched half is asserted
+through `hashScene` rather than object equality: that hash is what a design's identity _is_.
+
+Killing the store on the seed chain now reads:
+
+```
+IF THIS DIES
+p99      −4 ms
+errors   +60.0%
+TAKES WITH IT
+Client       +99.9% errors
+App Server   +99.9% errors
+```
+
+### The bug that had been waiting for a caller
+
+**A node the solver reported as `down` was serving 100% of its load.**
+`Capacity.effectiveRps` is `0` in two situations that mean opposite things — a client, which
+declares no `rpsPerReplica` and is a traffic source, and a node scaled to zero replicas, which
+is dead. `servedFrom`'s guard was `effectiveRps > 0`, which read both as "no ceiling" and
+served everything through.
+
+Nothing caught it because nothing had ever produced a dead node. `statusFor` has returned
+`down` since Milestone 1 with no caller, so the branch and the rest of the model had never been
+in the same room. **A declared-and-never-driven branch agreeing with the model turns out to be
+a coincidence** — this is the fourth thing this milestone has found sitting behind that
+pattern, after `Rule`, `Derivation.contributors` and `Rule.title`.
+
+Fixed by discriminating on `resolved.rpsPerReplica`, exactly as `statusFor` already does:
+whether a thing has a throughput limit at all is a property of the component, not of how many
+copies are running. `tests/solver-parity.test.ts` did not move a digit — the only behaviour
+that changes is a case that was previously incoherent.
+
+### The answer is in errors, not in status
+
+The design above said "per-node status transitions", and that would have shipped an empty
+answer for the case the feature exists to explain. **A hard-down dependency fails fast.** Its
+latency collapses to its own service time, so callers are never blocked, their occupancy never
+rises, and `status` — driven by utilisation and in-flight work — does not move at all. The app
+server stays `Healthy` while losing 99.9% of its requests.
+
+So `NodeImpact` reports `errorRate` always and `status` only when there is one to report. The
+same property shows up in the headline: **killing the store makes p99 go _down_ by 4 ms**,
+which is correct, initially startling, and precisely the kind of thing a tool for reasoning
+about systems should be willing to say.
+
+### Two things the browser found
+
+`system.totalRps` is the rate _entering_ the graph, so it never moves under a node kill — the
+panel showed a permanent `served +0 rps`, which reads as a number that failed to update rather
+than one that correctly did not. Now rendered only when it moved; the field stays on
+`SolveComparison` because the traffic sweep does move it.
+
+And nodes are unlabelled until someone renames one, so "takes with it" was naming an id prefix:
+`4badaa52 · +99.9% errors`. It falls back to the registry's component name now — `Client`,
+`App Server` — which is what is written on the board.
+
+**Carried forward, still unresolved:** the competitor's `Chaos` tab remains unexamined
+(`docs/DESIGN.md:492`, `:530`), and it sits directly in front of this mode.
 
 ## 9. Interrogation — where's my bottleneck at 10×
 

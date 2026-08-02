@@ -1,6 +1,7 @@
 "use client";
 
 import { useSceneStore } from "../scene-provider";
+import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
 
@@ -74,6 +75,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       )}
 
       {state?.trace && <DerivationPanel derivation={state.trace} />}
+
+      <BlastRadius node={node} hasCapacity={(component.capacity.rpsPerReplica ?? 0) > 0} />
 
       {component.doesNot && component.doesNot.length > 0 && (
         <section className="flex flex-col gap-1 border-t border-border p-4">

@@ -8,7 +8,7 @@ import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { useInteraction } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 
-import type { Scene, SolveResult } from "@/engine/schema";
+import type { Scene, SolveInput, SolveResult } from "@/engine/schema";
 import type { ReactNode } from "react";
 
 /**
@@ -40,7 +40,8 @@ import type { ReactNode } from "react";
  * quietly stops meaning what it says.
  */
 interface Solved {
-  scene: Scene;
+  /** The whole pinned input, not just the scene — see `useSolveInput`. */
+  input: SolveInput;
   solution: SolveResult;
 }
 
@@ -55,16 +56,15 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   const workload = useScene((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
 
-  const solved = useMemo(
-    () => ({
+  const solved = useMemo(() => {
+    const input: SolveInput = {
       scene,
-      solution: solve(
-        { scene, workload, registryVersion: REGISTRY_VERSION, trafficFactor },
-        { components: REGISTRY },
-      ),
-    }),
-    [scene, workload, trafficFactor],
-  );
+      workload,
+      registryVersion: REGISTRY_VERSION,
+      trafficFactor,
+    };
+    return { input, solution: solve(input, { components: REGISTRY }) };
+  }, [scene, workload, trafficFactor]);
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }
@@ -78,4 +78,14 @@ const useSolved = (): Solved => {
 export const useSolution = (): SolveResult => useSolved().solution;
 
 /** The scene this answer was computed from — see `Solved` above. */
-export const useSolvedScene = (): Scene => useSolved().scene;
+export const useSolvedScene = (): Scene => useSolved().input.scene;
+
+/**
+ * Every pinned input, for asking a second question of the same design.
+ *
+ * A counterfactual has to solve the SAME workload, traffic factor and registry
+ * version as the answer it is compared against, or the delta reports the
+ * difference between two questions rather than the consequence of one change.
+ * Re-deriving those from the stores separately is how that goes wrong quietly.
+ */
+export const useSolveInput = (): SolveInput => useSolved().input;

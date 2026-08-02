@@ -40,7 +40,12 @@ export function Inspector() {
 
   const component = node ? REGISTRY.get(node.component) : undefined;
   if (node && component) {
-    return <NodePanel node={node} component={component} state={solution.nodes[node.id]} />;
+    // Keyed, so switching nodes remounts rather than re-renders: the blast
+    // radius holds a computed answer in local state, and an answer about the
+    // node you were just looking at is worse than no answer at all.
+    return (
+      <NodePanel key={node.id} node={node} component={component} state={solution.nodes[node.id]} />
+    );
   }
 
   return (
