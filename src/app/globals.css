@@ -35,6 +35,20 @@
   --accent-foreground: #dde4f0;
   --destructive: #e07070;
   --destructive-foreground: #0c0e1a;
+
+  /*
+   * The severity the chrome was missing. `--destructive` already carried
+   * `error`; `warn` had been raw Tailwind amber with a dead `dark:` variant
+   * since the findings strip landed, which made it the only status colour in
+   * the app not coming from a token.
+   *
+   * The hex is `STATUS_COLOUR.queueing` from the canvas palette on purpose, so
+   * a warning in the sidebar and an amber node on the board are the same
+   * colour rather than two approximations of one. The header above defers
+   * status colours until "there is a solver to drive them" — there is now.
+   */
+  --warning: #fbbf24;
+  --warning-foreground: #0c0e1a;
   --border: oklch(0.91 0.022 240 / 12%);
   --input: oklch(0.91 0.022 240 / 14%);
   --ring: oklch(0.65 0.11 235 / 40%);
@@ -75,6 +89,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 
+import { FindingsPanel } from "./findings-panel";
 import { FindingsProvider } from "./findings-provider";
 import { Inspector } from "./inspector";
 import { InteractionProvider } from "./interaction-provider";
@@ -57,14 +58,25 @@ export function Workspace({ account, design }: WorkspaceProps) {
             <div className="workspace">
               <TrafficBar />
               <Board />
-              <aside className="flex flex-col overflow-y-auto border-l border-border bg-card">
-                <div className="border-b border-border p-4 empty:hidden">{account}</div>
-                {design && (
-                  <div className="border-b border-border p-4">
-                    <SaveButton designId={design.id} />
-                  </div>
-                )}
-                <Inspector />
+              {/*
+                Two regions, and only the top one scrolls. The findings panel is
+                pinned to the bottom and sized by its own content, so opening it
+                takes room from the inspector rather than lengthening the column
+                — which is what "expands upward" has to mean inside a grid cell
+                of fixed height. `min-h-0` on both is what lets a flex child
+                shrink below its content instead of pushing the aside taller.
+              */}
+              <aside className="flex min-h-0 flex-col border-l border-border bg-card">
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="border-b border-border p-4 empty:hidden">{account}</div>
+                  {design && (
+                    <div className="border-b border-border p-4">
+                      <SaveButton designId={design.id} />
+                    </div>
+                  )}
+                  <Inspector />
+                </div>
+                <FindingsPanel />
               </aside>
             </div>
           </FindingsProvider>

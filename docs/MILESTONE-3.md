@@ -37,7 +37,7 @@ over a presentation failure.**
 | 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | done  |
 | 6. Where rules run                              | done  |
-| 7. The findings surface                         | todo  |
+| 7. The findings surface                         | done  |
 | 8. Interrogation — what breaks if this dies     | todo  |
 | 9. Interrogation — where's my bottleneck at 10× | todo  |
 | 10. Tests, and the false-positive guard         | todo  |
@@ -577,7 +577,36 @@ describing fails the same test for the same reason.
   while the first non-canvas selection source is being built
 
 **Done when:** a design with a real problem shows a ranked finding, collapsed, and clicking it
-selects what it names.
+selects what it names. — **Met**, checked at the canvas. At 8× the sidebar reads
+`● 3 findings · 2 errors · 1 warning · Show`, and opening it lists them ranked: two red rows,
+then the amber one, each with its title, its message and `1 edge`.
+
+**One click does both, and that turned out to be the right call rather than a compromise.**
+Clicking a row opens its `explain` _and_ selects its subjects — so choosing "Waiting
+indefinitely on something saturated" put the `api → db` edge under the inspector directly
+above, showing mode `sync`, fan-out 3, attempts 1, timeout `none`. The finding says what is
+wrong; the panel above it shows the fields that make it wrong; the board highlights the edge.
+Three surfaces, one gesture, no hunting for a secondary control.
+
+That is what "the two panels compose" was supposed to buy, and it is the first time the
+inspector has been driven by anything other than the canvas.
+
+**`Derivation.contributors` is clickable at last.** `schema.ts` has described them as
+"Clickable in the UI" since the first solver and nothing delivered it; the findings panel made
+selecting-from-the-sidebar an ordinary thing to do, so the last few lines were free. Clicking
+`default · 48,000 rps · 100%` on the store's derivation jumps to the edge that produced it —
+following a number back to its cause, which is the difference between a derivation you read
+and one you can argue with.
+
+**The style checker caught the file's shape**, RC008: props interfaces come before the
+component, subcomponents after. `traffic-bar.tsx` already did it that way and the new file
+did not.
+
+One observation, not fixed: **the selected-edge highlight is subtle.** The renderer swaps an
+edge to `PALETTE.nodeSelected`, which against the existing flow-dash blue is a small step —
+selecting an edge from the panel is unmistakable in the inspector and easy to miss on the
+board. Pre-existing Phase 1 treatment rather than anything this step introduced, and worth a
+look now that selection has a second source driving it.
 
 ## 8. Interrogation — what breaks if this dies
 

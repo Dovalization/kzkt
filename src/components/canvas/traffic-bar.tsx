@@ -3,12 +3,10 @@
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 
-import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
 
-import type { Finding } from "@/engine/schema";
 import type { ClassEntryRate } from "@/engine/workload";
 
 /**
@@ -51,7 +49,6 @@ export function TrafficBar() {
   const speedFactor = useInteraction((state) => state.speedFactor);
   const isRunning = useInteraction((state) => state.isRunning);
   const solution = useSolution();
-  const findings = useFindings();
 
   const { setTrafficFactor, setSpeedFactor, setRunning } = interaction.getState();
   const entries = classEntryRates(workload, trafficFactor);
@@ -103,42 +100,7 @@ export function TrafficBar() {
           {(solution.system.errorRate * 100).toFixed(1)}% shed
         </span>
       </div>
-
-      <FindingsStrip findings={findings} />
     </header>
-  );
-}
-
-const SEVERITY_CLASS: Record<Finding["severity"], string> = {
-  error: "bg-destructive/15 text-destructive",
-  warn: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  info: "bg-muted text-muted-foreground",
-};
-
-/**
- * Read-only, minimal on purpose — severity, message, subject, nothing
- * interactive. Reads the merged list now rather than `solve()`'s alone, so the
- * registry's rules reach a screen before the surface that does them justice
- * exists. Step 7 replaces this with the collapsed, ranked, clickable one.
- */
-function FindingsStrip({ findings }: { findings: Finding[] }) {
-  if (findings.length === 0) return null;
-
-  return (
-    <div className="flex w-full flex-wrap items-center gap-1.5">
-      {findings.map((finding) => (
-        <span
-          key={finding.ruleId}
-          title={`${finding.explain}${finding.subjects.length > 0 ? `\n\n${finding.subjects.map((subject) => `${subject.kind} ${subject.id}`).join(", ")}` : ""}`}
-          className={cn(
-            "max-w-xs truncate rounded px-1.5 py-0.5 text-[11px] font-medium",
-            SEVERITY_CLASS[finding.severity],
-          )}
-        >
-          {finding.message}
-        </span>
-      ))}
-    </div>
   );
 }
 

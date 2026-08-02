@@ -1,3 +1,9 @@
+"use client";
+
+import { selectEdge } from "@/store/interaction-store";
+
+import { useInteractionStore } from "../interaction-provider";
+
 import type { Derivation } from "@/engine/schema";
 
 interface DerivationPanelProps {
@@ -27,6 +33,8 @@ const formatTermValue = (term: Derivation["terms"][number]): string => {
  * disagrees can see exactly which input they disagree with.
  */
 export function DerivationPanel({ derivation }: DerivationPanelProps) {
+  const interaction = useInteractionStore();
+
   return (
     <section className="flex flex-col gap-2 border-t border-border p-4">
       <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Why</h3>
@@ -47,10 +55,21 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
           <h4 className="text-xs tracking-wide text-muted-foreground uppercase">
             Where it came from
           </h4>
+          {/*
+            Clickable, which `schema.ts` has claimed of `contributors` since the
+            first solver and nothing delivered until the findings panel made
+            selecting-from-the-sidebar an ordinary thing to do. Following a
+            number back to the edge that produced it is the difference between
+            a derivation you read and one you can argue with.
+          */}
           {derivation.contributors.map((contributor) => (
-            <div
+            <button
+              type="button"
               key={`${contributor.edgeId}:${contributor.classId ?? ""}`}
-              className="flex items-baseline justify-between gap-3"
+              onClick={() => {
+                interaction.getState().setSelection(selectEdge(contributor.edgeId));
+              }}
+              className="-mx-1 flex items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-accent/40"
             >
               <span className="truncate text-xs text-muted-foreground">
                 {contributor.classId ?? "all"}
@@ -58,7 +77,7 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
               <span className="font-mono text-xs">
                 {round(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
               </span>
-            </div>
+            </button>
           ))}
         </div>
       )}

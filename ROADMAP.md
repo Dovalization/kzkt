@@ -213,7 +213,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 | 4. Ranking and supersession                     | done  |
 | 5. The six rules                                | done  |
 | 6. Where rules run                              | done  |
-| 7. The findings surface                         | todo  |
+| 7. The findings surface                         | done  |
 | 8. Interrogation — what breaks if this dies     | todo  |
 | 9. Interrogation — where's my bottleneck at 10× | todo  |
 | 10. Tests, and the false-positive guard         | todo  |
