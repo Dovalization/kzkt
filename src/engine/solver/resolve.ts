@@ -193,7 +193,7 @@ function walkNode(
   served: ReadonlyMap<string, ClassRates>,
   memo: Map<string, WalkResult>,
 ): WalkResult {
-  const memoKey = `${nodeId} ${classId}`;
+  const memoKey = `${nodeId} ${classId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
 
