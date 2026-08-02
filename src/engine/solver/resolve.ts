@@ -242,7 +242,7 @@ function walkNode(
   const reachOf = (edge: Edge): number => {
     if (edge.carries && !edge.carries.includes(classId)) return 0;
     return (
-      forwardedFraction(entry?.component, entry?.resolved) *
+      forwardedFraction(entry?.component, entry?.resolved, sceneIndex.writeClassIds.has(classId)) *
       forClassOr<number>(edge.share, classId, 1)
     );
   };
@@ -450,6 +450,7 @@ export function advanceRound(
         rate,
         sourceEntry?.component,
         sourceEntry?.resolved,
+        sceneIndex.writeClassIds.has(classId),
       );
       if (base === 0) return;
 

@@ -64,11 +64,21 @@ export const classIdsOf = (input: SolveInput): readonly string[] =>
  * misses reach whatever is behind it, and that single line is the difference
  * between a cache looking like a decoration and looking like the reason the
  * database survives.
+ *
+ * It absorbs READS. `cache.yaml` has said so since it was written — _"Does NOT
+ * help writes — every write still reaches the datastore behind it"_ — and this
+ * function ignored it, because `hitRate` is one number and a class was an
+ * opaque id. A cache that absorbed 85% of a write class would have put the
+ * model in direct contradiction with the registry copy the finding quotes.
+ *
+ * `isWriteClass` is required rather than defaulted, so adding a call site is a
+ * decision the compiler makes you state.
  */
 export const forwardedFraction = (
   component: ComponentDef | undefined,
   resolved: ResolvedCapacity | undefined,
-): number => (component?.archetype === "cache" ? 1 - (resolved?.hitRate ?? 0) : 1);
+  isWriteClass: boolean,
+): number => (component?.archetype === "cache" && !isWriteClass ? 1 - (resolved?.hitRate ?? 0) : 1);
 
 /**
  * One edge's contribution to its target's offered load, for one class —
@@ -86,10 +96,11 @@ export function edgeContribution(
   servedFromSource: number,
   sourceComponent: ComponentDef | undefined,
   sourceResolved: ResolvedCapacity | undefined,
+  isWriteClass: boolean,
 ): number {
   if (edge.carries && !edge.carries.includes(classId)) return 0;
 
-  const forwarded = forwardedFraction(sourceComponent, sourceResolved);
+  const forwarded = forwardedFraction(sourceComponent, sourceResolved, isWriteClass);
   const fanout = forClassOr<number>(edge.fanout, classId, 1);
   const share = forClassOr<number>(edge.share, classId, 1);
 

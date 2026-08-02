@@ -5,7 +5,7 @@ import { solveKey } from "@/engine/solver/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { ComponentDef, Edge, Scene, SolveInput } from "@/engine/schema";
+import type { ComponentDef, Edge, Scene, SolveInput, WorkloadSpec } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };
@@ -394,6 +394,40 @@ describe("a cache on the read path", () => {
     expect(result.nodes.db?.status).toBe("down");
     expect(result.nodes.cache?.errorRate ?? 0).toBeGreaterThan(0.14);
     expect(result.nodes.cache?.errorRate ?? 1).toBeLessThan(0.16);
+  });
+
+  it("does not absorb a write class", () => {
+    // `cache.yaml`'s own words: "Does NOT help writes — every write still
+    // reaches the datastore behind it." The model said otherwise for as long
+    // as a class was an opaque id and `hitRate` was one number — a write class
+    // would have been absorbed at the read hit rate, and the rule that quotes
+    // that line would have fired on a board whose numbers contradicted it.
+    const halfWrites: WorkloadSpec = {
+      rps: 2000,
+      classes: [
+        { id: "read", label: "Reads", source: "client", rate: { share: 0.5 } },
+        { id: "write", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
+      ],
+    };
+    const result = solve({ ...at(1, cachedChain(0.85)), workload: halfWrites }, components);
+
+    // Every write reaches the store; 15% of reads do. So of 2000 rps offered
+    // at the cache, the store sees 1000 + 150 rather than 15% of everything.
+    expect(result.nodes.db?.offeredRps ?? 0).toBeCloseTo(1150, 0);
+    expect(result.nodes.db?.byClass?.write?.offeredRps ?? 0).toBeCloseTo(1000, 0);
+    expect(result.nodes.db?.byClass?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
+  });
+
+  it("still absorbs a class that declares no kind", () => {
+    // The default that keeps every workload written before `kind` existed
+    // meaning exactly what it meant. Absent is read, not unknown.
+    const untyped: WorkloadSpec = {
+      rps: 2000,
+      classes: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+    };
+    const result = solve({ ...at(1, cachedChain(0.85)), workload: untyped }, components);
+
+    expect(result.nodes.db?.offeredRps ?? 0).toBeCloseTo(300, 0);
   });
 });
 

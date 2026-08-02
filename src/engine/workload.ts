@@ -52,6 +52,19 @@ export function classEntryRates(
   });
 }
 
+/**
+ * The classes a cache cannot absorb.
+ *
+ * A set of ids rather than the classes themselves, because the solver keys
+ * everything on `classId` and handing it whole `TrafficClass` objects would put
+ * `label` and `color` — language-layer fields — inside the engine's hot path.
+ *
+ * Absent `kind` means read, so this is empty for every workload authored before
+ * the field existed, and the model behaves exactly as it did.
+ */
+export const writeClassIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
+  new Set(workload.classes.filter((each) => each.kind === "write").map((each) => each.id));
+
 export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
   return {
     rps: 2000,

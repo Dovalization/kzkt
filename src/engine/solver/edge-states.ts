@@ -36,6 +36,7 @@ const edgeClassLoads = (edge: Edge, sceneIndex: SceneIndex, flow: Flow): EdgeCla
         servedFromSource,
         sourceEntry?.component,
         sourceEntry?.resolved,
+        sceneIndex.writeClassIds.has(classId),
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.

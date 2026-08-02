@@ -73,6 +73,20 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  * held ~494 requests against 768 slots and was never blocked — it read
  * `queueing` only through the inflation, and is `healthy` now. At 8× it
  * holds ~2,384 against 768 and queues for real.
+ *
+ * ── A deliberate move that moves nothing here, recorded anyway ──
+ *
+ * A cache no longer absorbs a WRITE class: `forwardedFraction` returns 1 for
+ * one, so every write reaches the store behind it. `cache.yaml` has claimed
+ * exactly that since it was written — "Does NOT help writes" — while the model
+ * absorbed every class at the read hit rate.
+ *
+ * Nothing in this file moves, and that is the property worth pinning rather
+ * than a symptom of the change being inert: `TrafficClass.kind` is optional and
+ * absent means read, so every workload authored before it — including this
+ * file's `createDefaultWorkload` — is unaffected to the last digit. The move is
+ * real and is exercised in `tests/solve.test.ts`, where a half-write workload
+ * puts 1,150 rps on a store that a class-blind cache left at 300.
  */
 
 const REGISTRY = loadComponentRegistry();

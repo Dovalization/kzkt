@@ -31,11 +31,22 @@ export interface SceneIndex {
   edges: readonly Edge[];
   /** Sync out-edges, grouped by source — the post-order walk's recursion set. */
   syncOutEdges: ReadonlyMap<string, readonly Edge[]>;
+  /**
+   * The one thing here that comes from the workload rather than the scene.
+   *
+   * It rides along because every consumer of it already holds this index and
+   * would otherwise need the workload threaded beside it — a second parameter
+   * following the first through the walk, the round and the edge readouts, to
+   * answer one question. Ids only, so no language-layer field reaches the
+   * solver (invariant 10).
+   */
+  writeClassIds: ReadonlySet<string>;
 }
 
 export function buildSceneIndex(
   scene: Scene,
   components: ReadonlyMap<string, ComponentDef>,
+  writeClassIds: ReadonlySet<string>,
 ): SceneIndex {
   const nodes = new Map<string, SceneIndexEntry>(
     scene.nodes.map((node) => {
@@ -53,7 +64,7 @@ export function buildSceneIndex(
       return byNode;
     }, new Map<string, Edge[]>());
 
-  return { nodes, edges: scene.edges, syncOutEdges };
+  return { nodes, edges: scene.edges, syncOutEdges, writeClassIds };
 }
 
 /**

@@ -8,6 +8,9 @@ import type { Scene } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 
+/** No class here is a write, and none of these scenes has a cache to care. */
+const NO_WRITE_CLASSES: ReadonlySet<string> = new Set();
+
 /**
  * Direct tests of the classification helpers, in the tradition of
  * `tests/failure.test.ts` — the end-to-end scenes that would exercise
@@ -120,7 +123,7 @@ describe("divergenceAt", () => {
   };
 
   it("picks the node offering the most relative to its own ceiling when one exists", () => {
-    const sceneIndex = buildSceneIndex(scene, REGISTRY);
+    const sceneIndex = buildSceneIndex(scene, REGISTRY, NO_WRITE_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 100]])],
       // api's rpsPerReplica × 6 replicas is well above this, so this alone
@@ -147,7 +150,7 @@ describe("divergenceAt", () => {
         { id: "echo", component: "traffic.client", replicas: 1 },
       ],
     };
-    const sceneIndex = buildSceneIndex(uncapped, REGISTRY);
+    const sceneIndex = buildSceneIndex(uncapped, REGISTRY, NO_WRITE_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 500]])],
       ["echo", new Map([["default", 2000]])],

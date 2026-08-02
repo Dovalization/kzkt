@@ -1,3 +1,4 @@
+import { writeClassIdsOf } from "../workload";
 import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
 import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./class-rates";
 import { edgeStates } from "./edge-states";
@@ -84,7 +85,14 @@ const contributorsTo = (
         .map(([classId, rate]) => ({
           edgeId: edge.id,
           classId,
-          rps: edgeContribution(edge, classId, rate, sourceEntry?.component, sourceEntry?.resolved),
+          rps: edgeContribution(
+            edge,
+            classId,
+            rate,
+            sourceEntry?.component,
+            sourceEntry?.resolved,
+            sceneIndex.writeClassIds.has(classId),
+          ),
         }));
     })
     .sort((left, right) => right.rps - left.rps);
@@ -129,7 +137,7 @@ interface SettledNode {
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
-  const sceneIndex = buildSceneIndex(input.scene, components);
+  const sceneIndex = buildSceneIndex(input.scene, components, writeClassIdsOf(input.workload));
   const entries = entryRates(input);
   const classIds = classIdsOf(input);
   const flow = propagate(sceneIndex, entries, classIds);

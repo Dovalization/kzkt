@@ -573,6 +573,21 @@ export const TrafficClass = z.object({
    */
   rate: z.union([z.object({ share: z.number() }), z.object({ rps: NumericValue })]),
 
+  /**
+   * What this class does to the data, for the archetypes whose behaviour
+   * depends on it.
+   *
+   * A closed pair, unlike `id`, and deliberately: this is not a label, it is
+   * the discriminator a cache reads to decide whether it can absorb a request
+   * at all. `"batch"` or `"analytics"` are not missing values — they describe
+   * where traffic comes from, which `source` and `rate` already say.
+   *
+   * Optional, and absent means read. Every workload in existence predates it,
+   * and requiring it would invalidate every stored row to state what they all
+   * already mean.
+   */
+  kind: z.enum(["read", "write"]).optional(),
+
   payloadBytes: NumericValue.optional(),
   /** Legend colour on the canvas. */
   color: z.string().optional(),
