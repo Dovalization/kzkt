@@ -29,9 +29,17 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  *    has said "bounded queue, overflow → rejection" since Phase 0 and nothing
  *    read it, so a store declaring 1,024 reported 57,344 waiting.
  *
- * That `latencyMs`, `utilisation`, `servedRps` and every `status` here are
- * untouched is the useful part: the corrections reach occupancy and nothing
- * else, which is what they were supposed to do.
+ * That `latencyMs`, `utilisation` and every `status` were untouched by those two
+ * is the useful part: they reach occupancy and nothing else.
+ *
+ * `servedRps`, at the same audit. `shedAbove` is described by `CapacitySpec` as
+ * the utilisation where a component "begins shedding rather than queueing", and
+ * nothing behaved: a store declaring `0.9` reported `shedding` from 90% while
+ * serving every request. A shedder refuses work BEFORE saturation on purpose,
+ * so the accepted rate is now the shed threshold — the nosql store serves
+ * 10,800 rather than 12,000, which is its declared 90%. The cycle's offered
+ * figures move with it, because less served upstream is less offered
+ * downstream, and it still settles.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -210,7 +218,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 24000,
-      servedRps: 12000,
+      servedRps: 10800,
       utilisation: 2,
       latencyMs: 1199.999999999999,
       queueDepth: 1024,
@@ -242,7 +250,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 48000,
-      servedRps: 12000,
+      servedRps: 10800,
       utilisation: 4,
       latencyMs: 1199.999999999999,
       queueDepth: 1024,
@@ -357,23 +365,23 @@ describe("solver parity — the capped cycle", () => {
       status: "healthy",
     });
     assertNode(result.nodes.api, {
-      offeredRps: 26000,
-      servedRps: 18000,
-      utilisation: 1.4444444444444444,
+      offeredRps: 23600,
+      servedRps: 17100,
+      utilisation: 1.3111111111111111,
       latencyMs: 7199.9999999999945,
       queueDepth: 3072,
       status: "saturated",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 36000,
-      servedRps: 12000,
-      utilisation: 3,
+      offeredRps: 34200,
+      servedRps: 10800,
+      utilisation: 2.85,
       latencyMs: 5399.999999999995,
       queueDepth: 1024,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
-    assertEdgeBaseRps(result.edges, "api-db", 36000);
-    assertEdgeBaseRps(result.edges, "db-api", 24000);
+    assertEdgeBaseRps(result.edges, "api-db", 34200);
+    assertEdgeBaseRps(result.edges, "db-api", 21600);
   });
 });

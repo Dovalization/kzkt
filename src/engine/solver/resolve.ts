@@ -84,8 +84,23 @@ const servedFraction = (entry: SceneIndexEntry | undefined, offeredTotal: number
   const effectiveRps = entry.capacity.effectiveRps;
   if (effectiveRps <= 0) return 0;
 
-  // Shedding is proportional: a saturated node drops classes evenly.
-  return offeredTotal > effectiveRps ? effectiveRps / offeredTotal : 1;
+  // The operating ceiling, not the physical one. `shedAbove` is described by
+  // `CapacitySpec` as "utilisation at which it begins shedding rather than
+  // queueing" — a behavioural claim, and until now nothing behaved: a store
+  // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
+  // every request, so the word on the board meant nothing.
+  //
+  // A load shedder refuses work BEFORE saturation, on purpose, to keep latency
+  // bounded and the queue finite. So the rate it will accept is its shed
+  // threshold, and offering more than that gets the excess refused rather than
+  // queued. `shedAbove` defaults to 1, which is exactly the old behaviour —
+  // shedding only once capacity is genuinely gone.
+  const acceptedRps = effectiveRps * entry.resolved.shedAbove;
+
+  // Proportional: a node under pressure drops classes evenly rather than
+  // choosing between them. Picking which class to sacrifice is a real feature
+  // (priority shedding) and a different one.
+  return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
 };
 
 export const servedFrom = (

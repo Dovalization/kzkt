@@ -91,14 +91,45 @@ describe("the milestone chain", () => {
 });
 
 describe("saturation", () => {
-  it("serves only what it can, and sheds the rest", () => {
+  it("serves only what it will accept, and sheds the rest", () => {
     const result = solve(at(8), components);
     const db = result.nodes.db;
     if (!db) throw new Error("db should be in the result");
 
     expect(db.offeredRps).toBeGreaterThan(db.servedRps);
-    expect(db.servedRps).toBeCloseTo(12000, 6);
+    // 90% of 12,000, not 12,000. `shedAbove: 0.9` is a behavioural claim —
+    // this store refuses work before saturation to keep its latency bounded —
+    // and the ceiling it actually operates at is the shed threshold.
+    expect(db.servedRps).toBeCloseTo(10800, 6);
     expect(db.errorRate).toBeGreaterThan(0);
+  });
+
+  it("starts shedding at the declared threshold, not at capacity", () => {
+    // The ramp the board shows is six words, and `shedding` used to be a word
+    // for something that was not happening: at 95% the store reported
+    // `shedding` while serving every request.
+    // The chain fans out three times, so db utilisation is half the traffic
+    // factor: 1.75× puts it at 87.5% and 1.9× at 95%, either side of the 0.9
+    // the nosql store declares.
+    const belowThreshold = solve(at(1.75), components).nodes.db;
+    const insideBand = solve(at(1.9), components).nodes.db;
+
+    expect(belowThreshold?.utilisation).toBeLessThan(0.9);
+    expect(belowThreshold?.servedRps).toBeCloseTo(belowThreshold?.offeredRps ?? -1, 6);
+
+    expect(insideBand?.status).toBe("shedding");
+    expect(insideBand?.utilisation).toBeLessThan(1);
+    expect(insideBand?.servedRps).toBeLessThan(insideBand?.offeredRps ?? 0);
+  });
+
+  it("leaves a component that declares no threshold shedding only at capacity", () => {
+    // `shedAbove` defaults to 1, so the change reaches exactly the components
+    // that opted into it. `traffic.client` declares none and is a source
+    // anyway; `compute.app_server` declares 0.95 and is under it here.
+    const api = solve(at(8), components).nodes.api;
+
+    expect(api?.utilisation).toBeLessThan(0.95);
+    expect(api?.servedRps).toBeCloseTo(api?.offeredRps ?? -1, 6);
   });
 
   it("inflates latency toward saturation rather than linearly", () => {
