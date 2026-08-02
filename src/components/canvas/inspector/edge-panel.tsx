@@ -14,7 +14,7 @@ import { useScene, useSceneStore } from "../scene-provider";
 import { useSolvedScene } from "../solution-provider";
 import { Readout } from "./readout";
 
-import type { Edge, EdgeState, RetryPolicy, TrafficClass } from "@/engine/schema";
+import type { Edge, EdgePatch, EdgeState, RetryPolicy, TrafficClass } from "@/engine/schema";
 
 interface EdgePanelProps {
   edge: Edge;
@@ -98,54 +98,46 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   // numbers below came from — see `useSolvedScene`.
   const scene = useSolvedScene();
 
+  /**
+   * Every edit on this panel is a `patchEdge` on the same edge, so only the
+   * patch, the label and whether it coalesces ever differ.
+   *
+   * A `coalesceKey` is what makes a drag or a held arrow key one undo instead
+   * of forty. `setMode` passes none because flipping a select is already one
+   * decision, and folding two of them together would lose the first.
+   */
+  const patchEdge = (patch: EdgePatch, label: string, coalesceKey?: string) => {
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch },
+        label,
+        coalesceKey === undefined ? {} : { coalesceKey },
+      );
+  };
+
   const setMode = (value: string) => {
-    store.getState().dispatch(
-      {
-        op: "patchEdge",
-        edgeId: edge.id,
-        patch: { mode: value === "async" ? "async" : "sync" },
-      },
-      "changed edge mode",
-    );
+    patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
   };
 
   const setFanout = (classId: string, value: number) => {
-    const nextFanout = mergeByClass<number>(edge.fanout, classId, value);
-    store.getState().dispatch(
-      // `fanout` is required on `Edge`, and `mergeByClass` only returns
-      // `undefined` for an empty result — unreachable here, since `value` is
-      // always a number. The fallback keeps the patch well-typed rather than
-      // asserting that.
-      { op: "patchEdge", edgeId: edge.id, patch: { fanout: nextFanout ?? value } },
-      "changed fan-out",
-      { coalesceKey: `fanout:${edge.id}:${classId}` },
-    );
+    // `fanout` is required on `Edge`, and `mergeByClass` only returns
+    // `undefined` for an empty result — unreachable here, since `value` is
+    // always a number. The fallback keeps the patch well-typed rather than
+    // asserting that.
+    const nextFanout = mergeByClass<number>(edge.fanout, classId, value) ?? value;
+    patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${classId}`);
   };
 
   const setAttempts = (classId: string, attempts: number) => {
-    const currentPolicy = forClass<RetryPolicy>(edge.retry, classId);
-    const nextRetry = mergeByClass<RetryPolicy>(edge.retry, classId, {
-      ...currentPolicy,
-      attempts,
-    });
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { retry: nextRetry } },
-        "changed retry attempts",
-        { coalesceKey: `retry-attempts:${edge.id}:${classId}` },
-      );
+    const current = forClass<RetryPolicy>(edge.retry, classId);
+    const retry = mergeByClass<RetryPolicy>(edge.retry, classId, { ...current, attempts });
+    patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${classId}`);
   };
 
   const setTimeoutMs = (classId: string, value: number | undefined) => {
-    const nextTimeoutMs = mergeByClass<number>(edge.timeoutMs, classId, value);
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { timeoutMs: nextTimeoutMs } },
-        "changed timeout",
-        { coalesceKey: `timeout:${edge.id}:${classId}` },
-      );
+    const timeoutMs = mergeByClass<number>(edge.timeoutMs, classId, value);
+    patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${classId}`);
   };
 
   // One class today, and the editor already reads per class rather than

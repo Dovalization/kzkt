@@ -294,25 +294,46 @@ export const drawEdges = (
       });
     }
 
-    // Arrowhead in screen space, aimed along the curve's final tangent, which
-    // for a quadratic is the control-to-end direction.
-    const angle = Math.atan2(endScreen.y - control.y, endScreen.x - control.x);
-    const size = Math.max(6, 9 * projector.scaleAt(end));
-    const wing = 2.5;
-
-    graphics
-      .moveTo(endScreen.x, endScreen.y)
-      .lineTo(
-        endScreen.x - size * Math.cos(angle - Math.PI / wing),
-        endScreen.y - size * Math.sin(angle - Math.PI / wing),
-      )
-      .lineTo(
-        endScreen.x - size * Math.cos(angle + Math.PI / wing),
-        endScreen.y - size * Math.sin(angle + Math.PI / wing),
-      )
-      .closePath()
-      .fill({ color: colour, alpha: 0.95 });
+    drawArrowhead(graphics, {
+      tip: endScreen,
+      // The curve's final tangent, which for a quadratic is control-to-end.
+      towards: control,
+      size: Math.max(6, ARROWHEAD_SIZE * projector.scaleAt(end)),
+      colour,
+    });
   });
+};
+
+const ARROWHEAD_SIZE = 9;
+
+/** Half-angle between the shaft and each barb. `π / 2.5` is 72°. */
+const ARROWHEAD_SPREAD = Math.PI / 2.5;
+
+interface Arrowhead {
+  tip: Point;
+  /** A point the arrow is coming FROM; only the direction to `tip` is used. */
+  towards: Point;
+  size: number;
+  colour: number;
+}
+
+/** Screen space, so it keeps its shape wherever on the plane the edge lands. */
+const drawArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
+  const angle = Math.atan2(tip.y - towards.y, tip.x - towards.x);
+  const barb = (spread: number): Point => ({
+    x: tip.x - size * Math.cos(angle + spread),
+    y: tip.y - size * Math.sin(angle + spread),
+  });
+
+  const left = barb(-ARROWHEAD_SPREAD);
+  const right = barb(ARROWHEAD_SPREAD);
+
+  graphics
+    .moveTo(tip.x, tip.y)
+    .lineTo(left.x, left.y)
+    .lineTo(right.x, right.y)
+    .closePath()
+    .fill({ color: colour, alpha: 0.95 });
 };
 
 const formatLatency = (ms: number): string =>

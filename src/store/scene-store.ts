@@ -163,11 +163,17 @@ export function createSceneStore(
       // history entry per frame, so undoing it took as many presses as the
       // drag took to make. The key is minted per gesture by the caller, so two
       // drags of the same node never fold into each other.
+      const isSameGestureAsLast =
+        options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
+      // Nothing was discarded, so the entry about to be folded into is the one
+      // the last dispatch wrote. After an undo it is not — that entry is still
+      // ahead of the cursor, and folding into it would rewrite a future the
+      // user stepped back from.
+      const isAtHistoryTip = kept.length === state.history.length;
+      const hasSomethingToFoldInto = kept.length > 0;
+
       const shouldFoldIntoPrevious =
-        options.coalesceKey !== undefined &&
-        options.coalesceKey === state.coalesceKey &&
-        kept.length === state.history.length &&
-        kept.length > 0;
+        isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
 
       const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
       const seq = base.length + 1;
