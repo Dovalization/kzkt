@@ -183,16 +183,27 @@ export const fanoutAmplifiedFailure = (residual: number, fanout: number): number
  * cycle guard — caching a truncated result would make a cyclic scene's answer
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
+ *
+ * Everything fixed for the whole round travels in `RoundWalk`, so the recursive
+ * call carries only what actually varies down the graph: which node, which
+ * class, and what is already on the stack.
  */
+interface RoundWalk {
+  sceneIndex: SceneIndex;
+  offered: ReadonlyMap<string, ClassRates>;
+  served: ReadonlyMap<string, ClassRates>;
+  /** Shared across every node and class in the round; see the note above. */
+  memo: Map<string, WalkResult>;
+}
+
 function walkNode(
+  round: RoundWalk,
   nodeId: string,
   classId: string,
   visiting: ReadonlySet<string>,
-  sceneIndex: SceneIndex,
-  offered: ReadonlyMap<string, ClassRates>,
-  served: ReadonlyMap<string, ClassRates>,
-  memo: Map<string, WalkResult>,
 ): WalkResult {
+  const { sceneIndex, offered, served, memo } = round;
+
   const memoKey = `${nodeId} ${classId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
@@ -214,7 +225,7 @@ function walkNode(
   const seen = new Set(visiting).add(nodeId);
   const children = (sceneIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => ({
     edge,
-    result: walkNode(edge.to.node, classId, seen, sceneIndex, offered, served, memo),
+    result: walkNode(round, edge.to.node, classId, seen),
   }));
 
   const latencyMs =
@@ -255,6 +266,18 @@ export interface RoundFacts {
   truncatedCycleNodeIds: readonly string[];
 }
 
+/** Writes into a node→class→number table, creating the inner map on first use. */
+const record = (
+  table: Map<string, Map<string, number>>,
+  nodeId: string,
+  classId: string,
+  value: number,
+): void => {
+  const forNode = table.get(nodeId) ?? new Map<string, number>();
+  forNode.set(classId, value);
+  table.set(nodeId, forNode);
+};
+
 /** Every node, every class, walked once — the derived facts one round produces. */
 export function resolveRoundFacts(
   sceneIndex: SceneIndex,
@@ -262,23 +285,18 @@ export function resolveRoundFacts(
   served: ReadonlyMap<string, ClassRates>,
   classIds: readonly string[],
 ): RoundFacts {
-  const memo = new Map<string, WalkResult>();
+  const round: RoundWalk = { sceneIndex, offered, served, memo: new Map<string, WalkResult>() };
   const latencyByNodeClass = new Map<string, Map<string, number>>();
   const failureByNodeClass = new Map<string, Map<string, number>>();
   const truncatedCycleNodeIds = new Set<string>();
 
   sceneIndex.nodes.forEach((_entry, nodeId) => {
     classIds.forEach((classId) => {
-      const result = walkNode(nodeId, classId, new Set(), sceneIndex, offered, served, memo);
+      const result = walkNode(round, nodeId, classId, new Set());
       if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
 
-      const latencyForNode = latencyByNodeClass.get(nodeId) ?? new Map<string, number>();
-      latencyForNode.set(classId, result.latencyMs);
-      latencyByNodeClass.set(nodeId, latencyForNode);
-
-      const failureForNode = failureByNodeClass.get(nodeId) ?? new Map<string, number>();
-      failureForNode.set(classId, result.failureRate);
-      failureByNodeClass.set(nodeId, failureForNode);
+      record(latencyByNodeClass, nodeId, classId, result.latencyMs);
+      record(failureByNodeClass, nodeId, classId, result.failureRate);
     });
   });
 
