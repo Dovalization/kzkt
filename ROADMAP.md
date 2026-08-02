@@ -206,7 +206,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 
 | Step                                            | State |
 | ----------------------------------------------- | ----- |
-| 0. Schema — the changes that get dearer later   | todo  |
+| 0. Schema — the changes that get dearer later   | done  |
 | 1. The trust boundary — rules load and validate | todo  |
 | 2. Leaf predicates                              | todo  |
 | 3. The matcher                                  | todo  |

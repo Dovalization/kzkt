@@ -127,7 +127,7 @@ function FindingsStrip({ findings }: { findings: Finding[] }) {
       {findings.map((finding) => (
         <span
           key={finding.ruleId}
-          title={`${finding.explain}${finding.subjects.length > 0 ? `\n\n${finding.subjects.join(", ")}` : ""}`}
+          title={`${finding.explain}${finding.subjects.length > 0 ? `\n\n${finding.subjects.map((subject) => `${subject.kind} ${subject.id}`).join(", ")}` : ""}`}
           className={cn(
             "max-w-xs truncate rounded px-1.5 py-0.5 text-[11px] font-medium",
             SEVERITY_CLASS[finding.severity],

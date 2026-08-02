@@ -30,7 +30,7 @@ over a presentation failure.**
 
 | Step                                            | State |
 | ----------------------------------------------- | ----- |
-| 0. Schema — the changes that get dearer later   | todo  |
+| 0. Schema — the changes that get dearer later   | done  |
 | 1. The trust boundary — rules load and validate | todo  |
 | 2. Leaf predicates                              | todo  |
 | 3. The matcher                                  | todo  |
@@ -155,7 +155,27 @@ the seven findings in `solver/findings.ts` and the one `subjects.length` asserti
 to be defined rather than being an inline enum indexed through `Rule["severity"]`.
 
 **Done when:** `pnpm check` is green with the schema changed and nothing else, and
-`tests/solver-parity.test.ts` has not moved a digit.
+`tests/solver-parity.test.ts` has not moved a digit. — **Met.** 303 tests, parity literals
+untouched.
+
+Three notes from doing it.
+
+`tests/solve.test.ts` needed no change after all. Its one assertion is
+`subjects.length > 0`, which is true of both shapes — so the test that exists to check a
+finding names something survived the reshaping without noticing it. Left as is.
+
+**The typechecker caught every consumer but one.** `traffic-bar.tsx` called
+`subjects.join(", ")`, which compiles against any array and would have rendered
+`[object Object], [object Object]` in the findings tooltip. `Array.prototype.join` is one of
+a handful of built-ins that swallow a type change silently, and no amount of `strict` helps.
+Found by reading the call sites rather than by the build, which is the argument for doing
+that before trusting a green typecheck on a widened type.
+
+`tests/rule-schema.test.ts` was not planned and is added, because these types are imported
+by nothing: a wrong change to `Matcher` or `NumericPredicate` would have passed the entire
+suite. It pins what the shape itself decides — the empty-comparison rejection, that a `path`
+document now fails loudly rather than parsing into nothing, that `from`/`to` bottom out —
+and leaves semantics to the matcher's own suite.
 
 ## 1. The trust boundary — rules load and validate
 

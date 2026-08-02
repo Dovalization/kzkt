@@ -651,26 +651,49 @@ export type Scenario = z.infer<typeof Scenario>;
 // Rule — the linter, as data
 // ─────────────────────────────────────────────────────────────
 
-export const Cmp = z.union([
-  z.number(),
-  z.object({
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    eq: z.number().optional(),
-  }),
-]);
-export type Cmp = z.infer<typeof Cmp>;
+/**
+ * A test against a number, wherever a rule needs one.
+ *
+ * A bare number means equality; the object form conjoins every key present, so
+ * `{ gte: 0.8, lt: 1 }` is a band. Named to sit alongside `NodePredicate` and
+ * `EdgePredicate` below — the predicates are built out of predicates — and to
+ * pair with `NumericValue` above: that one marks a number, this one marks a
+ * test against one.
+ *
+ * The empty object is rejected rather than treated as vacuously true. `{}` is a
+ * conjunction over nothing, so it matches every number, and a rule that fires
+ * on everything looks deliberate while carrying no information. Rejecting it
+ * here means a contributor sees the mistake at build, naming the file and the
+ * field, rather than shipping a rule that reads as coverage.
+ */
+const comparison = z.object({
+  gt: z.number().optional(),
+  gte: z.number().optional(),
+  lt: z.number().optional(),
+  lte: z.number().optional(),
+  eq: z.number().optional(),
+});
+
+export const NumericPredicate = z.union([z.number(), comparison]).superRefine((predicate, ctx) => {
+  if (typeof predicate === "number") return;
+  if (Object.values(predicate).some((bound) => bound !== undefined)) return;
+
+  ctx.addIssue({
+    code: "custom",
+    message:
+      "states no comparison — an empty object matches every number, which is a rule that always fires",
+  });
+});
+export type NumericPredicate = z.infer<typeof NumericPredicate>;
 
 export const NodePredicate = z.object({
   node: z.object({
     archetype: z.union([Archetype, z.array(Archetype)]).optional(),
     component: z.union([z.string(), z.array(z.string())]).optional(),
-    replicas: Cmp.optional(),
-    params: z.record(z.string(), z.union([Cmp, z.string(), z.boolean()])).optional(),
+    replicas: NumericPredicate.optional(),
+    params: z.record(z.string(), z.union([NumericPredicate, z.string(), z.boolean()])).optional(),
     /** Derived from the last solve — lets rules reason about simulated state. */
-    utilisation: Cmp.optional(),
+    utilisation: NumericPredicate.optional(),
     inContainer: z.object({ kind: Container.shape.kind }).optional(),
   }),
 });
@@ -681,11 +704,29 @@ export const EdgePredicate = z.object({
     mode: Edge.shape.mode.optional(),
     /** Matches if the edge carries any of these classes. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
-    fanout: Cmp.optional(),
+    /**
+     * Scalar here, per class on the edge. Matches if ANY class satisfies it —
+     * there is one class today, so this is invisible until there is not.
+     */
+    fanout: NumericPredicate.optional(),
+    /** "Declared for any class", not "declared uniformly". */
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
     crossesContainer: Container.shape.kind.optional(),
+
+    /**
+     * The nodes at either end. This is what `path` was removed in favour of.
+     *
+     * Almost every useful edge rule is really about an endpoint — a call INTO
+     * something saturated, a client talking straight TO a datastore — and a
+     * general walker was a lot of machinery to express a shape that is always
+     * exactly three steps long. Recursion is not a concern: `NodePredicate`
+     * cannot reach back to an edge, so this bottoms out immediately and needs
+     * no `z.lazy`.
+     */
+    from: NodePredicate.optional(),
+    to: NodePredicate.optional(),
   }),
 });
 export type EdgePredicate = z.infer<typeof EdgePredicate>;
@@ -695,15 +736,40 @@ export type EdgePredicate = z.infer<typeof EdgePredicate>;
  * check can't be expressed here it probably belongs in the solver as a
  * derived metric, not in a rule.
  *
+ * A matcher evaluates to a SET of subjects, not to a boolean over one: `all`
+ * intersects, `any` unions, `none` complements. That is what lets the natural
+ * rule read naturally — an archetype clause and a replica clause under one
+ * `all` — without a subject having to be a node and an edge at once. It is
+ * also the trap: `all` of a node matcher and an edge matcher intersects to
+ * empty on both kinds, so it parses, validates, and never fires. Neither the
+ * type system nor a schema check can see that; the corpus test is the guard.
+ *
  * Recursive through `all` / `any` / `none`, so the TypeScript type is written
  * by hand and the schema is annotated with it — inference cannot close a cycle
  * on its own. The same applies to `Command` below. These are the only two
  * hand-written types above the divider; keep them in step with the schema.
+ *
+ * ── The arm that was removed ─────────────────────────────────
+ *
+ * There was a `path` arm — a sequence of alternating node and edge predicates,
+ * matched by walking the graph. It was declared before there was a rule corpus
+ * to test it against, nothing ever imported it, and when the first six rules
+ * were written down every one of them wanted exactly one thing from it: the
+ * node at each end of an edge. So `EdgePredicate` gained `from` and `to`, which
+ * is that shape at the position it is actually wanted, with no walker and no
+ * backtracking — and the net schema is smaller than the arm it replaces.
+ *
+ * Same reasoning that removed `Expr`, and the pattern is worth naming rather
+ * than rediscovering a third time: in a data format, the cost of a mechanism
+ * nobody has used yet is not the code, it is that contributors can write
+ * documents against it which parse, validate, and do nothing.
+ *
+ * Reinstating is one arm. Re-ask when a real rule cannot be written without a
+ * walk — not on a schedule. See `docs/DESIGN.md` §3.
  */
 export type Matcher =
   | { kind: "node"; where: NodePredicate }
   | { kind: "edge"; where: EdgePredicate }
-  | { kind: "path"; steps: (NodePredicate | EdgePredicate)[] }
   | { kind: "all"; of: Matcher[] }
   | { kind: "any"; of: Matcher[] }
   | { kind: "none"; of: Matcher };
@@ -712,16 +778,27 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("node"), where: NodePredicate }),
     z.object({ kind: z.literal("edge"), where: EdgePredicate }),
-    z.object({ kind: z.literal("path"), steps: z.array(z.union([NodePredicate, EdgePredicate])) }),
     z.object({ kind: z.literal("all"), of: z.array(Matcher) }),
     z.object({ kind: z.literal("any"), of: z.array(Matcher) }),
     z.object({ kind: z.literal("none"), of: Matcher }),
   ]),
 );
 
+/**
+ * Ordered, and the order is load-bearing: findings are ranked by it before
+ * anything is shown, because a surface that is collapsed by default has to
+ * decide what the one visible line says.
+ *
+ * Named rather than inlined on `Rule` so `Finding` and the ranking comparator
+ * can both refer to it. Three levels against the board's six-level status ramp
+ * is deliberate — severity is how much this matters, not how loaded a node is.
+ */
+export const Severity = z.enum(["info", "warn", "error"]);
+export type Severity = z.infer<typeof Severity>;
+
 export const Rule = Doc.extend({
   schema: z.literal("sdc/rule@1"),
-  severity: z.enum(["info", "warn", "error"]),
+  severity: Severity,
   title: z.string(),
   /** Shown when the user asks why. Should teach, not scold. */
   explain: z.string(),
@@ -947,10 +1024,24 @@ export interface EdgeState {
   breakerOpen: boolean;
 }
 
+/**
+ * What a finding is about, tagged with which side of the graph it lives on.
+ *
+ * A bare id cannot say. `solve.retry-storm` names edges and
+ * `solve.did-not-converge` names nodes, and with both flattened into one
+ * `string[]` nothing downstream could tell them apart — so "click a finding to
+ * select what it names" had to either guess or scan the scene for each id.
+ * `Selection` is already split by kind for the same reason.
+ */
+export interface FindingSubject {
+  kind: "node" | "edge";
+  id: string;
+}
+
 export interface Finding {
   ruleId: string;
-  severity: Rule["severity"];
-  subjects: string[];
+  severity: Severity;
+  subjects: FindingSubject[];
   message: string;
   explain: string;
 }

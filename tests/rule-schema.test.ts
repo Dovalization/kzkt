@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+
+import { EdgePredicate, Matcher, NumericPredicate, Rule, Severity } from "@/engine/schema";
+
+/**
+ * The rule format, before there is a matcher to run it.
+ *
+ * These types sat in the schema unimported since Phase 0, which is exactly why
+ * they are worth pinning now: step 0 changed three of them, and nothing else in
+ * the codebase would have noticed if a change had been wrong. What is asserted
+ * here is only what the shape itself decides — the matcher's semantics belong
+ * to its own suite, and whether the shipped corpus is any good belongs to
+ * `registry-corpus`.
+ */
+
+describe("NumericPredicate", () => {
+  it("reads a bare number as equality", () => {
+    expect(NumericPredicate.parse(3)).toBe(3);
+  });
+
+  it("accepts a band", () => {
+    expect(NumericPredicate.parse({ gte: 0.8, lt: 1 })).toEqual({ gte: 0.8, lt: 1 });
+  });
+
+  it("rejects an empty comparison, which would match every number", () => {
+    // The point of the check: `{}` is a conjunction over nothing, so a rule
+    // carrying one fires on everything while looking deliberate. A contributor
+    // should meet this at build, not ship a rule that reads as coverage.
+    const result = NumericPredicate.safeParse({});
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain("matches every number");
+  });
+
+  it("rejects a non-numeric bound rather than coercing it", () => {
+    expect(NumericPredicate.safeParse({ gte: "0.8" }).success).toBe(false);
+  });
+});
+
+describe("Matcher", () => {
+  it("takes the five arms it declares", () => {
+    const nested: unknown = {
+      kind: "all",
+      of: [
+        { kind: "node", where: { node: { archetype: "datastore" } } },
+        { kind: "any", of: [{ kind: "none", of: { kind: "edge", where: { edge: {} } } }] },
+      ],
+    };
+
+    expect(Matcher.safeParse(nested).success).toBe(true);
+  });
+
+  it("rejects a `path` matcher, so an old rule fails loudly rather than silently", () => {
+    // `path` was removed in favour of `EdgePredicate.from`/`.to` — see the note
+    // on `Matcher`. A document still declaring one has to fail at the schema,
+    // because the alternative is a rule that parses and never fires.
+    const result = Matcher.safeParse({
+      kind: "path",
+      steps: [{ node: {} }, { edge: { mode: "sync" } }, { node: {} }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("EdgePredicate", () => {
+  it("reaches the node at either end", () => {
+    const parsed = EdgePredicate.parse({
+      edge: {
+        mode: "sync",
+        hasTimeout: false,
+        to: { node: { utilisation: { gte: 1 } } },
+      },
+    });
+
+    expect(parsed.edge.to?.node.utilisation).toEqual({ gte: 1 });
+  });
+
+  it("bottoms out — a node predicate cannot reach back to an edge", () => {
+    // What keeps `from`/`to` a fixed three-step shape rather than a walker, and
+    // why neither needs `z.lazy`.
+    expect("edge" in EdgePredicate.shape.edge.shape.from.unwrap().shape).toBe(false);
+  });
+});
+
+describe("Rule", () => {
+  it("parses a complete document", () => {
+    const parsed = Rule.parse({
+      schema: "sdc/rule@1",
+      id: "retry.without-timeout",
+      severity: "error",
+      title: "Retry with no timeout",
+      message: "This edge retries a call that can wait forever.",
+      explain: "Attempts multiply the load without bounding the wait.",
+      match: {
+        kind: "edge",
+        where: { edge: { hasRetry: true, hasTimeout: false } },
+      },
+      supersededBy: ["solve.retry-storm"],
+    });
+
+    expect(parsed.id).toBe("retry.without-timeout");
+    expect(parsed.match.kind).toBe("edge");
+  });
+
+  it("pins the severity scale the ranking depends on", () => {
+    // Order matters — findings are ranked by it before the collapsed surface
+    // decides what its one visible line says.
+    expect(Severity.options).toEqual(["info", "warn", "error"]);
+  });
+
+  it("refuses a document that is not a rule", () => {
+    expect(Rule.safeParse({ schema: "sdc/component@1", id: "cache.redis" }).success).toBe(false);
+  });
+});
