@@ -132,18 +132,36 @@ interface WalkResult {
  * A request that times out at T has spent T, not the callee's full latency —
  * `min(targetLatencyMs, timeoutMs)` is exact rather than an approximation on
  * the p99 track, because truncating a distribution at T caps every quantile
- * at T. Multiplying by `attempts` is a first-order model, not a p99: the p99
- * of a retried call is a convolution of quantiles, and this has one quantile
- * and no distribution. It moves in the right direction, which is the honest
- * amount of precision a schema with one latency number per component can
- * support. With no timeout and no retry this collapses to exactly
- * `targetLatencyMs` — today's `own + max(...downstream)`, term for term.
+ * at T.
+ *
+ * The number of attempts is EXPECTED, not the budget. A retry only happens if
+ * the previous attempt failed, so the expected count is the same geometric
+ * series `attemptMultiplier` already computes for load — and it has to be the
+ * same one, or a scene's latency and its throughput would disagree about how
+ * many times a call was made.
+ *
+ * Charging the budget unconditionally, which this did, meant `attempts: 3` on
+ * a perfectly healthy edge tripled the callee's latency in its caller's budget.
+ * That is not conservatism: it made the tool penalise the practice it exists to
+ * teach, since a bounded retry policy is the fix for a storm and this reported
+ * it as a threefold latency regression.
+ *
+ * Still first-order, and still not a p99: the p99 of a retried call is a
+ * convolution of quantiles, and this has one quantile and no distribution. With
+ * no retry the multiplier is exactly 1 and this collapses to `targetLatencyMs`,
+ * term for term.
  */
-export const waitMsFor = (edge: Edge, classId: string, targetLatencyMs: number): number => {
+export const waitMsFor = (
+  edge: Edge,
+  classId: string,
+  targetLatencyMs: number,
+  edgeFailureRate: number,
+): number => {
   const timeoutMs = forClass<number>(edge.timeoutMs, classId);
   const perAttemptWaitMs =
     timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
-  return attemptsFor(edge, classId) * perAttemptWaitMs;
+
+  return attemptMultiplier(edgeFailureRate, attemptsFor(edge, classId)) * perAttemptWaitMs;
 };
 
 /**
@@ -223,19 +241,32 @@ function walkNode(
   }
 
   const seen = new Set(visiting).add(nodeId);
-  const children = (sceneIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => ({
-    edge,
-    result: walkNode(round, edge.to.node, classId, seen),
-  }));
+  // Each child's edge failure rate is computed once, up front, because both
+  // halves of this node's answer need it: the wait, because it decides how many
+  // attempts actually happen, and the residual, because it is what survives
+  // them. Deriving it twice would let latency and failure disagree about how
+  // often the same call failed.
+  const children = (sceneIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
+    const result = walkNode(round, edge.to.node, classId, seen);
+    return {
+      edge,
+      result,
+      edgeFailure: edgeFailureRate(edge, classId, result.latencyMs, result.failureRate),
+    };
+  });
 
   const latencyMs =
     own +
-    Math.max(0, ...children.map(({ edge, result }) => waitMsFor(edge, classId, result.latencyMs)));
+    Math.max(
+      0,
+      ...children.map(({ edge, result, edgeFailure }) =>
+        waitMsFor(edge, classId, result.latencyMs, edgeFailure),
+      ),
+    );
 
   const residuals = children
     .filter(({ edge }) => !edge.carries || edge.carries.includes(classId))
-    .map(({ edge, result }) => {
-      const edgeFailure = edgeFailureRate(edge, classId, result.latencyMs, result.failureRate);
+    .map(({ edge, edgeFailure }) => {
       const residual = residualFailure(edgeFailure, attemptsFor(edge, classId));
       const fanout = forClassOr<number>(edge.fanout, classId, 1);
       return fanoutAmplifiedFailure(residual, fanout);

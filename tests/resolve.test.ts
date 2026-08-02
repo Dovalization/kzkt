@@ -21,21 +21,37 @@ const edge = (patch: Partial<Edge> = {}): Edge => ({
 
 describe("waitMsFor", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
-    expect(waitMsFor(edge(), "default", 200)).toBe(200);
+    expect(waitMsFor(edge(), "default", 200, 0)).toBe(200);
   });
 
-  it("multiplies by attempts when a retry policy is set", () => {
-    expect(waitMsFor(edge({ retry: { attempts: 3 } }), "default", 200)).toBe(600);
+  it("charges nothing extra for a retry policy nothing is triggering", () => {
+    // The correction. A retry happens only if the previous attempt failed, so
+    // an `attempts: 3` edge into a healthy callee costs one attempt, not three.
+    // Charging the budget made the tool report a bounded retry policy — the fix
+    // for a storm — as a threefold latency regression.
+    expect(waitMsFor(edge({ retry: { attempts: 3 } }), "default", 200, 0)).toBe(200);
+  });
+
+  it("charges the whole budget once every attempt is certain to fail", () => {
+    expect(waitMsFor(edge({ retry: { attempts: 3 } }), "default", 200, 1)).toBe(600);
+  });
+
+  it("charges the expected number of attempts in between", () => {
+    // The same geometric series `attemptMultiplier` applies to load, so a
+    // scene's latency and its throughput agree about how many calls were made:
+    // (1 − 0.5³)/(1 − 0.5) = 1.75 attempts.
+    expect(waitMsFor(edge({ retry: { attempts: 3 } }), "default", 200, 0.5)).toBeCloseTo(350, 9);
   });
 
   it("truncates the wait at the timeout, per attempt", () => {
-    // min(200, 50) × 3 attempts, not 200 × 3 — a timed-out attempt has spent
-    // the timeout, not the callee's full latency.
-    expect(waitMsFor(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200)).toBe(150);
+    // A timed-out attempt has spent the timeout, not the callee's full latency,
+    // so the per-attempt cost is min(200, 50) before the multiplier applies.
+    expect(waitMsFor(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 1)).toBe(150);
+    expect(waitMsFor(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 0)).toBe(50);
   });
 
   it("leaves the wait alone when the timeout is looser than the target's own latency", () => {
-    expect(waitMsFor(edge({ timeoutMs: 500 }), "default", 200)).toBe(200);
+    expect(waitMsFor(edge({ timeoutMs: 500 }), "default", 200, 0)).toBe(200);
   });
 
   it("reads a per-class timeout and retry policy independently", () => {
@@ -44,8 +60,9 @@ describe("waitMsFor", () => {
       retry: { byClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
-    expect(waitMsFor(withPerClass, "reads", 200)).toBe(20);
-    expect(waitMsFor(withPerClass, "writes", 200)).toBe(100);
+    expect(waitMsFor(withPerClass, "reads", 200, 1)).toBe(20);
+    expect(waitMsFor(withPerClass, "reads", 200, 0)).toBe(10);
+    expect(waitMsFor(withPerClass, "writes", 200, 1)).toBe(100);
   });
 });
 
