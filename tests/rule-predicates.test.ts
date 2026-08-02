@@ -189,6 +189,67 @@ describe("matchesNode", () => {
   it("does not match a param the component does not declare", () => {
     expect(match("db", { node: { params: { nonesuch: { gte: 0 } } } })).toBe(false);
   });
+
+  it("matches on status, which no numeric threshold can express", () => {
+    // The case the predicate was widened for, and it is Milestone 1's own
+    // backpressure fixture: twenty replicas at 27% utilisation, comfortable by
+    // every measure except that every worker is blocked on a saturated store.
+    // The number is LOW, so no `utilisation` threshold reaches it — `status` is
+    // the only thing that distinguishes blocked from idle.
+    const roomy = scene(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 20 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+    );
+
+    const blocked: NodePredicate = {
+      node: { archetype: "service", status: "queueing", utilisation: { lt: 0.5 } },
+    };
+
+    expect(matchesNode(nodeIn(roomy, "api"), blocked, contextFor(roomy, 8))).toBe(true);
+    expect(matchesNode(nodeIn(roomy, "api"), blocked, contextFor(roomy, 1))).toBe(false);
+  });
+
+  it("takes a list of statuses", () => {
+    const loaded = contextFor(CHAIN, 8);
+    const struggling: NodePredicate = { node: { status: ["saturated", "shedding", "down"] } };
+
+    expect(matchesNode(nodeIn(CHAIN, "db"), struggling, loaded)).toBe(true);
+    expect(matchesNode(nodeIn(CHAIN, "api"), struggling, loaded)).toBe(false);
+  });
+
+  it("matches the hot shard directly rather than through a proxy", () => {
+    // keySkew + utilisation together is a proxy for this, and a proxy that
+    // still fires after you fix the skew by adding shards. This reads the
+    // number the solver actually computed.
+    const skewed = scene(
+      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
+      [],
+    );
+    const hot: NodePredicate = { node: { hottestShardUtilisation: { gte: 1 } } };
+
+    expect(matchesNode(nodeIn(skewed, "db"), hot, contextFor(skewed, 8))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), hot, contextFor(skewed, 0))).toBe(false);
+  });
+
+  it("never matches hottestShardUtilisation on an unsharded component", () => {
+    // Absent rather than zero, and `satisfies` refuses `undefined` — so a
+    // rule about hot shards stays silent on things that have none.
+    expect(match("api", { node: { hottestShardUtilisation: { gte: 0 } } })).toBe(false);
+  });
+
+  it("reads the remaining solved numbers", () => {
+    const loaded = contextFor(CHAIN, 8);
+
+    expect(matchesNode(nodeIn(CHAIN, "db"), { node: { errorRate: { gt: 0 } } }, loaded)).toBe(true);
+    expect(matchesNode(nodeIn(CHAIN, "db"), { node: { latencyMs: { gt: 0 } } }, loaded)).toBe(true);
+    expect(matchesNode(nodeIn(CHAIN, "api"), { node: { queueDepth: { gt: 0 } } }, loaded)).toBe(
+      true,
+    );
+  });
 });
 
 describe("matchesEdge", () => {

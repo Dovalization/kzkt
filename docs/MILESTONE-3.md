@@ -46,16 +46,16 @@ over a presentation failure.**
 
 ## Decisions taken at the gate
 
-| Question                                    | Decision                                                                                                                                                                                                                                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Do all three interrogation modes land here? | **No.** _What breaks if this dies_ and _bottleneck at 10×_ do — they are one mechanism, a counterfactual solve, with two presets. _Compare this to before I added the queue_ needs `SceneDiff` and a history rail, which is a different machine; it gets its own entry on `ROADMAP.md`. |
-| `Matcher.path`                              | **Removed**, on the same evidence-first basis as `Expr`. No candidate rule needs an unbounded walk, and reinstating stays additive — one arm.                                                                                                                                           |
-| Endpoints, now that `path` is gone          | **`EdgePredicate` gains `from` and `to`.** The fixed node → edge → node shape at the one position every rule actually wants it, with no backtracking. Net schema change is smaller than `path` was.                                                                                     |
-| `Cmp`                                       | **Renamed `NumericPredicate`.** See step 0.                                                                                                                                                                                                                                             |
-| Container predicates                        | **Implemented, deliberately unused.** Containers cannot be authored in the UI, so a rule declaring one fires on nothing — and a rule that matches nothing reads as coverage. Stated in the code rather than silently skipped.                                                           |
-| Do rules fire at rest, or only under load?  | **Three of each.** A design that is structurally wrong should say so before the slider moves; everything that needs a number waits for one.                                                                                                                                             |
-| Where the matcher runs                      | **Beside `solve()`, never inside it.** `solver/findings.ts:48-51` already drew this line in code.                                                                                                                                                                                       |
-| Findings surface                            | **Collapsed section at the bottom of the existing `<aside>`,** expanding upward over the inspector and never over the board.                                                                                                                                                            |
+| Question                                    | Decision                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Do all three interrogation modes land here? | **No.** _What breaks if this dies_ and _bottleneck at 10×_ do — they are one mechanism, a counterfactual solve, with two presets. _Compare this to before I added the queue_ needs `SceneDiff` and a history rail, which is a different machine; it gets its own entry on `ROADMAP.md`.                            |
+| `Matcher.path`                              | **Removed**, on the same evidence-first basis as `Expr`. No candidate rule needs an unbounded walk, and reinstating stays additive — one arm.                                                                                                                                                                      |
+| Endpoints, now that `path` is gone          | **`EdgePredicate` gains `from` and `to`.** The fixed node → edge → node shape at the one position every rule actually wants it, with no backtracking. Net schema change is smaller than `path` was.                                                                                                                |
+| `Cmp`                                       | **Renamed `NumericPredicate`.** See step 0.                                                                                                                                                                                                                                                                        |
+| Container predicates                        | **Implemented, deliberately unused.** Containers cannot be authored in the UI, so a rule declaring one fires on nothing — and a rule that matches nothing reads as coverage. Stated in the code rather than silently skipped.                                                                                      |
+| Do rules fire at rest, or only under load?  | **Both, asked as three of each; landed as two and four.** A design that is structurally wrong should say so before the slider moves, and everything needing a number waits for one. The ratio shifted when the weakest static rule was cut and its replacement turned out to be a load rule — see the slate in §5. |
+| Where the matcher runs                      | **Beside `solve()`, never inside it.** `solver/findings.ts:48-51` already drew this line in code.                                                                                                                                                                                                                  |
+| Findings surface                            | **Collapsed section at the bottom of the existing `<aside>`,** expanding upward over the inspector and never over the board.                                                                                                                                                                                       |
 
 ---
 
@@ -403,15 +403,44 @@ equation instead of the answer.
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------ |
 | `spof.single-instance-store` | warn     | node: archetype in `datastore` / `cache` / `queue` / `stream`, `replicas: { eq: 1 }` |
 | `retry.without-timeout`      | error    | edge: `hasRetry: true`, `hasTimeout: false`; supersededBy `solve.retry-storm`        |
-| `client.direct-to-datastore` | warn     | edge: `from` archetype `client`, `to` archetype `datastore`                          |
 
 **Under load — need a solve**
 
-| id                               | severity | matches                                                                                  |
-| -------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `sync.no-timeout-into-saturated` | error    | edge: `mode: sync`, `hasTimeout: false`, `to` node `utilisation: { gte: 1 }`             |
-| `fanout.into-loaded-dependency`  | warn     | edge: `fanout: { gt: 1 }`, `to` node `utilisation: { gte: 0.8 }`                         |
-| `datastore.hot-partition`        | warn     | node: archetype `datastore`, `params.keySkew: { gte: 0.3 }`, `utilisation: { gte: 0.7 }` |
+| id                               | severity | matches                                                                   |
+| -------------------------------- | -------- | ------------------------------------------------------------------------- |
+| `sync.no-timeout-into-saturated` | error    | edge: `mode: sync`, `hasTimeout: false`, `to` node `status: saturated`    |
+| `service.blocked-not-busy`       | warn     | node: archetype `service`, `status: queueing`, `utilisation: { lt: 0.5 }` |
+| `datastore.hot-partition`        | warn     | node: archetype `datastore`, `hottestShardUtilisation: { gte: 1 }`        |
+| `fanout.into-loaded-dependency`  | warn     | edge: `fanout: { gt: 1 }`, `to` node `utilisation: { gte: 0.8 }`          |
+
+### The slate was tested against its own closing check, before it was written
+
+The check at the end of this milestone asks whether a finding says anything the board did not
+already say. Applying it to the draft six ahead of authoring them changed two.
+
+**`client.direct-to-datastore` is cut.** The board draws the edge; the user drew it on purpose.
+The rule amounts to noticing what someone did deliberately, and its only real content was the
+teaching in `explain` — onboarding value, not reasoning value. Replaced by
+`service.blocked-not-busy`, which is Milestone 1's own hard case: twenty replicas at 27%
+utilisation, comfortable by every measure except that every worker is blocked on a saturated
+store. The board shows amber next to a low percentage, which reads as a contradiction; this is
+the rule that resolves it.
+
+**`datastore.hot-partition` was written against a proxy**, and `code-style.md:1276` forbids
+exactly that: _write rules against the thing, not a proxy… the tell is that the fixed version
+trips the rule as loudly as the broken one._ The draft matched `keySkew ≥ 0.3` together with
+`utilisation ≥ 0.7` — but fix the skew by adding shards and both are still true. The thing
+itself is `hottestShardUtilisation`, which the solver has computed since Milestone 1.
+
+**Both fixes needed the same schema change**, and the cause is worth recording rather than the
+symptom. `NodeState` reports `status`, `queueDepth`, `latencyMs`, `errorRate` and
+`hottestShardUtilisation`; `NodePredicate` exposed exactly one of them, `utilisation`. The rule
+language could see less than the user could. All six now cross over, and `NodeState.status` is
+typed from the same `NodeStatus` enum the predicate matches on, so a seventh status cannot
+become reportable by the solver and unmatchable by every rule.
+
+`status` is the one that is not a number and it earns its place alone: _queueing at 27%_ has no
+numeric threshold, because the number in question is low.
 
 ### Why the SPOF rule is about stores and not about replicas
 
@@ -554,8 +583,17 @@ Two consequences worth being explicit about:
   confidence, never availability, and there is no state in which the board refuses to run
   because a rule fired
 - **A rule never blocks a connection.** Invariant 7 — `accepts` ranks rather than forbids
-  precisely so that a questionable topology becomes a Rule finding instead of a hard stop.
-  `client.direct-to-datastore` is that invariant's promise being kept
+  precisely so that a questionable topology becomes a Rule finding instead of a hard stop
+
+**And that second promise is currently unkept.** `SCHEMA.md` makes it in as many words: _let
+someone wire a cache to a load balancer, then have a Rule say it's odd._ No rule in this corpus
+does. The one candidate, `client.direct-to-datastore`, was cut for saying nothing the board did
+not already show — which was the right call on its own terms and leaves the promise
+outstanding. Recorded rather than fixed with a weak rule, because shipping one to close a
+documentation gap is how a corpus gets its first passenger. The honest reading is that
+invariant 7 is a constraint on the _insertion menu_, which holds, and that the Rule half of it
+is waiting for a topology worth objecting to — most likely a container-shaped one, which is
+blocked on container authoring.
 
 ## Constraints that are not negotiable
 

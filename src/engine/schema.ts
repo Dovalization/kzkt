@@ -37,6 +37,21 @@ export const Unit = z.enum(["rps", "ms", "bytes", "percent", "count", "usd_month
 export type Unit = z.infer<typeof Unit>;
 
 /**
+ * What a node is doing, as one word. Solver output — but Zod, and up here with
+ * the shared vocabulary, because `NodePredicate` has to match on it and the
+ * rule language is parsed from contributor YAML.
+ *
+ * `NodeState.status` is typed from this rather than repeating the union, so the
+ * two cannot drift: a seventh status would otherwise be reportable by the
+ * solver and unmatchable by every rule, silently.
+ *
+ * `down` breaks the idle→healthy→saturated ramp deliberately. It is not the far
+ * end of "busy", it is a different kind of thing.
+ */
+export const NodeStatus = z.enum(["idle", "healthy", "queueing", "saturated", "shedding", "down"]);
+export type NodeStatus = z.infer<typeof NodeStatus>;
+
+/**
  * A number in a position that may one day accept a computed value.
  *
  * The schema originally allowed an escape hatch here — `Expr`, written
@@ -692,8 +707,33 @@ export const NodePredicate = z.object({
     component: z.union([z.string(), z.array(z.string())]).optional(),
     replicas: NumericPredicate.optional(),
     params: z.record(z.string(), z.union([NumericPredicate, z.string(), z.boolean()])).optional(),
-    /** Derived from the last solve — lets rules reason about simulated state. */
+
+    /**
+     * Derived from the last solve — this is what lets rules reason about
+     * simulated state rather than only about topology.
+     *
+     * All six mirror `NodeState` exactly, and the set is deliberately the whole
+     * of what the solver reports rather than a chosen subset. `utilisation` was
+     * the only one of them for a while, and the cost showed up immediately in
+     * the first corpus: with no `hottestShardUtilisation`, the hot-partition
+     * rule had to match `keySkew` and `utilisation` together and hope — a proxy,
+     * which still fires after you fix the skew by adding shards. `code-style.md`
+     * is blunt about that failure, and the tell is exactly that: the fixed
+     * version trips the rule as loudly as the broken one.
+     *
+     * `status` is the one that is not a number, and it earns its place on its
+     * own: a service `queueing` at 27% utilisation is the case where every
+     * measure looks comfortable and no work can proceed. No numeric threshold
+     * expresses it, because the number in question is low.
+     */
     utilisation: NumericPredicate.optional(),
+    status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
+    queueDepth: NumericPredicate.optional(),
+    latencyMs: NumericPredicate.optional(),
+    errorRate: NumericPredicate.optional(),
+    /** Absent unless the component is sharded, so a rule on it skips the rest. */
+    hottestShardUtilisation: NumericPredicate.optional(),
+
     inContainer: z.object({ kind: Container.shape.kind }).optional(),
   }),
 });
@@ -988,7 +1028,7 @@ export interface NodeState {
   queueDepth: number;
   latencyMs: number;
   errorRate: number;
-  status: "idle" | "healthy" | "queueing" | "saturated" | "shedding" | "down";
+  status: NodeStatus;
   hottestShardUtilisation?: number;
 
   /**

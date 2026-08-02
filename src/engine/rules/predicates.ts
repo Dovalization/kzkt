@@ -116,13 +116,22 @@ export const matchesNode = (
 ): boolean => {
   const where = predicate.node;
   const component = context.components.get(node.component);
+  // Absent for a node the solver did not reach. Every clause below reads
+  // through `satisfies`, which never matches `undefined`, so an unsolved node
+  // silently fails a solved-state clause rather than matching it at zero.
+  const state = context.solution.nodes[node.id];
 
   return (
     (where.archetype === undefined || oneOf(where.archetype, component?.archetype)) &&
     (where.component === undefined || oneOf(where.component, node.component)) &&
     (where.replicas === undefined || satisfies(node.replicas, where.replicas)) &&
-    (where.utilisation === undefined ||
-      satisfies(context.solution.nodes[node.id]?.utilisation, where.utilisation)) &&
+    (where.utilisation === undefined || satisfies(state?.utilisation, where.utilisation)) &&
+    (where.status === undefined || oneOf(where.status, state?.status)) &&
+    (where.queueDepth === undefined || satisfies(state?.queueDepth, where.queueDepth)) &&
+    (where.latencyMs === undefined || satisfies(state?.latencyMs, where.latencyMs)) &&
+    (where.errorRate === undefined || satisfies(state?.errorRate, where.errorRate)) &&
+    (where.hottestShardUtilisation === undefined ||
+      satisfies(state?.hottestShardUtilisation, where.hottestShardUtilisation)) &&
     (where.params === undefined || matchesParams(node, component, where.params)) &&
     (where.inContainer === undefined ||
       containerOf(node.id, where.inContainer.kind, context.scene.containers ?? []) !== undefined)
