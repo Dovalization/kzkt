@@ -26,14 +26,19 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
  * makes the datastore the thing that gives way first — the ordinary case in a
  * real system, and the one a solver that only counted requests would miss.
  */
-const chain = (replicas = { api: 6, db: 1 }): Scene => ({
+const chain = (replicas = { api: 6, db: 1 }, dbParams?: Record<string, number>): Scene => ({
   schema: "sdc/scene@1",
   id: "scene-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
     { id: "api", component: "compute.app_server", replicas: replicas.api },
-    { id: "db", component: "storage.nosql", replicas: replicas.db },
+    {
+      id: "db",
+      component: "storage.nosql",
+      replicas: replicas.db,
+      ...(dbParams ? { params: dbParams } : {}),
+    },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
 });
@@ -213,7 +218,10 @@ describe("backpressure", () => {
     // The control. Same app server, same traffic, same utilisation — only the
     // datastore changes, and that alone is what flips the caller. Without this
     // the test above would also pass if `queueing` came from somewhere else.
-    const relieved = solve(at(8, chain({ api: 20, db: 10 })), components);
+    // The room takes shards as well as replicas: ten replicas of a four-shard
+    // store cap at the leader bound, which is exactly the load this chain
+    // offers at 8×.
+    const relieved = solve(at(8, chain({ api: 20, db: 10 }, { shardCount: 10 })), components);
     const strained = solve(at(8, chain(roomy)), components);
 
     expect(relieved.nodes.api?.utilisation).toBeCloseTo(strained.nodes.api?.utilisation ?? 0, 6);
@@ -228,6 +236,43 @@ describe("backpressure", () => {
     const many = solve(at(1, chain({ api: 12, db: 1 })), components);
 
     expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
+  });
+});
+
+describe("the leader bound", () => {
+  // A shard is a unit of serialisation: one partition's traffic lands on one
+  // replica's worth of machine, so replicas help a sharded store only up to
+  // one machine per shard. This is the arithmetic behind the registry's own
+  // "does NOT get faster by adding replicas when one partition is hot" —
+  // which, before the bound, the solver contradicted at every skew.
+  const utilisationAt = (dbReplicas: number, dbParams?: Record<string, number>) =>
+    solve(at(8, chain({ api: 20, db: dbReplicas }, dbParams)), components).nodes.db?.utilisation ??
+    0;
+
+  it("lets replicas help linearly up to one machine per shard", () => {
+    expect(utilisationAt(2)).toBeCloseTo(utilisationAt(4) * 2, 6);
+  });
+
+  it("stops replicas helping past the shard count", () => {
+    expect(utilisationAt(8)).toBeCloseTo(utilisationAt(4), 6);
+    expect(utilisationAt(64)).toBeCloseTo(utilisationAt(4), 6);
+  });
+
+  it("moves the ceiling with shards, not replicas, once the bound binds", () => {
+    expect(utilisationAt(8, { shardCount: 8 })).toBeCloseTo(utilisationAt(8) / 2, 6);
+  });
+
+  it("never binds an unsharded component — a stateless service scales with replicas", () => {
+    const few = solve(at(8, chain({ api: 6, db: 1 })), components);
+    const many = solve(at(8, chain({ api: 12, db: 1 })), components);
+
+    expect(many.nodes.api?.utilisation).toBeCloseTo((few.nodes.api?.utilisation ?? 0) / 2, 6);
+  });
+
+  it("names the bound in the derivation when it is doing the capping", () => {
+    const bound = solve(at(8, chain({ api: 20, db: 10 })), components);
+
+    expect(bound.nodes.db?.trace?.equation).toContain("min(replicas, shards)");
   });
 });
 

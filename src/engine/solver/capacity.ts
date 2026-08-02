@@ -14,8 +14,14 @@ export const QUEUEING_UTILISATION = 0.7;
 export interface Capacity {
   /** Requests per second the node can serve, after any shard penalty. */
   effectiveRps: number;
-  /** What it would be with a perfectly even key distribution. */
+  /** The whole fleet's throughput: every replica, key distribution ignored. */
   nominalRps: number;
+  /**
+   * What a perfectly even key could actually reach. Below `nominalRps` once
+   * `replicas` exceeds `shardCount` — see the leader bound in `capacityOf`.
+   * Equal to it everywhere else, including every unsharded component.
+   */
+  evenKeyRps: number;
   /** Share of traffic landing on the busiest shard. `1` when unsharded. */
   hottestShardShare: number;
   shardCount: number;
@@ -25,11 +31,21 @@ export interface Capacity {
  * A skewed key does not reduce total capacity — it reduces the capacity you can
  * actually reach, because the hottest shard saturates while the others idle.
  *
- * At `keySkew` 0 the hottest shard takes `1/shardCount` and the effective
- * capacity is the nominal one. At 1 it takes everything, and the effective
- * capacity is a single shard's. This is the parameter that makes "just add
- * replicas" visibly fail to fix a hot key, which is arguably the most valuable
- * thing the simulator can show anyone.
+ * At `keySkew` 0 the hottest shard takes `1/shardCount`. At 1 it takes
+ * everything, and the effective capacity is a single shard's.
+ *
+ * A shard is also a unit of serialisation, and that is the leader bound: one
+ * partition's traffic lands on one replica's worth of machine, so a single
+ * shard can never serve more than `rpsPerReplica` no matter how many replicas
+ * the fleet has. Fleet-wide that caps an even key at
+ * `shardCount × rpsPerReplica` — replicas help linearly up to one machine per
+ * shard and then stop. Before this bound, `effectiveRps` scaled with
+ * `replicas` at ANY skew, and the registry's own copy — "does NOT get faster
+ * by adding replicas when one partition is hot" — was a promise the
+ * arithmetic broke. Only a sharded component (`shardCount > 1`) carries the
+ * bound: one "shard" that is really the whole keyspace is what every
+ * unsharded, horizontally-scaled service is, and those scale with replicas by
+ * definition.
  */
 export function capacityOf(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
   const nominalRps = resolved.rpsPerReplica * node.replicas;
@@ -40,11 +56,15 @@ export function capacityOf(node: NodeInstance, resolved: ResolvedCapacity): Capa
   const evenShare = 1 / shardCount;
   const hottestShardShare = evenShare + keySkew * (1 - evenShare);
 
+  const evenKeyRps =
+    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
+
   return {
     nominalRps,
+    evenKeyRps,
     shardCount,
     hottestShardShare,
-    effectiveRps: nominalRps / (shardCount * hottestShardShare),
+    effectiveRps: evenKeyRps / (shardCount * hottestShardShare),
   };
 }
 
@@ -80,18 +100,25 @@ export function utilisationDerivation(
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
   const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
+  const isLeaderBound = capacity.evenKeyRps < capacity.nominalRps;
+
+  // Composed rather than enumerated: which replicas actually serve, then
+  // whether skew eats into what they can reach. Each clause appears only when
+  // it moves the number, so an untouched store still reads as one product.
+  const replicasTerm = isLeaderBound ? "min(replicas, shards)" : "replicas";
+  const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
 
   return {
-    equation: isSkewed
-      ? "utilisation = offered / (replicas × rpsPerReplica ÷ (shards × hottestShardShare))"
-      : "utilisation = offered / (replicas × rpsPerReplica)",
+    equation: `utilisation = offered / (${replicasTerm} × rpsPerReplica${skewTerm})`,
     terms: [
       { label: "offered", value: offeredRps, unit: "rps" },
       { label: "replicas", value: node.replicas, unit: "count" },
       { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
+      ...(isLeaderBound || isSkewed
+        ? [{ label: "shards", value: capacity.shardCount, unit: "count" as const }]
+        : []),
       ...(isSkewed
         ? [
-            { label: "shards", value: capacity.shardCount, unit: "count" as const },
             {
               label: "hottestShardShare",
               value: capacity.hottestShardShare,

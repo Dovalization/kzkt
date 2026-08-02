@@ -205,15 +205,19 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 
 /**
  * What this store's utilisation would be if the key were distributed evenly —
- * offered against the NOMINAL capacity, before the skew penalty.
+ * offered against the EVEN-KEY capacity, before the skew penalty.
  *
  * `utilisation` divides by `effectiveRps`, which already has the penalty folded
  * in. The distance between the two is the penalty, and that distance is the
  * only thing about a hot partition that a rule can match on without also
- * matching every store that is merely busy.
+ * matching every store that is merely busy. `evenKeyRps` rather than
+ * `nominalRps`, deliberately: past the leader bound an even key could not
+ * reach the fleet total either, and measuring the counterfactual against a
+ * capacity no key could reach would let a hot-partition rule fire on a store
+ * that is merely leader-bound.
  */
 const evenlyDistributedUtilisationOf = (capacity: Capacity, offeredRps: number): number =>
-  capacity.nominalRps > 0 ? offeredRps / capacity.nominalRps : 0;
+  capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
 
 /**
  * One failure rate for a node that has one per class, weighted by how much load

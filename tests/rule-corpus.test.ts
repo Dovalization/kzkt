@@ -74,11 +74,26 @@ const store = (replicas: number, params?: Record<string, number>) => ({
   ...(params ? { params } : {}),
 });
 
-const chain = (apiReplicas: number, dbReplicas: number, apiToDb: Partial<Edge> = {}) =>
+const chain = (
+  apiReplicas: number,
+  dbReplicas: number,
+  apiToDb: Partial<Edge> = {},
+  dbParams?: Record<string, number>,
+) =>
   scene(
-    [CLIENT, api(apiReplicas), store(dbReplicas)],
+    [CLIENT, api(apiReplicas), store(dbReplicas, dbParams)],
     [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3, ...apiToDb })],
   );
+
+/**
+ * The repaired store, everywhere "give the callee room" is the repair.
+ *
+ * Shards move with replicas because a partitioned store is leader-bound: the
+ * default four shards cap it at four replicas' worth of throughput no matter
+ * how many replicas it has, so a repair spelled `replicas: 8` alone would be
+ * exactly the non-fix the bound exists to expose.
+ */
+const ROOMY_STORE = { replicas: 8, params: { shardCount: 8 } };
 
 interface RuleCase {
   ruleId: string;
@@ -111,17 +126,27 @@ const CASES: RuleCase[] = [
     ruleId: "sync.no-timeout-into-saturated",
     repair: "give the callee room",
     trips: { scene: chain(6, 1), trafficFactor: 8 },
-    repaired: { scene: chain(6, 8), trafficFactor: 8 },
+    repaired: {
+      scene: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
+      trafficFactor: 8,
+    },
   },
   {
     ruleId: "service.blocked-not-busy",
     repair: "give the dependency room",
     trips: { scene: chain(20, 1), trafficFactor: 8 },
-    repaired: { scene: chain(20, 8), trafficFactor: 8 },
+    repaired: {
+      scene: chain(20, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
+      trafficFactor: 8,
+    },
   },
   {
     ruleId: "datastore.hot-partition",
-    repair: "scale the store, which does relieve skew in this model",
+    // Replicas relieve skew only up to the leader bound — one machine per
+    // shard. This repair works because the store started at one replica;
+    // past `shardCount` of them the lever stops moving, which is the claim
+    // the component's own `doesNot` makes.
+    repair: "scale the store, which relieves skew until the leader bound",
     trips: {
       scene: scene([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
       trafficFactor: 4,
@@ -143,7 +168,10 @@ const CASES: RuleCase[] = [
     // the repair the model can actually show is the other one the rule names.
     repair: "give the callee room so the retries stop landing on a full node",
     trips: { scene: chain(6, 1, { retry: { attempts: 3 } }), trafficFactor: 8 },
-    repaired: { scene: chain(6, 8, { retry: { attempts: 3 } }), trafficFactor: 8 },
+    repaired: {
+      scene: chain(6, ROOMY_STORE.replicas, { retry: { attempts: 3 } }, ROOMY_STORE.params),
+      trafficFactor: 8,
+    },
   },
 ];
 
@@ -239,7 +267,9 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("fanout: nothing about fan-out into something with room", () => {
-    expect(firedOn(chain(6, 8), 8)).not.toContain("fanout.into-loaded-dependency");
+    expect(firedOn(chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params), 8)).not.toContain(
+      "fanout.into-loaded-dependency",
+    );
   });
 
   it("retry-storm: nothing when no edge is actually amplifying", () => {
