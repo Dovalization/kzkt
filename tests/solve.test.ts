@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { QUEUEING_UTILISATION, solve } from "@/engine/solver";
+import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/engine/solver";
 import { solveKey } from "@/engine/solver/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -148,8 +148,11 @@ describe("latency", () => {
 
     expect(asynchronous).toBeLessThan(synchronous);
     expect(synchronous - asynchronous).toBeCloseTo(result.nodes.db?.latencyMs ?? 0, 6);
-    expect(result.findings.map((finding) => finding.ruleId)).toContain(
-      "solve.async-latency-not-modelled",
+    // And says so on the edge itself. This was a ranked `info` finding until it
+    // became a caveat in the inspector — a disclosure that fires forever and
+    // that no edit can clear does not belong in a list of things to fix.
+    expect(modelLimitsOf(asyncScene.edges[1] as Edge).map((limit) => limit.id)).toContain(
+      "async-latency",
     );
   });
 });
@@ -451,41 +454,35 @@ describe("retries and timeouts", () => {
     expect(solve(at(1), components).iterations).toBeLessThanOrEqual(5);
   });
 
-  it("reports solve.retry-storm when retries multiply load onto a saturated node", () => {
+  /**
+   * The storm itself is asserted in `tests/rule-corpus.test.ts` now, because it
+   * became a rule. What belongs here is the number the rule matches on: a
+   * settled solve where retried load genuinely multiplied.
+   */
+  it("amplifies load onto a saturated node when retries are declared", () => {
     const result = solve(
       { ...at(8), scene: withApiDbEdge({ retry: { attempts: 3 } }) },
       components,
     );
 
     expect(result.outcome).toBe("settled");
-    expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.retry-storm");
+    expect(result.nodes.db?.status).toBe("saturated");
+    expect(result.edges["api-db"]?.amplification ?? 0).toBeGreaterThan(1.5);
   });
 
-  it("does not report solve.retry-storm when nothing is actually amplifying", () => {
-    const result = solve(at(1), components);
-
-    expect(result.findings.map((finding) => finding.ruleId)).not.toContain("solve.retry-storm");
+  it("leaves amplification at 1 when nothing is retrying", () => {
+    expect(solve(at(1), components).edges["api-db"]?.amplification).toBe(1);
   });
 
-  it("reports solve.retry-backoff-not-modelled when an edge declares real backoff or jitter", () => {
-    const withBackoff = solve(
-      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2, backoff: "exponential" } }) },
-      components,
-    );
-    const withJitter = solve(
-      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2, jitter: true } }) },
-      components,
-    );
-    const withoutEither = solve(
-      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 2 } }) },
-      components,
-    );
+  it("discloses unmodelled backoff and jitter on the edge that declares them", () => {
+    const limitsFor = (retry: Edge["retry"]): string[] =>
+      modelLimitsOf({ ...edge("api-db", "api", "db", 3), retry }).map((limit) => limit.id);
 
-    expect(withBackoff.findings.map((f) => f.ruleId)).toContain("solve.retry-backoff-not-modelled");
-    expect(withJitter.findings.map((f) => f.ruleId)).toContain("solve.retry-backoff-not-modelled");
-    expect(withoutEither.findings.map((f) => f.ruleId)).not.toContain(
-      "solve.retry-backoff-not-modelled",
-    );
+    expect(limitsFor({ attempts: 2, backoff: "exponential" })).toContain("retry-backoff");
+    expect(limitsFor({ attempts: 2, jitter: true })).toContain("retry-backoff");
+    // `none` is modelled, so declaring it is not a limitation to disclose.
+    expect(limitsFor({ attempts: 2 })).not.toContain("retry-backoff");
+    expect(limitsFor({ attempts: 2, backoff: "none" })).not.toContain("retry-backoff");
   });
 
   it("lets a tight timeout lower the caller's latency while raising its error rate", () => {

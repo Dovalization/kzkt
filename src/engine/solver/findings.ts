@@ -1,34 +1,28 @@
-import { declaredValues } from "./by-class";
-
-import type {
-  Edge,
-  EdgeState,
-  Finding,
-  FindingSubject,
-  NodeState,
-  RetryPolicy,
-  Severity,
-} from "../schema";
+import type { Finding, FindingSubject, Severity } from "../schema";
 import type { Flow } from "./propagate";
 
 /**
- * Facts about the solve itself, not about the design. Rules produce the latter,
- * and they are a separate mechanism — see `engine/rules/evaluate.ts`.
+ * Facts about the ITERATION, and nothing else.
  *
- * Written as a table rather than seven conditional spreads. Each entry is the
- * prose a reader sees plus two questions asked of the same facts: does this
- * apply, and what does it name. Keeping those apart is not tidiness — the two
- * genuinely differ here, and conflating them would change behaviour. A solve
- * that never settles fires whether or not `divergenceAt` managed to name a
- * node, so "has subjects" cannot be the firing test; a retry storm fires only
- * because it found edges, so for that one it is.
+ * There were seven findings here and they were three different kinds of claim
+ * wearing one shape:
+ *
+ *   - facts about the solve — it did not settle, the walk was truncated. These.
+ *   - a claim about the DESIGN — the retry storm. Indistinguishable from a rule,
+ *     so it is one: `registry/rules/retry-storm.yaml`, where its threshold is
+ *     reviewable data rather than a constant compiled into the solver.
+ *   - disclosures about what the model does not cover — async latency, retry
+ *     backoff. Those never go away and no edit clears them, which is the shape
+ *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
+ *     now, in the inspector: see `modelLimitsOf`.
+ *
+ * What is left is what only the solver can say. Every entry names a node when
+ * `divergenceAt` found one and fires regardless — `when` is the firing test,
+ * `subjects` is what gets named, and for these two the distinction is real.
  */
 
-/** Everything a finding may look at. Read-only: nothing here changes a number. */
+/** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
 interface SolveFacts {
-  edges: Edge[];
-  edgeStates: Record<string, EdgeState>;
-  nodes: Record<string, NodeState>;
   flow: Flow;
 }
 
@@ -41,64 +35,25 @@ interface SolveFindingSpec {
   /** Whether this applies at all. The firing test, and the only one. */
   when: (facts: SolveFacts) => boolean;
   /**
-   * What it names. Legitimately empty for a finding about the iteration rather
-   * than about a part of the design — `when` has already decided it fires.
+   * What it names. Legitimately empty — a solve that never settles is worth
+   * reporting whether or not `divergenceAt` could pick a node to blame, so
+   * `when` has already decided it fires.
    */
   subjects: (facts: SolveFacts) => FindingSubject[];
 }
 
-/**
- * Subjects carry their kind, because half the findings below name nodes and
- * half name edges, and a reader of the flat list has no way to tell.
- */
 const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
   ids.map((id) => ({ kind: "node", id }));
-
-const edgeSubjects = (edges: readonly Edge[]): FindingSubject[] =>
-  edges.map((edge) => ({ kind: "edge", id: edge.id }));
 
 /**
  * The worst node the iteration could name, or nothing.
  *
  * Empty is a real answer rather than a failure: a cycle in which nothing
  * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
- * fallback may still come up empty on a scene with no load at all.
+ * fallback still comes up empty on a scene carrying no load at all.
  */
 const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
   nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
-
-const MODELLED_BACKOFF: RetryPolicy["backoff"][] = ["none", undefined];
-
-const declaresUnmodelledBackoff = (edge: Edge): boolean =>
-  declaredValues<RetryPolicy>(edge.retry).some(
-    (policy) => !MODELLED_BACKOFF.includes(policy.backoff) || policy.jitter === true,
-  );
-
-const asyncEdges = ({ edges }: SolveFacts): Edge[] => edges.filter((edge) => edge.mode === "async");
-
-const unmodelledBackoffEdges = ({ edges }: SolveFacts): Edge[] =>
-  edges.filter(declaresUnmodelledBackoff);
-
-/**
- * Amplification past this, landing on a node that is already saturated,
- * reads as a storm rather than noise. `attemptMultiplier` is bounded by the
- * attempt budget, so any threshold strictly between 1 (no amplification at
- * all) and the smallest realistic attempt count is meaningful; 1.5 sits
- * comfortably past "a little retry traffic" while still catching real
- * multiplication well before it reaches a budget's ceiling.
- */
-const RETRY_STORM_AMPLIFICATION_THRESHOLD = 1.5;
-
-const retryStormyEdges = ({ edges, edgeStates, nodes }: SolveFacts): Edge[] =>
-  edges.filter((edge) => {
-    const state = edgeStates[edge.id];
-    const target = nodes[edge.to.node];
-    return (
-      state !== undefined &&
-      state.amplification > RETRY_STORM_AMPLIFICATION_THRESHOLD &&
-      target?.status === "saturated"
-    );
-  });
 
 const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
   {
@@ -132,38 +87,6 @@ const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
     subjects: divergentNode,
   },
   {
-    ruleId: "solve.retry-storm",
-    severity: "error",
-    title: "Retry storm",
-    message: "Retries are multiplying load onto a node that is already saturated.",
-    explain:
-      "The solve settled, but not because the retries stopped costing anything — attempts are bounded, so the storm converges instead of running away, to a fixed point where the target absorbs several times the load a single try would. This is the retry storm this milestone exists to make visible.",
-    // Only at a settled solution. A storm is a fact about a fixed point; an
-    // iteration still in flight has no amplification worth reporting.
-    when: (facts) => facts.flow.outcome === "settled" && retryStormyEdges(facts).length > 0,
-    subjects: (facts) => edgeSubjects(retryStormyEdges(facts)),
-  },
-  {
-    ruleId: "solve.async-latency-not-modelled",
-    severity: "info",
-    title: "Async work is outside the budget",
-    message: "Async edges are outside the latency budget shown here.",
-    explain:
-      "The caller has replied before this work happens, so it does not add to the caller's p99. What it does add — queue depth, eventual-consistency lag, load on the consumer — is real and is not modelled yet.",
-    when: (facts) => asyncEdges(facts).length > 0,
-    subjects: (facts) => edgeSubjects(asyncEdges(facts)),
-  },
-  {
-    ruleId: "solve.retry-backoff-not-modelled",
-    severity: "info",
-    title: "Backoff is not modelled",
-    message: "Retry backoff and jitter are declared but not modelled.",
-    explain:
-      "There is no base delay in the schema to integrate, so `backoff` and `jitter` are read by the language layer only and do not change the numbers above. Backoff would make a storm slower to arrive, not smaller once it does — pretending otherwise would flatter the design.",
-    when: (facts) => unmodelledBackoffEdges(facts).length > 0,
-    subjects: (facts) => edgeSubjects(unmodelledBackoffEdges(facts)),
-  },
-  {
     ruleId: "solve.sync-cycle-latency-truncated",
     severity: "warn",
     title: "Latency here is a floor",
@@ -175,13 +98,8 @@ const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
   },
 ];
 
-export const solveFindings = (
-  edges: Edge[],
-  edgeStates: Record<string, EdgeState>,
-  nodes: Record<string, NodeState>,
-  flow: Flow,
-): Finding[] => {
-  const facts: SolveFacts = { edges, edgeStates, nodes, flow };
+export const solveFindings = (flow: Flow): Finding[] => {
+  const facts: SolveFacts = { flow };
 
   return SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, explain, subjects }) => ({

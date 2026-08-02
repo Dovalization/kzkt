@@ -1,6 +1,12 @@
 "use client";
 
-import { type ByClass, forClass, forClassOr, isByClassWrapped } from "@/engine/solver";
+import {
+  type ByClass,
+  forClass,
+  forClassOr,
+  isByClassWrapped,
+  modelLimitsOf,
+} from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
 import { nodeLabel } from "../node-label";
@@ -145,6 +151,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   // One class today, and the editor already reads per class rather than
   // assuming a scalar — so a read/write split costs a row here, not a rewrite.
   const classes = workload.classes;
+  const modelLimits = modelLimitsOf(edge);
 
   /**
    * The three per-class numbers, as data.
@@ -228,6 +235,23 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <Readout label="attempted" value={`${String(Math.round(state.attemptedRps))} rps`} />
           <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
           <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+        </section>
+      )}
+
+      {/*
+        What the model does not cover about THIS edge. Stated where it applies
+        rather than ranked in the findings list, where it would sit forever and
+        count toward a total that is supposed to mean "things wrong with your
+        design".
+      */}
+      {modelLimits.length > 0 && (
+        <section className="flex flex-col gap-2 border-t border-border p-4">
+          <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Not modelled</h3>
+          {modelLimits.map((limit) => (
+            <p key={limit.id} className="text-[11px] leading-relaxed text-muted-foreground/70">
+              {limit.caption}
+            </p>
+          ))}
         </section>
       )}
     </div>

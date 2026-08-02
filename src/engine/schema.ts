@@ -756,6 +756,18 @@ export const EdgePredicate = z.object({
     crossesContainer: Container.shape.kind.optional(),
 
     /**
+     * Solver output — `EdgeState.amplification`, attempted over base. `1` is a
+     * call tried once; `3` is a call that landed three times for every request
+     * that asked for it.
+     *
+     * Here for the same reason `NodePredicate` gained `status` and the rest in
+     * Phase 3: the rule language could see less than the user could. A retry
+     * storm was a hardcoded threshold in `solver/findings.ts` and is now a rule,
+     * where the number is reviewable rather than compiled in.
+     */
+    amplification: NumericPredicate.optional(),
+
+    /**
      * The nodes at either end. This is what `path` was removed in favour of.
      *
      * Almost every useful edge rule is really about an endpoint — a call INTO

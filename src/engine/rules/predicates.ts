@@ -181,6 +181,10 @@ export const matchesEdge = (
 ): boolean => {
   const where = predicate.edge;
   const containers = context.scene.containers ?? [];
+  // Absent for an edge the solver did not reach. `satisfies` never matches
+  // `undefined`, so such an edge fails an amplification clause rather than
+  // matching it at zero — the same reading `matchesNode` gives solved state.
+  const state = context.solution.edges[edge.id];
 
   // Bound out of the predicate so the closure below narrows: TypeScript cannot
   // see that a property checked on the line above is still defined inside a
@@ -200,6 +204,7 @@ export const matchesEdge = (
     (where.hasTimeout === undefined || declares(edge.timeoutMs) === where.hasTimeout) &&
     (where.hasCircuitBreaker === undefined ||
       (edge.circuitBreaker !== undefined) === where.hasCircuitBreaker) &&
+    (where.amplification === undefined || satisfies(state?.amplification, where.amplification)) &&
     (where.crossesContainer === undefined ||
       containerOf(edge.from.node, where.crossesContainer, containers) !==
         containerOf(edge.to.node, where.crossesContainer, containers)) &&

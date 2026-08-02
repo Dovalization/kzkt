@@ -41,12 +41,12 @@ const SCENE: Scene = {
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };
 
-const contextAt = (trafficFactor: number) =>
+const contextFor = (subject: Scene, trafficFactor: number) =>
   ruleContext(
-    SCENE,
+    subject,
     solve(
       {
-        scene: SCENE,
+        scene: subject,
         workload: createDefaultWorkload("client"),
         registryVersion: "test",
         trafficFactor,
@@ -55,6 +55,27 @@ const contextAt = (trafficFactor: number) =>
     ),
     REGISTRY,
   );
+
+const contextAt = (trafficFactor: number) => contextFor(SCENE, trafficFactor);
+
+/**
+ * A synchronous cycle, which is the cheapest way to make the solver say
+ * something about the iteration itself.
+ *
+ * The disclosures — async latency, unmodelled backoff — used to serve this
+ * purpose and are no longer findings at all, so a test about merging two
+ * mechanisms needs a fact only the solver can produce. `db` calling back into
+ * `api` truncates the latency walk and reports `solve.sync-cycle-latency-
+ * truncated`, a warn.
+ */
+const CYCLIC: Scene = {
+  ...SCENE,
+  edges: [
+    edge("client-api", "client", "api"),
+    edge("api-db", "api", "db", { fanout: 3 }),
+    edge("db-api", "db", "api"),
+  ],
+};
 
 const rule = (id: string, severity: Rule["severity"], match: Matcher, rest: Partial<Rule> = {}) =>
   ({
@@ -164,35 +185,14 @@ describe("ranking", () => {
 
   it("interleaves solver findings with rule findings by severity", () => {
     // Both lists reach one surface through one comparator. The solver's are
-    // concatenated FIRST in the merge, so a rule warning coming out ahead of a
-    // solver info is the evidence they are ranked rather than appended.
-    const withAsync: Scene = {
-      ...SCENE,
-      edges: [
-        edge("client-api", "client", "api"),
-        edge("api-db", "api", "db", { fanout: 3, mode: "async" }),
-      ],
-    };
-
-    const loaded = ruleContext(
-      withAsync,
-      solve(
-        {
-          scene: withAsync,
-          workload: createDefaultWorkload("client"),
-          registryVersion: "test",
-          trafficFactor: 1,
-        },
-        { components: REGISTRY },
-      ),
-      REGISTRY,
-    );
-
-    const findings = collectFindings([rule("a-warn", "warn", anyNode)], loaded);
+    // concatenated FIRST in the merge, so a rule error coming out ahead of a
+    // solver warning is the evidence they are ranked rather than appended.
+    const loaded = contextFor(CYCLIC, 1);
+    const findings = collectFindings([rule("a-error", "error", anyNode)], loaded);
 
     expect(findings.map((each) => each.ruleId)).toEqual([
-      "a-warn",
-      "solve.async-latency-not-modelled",
+      "a-error",
+      "solve.sync-cycle-latency-truncated",
     ]);
   });
 });
@@ -225,42 +225,22 @@ describe("supersededBy", () => {
   });
 
   it("lets a rule defer to a solver finding", () => {
-    // Cross-mechanism, and deliberately so: when the storm is actually
-    // happening, the storm is the headline and the config note is noise.
-    const storming: Scene = {
-      ...SCENE,
-      edges: [
-        edge("client-api", "client", "api"),
-        edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
-      ],
-    };
+    // Cross-mechanism, and load-bearing rather than incidental: the shipped
+    // `solve.retry-storm` rule reproduces its old settled-only guard entirely
+    // through this, by deferring to the three outcomes that mean "not settled".
+    // A latency claim is worth nothing when the walk that produced the latency
+    // was truncated, so this one stands down the same way.
+    const loaded = contextFor(CYCLIC, 1);
 
-    const loaded = ruleContext(
-      storming,
-      solve(
-        {
-          scene: storming,
-          workload: createDefaultWorkload("client"),
-          registryVersion: "test",
-          trafficFactor: 8,
-        },
-        { components: REGISTRY },
-      ),
-      REGISTRY,
+    const latencyClaim = rule("latency.slow", "warn", anyNode, {
+      supersededBy: ["solve.sync-cycle-latency-truncated"],
+    });
+
+    expect(loaded.solution.findings.map((each) => each.ruleId)).toContain(
+      "solve.sync-cycle-latency-truncated",
     );
-
-    const retryConfig = rule(
-      "retry.config",
-      "error",
-      { kind: "edge", where: { edge: { hasRetry: true } } },
-      {
-        supersededBy: ["solve.retry-storm"],
-      },
-    );
-
-    expect(loaded.solution.findings.map((each) => each.ruleId)).toContain("solve.retry-storm");
-    expect(collectFindings([retryConfig], loaded).map((each) => each.ruleId)).not.toContain(
-      "retry.config",
+    expect(collectFindings([latencyClaim], loaded).map((each) => each.ruleId)).not.toContain(
+      "latency.slow",
     );
   });
 

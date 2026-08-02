@@ -266,7 +266,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     nodes,
     edges,
     system: systemMetrics(nodes, entries),
-    findings: solveFindings(input.scene.edges, edges, nodes, flow),
+    findings: solveFindings(flow),
   };
 }
 

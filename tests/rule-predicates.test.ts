@@ -308,6 +308,22 @@ describe("matchesEdge", () => {
     expect(match("client-api", { edge: { to: { node: { archetype: "datastore" } } } })).toBe(false);
   });
 
+  it("reads amplification off the solved edge", () => {
+    // Solver output, so it needs a solve behind it — an edge nobody retries
+    // sits at exactly 1, and one retrying into a full store climbs past it.
+    const retrying = scene(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
+    ]);
+    const stormy = contextFor(retrying, 8);
+
+    expect(
+      matchesEdge(edgeIn(retrying, "api-db"), { edge: { amplification: { gt: 1.5 } } }, stormy),
+    ).toBe(true);
+    expect(match("api-db", { edge: { amplification: { gt: 1.5 } } })).toBe(false);
+    expect(match("api-db", { edge: { amplification: 1 } })).toBe(true);
+  });
+
   it("composes an endpoint clause with the edge's own", () => {
     const loaded = contextFor(CHAIN, 8);
     const where: EdgePredicate = {

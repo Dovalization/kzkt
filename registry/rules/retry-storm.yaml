@@ -1,0 +1,38 @@
+schema: sdc/rule@1
+id: solve.retry-storm
+severity: error
+title: Retry storm
+
+message: >-
+  Retries are multiplying load onto a node that is already saturated.
+
+explain: >-
+  Attempts are bounded, so this converges rather than running away — but it
+  converges to a fixed point where the target absorbs several times the load a
+  single try would. The callee is over capacity, so it fails; the caller retries
+  because it failed; the retry lands on the same over-capacity node. Adding
+  replicas can fix it and so can a timeout, but the thing that actually bounds
+  it is a retry budget.
+
+# Amplification is attempted over base, so anything above 1 is retry traffic.
+# 1.5 sits past "a little" while still catching real multiplication well before
+# it reaches the attempt budget's ceiling. Living here rather than in the solver
+# is the point: it is a judgement about what counts as a storm, and judgements
+# belong where they can be argued with.
+match:
+  kind: edge
+  where:
+    edge:
+      amplification: { gt: 1.5 }
+      to:
+        node:
+          status: saturated
+
+# Amplification at an unsettled solve is the last pass, not a fixed point, so
+# this claim would be about a number still in flight. `SolveOutcome` is
+# exhaustive and the other three arms each report themselves, so deferring to
+# all three is exactly "only when settled".
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
