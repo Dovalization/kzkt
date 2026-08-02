@@ -1,5 +1,6 @@
 import { type ClassRates, totalAt } from "./class-rates";
-import { advanceRound, resolveRoundFacts, type SceneIndex, servedFrom } from "./resolve";
+import { advanceRound, resolveRoundFacts } from "./resolve";
+import { type SceneIndex, servedFrom } from "./scene-index";
 
 import type { Divergence, SolveOutcome } from "../schema";
 

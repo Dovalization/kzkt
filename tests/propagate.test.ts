@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { classifyStalledOutcome, divergenceAt } from "@/engine/solver/propagate";
-import { buildSceneIndex } from "@/engine/solver/resolve";
+import { buildSceneIndex } from "@/engine/solver/scene-index";
 import { loadComponentRegistry } from "@/lib/registry";
 
 import type { Scene } from "@/engine/schema";

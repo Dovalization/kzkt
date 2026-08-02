@@ -293,6 +293,54 @@ describe("backpressure", () => {
   });
 });
 
+describe("a cache on the read path", () => {
+  const cachedChain = (hitRate: number, dbReplicas = 1): Scene => ({
+    schema: "sdc/scene@1",
+    id: "scene-cached",
+    title: "Cached",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "cache", component: "cache.redis", replicas: 1, params: { hitRate } },
+      { id: "db", component: "storage.nosql", replicas: dbReplicas },
+    ],
+    edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+  });
+
+  it("keeps the store in the tail and out of the median", () => {
+    // The latency a cache buys, on the track where it buys it. 15% of
+    // requests miss — far more than the 1% the p99 asks about, so the tail
+    // still pays the store; far less than the 50% the median asks about, so
+    // the typical request never leaves the cache. Before the reach gate the
+    // p50 charged every request the store's latency, and a cache visibly
+    // helped throughput while appearing to buy no latency at all.
+    const result = solve(at(1, cachedChain(0.85)), components);
+    const dbP99 = result.nodes.db?.latencyMs ?? 0;
+
+    expect(result.system.p99).toBeGreaterThan(dbP99);
+    expect(result.system.p50).toBeLessThan(2);
+  });
+
+  it("returns the store to the median once most requests miss", () => {
+    // The gate's own control: at a 40% hit rate the majority of requests DO
+    // reach the store, and the median honestly includes it.
+    const mostlyMisses = solve(at(1, cachedChain(0.4)), components);
+
+    expect(mostlyMisses.system.p50).toBeGreaterThan(3);
+  });
+
+  it("exposes only the misses to a dead store", () => {
+    // Law of total probability, visible: the 85% of reads served from cache
+    // do not care that the store is down. Before reach-weighting the cache
+    // inherited the store's failure whole, and a dead store failed reads it
+    // never saw.
+    const result = solve(at(1, cachedChain(0.85, 0)), components);
+
+    expect(result.nodes.db?.status).toBe("down");
+    expect(result.nodes.cache?.errorRate ?? 0).toBeGreaterThan(0.14);
+    expect(result.nodes.cache?.errorRate ?? 1).toBeLessThan(0.16);
+  });
+});
+
 describe("the leader bound", () => {
   // A shard is a unit of serialisation: one partition's traffic lands on one
   // replica's worth of machine, so replicas help a sharded store only up to

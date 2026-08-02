@@ -4,13 +4,8 @@ import { attemptMultiplier } from "./failure";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
 import { interpolateP95 } from "./quantiles";
-import {
-  attemptsFor,
-  buildSceneIndex,
-  edgeFailureRate,
-  edgeTimeoutRate,
-  type SceneIndex,
-} from "./resolve";
+import { attemptsFor, edgeFailureRate, edgeTimeoutRate } from "./resolve";
+import { buildSceneIndex, type SceneIndex } from "./scene-index";
 
 import type {
   ComponentDef,
@@ -170,13 +165,18 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }),
   );
 
-  // Latency stays class-blind by construction — see `resolve.ts`'s `walkNode`
-  // — so any single class's entry is the whole node's answer.
-  const firstClassValue = (byNodeClass: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
-    [...ratesAt(byNodeClass, nodeId).values()][0] ?? 0;
+  // The worst class's walk is the node's one number. Latency is per-class in
+  // the ways the schema is — `carries` zeroes a class's reach down an edge,
+  // and `timeoutMs`/`retry`/`fanout` are all `ByClass` — so classes can walk
+  // different waits through the same node, and `NodeState.latencyMs` has one
+  // line to show for it. The maximum is the honest single answer: a face that
+  // showed the first-declared class's latency would go green the moment the
+  // slow traffic was declared second.
+  const worstClassValue = (byNodeClass: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
+    Math.max(0, ...ratesAt(byNodeClass, nodeId).values());
 
-  const latencyOf = (nodeId: string) => firstClassValue(flow.latencyByNodeClass, nodeId);
-  const latencyP50Of = (nodeId: string) => firstClassValue(flow.latencyP50ByNodeClass, nodeId);
+  const latencyOf = (nodeId: string) => worstClassValue(flow.latencyByNodeClass, nodeId);
+  const latencyP50Of = (nodeId: string) => worstClassValue(flow.latencyP50ByNodeClass, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
