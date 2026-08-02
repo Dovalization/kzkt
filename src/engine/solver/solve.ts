@@ -3,6 +3,7 @@ import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./cl
 import { attemptMultiplier } from "./failure";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
+import { interpolateP95 } from "./quantiles";
 import {
   attemptsFor,
   buildSceneIndex,
@@ -424,29 +425,6 @@ const edgeStates = (edges: Edge[], sceneIndex: SceneIndex, flow: Flow): Record<s
   Object.fromEntries(
     edges.map((edge) => [edge.id, edgeStateFrom(edgeClassLoads(edge, sceneIndex, flow))]),
   );
-
-/**
- * A third quantile, from the two the walk actually produced.
- *
- * Nothing in the registry states a p95, so it is interpolated rather than
- * carried — but through a distribution fitted to the two real numbers rather
- * than a constant. Log-normal is the usual model for service latency and is the
- * cheapest two-parameter family that passes through both: with median `m` and
- * shape `σ`, quantile q is `m·exp(z_q·σ)`, so
- *
- *     σ    = ln(p99/p50) / z₉₉
- *     p95  = p50 · (p99/p50)^(z₉₅/z₉₉)
- *
- * and the exponent is the only constant left. It is a property of the normal
- * distribution rather than a guess: 1.645/2.326.
- *
- * Degenerate inputs fall back to the p99, which is what a zero-width
- * distribution means.
- */
-const Z95_OVER_Z99 = 1.6449 / 2.3263;
-
-const interpolateP95 = (p50: number, p99: number): number =>
-  p50 > 0 && p99 > p50 ? p50 * (p99 / p50) ** Z95_OVER_Z99 : p99;
 
 const systemMetrics = (
   nodes: Record<string, NodeState>,
