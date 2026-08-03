@@ -231,21 +231,30 @@ export interface EdgeState {
 /*
  * There WAS a `breakerOpen: boolean` here, hardcoded to `false` and read by nothing.
  *
- * Removed rather than wired up, because there was nothing to wire. No `Edge` field declared
- * a breaker, so one could not be configured; no logic decided when it would trip; and no
- * rule or panel consumed it. A field on the output shape reserved for a feature the model
- * does not have reads as implemented when you grep for it — which is exactly how it misled
- * a reader of `node-chrome`, where a note listed it as something merely awaiting a surface.
+ * Removed because nothing could ever set it honestly, NOT because a breaker is unmodelled.
  *
- * The obstacle is not effort, it is semantics. Circuit breaking is stateful and
- * time-dependent — N failures in a window, then open for T seconds — and this solver is
- * closed-form steady state with no clock (invariant 1). A breaker's steady state is either
- * permanently open or permanently closed, which is the interesting part collapsed away.
+ * Be careful with that distinction — an earlier version of this note got it wrong and said
+ * no `Edge` field declared a breaker. `Edge.circuitBreaker` has existed since Phase 0, with
+ * `errorThreshold`, `openMs` and `halfOpenProbes`, and `EdgePredicate.hasCircuitBreaker`
+ * already matches on its presence. The claim came from grepping `breaker` against a field
+ * spelled `circuitBreaker`.
  *
- * The defensible version is not a solver output at all: "this edge fails often enough that a
- * breaker would be open here" is a claim about a design, which is what a Rule is for. It can
- * read `timeoutRate` and the walked failure rate, both of which are real, and it needs no
- * clock. See `CLAUDE.md`, "Open, deliberately".
+ * What was true: this field was hardcoded `false`, no logic computed it, and no rule or panel
+ * read it. A field on the output shape that cannot vary reads as implemented when you grep
+ * for it — which is how it misled a reader of `node-chrome`, where a note listed it as
+ * something merely awaiting a surface.
+ *
+ * And it cannot vary, which is the substantive point. `openMs` is a DURATION: a breaker trips
+ * after N failures in a window and stays open for T milliseconds, so "is it open" is a
+ * question about a moment. This solver is closed-form steady state with no clock (invariant
+ * 1), so its answer is either permanently open or permanently closed — the interesting part
+ * collapsed away. The presence of `openMs` in the input is itself the evidence: a
+ * time-parameterised mechanism has no steady-state boolean.
+ *
+ * What a clockless model CAN say is a claim about the design rather than about a moment:
+ * "this edge fails often enough that its breaker would be tripping". That is a Rule, it can
+ * read `timeoutRate` and the walked failure rate, and half of it exists —
+ * `hasCircuitBreaker` is already a predicate. See `CLAUDE.md`, "Open, deliberately".
  */
 
 /**

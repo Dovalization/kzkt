@@ -272,14 +272,18 @@ Don't resolve these silently — flag them.
   IndexedDB record stays small, and persisting it needs a length bound that interacts
   with the 50-entry snapshot interval. Recorded as a decision rather than left as a gap:
   reloading loses the timeline, on purpose. Revisit if it actually bites
-- **Circuit breaking, and where it belongs.** `EdgeState.breakerOpen` existed as a
-  hardcoded `false` with no input, no logic and no reader, and was deleted rather than
-  wired — a closed-form steady state has no window to count failures in, so a breaker
-  resolves to permanently open or permanently closed and the interesting part is gone.
-  The version worth building is a **Rule**: "this edge fails often enough that a breaker
-  would be open here" is a claim about a design, reads `timeoutRate` and the walked
-  failure rate, and needs no clock. Re-ask when a scenario actually needs it, not on a
-  schedule. `schema/solver-output.ts`, `EdgeState`
+- **Circuit breaking, and where it belongs.** The INPUT exists: `Edge.circuitBreaker`
+  (`errorThreshold`, `openMs`, `halfOpenProbes`) has been on the schema since Phase 0, and
+  `EdgePredicate.hasCircuitBreaker` matches on its presence. What was deleted is
+  `EdgeState.breakerOpen`, a hardcoded `false` that no logic computed and no reader
+  consumed. It went because nothing could set it honestly: `openMs` is a duration, so "is
+  it open" is a question about a moment, and a closed-form steady state with no clock
+  (invariant 1) can only answer permanently-open or permanently-closed. A
+  time-parameterised mechanism has no steady-state boolean.
+  What a clockless model CAN say is a claim about the design — "this edge fails often
+  enough that its breaker would be tripping" — which is a **Rule** over `timeoutRate` and
+  the walked failure rate, and half of it is already there. Re-ask when a scenario needs
+  it, not on a schedule. `schema/solver-output.ts`, `EdgeState`
 - **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
   wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
   about replica counts. A product decision about what a freshly-dropped node claims to
