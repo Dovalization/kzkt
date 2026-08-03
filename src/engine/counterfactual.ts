@@ -74,8 +74,24 @@ export interface SolveComparison {
   errorRate: number;
   availability: number;
   totalRps: number;
-  /** Every node that moved, in `before`'s node order. */
+  /** Every node present in BOTH that moved, in `before`'s node order. */
   affected: NodeImpact[];
+  /**
+   * Nodes on one side only.
+   *
+   * A counterfactual keeps the node set — `withNodeDown` stops a node rather
+   * than deleting it — so these are empty for a blast radius and were the
+   * reason this was keyed off `before` alone. A design diff is mostly ABOUT
+   * nodes arriving and leaving, and without these the affected list cannot
+   * explain the deltas above it: remove a datastore and `p99Ms` collapses while
+   * nothing in `affected` mentions the node that left.
+   *
+   * Ids only. There is no honest `NodeImpact` for a node with one side — an
+   * `errorRate` delta needs two numbers, and reporting the one it has against
+   * an implied zero would say a healthy new node had made things worse.
+   */
+  appeared: string[];
+  disappeared: string[];
 }
 
 /**
@@ -158,10 +174,15 @@ export const compareSolves = (before: SolveResult, after: SolveResult): SolveCom
   availability: after.system.availability - before.system.availability,
   totalRps: after.system.totalRps - before.system.totalRps,
 
-  // Keyed off `before`, so a node present in only one of the two is not
-  // reported as a change. Nothing produces that today — a counterfactual keeps
-  // the node set — but one that removed a node should say so explicitly rather
-  // than have it fall out of a map lookup.
+  // Nodes on one side only are reported as such rather than dropped by a map
+  // lookup that returns nothing. That was this function's one open edge: keyed
+  // off `before`, a removed node fell out silently and an added one was never
+  // looked for, which was harmless while only the counterfactual called it —
+  // `withNodeDown` stops a node, it does not delete one — and is exactly what a
+  // design diff does on purpose.
+  appeared: Object.keys(after.nodes).filter((nodeId) => !(nodeId in before.nodes)),
+  disappeared: Object.keys(before.nodes).filter((nodeId) => !(nodeId in after.nodes)),
+
   affected: Object.entries(before.nodes).flatMap(([nodeId, beforeState]): NodeImpact[] => {
     const afterState = after.nodes[nodeId];
     if (!afterState) return [];

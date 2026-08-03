@@ -129,7 +129,31 @@ describe("compareSolves", () => {
       availability: 0,
       totalRps: 0,
       affected: [],
+      appeared: [],
+      disappeared: [],
     });
+  });
+
+  it("names a node that is on one side only instead of dropping it", () => {
+    // The open edge this function carried: keyed off `before`, a removed node
+    // fell out of a map lookup and an added one was never looked for. Harmless
+    // while only the counterfactual called it — `withNodeDown` stops a node
+    // rather than deleting one — and exactly what a design diff does.
+    const whole = run(at(1));
+    const shortened = run(
+      at(1, {
+        ...CHAIN,
+        nodes: CHAIN.nodes.filter((node) => node.id !== "db"),
+        edges: CHAIN.edges.filter((each) => each.to.node !== "db"),
+      }),
+    );
+
+    expect(compareSolves(whole, shortened).disappeared).toEqual(["db"]);
+    expect(compareSolves(shortened, whole).appeared).toEqual(["db"]);
+    // And it is not also reported as a change, which would need two sides.
+    expect(compareSolves(whole, shortened).affected.map((impact) => impact.nodeId)).not.toContain(
+      "db",
+    );
   });
 
   it("is a pure function of two results", () => {
