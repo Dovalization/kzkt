@@ -2,6 +2,7 @@ import {
   Boxes,
   CircleAlert,
   Cloud,
+  Copy,
   CornerDownRight,
   Database,
   DatabaseZap,
@@ -398,6 +399,9 @@ export const typeGlyphFor =
  * carries the same shape the badge below the card would.
  */
 export const FIGURE_GLYPH: Record<string, IconNode> = {
+  // `Copy`, which is two offset rectangles — the same idea the replica stack behind the
+  // card draws, so the mark and the stack say "there are several of these" the same way.
+  replicas: Copy as IconNode,
   headroom: Gauge as IconNode,
   p99: Timer as IconNode,
   waiting: CornerDownRight as IconNode,
@@ -437,4 +441,33 @@ export const rowGlyphFor = (row: {
 
   const node = FIGURE_GLYPH[row.label];
   return node ? { name: row.label, node, colour: PALETTE.labelDim } : undefined;
+};
+
+/**
+ * The mark for one entry in the consequence band.
+ *
+ * The status mark takes the same shape `BY_STATUS` gives the card's status row, so the
+ * row and the mark cannot show different glyphs for one state. A fault takes its
+ * `FIGURE_GLYPH`, which is the same shape the figure had while it was still a body row —
+ * so moving the faults out here changed where they are drawn and not what they look like.
+ *
+ * `errorGlyph` for all of them, because these are knocked OUT of a coloured disc rather
+ * than drawn on the board: the disc carries the severity and the glyph carries the kind.
+ */
+export const markGlyphFor = (mark: {
+  label: string;
+  status?: NodeStatus;
+  failing?: boolean;
+}): ResolvedGlyph | undefined => {
+  if (mark.status) {
+    const notable = BY_STATUS[mark.status];
+    if (notable) return { ...notable, colour: PALETTE.errorGlyph };
+
+    return mark.failing
+      ? { name: "circle-alert", node: CircleAlert as IconNode, colour: PALETTE.errorGlyph }
+      : undefined;
+  }
+
+  const node = FIGURE_GLYPH[mark.label];
+  return node ? { name: mark.label, node, colour: PALETTE.errorGlyph } : undefined;
 };

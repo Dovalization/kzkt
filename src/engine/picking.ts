@@ -1,6 +1,7 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
-import { containsPoint, nodeHitBounds, stepperLayout } from "./node-geometry";
+import { consequenceMarkBounds, nodeHitBounds } from "./node-chrome";
+import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
@@ -16,6 +17,20 @@ import type { ComponentDef, Scene } from "./schema";
  * quietly reintroduces the perspective into every test that was supposed to be
  * about the board.
  */
+
+/**
+ * What the board is currently DRAWING per node, which the pointer has to agree with:
+ * how many marks each consequence band carries, and which nodes have their stepper
+ * plates revealed.
+ *
+ * Passed in rather than derived here, because both answers depend on the solve result and
+ * `pickAt` is given a scene. The caller has both, and keeping the dependency out of this
+ * module is what stops a hit test needing to run the solver.
+ */
+export interface BoardShowing {
+  marks?: ReadonlyMap<string, number>;
+  addressed?: ReadonlySet<string>;
+}
 
 export interface ScreenRect {
   minX: number;
@@ -42,6 +57,15 @@ export interface ScreenRect {
 export type Hit =
   | { kind: "node"; nodeId: string }
   | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
+  /**
+   * A mark in the consequence band, by its position in the row.
+   *
+   * An INDEX rather than a name, because the row is packed — which marks a node has
+   * depends on what is currently wrong with it, so the third disc is not always the same
+   * fault. Whoever resolves this asks `consequenceMarksFor` for the same list the marks
+   * were drawn from, which is the only way the two cannot disagree.
+   */
+  | { kind: "mark"; nodeId: string; index: number }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
   | { kind: "edge"; edgeId: string };
 
@@ -54,18 +78,36 @@ const hitWithin = (
   position: Point,
   component: ComponentDef | undefined,
   world: Point,
+  /** How many marks this node's band is carrying, so only drawn ones are hittable. */
+  markCount: number,
+  /** Whether this node is hovered or selected, which is when its plates are drawn. */
+  isAddressed: boolean,
 ): Hit | undefined => {
   const port = component
     ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
     : undefined;
   if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
 
-  const stepper = stepperLayout(position);
-  if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
-  if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
+  /*
+   * The plates, and only while they are DRAWN.
+   *
+   * `graph-layer` gates on the same condition. Ungated, the plates sit inside the card's
+   * first row whether or not anything is showing there, so a tap on a touch screen —
+   * where there is no hover at all — would step the count with no control in sight.
+   */
+  if (isAddressed) {
+    const stepper = stepperLayout(position);
+    if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
+    if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
+  }
 
-  // The label and the count in the margin both count as the node, so clicking a name
-  // selects it and clicking a pill does not fall through to the board.
+  const mark = Array.from({ length: markCount }, (_, index) => index).find((index) =>
+    containsPoint(consequenceMarkBounds(position, index), world),
+  );
+  if (mark !== undefined) return { kind: "mark", nodeId, index: mark };
+
+  // The label counts as the node, so clicking a name selects it rather than falling
+  // through to the board.
   if (containsPoint(nodeHitBounds(position), world)) return { kind: "node", nodeId };
 
   return undefined;
@@ -94,13 +136,21 @@ export function pickAt(
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   screenPoint: Point,
+  showing: BoardShowing = {},
 ): Hit | undefined {
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
   const nearestNode = placedNodes(scene).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
-      const hit = hitWithin(node.id, position, components.get(node.component), world);
+      const hit = hitWithin(
+        node.id,
+        position,
+        components.get(node.component),
+        world,
+        showing.marks?.get(node.id) ?? 0,
+        showing.addressed?.has(node.id) ?? false,
+      );
       if (!hit) return nearest;
 
       const depth = projector.depthAt(position);

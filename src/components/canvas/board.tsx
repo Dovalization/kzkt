@@ -169,6 +169,9 @@ export function Board() {
       interaction,
       scene: sceneStore,
       components: REGISTRY,
+      // The same ref the renderer draws from, so the pointer and the eye cannot be
+      // looking at two different solve results.
+      solution: () => solutionRef.current,
       onInsertRequested,
     });
 

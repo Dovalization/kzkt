@@ -1,21 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  consequenceMarkBounds,
+  consequenceMarkCentre,
+  nameAnchor,
+  nodeHitBounds,
+  STATUS_BADGE_RADIUS,
+  TYPE_ICON_RADIUS,
+  typeIconCentre,
+} from "@/engine/node-chrome";
+import {
   BODY_GLYPH_RADIUS,
   cardBodyLayout,
   meterReadingAnchor,
-  nameAnchor,
   NODE_FOOTPRINT,
   nodeBounds,
-  nodeHitBounds,
   rectCentre,
-  replicaBadgeBounds,
   stackDepth,
-  STATUS_BADGE_RADIUS,
-  statusBadgeCentre,
   stepperLayout,
-  TYPE_ICON_RADIUS,
-  typeIconCentre,
   utilisationBarBounds,
   utilisationFillBounds,
 } from "@/engine/node-geometry";
@@ -69,36 +71,6 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.height).toBeLessThan(170);
   });
 
-  it("hangs the count in the left margin, leaving the name unbounded", () => {
-    const node = nodeBounds(AT);
-    const badge = replicaBadgeBounds(AT);
-
-    // OUTSIDE the card to the left, with the mark and name still flush to `minX`.
-    // This is what lets a name be any length: nothing sits to the right of it.
-    expect(badge.maxX).toBeLessThan(node.minX);
-    expect(rectCentre(badge).y).toBeCloseTo(nameAnchor(AT).y, 9);
-    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(node.minX, 9);
-    expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x);
-  });
-
-  it("puts nothing to the right of the name at all", () => {
-    // The rule the placement exists for. `PostgreSQL Primary (eu-west-1)` ran into
-    // a pill against `maxX`, which bounded the name whether or not anything
-    // measured it — and is why `fitName` no longer needs to exist.
-    expect(replicaBadgeBounds(AT).maxX).toBeLessThan(nameAnchor(AT).x);
-    expect(statusBadgeCentre(AT).y).toBeLessThan(nameAnchor(AT).y);
-  });
-
-  it("reaches the badge with its hit area, so the whole stack selects", () => {
-    expect(nodeHitBounds(AT).maxY).toBeGreaterThanOrEqual(replicaBadgeBounds(AT).maxY);
-  });
-
-  it("keeps the badge a fixed width, so pressing + does not shift the name", () => {
-    // Fitted to its text, `×9` becoming `×10` would nudge the icon and the name a
-    // few units right — a badge that jitters draws the eye to the wrong thing.
-    expect(replicaBadgeBounds(AT).maxX - replicaBadgeBounds(AT).minX).toBeGreaterThan(30);
-  });
-
   it("puts the label OUTSIDE, above the card", () => {
     // The whole reason the stepper could become permanent: the name no longer
     // competes with it for the row's width.
@@ -107,32 +79,6 @@ describe("the card", () => {
     expect(nameAnchor(AT).y).toBeGreaterThan(node.maxY);
     expect(typeIconCentre(AT).y).toBeCloseTo(nameAnchor(AT).y, 9);
     expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
-  });
-
-  it("stacks the stepper under the count, in the margin", () => {
-    const node = nodeBounds(AT);
-    const badge = replicaBadgeBounds(AT);
-    const stepper = stepperLayout(AT);
-
-    // Outside the card, in one column with the pill: the reading and the two
-    // things that change it, none of it taking room inside the card.
-    expect(stepper.plus.maxX).toBeLessThan(node.minX);
-    expect(rectCentre(stepper.plus).x).toBeCloseTo(rectCentre(badge).x, 9);
-    expect(rectCentre(stepper.minus).x).toBeCloseTo(rectCentre(badge).x, 9);
-
-    // `+` above `−`, the way a number input's spinner arrows go. Up is more.
-    expect(stepper.plus.maxY).toBeLessThanOrEqual(badge.minY);
-    expect(stepper.minus.maxY).toBeLessThan(stepper.plus.minY);
-  });
-
-  it("keeps the plates smaller than the pill above them", () => {
-    // 28 units was sized for a horizontal pair on a 192-unit row. Stacked in a
-    // margin, a plate as wide as the pill reads as a third badge rather than as
-    // its controls.
-    const badge = replicaBadgeBounds(AT);
-    const plate = stepperLayout(AT).plus;
-
-    expect(plate.maxX - plate.minX).toBeLessThan(badge.maxX - badge.minX);
   });
 
   it("counts the label as part of the node for picking", () => {
@@ -195,7 +141,7 @@ describe("the body", () => {
     });
   });
 
-  it("reads downward, under the meter, and stays inside the card", () => {
+  it("reads downward from the card's head, and stays inside it", () => {
     // The slack between the bands is single digits, so nudging one constant does not
     // make the next row look slightly off — it makes it overlap, or fall through the
     // floor with no symptom but text on the ground.
@@ -203,7 +149,9 @@ describe("the body", () => {
     const meter = utilisationBarBounds(AT);
     const { rows } = cardBodyLayout(AT);
 
-    expect(rows[0]?.label.y).toBeLessThan(meter.minY);
+    // Under the card's head, because the meter is at the FOOT now, and clear of it.
+    expect(rows[0]?.label.y).toBeLessThan(node.maxY);
+    expect(rows[rows.length - 1]?.label.y).toBeGreaterThan(meter.maxY);
     rows.forEach((row, index) => {
       if (index > 0) expect(row.label.y).toBeLessThan(rows[index - 1]?.label.y ?? 0);
       expect(row.label.y).toBeGreaterThan(node.minY);
@@ -220,18 +168,18 @@ describe("the body", () => {
     });
   });
 
-  it("has four rows, not five, so a quiet card is not mostly empty", () => {
-    // Five was built and the card went to 144 to hold them. A client used ONE of the
-    // five — its faults quiet, its status row absent because it was healthy — and had
-    // 120 units of empty card under it. Sizing for the worst case makes every card
-    // carry the worst case's dimensions permanently.
-    expect(cardBodyLayout(AT).rows).toHaveLength(4);
-    expect(NODE_FOOTPRINT.height).toBe(120);
+  it("has five rows, two of which always carry something", () => {
+    // Five was tried once before and reverted, because a healthy client used ONE of them
+    // and had 120 units of empty card underneath. What changed: `replicas` is on every
+    // node, and the faults that were the only reason for the last two rows have moved out
+    // to the consequence band. A healthy service now fills four of five and a client two.
+    expect(cardBodyLayout(AT).rows).toHaveLength(5);
+    expect(NODE_FOOTPRINT.height).toBe(144);
   });
 });
 
 describe("the meter", () => {
-  it("runs edge to edge across the top", () => {
+  it("runs edge to edge across the foot", () => {
     // Full-bleed is the point: every node's meter starts and ends at the same
     // place, so two of them are directly comparable lengths.
     const node = nodeBounds(AT);
@@ -239,8 +187,11 @@ describe("the meter", () => {
 
     expect(track.minX).toBe(node.minX);
     expect(track.maxX).toBe(node.maxX);
-    expect(track.maxY).toBe(node.maxY);
-    expect(track.minY).toBeGreaterThan(node.maxY - 24);
+    // At the FOOT. It was at the head, and moved so it closes the card under the column of
+    // figures rather than splitting the name from it — and so it sits next to the
+    // consequence band, putting "how loaded" beside "what went wrong".
+    expect(track.minY).toBe(node.minY);
+    expect(track.maxY).toBeLessThan(node.minY + 24);
   });
 
   it("fills in proportion", () => {
@@ -280,41 +231,107 @@ describe("the meter", () => {
   });
 });
 
-describe("the status badge", () => {
-  it("sits below the card, left-aligned with it", () => {
-    // Identity above, mechanism inside, CONSEQUENCES below. A warning is neither
-    // part of what a node is nor one of its controls, and this band has the whole
-    // width — which is what `breakerOpen` and rule findings will want.
+describe("the consequence band", () => {
+  it("starts at the card's own left edge, below it", () => {
+    // Identity above, mechanism inside, CONSEQUENCES below — the reading order the rest
+    // of the layout already has. From `minX` so a node with one mark and a node with four
+    // both start at the same x, and the row grows rightward into empty board.
     const node = nodeBounds(AT);
-    const centre = statusBadgeCentre(AT);
+    const first = consequenceMarkCentre(AT, 0);
 
-    expect(centre.y).toBeLessThan(node.minY);
-    expect(centre.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
+    expect(first.y).toBeLessThan(node.minY);
+    expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
   });
 
-  it("is inside the node's hit area, so clicking a warning selects the node", () => {
-    expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(
-      statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
-    );
-    // Same for the pill out in the left margin.
-    expect(nodeHitBounds(AT).minX).toBeLessThanOrEqual(replicaBadgeBounds(AT).minX);
+  it("spaces the marks so their discs cannot overlap", () => {
+    // Touching discs read as one wide mark rather than two, which would undercount what
+    // is wrong with a node — the whole point of a row instead of a single badge.
+    const marks = [0, 1, 2, 3].map((index) => consequenceMarkCentre(AT, index));
+
+    marks.forEach((mark, index) => {
+      if (index === 0) return;
+      const gap = mark.x - (marks[index - 1]?.x ?? 0);
+      expect(gap).toBeGreaterThan(STATUS_BADGE_RADIUS * 2);
+      expect(mark.y).toBe(marks[0]?.y);
+    });
+  });
+
+  it("puts every mark inside the node's hit area, so clicking one selects the node", () => {
+    // And so hovering one can raise a tooltip without the pointer leaving the node.
+    [0, 1, 2, 3].forEach((index) => {
+      const bounds = consequenceMarkBounds(AT, index);
+      expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
+    });
+  });
+
+  it("no longer reaches left, because the count came inside the card", () => {
+    // `nodeHitBounds` used to extend past `minX` for the replica pill in the margin.
+    expect(nodeHitBounds(AT).minX).toBe(nodeBounds(AT).minX);
   });
 
   it("is the only status channel readable without reading", () => {
-    // Not a geometry claim, a design one, and the reason this badge survives the
-    // body going permanent: the words are there now, but a word is a thing you stop
-    // and read at ONE node, and drop the badge and `healthy` against `saturated`
-    // across a board is a three-luminance difference on the outline. Asserted as
-    // presence so removing it fails here, with the reason.
+    // Not a geometry claim, a design one, and the reason these marks carry the faults now
+    // that the rows are gone: a word is a thing you stop and read at ONE node, and hue
+    // alone is a three-luminance difference — `healthy` 157 against `saturated` 154 on a
+    // deuteranope response. Asserted as presence so removing it fails here, with why.
     expect(STATUS_BADGE_RADIUS).toBeGreaterThan(0);
   });
 
   it("tracks the node when it moves", () => {
-    const moved = statusBadgeCentre({ x: 500, y: -200 });
-    const origin = statusBadgeCentre(AT);
+    const moved = consequenceMarkCentre({ x: 500, y: -200 }, 0);
+    const origin = consequenceMarkCentre(AT, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);
+  });
+});
+
+describe("the replicas row", () => {
+  it("puts the pill at the row's value edge, with both plates to its left", () => {
+    // The pill lines up with every other value on the card, which is the reason it is at
+    // the edge rather than between the plates: the one editable value stays in the column
+    // the readings line up in.
+    const row = cardBodyLayout(AT).rows[0];
+    const { minus, plus, pill } = stepperLayout(AT);
+
+    expect(pill.maxX).toBeCloseTo(row?.value.x ?? 0, 9);
+    expect(plus.maxX).toBeLessThan(pill.minX);
+    expect(minus.maxX).toBeLessThan(plus.minX);
+    // `−` then `+`, the way a quantity stepper reads left to right.
+    expect(minus.minX).toBeLessThan(plus.minX);
+  });
+
+  it("sits in row ZERO, which is what keeps picking independent of the solver", () => {
+    // `pickAt` has no solve result. Plates on a row whose index depended on which figures
+    // a node currently shows would need simulation output to be located, so a node's
+    // pickable geometry would change as traffic rose.
+    const rows = cardBodyLayout(AT).rows;
+    const { pill } = stepperLayout(AT);
+
+    expect(pill.minY).toBeGreaterThan(rows[1]?.value.y ?? 0);
+    expect(rectCentre(pill).y).toBeCloseTo(rows[0]?.value.y ?? 0, 9);
+  });
+
+  it("keeps the pill a fixed width, so pressing + does not shift the plate beside it", () => {
+    const { pill } = stepperLayout(AT);
+    expect(pill.maxX - pill.minX).toBeGreaterThanOrEqual(30);
+  });
+
+  it("fits the label, the plates and the pill on one row", () => {
+    // Measured at 13px: `replicas` is about 55 units and the control group is 71, against
+    // the 150 a row has after the glyph gutter. The whole reason one column works.
+    const row = cardBodyLayout(AT).rows[0];
+    const { minus } = stepperLayout(AT);
+
+    expect(minus.minX).toBeGreaterThan((row?.label.x ?? 0) + 55);
+  });
+
+  it("keeps everything inside the card", () => {
+    const node = nodeBounds(AT);
+    const { minus, pill } = stepperLayout(AT);
+
+    expect(minus.minX).toBeGreaterThan(node.minX);
+    expect(pill.maxX).toBeLessThan(node.maxX);
   });
 });
 

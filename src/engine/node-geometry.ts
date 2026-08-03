@@ -11,16 +11,17 @@ import type { Point } from "./projection";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +77  (×6) ⬢  App Server                          identity, ABOVE
- *            ↑ flush with minX; the count hangs in the margin
- *  +60      ┌──────────────────────────────────┐┐┐  maxY, ×N deep
- *  +50  [+] │▓▓▓▓▓░░░  27k / 18k rps  ░░┊░░░░░░│││  the meter
- *  +30  [−] │ ⚠ saturated                      │││  status, when worth saying
- *   +9      │ ◠ headroom                  ×0.7 │││  ↑ four rows, packed
- *  -12      │ ⏱ p99                     343ms  │││
- *  -33      │ ↳ waiting                 127ms  │││
- *  -60      └──────────────────────────────────┘┘┘  minY
- *  -76      ⚠                                      consequences, BELOW
+ *  +89      ⬢  App Server                          identity, ABOVE
+ *  +72      ┌──────────────────────────────────┐┐┐  maxY, ×N deep
+ *  +55      │ ⧉ replicas         − +   (×6)     │││  the one editable row
+ *  +39      │ ─────────────────────────────────│││  and the rule that says so
+ *  +24      │ ⚠ saturated                      │││  status, when worth saying
+ *   +4      │ ◠ headroom                  ×0.7 │││  ↑ five rows, packed
+ *  -16      │ ⏱ p99                     343ms  │││
+ *  -36      │ ↳ waiting                 127ms  │││
+ *  -62      │▓▓▓▓▓░░░  27k / 18k rps  ░░┊░░░░░░│││  the meter, at the FOOT
+ *  -72      └──────────────────────────────────┘┘┘  minY
+ *  -88      ⚠ ▤                                    consequences, BELOW
  * ```
  *
  * Identity above, mechanism inside, consequences below — which is what settled
@@ -73,8 +74,17 @@ import type { Point } from "./projection";
  * replica. It worked and cost too much — see `METER` for what it broke.
  */
 
-/** Four minor grid cells wide, two and a half tall. */
-export const NODE_FOOTPRINT = { width: 192, height: 120 };
+/**
+ * How tall a line of label text is, shared with `node-chrome`.
+ *
+ * Here rather than there because the body's rows use the same figure — one text line is
+ * one text line whether it is a name above the card or a figure inside it, and two
+ * constants that must agree is one constant too many.
+ */
+export const LABEL_HEIGHT = 18;
+
+/** Four minor grid cells wide, three tall. */
+export const NODE_FOOTPRINT = { width: 192, height: 144 };
 
 export interface WorldRect {
   minX: number;
@@ -99,12 +109,14 @@ export const rectCentre = (rect: WorldRect): Point => ({
 });
 
 /**
- * The meter across the TOP: how much capacity is in use, out of how much there is.
+ * The meter across the FOOT: how much capacity is in use, out of how much there is.
  *
- * Directly under the label, so the card reads name, then load, then the figures
- * behind the load — a summary above the detail that explains it. It is the one
- * reading you take at a glance across a whole board, so it gets the band your eye
- * lands on rather than a line inside the body.
+ * It was across the TOP, and the note here argued for it — name, then load, then the
+ * figures behind the load, a summary above the detail. Reversed deliberately rather
+ * than drifted: the card now has a column of figures that reads as a list, and a
+ * full-bleed bar at its head split the name from that list instead of introducing it.
+ * At the foot it closes the card, and it sits directly above the consequence band, so
+ * "how loaded" and "what went wrong" are adjacent rather than at opposite ends.
  *
  * Chunky enough to carry its own reading, which is the point of the height. A
  * percentage alone never said what it was a percentage OF; `2.0k / 18k rps` does,
@@ -136,7 +148,7 @@ const METER = { height: 20 };
 export const utilisationBarBounds = (position: Point): WorldRect => {
   const bounds = nodeBounds(position);
 
-  return { ...bounds, minY: bounds.maxY - METER.height };
+  return { ...bounds, maxY: bounds.minY + METER.height };
 };
 
 /** Where the meter's own reading sits: centred on it. */
@@ -186,183 +198,79 @@ export const stackedCardBounds = (position: Point, index: number): WorldRect => 
 };
 
 /**
- * The label line, above the card: the replica badge, the type mark, the name.
+ * The two plates and the count, right-aligned in the FIRST body row.
  *
- * Left-aligned with the card's own edge, so a column of nodes reads as a column
- * of labels rather than as text floating at three different indents.
+ * Row zero specifically, and FIXED there rather than following wherever `replicas` lands
+ * in the packed list. Not cosmetic: `pickAt` has no solve result, so plates on a row
+ * whose index depended on which figures a node currently has would make the hit test
+ * need simulation output to locate them — a node's pickable geometry would change as
+ * traffic rose. Fixed slot, stable picking.
  *
- * The COUNT hangs in the LEFT MARGIN, outside the card, in a pill. The mark and
- * the name stay flush with `minX`, so the label column still lines up with the card
- * and the count sits clear of it.
+ * Reading `replicas` first also reads correctly. How many of these there are is nearer
+ * to what the node IS than to how it is doing, and it sits directly under the name.
  *
- * That placement is what lets a name be any length. The constraint is simple —
- * whatever sits last on the line gets the slack, and the name is the only thing
- * that needs it — and the pill held the far end for a revision, which bounded the
- * name whether or not anything measured it. `PostgreSQL Primary (eu-west-1)` ran
- * straight into it. Now there is nothing to the right of the name to collide with,
- * and no measure-and-ellipsise pass has to exist.
+ * ── Six placements, and why each failed ──────────────────────
  *
- * Four positions were tried before this one, and each failed for a reason worth
- * keeping. Between its own plates inside the card: buried behind the control that
- * changes it. Leading the label line: correct, but it made the line three things
- * long. On a line of its own: a third band above the card for one number. Against
- * `maxX`: the clipping above.
+ * Between its own plates in a control row: buried behind the control that changes it.
+ * Leading the label line: correct, but it made the line three things long. On a line of
+ * its own: a whole band above the card for one number. Against the card's `maxX`:
+ * `PostgreSQL Primary (eu-west-1)` ran straight into it. The card's top-right corner:
+ * taken by the status badge, and it overhangs the meter's `shedAbove` tick. A pill in
+ * the left margin with the plates stacked beneath: gave the node three left edges — pill,
+ * card, name — so the silhouette was ragged, and it crowded the gap between adjacent
+ * cards.
  *
- * NOT the card's top-right corner, which is where it was asked for and cannot go.
- * That corner belongs to the status badge, and sharing it would lose the count
- * exactly when it matters most — a saturated node is the one you are about to
- * scale. The corner also overhangs the METER now, so a pill straddling it would
- * hide the `shedAbove` tick at 95%.
+ * A row is what it should have been throughout. It is a label and a value like every
+ * other row, the only difference being that you can change it.
  *
- * The pill is a FIXED width rather than fitted to its text, so `×9` becoming `×10`
- * does not shift its own left edge. A badge that changes size when you press `+`
- * draws the eye to the wrong thing.
+ * ── The pill, and the plates to its left ─────────────────────
+ *
+ * The count keeps the rounded PILL it had in the margin. It is the one value on the card
+ * you can change, and the pill is what says so — every other row's value is plain text,
+ * so a reader can tell at a glance which one is a control without hovering to find out.
+ *
+ * Both plates sit to the LEFT of it, `−` then `+`, so the reading is at the row's own
+ * right edge in line with every other value on the card. That alignment is the reason:
+ * putting the pill between the plates, or the `+` past it, would take the one editable
+ * value out of the column all the others line up in.
+ *
+ * FIXED width rather than fitted to its text, so `×9` becoming `×10` does not shift the
+ * plate beside it. A control that moves when you press it is the one thing this
+ * arrangement must not do.
  */
-const LABEL = { gap: 8, height: 18, badgeWidth: 32, badgeGap: 7, iconGap: 6 };
-
-export const TYPE_ICON_RADIUS = 9;
-
-/** How far the label reaches above the card. */
-const LABEL_STACK_HEIGHT = LABEL.gap + LABEL.height;
-
-const labelCentreY = (position: Point): number =>
-  nodeBounds(position).maxY + (LABEL.gap + LABEL.height / 2);
-
-export const replicaBadgeBounds = (position: Point): WorldRect => {
-  const bounds = nodeBounds(position);
-  const height = LABEL.height;
-  const centreY = labelCentreY(position);
-  const right = bounds.minX - LABEL.badgeGap;
-
-  return {
-    minX: right - LABEL.badgeWidth,
-    maxX: right,
-    minY: centreY - height / 2,
-    maxY: centreY + height / 2,
-  };
-};
-
-/** Centred in the badge. */
-export const replicaAnchor = (position: Point): Point => rectCentre(replicaBadgeBounds(position));
-
-export const typeIconCentre = (position: Point): Point => ({
-  x: nodeBounds(position).minX + TYPE_ICON_RADIUS,
-  y: labelCentreY(position),
-});
-
-/** Left-anchored, starting where the mark ends. */
-export const nameAnchor = (position: Point): Point => ({
-  x: typeIconCentre(position).x + (TYPE_ICON_RADIUS + LABEL.iconGap),
-  y: labelCentreY(position),
-});
-
-/**
- * The status badge: the one mark that says something is wrong here.
- *
- * ── Why it still exists ──────────────────────────────────────
- *
- * Because it is the only status channel readable without reading. The card writes
- * the status out in words now that the body is always up, but a word is a thing you
- * stop and read at one node; this is what carries across a board of twenty. The only
- * other board-wide channel is a hue — the card's outline — and hue alone is a three-
- * luminance difference: against a deuteranope response `healthy` is 157 and
- * `saturated` is 154.
- *
- * ── Why it is below the card ─────────────────────────────────
- *
- * It overhung the card's top-right corner, which was free when a header row lived
- * there. The meter runs edge to edge across that band now, so the disc was sitting
- * on the `shedAbove` tick — the same collision that stops the replica pill taking
- * that corner. It moved to the label line next, which fixed the overlap and put a
- * warning in among the node's identity.
- *
- * Below the card is where it belongs, and the reason is the reading order the rest
- * of the layout already has: IDENTITY above the card, MECHANISM inside it, and
- * CONSEQUENCES below. A warning is not part of what a node is, and it is not one of
- * its controls.
- *
- * It also has the whole width down here rather than a corner. Nothing else uses
- * that yet, and two things want to: `breakerOpen`, which has no representation on
- * any surface, and a node's rule findings, which have never reached the board at
- * all. A band that can hold a row of marks is why this is worth the move.
- *
- * The band is the full width of the card rather than a corner, which is what makes
- * it a place a second mark can go.
- */
-const STATUS_BADGE = { radius: 9, gap: 7 };
-
-export const STATUS_BADGE_RADIUS = STATUS_BADGE.radius;
-
-export const statusBadgeCentre = (position: Point): Point => {
-  const card = nodeBounds(position);
-
-  return {
-    x: card.minX + STATUS_BADGE.radius,
-    y: card.minY - (STATUS_BADGE.gap + STATUS_BADGE.radius),
-  };
-};
-
-/**
- * What the pointer treats as the node, which includes its label.
- *
- * The label is drawn outside the card and still belongs to it — clicking a name
- * and having nothing happen would be a wart. So picking uses this and drawing
- * uses `cardBounds`. It is the one place in this module where the painter and the
- * picker deliberately disagree, and the disagreement is one-directional: the
- * pickable region is never smaller than what was painted.
- */
-export const nodeHitBounds = (position: Point): WorldRect => {
-  const card = nodeBounds(position);
-
-  return {
-    ...card,
-    maxY: card.maxY + LABEL_STACK_HEIGHT,
-    minY: card.minY - (STATUS_BADGE.gap + STATUS_BADGE.radius * 2),
-    // Left, for the replica pill in the margin. Clicking a count and having
-    // nothing happen would be the same wart as clicking a name.
-    minX: card.minX - (LABEL.badgeGap + LABEL.badgeWidth),
-  };
-};
-
-/**
- * The two plates, stacked under the count in the left margin.
- *
- * They have followed the count out of the card, which is the arrangement the count
- * has been circling all along: the reading and the two things that change it in one
- * column, none of it inside the card. What is left in the control row is the
- * chevron.
- *
- * `+` ABOVE `−`, the way a number input's spinner arrows go. Up is more.
- *
- * Smaller than they were — 28 units was sized for a horizontal pair on a 192-unit
- * row, where the constraint was hitting them without aiming. Stacked in a margin
- * the constraint is different: they have to read as a pair belonging to the pill
- * above them, and a 28-unit square under a 32-unit pill reads as a third badge.
- *
- * Centred on the pill's own axis, so the column has one centre line rather than
- * three left edges.
- */
-const STEPPER = { plate: 18, gap: 3, belowBadge: 5 };
+const STEPPER = { plate: 16, plateGap: 3, pillGap: 4, pillWidth: 32, pillHeight: 18 };
 
 export interface StepperLayout {
   minus: WorldRect;
   plus: WorldRect;
+  /** The count's pill. Always drawn; the plates are revealed on hover. */
+  pill: WorldRect;
+  /** Centre of the count, inside the pill. */
+  count: Point;
 }
 
 export const stepperLayout = (position: Point): StepperLayout => {
-  const badge = replicaBadgeBounds(position);
-  const plate = STEPPER.plate;
-  const centreX = rectCentre(badge).x;
-  const top = badge.minY - STEPPER.belowBadge;
+  const row = cardBodyLayout(position).rows[0];
+  const right = row?.value.x ?? nodeBounds(position).maxX;
+  const y = row?.value.y ?? rectCentre(nodeBounds(position)).y;
+  const half = STEPPER.plate / 2;
 
-  const at = (maxY: number): WorldRect => ({
-    minX: centreX - plate / 2,
-    maxX: centreX + plate / 2,
-    minY: maxY - plate,
-    maxY,
+  const plate = (maxX: number): WorldRect => ({
+    minX: maxX - STEPPER.plate,
+    maxX,
+    minY: y - half,
+    maxY: y + half,
   });
 
-  return { plus: at(top), minus: at(top - plate - STEPPER.gap) };
+  const pill: WorldRect = {
+    minX: right - STEPPER.pillWidth,
+    maxX: right,
+    minY: y - STEPPER.pillHeight / 2,
+    maxY: y + STEPPER.pillHeight / 2,
+  };
+  const plus = plate(pill.minX - STEPPER.pillGap);
+
+  return { plus, minus: plate(plus.minX - STEPPER.plateGap), pill, count: rectCentre(pill) };
 };
 
 /**
@@ -406,31 +314,54 @@ export const stepperLayout = (position: Point): StepperLayout => {
  */
 const BODY = {
   inset: 12,
-  padTop: 10,
-  padBottom: 9,
+  padTop: 8,
+  padBottom: 6,
   rowHeight: 18,
   /**
-   * Four, and `node-labels` packs whatever a node has into them.
+   * Five: `replicas` in slot zero, then the status when it is worth saying, then the
+   * archetype's figures.
    *
-   * Five was tried and the card went to 144 to hold them. It looked broken: with the
-   * fault rows quiet and the status row absent on a healthy node, a client used ONE of
-   * five and had 120 units of empty card under it. Sizing a card for its worst case
-   * means every card carries the worst case's dimensions all the time.
-   *
-   * Four fits status plus three figures, or four figures on a healthy node, and puts
-   * the card back at 120 — which is what it was before any of this. The archetype sets
-   * are trimmed to match rather than the cap being an arbitrary truncation: three
-   * figures is what a service, a store and a cache each have to say.
+   * Five was tried once before and reverted, because a healthy client used ONE of them
+   * and had 120 units of empty card underneath. What changed is that two of the five
+   * now always have something in them — `replicas` is on every node, and the faults
+   * that used to be the only reason for rows four and five have moved out to the
+   * consequence band. A healthy service fills four of five and a client two, against
+   * one before.
    */
-  rows: 4,
-  gap: 3,
+  rows: 5,
+  /**
+   * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
+   * the rule is the widest gap in the body — a divider with the same air either side as the
+   * rows have between them reads as one more row rather than as a boundary.
+   */
+  gap: 2,
+  /**
+   * Above and below the rule under row zero.
+   *
+   * It was `gap / 2`, which put the rule 1.5 units off the row above it — technically a
+   * separator and visually a hairline stuck to the count. Seven each side is what makes it
+   * read as two groups rather than five rows with a line through them.
+   *
+   * Paid for out of the padding and the row gaps rather than by growing the card: the body
+   * budget is fixed at `NODE_FOOTPRINT.height − METER.height`, and the throw below enforces
+   * it.
+   */
+  dividerGap: 7,
   /** Half the glyph's width. Smaller than the type mark above the card — this one
    * sits beside 13px text rather than a 15px name. */
   glyphRadius: 6,
   /** Between the glyph and the label it belongs to. */
   glyphGap: 6,
   get height() {
-    return this.padTop + this.rowHeight * this.rows + this.gap * (this.rows - 1) + this.padBottom;
+    // Row zero, the rule and its two gaps, then the readings — `rows - 2` gaps between
+    // them, because the gap that would have followed row zero is the divider's.
+    return (
+      this.padTop +
+      this.rowHeight * this.rows +
+      this.dividerGap * 2 +
+      this.gap * (this.rows - 2) +
+      this.padBottom
+    );
   },
 };
 
@@ -455,6 +386,19 @@ export interface BodyRow {
 
 export interface CardBodyLayout {
   rows: BodyRow[];
+  /**
+   * The rule under row zero, separating the count from the readings.
+   *
+   * Because that row is different in KIND, not merely first: it is the one value on the
+   * card you can change, and everything under the line is something the solver said. The
+   * bold label and the pill around the count say the same thing; this draws the boundary
+   * they imply.
+   *
+   * INSET rather than full-bleed. A line running edge to edge reads as a second card edge
+   * — the meter at the foot already does that, and two of them would cut the card into
+   * three cards. Inset to the body's own margin, it reads as a rule between rows.
+   */
+  divider: { y: number; minX: number; maxX: number };
 }
 
 export const cardBodyLayout = (position: Point): CardBodyLayout => {
@@ -463,15 +407,29 @@ export const cardBodyLayout = (position: Point): CardBodyLayout => {
   const labelX = glyphX + BODY.glyphRadius + BODY.glyphGap;
   const valueX = card.maxX - BODY.inset;
 
-  // Downward from the METER's foot rather than the card's, so the first row clears
-  // the bar above it and every y falls as its index rises.
-  const firstY = utilisationBarBounds(position).minY - (BODY.padTop + BODY.rowHeight / 2);
+  // Downward from the card's own head, because the meter is at the foot now. Every y
+  // falls as its index rises, and `padBottom` is what clears the bar below.
+  const firstY = card.maxY - (BODY.padTop + BODY.rowHeight / 2);
+
+  const rows = Array.from({ length: BODY.rows }, (_, index) => {
+    // Row zero sits above the rule; everything after it is pushed down by the two gaps
+    // around the rule, then spaced by the tighter row gap.
+    const y =
+      index === 0
+        ? firstY
+        : firstY - BODY.rowHeight - BODY.dividerGap * 2 - (index - 1) * (BODY.rowHeight + BODY.gap);
+
+    return { glyph: { x: glyphX, y }, label: { x: labelX, y }, value: { x: valueX, y } };
+  });
 
   return {
-    rows: Array.from({ length: BODY.rows }, (_, index) => {
-      const y = firstY - index * (BODY.rowHeight + BODY.gap);
-
-      return { glyph: { x: glyphX, y }, label: { x: labelX, y }, value: { x: valueX, y } };
-    }),
+    rows,
+    // Centred in the gap rather than hung off either row, so it stays put if `rowHeight`
+    // and `gap` are ever traded against each other.
+    divider: {
+      y: firstY - BODY.rowHeight / 2 - BODY.dividerGap,
+      minX: card.minX + BODY.inset,
+      maxX: card.maxX - BODY.inset,
+    },
   };
 };

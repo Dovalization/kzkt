@@ -2,14 +2,14 @@ import { type Graphics } from "pixi.js";
 
 import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
+import { consequenceMarkCentre, STATUS_BADGE_RADIUS } from "@/engine/node-chrome";
+import { consequenceMarksFor } from "@/engine/node-figures";
 import {
+  cardBodyLayout,
   nodeBounds,
   rectCentre,
-  replicaBadgeBounds,
   stackDepth,
   stackedCardBounds,
-  STATUS_BADGE_RADIUS,
-  statusBadgeCentre,
   stepperLayout,
   utilisationBarBounds,
   utilisationFillBounds,
@@ -146,14 +146,23 @@ export const drawNodes = (
       graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
     }
 
-    drawReplicaBadge(graphics, projector, position, scale);
-    drawStepper(graphics, projector, position, scale);
+    // The rule under the count, separating the one editable value from the readings.
+    const { divider } = cardBodyLayout(position);
+    const ruleFrom = projector.project({ x: divider.minX, y: divider.y });
+    const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
+
+    graphics
+      .moveTo(ruleFrom.x, ruleFrom.y)
+      .lineTo(ruleTo.x, ruleTo.y)
+      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
+
+    // The plates appear under the pointer or on selection, and the count is always there.
+    // Selection counts because a touch pointer has no hover at all.
+    drawStepper(graphics, projector, position, scale, isAddressed);
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
-
-      const badge = badgeColourFor(state);
-      if (badge !== undefined) drawStatusBadge(graphics, projector, position, badge, scale);
+      drawConsequenceBand(graphics, projector, position, state, component, scale);
     }
 
     // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -226,88 +235,104 @@ const stepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Segment[] => {
 const GLYPH_ARM_RATIO = 0.28;
 
 /**
- * The plates that step the replica count.
+ * The plates that step the replica count, in the first body row.
  *
- * Back in the canvas after a detour through HTML, and permanent — drawn whatever the
- * node is doing, which is what lets `pickAt` test them unconditionally. They were
- * gated on a card being open once, and the rule that pair lived by still holds: the
- * pointer agrees with the eye, so a control nobody can see is a control nobody can
- * hit.
+ * Back in the canvas after a detour through HTML, and back INSIDE the card after a detour
+ * through the left margin — `stepperLayout` lists all six placements and why each failed.
+ *
+ * Revealed rather than permanent, which is a reversal worth being explicit about: this
+ * file used to argue the plates had to be always-drawn because "a control nobody can see
+ * is a control nobody can hit". That still holds, and it is satisfied differently — the
+ * plates are drawn exactly when they are pickable, and `pickAt` gates on the same
+ * condition. What was actually wrong before was gating them on a card being OPEN, which
+ * is a MODE you had to enter. Hover is not a mode.
+ *
+ * The count stays put whether or not the plates are showing, so nothing moves under the
+ * pointer as it arrives.
  */
 const drawStepper = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
   scale: number,
+  isAddressed: boolean,
 ): void => {
   const stepper = stepperLayout(position);
+
+  /*
+   * The pill first, and always — the count is a reading, not a control, and it has to be
+   * legible without the pointer anywhere near it.
+   *
+   * A rounded rectangle in SCREEN space, because a corner radius is a screen property: a
+   * radius in world units would grow with the zoom until the pill was a lozenge.
+   */
+  const topLeft = projector.project({ x: stepper.pill.minX, y: stepper.pill.maxY });
+  const bottomRight = projector.project({ x: stepper.pill.maxX, y: stepper.pill.minY });
+
+  graphics
+    .roundRect(
+      topLeft.x,
+      topLeft.y,
+      bottomRight.x - topLeft.x,
+      bottomRight.y - topLeft.y,
+      Math.max(2, 6 * scale),
+    )
+    .fill({ color: PALETTE.stepperFill, alpha: 0.9 });
+
+  if (!isAddressed) return;
 
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
 
-    graphics
-      .fill({ color: PALETTE.stepperFill, alpha: 0.9 })
-      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 1 });
+    // A step lighter than the pill, so the two plates read as controls ON the row rather
+    // than as two more pills that happen to be square.
+    graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.96 });
 
+    const centre = rectCentre(bounds);
     const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
 
-    stepperGlyph(rectCentre(bounds), arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
-      const fromScreen = projector.project(from);
-      const toScreen = projector.project(to);
+    stepperGlyph(centre, arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
+      const start = projector.project(from);
+      const end = projector.project(to);
+
       graphics
-        .moveTo(fromScreen.x, fromScreen.y)
-        .lineTo(toScreen.x, toScreen.y)
+        .moveTo(start.x, start.y)
+        .lineTo(end.x, end.y)
         .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.6 * scale), cap: "round" });
     });
   });
 };
 
 /**
- * The pill at the head of the label line, which the count sits in.
+ * The row of marks under the card: one disc per thing gone wrong.
  *
- * Drawn as a screen-space rounded rect rather than a traced world quad, because
- * `roundRect` needs a radius in the units it is drawing in and a corner radius is
- * a screen property — a world radius would round harder as you zoomed out. Square
- * on, a world rect maps to a screen rect, so projecting two corners is enough.
+ * A disc with its glyph knocked out, the treatment the single status badge already had —
+ * which is what makes a mark read as a chip rather than as an icon floating on the board.
+ * The glyphs are drawn by `board-view` from its own pool, because geometry cannot
+ * rasterise an SVG; this draws the discs beneath them.
+ *
+ * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
+ * working design marks none of them.
  */
-const drawReplicaBadge = (
+const drawConsequenceBand = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
+  state: NodeState,
+  component: ComponentDef | undefined,
   scale: number,
 ): void => {
-  const bounds = replicaBadgeBounds(position);
-  const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
-  const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
-  const height = bottomRight.y - topLeft.y;
+  const status = badgeColourFor(state);
 
-  graphics
-    .roundRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, height, height / 2)
-    .fill({ color: PALETTE.stepperFill, alpha: 0.95 })
-    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.8 });
+  consequenceMarksFor(state, component?.archetype).forEach((mark, index) => {
+    const centre = projector.project(consequenceMarkCentre(position, index));
+
+    graphics
+      .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
+      .fill({ color: (mark.status ? status : undefined) ?? PALETTE.error, alpha: 0.95 })
+      .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
+  });
 };
-
-/**
- * The disc behind the corner badge. The mark ON it is a pooled lucide glyph, so
- * this only has to be the coloured ground it is knocked out of.
- *
- * Screen space, like the port dots. A badge is pinned to a point rather than
- * painted on the surface, and drawing it in world space made its stroke lean
- * inside a disc that did not — which read as a slash rather than a warning.
- */
-const drawStatusBadge = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  colour: number,
-  scale: number,
-): void => {
-  const centre = projector.project(statusBadgeCentre(position));
-  const radius = Math.max(3, STATUS_BADGE_RADIUS * scale);
-
-  graphics.circle(centre.x, centre.y, radius).fill({ color: colour, alpha: 0.97 });
-};
-
 /**
  * The utilisation gauge: a track, a fill, and a tick where the node starts
  * shedding.

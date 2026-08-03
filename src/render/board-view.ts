@@ -1,24 +1,24 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import {
-  BODY_GLYPH_RADIUS,
-  cardBodyLayout,
+  consequenceMarkCentre,
   STATUS_BADGE_RADIUS,
-  statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
-} from "@/engine/node-geometry";
+} from "@/engine/node-chrome";
+import { bodyRowsFor, consequenceMarksFor } from "@/engine/node-figures";
+import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 
 import { drawBoard } from "./board-layer";
 import { drawEdges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
-import { bodyRowsFor, drawLabels, type NodeLabels } from "./node-labels";
+import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import {
-  badgeGlyphFor,
   drawGlyphs,
+  markGlyphFor,
   type PooledIcon,
   rowGlyphFor,
   typeGlyphFor,
@@ -248,21 +248,35 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           ]
         : [];
     });
+    /*
+     * The marks in the consequence band, knocked out of the discs `graph-layer` drew.
+     *
+     * One pool for the whole row rather than one per mark, keyed by index — a node with
+     * four marks and one with one share the pool and the eviction pass drops whichever
+     * slots stopped being wanted. `consequenceMarksFor` is the same function the discs
+     * were placed from, so a glyph cannot land on the wrong disc.
+     */
     drawGlyphs(icons, badgePool, drawables, (drawable) => {
-      const glyph = badgeGlyphFor(drawable);
-      return glyph
-        ? [
+      const radius = Math.max(
+        2.5,
+        STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
+      );
+
+      return consequenceMarksFor(drawable.state, drawable.component?.archetype).flatMap(
+        (mark, index) => {
+          const glyph = markGlyphFor(mark);
+          if (!glyph) return [];
+
+          return [
             {
-              slot: "badge",
+              slot: `mark${index.toString()}`,
               glyph,
-              centre: projector.project(statusBadgeCentre(drawable.position)),
-              radius: Math.max(
-                2.5,
-                STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
-              ),
+              centre: projector.project(consequenceMarkCentre(drawable.position, index)),
+              radius,
             },
-          ]
-        : [];
+          ];
+        },
+      );
     });
 
     /*

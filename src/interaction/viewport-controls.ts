@@ -1,5 +1,6 @@
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
+import { consequenceMarksFor } from "@/engine/node-figures";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/store/interaction-store";
 import { type SceneStore } from "@/store/scene-store";
 
-import type { ComponentDef } from "@/engine/schema";
+import type { ComponentDef, SolveResult } from "@/engine/schema";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
@@ -45,6 +46,18 @@ export interface ViewportControlsOptions {
   scene: SceneStore;
   components: ReadonlyMap<string, ComponentDef>;
   /**
+   * The latest solve result, read lazily.
+   *
+   * A getter rather than a value, for the reason `isAnimating` is one: it changes on every
+   * edit and every turn of the traffic slider, and the controls ask only when a pointer
+   * event arrives — so a cached copy could be a frame behind exactly when it is consulted.
+   *
+   * Needed because two things on a card are drawn conditionally — the marks in the
+   * consequence band, and the stepper plates — and the pointer has to agree with the eye
+   * about what is there.
+   */
+  solution: () => SolveResult | undefined;
+  /**
    * Called when an edge is released on empty board. The insertion menu is
    * React, so the decision is handed up rather than reached for here.
    */
@@ -56,11 +69,33 @@ export function attachViewportControls({
   interaction,
   scene,
   components,
+  solution,
   onInsertRequested,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 
   const projector = () => createProjector(interaction.getState().camera, screenSize());
+
+  /**
+   * What the board is currently DRAWING per node, which is what `pickAt` tests against —
+   * a control nobody can see must be a control nobody can hit.
+   *
+   * `consequenceMarksFor` is the same function the marks are drawn from, so the count
+   * cannot drift from what is on screen. The addressed set is hover PLUS selection:
+   * selection is in there because a touch pointer has no hover at all, and without it the
+   * plates would be unreachable on a tablet.
+   */
+  const showing = () => {
+    const { selection, hovered } = interaction.getState();
+    const nodes = solution()?.nodes ?? {};
+    const marks = new Map(
+      Object.entries(nodes).map(([id, state]) => [id, consequenceMarksFor(state).length]),
+    );
+    const addressed = new Set(selection.nodes);
+    if (hovered?.kind === "node") addressed.add(hovered.id);
+
+    return { marks, addressed };
+  };
 
   const localPoint = (event: PointerEvent | WheelEvent): Point => {
     const bounds = host.getBoundingClientRect();
@@ -131,7 +166,7 @@ export function attachViewportControls({
 
     if (event.button !== 0) return;
 
-    const hit = pickAt(scene.getState().scene, components, projector(), point);
+    const hit = pickAt(scene.getState().scene, components, projector(), point, showing());
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -216,7 +251,7 @@ export function attachViewportControls({
    * are what the node reveals once you are on it.
    */
   const hoveredAt = (point: Point): Hovered | undefined => {
-    const hit = pickAt(scene.getState().scene, components, projector(), point);
+    const hit = pickAt(scene.getState().scene, components, projector(), point, showing());
     if (!hit) return undefined;
 
     return hit.kind === "edge"
@@ -259,7 +294,7 @@ export function attachViewportControls({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "connect" }>,
     point: Point,
   ) => {
-    const target = pickAt(scene.getState().scene, components, projector(), point);
+    const target = pickAt(scene.getState().scene, components, projector(), point, showing());
 
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed

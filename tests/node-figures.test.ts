@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyRowsFor } from "@/render/node-labels";
+import { bodyRowsFor, consequenceMarksFor } from "@/engine/node-figures";
 
 import type { Archetype, NodeState } from "@/engine/schema";
 
@@ -28,6 +28,16 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
 const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
   bodyRowsFor(node, archetype).map((row) => row.label);
 
+/**
+ * The rows after `replicas`, which always leads.
+ *
+ * Slot zero is pinned to it — `stepperLayout` puts the plates there, and picking would
+ * otherwise need the solve result to locate them. So every assertion about "what a node
+ * leads with" means what it leads with AFTER that.
+ */
+const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
+  labelsOf(node, archetype).slice(1);
+
 describe("the figures a card shows", () => {
   it("gives a client neither a headroom nor a queue depth", () => {
     // `client.yaml` says both in its own words: no capacity ceiling, and it does not
@@ -40,25 +50,27 @@ describe("the figures a card shows", () => {
     expect(rows).not.toContain("headroom");
     expect(rows).not.toContain("queued");
     expect(rows).toContain("p99");
+    // `replicas` it does have, on every archetype — it is a property of the document.
+    expect(rows[0]).toBe("replicas");
   });
 
   it("leads a cache with its hit rate, which had been on no surface at all", () => {
     // The figure a cache exists FOR, and the one that moves every other number on the
     // board. Without it a cache was a service with a different icon.
-    expect(labelsOf(state({ hitRate: 0.87 }), "cache")[0]).toBe("hit rate");
+    expect(figuresOf(state({ hitRate: 0.87 }), "cache")[0]).toBe("hit rate");
   });
 
   it("shows a cache hit rate of zero, rather than treating it as absent", () => {
     // Keyed on the archetype, not on the number being non-zero: a cache configured to
     // miss everything is the most interesting reading it can produce, and suppressing
     // it would hide exactly the design error the figure exists to reveal.
-    expect(labelsOf(state({ hitRate: 0 }), "cache")).toContain("hit rate");
+    expect(figuresOf(state({ hitRate: 0 }), "cache")).toContain("hit rate");
   });
 
   it("leads a store's figures with skew, ahead of its headroom", () => {
     // A hot partition is the failure adding replicas cannot fix, so it outranks the
     // capacity figure that would otherwise suggest the fix.
-    const rows = labelsOf(state({ skewPenalty: 3.2 }), "datastore");
+    const rows = figuresOf(state({ skewPenalty: 3.2 }), "datastore");
 
     // Ahead of `headroom` specifically, because the two recommend opposite things:
     // headroom invites more replicas, and the store's own summary says it "does NOT get
@@ -95,6 +107,8 @@ describe("what a card says when something is wrong", () => {
     expect(rows).not.toContain("shed");
     expect(rows).not.toContain("queued");
     expect(rows).not.toContain("healthy");
+    // Nor in the band, which is where those figures went.
+    expect(consequenceMarksFor(state())).toEqual([]);
   });
 
   it("gains rows as things break, which is the signal", () => {
@@ -107,9 +121,9 @@ describe("what a card says when something is wrong", () => {
     expect(broken).toBeGreaterThan(quiet);
   });
 
-  it("leads with the status once it is worth saying, and not before", () => {
-    expect(bodyRowsFor(state(), "service")[0]?.status).toBeUndefined();
-    expect(bodyRowsFor(state({ status: "saturated" }), "service")[0]?.status).toBe("saturated");
+  it("puts the status right after replicas once it is worth saying, and not before", () => {
+    expect(bodyRowsFor(state(), "service")[1]?.status).toBeUndefined();
+    expect(bodyRowsFor(state({ status: "saturated" }), "service")[1]?.status).toBe("saturated");
   });
 
   it("marks a failing node whose status is still healthy", () => {
@@ -117,11 +131,13 @@ describe("what a card says when something is wrong", () => {
     // dependency starts rejecting everything — so a client can be `healthy` and failing
     // at once. Without the flag its status row had no glyph while the badge below the
     // same card had one, and the card's own outline read green.
-    const [first] = bodyRowsFor(state({ errorRate: 0.84 }), "client");
+    const [, status] = bodyRowsFor(state({ errorRate: 0.84 }), "client");
 
-    expect(first?.label).toBe("failing");
-    expect(first?.status).toBe("healthy");
-    expect(first?.failing).toBe(true);
+    expect(status?.label).toBe("failing");
+    expect(status?.status).toBe("healthy");
+    expect(status?.failing).toBe(true);
+    // And the same fact reaches the band, so it is legible without reading the row.
+    expect(consequenceMarksFor(state({ errorRate: 0.84 }))[0]?.failing).toBe(true);
   });
 
   it("never exceeds the four rows the card has", () => {
@@ -137,12 +153,15 @@ describe("what a card says when something is wrong", () => {
       skewPenalty: 4,
     });
 
-    expect(bodyRowsFor(worst, "datastore")).toHaveLength(4);
-    expect(bodyRowsFor(worst, "service")).toHaveLength(4);
+    expect(bodyRowsFor(worst, "datastore")).toHaveLength(5);
+    expect(bodyRowsFor(worst, "service")).toHaveLength(5);
   });
 
-  it("has nothing to say before the first solve", () => {
-    expect(bodyRowsFor(undefined, "service")).toEqual([]);
+  it("still offers the replicas row before the first solve", () => {
+    // Invariant 6: every scene is always simulable, and the count is editable before
+    // anything has been solved — so the row and its plates cannot depend on a result.
+    expect(bodyRowsFor(undefined, "service")).toEqual([{ label: "replicas" }]);
+    expect(consequenceMarksFor(undefined)).toEqual([]);
   });
 
   it("falls back to a service's figures for an unknown archetype", () => {
