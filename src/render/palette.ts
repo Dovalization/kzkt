@@ -31,6 +31,25 @@ export const PALETTE = {
 } as const;
 
 /**
+ * Blend two packed colours, `0` all `from` and `1` all `to`.
+ *
+ * Per channel on the raw bytes rather than through a colour space, because both
+ * ends are already chosen to sit together and the midpoint only has to read as
+ * "on the way" — this is a ramp along a two-point line, not a gradient anyone
+ * will sample.
+ */
+export const mixColour = (from: number, to: number, amount: number): number => {
+  const t = Math.min(1, Math.max(0, amount));
+  const channel = (shift: number) => {
+    const a = (from >> shift) & 0xff;
+    const b = (to >> shift) & 0xff;
+    return Math.round(a + (b - a) * t) << shift;
+  };
+
+  return channel(16) | channel(8) | channel(0);
+};
+
+/**
  * One colour per status, and the ramp is the point.
  *
  * Green through amber to red is the one encoding a reader does not have to be

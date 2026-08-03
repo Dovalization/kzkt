@@ -17,6 +17,16 @@ import type { Graphics } from "pixi.js";
 const DASH = { length: 11, gap: 12, samples: 28 };
 
 /**
+ * The pattern an async edge's own line is drawn with, at rest.
+ *
+ * Longer marks and a tighter gap than the flow dashes, so a line that is
+ * *broken* does not read as a line that is *flowing*. They can appear together
+ * — an async edge carrying traffic draws both — and the moving set is brighter
+ * and shorter, which is what keeps them apart.
+ */
+export const ASYNC_DASH = { length: 14, gap: 7 };
+
+/**
  * How fast the dashes crawl, in screen pixels per second.
  *
  * Logarithmic, not linear. A linear rate has to be calibrated against some
@@ -35,6 +45,9 @@ export interface DashStyle {
   phase: number;
   color: number;
   width: number;
+  /** Defaults to the flow pattern; `ASYNC_DASH` draws a broken line instead. */
+  pattern?: { length: number; gap: number };
+  alpha?: number;
 }
 
 /**
@@ -63,7 +76,8 @@ export const strokeFlowDashes = (
   const total = cumulative[cumulative.length - 1] ?? 0;
   if (total <= 0) return;
 
-  const period = DASH.length + DASH.gap;
+  const pattern = style.pattern ?? DASH;
+  const period = pattern.length + pattern.gap;
   // Modulo twice, so a negative phase still lands in [0, period).
   const offset = ((style.phase % period) + period) % period;
 
@@ -71,7 +85,7 @@ export const strokeFlowDashes = (
     { length: Math.ceil((total + offset) / period) },
     (_, index) => index * period - offset,
   )
-    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + DASH.length) }))
+    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + pattern.length) }))
     .filter((dash) => dash.to > dash.from)
     .forEach((dash) => {
       const head = pointAtDistance(points, cumulative, dash.from);
@@ -81,7 +95,12 @@ export const strokeFlowDashes = (
       graphics
         .moveTo(head.x, head.y)
         .lineTo(tail.x, tail.y)
-        .stroke({ color: style.color, width: style.width, alpha: 0.95, cap: "round" });
+        .stroke({
+          color: style.color,
+          width: style.width,
+          alpha: style.alpha ?? 0.95,
+          cap: "round",
+        });
     });
 };
 
