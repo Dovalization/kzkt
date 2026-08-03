@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyRowsFor, consequenceMarksFor } from "@/engine/node-figures";
+import { bodyRowsFor, statusBadgesFor } from "@/engine/node-figures";
 
 import type { Archetype, NodeState } from "@/engine/schema";
 
@@ -108,22 +108,34 @@ describe("what a card says when something is wrong", () => {
     expect(rows).not.toContain("queued");
     expect(rows).not.toContain("healthy");
     // Nor in the band, which is where those figures went.
-    expect(consequenceMarksFor(state())).toEqual([]);
+    expect(statusBadgesFor(state())).toEqual([]);
   });
 
-  it("gains rows as things break, which is the signal", () => {
-    const quiet = bodyRowsFor(state(), "service").length;
-    const broken = bodyRowsFor(
-      state({ status: "saturated", utilisation: 1.4, errorRate: 0.59, queueDepth: 1000 }),
-      "service",
-    ).length;
+  it("gains BADGES as things break, which is the signal", () => {
+    // The body's rows no longer move — the status and the faults are all badges now, so what
+    // grows is the row under the card. That is the channel worth having: it is legible at a
+    // zoom where no digit is, and a card whose figures merely changed said nothing.
+    const broken = state({
+      status: "saturated",
+      utilisation: 1.4,
+      errorRate: 0.59,
+      queueDepth: 1000,
+    });
 
-    expect(broken).toBeGreaterThan(quiet);
+    expect(statusBadgesFor(state(), "service")).toHaveLength(0);
+    expect(statusBadgesFor(broken, "service").length).toBeGreaterThan(2);
+    // And the body is unchanged, which is the other half: nothing shifts under the pointer.
+    expect(bodyRowsFor(broken, "service")).toHaveLength(bodyRowsFor(state(), "service").length);
   });
 
-  it("puts the status right after replicas once it is worth saying, and not before", () => {
-    expect(bodyRowsFor(state(), "service")[1]?.status).toBeUndefined();
-    expect(bodyRowsFor(state({ status: "saturated" }), "service")[1]?.status).toBe("saturated");
+  it("keeps the status out of the body entirely, and leads the badges with it", () => {
+    // It was a row, and it came out for the reason the faults did: the same word was already
+    // a disc under the card, so a card read `saturated` two lines above a badge saying
+    // exactly that. Hovering the disc gives the word AND what it means.
+    const saturated = state({ status: "saturated" });
+
+    expect(bodyRowsFor(saturated, "service").map((row) => row.status)).not.toContain("saturated");
+    expect(statusBadgesFor(saturated, "service")[0]?.status).toBe("saturated");
   });
 
   it("marks a failing node whose status is still healthy", () => {
@@ -131,13 +143,11 @@ describe("what a card says when something is wrong", () => {
     // dependency starts rejecting everything — so a client can be `healthy` and failing
     // at once. Without the flag its status row had no glyph while the badge below the
     // same card had one, and the card's own outline read green.
-    const [, status] = bodyRowsFor(state({ errorRate: 0.84 }), "client");
+    const [badge] = statusBadgesFor(state({ errorRate: 0.84 }), "client");
 
-    expect(status?.label).toBe("failing");
-    expect(status?.status).toBe("healthy");
-    expect(status?.failing).toBe(true);
-    // And the same fact reaches the band, so it is legible without reading the row.
-    expect(consequenceMarksFor(state({ errorRate: 0.84 }))[0]?.failing).toBe(true);
+    expect(badge?.label).toBe("failing");
+    expect(badge?.status).toBe("healthy");
+    expect(badge?.failing).toBe(true);
   });
 
   it("never exceeds the four rows the card has", () => {
@@ -153,15 +163,15 @@ describe("what a card says when something is wrong", () => {
       skewPenalty: 4,
     });
 
-    expect(bodyRowsFor(worst, "datastore")).toHaveLength(5);
-    expect(bodyRowsFor(worst, "service")).toHaveLength(5);
+    expect(bodyRowsFor(worst, "datastore")).toHaveLength(4);
+    expect(bodyRowsFor(worst, "service")).toHaveLength(4);
   });
 
   it("still offers the replicas row before the first solve", () => {
     // Invariant 6: every scene is always simulable, and the count is editable before
     // anything has been solved — so the row and its plates cannot depend on a result.
     expect(bodyRowsFor(undefined, "service")).toEqual([{ label: "replicas" }]);
-    expect(consequenceMarksFor(undefined)).toEqual([]);
+    expect(statusBadgesFor(undefined)).toEqual([]);
   });
 
   it("falls back to a service's figures for an unknown archetype", () => {

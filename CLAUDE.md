@@ -92,7 +92,7 @@ disagreement, it's rework.
   `lucide-react` glyph _paths_ are still worth taking — see `type-glyphs.ts` — just
   rasterised into the scene rather than mounted as DOM.
 
-  **One exception, and the test it has to pass.** `mark-tooltip.tsx` is HTML over the
+  **One exception, and the test it has to pass.** `status-badge-tooltip.tsx` is HTML over the
   canvas. It qualifies because it breaks none of the three things that killed the
   overlay: it is **one** element rather than N, anchored to a **screen** point captured
   on hover rather than to a world position, and it exists only while hovering — which is

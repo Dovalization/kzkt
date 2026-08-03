@@ -17,9 +17,9 @@ import {
 
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
-import { MarkTooltip } from "./mark-tooltip";
 import { useSceneStore } from "./scene-provider";
 import { useSolution } from "./solution-provider";
+import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { ComponentDef } from "@/engine/schema";
 import type { Gesture } from "@/store/interaction-store";
@@ -236,7 +236,7 @@ export function Board() {
 
   return (
     <div className="board" ref={hostRef}>
-      <MarkTooltip hostRef={hostRef} />
+      <StatusBadgeTooltip hostRef={hostRef} />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}

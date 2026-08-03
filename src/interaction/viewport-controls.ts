@@ -1,7 +1,7 @@
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
-import { consequenceMarkBounds } from "@/engine/node-chrome";
-import { consequenceMarksFor } from "@/engine/node-figures";
+import { statusBadgeBounds } from "@/engine/node-chrome";
+import { statusBadgesFor } from "@/engine/node-figures";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
@@ -54,8 +54,8 @@ export interface ViewportControlsOptions {
    * edit and every turn of the traffic slider, and the controls ask only when a pointer
    * event arrives — so a cached copy could be a frame behind exactly when it is consulted.
    *
-   * Needed because two things on a card are drawn conditionally — the marks in the
-   * consequence band, and the stepper plates — and the pointer has to agree with the eye
+   * Needed because two things on a card are drawn conditionally — the badges in the
+   * status badge row, and the stepper plates — and the pointer has to agree with the eye
    * about what is there.
    */
   solution: () => SolveResult | undefined;
@@ -82,7 +82,7 @@ export function attachViewportControls({
    * What the board is currently DRAWING per node, which is what `pickAt` tests against —
    * a control nobody can see must be a control nobody can hit.
    *
-   * `consequenceMarksFor` is the same function the marks are drawn from, so the count
+   * `statusBadgesFor` is the same function the badges are drawn from, so the count
    * cannot drift from what is on screen. The addressed set is hover PLUS selection:
    * selection is in there because a touch pointer has no hover at all, and without it the
    * plates would be unreachable on a tablet.
@@ -91,7 +91,7 @@ export function attachViewportControls({
     const { selection, hovered } = interaction.getState();
     const nodes = solution()?.nodes ?? {};
     const marks = new Map(
-      Object.entries(nodes).map(([id, state]) => [id, consequenceMarksFor(state).length]),
+      Object.entries(nodes).map(([id, state]) => [id, statusBadgesFor(state).length]),
     );
     const addressed = new Set(selection.nodes);
     // A mark hover addresses its node too, so crossing the band does not make the node's
@@ -260,18 +260,18 @@ export function attachViewportControls({
     if (!hit) return undefined;
 
     if (hit.kind === "edge") return { kind: "edge", id: hit.edgeId };
-    if (hit.kind === "mark") {
+    if (hit.kind === "badge") {
       /*
        * The mark's own rectangle, projected once, here.
        *
        * Here because this is the only place that has both the camera and the hit at the
        * same moment — the tooltip is React and must not hold a projector, or a pan would
        * re-render it. And the MARK's rect rather than the pointer's position, because
-       * anchoring to the pointer put the same mark's tooltip in a different place depending
+       * anchoring to the pointer put the same badge's tooltip in a different place depending
        * on which side you entered the disc from.
        */
       const at = resolvePositions(scene.getState().scene).get(hit.nodeId);
-      const world = at && consequenceMarkBounds(at, hit.index);
+      const world = at && statusBadgeBounds(at, hit.index);
       const screen = world
         ? screenRectFrom(
             projector().project({ x: world.minX, y: world.maxY }),
@@ -279,7 +279,7 @@ export function attachViewportControls({
           )
         : screenRectFrom(point, point);
 
-      return { kind: "mark", id: hit.nodeId, index: hit.index, screen };
+      return { kind: "badge", id: hit.nodeId, index: hit.index, screen };
     }
 
     return { kind: "node", id: hit.nodeId };

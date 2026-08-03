@@ -3,7 +3,7 @@ import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
 import type { Point } from "./projection";
 
 /**
- * What sits AROUND a node's card: the label line above it, and the consequence band below.
+ * What sits AROUND a node's card: the label line above it, and the status badge row below.
  *
  * Split out of `node-geometry` when that file passed its line budget, and the seam is a
  * real one rather than a size convenience: everything left in there is INSIDE the card —
@@ -92,7 +92,7 @@ export const nameAnchor = (position: Point): Point => ({
  * It also has the whole width down here rather than a corner. Nothing else uses
  * that yet, and two things want to: `breakerOpen`, which has no representation on
  * any surface, and a node's rule findings, which have never reached the board at
- * all. A band that can hold a row of marks is why this is worth the move.
+ * all. A band that can hold a row of badges is why this is worth the move.
  *
  * The band is the full width of the card rather than a corner, which is what makes
  * it a place a second mark can go.
@@ -102,10 +102,10 @@ const BAND = { radius: 9, gap: 7, spacing: 5 };
 export const STATUS_BADGE_RADIUS = BAND.radius;
 
 /**
- * The consequence band: a row of marks under the card, one per thing gone wrong.
+ * The status badge row: a row of badges under the card, one per thing gone wrong.
  *
  * It held exactly one badge, and the note here said what it was waiting for — "a band
- * that can hold a row of marks is why this is worth the move". This is that: the status
+ * that can hold a row of badges is why this is worth the move". This is that: the status
  * mark leads and the faults follow it.
  *
  * The faults CAME OUT of the card body to get here. `errors 84%` sat two rows under a
@@ -116,7 +116,7 @@ export const STATUS_BADGE_RADIUS = BAND.radius;
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-export const consequenceMarkCentre = (position: Point, index: number): Point => {
+export const statusBadgeCentre = (position: Point, index: number): Point => {
   const card = nodeBounds(position);
 
   return {
@@ -126,8 +126,8 @@ export const consequenceMarkCentre = (position: Point, index: number): Point => 
 };
 
 /** A mark's own hit area — what a hover tooltip is anchored to. */
-export const consequenceMarkBounds = (position: Point, index: number): WorldRect => {
-  const centre = consequenceMarkCentre(position, index);
+export const statusBadgeBounds = (position: Point, index: number): WorldRect => {
+  const centre = statusBadgeCentre(position, index);
 
   return {
     minX: centre.x - BAND.radius,
@@ -138,7 +138,7 @@ export const consequenceMarkBounds = (position: Point, index: number): WorldRect
 };
 
 /**
- * What the pointer treats as the node, which includes its label and its marks.
+ * What the pointer treats as the node, which includes its label and its badges.
  *
  * Both are drawn outside the card and both belong to it — clicking a name or a warning
  * and having nothing happen would be a wart. So picking uses this and drawing uses

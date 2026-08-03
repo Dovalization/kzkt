@@ -1,4 +1,4 @@
-import type { TrafficClassKind } from "@/engine/schema";
+import type { NodeStatus, TrafficClassKind } from "@/engine/schema";
 
 /**
  * Board colours in one place, because a hex literal repeated across three
@@ -135,3 +135,55 @@ export const STATUS_COLOUR = {
   saturated: 0xf87171,
   down: 0x8b5cf6,
 } as const;
+
+/**
+ * The colour of one mark in a node's status badge row.
+ *
+ * ONE definition, because the mark is a colour-coded channel and it is read on two
+ * surfaces: the disc `graph-layer` draws on the board, and the icon and border of the
+ * tooltip that names it. Two tables would drift, and a legend that disagrees with the
+ * thing it explains is worse than no legend — a reader told the wrong key stops trusting
+ * the channel entirely.
+ *
+ * A status takes its own ramp colour. That fixes a real defect rather than tidying one:
+ * the disc used to come from `badgeColourFor`, which returns nothing for `idle` and fell
+ * through to `error` — so a node with NO TRAFFIC was marked in the same red as a node
+ * losing requests. "Nothing is flowing here" is not a fault.
+ *
+ * A failing node whose status is still `healthy` takes `error`, because that IS a fault
+ * and `STATUS_COLOUR.healthy` would paint it green.
+ *
+ * ── What each colour MEANS ───────────────────────────────────
+ *
+ * The badges sit on the status ramp by how bad the thing is, so one key reads across both
+ * kinds. Amber, requests are WAITING. Orange, some are being REFUSED. Red, some are being
+ * LOST. Slate, nothing is happening here at all. Violet is off the ramp on purpose — `down`
+ * is not the far end of "busy", it is a different kind of thing, and the darkest red would
+ * read as merely worse than saturated.
+ *
+ * A status badge and a fault badge CAN share a colour, and should: a shedding node shows an
+ * orange status beside an orange `shed`, which is the state and its magnitude saying the
+ * same thing twice. The glyph is what separates them, not the hue.
+ *
+ * `errors` therefore takes `STATUS_COLOUR.saturated` rather than `PALETTE.error`. Those are
+ * two reds seven percent apart — 0xe07070 against 0xf87171 — which is an accident of two
+ * palettes meeting rather than a distinction anyone could read. Red means requests are being
+ * lost, whatever caused it, and it is one red.
+ */
+const MARK_COLOUR: Record<string, number> = {
+  errors: STATUS_COLOUR.saturated,
+  shed: STATUS_COLOUR.shedding,
+  queued: STATUS_COLOUR.queueing,
+};
+
+export const statusBadgeColourFor = (mark: {
+  label: string;
+  status?: NodeStatus;
+  failing?: boolean;
+}): number => {
+  // A failing node reads as `healthy` on `status`, and green would be a lie. Red, on the
+  // same grounds as `errors`: requests are being lost.
+  if (mark.status) return mark.failing ? STATUS_COLOUR.saturated : STATUS_COLOUR[mark.status];
+
+  return MARK_COLOUR[mark.label] ?? STATUS_COLOUR.saturated;
+};

@@ -1,12 +1,12 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import {
-  consequenceMarkCentre,
   STATUS_BADGE_RADIUS,
+  statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
 } from "@/engine/node-chrome";
-import { bodyRowsFor, consequenceMarksFor } from "@/engine/node-figures";
+import { bodyRowsFor, statusBadgesFor } from "@/engine/node-figures";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
@@ -19,9 +19,9 @@ import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import {
   drawGlyphs,
-  markGlyphFor,
   type PooledIcon,
   rowGlyphFor,
+  statusBadgeGlyphFor,
   typeGlyphFor,
 } from "./type-glyphs";
 
@@ -249,11 +249,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         : [];
     });
     /*
-     * The marks in the consequence band, knocked out of the discs `graph-layer` drew.
+     * The badges, knocked out of the discs `graph-layer` drew.
      *
      * One pool for the whole row rather than one per mark, keyed by index — a node with
-     * four marks and one with one share the pool and the eviction pass drops whichever
-     * slots stopped being wanted. `consequenceMarksFor` is the same function the discs
+     * four badges and one with one share the pool and the eviction pass drops whichever
+     * slots stopped being wanted. `statusBadgesFor` is the same function the discs
      * were placed from, so a glyph cannot land on the wrong disc.
      */
     drawGlyphs(icons, badgePool, drawables, (drawable) => {
@@ -262,16 +262,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
       );
 
-      return consequenceMarksFor(drawable.state, drawable.component?.archetype).flatMap(
+      return statusBadgesFor(drawable.state, drawable.component?.archetype).flatMap(
         (mark, index) => {
-          const glyph = markGlyphFor(mark);
+          const glyph = statusBadgeGlyphFor(mark);
           if (!glyph) return [];
 
           return [
             {
-              slot: `mark${index.toString()}`,
+              slot: `badge${index.toString()}`,
               glyph,
-              centre: projector.project(consequenceMarkCentre(drawable.position, index)),
+              centre: projector.project(statusBadgeCentre(drawable.position, index)),
               radius,
             },
           ];

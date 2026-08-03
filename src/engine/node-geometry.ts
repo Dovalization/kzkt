@@ -83,8 +83,8 @@ import type { Point } from "./projection";
  */
 export const LABEL_HEIGHT = 18;
 
-/** Four minor grid cells wide, three tall. */
-export const NODE_FOOTPRINT = { width: 192, height: 144 };
+/** Four minor grid cells wide, two and a half tall. */
+export const NODE_FOOTPRINT = { width: 192, height: 120 };
 
 export interface WorldRect {
   minX: number;
@@ -115,7 +115,7 @@ export const rectCentre = (rect: WorldRect): Point => ({
  * figures behind the load, a summary above the detail. Reversed deliberately rather
  * than drifted: the card now has a column of figures that reads as a list, and a
  * full-bleed bar at its head split the name from that list instead of introducing it.
- * At the foot it closes the card, and it sits directly above the consequence band, so
+ * At the foot it closes the card, and it sits directly above the status badge row, so
  * "how loaded" and "what went wrong" are adjacent rather than at opposite ends.
  *
  * Chunky enough to carry its own reading, which is the point of the height. A
@@ -314,21 +314,18 @@ export const stepperLayout = (position: Point): StepperLayout => {
  */
 const BODY = {
   inset: 12,
-  padTop: 8,
-  padBottom: 6,
+  padTop: 7,
+  padBottom: 5,
   rowHeight: 18,
   /**
-   * Five: `replicas` in slot zero, then the status when it is worth saying, then the
-   * archetype's figures.
+   * Four: `replicas` in slot zero, then the three figures an archetype has to show.
    *
-   * Five was tried once before and reverted, because a healthy client used ONE of them
-   * and had 120 units of empty card underneath. What changed is that two of the five
-   * now always have something in them — `replicas` is on every node, and the faults
-   * that used to be the only reason for rows four and five have moved out to the
-   * consequence band. A healthy service fills four of five and a client two, against
-   * one before.
+   * Five while the status was a row, and the card was 144 to hold it. The status moved to
+   * the status badge row — where it was already a mark, so the row was restating a disc
+   * eight units below it — and the card came back to 120, which is what it was before any
+   * of this. A service fills all four; a client fills two, which is honestly all it has.
    */
-  rows: 5,
+  rows: 4,
   /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
@@ -339,14 +336,14 @@ const BODY = {
    * Above and below the rule under row zero.
    *
    * It was `gap / 2`, which put the rule 1.5 units off the row above it — technically a
-   * separator and visually a hairline stuck to the count. Seven each side is what makes it
-   * read as two groups rather than five rows with a line through them.
+   * separator and visually a hairline stuck to the count. Six each side is four times that
+   * and is what makes it read as two groups rather than four rows with a line through them.
    *
    * Paid for out of the padding and the row gaps rather than by growing the card: the body
    * budget is fixed at `NODE_FOOTPRINT.height − METER.height`, and the throw below enforces
    * it.
    */
-  dividerGap: 7,
+  dividerGap: 6,
   /** Half the glyph's width. Smaller than the type mark above the card — this one
    * sits beside 13px text rather than a 15px name. */
   glyphRadius: 6,

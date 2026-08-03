@@ -1,6 +1,6 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
-import { consequenceMarkBounds, nodeHitBounds } from "./node-chrome";
+import { nodeHitBounds, statusBadgeBounds } from "./node-chrome";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
@@ -20,7 +20,7 @@ import type { ComponentDef, Scene } from "./schema";
 
 /**
  * What the board is currently DRAWING per node, which the pointer has to agree with:
- * how many marks each consequence band carries, and which nodes have their stepper
+ * how many marks each status badge row carries, and which nodes have their stepper
  * plates revealed.
  *
  * Passed in rather than derived here, because both answers depend on the solve result and
@@ -58,14 +58,14 @@ export type Hit =
   | { kind: "node"; nodeId: string }
   | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
   /**
-   * A mark in the consequence band, by its position in the row.
+   * A mark in the status badge row, by its position in the row.
    *
    * An INDEX rather than a name, because the row is packed — which marks a node has
    * depends on what is currently wrong with it, so the third disc is not always the same
-   * fault. Whoever resolves this asks `consequenceMarksFor` for the same list the marks
+   * fault. Whoever resolves this asks `statusBadgesFor` for the same list the badges
    * were drawn from, which is the only way the two cannot disagree.
    */
-  | { kind: "mark"; nodeId: string; index: number }
+  | { kind: "badge"; nodeId: string; index: number }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
   | { kind: "edge"; edgeId: string };
 
@@ -102,9 +102,9 @@ const hitWithin = (
   }
 
   const mark = Array.from({ length: markCount }, (_, index) => index).find((index) =>
-    containsPoint(consequenceMarkBounds(position, index), world),
+    containsPoint(statusBadgeBounds(position, index), world),
   );
-  if (mark !== undefined) return { kind: "mark", nodeId, index: mark };
+  if (mark !== undefined) return { kind: "badge", nodeId, index: mark };
 
   // The label counts as the node, so clicking a name selects it rather than falling
   // through to the board.

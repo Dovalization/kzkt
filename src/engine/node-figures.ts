@@ -208,8 +208,14 @@ export interface CardRow {
   failing?: boolean;
 }
 
-/** How many rows a card's body has. Must match `BODY.rows`. */
-export const ROWS = 5;
+/**
+ * How many rows a card's body has. Must match `BODY.rows`.
+ *
+ * Four, because the status row left for the status badge row: `replicas` plus the three
+ * figures any archetype has to show. It was five when the status was a row, and the card
+ * was 144 to hold it.
+ */
+export const ROWS = 4;
 
 /**
  * What a node's body says, top to bottom, already packed.
@@ -224,7 +230,7 @@ export const ROWS = 5;
  *
  * Exported because the glyph column is drawn by `board-view` from a separate pool, and
  * a second opinion about which rows a node has would put a mark beside the wrong word.
- * The text and the marks are two renderings of this list.
+ * The text and the badges are two renderings of this list.
  */
 export const bodyRowsFor = (
   state: NodeState | undefined,
@@ -236,22 +242,24 @@ export const bodyRowsFor = (
   const replicas: CardRow = { label: "replicas" };
   if (!state) return [replicas];
 
-  const isNodeFailing = isFailing(state);
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     const value = figure.of(state);
     return value === undefined ? [] : [{ label: figure.label, value }];
   });
 
-  return [replicas, ...statusRowFor(state, isNodeFailing), ...figures].slice(0, ROWS);
+  return [replicas, ...figures].slice(0, ROWS);
 };
 
 /**
- * The status, as a row, when it is worth a row.
+ * The status, for the status badge row. It is no longer a body ROW.
  *
- * Not when `healthy`: a word on every working node is the same noise the zero-valued
- * figures were, and it is the outline's colour and the empty consequence band that carry
- * "fine". The same word also appears as a MARK below the card, which is what a reader
- * sees at a zoom where the row is unreadable.
+ * It was one, and it came out for the reason the fault figures did: the same word was
+ * already a mark under the card, so a card read `failing` two lines above a disc saying
+ * exactly that. Now that hovering the disc gives the word AND a line on what it means, a
+ * row spent restating it was the third copy of one fact.
+ *
+ * Never emitted for a healthy node. A mark on every node in a working design marks none of
+ * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
 const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] =>
   state.status === "healthy" && !isNodeFailing
@@ -269,14 +277,14 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] =>
  *
  * The status leads because it says WHY, where a rate only says how much.
  */
-export const consequenceMarksFor = (
+export const statusBadgesFor = (
   state: NodeState | undefined,
   archetype?: Archetype,
-): ConsequenceMark[] => {
+): StatusBadge[] => {
   if (!state) return [];
 
   const isNodeFailing = isFailing(state);
-  const status: ConsequenceMark[] = statusRowFor(state, isNodeFailing).map((row) => ({
+  const status: StatusBadge[] = statusRowFor(state, isNodeFailing).map((row) => ({
     ...row,
     description: isNodeFailing
       ? "Requests through this node are not getting an answer. Its own capacity may be fine; a dependency's is not."
@@ -296,7 +304,7 @@ export const consequenceMarksFor = (
    * in-flight work, which is real — it is only wrong to CALL it a queue. Changing what
    * the solver emits needs sign-off; declining to show it does not.
    */
-  const faults = FAULT_MARKS.flatMap<ConsequenceMark>((fault) => {
+  const faults = FAULT_MARKS.flatMap<StatusBadge>((fault) => {
     if (fault.label === "queued" && archetype === "client") return [];
 
     const value = fault.of(state);
@@ -308,7 +316,7 @@ export const consequenceMarksFor = (
   return [...status, ...faults];
 };
 
-export interface ConsequenceMark extends CardRow {
+export interface StatusBadge extends CardRow {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
 }

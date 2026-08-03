@@ -1,6 +1,7 @@
 import {
   Boxes,
   CircleAlert,
+  CircleDashed,
   Cloud,
   Copy,
   CornerDownRight,
@@ -20,8 +21,6 @@ import {
   Users,
 } from "lucide";
 import { type Container, Graphics } from "pixi.js";
-
-import { ERROR_FLOOR } from "@/engine/format";
 
 import { PALETTE, STATUS_COLOUR } from "./palette";
 
@@ -75,7 +74,7 @@ type IconNode = readonly (readonly [string, Record<string, string | number>])[];
  * every element inherits it. Pixi's parser resolves paint per element and
  * SVG's default fill is BLACK, so handed the geometry alone it drew each icon
  * as a black silhouette, which on a dark node face is an invisible icon that
- * still costs a draw call. Found by looking: the marks were there and unlit.
+ * still costs a draw call. Found by looking: the badges were there and unlit.
  *
  * `currentColor` means nothing outside a document either, so the colour is
  * baked in — which is why the cache is keyed on it as well as on the name.
@@ -333,41 +332,27 @@ export interface DrawableLike {
  * compresses arc flags, which Pixi's parser calls malformed — the same trap that
  * makes `cache` draw `database-zap`.
  */
+/**
+ * The mark for each status that has one.
+ *
+ * `healthy` deliberately has none: a mark on every node in a working design marks none of
+ * them, and `statusBadgesFor` does not emit a status mark for a healthy node at all.
+ *
+ * This used to feed a single corner badge through `badgeGlyphFor`/`badgeColourFor`, which
+ * chose ONE mark for a node by priority — a notable status outranking a bare failure rate.
+ * The band is a row now, so nothing has to be chosen: every badge is drawn, and `statusBadgeGlyphFor`
+ * resolves one at a time. The priority those two encoded survives as the ORDER
+ * `statusBadgesFor` returns, with the status first because it says why.
+ */
 const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
+  // `idle` had no entry, so a node with no traffic drew a disc with nothing knocked out of
+  // it — a blank chip that read as a rendering fault rather than as a state. Dashed,
+  // because the shape is present and the thing it outlines is not.
+  idle: { name: "circle-dashed", node: CircleDashed as IconNode },
   queueing: { name: "hourglass", node: Hourglass as IconNode },
   shedding: { name: "trending-down", node: TrendingDown as IconNode },
   saturated: { name: "triangle-alert", node: TriangleAlert as IconNode },
   down: { name: "power-off", node: PowerOff as IconNode },
-};
-
-/**
- * The corner badge: the one mark that says something is wrong here.
- *
- * Priority-ordered, because a node can be several of these at once and the corner
- * holds one. A notable status outranks a bare failure rate: `saturated` tells you
- * WHY the errors are happening, where `failing` only tells you that they are.
- *
- * Absent for a healthy node, which is the whole point — a badge on every node in a
- * working design marks none of them.
- */
-export const badgeGlyphFor = (drawable: DrawableLike): ResolvedGlyph | undefined => {
-  const { state } = drawable;
-  if (!state) return undefined;
-
-  const notable = BY_STATUS[state.status];
-  if (notable) return { ...notable, colour: PALETTE.errorGlyph };
-
-  return state.errorRate >= ERROR_FLOOR
-    ? { name: "circle-alert", node: CircleAlert as IconNode, colour: PALETTE.errorGlyph }
-    : undefined;
-};
-
-/** The disc behind the badge, coloured by what put it there. */
-export const badgeColourFor = (state: NodeState | undefined): number | undefined => {
-  if (!state) return undefined;
-  if (BY_STATUS[state.status]) return STATUS_COLOUR[state.status];
-
-  return state.errorRate >= ERROR_FLOOR ? PALETTE.error : undefined;
 };
 
 /**
@@ -444,7 +429,7 @@ export const rowGlyphFor = (row: {
 };
 
 /**
- * The mark for one entry in the consequence band.
+ * The mark for one entry in the status badge row.
  *
  * The status mark takes the same shape `BY_STATUS` gives the card's status row, so the
  * row and the mark cannot show different glyphs for one state. A fault takes its
@@ -454,7 +439,7 @@ export const rowGlyphFor = (row: {
  * `errorGlyph` for all of them, because these are knocked OUT of a coloured disc rather
  * than drawn on the board: the disc carries the severity and the glyph carries the kind.
  */
-export const markGlyphFor = (mark: {
+export const statusBadgeGlyphFor = (mark: {
   label: string;
   status?: NodeStatus;
   failing?: boolean;

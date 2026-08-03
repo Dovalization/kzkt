@@ -2,8 +2,8 @@ import { type Graphics } from "pixi.js";
 
 import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
-import { consequenceMarkCentre, STATUS_BADGE_RADIUS } from "@/engine/node-chrome";
-import { consequenceMarksFor } from "@/engine/node-figures";
+import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-chrome";
+import { statusBadgesFor } from "@/engine/node-figures";
 import {
   cardBodyLayout,
   nodeBounds,
@@ -19,8 +19,7 @@ import { type ScreenRect } from "@/engine/picking";
 import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { PALETTE, STATUS_COLOUR } from "./palette";
-import { badgeColourFor } from "./type-glyphs";
+import { PALETTE, STATUS_COLOUR, statusBadgeColourFor } from "./palette";
 
 import type { ComponentDef, NodeState, Scene, SolveResult } from "@/engine/schema";
 
@@ -162,7 +161,7 @@ export const drawNodes = (
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
-      drawConsequenceBand(graphics, projector, position, state, component, scale);
+      drawStatusBadges(graphics, projector, position, state, component, scale);
     }
 
     // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -304,7 +303,7 @@ const drawStepper = (
 };
 
 /**
- * The row of marks under the card: one disc per thing gone wrong.
+ * The row of badges under the card: one disc per thing gone wrong.
  *
  * A disc with its glyph knocked out, the treatment the single status badge already had —
  * which is what makes a mark read as a chip rather than as an icon floating on the board.
@@ -314,7 +313,7 @@ const drawStepper = (
  * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
  * working design marks none of them.
  */
-const drawConsequenceBand = (
+const drawStatusBadges = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
@@ -322,14 +321,14 @@ const drawConsequenceBand = (
   component: ComponentDef | undefined,
   scale: number,
 ): void => {
-  const status = badgeColourFor(state);
-
-  consequenceMarksFor(state, component?.archetype).forEach((mark, index) => {
-    const centre = projector.project(consequenceMarkCentre(position, index));
+  statusBadgesFor(state, component?.archetype).forEach((mark, index) => {
+    const centre = projector.project(statusBadgeCentre(position, index));
 
     graphics
       .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
-      .fill({ color: (mark.status ? status : undefined) ?? PALETTE.error, alpha: 0.95 })
+      // `statusBadgeColourFor`, which the tooltip reads too — the disc and the panel naming it
+      // cannot disagree about what colour a fault is.
+      .fill({ color: statusBadgeColourFor(mark), alpha: 0.95 })
       .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
   });
 };

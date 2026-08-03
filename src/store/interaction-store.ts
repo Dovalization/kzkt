@@ -87,10 +87,10 @@ export type Hovered =
   | { kind: "node"; id: string }
   | { kind: "edge"; id: string }
   /**
-   * A mark in a node's consequence band, and the rectangle it occupies on screen.
+   * A badge in a node's status badge row, and the rectangle it occupies on screen.
    *
    * The MARK's rect, not the pointer's position. Anchoring to the pointer was tried and is
-   * wrong: entering a disc from the left and from the right gave the same mark a tooltip in
+   * wrong: entering a disc from the left and from the right gave the same badge a tooltip in
    * two different places, which reads as jitter rather than as pointing at anything.
    *
    * A snapshot rather than a live projection, which is what keeps a tooltip from tracking
@@ -98,7 +98,7 @@ export type Hovered =
    * that got the per-node HTML overlay deleted. `viewport-controls` clears hover the moment
    * a gesture starts, so a stale rect is never a visible one.
    */
-  | { kind: "mark"; id: string; index: number; screen: ScreenRect };
+  | { kind: "badge"; id: string; index: number; screen: ScreenRect };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
@@ -111,15 +111,15 @@ export type Hovered =
 export const sameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
   left?.kind === right?.kind &&
   left?.id === right?.id &&
-  (left?.kind === "mark" ? left.index : undefined) ===
-    (right?.kind === "mark" ? right.index : undefined);
+  (left?.kind === "badge" ? left.index : undefined) ===
+    (right?.kind === "badge" ? right.index : undefined);
 
 /**
- * Which node a hover is ON, whether the pointer is over the card or one of its marks.
+ * Which node a hover is ON, whether the pointer is over the card or one of its badges.
  *
  * Both count as the node: hovering a warning should still brighten that node's ports and
  * reveal its stepper, because the mark belongs to it. Without this, a pointer crossing the
- * consequence band would make the node's own controls disappear.
+ * status badge row would make the node's own controls disappear.
  */
 export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined =>
   hovered && hovered.kind !== "edge" ? hovered.id : undefined;

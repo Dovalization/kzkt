@@ -29,7 +29,7 @@ export const ASYNC_DASH = { length: 14, gap: 7 };
 /**
  * Where a second train has to sit to interleave with the first.
  *
- * Half a period, so its marks land in the other's gaps rather than on its
+ * Half a period, so its badges land in the other's gaps rather than on its
  * marks. This is what lets an edge carrying both reads and writes show both
  * colours without blending them: two trains at one speed, alternating, reading
  * as one stream of mixed traffic. A blend would have produced the midpoint of

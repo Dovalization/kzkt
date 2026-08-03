@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  consequenceMarkBounds,
-  consequenceMarkCentre,
   nameAnchor,
   nodeHitBounds,
   STATUS_BADGE_RADIUS,
+  statusBadgeBounds,
+  statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
 } from "@/engine/node-chrome";
@@ -168,13 +168,13 @@ describe("the body", () => {
     });
   });
 
-  it("has five rows, two of which always carry something", () => {
-    // Five was tried once before and reverted, because a healthy client used ONE of them
-    // and had 120 units of empty card underneath. What changed: `replicas` is on every
-    // node, and the faults that were the only reason for the last two rows have moved out
-    // to the consequence band. A healthy service now fills four of five and a client two.
-    expect(cardBodyLayout(AT).rows).toHaveLength(5);
-    expect(NODE_FOOTPRINT.height).toBe(144);
+  it("has four rows, and a service fills all of them", () => {
+    // `replicas` plus the three figures any archetype has to show. It was five while the
+    // status was a row, and the card was 144 to hold it — the status moved to the badge row,
+    // where it was already a disc eight units below the row restating it, and the card came
+    // back to 120. Which is what it was before any of this.
+    expect(cardBodyLayout(AT).rows).toHaveLength(4);
+    expect(NODE_FOOTPRINT.height).toBe(120);
   });
 });
 
@@ -189,7 +189,7 @@ describe("the meter", () => {
     expect(track.maxX).toBe(node.maxX);
     // At the FOOT. It was at the head, and moved so it closes the card under the column of
     // figures rather than splitting the name from it — and so it sits next to the
-    // consequence band, putting "how loaded" beside "what went wrong".
+    // status badge row, putting "how loaded" beside "what went wrong".
     expect(track.minY).toBe(node.minY);
     expect(track.maxY).toBeLessThan(node.minY + 24);
   });
@@ -231,22 +231,22 @@ describe("the meter", () => {
   });
 });
 
-describe("the consequence band", () => {
+describe("the status badge row", () => {
   it("starts at the card's own left edge, below it", () => {
     // Identity above, mechanism inside, CONSEQUENCES below — the reading order the rest
-    // of the layout already has. From `minX` so a node with one mark and a node with four
+    // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
     const node = nodeBounds(AT);
-    const first = consequenceMarkCentre(AT, 0);
+    const first = statusBadgeCentre(AT, 0);
 
     expect(first.y).toBeLessThan(node.minY);
     expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
   });
 
-  it("spaces the marks so their discs cannot overlap", () => {
+  it("spaces the badges so their discs cannot overlap", () => {
     // Touching discs read as one wide mark rather than two, which would undercount what
     // is wrong with a node — the whole point of a row instead of a single badge.
-    const marks = [0, 1, 2, 3].map((index) => consequenceMarkCentre(AT, index));
+    const marks = [0, 1, 2, 3].map((index) => statusBadgeCentre(AT, index));
 
     marks.forEach((mark, index) => {
       if (index === 0) return;
@@ -256,10 +256,10 @@ describe("the consequence band", () => {
     });
   });
 
-  it("puts every mark inside the node's hit area, so clicking one selects the node", () => {
+  it("puts every badge inside the node's hit area, so clicking one selects the node", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
     [0, 1, 2, 3].forEach((index) => {
-      const bounds = consequenceMarkBounds(AT, index);
+      const bounds = statusBadgeBounds(AT, index);
       expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
@@ -278,8 +278,8 @@ describe("the consequence band", () => {
   });
 
   it("tracks the node when it moves", () => {
-    const moved = consequenceMarkCentre({ x: 500, y: -200 }, 0);
-    const origin = consequenceMarkCentre(AT, 0);
+    const moved = statusBadgeCentre({ x: 500, y: -200 }, 0);
+    const origin = statusBadgeCentre(AT, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);

@@ -56,7 +56,7 @@ export function portAnchors(position: Point, component: ComponentDef): PortAncho
   ];
 }
 
-/** A port's hit area, which is deliberately larger than the dot that marks it. */
+/** A port's hit area, which is deliberately larger than the dot that badges it. */
 export const portBounds = (anchor: PortAnchor): WorldRect => {
   const reach = PORT_RADIUS * 1.8;
 
