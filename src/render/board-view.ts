@@ -4,9 +4,9 @@ import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 
 import { drawBoard } from "./board-layer";
+import { drawEdges } from "./edge-layer";
 import {
   drawableNodes,
-  drawEdges,
   drawLabels,
   drawNodes,
   drawOverlay,

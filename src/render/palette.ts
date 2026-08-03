@@ -20,16 +20,14 @@ export const PALETTE = {
   /** The unfilled part of a utilisation bar. Darker than the node it sits on. */
   meterTrack: 0x0b1520,
   /**
-   * Requests that failed. The chrome's `--destructive`, deliberately the same
-   * value: the node face, the traffic bar's headline and the timeline's error
-   * track are three views of one number, and a board that disagreed about what
-   * red means would make the reader check which surface they were looking at.
+   * The failing badge, and the glyph knocked out of it.
    *
-   * Distinct from `STATUS_COLOUR.saturated`, which is a node that is FULL. Full
-   * and failing are neighbours and not the same thing — a shedder is full on
-   * purpose and a caller of a dead dependency is failing while idle.
+   * `--destructive` and `--destructive-foreground` to the digit. The board and
+   * the chrome are two views of one number, and disagreeing about what red
+   * means would make a reader check which surface they were looking at.
    */
   error: 0xe07070,
+  errorGlyph: 0x0c0e1a,
 } as const;
 
 /**

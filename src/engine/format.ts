@@ -36,6 +36,20 @@ const MAX_QUOTED_PERCENT = 999;
 export const ERROR_FLOOR = 0.01;
 
 /**
+ * An error rate for a surface with a width budget.
+ *
+ * One decimal below ten percent and none above, because the node face is 168
+ * world units and the difference between `1.2%` and `1%` is worth a character
+ * where the difference between `100.0%` and `100%` is not. Everything is broken
+ * either way at the top of the range; near the floor a tenth is the whole
+ * signal.
+ */
+export const formatErrorRate = (errorRate: number): string => {
+  const percent = errorRate * 100;
+  return `${percent < 10 ? percent.toFixed(1) : Math.round(percent).toString()}%`;
+};
+
+/**
  * A node's utilisation as a percentage. `1` is exactly at capacity, so this
  * reads past 100% routinely and that is the point.
  */

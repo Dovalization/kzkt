@@ -105,46 +105,28 @@ export const utilisationFillBounds = (position: Point, utilisation: number): Wor
 };
 
 /**
- * The error bar, in the inset between the utilisation track and the far edge.
+ * The badge that marks a node as failing, pinned to the far corner.
  *
- * A second meter rather than a second colour on the first, because they are
- * genuinely different questions and a node routinely answers them oppositely.
- * The case is not hypothetical: `counterfactual.ts` records that a hard-down
- * dependency fails FAST — its latency collapses to its own service time, so
- * callers are never blocked, occupancy never rises, and `status` does not move
- * at all. What moves is `errorRate`, from nothing to everything. Until this
- * existed the board drew that caller healthy, at low utilisation, with a quick
- * latency, while it failed every request — and only the blast-radius panel
- * disagreed.
+ * Pinned rather than inset, in the app-icon idiom: centred a couple of units
+ * inside the corner so it overhangs slightly, which is what lets it sit clear
+ * of the utilisation bar without shortening it. The bar runs to `maxX - 9`, and
+ * a badge inset far enough to clear it would have needed the bar permanently
+ * shorter for a mark that is usually absent.
  *
- * Outward toward the far edge rather than inward, which is where the timeline
- * puts its error track: inward is where the caption goes, and a meter over
- * two lines of text is worse than a meter on the other side of the one it
- * pairs with.
+ * `maxX`/`maxY` is the top-right corner on screen: world y grows away from the
+ * viewer under this camera, so the far edge draws upward.
  */
-const ERROR_BAR = { height: 4, gap: 2 };
+const ERROR_BADGE = { radius: 8, overhang: 2 };
 
-export const errorBarBounds = (position: Point): WorldRect => {
-  const track = utilisationBarBounds(position);
+export const ERROR_BADGE_RADIUS = ERROR_BADGE.radius;
+
+export const errorBadgeCentre = (position: Point): Point => {
+  const bounds = nodeBounds(position);
 
   return {
-    minX: track.minX,
-    maxX: track.maxX,
-    minY: track.maxY + ERROR_BAR.gap,
-    maxY: track.maxY + ERROR_BAR.gap + ERROR_BAR.height,
+    x: bounds.maxX - ERROR_BADGE.overhang,
+    y: bounds.maxY - ERROR_BADGE.overhang,
   };
-};
-
-/**
- * The filled portion. Unlike utilisation this cannot exceed its track — a rate
- * is a fraction of the requests that arrived — so there is nothing to clamp
- * away and a full bar means every one of them failed.
- */
-export const errorFillBounds = (position: Point, errorRate: number): WorldRect => {
-  const track = errorBarBounds(position);
-  const filled = Math.min(1, Math.max(0, errorRate));
-
-  return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
 };
 
 export const PORT_RADIUS = 11;

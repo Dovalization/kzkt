@@ -1,11 +1,10 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
-import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
-import { ERROR_FLOOR, formatUtilisation } from "@/engine/format";
+import { ERROR_FLOOR, formatErrorRate, formatUtilisation } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import {
-  errorBarBounds,
-  errorFillBounds,
+  ERROR_BADGE_RADIUS,
+  errorBadgeCentre,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
@@ -18,7 +17,6 @@ import {
 import { type ScreenRect } from "@/engine/picking";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { dashSpeed, strokeFlowDashes } from "./flow-dashes";
 import { PALETTE, STATUS_COLOUR } from "./palette";
 
 import type { ComponentDef, NodeState, Scene, SolveResult } from "@/engine/schema";
@@ -129,7 +127,8 @@ export const drawNodes = (
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
-      drawErrorBar(graphics, projector, position, state);
+      // After the bar, so the badge overlaps its corner rather than the reverse.
+      drawErrorBadge(graphics, projector, position, state, scale);
     }
 
     ([-1, 1] as const).forEach((delta) => {
@@ -202,6 +201,45 @@ const drawStepper = (
 };
 
 /**
+ * The failing badge: a disc in the far corner with an exclamation knocked out.
+ *
+ * Screen space, like the port dots and unlike the stepper glyphs. The
+ * distinction is what the mark IS: a stepper's plus sits ON a plate that is
+ * part of the tilted face, so it leans with it, and a badge is pinned to a
+ * point rather than painted on the surface. Drawn in world space the stroke
+ * leaned inside a disc that did not, which read as a slash rather than a
+ * warning.
+ *
+ * Present or absent, not scaled by rate. The caption beside it already carries
+ * the magnitude (`100% err`), and a badge that grew would compete with the
+ * utilisation bar for the same reading while saying it less precisely.
+ */
+const drawErrorBadge = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  state: NodeState,
+  scale: number,
+): void => {
+  if (!isFailing(state)) return;
+
+  const centre = projector.project(errorBadgeCentre(position));
+  const radius = Math.max(3, ERROR_BADGE_RADIUS * scale);
+
+  graphics.circle(centre.x, centre.y, radius).fill({ color: PALETTE.error, alpha: 0.97 });
+
+  // Screen y grows downward, so the stem is the smaller coordinate.
+  graphics
+    .moveTo(centre.x, centre.y - radius * 0.46)
+    .lineTo(centre.x, centre.y + radius * 0.12)
+    .stroke({ color: PALETTE.errorGlyph, width: Math.max(1, radius * 0.26), cap: "round" });
+
+  graphics
+    .circle(centre.x, centre.y + radius * 0.44, Math.max(0.7, radius * 0.15))
+    .fill({ color: PALETTE.errorGlyph });
+};
+
+/**
  * The utilisation bar: a track, a fill, and a tick where the node starts
  * shedding.
  *
@@ -246,135 +284,14 @@ const drawUtilisationBar = (
     .lineTo(bottom.x, bottom.y)
     .stroke({ color: PALETTE.labelDim, width: Math.max(0.8, 1.2 * scale), alpha: 0.85 });
 };
-
-/**
- * The error bar, drawn only when there is something to say.
- *
- * Absent below the floor rather than an empty track, because every healthy node
- * would otherwise carry a permanent second meter reading zero — and the node
- * face is 168 world units with two lines of text already on it. Present, it is
- * unmissable; absent, it costs nothing.
- *
- * The track draws with the fill so the fill has a reference. A red strip at 60%
- * of nothing is indistinguishable from one at 100%.
- */
-const drawErrorBar = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  state: NodeState,
-): void => {
-  if (state.errorRate < ERROR_FLOOR) return;
-
-  const track = errorBarBounds(position);
-  if (!traceRect(graphics, projector, track)) return;
-  graphics.fill({ color: PALETTE.meterTrack, alpha: 0.85 });
-
-  const fill = errorFillBounds(position, state.errorRate);
-  // Same hairline guard as the utilisation fill: below a world unit the quad
-  // degenerates and Pixi draws an artefact at the left edge.
-  if (fill.maxX - fill.minX > 1 && traceRect(graphics, projector, fill)) {
-    graphics.fill({ color: PALETTE.error, alpha: 0.95 });
-  }
-};
-
-/**
- * Edges as curves, bowed toward the viewer.
- *
- * A straight line between two nodes on a pitched plane reads as a line *on*
- * the plane, which is right — but two edges between the same pair then sit on
- * top of each other. The bow is what separates them, and it also gives the
- * arrowhead somewhere unambiguous to point.
- */
-export const drawEdges = (
-  graphics: Graphics,
-  projector: Projector,
-  scene: Scene,
-  byId: Map<string, DrawableNode>,
-  selected: ReadonlySet<string>,
-  solution?: SolveResult,
-  elapsedSeconds = 0,
-): void => {
-  graphics.clear();
-
-  scene.edges.forEach((edge) => {
-    const from = byId.get(edge.from.node);
-    const to = byId.get(edge.to.node);
-    if (!from || !to) return;
-
-    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
-    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
-    const bow = edgeControlPoint(start, end);
-
-    const startScreen = projector.project(start);
-    const control = projector.project(bow);
-    const endScreen = projector.project(end);
-    const isSelected = selected.has(edge.id);
-    const width = Math.max(1, (isSelected ? 3.4 : 2) * projector.scaleAt(bow));
-    const colour = isSelected ? PALETTE.nodeSelected : PALETTE.edge;
-    const state = solution?.edges[edge.id];
-
-    // The line always draws; the dashes ride on top of it. A carrying edge that
-    // rendered as dashes alone would flicker in and out of existence as the
-    // gaps passed under it, and an edge is a fact about the design whether or
-    // not anything is flowing down it.
-    graphics
-      .moveTo(startScreen.x, startScreen.y)
-      .quadraticCurveTo(control.x, control.y, endScreen.x, endScreen.y)
-      .stroke({ color: colour, width, alpha: state ? 0.45 : 0.9, cap: "round" });
-
-    if (state && state.attemptedRps > 0) {
-      strokeFlowDashes(graphics, [startScreen, control, endScreen], {
-        phase: elapsedSeconds * dashSpeed(state),
-        color: colour,
-        width: width * 1.35,
-      });
-    }
-
-    drawArrowhead(graphics, {
-      tip: endScreen,
-      // The curve's final tangent, which for a quadratic is control-to-end.
-      towards: control,
-      size: Math.max(6, ARROWHEAD_SIZE * projector.scaleAt(end)),
-      colour,
-    });
-  });
-};
-
-const ARROWHEAD_SIZE = 9;
-
-/** Half-angle between the shaft and each barb. `π / 2.5` is 72°. */
-const ARROWHEAD_SPREAD = Math.PI / 2.5;
-
-interface Arrowhead {
-  tip: Point;
-  /** A point the arrow is coming FROM; only the direction to `tip` is used. */
-  towards: Point;
-  size: number;
-  colour: number;
-}
-
-/** Screen space, so it keeps its shape wherever on the plane the edge lands. */
-const drawArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
-  const angle = Math.atan2(tip.y - towards.y, tip.x - towards.x);
-  const barb = (spread: number): Point => ({
-    x: tip.x - size * Math.cos(angle + spread),
-    y: tip.y - size * Math.sin(angle + spread),
-  });
-
-  const left = barb(-ARROWHEAD_SPREAD);
-  const right = barb(ARROWHEAD_SPREAD);
-
-  graphics
-    .moveTo(tip.x, tip.y)
-    .lineTo(left.x, left.y)
-    .lineTo(right.x, right.y)
-    .closePath()
-    .fill({ color: colour, alpha: 0.95 });
-};
-
 const formatLatency = (ms: number): string =>
   ms >= 100 ? `${Math.round(ms)}ms` : `${ms.toFixed(1)}ms`;
+
+/**
+ * Worth saying out loud, which is a lower bar than `saturated` and a different
+ * question from it. A node can be idle and failing, or full and fine.
+ */
+const isFailing = (state: NodeState): boolean => state.errorRate >= ERROR_FLOOR;
 
 /**
  * Name and replicas, then utilisation and latency.
@@ -399,12 +316,31 @@ const captionFor = (drawable: DrawableNode): string => {
   const { state } = drawable;
   if (!state || state.status === "idle") return heading;
 
-  const latency = formatLatency(state.latencyMs);
   const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
 
+  /*
+   * Past the floor the second number is the error rate, and latency gives up
+   * its slot.
+   *
+   * Not because latency is less interesting then — because it is misleading.
+   * `counterfactual.ts` records the mechanism: a hard-down dependency fails
+   * FAST, so its caller's latency collapses to its own service time. Stopping
+   * the store on the milestone chain takes the app server from ~80ms to 74.8ms
+   * while it starts failing every request. A face reading `11% · 74.8ms` there
+   * is the board agreeing with the wrong intuition — that quick and quiet means
+   * well — and it was the only thing the face could say, because `status` is
+   * driven by utilisation and in-flight work and neither of them moves.
+   *
+   * A third number was tried and does not fit: 168 world units holds
+   * `11% · 74.8ms` and overflows at every zoom with one more.
+   */
+  const trailing = isFailing(state)
+    ? `${formatErrorRate(state.errorRate)} err`
+    : formatLatency(state.latencyMs);
+
   return hasCeiling
-    ? `${heading}\n${formatUtilisation(state.utilisation)} · ${latency}`
-    : `${heading}\n${latency}`;
+    ? `${heading}\n${formatUtilisation(state.utilisation)} · ${trailing}`
+    : `${heading}\n${trailing}`;
 };
 
 /**
