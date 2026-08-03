@@ -1,13 +1,18 @@
 import { type Graphics } from "pixi.js";
 
-import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
+import {
+  EDGE_BADGE_RADIUS,
+  edgeAnchorPoint,
+  edgeApexPoint,
+  edgeControlPoint,
+} from "@/engine/edge-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { ASYNC_DASH, dashSpeed, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
-import { FLOW_COLOUR, mixColour, PALETTE } from "./palette";
+import { FLOW_COLOUR, mixColour, PALETTE, SEVERITY_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
-import type { EdgeState, Scene, SolveResult } from "@/engine/schema";
+import type { EdgeState, Finding, Scene, SolveResult } from "@/engine/schema";
 
 /**
  * Edges, their flow and their arrowheads.
@@ -116,6 +121,8 @@ export const drawEdges = (
   selected: ReadonlySet<string>,
   /** Class ids whose `kind` is `write`. Empty is a read-only workload. */
   writeClasses: ReadonlySet<string>,
+  /** The worst finding naming each edge, already ranked. Empty is a clean design. */
+  findingByEdge: ReadonlyMap<string, Finding>,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -187,6 +194,94 @@ export const drawEdges = (
       colour,
     });
   });
+
+  // After every line, not inside the loop: one edge's disc must not end up under
+  // the next edge's dashes where the two cross.
+  edgeBadgeMarks(scene, byId, findingByEdge).forEach(({ severity, anchor }) => {
+    drawFindingBadge(graphics, projector.project(anchor), severity, projector.scaleAt(anchor));
+  });
+};
+
+/** One finding disc: which edge it belongs to, how bad, and where on the board. */
+export interface EdgeBadgeMark {
+  /** The EDGE's id. It is the pool key for the glyph and the id a hover reports. */
+  id: string;
+  severity: Finding["severity"];
+  /** World space, on the curve. */
+  anchor: Point;
+}
+
+/**
+ * Where every finding disc goes, as data.
+ *
+ * Three readers need this and they must agree to the world unit: the disc drawn
+ * here, the flag `board-view` knocks out of it, and the rectangle
+ * `viewport-controls` hands a hover tooltip. A function they all call is what
+ * makes that structural rather than a matter of three files staying in step.
+ *
+ * `byId` rather than the scene's positions, because a node behind the camera is
+ * absent from it — an edge with no visible end draws nothing, so it can carry no
+ * mark either.
+ */
+export const edgeBadgeMarks = (
+  scene: Scene,
+  byId: Map<string, DrawableNode>,
+  findingByEdge: ReadonlyMap<string, Finding>,
+): EdgeBadgeMark[] =>
+  scene.edges.flatMap((edge) => {
+    const finding = findingByEdge.get(edge.id);
+    const from = byId.get(edge.from.node);
+    const to = byId.get(edge.to.node);
+    if (!finding || !from || !to) return [];
+
+    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
+    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
+
+    // The apex, which is ON the curve — `edgeControlPoint` is not, and a disc
+    // there would hang half a bow clear of its own edge. `edge-geometry` has
+    // the sums.
+    return [{ id: edge.id, severity: finding.severity, anchor: edgeApexPoint(start, end) }];
+  });
+
+/**
+ * The disc that says a rule fired on this edge.
+ *
+ * ── Why a mark and not the sentence ──────────────────────────
+ *
+ * The title was drawn on the board first, as a chip at this same point, and it
+ * was measured out rather than argued out: "Waiting indefinitely on something
+ * saturated" lays out at about 185 world units, and the gap between the two
+ * nodes it was drawn between is 188. The chip was as wide as the edge it
+ * labelled, so both cards overlapped it and the sentence was legible only in
+ * its middle third. Wrapping it bounds the width and does not fix the shape of
+ * the problem: a paragraph is not a thing a board can carry at every edge a
+ * rule fires on, and a tool whose posture is that advisory must not nag has no
+ * business printing one per edge.
+ *
+ * So the disc says THAT, the colour says how bad, and the hover says which. That
+ * is the same division the status badge row under a card already uses, which
+ * means it is one thing to learn rather than two.
+ *
+ * ── Why it sits after the arrowhead ──────────────────────────
+ *
+ * One `Graphics`, so order is call order, and the mark has to cover the dash
+ * train rather than have it run over the top. It is drawn per edge here instead
+ * of in a second pass because at the middle of a curve nothing else lands: two
+ * discs can only collide if two edges cross, which the arrowheads already do.
+ */
+const drawFindingBadge = (
+  graphics: Graphics,
+  centre: Point,
+  severity: Finding["severity"],
+  scale: number,
+): void => {
+  graphics
+    .circle(centre.x, centre.y, Math.max(3.5, EDGE_BADGE_RADIUS * scale))
+    .fill({ color: SEVERITY_COLOUR[severity], alpha: 0.95 })
+    // Ringed in the FIELD colour, not the edge's: the ring is what separates the
+    // disc from the line running under it, and it is the same trick the status
+    // badges use to sit in a row without reading as one blob.
+    .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: 0.95 });
 };
 
 const ARROWHEAD_SIZE = 9;

@@ -1,4 +1,4 @@
-import type { NodeStatus, TrafficClassKind } from "@/engine/schema";
+import type { NodeStatus, Severity, TrafficClassKind } from "@/engine/schema";
 
 /**
  * Board colours in one place, because a hex literal repeated across three
@@ -147,6 +147,32 @@ export const STATUS_COLOUR = {
   saturated: 0xf87171,
   down: 0x8b5cf6,
 } as const;
+
+/**
+ * How bad a FINDING is, which is not how loaded a node is.
+ *
+ * Taken from the chrome's tokens rather than from `STATUS_COLOUR`, and that is
+ * the decision worth stating. The findings panel already marks severity with a
+ * dot — `bg-destructive`, `bg-warning`, `bg-muted-foreground` — and a chip on
+ * the board is the same claim about the same finding, so it takes the same
+ * three colours. `globals.css` set that precedent from the other direction:
+ * `--warning` is `STATUS_COLOUR.queueing` to the digit precisely so a warning
+ * in the sidebar and an amber node on the board are one colour.
+ *
+ * This does put a second red on the board — `error` here against
+ * `STATUS_COLOUR.saturated` on a node's fault badge. That is allowed, where the
+ * two reds `statusBadgeColourFor` collapsed were not, and the difference is
+ * meaning rather than distance: a fault badge's red is a MAGNITUDE on the
+ * status ramp ("requests are being lost"), while this red is a SEVERITY ("this
+ * is an error, not a warning"). The earlier defect was one meaning wearing two
+ * reds. Two meanings may.
+ */
+export const SEVERITY_COLOUR: Record<Severity, number> = {
+  error: PALETTE.error,
+  warn: STATUS_COLOUR.queueing,
+  /** `--muted-foreground`. The only chrome token with no canvas equivalent. */
+  info: 0x627089,
+};
 
 /**
  * The colour of one mark in a node's status badge row.

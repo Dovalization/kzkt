@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
+import { EDGE_BADGE_RADIUS } from "@/engine/edge-geometry";
 import {
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
@@ -13,19 +14,20 @@ import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projectio
 import { type Hovered, hoveredNodeId } from "@/store/interaction-store";
 
 import { drawBoard } from "./board-layer";
-import { drawEdges } from "./edge-layer";
+import { drawEdges, edgeBadgeMarks } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import {
   drawGlyphs,
+  findingGlyph,
   type PooledIcon,
   rowGlyphFor,
   statusBadgeGlyphFor,
   typeGlyphFor,
 } from "./type-glyphs";
 
-import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Finding, Scene, SolveResult } from "@/engine/schema";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -69,6 +71,17 @@ export interface BoardViewState {
   selection: ReadonlySet<string>;
   /** Kept apart from `selection` because the inspector treats edges differently. */
   selectedEdges: ReadonlySet<string>;
+  /**
+   * The worst finding naming each edge, keyed by edge id. Empty until the first
+   * solve, and empty for a design nothing fired on.
+   *
+   * Already reduced to one per edge, and already ranked, because `render/` must
+   * not hold a second opinion about which finding matters most — `byRank` is
+   * the only ordering, and it lives beside the rules that produced it. Same
+   * direction `writeClasses` goes in: the layer that owns the document resolves
+   * it, the renderer draws what it is handed.
+   */
+  edgeFindings: ReadonlyMap<string, Finding>;
   /**
    * Which traffic classes are writes, for the colour of an edge's flow.
    *
@@ -158,6 +171,15 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   // Its own pool: a node draws two marks, and this one changes with state.
   const badgePool = new Map<string, PooledIcon>();
   const rowGlyphPool = new Map<string, PooledIcon>();
+  /**
+   * The flag knocked out of an edge's finding disc.
+   *
+   * Its own pool, keyed by EDGE id — the three above are keyed by node id, and a
+   * shared pool would have an edge and a node with the same id evicting each
+   * other. Ids are UUIDs so that cannot happen today, which is exactly the kind
+   * of thing that stops being true quietly.
+   */
+  const edgeBadgePool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
@@ -171,6 +193,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     pending: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
+    edgeFindings: new Map(),
     writeClasses: new Set(),
     hovered: undefined,
     marquee: undefined,
@@ -222,6 +245,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         byId,
         loop.selectedEdges,
         loop.writeClasses,
+        loop.edgeFindings,
         loop.solution,
         loop.elapsed,
       );
@@ -278,6 +302,31 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         },
       );
     });
+
+    /*
+     * The flag knocked out of each edge's finding disc.
+     *
+     * `edgeBadgeMarks` is the same function `drawEdges` placed the discs from, so a
+     * flag cannot land beside a disc instead of inside it — the same guarantee
+     * `statusBadgesFor` gives the badge row above.
+     *
+     * One slot per subject, so the placement list is always one element and the id
+     * alone would do; `"finding"` is spelled out anyway, because the day an edge
+     * carries a second mark the key has to already mean something.
+     */
+    drawGlyphs(
+      icons,
+      edgeBadgePool,
+      loop.scene ? edgeBadgeMarks(loop.scene, byId, loop.edgeFindings) : [],
+      (mark) => [
+        {
+          slot: "finding",
+          glyph: findingGlyph(),
+          centre: projector.project(mark.anchor),
+          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(mark.anchor)),
+        },
+      ],
+    );
 
     /*
      * The mark beside each figure in a card's body.

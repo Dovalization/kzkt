@@ -7,6 +7,7 @@ import {
   CornerDownRight,
   Database,
   DatabaseZap,
+  Flag,
   Gauge,
   Hourglass,
   Layers,
@@ -244,18 +245,24 @@ export interface GlyphPlacement {
 }
 
 /**
- * Draw a set of marks per node, pooled across frames.
+ * Draw a set of marks per subject, pooled across frames.
  *
- * Takes placements rather than one glyph per node, because a card's body is a column
+ * Takes placements rather than one glyph per subject, because a card's body is a column
  * of figures each with its own mark — five on a busy node. The single-glyph callers
  * pass a one-element array, which is why there is one implementation of the eviction
  * and rebuild logic rather than two that drift.
+ *
+ * Generic over the subject, and `{ id: string }` is honestly all it ever needed — the id
+ * is half the pool key and everything else goes straight to `placementsFor` untouched.
+ * Widened when EDGES grew a mark: an edge is not a `DrawableLike` and never will be, and
+ * the alternative was a second copy of the eviction pass for the one caller that is not a
+ * node.
  */
-export const drawGlyphs = (
+export const drawGlyphs = <TSubject extends { id: string }>(
   container: Container,
   pool: Map<string, PooledIcon>,
-  drawables: readonly DrawableLike[],
-  placementsFor: (drawable: DrawableLike) => readonly GlyphPlacement[],
+  drawables: readonly TSubject[],
+  placementsFor: (drawable: TSubject) => readonly GlyphPlacement[],
 ): void => {
   const wanted = new Map<string, GlyphPlacement>();
   drawables.forEach((drawable) => {
@@ -438,3 +445,26 @@ export const statusBadgeGlyphFor = (mark: {
   const node = FIGURE_GLYPH[mark.label];
   return node ? { name: mark.label, node, colour: PALETTE.errorGlyph } : undefined;
 };
+
+/**
+ * The mark for a finding sitting on an edge.
+ *
+ * ONE shape for all three severities, which is the opposite of how the status badge row
+ * works and is deliberate. On a node, the glyph says WHICH fault and the colour says how
+ * bad — there are eight shapes because there are eight distinct things to name. A finding
+ * has no such vocabulary: what a reader needs from the disc is "a rule fired here", and
+ * which rule is a sentence, not a pictogram. The hover says it.
+ *
+ * A flag rather than a second `TriangleAlert`, and that is the real constraint. This mark
+ * shares a board with the node badges, where the triangle already means `saturated` and
+ * `errors` — reusing it here would have one shape meaning two unrelated things depending
+ * on whether it sat under a card or on a curve.
+ *
+ * `errorGlyph`, because like the badges it is knocked out of a coloured disc: the disc
+ * carries `SEVERITY_COLOUR` and the glyph carries nothing but its own presence.
+ */
+export const findingGlyph = (): ResolvedGlyph => ({
+  name: "flag",
+  node: Flag as IconNode,
+  colour: PALETTE.errorGlyph,
+});
