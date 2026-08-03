@@ -229,17 +229,35 @@ Two schema changes fall out of that: `Matcher.path` is removed on the same
 evidence-first basis as `Expr`, and `EdgePredicate` gains `from`/`to` instead —
 the fixed node → edge → node shape is what rules actually wanted from `path`.
 
-### Phase 3.5 — Design diff and run history
+### Phase 3.5 — Design diff and run history (done)
 
 **Split out of Phase 3**, which originally carried all three interrogation
 modes. _Compare this to before I added the queue_ is a different machine from a
 counterfactual solve: it needs `SceneDiff` implemented and a history timeline to
-pick a point from.
+pick a point from. Items 3 and 4 of `docs/DESIGN.md`'s committed
+UX-as-capability list.
 
-The substrate is already built and unused. `sceneAt()` reconstructs the scene at
-any cursor, `SceneDiff` is fully typed with a solved `impact` block, and `solve()`
-is pure so re-solving an earlier snapshot is exact rather than approximate. This
-is items 3 and 4 of `docs/DESIGN.md`'s committed UX-as-capability list.
+| Step                                          | State |
+| --------------------------------------------- | ----- |
+| 1. `diffScenes`, and `sceneAt` made reachable | done  |
+| 2. `compareSolves` across a changing node set | done  |
+| 3. Solve cache — measured before it was built | done  |
+| 4. The history timeline                       | done  |
+| 5. The diff panel                             | done  |
+| 6. Persistence — decided, not built           | done  |
+
+**Phase 3.5 is closed.** The shaping decision was **attributable, not
+faithful**: every point is re-solved under today's workload and traffic factor
+rather than the ones in force when the edit was made, so a difference between
+two points is a difference in the design. It also means the traffic slider
+re-ranks the whole history at once, which turned out to be the feature rather
+than a consequence.
+
+"The substrate is already built and unused" was half true and worth correcting
+on the record: `sceneAt` existed but was module-private with one caller, and
+`SceneDiff` was a type with no implementation anywhere. Step 6 is done in the
+sense that matters — the edit history stays session-only, as a decision with its
+reasoning in `CLAUDE.md` rather than as a gap.
 
 ### Phase 4 — Scenarios, beats, and grading
 
