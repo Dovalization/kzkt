@@ -4,8 +4,8 @@ import {
   cardScale,
   CONTROL_RADIUS,
   controlCentre,
-  ERROR_BADGE_RADIUS,
-  errorBadgeCentre,
+  STATUS_BADGE_RADIUS,
+  statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
 } from "@/engine/node-geometry";
@@ -328,11 +328,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       icons,
       badgePool,
       (drawable) =>
-        projector.project(errorBadgeCentre(drawable.position, cardScale(drawable.open))),
+        projector.project(statusBadgeCentre(drawable.position, cardScale(drawable.open))),
       (drawable) =>
         Math.max(
           2.5,
-          ERROR_BADGE_RADIUS *
+          STATUS_BADGE_RADIUS *
             0.62 *
             projector.scaleAt(drawable.position) *
             cardScale(drawable.open),

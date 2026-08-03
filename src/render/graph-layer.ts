@@ -4,8 +4,6 @@ import { placedNodes } from "@/engine/layout";
 import {
   cardBounds,
   cardScale,
-  ERROR_BADGE_RADIUS,
-  errorBadgeCentre,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
@@ -13,6 +11,8 @@ import {
   replicaBadgeBounds,
   stackDepth,
   stackedCardBounds,
+  STATUS_BADGE_RADIUS,
+  statusBadgeCentre,
   stepperLayout,
   utilisationBarBounds,
   utilisationFillBounds,
@@ -328,8 +328,8 @@ const drawStatusBadge = (
   scale: number,
   grown: number,
 ): void => {
-  const centre = projector.project(errorBadgeCentre(position, grown));
-  const radius = Math.max(3, ERROR_BADGE_RADIUS * scale);
+  const centre = projector.project(statusBadgeCentre(position, grown));
+  const radius = Math.max(3, STATUS_BADGE_RADIUS * scale);
 
   graphics.circle(centre.x, centre.y, radius).fill({ color: colour, alpha: 0.97 });
 };

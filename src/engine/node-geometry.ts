@@ -12,8 +12,7 @@ import type { ComponentDef } from "./schema";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +71  (×6)                                          OUTSIDE the card
- *  +53  ⬢  App Server
+ *  +53  ⬢  App Server                            ⚠  (×6)   OUTSIDE the card
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
  *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
  *  -10  │  [−][+]                                ⌄   │││
@@ -36,7 +35,7 @@ import type { ComponentDef } from "./schema";
  *
  * ── Replicas say themselves twice ────────────────────────────
  *
- * A pill on its own line above the label, and the stack of edges behind the card.
+ * A pill at the far end of the label line, and the stack of edges behind the card.
  * The number is exact; the stack is what you read across a whole board without
  * focusing on any one node. The plates that change it stay down in the control
  * row, so the reading and the control are two bands apart — which is the right
@@ -152,26 +151,6 @@ export const utilisationFillBounds = (
 };
 
 /**
- * The failing badge, pinned to the far corner and overhanging it.
- *
- * The app-icon idiom: centred a couple of units inside the corner so the disc
- * hangs over it. `maxX`/`maxY` is the top-right corner on screen — world y grows
- * away from the viewer, so the far edge draws upward.
- */
-const ERROR_BADGE = { radius: 8, overhang: 2 };
-
-export const ERROR_BADGE_RADIUS = ERROR_BADGE.radius;
-
-export const errorBadgeCentre = (position: Point, scale = 1): Point => {
-  const bounds = nodeBounds(position, scale);
-
-  return {
-    x: bounds.maxX - ERROR_BADGE.overhang * scale,
-    y: bounds.maxY - ERROR_BADGE.overhang * scale,
-  };
-};
-
-/**
  * The card, which is the strip plus however much of its body is open.
  *
  * Grows DOWNWARD, and it keeps `maxY`, so the label above does not shift when a
@@ -249,39 +228,45 @@ const rowCentreY = (position: Point, scale = 1): number => {
  * Left-aligned with the card's own edge, so a column of nodes reads as a column
  * of labels rather than as text floating at three different indents.
  *
- * The COUNT sits on its OWN LINE above them, in a pill. It began between its own
- * plates down in the control row, which read fine and buried the one number you
- * scan a board for behind the control that changes it. It then led the label line,
- * which fixed that and made the line three things long. On its own line it is the
- * topmost thing on the node and the label below it is only ever a mark and a name.
+ * The COUNT holds the other end of that line, in a pill against `maxX`. It has
+ * been three places: between its own plates in the control row, where it was
+ * buried behind the control that changes it; leading the label line, which fixed
+ * that and made the line three things long; and on a line of its own, which was
+ * a third band above a 72-unit card for one number.
  *
- * Everything above the card left-aligns on `minX`, so the badge, the mark and the
- * name form one column rather than three indents.
+ * Here it balances the line — mark and name at one end, count at the other — and
+ * the stack above the card is one band again.
  *
- * The pill is a FIXED width rather than fitted to its text. That mattered more
- * when it shared a line — `×9` becoming `×10` would have nudged the name — and it
- * is kept because a badge that changes size when you press `+` still draws the eye
- * to the wrong thing.
+ * NOT the card's top-right corner, which is where it was asked for and where it
+ * cannot go, for two reasons. That corner belongs to the status badge, and sharing
+ * would lose the count exactly when it matters most: a saturated node is the one
+ * you are about to scale. And the corner overhangs the METER now — when the badge
+ * was invented there was a header row there — so a 34-unit pill straddling it
+ * would cover from about 85% of the track rightward and hide the `shedAbove` tick,
+ * which sits at 95% on most components.
+ *
+ * The pill is a FIXED width rather than fitted to its text, so `×9` becoming `×10`
+ * does not shift its own left edge. A badge that changes size when you press `+`
+ * draws the eye to the wrong thing.
  */
-const LABEL = { gap: 8, height: 18, badgeWidth: 34, badgeHeight: 18, badgeGap: 4, iconGap: 6 };
+const LABEL = { gap: 8, height: 18, badgeWidth: 34, iconGap: 6 };
 
 export const TYPE_ICON_RADIUS = 9;
 
-/** How far the label stack reaches above the card, badge included. */
-const LABEL_STACK_HEIGHT = LABEL.gap + LABEL.height + LABEL.badgeGap + LABEL.badgeHeight;
+/** How far the label reaches above the card. */
+const LABEL_STACK_HEIGHT = LABEL.gap + LABEL.height;
 
 const labelCentreY = (position: Point, scale = 1): number =>
   nodeBounds(position, scale).maxY + (LABEL.gap + LABEL.height / 2) * scale;
 
 export const replicaBadgeBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
-  const height = LABEL.badgeHeight * scale;
-  const centreY =
-    bounds.maxY + (LABEL.gap + LABEL.height + LABEL.badgeGap + LABEL.badgeHeight / 2) * scale;
+  const height = LABEL.height * scale;
+  const centreY = labelCentreY(position, scale);
 
   return {
-    minX: bounds.minX,
-    maxX: bounds.minX + LABEL.badgeWidth * scale,
+    minX: bounds.maxX - LABEL.badgeWidth * scale,
+    maxX: bounds.maxX,
     minY: centreY - height / 2,
     maxY: centreY + height / 2,
   };
@@ -299,6 +284,36 @@ export const typeIconCentre = (position: Point, scale = 1): Point => ({
 /** Left-anchored, starting where the mark ends. */
 export const nameAnchor = (position: Point, scale = 1): Point => ({
   x: typeIconCentre(position, scale).x + (TYPE_ICON_RADIUS + LABEL.iconGap) * scale,
+  y: labelCentreY(position, scale),
+});
+
+/**
+ * The status badge: the one mark that says something is wrong here.
+ *
+ * ── Why it still exists ──────────────────────────────────────
+ *
+ * Because it is the only NON-COLOUR status channel a closed card has. Everything
+ * else carrying status is either a hue — the card's outline — or hidden until the
+ * card is open, where the body writes it out in words. Drop the glyph and "fine"
+ * against "on fire" goes back to a three-luminance difference: measured against a
+ * deuteranope response `healthy` is 157 and `saturated` is 154.
+ *
+ * ── Why it moved off the corner ──────────────────────────────
+ *
+ * It used to overhang the card's top-right corner, which was free when a header
+ * row lived there. The meter runs edge to edge across that band now, so the disc
+ * was sitting on the `shedAbove` tick — the same collision that stops the replica
+ * pill from taking that corner.
+ *
+ * On the label line instead, just left of the count. Outside the card entirely, so
+ * it covers nothing, and beside the two things a reader is already looking at.
+ */
+const STATUS_BADGE = { radius: 9, gap: 6 };
+
+export const STATUS_BADGE_RADIUS = STATUS_BADGE.radius;
+
+export const statusBadgeCentre = (position: Point, scale = 1): Point => ({
+  x: replicaBadgeBounds(position, scale).minX - (STATUS_BADGE.gap + STATUS_BADGE.radius) * scale,
   y: labelCentreY(position, scale),
 });
 

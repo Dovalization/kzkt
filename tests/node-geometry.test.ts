@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   CONTROL_RADIUS,
   controlCentre,
-  ERROR_BADGE_RADIUS,
-  errorBadgeCentre,
   meterReadingAnchor,
   nameAnchor,
   NODE_FOOTPRINT,
@@ -12,8 +10,11 @@ import {
   nodeHitBounds,
   PORT_RADIUS,
   portAnchors,
+  rectCentre,
   replicaBadgeBounds,
   stackDepth,
+  STATUS_BADGE_RADIUS,
+  statusBadgeCentre,
   stepperLayout,
   TYPE_ICON_RADIUS,
   typeIconCentre,
@@ -60,15 +61,15 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
   });
 
-  it("stacks the replica badge above the label, both left-aligned", () => {
-    // Three bands above the card, sharing one left edge: badge, then mark and
-    // name. A column rather than three indents.
+  it("balances the label line: mark and name at one end, count at the other", () => {
     const badge = replicaBadgeBounds(AT);
 
-    expect(badge.minY).toBeGreaterThan(nameAnchor(AT).y);
-    expect(badge.minX).toBe(nodeBounds(AT).minX);
+    // One band, not two. The count held a line of its own for a revision, which is
+    // a third band above a 72-unit card for one number.
+    expect(rectCentre(badge).y).toBeCloseTo(nameAnchor(AT).y, 9);
+    expect(badge.maxX).toBe(nodeBounds(AT).maxX);
+    expect(badge.minX).toBeGreaterThan(nameAnchor(AT).x);
     expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(nodeBounds(AT).minX, 9);
-    expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
   });
 
   it("reaches the badge with its hit area, so the whole stack selects", () => {
@@ -139,12 +140,12 @@ describe("the row", () => {
 });
 
 describe("the control", () => {
-  it("insets far enough to clear the failing badge", () => {
-    // They share the far corner. The badge is drawn into the canvas and the
-    // control is an HTML button on top of it, so nothing would stop them
-    // overlapping — two different languages, one coordinate space.
-    expect(controlCentre(AT).x + CONTROL_RADIUS).toBeLessThan(
-      errorBadgeCentre(AT).x - ERROR_BADGE_RADIUS,
+  it("cannot collide with the status badge, which is on another band entirely", () => {
+    // They shared the card's top-right corner until the meter took that band. The
+    // badge is above the card now and the chevron inside it, so there is nothing
+    // left to reconcile — which is why this asserts separation rather than order.
+    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(
+      statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
     );
   });
 
@@ -205,22 +206,29 @@ describe("the meter", () => {
   });
 });
 
-describe("the failing badge", () => {
-  it("pins to the far corner and overhangs it", () => {
-    // The app-icon idiom: centred just inside the corner so the disc hangs over
-    // it, which keeps it clear of the row without shortening anything.
+describe("the status badge", () => {
+  it("sits on the label line, left of the count, outside the card", () => {
+    // It overhung the card's top-right corner until the meter took that band, at
+    // which point the disc was sitting on the `shedAbove` tick. Outside the card it
+    // covers nothing, and it is beside the two things a reader already looks at.
     const node = nodeBounds(AT);
-    const centre = errorBadgeCentre(AT);
+    const centre = statusBadgeCentre(AT);
 
-    expect(centre.x).toBeLessThan(node.maxX);
-    expect(centre.y).toBeLessThan(node.maxY);
-    expect(centre.x + ERROR_BADGE_RADIUS).toBeGreaterThan(node.maxX);
-    expect(centre.y + ERROR_BADGE_RADIUS).toBeGreaterThan(node.maxY);
+    expect(centre.y).toBeGreaterThan(node.maxY);
+    expect(centre.y).toBeCloseTo(nameAnchor(AT).y, 9);
+    expect(centre.x + STATUS_BADGE_RADIUS).toBeLessThan(replicaBadgeBounds(AT).minX);
+  });
+
+  it("is the only non-colour status channel a closed card has", () => {
+    // Not a geometry claim, a design one, and the reason this badge survives: drop
+    // it and `healthy` against `saturated` is a three-luminance difference on the
+    // outline. Asserted as presence so removing it fails here, with the reason.
+    expect(STATUS_BADGE_RADIUS).toBeGreaterThan(0);
   });
 
   it("tracks the node when it moves", () => {
-    const moved = errorBadgeCentre({ x: 500, y: -200 });
-    const origin = errorBadgeCentre(AT);
+    const moved = statusBadgeCentre({ x: 500, y: -200 });
+    const origin = statusBadgeCentre(AT);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);
