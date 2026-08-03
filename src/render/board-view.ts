@@ -10,6 +10,7 @@ import { bodyRowsFor, consequenceMarksFor } from "@/engine/node-figures";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+import { type Hovered, hoveredNodeId } from "@/store/interaction-store";
 
 import { drawBoard } from "./board-layer";
 import { drawEdges } from "./edge-layer";
@@ -25,7 +26,6 @@ import {
 } from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
-import type { Hovered } from "@/store/interaction-store";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -231,7 +231,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       drawables,
       loop.selection,
-      loop.hovered?.kind === "node" ? loop.hovered.id : undefined,
+      hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
     );
     const typeGlyph = typeGlyphFor(PALETTE.labelDim);

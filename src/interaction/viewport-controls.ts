@@ -1,11 +1,13 @@
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
+import { consequenceMarkBounds } from "@/engine/node-chrome";
 import { consequenceMarksFor } from "@/engine/node-figures";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
   EMPTY_SELECTION,
   type Hovered,
+  hoveredNodeId,
   type InteractionStore,
   sameHovered,
   selectEdge,
@@ -92,7 +94,10 @@ export function attachViewportControls({
       Object.entries(nodes).map(([id, state]) => [id, consequenceMarksFor(state).length]),
     );
     const addressed = new Set(selection.nodes);
-    if (hovered?.kind === "node") addressed.add(hovered.id);
+    // A mark hover addresses its node too, so crossing the band does not make the node's
+    // own plates vanish under the pointer.
+    const onNode = hoveredNodeId(hovered);
+    if (onNode !== undefined) addressed.add(onNode);
 
     return { marks, addressed };
   };
@@ -254,9 +259,30 @@ export function attachViewportControls({
     const hit = pickAt(scene.getState().scene, components, projector(), point, showing());
     if (!hit) return undefined;
 
-    return hit.kind === "edge"
-      ? { kind: "edge", id: hit.edgeId }
-      : { kind: "node", id: hit.nodeId };
+    if (hit.kind === "edge") return { kind: "edge", id: hit.edgeId };
+    if (hit.kind === "mark") {
+      /*
+       * The mark's own rectangle, projected once, here.
+       *
+       * Here because this is the only place that has both the camera and the hit at the
+       * same moment — the tooltip is React and must not hold a projector, or a pan would
+       * re-render it. And the MARK's rect rather than the pointer's position, because
+       * anchoring to the pointer put the same mark's tooltip in a different place depending
+       * on which side you entered the disc from.
+       */
+      const at = resolvePositions(scene.getState().scene).get(hit.nodeId);
+      const world = at && consequenceMarkBounds(at, hit.index);
+      const screen = world
+        ? screenRectFrom(
+            projector().project({ x: world.minX, y: world.maxY }),
+            projector().project({ x: world.maxX, y: world.minY }),
+          )
+        : screenRectFrom(point, point);
+
+      return { kind: "mark", id: hit.nodeId, index: hit.index, screen };
+    }
+
+    return { kind: "node", id: hit.nodeId };
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -273,6 +299,12 @@ export function attachViewportControls({
       if (!sameHovered(hovered, next)) setHovered(next);
       return;
     }
+
+    // Mid-gesture, so nothing is hovered any more. Cleared rather than merely left
+    // unread, because the mark tooltip is anchored to a SCREEN point captured when the
+    // pointer entered — a pan would carry the board out from under a panel still naming
+    // the mark that used to be there.
+    if (hovered) setHovered(undefined);
 
     const point = localPoint(event);
 

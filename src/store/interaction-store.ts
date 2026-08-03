@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { type ScreenRect } from "@/engine/picking";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
 
 /**
@@ -82,10 +83,46 @@ export const selectEdge = (id: string): Selection => ({
  * distinguishes them and a tooltip is the obvious next reader; narrowing this to
  * nodes now would mean widening it again with no new information available.
  */
-export type Hovered = { kind: "node"; id: string } | { kind: "edge"; id: string };
+export type Hovered =
+  | { kind: "node"; id: string }
+  | { kind: "edge"; id: string }
+  /**
+   * A mark in a node's consequence band, and the rectangle it occupies on screen.
+   *
+   * The MARK's rect, not the pointer's position. Anchoring to the pointer was tried and is
+   * wrong: entering a disc from the left and from the right gave the same mark a tooltip in
+   * two different places, which reads as jitter rather than as pointing at anything.
+   *
+   * A snapshot rather than a live projection, which is what keeps a tooltip from tracking
+   * the camera — projecting inside React would re-render it on every pan, the exact cost
+   * that got the per-node HTML overlay deleted. `viewport-controls` clears hover the moment
+   * a gesture starts, so a stale rect is never a visible one.
+   */
+  | { kind: "mark"; id: string; index: number; screen: ScreenRect };
 
+/**
+ * Whether two hovers are the same THING, ignoring the geometry that came with it.
+ *
+ * `screen` is excluded, which matters less now that it is the mark's own rect rather than
+ * the pointer's position — the rect is stable while the pointer is inside one disc, so
+ * comparing it would rarely fire. Excluded anyway, because it would fire on a camera move,
+ * and this predicate is the only thing standing between `setHovered` and pointer rate.
+ */
 export const sameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
-  left?.kind === right?.kind && left?.id === right?.id;
+  left?.kind === right?.kind &&
+  left?.id === right?.id &&
+  (left?.kind === "mark" ? left.index : undefined) ===
+    (right?.kind === "mark" ? right.index : undefined);
+
+/**
+ * Which node a hover is ON, whether the pointer is over the card or one of its marks.
+ *
+ * Both count as the node: hovering a warning should still brighten that node's ports and
+ * reveal its stepper, because the mark belongs to it. Without this, a pointer crossing the
+ * consequence band would make the node's own controls disappear.
+ */
+export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined =>
+  hovered && hovered.kind !== "edge" ? hovered.id : undefined;
 
 export interface InteractionState {
   camera: Camera;

@@ -90,7 +90,19 @@ disagreement, it's rework.
   subtrees per `pointermove` while the board itself was only redrawing a dirty set. A
   control on a node is drawn in Pixi and hit-tested in world space like everything else.
   `lucide-react` glyph _paths_ are still worth taking — see `type-glyphs.ts` — just
-  rasterised into the scene rather than mounted as DOM
+  rasterised into the scene rather than mounted as DOM.
+
+  **One exception, and the test it has to pass.** `mark-tooltip.tsx` is HTML over the
+  canvas. It qualifies because it breaks none of the three things that killed the
+  overlay: it is **one** element rather than N, anchored to a **screen** point captured
+  on hover rather than to a world position, and it exists only while hovering — which is
+  never while the camera moves, since `viewport-controls` clears hover the moment a
+  gesture starts. `sameHovered` also excludes the pointer position, so the state driving
+  it changes once per mark entered rather than at pointer rate. Anything anchored to a
+  node fails that test; a transient panel at the pointer passes it. It uses the shadcn
+  `Tooltip` with a **virtual anchor** — `Positioner.anchor` takes anything with a
+  `getBoundingClientRect`, which is how a Pixi-drawn mark gets a DOM-positioned popup
+
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`
 - Dark spatial vector aesthetic — grid background, tilted group planes, chrome that

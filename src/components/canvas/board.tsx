@@ -17,6 +17,7 @@ import {
 
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
+import { MarkTooltip } from "./mark-tooltip";
 import { useSceneStore } from "./scene-provider";
 import { useSolution } from "./solution-provider";
 
@@ -235,6 +236,7 @@ export function Board() {
 
   return (
     <div className="board" ref={hostRef}>
+      <MarkTooltip hostRef={hostRef} />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}
