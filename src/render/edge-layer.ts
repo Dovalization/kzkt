@@ -9,7 +9,7 @@ import {
 import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH } from "./flow-dashes";
+import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
 import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
@@ -125,11 +125,13 @@ const trackColour = (track: FlowTrack): number => {
  */
 const WRITE_TRACK_OFFSET = 7;
 
-/** One dash track: what colour, how far off the curve, and which weave. */
+/** One dash track: what colour, how far off the curve, which weave, how fast. */
 interface DrawnTrack {
   colour: number;
   offset: number;
   pattern?: { length: number; gap: number };
+  /** Multiplies the shared flow rate. Only the write track differs. */
+  speed: number;
 }
 
 /**
@@ -144,7 +146,7 @@ interface DrawnTrack {
  * that colour means health rather than class.
  */
 const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
-  if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0 }];
+  if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0, speed: 1 }];
 
   return tracks.map((track) => ({
     colour: trackColour(track),
@@ -152,7 +154,11 @@ const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTra
     // Texture is what says WHICH track, because the other channels are spent —
     // colour is health on both, and "the outer one is writes" is a convention a
     // reader has to be told. A different weave they can just see.
-    ...(track.kind === "write" ? { pattern: WRITE_DASH } : {}),
+    //
+    // The speed difference is not a second encoding: it keeps the two trains
+    // from settling into a fixed relationship, which is what would make them
+    // group as one striped ribbon rather than read as two flows.
+    ...(track.kind === "write" ? { pattern: WRITE_DASH, speed: WRITE_SPEED_FACTOR } : { speed: 1 }),
   }));
 };
 
@@ -273,7 +279,6 @@ export const drawEdges = (
     // MUCH was here and left — `FLOW_SPEED` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      const phase = elapsedSeconds * FLOW_SPEED;
       const onCurve: [Point, Point, Point] = [startScreen, control, endScreen];
 
       flowTracks(isSelected, flowTracksOf(state, writeClasses)).forEach((track) => {
@@ -281,7 +286,7 @@ export const drawEdges = (
           graphics,
           offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bow)),
           {
-            phase,
+            phase: elapsedSeconds * FLOW_SPEED * track.speed,
             color: track.colour,
             width: width * 1.35,
             ...(track.pattern ? { pattern: track.pattern } : {}),
