@@ -5,6 +5,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
+  isFailing,
   shedFractionOf,
 } from "@/engine/format";
 import {
@@ -182,7 +183,7 @@ export const drawLabels = (
     const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
 
     labels.status.alpha = alpha;
-    place(labels.status, layout.status, state ? STATUS_WORD[state.status] : "not solved yet");
+    place(labels.status, layout.status, statusWordFor(state));
 
     labels.stats.forEach(({ label, value }, index) => {
       const slot = layout.stats[index];
@@ -207,6 +208,30 @@ const everyText = (labels: NodeLabels): Text[] => [
 ];
 
 /** What the status means, since the strip only carries a shape. */
+/**
+ * What the status line says, which is not always what `status` is called.
+ *
+ * A node can be `healthy` and FAILING at the same time — `status` is derived from
+ * capacity and in-flight work, and neither moves when a hard-down dependency
+ * starts rejecting everything. So a card was reading `healthy` with a red badge
+ * below it and `errors 59%` two lines down, which is three surfaces on one card
+ * disagreeing.
+ *
+ * The failure wins the line when it happens, because it is the more urgent fact
+ * and because the card should not contradict itself. The capacity status is still
+ * recoverable from the meter and from `util`.
+ */
+const statusWordFor = (state: NodeState | undefined): string => {
+  if (!state) return "not solved yet";
+  if (state.status === "idle" || state.status === "healthy") {
+    return isFailing(state)
+      ? `failing — ${formatErrorRate(state.errorRate)} of requests`
+      : STATUS_WORD[state.status];
+  }
+
+  return STATUS_WORD[state.status];
+};
+
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic reaches this",
   healthy: "healthy",

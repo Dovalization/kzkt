@@ -61,15 +61,24 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
   });
 
-  it("balances the label line: mark and name at one end, count at the other", () => {
+  it("hangs the count in the left margin, leaving the name unbounded", () => {
+    const node = nodeBounds(AT);
     const badge = replicaBadgeBounds(AT);
 
-    // One band, not two. The count held a line of its own for a revision, which is
-    // a third band above a 72-unit card for one number.
+    // OUTSIDE the card to the left, with the mark and name still flush to `minX`.
+    // This is what lets a name be any length: nothing sits to the right of it.
+    expect(badge.maxX).toBeLessThan(node.minX);
     expect(rectCentre(badge).y).toBeCloseTo(nameAnchor(AT).y, 9);
-    expect(badge.maxX).toBe(nodeBounds(AT).maxX);
-    expect(badge.minX).toBeGreaterThan(nameAnchor(AT).x);
-    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(nodeBounds(AT).minX, 9);
+    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(node.minX, 9);
+    expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x);
+  });
+
+  it("puts nothing to the right of the name at all", () => {
+    // The rule the placement exists for. `PostgreSQL Primary (eu-west-1)` ran into
+    // a pill against `maxX`, which bounded the name whether or not anything
+    // measured it — and is why `fitName` no longer needs to exist.
+    expect(replicaBadgeBounds(AT).maxX).toBeLessThan(nameAnchor(AT).x);
+    expect(statusBadgeCentre(AT).y).toBeLessThan(nameAnchor(AT).y);
   });
 
   it("reaches the badge with its hit area, so the whole stack selects", () => {
@@ -231,6 +240,8 @@ describe("the status badge", () => {
     expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(
       statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
     );
+    // Same for the pill out in the left margin.
+    expect(nodeHitBounds(AT).minX).toBeLessThanOrEqual(replicaBadgeBounds(AT).minX);
   });
 
   it("is the only non-colour status channel a closed card has", () => {

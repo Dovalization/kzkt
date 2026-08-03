@@ -11,7 +11,8 @@ import type { Point } from "./projection";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +53  ⬢  App Server                               (×6)   identity, ABOVE
+ *  +53  (×6) ⬢  App Server                                identity, ABOVE
+ *            ↑ flush with minX; the pill hangs in the margin
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
  *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
  *  -10  │  [−][+]                                ⌄   │││
@@ -235,28 +236,34 @@ const rowCentreY = (position: Point, scale = 1): number => {
  * Left-aligned with the card's own edge, so a column of nodes reads as a column
  * of labels rather than as text floating at three different indents.
  *
- * The COUNT holds the other end of that line, in a pill against `maxX`. It has
- * been three places: between its own plates in the control row, where it was
- * buried behind the control that changes it; leading the label line, which fixed
- * that and made the line three things long; and on a line of its own, which was
- * a third band above a 72-unit card for one number.
+ * The COUNT hangs in the LEFT MARGIN, outside the card, in a pill. The mark and
+ * the name stay flush with `minX`, so the label column still lines up with the card
+ * and the count sits clear of it.
  *
- * Here it balances the line — mark and name at one end, count at the other — and
- * the stack above the card is one band again.
+ * That placement is what lets a name be any length. The constraint is simple —
+ * whatever sits last on the line gets the slack, and the name is the only thing
+ * that needs it — and the pill held the far end for a revision, which bounded the
+ * name whether or not anything measured it. `PostgreSQL Primary (eu-west-1)` ran
+ * straight into it. Now there is nothing to the right of the name to collide with,
+ * and no measure-and-ellipsise pass has to exist.
  *
- * NOT the card's top-right corner, which is where it was asked for and where it
- * cannot go, for two reasons. That corner belongs to the status badge, and sharing
- * would lose the count exactly when it matters most: a saturated node is the one
- * you are about to scale. And the corner overhangs the METER now — when the badge
- * was invented there was a header row there — so a 34-unit pill straddling it
- * would cover from about 85% of the track rightward and hide the `shedAbove` tick,
- * which sits at 95% on most components.
+ * Four positions were tried before this one, and each failed for a reason worth
+ * keeping. Between its own plates in the control row: buried behind the control
+ * that changes it. Leading the label line: correct, but it made the line three
+ * things long. On a line of its own: a third band above a 72-unit card for one
+ * number. Against `maxX`: the clipping above.
+ *
+ * NOT the card's top-right corner, which is where it was asked for and cannot go.
+ * That corner belongs to the status badge, and sharing it would lose the count
+ * exactly when it matters most — a saturated node is the one you are about to
+ * scale. The corner also overhangs the METER now, so a pill straddling it would
+ * hide the `shedAbove` tick at 95%.
  *
  * The pill is a FIXED width rather than fitted to its text, so `×9` becoming `×10`
  * does not shift its own left edge. A badge that changes size when you press `+`
  * draws the eye to the wrong thing.
  */
-const LABEL = { gap: 8, height: 18, badgeWidth: 34, iconGap: 6 };
+const LABEL = { gap: 8, height: 18, badgeWidth: 32, badgeGap: 7, iconGap: 6 };
 
 export const TYPE_ICON_RADIUS = 9;
 
@@ -270,10 +277,11 @@ export const replicaBadgeBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
   const height = LABEL.height * scale;
   const centreY = labelCentreY(position, scale);
+  const right = bounds.minX - LABEL.badgeGap * scale;
 
   return {
-    minX: bounds.maxX - LABEL.badgeWidth * scale,
-    maxX: bounds.maxX,
+    minX: right - LABEL.badgeWidth * scale,
+    maxX: right,
     minY: centreY - height / 2,
     maxY: centreY + height / 2,
   };
@@ -357,6 +365,9 @@ export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
     ...card,
     maxY: card.maxY + LABEL_STACK_HEIGHT * scale,
     minY: card.minY - (STATUS_BADGE.gap + STATUS_BADGE.radius * 2) * scale,
+    // Left, for the replica pill in the margin. Clicking a count and having
+    // nothing happen would be the same wart as clicking a name.
+    minX: card.minX - (LABEL.badgeGap + LABEL.badgeWidth) * scale,
   };
 };
 
