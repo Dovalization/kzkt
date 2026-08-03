@@ -1,5 +1,6 @@
 import { portAnchors } from "./port-geometry";
 
+import type { WorldRect } from "./node-geometry";
 import type { Point } from "./projection";
 import type { ComponentDef } from "./schema";
 
@@ -52,6 +53,51 @@ const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point
   return {
     x: inverse * inverse * start.x + 2 * inverse * t * control.x + t * t * end.x,
     y: inverse * inverse * start.y + 2 * inverse * t * control.y + t * t * end.y,
+  };
+};
+
+/**
+ * The middle of the drawn curve — where a mark ON an edge belongs.
+ *
+ * NOT `edgeControlPoint`, which is the tempting one and is wrong: a quadratic's
+ * control point does not lie on its curve. It sits a full bow off the chord
+ * where the curve reaches only half of one, so a disc placed there would float
+ * clear of its own edge by `bow / 2` — twelve world units on a short edge and
+ * forty-eight on a wide one, since the bow grows with the span.
+ *
+ * `quadraticAt` at the halfway point rather than the closed form that falls out
+ * of it. The closed form is two lines and it would be a SECOND derivation of the
+ * same curve, which is exactly what this module exists to prevent.
+ */
+export const edgeApexPoint = (start: Point, end: Point): Point =>
+  quadraticAt(start, edgeControlPoint(start, end), end, 0.5);
+
+/**
+ * The disc that marks a finding on an edge.
+ *
+ * A hair larger than a node's status badge, and for a reason rather than for
+ * emphasis: this one is the ONLY thing at that spot, where a node's sits in a
+ * row of up to four under a 192-unit card that already anchors the eye. It also
+ * has to be hittable on a thin curve, which `EDGE_HIT_DISTANCE` says is the
+ * hard part of pointing at an edge at all.
+ */
+export const EDGE_BADGE_RADIUS = 11;
+
+/**
+ * The disc's own box, for the hit test and for anchoring what a hover shows.
+ *
+ * Derived from `edgeApexPoint`, so painter and picker cannot put the mark in
+ * two places — the same one-way dependency `statusBadgeBounds` has on
+ * `statusBadgeCentre`.
+ */
+export const edgeBadgeBounds = (start: Point, end: Point): WorldRect => {
+  const centre = edgeApexPoint(start, end);
+
+  return {
+    minX: centre.x - EDGE_BADGE_RADIUS,
+    maxX: centre.x + EDGE_BADGE_RADIUS,
+    minY: centre.y - EDGE_BADGE_RADIUS,
+    maxY: centre.y + EDGE_BADGE_RADIUS,
   };
 };
 
