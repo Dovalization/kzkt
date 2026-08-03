@@ -1,0 +1,251 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { compareSolves } from "@/engine/counterfactual";
+import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
+import { solve } from "@/engine/solver";
+import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { cn } from "@/lib/utils";
+import { sceneAt } from "@/store/scene-store";
+
+import { useInteraction, useInteractionStore } from "../interaction-provider";
+import { nodeLabel } from "../node-label";
+import { useScene } from "../scene-provider";
+import { useSolution, useSolveInput } from "../solution-provider";
+
+import type { Scene, SceneDiff } from "@/engine/schema";
+
+/**
+ * Two points in the log, one pinned workload, side by side.
+ *
+ * `docs/DESIGN.md` item 3. The pinned point comes from the timeline, and the
+ * comparison runs `solve` a second time on the reconstructed scene — which is
+ * exact rather than approximate, because `solve()` is pure and the log can
+ * rebuild any point it has.
+ *
+ * **The before side is solved from `useSolveInput()` with only `scene`
+ * replaced.** That is the attributable property made structural rather than
+ * remembered: the workload, the traffic factor and the registry version cannot
+ * drift between the two sides, because there is only one of each. A difference
+ * here is a difference in the design.
+ *
+ * Two questions, in the order they get asked. Did it help — the solved deltas,
+ * first, because that is why anyone pinned a point. Then what changed, which is
+ * the structural diff and the thing you act on.
+ */
+
+interface DeltaRowProps {
+  label: string;
+  before: string;
+  after: string;
+  /** Signed, and positive means worse for every metric shown here. */
+  delta: number;
+  format: (value: number) => string;
+}
+
+interface ChangeListProps {
+  diff: SceneDiff;
+  lines: string[];
+}
+
+/** A hair either way is a re-solve, not a consequence. */
+const MATERIAL = { p99Ms: 0.5, errorRate: 0.0005 };
+
+/**
+ * The structural changes, as lines someone can read.
+ *
+ * Node ids are useless on their own — "4badaa52 ×3 → ×8" names nothing — so
+ * every line resolves through `nodeLabel`, and against the side the node
+ * actually exists on: a removed node is not in the current scene, and looking
+ * it up there would print a truncated id for the one case the line is about.
+ */
+const changeLines = (diff: SceneDiff, before: Scene, after: Scene): string[] => {
+  const nameIn = (scene: Scene) => (id: string) => nodeLabel(id, scene, REGISTRY);
+  const was = nameIn(before);
+  const now = nameIn(after);
+
+  const edgeIn = (scene: Scene, name: (id: string) => string) => (edgeId: string) => {
+    const edge = scene.edges.find((each) => each.id === edgeId);
+    return edge ? `${name(edge.from.node)} → ${name(edge.to.node)}` : edgeId.slice(0, 8);
+  };
+
+  return [
+    ...diff.nodesAdded.map((id) => `added ${now(id)}`),
+    ...diff.nodesRemoved.map((id) => `removed ${was(id)}`),
+    ...diff.replicasChanged.map(
+      ({ nodeId, from, to }) => `${now(nodeId)} ×${from.toString()} → ×${to.toString()}`,
+    ),
+    ...diff.paramsChanged.map(
+      ({ nodeId, key, from, to }) =>
+        `${now(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
+          to === undefined ? "default" : String(to)
+        }`,
+    ),
+    ...diff.edgesAdded.map((id) => `connected ${edgeIn(after, now)(id)}`),
+    ...diff.edgesRemoved.map((id) => `disconnected ${edgeIn(before, was)(id)}`),
+    ...diff.edgesChanged.map(
+      ({ edgeId, patch }) => `${edgeIn(after, now)(edgeId)} — ${Object.keys(patch).join(", ")}`,
+    ),
+    ...diff.containersAdded.map((id) => `grouped ${id}`),
+    ...diff.containersRemoved.map((id) => `ungrouped ${id}`),
+    ...diff.containersChanged.map((id) => `regrouped ${id}`),
+  ];
+};
+
+export function DesignDiff() {
+  const comparisonCursor = useInteraction((state) => state.comparisonCursor);
+  const interaction = useInteractionStore();
+
+  const base = useScene((state) => state.base);
+  const history = useScene((state) => state.history);
+
+  const input = useSolveInput();
+  const solution = useSolution();
+
+  const comparison = useMemo(() => {
+    if (comparisonCursor === undefined) return undefined;
+
+    const before = sceneAt({ base, history }, comparisonCursor);
+    // Only `scene` differs. See the note above — this is what makes the answer
+    // attributable rather than a comparison of two different questions.
+    const beforeSolution = solve({ ...input, scene: before }, { components: REGISTRY });
+
+    return {
+      before,
+      diff: diffScenes(before, input.scene),
+      moved: compareSolves(beforeSolution, solution),
+      system: beforeSolution.system,
+      label:
+        comparisonCursor === -1
+          ? "opened"
+          : (history[comparisonCursor]?.label ?? "an earlier edit"),
+    };
+  }, [comparisonCursor, base, history, input, solution]);
+
+  if (!comparison) return null;
+
+  const { diff, moved, system, label, before } = comparison;
+  const lines = changeLines(diff, before, input.scene);
+
+  return (
+    <section className="flex flex-col gap-3 border-t border-border p-4">
+      <header className="flex items-baseline justify-between gap-2">
+        <h3 className="min-w-0 truncate text-xs tracking-wide text-muted-foreground uppercase">
+          {`Compared with ${label}`}
+        </h3>
+        <button
+          type="button"
+          onClick={() => {
+            interaction.getState().setComparisonCursor(undefined);
+          }}
+          className="shrink-0 rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/40"
+        >
+          Clear
+        </button>
+      </header>
+
+      <div className="flex flex-col gap-1">
+        <DeltaRow
+          label="p99"
+          before={`${Math.round(system.p99).toString()}ms`}
+          after={`${Math.round(solution.system.p99).toString()}ms`}
+          delta={Math.abs(moved.p99Ms) < MATERIAL.p99Ms ? 0 : moved.p99Ms}
+          format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(Math.round(value)).toString()}ms`}
+        />
+        <DeltaRow
+          label="errors"
+          before={`${(system.errorRate * 100).toFixed(1)}%`}
+          after={`${(solution.system.errorRate * 100).toFixed(1)}%`}
+          delta={Math.abs(moved.errorRate) < MATERIAL.errorRate ? 0 : moved.errorRate}
+          format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(1)} points`}
+        />
+      </div>
+
+      {/* Which nodes the change reached. Distinct from the structural list
+          below: one is what you did, this is what it did. */}
+      {(moved.affected.length > 0 || moved.appeared.length > 0) && (
+        <div className="flex flex-col gap-1">
+          {moved.affected
+            .filter((impact) => impact.status)
+            .map((impact) => (
+              <p key={impact.nodeId} className="text-[11px] text-muted-foreground">
+                {`${nodeLabel(impact.nodeId, input.scene, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
+              </p>
+            ))}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <h4 className="text-[11px] text-muted-foreground/70">What changed</h4>
+        <ChangeList diff={diff} lines={lines} />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * `isEmptyDiff` decides whether these are the same design, and the lines only
+ * describe it.
+ *
+ * Deliberately not `lines.length === 0`, which agrees today and would stop
+ * agreeing the moment a field is added to `SceneDiff` without a line for it —
+ * and it would stop agreeing by claiming nothing changed, which is the one
+ * answer this panel must never get wrong. `diffScenes` is tested for
+ * completeness against `canonicalSceneForm`, so the diff itself is the
+ * authority; the third branch is what happens when this file falls behind it.
+ */
+function ChangeList({ diff, lines }: ChangeListProps) {
+  if (isEmptyDiff(diff)) {
+    return (
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Nothing. Whatever happened between these two points cancelled out — this is the same design.
+      </p>
+    );
+  }
+
+  if (lines.length === 0) {
+    return (
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        These two differ in a way this panel does not describe yet.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {lines.map((line) => (
+        <li key={line} className="text-[11px] text-foreground">
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DeltaRow({ label, before, after, delta, format }: DeltaRowProps) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-mono">
+        <span className="text-muted-foreground/70">{before}</span>
+        <span className="mx-1 text-muted-foreground/40">→</span>
+        <span className="text-foreground">{after}</span>
+        <span
+          className={cn(
+            // Wide enough for "+54.0 points" on one line. Narrower and the
+            // delta wraps under the arrow, which reads as a second row.
+            "ml-2 inline-block w-24 shrink-0 text-right",
+            // Positive is worse for both metrics here, which is why
+            // `SolveComparison` signs them rather than reporting magnitudes.
+            delta === 0 && "text-muted-foreground/50",
+            delta > 0 && "text-destructive",
+            delta < 0 && "text-primary",
+          )}
+        >
+          {delta === 0 ? "no change" : format(delta)}
+        </span>
+      </span>
+    </div>
+  );
+}

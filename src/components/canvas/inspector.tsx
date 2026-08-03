@@ -2,6 +2,7 @@
 
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
@@ -55,8 +56,13 @@ export function Inspector() {
   // the workload is the other thing that is about the design rather than about
   // a part of it. The traffic bar reads the classes out; this is where they
   // come from.
+  //
+  // `DesignDiff` renders nothing unless a timeline point is pinned, and it goes
+  // first when it does: pinning one is a deliberate act, so the answer to it
+  // should not be below two things nobody just asked for.
   return (
     <div className="flex flex-col">
+      <DesignDiff />
       <TrafficSweep />
       <WorkloadPanel />
     </div>
