@@ -134,9 +134,34 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
            * and its explanation cannot disagree about what red means.
            */
           className="w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
-          // The primitive bakes the arrow's fill in, so a dark popup gets a light notch
-          // unless it is told otherwise.
-          arrowClassName="bg-popover"
+          /*
+           * A speech-bubble arrow: the panel's outline OPENS where the arrow is.
+           *
+           * Three wrong answers before this, each instructive. `bg-popover` alone left
+           * `fill-foreground` standing, so it drew a white diamond. Filling it with the
+           * badge's colour fixed the visibility and lost the point — a solid wedge reads as
+           * an object stuck to the panel rather than as the panel reaching toward the disc.
+           * Bordering all four sides gave an outlined diamond FLOATING over the panel's own
+           * top border, which is the artefact this fixes.
+           *
+           * The arrow is a square rotated 45°, so bordering two adjacent sides leaves
+           * exactly the upward-pointing V. Its background is the panel's surface and it
+           * paints above it, so it masks the segment of the panel's border it covers — which
+           * is what makes the outline continuous instead of crossed.
+           *
+           * `rounded-none` because a 2px corner radius on a 10px square, rotated, rounds the
+           * tip into a blob.
+           *
+           * The rotation is the primitive's own and is NOT restated here. Restating it per
+           * side — to keep the borders on the visible edges after a flip — silently killed it:
+           * `rotate-45` and `data-[side=bottom]:rotate-45` are the same tailwind-merge group,
+           * so the variant won and then never matched, and the arrow rendered as an unrotated
+           * square. Measured `transform: none` rather than guessed. The cost is that a flip
+           * near the bottom of the viewport puts the V on the wrong two edges, which this
+           * tooltip does not hit — it opens below a badge that is itself well above the fold.
+           */
+          arrowClassName="rounded-none border-t border-l bg-popover fill-transparent"
+          arrowStyle={{ borderColor: colour }}
           style={{ borderColor: colour }}
         >
           <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">

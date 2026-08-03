@@ -261,16 +261,30 @@ export const bodyRowsFor = (
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] =>
-  state.status === "healthy" && !isNodeFailing
-    ? []
-    : [
-        {
-          label: statusWordFor(state),
-          status: state.status,
-          ...(isNodeFailing ? { failing: true } : {}),
-        },
-      ];
+const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
+  if (state.status === "healthy" && !isNodeFailing) return [];
+
+  /*
+   * `failing` marks the case where the STATUS would otherwise lie, and only that case.
+   *
+   * It was set whenever `isFailing`, on any status, and that mis-coloured the badge: a node
+   * with no replicas is `down` AND failing, so it took the failure's red instead of the
+   * violet `down` is deliberately given — and violet is off the severity ramp precisely
+   * because "not there at all" is a different kind of thing from "past capacity".
+   *
+   * The condition matches `statusWordFor`'s for the same reason: both exist to stop a
+   * healthy-looking status describing a node whose dependency is rejecting everything.
+   */
+  const isStatusMisleading = state.status === "idle" || state.status === "healthy";
+
+  return [
+    {
+      label: statusWordFor(state),
+      status: state.status,
+      ...(isNodeFailing && isStatusMisleading ? { failing: true } : {}),
+    },
+  ];
+};
 
 /**
  * The marks under the card, in the order they sit in.
@@ -283,10 +297,18 @@ export const statusBadgesFor = (
 ): StatusBadge[] => {
   if (!state) return [];
 
-  const isNodeFailing = isFailing(state);
-  const status: StatusBadge[] = statusRowFor(state, isNodeFailing).map((row) => ({
+  const status: StatusBadge[] = statusRowFor(state, isFailing(state)).map((row) => ({
     ...row,
-    description: isNodeFailing
+    /*
+     * Keyed on `row.failing`, not on `isFailing(state)`.
+     *
+     * The same slip as the colour, one line further on: a node with no replicas is `down`
+     * AND failing, so keying on the raw predicate gave it the failure's description —
+     * "its own capacity may be fine" — for a node whose capacity is exactly the problem.
+     * `statusRowFor` already resolved when the status would mislead; this reads its answer
+     * rather than recomputing a different one.
+     */
+    description: row.failing
       ? "Requests through this node are not getting an answer. Its own capacity may be fine; a dependency's is not."
       : STATUS_MEANING[state.status],
   }));
