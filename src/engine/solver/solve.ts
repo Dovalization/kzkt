@@ -188,8 +188,9 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       nodeId,
       nodeStateFrom(settled, {
         latencyMs: latencyOf(nodeId),
-        latencyP50Ms: latencyP50Of(nodeId),
         failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
+        latencyByClass: ratesAt(flow.latencyByNodeClass, nodeId),
+        latencyP50ByClass: ratesAt(flow.latencyP50ByNodeClass, nodeId),
         contributors: contributorsTo(nodeId, input.scene, sceneIndex, flow),
       }),
     ]),
@@ -286,9 +287,8 @@ const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
 
 /** What the walk found for this node, which the fixed point alone cannot say. */
 interface WalkedFacts {
+  /** The worst class's tail — the one number a node face has room for. */
   latencyMs: number;
-  /** The p50 track — with `latencyMs`, the pair occupancy's mean is fitted to. */
-  latencyP50Ms: number;
   /**
    * Per class, the chance a request through this node ultimately fails — the
    * node's own base-error-and-shed term combined with what every synchronous
@@ -298,12 +298,41 @@ interface WalkedFacts {
    * That is the line that makes cascading failure emergent.
    */
   failureByClass: ClassRates;
+  /**
+   * Both tracks per class, uncollapsed. Occupancy sums over classes and needs
+   * each one's own pair; collapsing to the worst first is what made a slow
+   * minority class charge its wait to all the traffic.
+   */
+  latencyByClass: ClassRates;
+  latencyP50ByClass: ClassRates;
   contributors: NonNullable<Derivation["contributors"]>;
 }
 
+/**
+ * Little's Law summed over classes: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
+ *
+ * The scalar form paired the TOTAL served rate with the WORST class's wait, so
+ * a slow class carrying a tenth of the traffic charged its wait to all of it.
+ * Identical while one class exists — a one-term sum is the product — and off by
+ * the ratio between the classes the moment a second one is declared, on the
+ * same field the audit just finished correcting for the tail's width.
+ */
+const inFlightAcrossClasses = (
+  servedByClass: ClassRates,
+  latencyP50ByClass: ClassRates,
+  latencyByClass: ClassRates,
+): number =>
+  [...servedByClass].reduce(
+    (sum, [classId, servedRps]) =>
+      sum +
+      (servedRps * meanOf(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
+        1000,
+    0,
+  );
+
 const nodeStateFrom = (
   settled: SettledNode,
-  { latencyMs, latencyP50Ms, failureByClass, contributors }: WalkedFacts,
+  { latencyMs, failureByClass, latencyByClass, latencyP50ByClass, contributors }: WalkedFacts,
 ): NodeState => {
   // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
   //
@@ -322,7 +351,7 @@ const nodeStateFrom = (
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
   // one doing work.
-  const inFlight = (settled.servedRps * meanOf(latencyP50Ms, latencyMs)) / 1000;
+  const inFlight = inFlightAcrossClasses(settled.servedByClass, latencyP50ByClass, latencyByClass);
   const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
 
   return {
@@ -381,6 +410,19 @@ const systemMetrics = (
   // actually waits for. Latencies already include downstream, so the entry
   // nodes carry the whole path. Each quantile takes its own maximum: the
   // slowest path at the median need not be the slowest at the tail.
+  //
+  // A maximum over CLASSES as well, because `NodeState.latencyMs` is already
+  // the worst class's. Stated rather than left to be discovered: with a second
+  // class this headline is the slowest class's tail regardless of how little
+  // traffic it carries, so a nightly batch at half a percent of the load owns
+  // the number the header shows.
+  //
+  // Left as the maximum on purpose. The walk gates a child out of a quantile
+  // when its reach falls under 1−q, and the same gate applied here would be
+  // consistent — but it needs a rule for the case where no class clears the
+  // bar, it puts a second step-change into a headline number, and overstating
+  // a tail is the safe direction for a tool whose whole claim is that it does
+  // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
   const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
   const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));

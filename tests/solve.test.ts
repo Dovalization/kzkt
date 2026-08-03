@@ -136,6 +136,29 @@ describe("saturation", () => {
     expect(insideBand?.servedRps).toBeLessThan(insideBand?.offeredRps ?? 0);
   });
 
+  it("sheds every class in proportion rather than choosing between them", () => {
+    // `servedFraction` computes one fraction and applies it to the whole
+    // vector, which was a decision — "picking which class to sacrifice is
+    // priority shedding, a different feature" — and, with one class, a
+    // decision nothing could tell apart from any other. Two classes at 3:1
+    // come out the far side still at 3:1.
+    const skewed: SolveInput = {
+      ...at(8),
+      workload: {
+        rps: 2000,
+        classes: [
+          { id: "bulk", label: "Bulk", source: "client", rate: { share: 0.75 } },
+          { id: "thin", label: "Thin", source: "client", rate: { share: 0.25 } },
+        ],
+      },
+    };
+    const db = solve(skewed, components).nodes.db;
+    if (!db) throw new Error("db should be in the result");
+
+    expect(db.servedRps).toBeLessThan(db.offeredRps);
+    expect(db.byClass?.bulk?.servedRps ?? 0).toBeCloseTo((db.byClass?.thin?.servedRps ?? 0) * 3, 6);
+  });
+
   it("leaves a component that declares no threshold shedding only at capacity", () => {
     // `shedAbove` defaults to 1, so the change reaches exactly the components
     // that opted into it. `traffic.client` declares none and is a source
@@ -346,6 +369,61 @@ describe("backpressure", () => {
     );
 
     expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
+  });
+
+  it("charges a slow minority class only the traffic it carries", () => {
+    // Little's Law summed over classes, `L = Σ λ_c W_c`, rather than the total
+    // served rate against the worst class's wait.
+    //
+    // Both solves below put IDENTICAL load on the store and leave the app
+    // server serving the same 16,000 rps with the same worst-class wait — a
+    // per-class timeout truncates one class's wait without touching what
+    // either class costs the store, since `attempts: 1` makes the load
+    // multiplier exactly 1 whatever the failure rate. So the only thing that
+    // differs is the mix, and under the scalar form these two were equal:
+    // 16,000 charged the slow class's wait, on the strength of 1,600 rps.
+    const base = chain(roomy, undefined, tightWorkers);
+    const storeEdge = base.edges[1];
+    if (!storeEdge) throw new Error("the chain should have an api → db edge");
+
+    const scene: Scene = {
+      ...base,
+      edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { byClass: { fast: 5 } } }],
+    };
+    const slowClass = { id: "slow", label: "Slow", source: "client" };
+
+    const allSlow = solve(
+      {
+        ...at(8, scene),
+        workload: { rps: 2000, classes: [{ ...slowClass, rate: { share: 1 } }] },
+      },
+      components,
+    );
+    const mostlyFast = solve(
+      {
+        ...at(8, scene),
+        workload: {
+          rps: 2000,
+          classes: [
+            { id: "fast", label: "Fast", source: "client", rate: { share: 0.9 } },
+            { ...slowClass, rate: { share: 0.1 } },
+          ],
+        },
+      },
+      components,
+    );
+
+    // Same store, same pressure on it, same served rate at the caller.
+    expect(mostlyFast.nodes.db?.offeredRps).toBeCloseTo(allSlow.nodes.db?.offeredRps ?? 0, 6);
+    expect(mostlyFast.nodes.api?.servedRps).toBeCloseTo(allSlow.nodes.api?.servedRps ?? 0, 6);
+    // And the same number on the node's face, because that one is the worst
+    // class's and the slow class is present in both.
+    expect(mostlyFast.nodes.api?.latencyMs).toBeCloseTo(allSlow.nodes.api?.latencyMs ?? 0, 6);
+
+    // The occupancy behind it is not the same, and that is the fix.
+    expect(mostlyFast.nodes.api?.queueDepth ?? 0).toBeLessThan(
+      (allSlow.nodes.api?.queueDepth ?? 0) / 2,
+    );
   });
 });
 

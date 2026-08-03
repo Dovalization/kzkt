@@ -1,13 +1,7 @@
 "use client";
 
 import { formatRps } from "@/engine/format";
-import {
-  type ByClass,
-  forClass,
-  forClassOr,
-  isByClassWrapped,
-  modelLimitsOf,
-} from "@/engine/solver";
+import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
 import { nodeLabel } from "../node-label";
@@ -43,40 +37,6 @@ interface ClassFieldProps {
   trafficClass: TrafficClass;
   /** Names the class in the label. Pointless, and noisy, with only one. */
   isClassNamed: boolean;
-}
-
-/**
- * Writes one class's value into a `byClass` field without disturbing the
- * others. All three per-class numbers go through it; fan-out used to write a
- * scalar instead, which with a second traffic class would have overwritten
- * both on every edit.
- *
- * `value: undefined` clears that one class's entry — timeoutMs is genuinely
- * optional, and "no timeout" has to be reachable from the UI, not just the
- * initial state.
- *
- * KNOWN LIMIT, invisible with one traffic class: a uniform scalar is dropped
- * rather than kept as `default`, so editing class A on an edge with
- * `fanout: 3` leaves class B falling back to 1 instead of 3. Fixing it
- * generically is not one change — preserving the default is right for fan-out
- * and retry, and wrong for timeout, where falling back to a number is the
- * opposite of "no timeout". Decide it when a second class exists to decide
- * against.
- */
-function mergeByClass<T>(
-  current: ByClass<T> | undefined,
-  classId: string,
-  value: T | undefined,
-): ByClass<T> | undefined {
-  const existing = current !== undefined && isByClassWrapped(current) ? { ...current.byClass } : {};
-
-  if (value === undefined) {
-    delete existing[classId];
-  } else {
-    existing[classId] = value;
-  }
-
-  return Object.keys(existing).length > 0 ? { byClass: existing } : undefined;
 }
 
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
@@ -118,6 +78,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const classes = workload.classes;
+  const classIds = classes.map((each) => each.id);
 
   const setMode = (value: string) => {
     patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
@@ -128,18 +89,23 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     // `undefined` for an empty result — unreachable here, since `value` is
     // always a number. The fallback keeps the patch well-typed rather than
     // asserting that.
-    const nextFanout = mergeByClass<number>(edge.fanout, classId, value) ?? value;
+    const nextFanout = mergeByClass<number>(edge.fanout, classId, value, classIds) ?? value;
     patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${classId}`);
   };
 
   const setAttempts = (classId: string, attempts: number) => {
     const current = forClass<RetryPolicy>(edge.retry, classId);
-    const retry = mergeByClass<RetryPolicy>(edge.retry, classId, { ...current, attempts });
+    const retry = mergeByClass<RetryPolicy>(
+      edge.retry,
+      classId,
+      { ...current, attempts },
+      classIds,
+    );
     patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${classId}`);
   };
 
   const setTimeoutMs = (classId: string, value: number | undefined) => {
-    const timeoutMs = mergeByClass<number>(edge.timeoutMs, classId, value);
+    const timeoutMs = mergeByClass<number>(edge.timeoutMs, classId, value, classIds);
     patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${classId}`);
   };
 

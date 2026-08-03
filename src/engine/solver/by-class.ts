@@ -48,3 +48,58 @@ export const declaredValues = <T>(value: ByClass<T> | undefined): T[] => {
 
   return [...Object.values(value.byClass), ...(value.default === undefined ? [] : [value.default])];
 };
+
+/**
+ * Every class's EFFECTIVE value, materialised — whatever `forClass` would
+ * answer for each, with the classes it answers nothing for left out.
+ *
+ * The inverse of the read, and the thing writing one class correctly needs:
+ * a uniform scalar means "3 for everyone", so editing one class has to say so
+ * about the others rather than let them fall off.
+ */
+const spreadAcross = <T>(
+  value: ByClass<T> | undefined,
+  classIds: readonly string[],
+): Record<string, T> =>
+  Object.fromEntries(
+    classIds
+      .map((classId) => [classId, forClass(value, classId)] as const)
+      .filter((entry): entry is readonly [string, T] => entry[1] !== undefined),
+  );
+
+/**
+ * One class's value, changed, with every other class left exactly as it read
+ * before. `undefined` clears the class rather than setting it.
+ *
+ * This lived in the edge inspector and dropped a uniform scalar on the floor:
+ * editing fan-out for reads on an edge declaring `fanout: 3` left writes
+ * falling back to 1, silently, because a scalar was replaced by a wrapper that
+ * mentioned only the class being edited. Invisible with one class, and
+ * reproducible in the browser the day a second one could exist.
+ *
+ * The scalar is materialised across the declared classes rather than kept as
+ * `default`, and that is the whole design. `default` looks like the tidier
+ * answer and makes clearing a single class impossible: `forClass` reads an
+ * absent key AS the default, so removing one would restore the value the
+ * removal was meant to take away — which is the difference between "no timeout
+ * on reads" and "the old timeout on reads".
+ *
+ * No collapse back to a scalar when every class agrees. It would keep documents
+ * smaller and make an edited-then-restored edge hash identical to an untouched
+ * one, but a correct uniformity test needs deep equality for `RetryPolicy` and
+ * a shallow one would work for numbers and quietly never fire for objects —
+ * worse than not doing it.
+ */
+export function mergeByClass<T>(
+  current: ByClass<T> | undefined,
+  classId: string,
+  value: T | undefined,
+  classIds: readonly string[],
+): ByClass<T> | undefined {
+  const merged = spreadAcross(current, classIds);
+
+  if (value === undefined) delete merged[classId];
+  else merged[classId] = value;
+
+  return Object.keys(merged).length > 0 ? { byClass: merged } : undefined;
+}

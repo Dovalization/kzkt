@@ -87,6 +87,14 @@ import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/
  * file's `createDefaultWorkload` — is unaffected to the last digit. The move is
  * real and is exercised in `tests/solve.test.ts`, where a half-write workload
  * puts 1,150 rps on a store that a class-blind cache left at 300.
+ *
+ * Occupancy is the second of the same shape. Little's Law now sums over
+ * classes — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
+ * WORST class's wait, so a slow class carrying a tenth of the traffic charged
+ * its wait to all of it. A one-term sum is exactly the old product, so every
+ * `queueDepth` and every `status` here is unchanged; `tests/solve.test.ts`
+ * holds a store's load fixed and varies only the mix, where the two forms
+ * differ by 2× and the scalar one returned the all-slow number exactly.
  */
 
 const REGISTRY = loadComponentRegistry();
