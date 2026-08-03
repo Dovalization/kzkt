@@ -17,6 +17,7 @@ import {
 
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
+import { NodeControls } from "./node-controls";
 import { useSceneStore } from "./scene-provider";
 import { useSolution } from "./solution-provider";
 
@@ -232,6 +233,7 @@ export function Board() {
 
   return (
     <div className="board" ref={hostRef}>
+      <NodeControls />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}

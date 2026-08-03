@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  bodySlotAnchor,
+  CONTROL_RADIUS,
+  controlCentre,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
-  headerBandBounds,
   nameAnchor,
+  nameWidthBudget,
+  NODE_FOOTPRINT,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
   replicaAnchor,
-  STATUS_GLYPH_RADIUS,
-  statusGlyphCentre,
-  stepperBounds,
   TYPE_ICON_RADIUS,
   typeIconCentre,
   utilisationBarBounds,
@@ -23,61 +22,93 @@ const AT = { x: 0, y: 0 };
 
 const width = (rect: { minX: number; maxX: number }) => rect.maxX - rect.minX;
 
+const componentWith = (inputs: number, outputs: number) =>
+  ({
+    ports: {
+      in: Array.from({ length: inputs }, (_, index) => ({ key: `in${String(index)}` })),
+      out: Array.from({ length: outputs }, (_, index) => ({ key: `out${String(index)}` })),
+    },
+  }) as Parameters<typeof portAnchors>[1];
+
 /**
- * The face is 96 world units holding four rows, and the slack between them is
- * single digits. That is why these are tests rather than a diagram: nudging one
- * constant does not make the next row look slightly off, it makes it overlap —
- * and the row it overlaps carries the numbers the whole tool is for.
+ * The face is a strip: one row of content and a gauge along the foot. It is 48
+ * units tall, so the vertical slack that used to absorb a misplaced constant is
+ * gone — everything on it has to be derived from the row or the gauge, and these
+ * are what hold that.
  */
-describe("the header band", () => {
-  it("spans the full width of the far edge", () => {
-    // Full width is what makes it a band rather than a floating strip; it meets
-    // the node's own outline on three sides.
-    const node = nodeBounds(AT);
-    const band = headerBandBounds(AT);
-
-    expect(band.minX).toBe(node.minX);
-    expect(band.maxX).toBe(node.maxX);
-    expect(band.maxY).toBe(node.maxY);
-    expect(band.minY).toBeGreaterThan(node.minY);
+describe("the strip", () => {
+  it("is a whole number of grid cells", () => {
+    // 48 is the minor grid step. A footprint that is a whole number of cells is
+    // what keeps a node's edges aligned with the lines behind it.
+    expect(NODE_FOOTPRINT.width % 48).toBe(0);
+    expect(NODE_FOOTPRINT.height % 48).toBe(0);
   });
 
-  it("contains the type mark whole", () => {
-    const band = headerBandBounds(AT);
-    const icon = typeIconCentre(AT);
-
-    expect(icon.y - TYPE_ICON_RADIUS).toBeGreaterThan(band.minY);
-    expect(icon.y + TYPE_ICON_RADIUS).toBeLessThan(band.maxY);
-    expect(icon.x - TYPE_ICON_RADIUS).toBeGreaterThan(band.minX);
+  it("takes less than half the area of the card it replaced", () => {
+    // The whole argument for moving the figures off the face: twice as many nodes
+    // on a screen, so a design reads as a system rather than a row of dashboards.
+    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96 * 0.6);
   });
 
-  it("starts the name where the mark ends", () => {
-    expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x + TYPE_ICON_RADIUS);
-    // One row: a mark on its own centre line, not floating above or below it.
-    expect(nameAnchor(AT).y).toBe(typeIconCentre(AT).y);
+  it("puts everything in the row on one line", () => {
+    const ys = [typeIconCentre(AT).y, nameAnchor(AT).y, replicaAnchor(AT).y, controlCentre(AT).y];
+
+    ys.forEach((y) => {
+      expect(y).toBeCloseTo(ys[0] as number, 9);
+    });
   });
 
-  it("insets the status mark far enough to clear the failing badge", () => {
-    // They share the far corner, and both are marks that mean "look here". The
-    // badge is absent most of the time, which is exactly why this is a test —
-    // the collision only appears on a node that is failing AND not healthy.
-    expect(statusGlyphCentre(AT).x + STATUS_GLYPH_RADIUS).toBeLessThan(
+  it("orders the row identity, then scale, then state", () => {
+    expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
+    expect(nameAnchor(AT).x).toBeLessThan(replicaAnchor(AT).x);
+    expect(replicaAnchor(AT).x).toBeLessThan(controlCentre(AT).x);
+  });
+
+  it("clears the row of the gauge", () => {
+    // 48 units, and the row is 15px text. The one place a constant could collide.
+    expect(nameAnchor(AT).y - 9).toBeGreaterThan(utilisationBarBounds(AT).maxY);
+  });
+});
+
+describe("the control", () => {
+  it("insets far enough to clear the failing badge", () => {
+    // They share the far corner. The badge is drawn into the canvas and the
+    // control is an HTML button on top of it, so nothing would stop them
+    // overlapping — two different languages, one coordinate space.
+    expect(controlCentre(AT).x + CONTROL_RADIUS).toBeLessThan(
       errorBadgeCentre(AT).x - ERROR_BADGE_RADIUS,
     );
-    expect(statusGlyphCentre(AT).y).toBe(typeIconCentre(AT).y);
   });
 
-  it("contains the status mark whole", () => {
-    const band = headerBandBounds(AT);
-    expect(statusGlyphCentre(AT).y - STATUS_GLYPH_RADIUS).toBeGreaterThan(band.minY);
-    expect(statusGlyphCentre(AT).y + STATUS_GLYPH_RADIUS).toBeLessThan(band.maxY);
+  it("sits wholly inside the face", () => {
+    const node = nodeBounds(AT);
+    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(node.maxY);
+    expect(controlCentre(AT).x + CONTROL_RADIUS).toBeLessThan(node.maxX);
+  });
+});
+
+describe("the name budget", () => {
+  it("stops short of the replica count", () => {
+    // Names are user-authored. Without a budget they overflowed silently, off the
+    // end of the face; on a strip the thing they overflow INTO is the count.
+    expect(nameAnchor(AT).x + nameWidthBudget(AT)).toBeLessThan(replicaAnchor(AT).x);
+  });
+
+  it("still leaves room for a plausible name", () => {
+    // `NoSQL Store` is about 88px at 15px semibold. A budget that could not hold
+    // the registry's own longest name would ellipsise every node on the board.
+    expect(nameWidthBudget(AT)).toBeGreaterThan(88);
+  });
+
+  it("does not change when the node moves", () => {
+    expect(nameWidthBudget({ x: 500, y: -200 })).toBeCloseTo(nameWidthBudget(AT), 6);
   });
 });
 
 describe("the utilisation gauge", () => {
   it("runs edge to edge along the foot", () => {
-    // Full-bleed is the point of moving it there: every node's gauge starts and
-    // ends at the same place, so two of them are directly comparable lengths.
+    // Full-bleed is the point: every node's gauge starts and ends at the same
+    // place, so two of them are directly comparable lengths.
     const node = nodeBounds(AT);
     const track = utilisationBarBounds(AT);
 
@@ -85,14 +116,6 @@ describe("the utilisation gauge", () => {
     expect(track.maxX).toBe(node.maxX);
     expect(track.minY).toBe(node.minY);
     expect(track.maxY).toBeLessThan(node.minY + 12);
-  });
-
-  it("stays clear of the replica stepper", () => {
-    const track = utilisationBarBounds(AT);
-
-    [stepperBounds(AT, -1), stepperBounds(AT, 1)].forEach((stepper) => {
-      expect(stepper.minY).toBeGreaterThan(track.maxY);
-    });
   });
 
   it("fills in proportion", () => {
@@ -107,9 +130,9 @@ describe("the utilisation gauge", () => {
   });
 
   /**
-   * The bar cannot show 320% — it runs out of node. Clamping is what keeps a
-   * saturated node from drawing its fill off the far side of its own face and
-   * across whatever is behind it.
+   * The gauge cannot show 320% — it runs out of node. Clamping keeps a saturated
+   * node from drawing its fill off the far side of its own face and across
+   * whatever is behind it. The figure lives in the hover reveal instead.
    */
   it("clamps past saturation instead of overflowing the track", () => {
     const track = utilisationBarBounds(AT);
@@ -132,94 +155,10 @@ describe("the utilisation gauge", () => {
   });
 });
 
-describe("the numbers row", () => {
-  const SLOTS = ["left", "centre", "right"] as const;
-
-  it("puts all three slots on one line", () => {
-    const ys = SLOTS.map((slot) => bodySlotAnchor(AT, slot).y);
-    ys.forEach((y) => {
-      expect(y).toBeCloseTo(ys[0] as number, 9);
-    });
-  });
-
-  it("orders them left, centre, right", () => {
-    const xs = SLOTS.map((slot) => bodySlotAnchor(AT, slot).x);
-    expect(xs[0]).toBeLessThan(xs[1] as number);
-    expect(xs[1]).toBeLessThan(xs[2] as number);
-  });
-
-  it("leaves room for a line of text between the steppers and the gauge", () => {
-    // Half of a 15-unit line. The anchor being between its neighbours is not
-    // enough — the line straddles it, so the clearance has to hold for the
-    // glyphs rather than for the point.
-    const halfLine = 9;
-    const y = bodySlotAnchor(AT, "centre").y;
-
-    expect(y + halfLine).toBeLessThan(stepperBounds(AT, -1).minY);
-    expect(y - halfLine).toBeGreaterThan(utilisationBarBounds(AT).maxY);
-  });
-
-  it("clears the port discs, which reach into this row", () => {
-    // A two-port node puts a port at this height, and the corner slots are the
-    // ones at risk — they are anchored to the very edges the ports sit on.
-    const component = {
-      ports: { in: [{ key: "a" }, { key: "b" }], out: [{ key: "c" }] },
-    } as Parameters<typeof portAnchors>[1];
-
-    const left = bodySlotAnchor(AT, "left").x;
-    const right = bodySlotAnchor(AT, "right").x;
-
-    portAnchors(AT, component).forEach((anchor) => {
-      if (anchor.side === "in") expect(left).toBeGreaterThan(anchor.point.x + PORT_RADIUS);
-      else expect(right).toBeLessThan(anchor.point.x - PORT_RADIUS);
-    });
-  });
-
-  it("tracks the node when it moves", () => {
-    const moved = bodySlotAnchor({ x: 500, y: -200 }, "centre");
-    const origin = bodySlotAnchor(AT, "centre");
-
-    expect(moved.x - origin.x).toBeCloseTo(500, 6);
-    expect(moved.y - origin.y).toBeCloseTo(-200, 6);
-  });
-});
-
-describe("the replica count", () => {
-  it("sits centred between the two plates, so revealing them moves nothing", () => {
-    const minus = stepperBounds(AT, -1);
-    const plus = stepperBounds(AT, 1);
-    const count = replicaAnchor(AT);
-
-    expect(count.x).toBeGreaterThan(minus.maxX);
-    expect(count.x).toBeLessThan(plus.minX);
-    expect(count.y).toBeCloseTo((minus.minY + minus.maxY) / 2, 9);
-  });
-
-  it("shares its band with the plates, directly under the header", () => {
-    // Replicas are document state, so the count belongs on the document's side
-    // of the rule — adjacent to the header rather than at the foot.
-    expect(stepperBounds(AT, -1).maxY).toBeLessThan(headerBandBounds(AT).minY);
-    expect(stepperBounds(AT, -1).maxY).toBeGreaterThan(headerBandBounds(AT).minY - 8);
-  });
-
-  it("insets the plates far enough to clear the port discs", () => {
-    const component = {
-      ports: { in: [{ key: "a" }], out: [{ key: "b" }] },
-    } as Parameters<typeof portAnchors>[1];
-
-    portAnchors(AT, component).forEach((anchor) => {
-      const plate = stepperBounds(AT, anchor.side === "in" ? -1 : 1);
-      if (anchor.side === "in") expect(plate.minX).toBeGreaterThan(anchor.point.x + PORT_RADIUS);
-      else expect(plate.maxX).toBeLessThan(anchor.point.x - PORT_RADIUS);
-    });
-  });
-});
-
 describe("the failing badge", () => {
   it("pins to the far corner and overhangs it", () => {
-    // The app-icon idiom: centred just inside the corner so the disc hangs
-    // over it. That corner is the header band's now, and the overhang is what
-    // lets the badge share it with the replica count rather than displace it.
+    // The app-icon idiom: centred just inside the corner so the disc hangs over
+    // it, which keeps it clear of the row without shortening anything.
     const node = nodeBounds(AT);
     const centre = errorBadgeCentre(AT);
 
@@ -229,21 +168,49 @@ describe("the failing badge", () => {
     expect(centre.y + ERROR_BADGE_RADIUS).toBeGreaterThan(node.maxY);
   });
 
-  it("clears the replica steppers entirely", () => {
-    // Opposite corners: the steppers are on the near edge and this is on the
-    // far one. A mark overlapping a hit target would be clicked by accident.
-    const centre = errorBadgeCentre(AT);
-
-    [stepperBounds(AT, -1), stepperBounds(AT, 1)].forEach((stepper) => {
-      expect(stepper.maxY).toBeLessThan(centre.y - ERROR_BADGE_RADIUS);
-    });
-  });
-
   it("tracks the node when it moves", () => {
     const moved = errorBadgeCentre({ x: 500, y: -200 });
     const origin = errorBadgeCentre(AT);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);
+  });
+});
+
+describe("the ports", () => {
+  /**
+   * The radius came down from 11 with the strip, and this is why: 48 units tall
+   * puts two ports on one edge 16 apart, so at the old radius their discs
+   * overlapped each other and there was no telling which one a click meant.
+   */
+  it("keeps two discs on one edge from overlapping", () => {
+    const inputs = portAnchors(AT, componentWith(2, 1)).filter((each) => each.side === "in");
+    const gap = Math.abs((inputs[1]?.point.y ?? 0) - (inputs[0]?.point.y ?? 0));
+
+    expect(gap).toBeGreaterThanOrEqual(PORT_RADIUS * 2);
+  });
+
+  it("puts inputs on the near edge and outputs on the far one", () => {
+    const node = nodeBounds(AT);
+
+    portAnchors(AT, componentWith(1, 1)).forEach((anchor) => {
+      expect(anchor.point.x).toBe(anchor.side === "in" ? node.minX : node.maxX);
+    });
+  });
+
+  it("spreads them inside the face rather than on its corners", () => {
+    const node = nodeBounds(AT);
+
+    portAnchors(AT, componentWith(3, 2)).forEach((anchor) => {
+      expect(anchor.point.y).toBeGreaterThan(node.minY);
+      expect(anchor.point.y).toBeLessThan(node.maxY);
+    });
+  });
+});
+
+describe("the type mark", () => {
+  it("sits at the head of the row, with the name after it", () => {
+    expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x + TYPE_ICON_RADIUS);
+    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeGreaterThan(nodeBounds(AT).minX);
   });
 });

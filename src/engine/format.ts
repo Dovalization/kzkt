@@ -50,6 +50,21 @@ export const ERROR_FLOOR = 0.01;
 export const isFailing = (state: { errorRate: number }): boolean => state.errorRate >= ERROR_FLOOR;
 
 /**
+ * What fraction of what arrived never got served.
+ *
+ * `offeredRps - servedRps` over offered. Admission control opens that gap —
+ * `shedAbove` rejects past a threshold rather than queueing forever — and this
+ * was computed on every solve and displayed on no surface at all until the hover
+ * reveal, so a node dropping 40% of its traffic said so nowhere.
+ *
+ * Here rather than beside either reader for the reason `ERROR_FLOOR` is: the
+ * reveal and the inspector both print it, and two derivations of one quantity is
+ * how they end up disagreeing.
+ */
+export const shedFractionOf = (state: { offeredRps: number; servedRps: number }): number =>
+  state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.servedRps) / state.offeredRps : 0;
+
+/**
  * A latency, at the precision the reader can act on.
  *
  * A tenth below 100ms and none above. Under a hundred the tenth is signal —

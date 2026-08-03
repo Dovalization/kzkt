@@ -1,6 +1,6 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
-import { containsPoint, nodeBounds, portAnchors, portBounds, stepperBounds } from "./node-geometry";
+import { containsPoint, nodeBounds, portAnchors, portBounds } from "./node-geometry";
 
 import type { Point, Projector } from "./projection";
 import type { ComponentDef, Scene } from "./schema";
@@ -26,19 +26,22 @@ export interface ScreenRect {
 /**
  * What is under the pointer, as a union rather than an id plus a few booleans.
  *
- * A drag means something different for each of these — reposition, step a
- * count, pull a new edge — so the controls switch on it once instead of asking
- * three questions in a row and getting the order subtly wrong.
+ * A drag means something different for each of these — reposition, pull a new
+ * edge, select — so the controls switch on it once instead of asking questions
+ * in a row and getting the order subtly wrong.
+ *
+ * There used to be a `replicas` hit, for the stepper plates on the node face.
+ * The face is a strip now with no room for them: the count is text and its
+ * controls live in the hover reveal, as real buttons a keyboard can reach.
  */
 export type Hit =
   | { kind: "node"; nodeId: string }
-  | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
   | { kind: "edge"; edgeId: string };
 
 /**
- * Ports, then the stepper, then the body — the order they sit in on the face.
- * The pointer has to agree with the eye about what is on top.
+ * Ports, then the body — the order they sit in on the face. The pointer has to
+ * agree with the eye about what is on top.
  */
 const hitWithin = (
   nodeId: string,
@@ -50,11 +53,6 @@ const hitWithin = (
     ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
     : undefined;
   if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
-
-  const stepped = ([-1, 1] as const).find((delta) =>
-    containsPoint(stepperBounds(position, delta), world),
-  );
-  if (stepped) return { kind: "replicas", nodeId, delta: stepped };
 
   if (containsPoint(nodeBounds(position), world)) return { kind: "node", nodeId };
 

@@ -83,7 +83,13 @@ disagreement, it's rework.
 - **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — for accounts and cloud
   save only. See invariant 12: the engine never touches either
 - IndexedDB for local persistence, compressed URL for sharing
-- **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for chrome
+- **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for chrome —
+  including **over** the canvas. `node-controls.tsx` is an HTML overlay inside the board
+  host, `pointer-events: none` except on its buttons, so the canvas keeps every drag,
+  marquee and connect gesture and world-space picking stays the only model. Reach for a
+  shadcn primitive before drawing a control in Pixi: a popover in Pixi means writing text
+  layout, flip-when-it-would-clip and focus management from scratch, and a `lucide-react`
+  glyph avoids the SVG-parser traps in `docs/pixi-notes.md` entirely
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`
 - Dark spatial vector aesthetic — grid background, tilted group planes, chrome that
@@ -186,7 +192,10 @@ importing `@/render` (BD001), and a server-only module missing its marker (BD002
 ## Do not
 
 - Do not add a "configure before you can run" step anywhere
-- Do not put node properties in a modal. Sidebar, selection-driven, nodes _and_ edges
+- Do not put node properties in a modal. Sidebar, selection-driven, nodes _and_ edges.
+  A **popover anchored to the node** is not a modal and is allowed — `node-controls.tsx`
+  puts every solver figure and the replica stepper behind one button per node, because
+  the face is a 192×48 strip with room for a name, a count and a gauge and nothing else
 - Do not build discrete-event simulation. Closed-form propagation plus a fixed point
 - Do not copy code from `another project` — no LICENSE, all rights reserved.
   The aesthetic and the architectural pattern are fine; the code is not

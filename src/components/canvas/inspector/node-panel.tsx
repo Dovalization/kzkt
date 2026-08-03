@@ -1,7 +1,12 @@
 "use client";
 
-import { formatErrorRate, formatLatency, formatRps, formatUtilisation } from "@/engine/format";
-import { shedFractionOf } from "@/render/node-labels";
+import {
+  formatErrorRate,
+  formatLatency,
+  formatRps,
+  formatUtilisation,
+  shedFractionOf,
+} from "@/engine/format";
 
 import { useSceneStore } from "../scene-provider";
 import { BlastRadius } from "./blast-radius";

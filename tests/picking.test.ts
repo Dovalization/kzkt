@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolvePositions } from "@/engine/layout";
+import { NODE_FOOTPRINT } from "@/engine/node-geometry";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -86,15 +87,23 @@ describe("pickNodeAt", () => {
   });
 
   it("keeps its hit area tied to the footprint, not to a pixel radius", () => {
-    // A point just outside the footprint's world edge, checked while zoomed
-    // out far enough that the whole node covers a handful of pixels.
+    // A point just outside the footprint's world edge, checked while zoomed out
+    // far enough that the whole node covers a handful of pixels.
+    //
+    // Derived from `NODE_FOOTPRINT` rather than written as a number: this was
+    // `y: 40` for a 96-unit-tall card and silently became a point OUTSIDE the
+    // face when it became a 48-unit strip, so the test failed for the right
+    // reason and for no useful one.
     const scene = board();
     const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
     const projector = createProjector(camera, SCREEN);
-    const justOutside = projector.project({ x: 0, y: 60 });
+    const halfHeight = NODE_FOOTPRINT.height / 2;
+
+    const justOutside = projector.project({ x: 0, y: halfHeight + 12 });
+    const justInside = projector.project({ x: 0, y: halfHeight - 4 });
 
     expect(pickNodeAt(scene, projector, justOutside)).toBeUndefined();
-    expect(pickNodeAt(scene, projector, projector.project({ x: 0, y: 40 }))).toBe("middle");
+    expect(pickNodeAt(scene, projector, justInside)).toBe("middle");
   });
 
   it("finds nothing on empty board, however far off screen", () => {

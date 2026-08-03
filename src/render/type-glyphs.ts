@@ -1,23 +1,8 @@
-import {
-  Boxes,
-  Cloud,
-  Database,
-  DatabaseZap,
-  Hourglass,
-  Layers,
-  PowerOff,
-  Radio,
-  Server,
-  TrendingDown,
-  TriangleAlert,
-  Users,
-} from "lucide";
+import { Boxes, Cloud, Database, DatabaseZap, Layers, Radio, Server, Users } from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
-import { STATUS_COLOUR } from "./palette";
-
 import type { Point } from "@/engine/projection";
-import type { Archetype, ComponentDef, NodeState, NodeStatus } from "@/engine/schema";
+import type { Archetype, ComponentDef, NodeState } from "@/engine/schema";
 
 /**
  * What a node IS, as a mark rather than a word.
@@ -301,33 +286,3 @@ export const typeGlyphFor =
     const icon = BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];
     return { ...icon, colour };
   };
-
-/**
- * The status mark, and only for the statuses worth marking.
- *
- * Four glyphs chosen to differ in SILHOUETTE rather than in hue, because the
- * point of having them is that hue was not enough. An hourglass, a falling line,
- * a warning triangle and a killed switch are four different shapes at eighteen
- * pixels; amber and orange are not.
- *
- * `idle` and `healthy` return nothing. Marking the default would put a badge on
- * every node in a working design, which is the same as marking none of them.
- *
- * `zap` would have been the obvious mark for `down` and is unavailable — its
- * path compresses arc flags, which Pixi's parser calls malformed. That is the
- * same trap `cache` hit, and the reason it draws `database-zap`.
- */
-const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
-  queueing: { name: "hourglass", node: Hourglass as IconNode },
-  shedding: { name: "trending-down", node: TrendingDown as IconNode },
-  saturated: { name: "triangle-alert", node: TriangleAlert as IconNode },
-  down: { name: "power-off", node: PowerOff as IconNode },
-};
-
-export const statusGlyphFor = (drawable: DrawableLike): ResolvedGlyph | undefined => {
-  const status = drawable.state?.status;
-  if (!status) return undefined;
-
-  const icon = BY_STATUS[status];
-  return icon ? { ...icon, colour: STATUS_COLOUR[status] } : undefined;
-};

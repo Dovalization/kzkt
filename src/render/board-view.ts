@@ -1,11 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import {
-  STATUS_GLYPH_RADIUS,
-  statusGlyphCentre,
-  TYPE_ICON_RADIUS,
-  typeIconCentre,
-} from "@/engine/node-geometry";
+import { TYPE_ICON_RADIUS, typeIconCentre } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 
@@ -14,7 +9,7 @@ import { drawEdges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
-import { drawGlyphs, type PooledIcon, statusGlyphFor, typeGlyphFor } from "./type-glyphs";
+import { drawGlyphs, type PooledIcon, typeGlyphFor } from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
 import type { Hovered } from "@/store/interaction-store";
@@ -150,8 +145,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const overlay = new Graphics();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
-  // Its own pool: a node draws two marks, and one of them changes with status.
-  const statusPool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
@@ -235,14 +228,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
       drawables,
       typeGlyphFor(PALETTE.labelDim),
-    );
-    drawGlyphs(
-      icons,
-      statusPool,
-      (drawable) => projector.project(statusGlyphCentre(drawable.position)),
-      (drawable) => Math.max(3.5, STATUS_GLYPH_RADIUS * projector.scaleAt(drawable.position)),
-      drawables,
-      statusGlyphFor,
     );
     drawLabels(labels, labelPool, projector, drawables);
     drawOverlay(overlay, projector, loop.marquee, loop.pending);

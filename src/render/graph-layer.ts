@@ -5,12 +5,9 @@ import { placedNodes } from "@/engine/layout";
 import {
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
-  headerBandBounds,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
-  rectCentre,
-  stepperBounds,
   utilisationBarBounds,
   utilisationFillBounds,
   type WorldRect,
@@ -102,7 +99,7 @@ export const drawNodes = (
   projector: Projector,
   drawables: DrawableNode[],
   selection: ReadonlySet<string>,
-  /** The node under the pointer, if any — see `revealsControls`. */
+  /** The node under the pointer, if any — brightens its ports. */
   hoveredNode: string | undefined,
   /** True while an edge is being pulled, which is when every port matters. */
   isConnecting: boolean,
@@ -111,11 +108,10 @@ export const drawNodes = (
 
   drawables.forEach(({ id, position, component, state }) => {
     const selected = selection.has(id);
-    // Hover OR selection, because a touch pointer has no hover — tap-to-select
-    // is the only way the plates are reachable without a mouse. `pickAt` is
-    // gated on the same predicate, or a tap on an invisible plate would change
-    // a replica count nobody could see.
-    const revealsControls = selected || hoveredNode === id;
+    // What the node reveals rather than states. The plates are gone, so this is
+    // now only about the ports — but hover still matters for them, and selection
+    // still counts because a touch pointer has no hover at all.
+    const isAddressed = selected || hoveredNode === id;
     const scale = projector.scaleAt(position);
     const status = state?.status;
 
@@ -123,18 +119,10 @@ export const drawNodes = (
       graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
     }
 
-    drawHeaderBand(graphics, projector, position, scale);
-
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
       // After the bar, so the badge overlaps its corner rather than the reverse.
       drawErrorBadge(graphics, projector, position, state, scale);
-    }
-
-    if (revealsControls) {
-      ([-1, 1] as const).forEach((delta) => {
-        drawStepper(graphics, projector, position, delta, scale);
-      });
     }
 
     // The outline goes on LAST, after the band. They share the far edge, and a
@@ -162,7 +150,7 @@ export const drawNodes = (
     // board for attention, and they are only actionable during a drag. Faded at
     // rest, full while you are on the node or already pulling an edge — which is
     // when you need to see every port, not just this node's.
-    const portAlpha = isConnecting || revealsControls ? 0.95 : 0.28;
+    const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
 
     portAnchors(position, component).forEach((anchor) => {
       const centre = projector.project(anchor.point);
@@ -171,89 +159,6 @@ export const drawNodes = (
         alpha: portAlpha,
       });
     });
-  });
-};
-
-/**
- * The header band: a lighter strip across the far edge, ruled off below.
- *
- * The rule is drawn as its own segment rather than as the band's stroke. A
- * stroked rectangle would also outline the three edges the band shares with the
- * face, doubling the node's own outline along them — and the doubling would be
- * offset by half a stroke width, so it would read as a misprint rather than as
- * a heavier line.
- */
-const drawHeaderBand = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  scale: number,
-): void => {
-  const band = headerBandBounds(position);
-  if (traceRect(graphics, projector, band)) {
-    graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.92 });
-  }
-
-  const left = projector.project({ x: band.minX, y: band.minY });
-  const right = projector.project({ x: band.maxX, y: band.minY });
-
-  graphics
-    .moveTo(left.x, left.y)
-    .lineTo(right.x, right.y)
-    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, 1 * scale), alpha: 0.75 });
-};
-
-type Segment = readonly [Point, Point];
-
-/**
- * The glyph on a stepper plate: a minus, or a plus, as line segments.
- *
- * Segments rather than a font glyph because the plate is a quad on a receding
- * plane — a `Text` would sit at a fixed pixel size over a surface that does
- * not, and drift off the plate as the board tilts. A plus is a minus with one
- * more stroke, which is what this says.
- */
-const stepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Segment[] => {
-  const horizontal: Segment = [
-    { x: centre.x - arm, y: centre.y },
-    { x: centre.x + arm, y: centre.y },
-  ];
-  if (delta === -1) return [horizontal];
-
-  const vertical: Segment = [
-    { x: centre.x, y: centre.y - arm },
-    { x: centre.x, y: centre.y + arm },
-  ];
-  return [horizontal, vertical];
-};
-
-/** How much of the plate the glyph spans, as a fraction of its width. */
-const GLYPH_ARM_RATIO = 0.28;
-
-/** One plate of the replica stepper, with its glyph on it. */
-const drawStepper = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  delta: -1 | 1,
-  scale: number,
-): void => {
-  const bounds = stepperBounds(position, delta);
-  if (!traceRect(graphics, projector, bounds)) return;
-
-  graphics
-    .fill({ color: PALETTE.stepperFill, alpha: 0.9 })
-    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, 1 * scale) });
-
-  const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
-
-  stepperGlyph(rectCentre(bounds), arm, delta).forEach(([from, to]) => {
-    const fromScreen = projector.project(from);
-    const toScreen = projector.project(to);
-    graphics
-      .moveTo(fromScreen.x, fromScreen.y)
-      .lineTo(toScreen.x, toScreen.y)
-      .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.8 * scale), cap: "round" });
   });
 };
 

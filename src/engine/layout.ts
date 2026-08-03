@@ -39,7 +39,7 @@ export interface PlacedNode {
  * carried a guard against an absence this function's own construction rules
  * out. Pairing them up front deletes the lookup and the guard together.
  */
-export function placedNodes(scene: Scene): PlacedNode[] {
+export function placedNodes(scene: Pick<Scene, "nodes" | "layout">): PlacedNode[] {
   return scene.nodes.map((node, index) => ({
     node,
     position: scene.layout?.[node.id] ?? fallbackPosition(index),

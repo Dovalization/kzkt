@@ -88,21 +88,6 @@ export function attachViewportControls({
     );
   };
 
-  const stepReplicas = (nodeId: string, delta: -1 | 1) => {
-    const node = scene.getState().scene.nodes.find((each) => each.id === nodeId);
-    if (!node) return;
-
-    // Clamped here rather than left to the reducer to reject: pressing `−` on a
-    // node already at zero is a no-op the user expects, not a mistake to throw
-    // over.
-    const replicas = Math.max(0, node.replicas + delta);
-    if (replicas === node.replicas) return;
-
-    scene
-      .getState()
-      .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
-  };
-
   /**
    * The board's own surface, as opposed to a DOM overlay sitting on it.
    *
@@ -143,25 +128,6 @@ export function attachViewportControls({
     if (hit.kind === "edge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
       return;
-    }
-
-    // Gated on the plate being VISIBLE, not merely on the geometry. `pickAt`
-    // answers from `stepperBounds` alone, and the plates now draw only while the
-    // node is hovered or selected — so without this a tap on empty-looking face
-    // would change a replica count through a control nobody could see. Touch is
-    // where that actually happens: there is no hover, so the first tap has to
-    // select and the second act.
-    if (hit.kind === "replicas") {
-      const { hovered, selection } = interaction.getState();
-      const isRevealed =
-        selection.nodes.has(hit.nodeId) || (hovered?.kind === "node" && hovered.id === hit.nodeId);
-
-      if (isRevealed) {
-        stepReplicas(hit.nodeId, hit.delta);
-        return;
-      }
-      // Not revealed: fall through and treat it as a tap on the node, which
-      // selects it and therefore reveals the plates for the next tap.
     }
 
     // Only an OUTPUT port starts a connection. An input port falls through to
