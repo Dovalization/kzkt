@@ -111,3 +111,25 @@ const byRank = (left: Finding, right: Finding): number =>
  */
 export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
   suppressed([...context.solution.findings, ...evaluateRules(rules, context)], rules).sort(byRank);
+
+/**
+ * The one finding to show on each edge, for a surface with room for one line.
+ *
+ * Takes what `collectFindings` returned, in the order it returned it — "worst"
+ * is defined as "first", not recomputed. That is the whole reason this lives
+ * beside `byRank` rather than in the renderer: a chip on the board and the
+ * panel's top row disagreeing about which finding matters most on an edge would
+ * be two rankings, and the second one would be the one nobody knew existed.
+ *
+ * One finding names several subjects (`evaluateRules` is deliberately one
+ * finding per rule), so a rule firing on four edges puts the same chip on all
+ * four. That is the claim the rule made.
+ */
+export const worstFindingByEdge = (ranked: readonly Finding[]): ReadonlyMap<string, Finding> =>
+  ranked.reduce<Map<string, Finding>>((byEdge, finding) => {
+    finding.subjects.forEach((subject) => {
+      if (subject.kind !== "edge" || byEdge.has(subject.id)) return;
+      byEdge.set(subject.id, finding);
+    });
+    return byEdge;
+  }, new Map());

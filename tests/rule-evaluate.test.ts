@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { ruleContext } from "@/engine/rules/context";
-import { collectFindings, evaluateRules } from "@/engine/rules/evaluate";
+import { collectFindings, evaluateRules, worstFindingByEdge } from "@/engine/rules/evaluate";
 import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 import { checkSupersession } from "@/lib/registry-validate";
 
-import type { Edge, Matcher, Rule, Scene } from "@/engine/schema";
+import type { Edge, Finding, Matcher, Rule, Scene } from "@/engine/schema";
 
 /**
  * Rules to findings, and both lists ranked as one.
@@ -313,5 +313,74 @@ describe("supersededBy", () => {
         "registry/rules",
       ),
     ).not.toThrow();
+  });
+});
+
+/**
+ * The reduction the board depends on: one chip per edge, and it must be the
+ * same finding the panel puts at the top of the list for that edge.
+ *
+ * Findings are built here rather than solved for, because what is under test is
+ * the reduction over an ALREADY-RANKED list — feeding it a real solve would
+ * test `byRank` a second time and say nothing about this.
+ */
+describe("worstFindingByEdge", () => {
+  const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Finding => ({
+    ruleId,
+    severity,
+    subjects: edges.map((id) => ({ kind: "edge", id })),
+    title: ruleId,
+    message: `${ruleId} fired`,
+    explain: `why ${ruleId} fired`,
+  });
+
+  it("keeps the first finding naming an edge, not the last", () => {
+    const byEdge = worstFindingByEdge([
+      finding("worst", "error", ["a"]),
+      finding("milder", "warn", ["a"]),
+    ]);
+
+    expect(byEdge.get("a")?.ruleId).toBe("worst");
+  });
+
+  it("puts one finding on every edge it names", () => {
+    const byEdge = worstFindingByEdge([finding("broad", "warn", ["a", "b", "c"])]);
+
+    expect([...byEdge.keys()].sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("ignores the nodes a finding names", () => {
+    const mixed: Finding = {
+      ...finding("mixed", "error", ["a"]),
+      subjects: [
+        { kind: "node", id: "api" },
+        { kind: "edge", id: "a" },
+      ],
+    };
+
+    expect([...worstFindingByEdge([mixed]).keys()]).toEqual(["a"]);
+  });
+
+  it("agrees with the panel's own order", () => {
+    // The board and the panel read one ranked list. If this ever disagreed, an
+    // edge would carry a chip for a finding the sidebar ranked below another
+    // one about the same edge — two rankings, and nobody would know.
+    const ranked = collectFindings(
+      [
+        rule("edge.mild", "info", syncEdge),
+        rule("edge.bad", "error", syncEdge),
+        rule("edge.middling", "warn", syncEdge),
+      ],
+      contextAt(1),
+    );
+    const byEdge = worstFindingByEdge(ranked);
+    expect(byEdge.size).toBeGreaterThan(0);
+
+    byEdge.forEach((worst, edgeId) => {
+      const first = ranked.find((each) =>
+        each.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId),
+      );
+      expect(worst).toBe(first);
+    });
   });
 });
