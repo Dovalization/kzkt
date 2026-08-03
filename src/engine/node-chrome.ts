@@ -97,7 +97,19 @@ export const nameAnchor = (position: Point): Point => ({
  * The band is the full width of the card rather than a corner, which is what makes
  * it a place a second mark can go.
  */
-const BAND = { radius: 9, gap: 7, spacing: 5 };
+const BAND = {
+  radius: 9,
+  gap: 7,
+  /**
+   * Between two discs' edges. Tight on purpose: the badges are one reading — "here is
+   * everything wrong with this node" — and spacing them like separate objects made a node
+   * with three of them look like three unrelated marks that happened to line up.
+   *
+   * It does not need to be wide to separate them, because each disc is stroked in the field
+   * colour: there is already a ring of board between any two.
+   */
+  spacing: 3,
+};
 
 export const STATUS_BADGE_RADIUS = BAND.radius;
 
