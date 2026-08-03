@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { edgeAnchorPoint, edgeApexPoint } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import { NODE_FOOTPRINT } from "@/engine/node-geometry";
-import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
+import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { PORT_RADIUS } from "@/engine/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -13,10 +14,8 @@ const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
 
 /** The node under a point, ignoring edge hits — what these assertions are about. */
-const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) => {
-  const hit = pickAt(scene, REGISTRY, projector, point);
-  return hit && hit.kind !== "edge" ? hit.nodeId : undefined;
-};
+const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) =>
+  hitNodeId(pickAt(scene, REGISTRY, projector, point));
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 
@@ -219,5 +218,88 @@ describe("screenRectFrom", () => {
       minY: 20,
       maxY: 80,
     });
+  });
+});
+
+/**
+ * The finding disc at the middle of an edge.
+ *
+ * Two properties, and the second is the one worth a test: the disc must WIN the
+ * pointer from the line it sits on, and it must exist only where one is drawn.
+ * Getting the first wrong makes the mark unhoverable — the line's tolerance is
+ * more than twice the disc's radius, so it would swallow every pointer that got
+ * close. Getting the second wrong puts an invisible hit target at the middle of
+ * every edge on the board.
+ */
+describe("the finding disc on an edge", () => {
+  /*
+   * Two nodes, not the usual three. `board()` puts `middle` at the origin,
+   * which is exactly where a left-to-right edge's apex lands — and a node wins
+   * the pointer over anything on an edge, correctly. The disc would have been
+   * unreachable for a reason that has nothing to do with what is under test.
+   */
+  const flagged = (): Scene => ({
+    ...board(),
+    nodes: [node("left"), node("right")],
+    edges: [
+      {
+        id: "left-right",
+        from: { node: "left" },
+        to: { node: "right" },
+        mode: "sync",
+        fanout: 1,
+      },
+    ],
+  });
+
+  /** The disc's own centre, projected — the pixel a pointer would be on. */
+  const discPixel = (scene: Scene, projector: Projector) => {
+    const positions = resolvePositions(scene);
+    const edge = scene.edges[0];
+    const from = positions.get(edge?.from.node ?? "");
+    const to = positions.get(edge?.to.node ?? "");
+    if (!from || !to) throw new Error("the fixture lost an endpoint");
+
+    const component = REGISTRY.get("compute.app_server");
+
+    return projector.project(
+      edgeApexPoint(
+        edgeAnchorPoint(from, component, "out", undefined),
+        edgeAnchorPoint(to, component, "in", undefined),
+      ),
+    );
+  };
+
+  it("takes the pointer from the line it sits on, at every camera", () => {
+    const scene = flagged();
+
+    CAMERAS.forEach(({ name, camera }) => {
+      const projector = createProjector(camera, SCREEN);
+      const hit = pickAt(scene, REGISTRY, projector, discPixel(scene, projector), {
+        flaggedEdges: new Set(["left-right"]),
+      });
+
+      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right" });
+    });
+  });
+
+  it("is not there when the edge carries no finding", () => {
+    const scene = flagged();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    // Same pixel, no flag: the line underneath answers instead. Nothing is
+    // drawn there, so nothing may be hit there.
+    expect(pickAt(scene, REGISTRY, projector, discPixel(scene, projector))).toEqual({
+      kind: "edge",
+      edgeId: "left-right",
+    });
+  });
+
+  it("names an edge rather than a node", () => {
+    // `hitNodeId` used to be `kind !== "edge"`, which silently reported an edge
+    // id as a node's the moment a second edge-shaped hit existed.
+    expect(hitNodeId({ kind: "edgeBadge", edgeId: "left-right" })).toBeUndefined();
+    expect(hitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
+    expect(hitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
   });
 });

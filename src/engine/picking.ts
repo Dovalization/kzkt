@@ -1,4 +1,9 @@
-import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
+import {
+  distanceToEdge,
+  EDGE_HIT_DISTANCE,
+  edgeAnchorPoint,
+  edgeBadgeBounds,
+} from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
 import { nodeHitBounds, statusBadgeBounds } from "./node-chrome";
 import { containsPoint, stepperLayout } from "./node-geometry";
@@ -30,6 +35,14 @@ import type { ComponentDef, Scene } from "./schema";
 export interface BoardShowing {
   marks?: ReadonlyMap<string, number>;
   addressed?: ReadonlySet<string>;
+  /**
+   * Edges carrying a finding disc, so only a drawn mark is a hittable one.
+   *
+   * The ids rather than the findings: a hit test decides WHAT was pointed at,
+   * and which finding that is belongs to whoever renders the answer. Passing
+   * `Finding` here would put a rules-layer type in the geometry.
+   */
+  flaggedEdges?: ReadonlySet<string>;
 }
 
 export interface ScreenRect {
@@ -67,7 +80,32 @@ export type Hit =
    */
   | { kind: "badge"; nodeId: string; index: number }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
+  /**
+   * The finding disc at the middle of an edge's curve.
+   *
+   * No index, unlike a node's badge row: an edge carries the ONE worst finding
+   * naming it, because there is one place on a curve where a mark can go without
+   * a second one colliding with it.
+   */
+  | { kind: "edgeBadge"; edgeId: string }
   | { kind: "edge"; edgeId: string };
+
+/**
+ * The node a hit is ON, or nothing for the two kinds that name an edge.
+ *
+ * Written as one definition because it was four inline `kind !== "edge"` checks,
+ * and every one of them became wrong the moment a second edge-shaped hit
+ * existed: `edgeBadge` carries an `edgeId`, so "not an edge" stopped meaning
+ * "has a `nodeId`". The compiler caught all four, which is the argument for the
+ * union being spelled out rather than a `kind` plus an optional id — and the
+ * argument for asking the question here once.
+ *
+ * `hoveredNodeId` is the same question about a `Hovered` and stays separate:
+ * that one deliberately answers YES for a badge, because hovering a mark
+ * addresses its node, and a hit on a mark is a click on the mark.
+ */
+export const hitNodeId = (hit: Hit | undefined): string | undefined =>
+  hit && hit.kind !== "edge" && hit.kind !== "edgeBadge" ? hit.nodeId : undefined;
 
 /**
  * Ports, then the body — the order they sit in on the face. The pointer has to
@@ -163,8 +201,67 @@ export function pickAt(
   );
 
   // Nodes are drawn over edges, so they win the pointer over them too.
-  return nearestNode?.hit ?? nearestEdge(scene, components, resolvePositions(scene), world);
+  if (nearestNode) return nearestNode.hit;
+
+  const positions = resolvePositions(scene);
+
+  // The disc is drawn ON the line, so it takes the pointer from it. Without this
+  // the mark would be unhoverable everywhere except its outer rim, since the
+  // line's own tolerance is more than twice the disc's radius.
+  return (
+    flaggedBadge(scene, components, positions, world, showing.flaggedEdges) ??
+    nearestEdge(scene, components, positions, world)
+  );
 }
+
+/** The endpoints an edge is drawn between, or nothing if either end is missing. */
+const edgeSpan = (
+  scene: Scene,
+  components: ReadonlyMap<string, ComponentDef>,
+  positions: ReadonlyMap<string, Point>,
+  edge: Scene["edges"][number],
+): [Point, Point] | undefined => {
+  const componentOf = (nodeId: string) => {
+    const node = scene.nodes.find((each) => each.id === nodeId);
+    return node ? components.get(node.component) : undefined;
+  };
+
+  const from = positions.get(edge.from.node);
+  const to = positions.get(edge.to.node);
+  if (!from || !to) return undefined;
+
+  return [
+    edgeAnchorPoint(from, componentOf(edge.from.node), "out", edge.from.port),
+    edgeAnchorPoint(to, componentOf(edge.to.node), "in", edge.to.port),
+  ];
+};
+
+/**
+ * A finding disc under the pointer, and only on an edge that is drawing one.
+ *
+ * Gated on `flaggedEdges` for the reason the stepper plates are gated on being
+ * addressed: a control nobody can see must be a control nobody can hit. Ungated,
+ * the middle of every edge on the board would swallow the pointer from the line
+ * and report a mark that is not there.
+ */
+const flaggedBadge = (
+  scene: Scene,
+  components: ReadonlyMap<string, ComponentDef>,
+  positions: ReadonlyMap<string, Point>,
+  world: Point,
+  flagged: ReadonlySet<string> | undefined,
+): Hit | undefined => {
+  if (!flagged || flagged.size === 0) return undefined;
+
+  const found = scene.edges.find((edge) => {
+    if (!flagged.has(edge.id)) return false;
+    const span = edgeSpan(scene, components, positions, edge);
+
+    return span !== undefined && containsPoint(edgeBadgeBounds(...span), world);
+  });
+
+  return found ? { kind: "edgeBadge", edgeId: found.id } : undefined;
+};
 
 /**
  * The edge running closest to a world point, within a generous tolerance.
@@ -179,22 +276,12 @@ const nearestEdge = (
   positions: ReadonlyMap<string, Point>,
   world: Point,
 ): Hit | undefined => {
-  const componentOf = (nodeId: string) => {
-    const node = scene.nodes.find((each) => each.id === nodeId);
-    return node ? components.get(node.component) : undefined;
-  };
-
   const closest = scene.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
-      const from = positions.get(edge.from.node);
-      const to = positions.get(edge.to.node);
-      if (!from || !to) return nearest;
+      const span = edgeSpan(scene, components, positions, edge);
+      if (!span) return nearest;
 
-      const distance = distanceToEdge(
-        edgeAnchorPoint(from, componentOf(edge.from.node), "out", edge.from.port),
-        edgeAnchorPoint(to, componentOf(edge.to.node), "in", edge.to.port),
-        world,
-      );
+      const distance = distanceToEdge(...span, world);
       if (distance > EDGE_HIT_DISTANCE) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };

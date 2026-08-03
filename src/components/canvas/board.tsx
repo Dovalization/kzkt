@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
+import { worstFindingByEdge } from "@/engine/rules/evaluate";
 import { writeClassIdsOf } from "@/engine/workload";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
@@ -15,6 +16,8 @@ import {
   type PendingConnection,
 } from "@/render/board-view";
 
+import { EdgeFindingTooltip } from "./edge-finding-tooltip";
+import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
 import { useSceneStore } from "./scene-provider";
@@ -68,6 +71,17 @@ export function Board() {
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
   const solution = useSolution();
+  const findings = useFindings();
+
+  /**
+   * One finding per edge, reduced here rather than in the renderer.
+   *
+   * The same direction `writeClasses` goes in: this file is the seam between
+   * the stores and the board, so what crosses it is resolved. `render/` holding
+   * its own idea of which finding is worst would be a second ranking, and the
+   * panel's is the one that exists.
+   */
+  const edgeFindings = useMemo(() => worstFindingByEdge(findings), [findings]);
 
   /**
    * The live scene handle, and the latest solution for the creation path to
@@ -80,11 +94,21 @@ export function Board() {
    */
   const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
+  const edgeFindingsRef = useRef(edgeFindings);
 
   useEffect(() => {
     solutionRef.current = solution;
     viewRef.current?.update({ solution });
   }, [solution]);
+
+  // Its own arm, like every subscription below: one pushed value per effect, so
+  // a change to either is not a reason to re-push both. Findings are a separate
+  // mechanism from the solve rather than a field of it — `FindingsProvider`
+  // nests inside the solution provider precisely to say so.
+  useEffect(() => {
+    edgeFindingsRef.current = edgeFindings;
+    viewRef.current?.update({ edgeFindings });
+  }, [edgeFindings]);
 
   // Stable, or the effect below tears the canvas down on every render.
   const onInsertRequested = useCallback((request: InsertionRequest) => {
@@ -124,6 +148,7 @@ export function Board() {
         camera,
         selection: selection.nodes,
         selectedEdges: selection.edges,
+        edgeFindings: edgeFindingsRef.current,
         hovered,
         writeClasses: writeClassIdsOf(sceneStore.getState().workload),
         marquee: marqueeRect(gesture),
@@ -173,6 +198,8 @@ export function Board() {
       // The same ref the renderer draws from, so the pointer and the eye cannot be
       // looking at two different solve results.
       solution: () => solutionRef.current,
+      // Likewise: the discs the pointer can hit are exactly the ones being drawn.
+      edgeFindings: () => edgeFindingsRef.current,
       onInsertRequested,
     });
 
@@ -237,6 +264,7 @@ export function Board() {
   return (
     <div className="board" ref={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
+      <EdgeFindingTooltip hostRef={hostRef} />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}

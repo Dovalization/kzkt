@@ -98,7 +98,17 @@ export type Hovered =
    * that got the per-node HTML overlay deleted. `viewport-controls` clears hover the moment
    * a gesture starts, so a stale rect is never a visible one.
    */
-  | { kind: "badge"; id: string; index: number; screen: ScreenRect };
+  | { kind: "badge"; id: string; index: number; screen: ScreenRect }
+  /**
+   * The finding disc on an edge, and the rectangle it occupies on screen.
+   *
+   * `id` is the EDGE's, and there is no index: a curve has one place a mark can sit,
+   * so an edge carries the single worst finding naming it rather than a row.
+   * Everything said above about the rect applies unchanged — it is the disc's own box,
+   * snapshotted, because anchoring to the pointer jitters and projecting in React
+   * re-renders on every pan.
+   */
+  | { kind: "edgeBadge"; id: string; screen: ScreenRect };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
@@ -120,9 +130,15 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
  * Both count as the node: hovering a warning should still brighten that node's ports and
  * reveal its stepper, because the mark belongs to it. Without this, a pointer crossing the
  * status badge row would make the node's own controls disappear.
+ *
+ * Written as "these two kinds carry a node id" rather than "anything that is not an edge".
+ * The negative form was correct with three kinds and became a bug with four: `edgeBadge.id`
+ * is an EDGE's, and `!== "edge"` would have handed it back as a node's — reaching the
+ * stepper's addressed set and `drawNodes`, where a UUID that matches no node fails silently
+ * rather than loudly.
  */
 export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined =>
-  hovered && hovered.kind !== "edge" ? hovered.id : undefined;
+  hovered?.kind === "node" || hovered?.kind === "badge" ? hovered.id : undefined;
 
 export interface InteractionState {
   camera: Camera;

@@ -1,12 +1,10 @@
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
-import { statusBadgeBounds } from "@/engine/node-chrome";
 import { statusBadgesFor } from "@/engine/node-figures";
-import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
+import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
   EMPTY_SELECTION,
-  type Hovered,
   hoveredNodeId,
   type InteractionStore,
   sameHovered,
@@ -16,7 +14,9 @@ import {
 } from "@/store/interaction-store";
 import { type SceneStore } from "@/store/scene-store";
 
-import type { ComponentDef, SolveResult } from "@/engine/schema";
+import { hoveredAt } from "./hover-target";
+
+import type { ComponentDef, Finding, SolveResult } from "@/engine/schema";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
@@ -60,6 +60,14 @@ export interface ViewportControlsOptions {
    */
   solution: () => SolveResult | undefined;
   /**
+   * The worst finding naming each edge, read lazily for the same reason.
+   *
+   * Same job `solution` does for the badge row: an edge's finding disc is drawn
+   * conditionally, so the pointer needs the same list the renderer drew from or
+   * it will report a mark that is not there — or miss one that is.
+   */
+  edgeFindings: () => ReadonlyMap<string, Finding>;
+  /**
    * Called when an edge is released on empty board. The insertion menu is
    * React, so the decision is handed up rather than reached for here.
    */
@@ -72,6 +80,7 @@ export function attachViewportControls({
   scene,
   components,
   solution,
+  edgeFindings,
   onInsertRequested,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -99,7 +108,7 @@ export function attachViewportControls({
     const onNode = hoveredNodeId(hovered);
     if (onNode !== undefined) addressed.add(onNode);
 
-    return { marks, addressed };
+    return { marks, addressed, flaggedEdges: new Set(edgeFindings().keys()) };
   };
 
   const localPoint = (event: PointerEvent | WheelEvent): Point => {
@@ -183,7 +192,11 @@ export function attachViewportControls({
       return;
     }
 
-    if (hit.kind === "edge") {
+    // The disc belongs to its edge, so clicking it selects the edge — the same
+    // reading a node's badge gets, where addressing a mark addresses the thing
+    // the mark is about. It also puts the finding's own edge under the
+    // inspector, which is where the numbers behind the claim are.
+    if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
       return;
     }
@@ -248,43 +261,6 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
-  /**
-   * What the pointer is over, or nothing.
-   *
-   * A port or a stepper resolves to its node: hovering is about which THING you
-   * are addressing, and the parts of a face are not separately hoverable — they
-   * are what the node reveals once you are on it.
-   */
-  const hoveredAt = (point: Point): Hovered | undefined => {
-    const hit = pickAt(scene.getState().scene, components, projector(), point, showing());
-    if (!hit) return undefined;
-
-    if (hit.kind === "edge") return { kind: "edge", id: hit.edgeId };
-    if (hit.kind === "badge") {
-      /*
-       * The mark's own rectangle, projected once, here.
-       *
-       * Here because this is the only place that has both the camera and the hit at the
-       * same moment — the tooltip is React and must not hold a projector, or a pan would
-       * re-render it. And the MARK's rect rather than the pointer's position, because
-       * anchoring to the pointer put the same badge's tooltip in a different place depending
-       * on which side you entered the disc from.
-       */
-      const at = resolvePositions(scene.getState().scene).get(hit.nodeId);
-      const world = at && statusBadgeBounds(at, hit.index);
-      const screen = world
-        ? screenRectFrom(
-            projector().project({ x: world.minX, y: world.maxY }),
-            projector().project({ x: world.maxX, y: world.minY }),
-          )
-        : screenRectFrom(point, point);
-
-      return { kind: "badge", id: hit.nodeId, index: hit.index, screen };
-    }
-
-    return { kind: "node", id: hit.nodeId };
-  };
-
   const onPointerMove = (event: PointerEvent) => {
     const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
 
@@ -292,7 +268,10 @@ export function attachViewportControls({
       // Hover only means anything at rest. Mid-gesture the pointer is already
       // committed to something, and a face swapping its controls in under a drag
       // would move the target out from under the hand holding it.
-      const next = onBoardSurface(event) ? hoveredAt(localPoint(event)) : undefined;
+      const point = onBoardSurface(event) ? localPoint(event) : undefined;
+      const next = point
+        ? hoveredAt(scene.getState().scene, components, projector(), point, showing())
+        : undefined;
       // Compared rather than written every move: this fires at pointer rate, and
       // an unconditional `set` would re-render the React tree a hundred times a
       // second to store the value it already held.
@@ -331,12 +310,13 @@ export function attachViewportControls({
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed
     // connection.
-    if (target && target.kind !== "edge" && target.nodeId !== gesture.fromNode) {
+    const targetNode = hitNodeId(target);
+    if (targetNode !== undefined && targetNode !== gesture.fromNode) {
       connect(
         gesture.fromNode,
         gesture.fromPort,
-        target.nodeId,
-        target.kind === "port" ? target.port : undefined,
+        targetNode,
+        target?.kind === "port" ? target.port : undefined,
       );
       return;
     }
