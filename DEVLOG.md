@@ -884,3 +884,78 @@ Still open, and recorded rather than hidden: async latency semantics, queue over
 back into `served` (the drain-time plateau reports fullness but rejection is a fixed-point
 change), and `mergeByClass` dropping a uniform scalar default — invisible until a second
 traffic class exists.
+
+## Interlude — the second traffic class, and the bugs that were waiting for it
+
+Invariant 2 says load propagates as a per-class vector **from the very first commit**,
+because scalar-to-vector is the one retrofit that touches every line of the solver. That
+cost was paid in Phase 0. It then ran with N = 1 for three phases, because
+`createDefaultWorkload` declared one class and nothing in the UI could add a second.
+
+So this round was not really about building a class editor. The editor is a form. It was
+about what a form makes reachable.
+
+### The decision that shaped the rest
+
+The rule waiting since Phase 3 was `cache.on-write-path`, drafted as _an edge whose
+`carries` names a write class_. That spelling cannot work: `TrafficClass.id` is an open
+set a scenario invents, so a rule saying `carries: "write"` matches a workload that
+happened to call it that and misses `writes`, `mutations` and `checkout`.
+
+The same gap sat one layer down in the model. `forwardedFraction` returned `1 − hitRate`
+for a cache regardless of class, and `hitRate` is a scalar the registry cannot make
+per-class — a component definition is workload-agnostic and cannot name a class id some
+scene invents. So the first write class would have been absorbed at the read hit rate,
+and the rule quoting `cache.yaml`'s _"Does NOT help writes"_ would have fired on a board
+whose numbers said the opposite.
+
+`TrafficClass.kind`, a closed `read | write` pair, makes both well-founded at once. Not a
+label — the one thing about a class that changes an archetype's behaviour. `"batch"` and
+`"analytics"` are not missing values; they say where traffic comes from, which `source`
+and `rate` already answer. Optional, and absent means read, so every workload in
+existence keeps meaning exactly what it meant.
+
+### The persistence hole nobody had noticed
+
+Three bugs, all invisible while the workload was always the default, all silent data loss
+the moment a class became authorable. `startAutosave` wrote `state.scene` alone, so a
+local draft had nowhere to put a workload. `SceneProvider` built a fresh default even when
+opening a saved design, so the `workload` column was written and never read back. And
+`saveScene` took `existing.workload` specifically so a scene save could not wipe one —
+which meant no edited workload could ever reach the column at all.
+
+Found by reading the save path before building on it, not by losing anything.
+
+### Three collapses that were only ever correct with one class
+
+- **A cache absorbed writes.** Above.
+- **`mergeByClass` dropped a uniform scalar.** An edge declaring `fanout: 3`, edited for
+  reads, left writes falling back to 1. Reproduced in the browser within a minute of the
+  editor existing. It moved out of the panel into `by-class.ts`, beside the `forClass`
+  whose fallback semantics it has to respect — and the scalar is now materialised across
+  the declared classes rather than kept as `default`, because `default` makes clearing
+  one class impossible: `forClass` reads an absent key AS the default, so removing one
+  would restore the value the removal meant to take away. The old comment called that
+  "right for fan-out and wrong for timeout". It is one rule, not two, once the scalar is
+  spread instead of hidden behind a fallback.
+- **Little's Law used the totals.** Occupancy paired the TOTAL served rate with the WORST
+  class's wait. `L = Σ λ_c W_c`; a one-term sum is exactly the old product, so nothing in
+  the parity file moved, and with a slow minority class the two forms differ by 2×.
+
+That last property is the one worth naming: **every number move this round is gated
+behind a field that no existing document sets.** All 466 tests passed untouched at each
+step, and the parity header records the moves anyway, because "nothing moved" and "the
+change is inert" look identical from the outside and only one of them is true.
+
+### Left open, deliberately
+
+`system.p99` is a maximum over entry points AND classes, so a nightly batch at half a
+percent of the load owns the headline. The walk already knows the right shape of answer —
+it gates a child out of a quantile when its reach falls under 1−q — and applying the same
+gate here needs a rule for when no class clears the bar, and puts a second step-change
+into a number people read at a glance. Overstating a tail is the safe direction for a tool
+whose whole claim is that it does not overclaim, so it stays a maximum, with what that
+means written where the number is computed.
+
+Also still open, carried forward: async latency semantics, and queue overflow feeding back
+into `served`. 488 tests, up from 466.
