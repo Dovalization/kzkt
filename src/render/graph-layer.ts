@@ -10,6 +10,7 @@ import {
   PORT_RADIUS,
   portAnchors,
   rectCentre,
+  replicaBadgeBounds,
   stackDepth,
   stackedCardBounds,
   stepperLayout,
@@ -168,6 +169,7 @@ export const drawNodes = (
           .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.55 * open });
       }
 
+      drawReplicaBadge(graphics, projector, position, scale * grown, grown);
       drawStepper(graphics, projector, position, scale * grown, grown);
 
       if (state) {
@@ -282,6 +284,32 @@ const drawStepper = (
         .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.6 * scale), cap: "round" });
     });
   });
+};
+
+/**
+ * The pill at the head of the label line, which the count sits in.
+ *
+ * Drawn as a screen-space rounded rect rather than a traced world quad, because
+ * `roundRect` needs a radius in the units it is drawing in and a corner radius is
+ * a screen property — a world radius would round harder as you zoomed out. Square
+ * on, a world rect maps to a screen rect, so projecting two corners is enough.
+ */
+const drawReplicaBadge = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  scale: number,
+  grown: number,
+): void => {
+  const bounds = replicaBadgeBounds(position, grown);
+  const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
+  const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
+  const height = bottomRight.y - topLeft.y;
+
+  graphics
+    .roundRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, height, height / 2)
+    .fill({ color: PALETTE.stepperFill, alpha: 0.95 })
+    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.8 });
 };
 
 /**

@@ -12,6 +12,8 @@ import {
   nodeHitBounds,
   PORT_RADIUS,
   portAnchors,
+  replicaAnchor,
+  replicaBadgeBounds,
   stackDepth,
   stepperLayout,
   TYPE_ICON_RADIUS,
@@ -59,6 +61,23 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
   });
 
+  it("leads the label with the replica badge, then the mark, then the name", () => {
+    // The count is the thing you scan a board for, so it comes first and reads as
+    // part of the node's identity — `×6 App Server`.
+    const badge = replicaBadgeBounds(AT);
+
+    expect(badge.minX).toBe(nodeBounds(AT).minX);
+    expect(badge.maxX).toBeLessThan(typeIconCentre(AT).x - TYPE_ICON_RADIUS);
+    expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
+    expect(replicaAnchor(AT).y).toBeCloseTo(nameAnchor(AT).y, 9);
+  });
+
+  it("keeps the badge a fixed width, so pressing + does not shift the name", () => {
+    // Fitted to its text, `×9` becoming `×10` would nudge the icon and the name a
+    // few units right — a badge that jitters draws the eye to the wrong thing.
+    expect(replicaBadgeBounds(AT).maxX - replicaBadgeBounds(AT).minX).toBeGreaterThan(30);
+  });
+
   it("puts the label OUTSIDE, above the card", () => {
     // The whole reason the stepper could become permanent: the name no longer
     // competes with it for the row's width.
@@ -74,9 +93,10 @@ describe("the card", () => {
     const stepper = stepperLayout(AT);
 
     expect(stepper.minus.maxY).toBeLessThan(node.maxY);
-    expect(stepper.count.y).toBeCloseTo(controlCentre(AT).y, 9);
-    expect(stepper.minus.maxX).toBeLessThan(stepper.count.x);
-    expect(stepper.count.x).toBeLessThan(stepper.plus.minX);
+    // Adjacent now that the count has moved up to the label, rather than keeping
+    // the hole it left between them.
+    expect(stepper.minus.maxX).toBeLessThan(stepper.plus.minX);
+    expect(stepper.plus.minX - stepper.minus.maxX).toBeLessThan(12);
     expect(stepper.plus.maxX).toBeLessThan(controlCentre(AT).x - CONTROL_RADIUS);
   });
 

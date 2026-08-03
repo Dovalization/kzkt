@@ -12,10 +12,10 @@ import type { ComponentDef } from "./schema";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +60  ⬢  App Server                                   the label, OUTSIDE
+ *  +60  (×6) ⬢  App Server                             the label, OUTSIDE
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
  *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
- *  -10  │  [−]   ×6   [+]                        ⌄   │││
+ *  -10  │  [−][+]                                ⌄   │││
  *  -36  └────────────────────────────────────────────┘┘┘  minY
  * ```
  *
@@ -33,13 +33,16 @@ import type { ComponentDef } from "./schema";
  * can overrun the card and nothing breaks, which DELETED the measure-and-
  * ellipsise machinery rather than tuning it.
  *
- * ── Replicas say themselves three ways ───────────────────────
+ * ── Replicas say themselves twice ────────────────────────────
  *
- * The count, the stack of edges behind the card, and the number of segments in
- * the meter. Redundant on purpose, and each answers a different question: the
- * number is exact, the stack is glanceable across a whole board, and the segments
- * are what make the meter mean "six replicas' worth of capacity" rather than an
- * abstract percentage.
+ * A pill at the head of the label line, and the stack of edges behind the card.
+ * The number is exact; the stack is what you read across a whole board without
+ * focusing on any one node. The plates that change it stay down in the control
+ * row, so the reading and the control are on separate lines — which is the right
+ * split, because you scan the one far more often than you press the other.
+ *
+ * A third reading was tried and removed: the meter divided into one cell per
+ * replica. It worked and cost too much — see `METER` for what it broke.
  */
 
 /** Four minor grid cells wide; the height is one and a half of them. */
@@ -227,8 +230,6 @@ const ROW = {
   plate: 28,
   /** Between a plate and the count between them. */
   plateGap: 8,
-  /** Room for `×12`, plus air. */
-  countWidth: 34,
   /** Clear of the failing badge, which overhangs this corner. */
   controlInset: 24,
 };
@@ -242,28 +243,53 @@ const rowCentreY = (position: Point, scale = 1): number => {
 };
 
 /**
- * The type mark and the name, on their own line above the card.
+ * The label line, above the card: the replica badge, the type mark, the name.
  *
  * Left-aligned with the card's own edge, so a column of nodes reads as a column
  * of labels rather than as text floating at three different indents.
+ *
+ * The COUNT leads it, in a pill. It used to sit between its own plates down in
+ * the control row, which read fine and buried the one number you scan a board
+ * for: how many of these are there. Up here it is the first thing on the line and
+ * it reads as part of the node's identity — `×6 App Server` — while the plates
+ * stay below as the control that changes it.
+ *
+ * The pill is a FIXED width rather than fitted to its text, so `×9` becoming `×10`
+ * does not shift the icon and the name a few units right. A badge that jitters
+ * when you press `+` draws the eye to the wrong thing.
  */
-const LABEL = { gap: 8, height: 16, iconInset: 8 };
+const LABEL = { gap: 8, height: 18, badgeWidth: 34, badgeGap: 8, iconGap: 6 };
 
 export const TYPE_ICON_RADIUS = 9;
 
 const labelCentreY = (position: Point, scale = 1): number =>
   nodeBounds(position, scale).maxY + (LABEL.gap + LABEL.height / 2) * scale;
 
+export const replicaBadgeBounds = (position: Point, scale = 1): WorldRect => {
+  const bounds = nodeBounds(position, scale);
+  const y = labelCentreY(position, scale);
+  const height = LABEL.height * scale;
+
+  return {
+    minX: bounds.minX,
+    maxX: bounds.minX + LABEL.badgeWidth * scale,
+    minY: y - height / 2,
+    maxY: y + height / 2,
+  };
+};
+
+/** Centred in the badge. */
+export const replicaAnchor = (position: Point, scale = 1): Point =>
+  rectCentre(replicaBadgeBounds(position, scale));
+
 export const typeIconCentre = (position: Point, scale = 1): Point => ({
-  x: nodeBounds(position, scale).minX + (LABEL.iconInset + TYPE_ICON_RADIUS) * scale,
+  x: replicaBadgeBounds(position, scale).maxX + (LABEL.badgeGap + TYPE_ICON_RADIUS) * scale,
   y: labelCentreY(position, scale),
 });
 
 /** Left-anchored, starting where the mark ends. */
 export const nameAnchor = (position: Point, scale = 1): Point => ({
-  x:
-    nodeBounds(position, scale).minX +
-    (LABEL.iconInset + TYPE_ICON_RADIUS * 2 + ROW.nameGap) * scale,
+  x: typeIconCentre(position, scale).x + (TYPE_ICON_RADIUS + LABEL.iconGap) * scale,
   y: labelCentreY(position, scale),
 });
 
@@ -283,9 +309,16 @@ export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
   return { ...card, maxY: card.maxY + (LABEL.gap + LABEL.height) * scale };
 };
 
+/**
+ * The two plates, adjacent, at the left of the control row.
+ *
+ * They used to flank the count. The count moved up to the label line, and they
+ * closed together rather than keeping the hole it left — a pair of adjacent plates
+ * is the ordinary stepper idiom, and the number it changes is still on the same
+ * card, one line up.
+ */
 export interface StepperLayout {
   minus: WorldRect;
-  count: Point;
   plus: WorldRect;
 }
 
@@ -294,7 +327,6 @@ export const stepperLayout = (position: Point, scale = 1): StepperLayout => {
   const y = rowCentreY(position, scale);
   const plate = ROW.plate * scale;
   const gap = ROW.plateGap * scale;
-  const count = ROW.countWidth * scale;
   const left = bounds.minX + ROW.inset * scale;
 
   const at = (minX: number): WorldRect => ({
@@ -304,16 +336,8 @@ export const stepperLayout = (position: Point, scale = 1): StepperLayout => {
     maxY: y + plate / 2,
   });
 
-  return {
-    minus: at(left),
-    count: { x: left + plate + gap + count / 2, y },
-    plus: at(left + plate + gap + count + gap),
-  };
+  return { minus: at(left), plus: at(left + plate + gap) };
 };
-
-/** Where the count sits, which is the middle of the stepper group. */
-export const replicaAnchor = (position: Point, scale = 1): Point =>
-  stepperLayout(position, scale).count;
 
 export const CONTROL_RADIUS = 11;
 
