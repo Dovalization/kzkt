@@ -248,11 +248,13 @@ export const drawEdges = (
      *
      * Async used to draw this line broken, and that encoding is gone because it
      * was measured and did not work. The flow train is 1.35× the width, twice
-     * the opacity and moving, so it OCCLUDES the line across 48% of its length;
-     * in the gaps that are left, the async pattern is 67% ink, so what a reader
-     * had to spot was a dim 7px gap appearing intermittently between bright
-     * moving dashes — with the two periods, 21 and 23, beating against each
-     * other so the coincidences drifted rather than holding still.
+     * the opacity and moving, so it OCCLUDED the line across half its length;
+     * in the gaps that were left, the async pattern was 67% ink, so what a
+     * reader had to spot was a dim 7px gap appearing intermittently between
+     * bright moving dashes — with the two periods, 21 and 23, beating against
+     * each other so the coincidences drifted rather than holding still. (Those
+     * figures are against the flow weave as it stood then; it is denser now,
+     * which would only have buried the line further.)
      *
      * The damning part was the direction of the failure: async was legible on a
      * DEAD edge, where no flow train covers it, and invisible on a live one.

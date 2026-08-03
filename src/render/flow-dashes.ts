@@ -13,7 +13,16 @@ import type { Graphics } from "pixi.js";
  * single edge would appear to change its flow rate along its own length.
  */
 
-const DASH = { length: 11, gap: 12, samples: 28 };
+/**
+ * The read track's weave, and the one every other pattern is measured against.
+ *
+ * The mark doubled from 11 while the gap stayed at 12, which widens the contrast
+ * with the write track rather than just scaling both: reads went from 48% ink to
+ * 65% and read as a near-continuous stream, where writes are sparse ticks. Two
+ * weaves that differ in DENSITY as well as in mark length are separable at a
+ * glance and at a distance, which two similar dash patterns were not.
+ */
+const DASH = { length: 22, gap: 12, samples: 28 };
 
 /**
  * The pattern the WRITE track draws with — short ticks against the read track's
@@ -24,30 +33,36 @@ const DASH = { length: 11, gap: 12, samples: 28 };
  * convention nobody can read off the board. A different weave is self-evident
  * where "the outer one is writes" has to be taught.
  *
- * ── Why it shares the read track's PERIOD ────────────────────
+ * ── Why the period is HALF the read track's ──────────────────
  *
- * Two reasons, and both are load-bearing rather than tidy.
+ * A simple ratio rather than a period of its own, and it is load-bearing twice.
  *
- * `MAX_DASH_SPEED` below is derived from the period, and aliasing is a property
- * of the SHORTEST pattern on screen: a period-12 write track at the 4× Speed
- * ceiling would move 0.64 of a period per frame, past the 0.4 bound, and run
- * visibly backwards while the read track beside it ran forwards. Sharing the
- * period means the existing bound still covers both and `FLOW_SPEED` does not
- * have to drop for everyone.
+ * Both trains are driven by one `phase`, so a period that divides the read
+ * track's keeps them in lockstep — exactly two write dots per read dash, holding
+ * that relationship all the way along the curve instead of drifting in and out
+ * of it. An unrelated period would slide, which reads as two flows that happen
+ * to share an edge rather than as one flow with two strands.
  *
- * And a shared period keeps the two trains in lockstep, so their marks stay
- * paired across the gap instead of drifting in and out of phase — which reads
- * as one flow with two strands, which is what it is.
+ * And aliasing belongs to the SHORTEST pattern on screen, so `MAX_DASH_SPEED`
+ * below takes the minimum of the two rather than assuming the read track's. That
+ * is what makes a shorter write period SAFE rather than merely tempting: at the
+ * 4× Speed ceiling an unbounded one would run visibly backwards beside a read
+ * track running forwards. Halving costs 12% of the flow speed — 116 down to 102
+ * — and buys a gap of 13 against 30.
  *
- * Written as `period − length` rather than as a second literal, so the two
- * cannot fall out of step when either is tuned.
+ * Derived from `DASH` rather than written as literals, so the ratio survives
+ * either being tuned.
  *
- * LIGHTER than the read track, not heavier: 26% ink against 48%. Writes are
+ * LIGHTER than the read track, not heavier: 24% ink against 65%. Writes are
  * usually the smaller share, and rate is no longer encoded anywhere on an edge —
  * so a denser weave could only be misread as "more traffic", never confirmed.
+ *
+ * Four units is a dot rather than a dash at the width these draw, which is the
+ * point: the two tracks differ in KIND of mark, not merely in length.
  */
-const WRITE_MARK = 6;
-export const WRITE_DASH = { length: WRITE_MARK, gap: DASH.length + DASH.gap - WRITE_MARK };
+const WRITE_MARK = 4;
+const READ_PERIOD = DASH.length + DASH.gap;
+export const WRITE_DASH = { length: WRITE_MARK, gap: READ_PERIOD / 2 - WRITE_MARK };
 
 /**
  * The fastest the Speed slider may be allowed to run the flow.
@@ -75,10 +90,16 @@ const SAFE_PERIOD_FRACTION = 0.4;
  * The ceiling on the BASE rate, which is lower than the ceiling on what you
  * see: the Speed slider multiplies this by up to `MAX_SPEED_FACTOR`, so the
  * bound has to be divided by it. That is the part the previous magic `140`
- * encoded without saying — it is this expression, and it evaluates to 138.
+ * encoded without saying.
+ *
+ * The SHORTEST pattern on screen sets it, not the read track's. Aliasing is a
+ * property of the pattern that repeats soonest, so bounding on the read weave
+ * alone would let a denser write weave run backwards beside it at high Speed —
+ * a defect that would only ever appear at the far end of a slider.
  */
-const MAX_DASH_SPEED =
-  ((DASH.length + DASH.gap) * SAFE_PERIOD_FRACTION * FRAME_RATE) / MAX_SPEED_FACTOR;
+const SHORTEST_PERIOD = Math.min(READ_PERIOD, WRITE_DASH.length + WRITE_DASH.gap);
+
+const MAX_DASH_SPEED = (SHORTEST_PERIOD * SAFE_PERIOD_FRACTION * FRAME_RATE) / MAX_SPEED_FACTOR;
 
 /**
  * How fast the dashes crawl, in screen pixels per second. ONE rate, for every
@@ -107,9 +128,10 @@ const MAX_DASH_SPEED =
  * What motion still says is binary and worth keeping: `drawEdges` draws dashes
  * only when `attemptedRps > 0`, so a live path moves and a dead one does not.
  *
- * 116 is what the old coefficient produced for a typical board, so a board that
- * looked right still does. Clamped rather than asserted, so shortening `DASH`
- * cannot silently push the pattern past the aliasing bound.
+ * 116 is what the old coefficient produced for a typical board. The clamp is
+ * what actually binds now — the write track's half-period pulls it to 102 — and
+ * it is a clamp rather than an assertion precisely so tightening either weave
+ * slows the flow instead of silently aliasing it.
  */
 export const FLOW_SPEED = Math.min(116, MAX_DASH_SPEED);
 
