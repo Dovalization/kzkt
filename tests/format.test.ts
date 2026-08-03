@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ERROR_FLOOR,
   capitaliseLabel,
+  ERROR_FLOOR,
   formatHeadroom,
   formatLatency,
   formatRps,

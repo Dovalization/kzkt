@@ -22,7 +22,7 @@ import {
 } from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
-import { PALETTE, STATUS_COLOUR } from "./palette";
+import { PALETTE } from "./palette";
 
 import type { Point } from "@/engine/projection";
 import type { Archetype, ComponentDef, NodeState, NodeStatus } from "@/engine/schema";
@@ -401,29 +401,11 @@ export const FIGURE_GLYPH: Record<string, IconNode> = {
 /**
  * The mark for one body row, or nothing if the label has none.
  *
- * The status row takes its glyph from the status, so a saturated card's first row
- * carries the same shape as the badge below the card — one idea, said twice, rather
- * than two marks a reader has to reconcile.
+ * Figures only. It used to resolve a status too, for the status ROW — and that row left for
+ * the badge row under the card, so the branch was resolving something no caller could pass.
+ * `statusBadgeGlyphFor` is where a status becomes a shape now.
  */
-export const rowGlyphFor = (row: {
-  label: string;
-  status?: NodeStatus;
-  failing?: boolean;
-}): ResolvedGlyph | undefined => {
-  if (row.status) {
-    // The same priority `badgeGlyphFor` uses, so the status row and the badge below the
-    // card cannot show different shapes for one state — a notable status first, then a
-    // bare failure. Without the second arm a failing CLIENT had no mark on its status
-    // row while the badge under the same card had one: `status` stays `healthy` when a
-    // dependency is rejecting everything, and `BY_STATUS` has no entry for healthy.
-    const notable = BY_STATUS[row.status];
-    if (notable) return { ...notable, colour: STATUS_COLOUR[row.status] };
-
-    return row.failing
-      ? { name: "circle-alert", node: CircleAlert as IconNode, colour: PALETTE.error }
-      : undefined;
-  }
-
+export const rowGlyphFor = (row: { label: string }): ResolvedGlyph | undefined => {
   const node = FIGURE_GLYPH[row.label];
   return node ? { name: row.label, node, colour: PALETTE.labelDim } : undefined;
 };

@@ -128,7 +128,19 @@ export const mixColour = (from: number, to: number, amount: number): number => {
  * saturated.
  */
 export const STATUS_COLOUR = {
-  idle: 0x40566d,
+  /*
+   * Brightened from 0x40566d, and the measurement is the argument.
+   *
+   * Against a deuteranope-agnostic luma, the other five statuses span 124 (`down`) to 191
+   * (`queueing`), and idle sat at 82 — well below the whole family rather than at the quiet
+   * end of it. On a field at luma 15 that read as a smudge, and the badge knocks a glyph out
+   * of the disc in `errorGlyph` at luma 15 too, so a dark mark on a dark disc had nothing to
+   * separate it.
+   *
+   * 161 puts it mid-band: unmistakably present, and still the only status on the ramp that
+   * carries no warning, because it is a slate rather than a hue.
+   */
+  idle: 0x94a3b8,
   healthy: 0x34d399,
   queueing: 0xfbbf24,
   shedding: 0xfb923c,
