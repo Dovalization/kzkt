@@ -36,6 +36,35 @@ const MAX_QUOTED_PERCENT = 999;
 export const ERROR_FLOOR = 0.01;
 
 /**
+ * Whether a node is worth flagging as failing.
+ *
+ * Beside `ERROR_FLOOR` rather than beside either caller, for the reason the
+ * floor itself is here: the node face reaches for it to swap latency out of the
+ * caption, and the badge reaches for it to decide whether to draw at all. Those
+ * two answering differently would put a red badge on a node whose caption says
+ * it is fine.
+ *
+ * A lower bar than `saturated`, and a different question from it — a node can
+ * be idle and failing, or full and fine.
+ */
+export const isFailing = (state: { errorRate: number }): boolean => state.errorRate >= ERROR_FLOOR;
+
+/**
+ * A latency, at the precision the reader can act on.
+ *
+ * A tenth below 100ms and none above. Under a hundred the tenth is signal —
+ * 74.8 against 80.2 is the difference a counterfactual is showing you — and at
+ * 250ms nobody is going to care about the 0.4.
+ *
+ * NOTE the inspector, the timeline and the diff all still print `Math.round`
+ * directly, so a face reading `74.8ms` sits beside a panel reading `75 ms`.
+ * That is the exact discrepancy this module exists to stop, and it is not fixed
+ * here only because it is five components away from the change that moved this.
+ */
+export const formatLatency = (ms: number): string =>
+  ms >= 100 ? `${Math.round(ms).toString()}ms` : `${ms.toFixed(1)}ms`;
+
+/**
  * An error rate for a surface with a width budget.
  *
  * One decimal below ten percent and none above, because the node face is 168

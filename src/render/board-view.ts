@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, type Text } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
 
 import { TYPE_ICON_RADIUS, typeIconCentre } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
@@ -6,13 +6,8 @@ import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projectio
 
 import { drawBoard } from "./board-layer";
 import { drawEdges } from "./edge-layer";
-import {
-  drawableNodes,
-  drawLabels,
-  drawNodes,
-  drawOverlay,
-  type PendingConnection,
-} from "./graph-layer";
+import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
+import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import { drawTypeIcons, type PooledIcon } from "./type-glyphs";
 
@@ -134,7 +129,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const icons = new Container();
   const labels = new Container();
   const overlay = new Graphics();
-  const labelPool = new Map<string, Text>();
+  const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);

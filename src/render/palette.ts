@@ -7,6 +7,15 @@ export const PALETTE = {
   gridMajor: 0x38bdf8,
   gridMinor: 0x1f4a63,
   nodeFill: 0x132131,
+  /**
+   * The header band, a step lighter than the face it sits on.
+   *
+   * Lighter rather than darker because the band is the one part of a node that
+   * never changes — a raised strip reads as the card's own chrome, where a
+   * recessed one reads as a well that something is displayed in, which is what
+   * the utilisation track below it actually is.
+   */
+  nodeHeader: 0x1b2e42,
   nodeStroke: 0x2b6c8f,
   nodeSelected: 0x7dd3fc,
   marquee: 0x38bdf8,
@@ -17,8 +26,17 @@ export const PALETTE = {
   edge: 0x5eb3d6,
   label: 0xdbeafe,
   labelDim: 0x8fa9c4,
-  /** The unfilled part of a utilisation bar. Darker than the node it sits on. */
-  meterTrack: 0x0b1520,
+  /**
+   * The unfilled part of a utilisation bar — near enough to the field colour to
+   * read as a hole punched through the face.
+   *
+   * It used to be a half-step down from `nodeFill` and, with the header band
+   * added above it, that stopped working: three values within a few points of
+   * each other on one face, and the one that had to read as a WELL was the
+   * least distinct of them. An 11% bar looked like a green chip floating on the
+   * node rather than a meter with 89% left to go.
+   */
+  meterTrack: 0x070c15,
   /**
    * The failing badge, and the glyph knocked out of it.
    *

@@ -1,10 +1,11 @@
-import { type Container, type Graphics, Text } from "pixi.js";
+import { type Graphics } from "pixi.js";
 
-import { ERROR_FLOOR, formatErrorRate, formatUtilisation } from "@/engine/format";
+import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import {
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
+  headerBandBounds,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
@@ -110,20 +111,10 @@ export const drawNodes = (
     const status = state?.status;
 
     if (traceRect(graphics, projector, nodeBounds(position))) {
-      // Selection wins the outline, because you need to know what you are about
-      // to edit more than you need the status colour on that one node — and the
-      // bar underneath is still carrying it.
-      const outline = selected
-        ? PALETTE.nodeSelected
-        : status && status !== "idle"
-          ? STATUS_COLOUR[status]
-          : PALETTE.nodeStroke;
-
-      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
-        color: outline,
-        width: Math.max(1, (selected ? 2.6 : 1.7) * scale),
-      });
+      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
     }
+
+    drawHeaderBand(graphics, projector, position, scale);
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
@@ -135,6 +126,25 @@ export const drawNodes = (
       drawStepper(graphics, projector, position, delta, scale);
     });
 
+    // The outline goes on LAST, after the band. They share the far edge, and a
+    // band filled over a stroke already drawn eats its inner half — which shows
+    // up as one node in the graph having a thinner top edge than the rest.
+    if (traceRect(graphics, projector, nodeBounds(position))) {
+      // Selection wins the outline, because you need to know what you are about
+      // to edit more than you need the status colour on that one node — and the
+      // bar underneath is still carrying it.
+      const outline = selected
+        ? PALETTE.nodeSelected
+        : status && status !== "idle"
+          ? STATUS_COLOUR[status]
+          : PALETTE.nodeStroke;
+
+      graphics.stroke({
+        color: outline,
+        width: Math.max(1, (selected ? 2.6 : 1.7) * scale),
+      });
+    }
+
     if (!component) return;
 
     portAnchors(position, component).forEach((anchor) => {
@@ -144,6 +154,35 @@ export const drawNodes = (
         .fill({ color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn, alpha: 0.95 });
     });
   });
+};
+
+/**
+ * The header band: a lighter strip across the far edge, ruled off below.
+ *
+ * The rule is drawn as its own segment rather than as the band's stroke. A
+ * stroked rectangle would also outline the three edges the band shares with the
+ * face, doubling the node's own outline along them — and the doubling would be
+ * offset by half a stroke width, so it would read as a misprint rather than as
+ * a heavier line.
+ */
+const drawHeaderBand = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  scale: number,
+): void => {
+  const band = headerBandBounds(position);
+  if (traceRect(graphics, projector, band)) {
+    graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.92 });
+  }
+
+  const left = projector.project({ x: band.minX, y: band.minY });
+  const right = projector.project({ x: band.maxX, y: band.minY });
+
+  graphics
+    .moveTo(left.x, left.y)
+    .lineTo(right.x, right.y)
+    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, 1 * scale), alpha: 0.75 });
 };
 
 type Segment = readonly [Point, Point];
@@ -258,7 +297,9 @@ const drawUtilisationBar = (
 ): void => {
   const track = utilisationBarBounds(position);
   if (!traceRect(graphics, projector, track)) return;
-  graphics.fill({ color: PALETTE.meterTrack, alpha: 0.85 });
+  // Opaque, not 0.85 — bleeding the face through the track was half of why
+  // it read as flat.
+  graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
   if (state.utilisation > 0) {
     const fill = utilisationFillBounds(position, state.utilisation);
@@ -284,119 +325,6 @@ const drawUtilisationBar = (
     .lineTo(bottom.x, bottom.y)
     .stroke({ color: PALETTE.labelDim, width: Math.max(0.8, 1.2 * scale), alpha: 0.85 });
 };
-const formatLatency = (ms: number): string =>
-  ms >= 100 ? `${Math.round(ms)}ms` : `${ms.toFixed(1)}ms`;
-
-/**
- * Worth saying out loud, which is a lower bar than `saturated` and a different
- * question from it. A node can be idle and failing, or full and fine.
- */
-const isFailing = (state: NodeState): boolean => state.errorRate >= ERROR_FLOOR;
-
-/**
- * Name and replicas, then utilisation and latency.
- *
- * Those two rather than offered rps, because they are what answer "is this the
- * problem?" — throughput alone is a big number with no opinion about whether it
- * is too big. The rps is one click away in the inspector, next to the
- * derivation that explains it. It also did not fit: the face is 168 world units
- * wide and a third number overflowed it at every zoom.
- *
- * A node with no throughput ceiling shows latency alone. Its utilisation is
- * always zero — there is nothing to be a fraction of — and `0%` beside a client
- * passing 8,000 rps reads as "doing nothing" rather than "not the kind of thing
- * that saturates".
- *
- * A node the solver has not reached shows only its name. Padding the face with
- * `0% · 0.0ms` would claim an answer where there is none, and "no traffic gets
- * here" is worth being able to see.
- */
-const captionFor = (drawable: DrawableNode): string => {
-  const heading = `${drawable.component?.name ?? drawable.id}  ×${drawable.replicas}`;
-  const { state } = drawable;
-  if (!state || state.status === "idle") return heading;
-
-  const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
-
-  /*
-   * Past the floor the second number is the error rate, and latency gives up
-   * its slot.
-   *
-   * Not because latency is less interesting then — because it is misleading.
-   * `counterfactual.ts` records the mechanism: a hard-down dependency fails
-   * FAST, so its caller's latency collapses to its own service time. Stopping
-   * the store on the milestone chain takes the app server from ~80ms to 74.8ms
-   * while it starts failing every request. A face reading `11% · 74.8ms` there
-   * is the board agreeing with the wrong intuition — that quick and quiet means
-   * well — and it was the only thing the face could say, because `status` is
-   * driven by utilisation and in-flight work and neither of them moves.
-   *
-   * A third number was tried and does not fit: 168 world units holds
-   * `11% · 74.8ms` and overflows at every zoom with one more.
-   */
-  const trailing = isFailing(state)
-    ? `${formatErrorRate(state.errorRate)} err`
-    : formatLatency(state.latencyMs);
-
-  return hasCeiling
-    ? `${heading}\n${formatUtilisation(state.utilisation)} · ${trailing}`
-    : `${heading}\n${trailing}`;
-};
-
-/**
- * Labels, pooled by node id.
- *
- * A `Text` per frame would rebuild a font atlas entry on every pan. These are
- * created once, moved and rescaled per frame, and destroyed only when their
- * node leaves the scene.
- */
-export const drawLabels = (
-  container: Container,
-  pool: Map<string, Text>,
-  projector: Projector,
-  drawables: DrawableNode[],
-): void => {
-  const live = new Set(drawables.map((drawable) => drawable.id));
-
-  [...pool.entries()].forEach(([id, text]) => {
-    if (live.has(id)) return;
-    container.removeChild(text);
-    text.destroy();
-    pool.delete(id);
-  });
-
-  drawables.forEach((drawable) => {
-    const caption = captionFor(drawable);
-    const existing = pool.get(drawable.id);
-    const text =
-      existing ??
-      new Text({
-        text: caption,
-        style: {
-          fill: PALETTE.label,
-          fontFamily: "ui-sans-serif, system-ui",
-          fontSize: 16,
-          align: "center",
-          lineHeight: 19,
-        },
-      });
-
-    if (!existing) {
-      text.anchor.set(0.5);
-      container.addChild(text);
-      pool.set(drawable.id, text);
-    }
-    if (text.text !== caption) text.text = caption;
-
-    // Between the stepper on the near edge and the bar on the far one. The
-    // caption grew a second line, so it is centred in that band rather than
-    // sitting where a single line used to.
-    const anchor = projector.project({ x: drawable.position.x, y: drawable.position.y + 8 });
-    text.position.set(anchor.x, anchor.y);
-    text.scale.set(Math.max(0.35, projector.scaleAt(drawable.position)));
-  });
-};
-
 /** Screen space, so it stays a rectangle while everything under it does not. */
 export const drawOverlay = (
   graphics: Graphics,

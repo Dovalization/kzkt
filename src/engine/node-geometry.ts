@@ -65,29 +65,122 @@ export const stepperBounds = (position: Point, delta: -1 | 1): WorldRect => {
 };
 
 /**
- * The utilisation bar, seated on the node's far edge.
+ * The failing badge, and the header band's far corner.
  *
- * Opposite the stepper on purpose. Those are the two halves of the loop this
- * tool exists for — change the replicas, read what it did — and putting them at
- * opposite edges keeps the pointer off the number it is meant to be watching.
- *
- * Here rather than in the renderer because it is a rule about where a node's
- * parts are, and `node-geometry` is where the painter and the picker agree on
- * that. Nothing picks the bar today; it will read as clickable long before it
- * is, and the answer should already be in one place when it becomes so.
+ * Declared before the header because the header derives from it: the badge
+ * overhangs the corner the replica count is anchored to, so one of them has to
+ * know the other's size.
  */
-const UTILISATION_BAR = { height: 9, inset: 9 };
+const ERROR_BADGE = { radius: 8, overhang: 2 };
+
+/**
+ * The header band, across the far edge.
+ *
+ * The face used to be an undifferentiated box with a four-word caption in the
+ * middle of it — name, replica count, utilisation, latency — all one colour at
+ * one size. Nothing said which half of that would move when you dragged the
+ * traffic slider, so the whole face read as one undifferentiated readout and
+ * the name got the same weight as the number you were watching.
+ *
+ * The band draws the line, and the line is sharper than "identity vs state":
+ * ABOVE it is what the DOCUMENT says, below it is what `solve()` RETURNED. Drag
+ * the traffic slider and only the lower half moves; edit the scene and only the
+ * upper half does. That is a property a reader can learn once and then rely on.
+ *
+ * It is also why the replica count sits up here rather than with the bar,
+ * despite being a number you edit constantly: `replicas` is held by the scene,
+ * not computed from it. The steppers that change it stay on the near edge,
+ * because a control belongs under the pointer rather than beside its readout —
+ * which is the same argument that used to keep the bar and the steppers apart,
+ * now made about the thing it is actually true of.
+ */
+const HEADER = {
+  height: 24,
+  iconInset: 18,
+  /** Between the mark's edge and the first letter of the name. */
+  nameGap: 6,
+  /** Enough that the badge, which overhangs this corner, never covers the count. */
+  replicaInset: ERROR_BADGE.radius + ERROR_BADGE.overhang + 4,
+};
+
+export const headerBandBounds = (position: Point): WorldRect => {
+  const bounds = nodeBounds(position);
+
+  return { ...bounds, minY: bounds.maxY - HEADER.height };
+};
+
+/** The band's own centre line. Every part of the header sits on it. */
+const headerCentreY = (position: Point): number => nodeBounds(position).maxY - HEADER.height / 2;
+
+/**
+ * The type mark, at the head of the band.
+ *
+ * It was first put in a corner, which is where it does not fit — the far edge
+ * belongs to the bar and the near edge is both steppers. Then it went beside a
+ * centred caption, which worked but looked arbitrary, because a mark aligned to
+ * the left of centred text is aligned to nothing. The band is what it was
+ * missing: left-aligned in a row that is itself left-aligned.
+ */
+export const TYPE_ICON_RADIUS = 9;
+
+export const typeIconCentre = (position: Point): Point => ({
+  x: nodeBounds(position).minX + HEADER.iconInset,
+  y: headerCentreY(position),
+});
+
+/** Left-anchored, starting where the mark ends. */
+export const nameAnchor = (position: Point): Point => ({
+  x: nodeBounds(position).minX + HEADER.iconInset + TYPE_ICON_RADIUS + HEADER.nameGap,
+  y: headerCentreY(position),
+});
+
+/** Right-anchored, at the other end of the band. */
+export const replicaAnchor = (position: Point): Point => ({
+  x: nodeBounds(position).maxX - HEADER.replicaInset,
+  y: headerCentreY(position),
+});
+
+/**
+ * The utilisation bar, hung under the band.
+ *
+ * It sat on the far edge until the band took that edge, and the move is a small
+ * loss worth naming: the old comment argued the bar and the steppers belonged at
+ * opposite edges, so the pointer stayed off the number it was there to watch.
+ * They are one row closer now. The argument survives where it was always
+ * strongest — the count the steppers change is at the far edge, further from
+ * them than it has ever been.
+ *
+ * Inset rather than full-bleed. Flush under the rule would be the tidier card,
+ * but an empty track running edge to edge reads as a second band rather than as
+ * a meter at zero, and an idle node is the common case.
+ */
+const UTILISATION_BAR = { height: 9, inset: 9, gapUnderHeader: 3 };
 
 export const utilisationBarBounds = (position: Point): WorldRect => {
   const bounds = nodeBounds(position);
+  const top = bounds.maxY - HEADER.height - UTILISATION_BAR.gapUnderHeader;
 
   return {
     minX: bounds.minX + UTILISATION_BAR.inset,
     maxX: bounds.maxX - UTILISATION_BAR.inset,
-    maxY: bounds.maxY - UTILISATION_BAR.inset,
-    minY: bounds.maxY - UTILISATION_BAR.inset - UTILISATION_BAR.height,
+    maxY: top,
+    minY: top - UTILISATION_BAR.height,
   };
 };
+
+/**
+ * The state readout, centred in what the bar and the steppers leave it.
+ *
+ * Derived rather than placed. The face is 96 units holding four rows and the
+ * slack between them is single digits, so a constant nudged in one place and
+ * forgotten in another overlaps rather than looking slightly off — and it would
+ * overlap on the one row that carries the numbers. Taking the midpoint means
+ * resizing the header or the bar carries this with it.
+ */
+export const readoutAnchor = (position: Point): Point => ({
+  x: position.x,
+  y: (utilisationBarBounds(position).minY + stepperBounds(position, -1).maxY) / 2,
+});
 
 /**
  * The filled portion, clamped to the track.
@@ -108,16 +201,13 @@ export const utilisationFillBounds = (position: Point, utilisation: number): Wor
  * The badge that marks a node as failing, pinned to the far corner.
  *
  * Pinned rather than inset, in the app-icon idiom: centred a couple of units
- * inside the corner so it overhangs slightly, which is what lets it sit clear
- * of the utilisation bar without shortening it. The bar runs to `maxX - 9`, and
- * a badge inset far enough to clear it would have needed the bar permanently
- * shorter for a mark that is usually absent.
+ * inside the corner so it overhangs it. That is what lets it share the corner
+ * with the replica count instead of displacing it — the count is inset to clear
+ * exactly this, and the badge is absent most of the time.
  *
  * `maxX`/`maxY` is the top-right corner on screen: world y grows away from the
  * viewer under this camera, so the far edge draws upward.
  */
-const ERROR_BADGE = { radius: 8, overhang: 2 };
-
 export const ERROR_BADGE_RADIUS = ERROR_BADGE.radius;
 
 export const errorBadgeCentre = (position: Point): Point => {
@@ -128,29 +218,6 @@ export const errorBadgeCentre = (position: Point): Point => {
     y: bounds.maxY - ERROR_BADGE.overhang,
   };
 };
-
-/**
- * The type mark, left of the caption.
- *
- * Not in a corner, which is where it was first put and where it does not fit.
- * The far edge belongs to the utilisation bar, whose track runs the full width
- * between the insets, so a nine-unit mark in either far corner lands on top of
- * the fill — and the fill's leading edge is the most-read pixel on the face.
- * The near edge is both steppers. What is actually free is the band the caption
- * sits in: the name is centred and short, so the left of that row is empty.
- *
- * Seated on the caption's own centre line — `position.y + 8`, the offset
- * `drawLabels` uses — so the mark and the name read as one row rather than as
- * two things that happen to be near each other.
- */
-const TYPE_ICON = { radius: 9, inset: 18, captionOffsetY: 8 };
-
-export const TYPE_ICON_RADIUS = TYPE_ICON.radius;
-
-export const typeIconCentre = (position: Point): Point => ({
-  x: nodeBounds(position).minX + TYPE_ICON.inset,
-  y: position.y + TYPE_ICON.captionOffsetY,
-});
 
 export const PORT_RADIUS = 11;
 
