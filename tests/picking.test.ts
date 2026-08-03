@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeAnchorPoint, edgeApexPoint } from "@/engine/edge-geometry";
+import { edgeAnchorPoint, edgeApexPoint, edgeMarkPoint } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import { NODE_FOOTPRINT } from "@/engine/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
@@ -279,7 +279,7 @@ describe("the finding disc on an edge", () => {
         flaggedEdges: new Set(["left-right"]),
       });
 
-      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right" });
+      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" });
     });
   });
 
@@ -298,8 +298,77 @@ describe("the finding disc on an edge", () => {
   it("names an edge rather than a node", () => {
     // `hitNodeId` used to be `kind !== "edge"`, which silently reported an edge
     // id as a node's the moment a second edge-shaped hit existed.
-    expect(hitNodeId({ kind: "edgeBadge", edgeId: "left-right" })).toBeUndefined();
+    expect(hitNodeId({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" })).toBeUndefined();
     expect(hitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
     expect(hitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
+  });
+});
+
+/**
+ * The MODE disc, which sits a quarter along rather than at the apex.
+ *
+ * Its gate is different from the finding disc's and that is the point: whether a
+ * rule fired is not knowable from the scene, so `flaggedEdges` has to say — but
+ * `edge.mode` is right there, so the pointer reads the same field the renderer
+ * drew from and needs telling nothing.
+ */
+describe("the mode disc on an edge", () => {
+  const twoNodes = (mode: "sync" | "async"): Scene => ({
+    ...board(),
+    nodes: [node("left"), node("right")],
+    edges: [{ id: "left-right", from: { node: "left" }, to: { node: "right" }, mode, fanout: 1 }],
+  });
+
+  const markPixel = (scene: Scene, projector: Projector, kind: "finding" | "async") => {
+    const positions = resolvePositions(scene);
+    const from = positions.get("left");
+    const to = positions.get("right");
+    if (!from || !to) throw new Error("the fixture lost an endpoint");
+
+    const component = REGISTRY.get("compute.app_server");
+
+    return projector.project(
+      edgeMarkPoint(
+        kind,
+        edgeAnchorPoint(from, component, "out", undefined),
+        edgeAnchorPoint(to, component, "in", undefined),
+      ),
+    );
+  };
+
+  it("is there on an async edge, with nothing else told to the pointer", () => {
+    const scene = twoNodes("async");
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"))).toEqual({
+      kind: "edgeBadge",
+      edgeId: "left-right",
+      mark: "async",
+    });
+  });
+
+  it("is absent on a sync edge, where the line answers instead", () => {
+    const scene = twoNodes("sync");
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"))).toEqual({
+      kind: "edge",
+      edgeId: "left-right",
+    });
+  });
+
+  it("does not collide with the finding disc", () => {
+    // Both marks at once, each answering at its own point. If these ever
+    // resolved to one another the two tooltips would swap.
+    const scene = twoNodes("async");
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const showing = { flaggedEdges: new Set(["left-right"]) };
+
+    expect(
+      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"), showing),
+    ).toMatchObject({ mark: "async" });
+    expect(
+      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "finding"), showing),
+    ).toMatchObject({ mark: "finding" });
   });
 });

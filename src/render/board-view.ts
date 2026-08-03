@@ -19,6 +19,7 @@ import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from ".
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import {
+  asyncGlyph,
   drawGlyphs,
   findingGlyph,
   type PooledIcon,
@@ -322,9 +323,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * flag cannot land beside a disc instead of inside it — the same guarantee
      * `statusBadgesFor` gives the badge row above.
      *
-     * One slot per subject, so the placement list is always one element and the id
-     * alone would do; `"finding"` is spelled out anyway, because the day an edge
-     * carries a second mark the key has to already mean something.
+     * The slot IS the mark kind, which is what makes an edge carrying both keep
+     * two pooled `Graphics` instead of evicting one each frame. `edgeBadgeMarks`
+     * emits one entry per mark, so the same edge id appears twice and the slot is
+     * the half of the key that separates them.
      */
     drawGlyphs(
       icons,
@@ -332,8 +334,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.scene ? edgeBadgeMarks(loop.scene, byId, loop.edgeFindings) : [],
       (mark) => [
         {
-          slot: "finding",
-          glyph: findingGlyph(),
+          slot: mark.kind,
+          glyph: mark.kind === "finding" ? findingGlyph() : asyncGlyph(),
           centre: projector.project(mark.anchor),
           radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(mark.anchor)),
         },

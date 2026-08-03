@@ -84,14 +84,41 @@ export const edgeApexPoint = (start: Point, end: Point): Point =>
 export const EDGE_BADGE_RADIUS = 11;
 
 /**
- * The disc's own box, for the hit test and for anchoring what a hover shows.
+ * Where the MODE mark sits: a quarter of the way along, from the caller.
  *
- * Derived from `edgeApexPoint`, so painter and picker cannot put the mark in
- * two places — the same one-way dependency `statusBadgeBounds` has on
- * `statusBadgeCentre`.
+ * Not the apex, which the finding disc holds — two marks at one point is one
+ * mark you cannot read. A fixed `t` rather than a row at the apex, because a row
+ * would move the finding disc sideways the moment an edge became async, and a
+ * mark that shifts when a neighbour appears is a mark you cannot point at.
+ *
+ * The CALLER's quarter rather than the callee's, for the reason the schema gives
+ * `circuitBreaker` — "lives on the caller side, as it does in reality". Async is
+ * a fact about how the call is made, not about what answers it.
  */
-export const edgeBadgeBounds = (start: Point, end: Point): WorldRect => {
-  const centre = edgeApexPoint(start, end);
+export const edgeModePoint = (start: Point, end: Point): Point =>
+  quadraticAt(start, edgeControlPoint(start, end), end, 0.25);
+
+/**
+ * The marks an edge can carry.
+ *
+ * Named here rather than in the renderer because WHERE each one sits is
+ * geometry, and the hit test has to agree with the painter about it. Both go
+ * through `edgeMarkPoint`, which is the only place either question is answered.
+ */
+export type EdgeMarkKind = "finding" | "async";
+
+export const edgeMarkPoint = (kind: EdgeMarkKind, start: Point, end: Point): Point =>
+  kind === "finding" ? edgeApexPoint(start, end) : edgeModePoint(start, end);
+
+/**
+ * A mark's own box, for the hit test and for anchoring what a hover shows.
+ *
+ * Derived from the same point the disc is drawn at, so painter and picker
+ * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
+ * has on `statusBadgeCentre`.
+ */
+export const edgeMarkBounds = (kind: EdgeMarkKind, start: Point, end: Point): WorldRect => {
+  const centre = edgeMarkPoint(kind, start, end);
 
   return {
     minX: centre.x - EDGE_BADGE_RADIUS,

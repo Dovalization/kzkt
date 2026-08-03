@@ -3,13 +3,14 @@ import { type Graphics } from "pixi.js";
 import {
   EDGE_BADGE_RADIUS,
   edgeAnchorPoint,
-  edgeApexPoint,
   edgeControlPoint,
+  type EdgeMarkKind,
+  edgeMarkPoint,
 } from "@/engine/edge-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { ASYNC_DASH, FLOW_SPEED, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
-import { FLOW_COLOUR, mixColour, PALETTE, SEVERITY_COLOUR } from "./palette";
+import { FLOW_SPEED, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
+import { FLOW_COLOUR, mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { EdgeState, Finding, Scene, SolveResult } from "@/engine/schema";
@@ -201,29 +202,28 @@ export const drawEdges = (
     const colour = edgeColour(isSelected, ramp);
     const alpha = edgeAlpha(state, ramp);
 
-    // The line always draws; the flow dashes ride on top of it. A carrying edge
-    // that rendered as dashes alone would flicker in and out of existence as
-    // the gaps passed under it, and an edge is a fact about the design whether
-    // or not anything is flowing down it.
-    //
-    // Async draws that line BROKEN, which is the one edge property with the
-    // most consequence and the least visibility: an async edge sits outside the
-    // caller's latency budget entirely, so a chain that cannot meet a deadline
-    // and a chain that trivially can looked identical.
-    if (edge.mode === "async") {
-      strokeFlowDashes(graphics, [startScreen, control, endScreen], {
-        phase: 0,
-        color: colour,
-        width,
-        pattern: ASYNC_DASH,
-        alpha,
-      });
-    } else {
-      graphics
-        .moveTo(startScreen.x, startScreen.y)
-        .quadraticCurveTo(control.x, control.y, endScreen.x, endScreen.y)
-        .stroke({ color: colour, width, alpha, cap: "round" });
-    }
+    /*
+     * The line always draws, and it is always SOLID now. The flow dashes ride
+     * on top of it — a carrying edge rendered as dashes alone would flicker in
+     * and out of existence as the gaps passed under it, and an edge is a fact
+     * about the design whether or not anything is flowing down it.
+     *
+     * Async used to draw this line broken, and that encoding is gone because it
+     * was measured and did not work. The flow train is 1.35× the width, twice
+     * the opacity and moving, so it OCCLUDES the line across 48% of its length;
+     * in the gaps that are left, the async pattern is 67% ink, so what a reader
+     * had to spot was a dim 7px gap appearing intermittently between bright
+     * moving dashes — with the two periods, 21 and 23, beating against each
+     * other so the coincidences drifted rather than holding still.
+     *
+     * The damning part was the direction of the failure: async was legible on a
+     * DEAD edge, where no flow train covers it, and invisible on a live one.
+     * `mode` is a boolean, and it is now a disc — see `edgeBadgeMarks`.
+     */
+    graphics
+      .moveTo(startScreen.x, startScreen.y)
+      .quadraticCurveTo(control.x, control.y, endScreen.x, endScreen.y)
+      .stroke({ color: colour, width, alpha, cap: "round" });
 
     // The traffic, coloured by what kind of traffic it is — which is a fact
     // about the FLOW, not about the pipe. The line underneath keeps hue for
@@ -255,30 +255,38 @@ export const drawEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  edgeBadgeMarks(scene, byId, findingByEdge).forEach(({ severity, anchor }) => {
-    drawFindingBadge(graphics, projector.project(anchor), severity, projector.scaleAt(anchor));
+  edgeBadgeMarks(scene, byId, findingByEdge).forEach(({ colour, anchor }) => {
+    drawEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 };
 
-/** One finding disc: which edge it belongs to, how bad, and where on the board. */
+/** One disc on an edge: which edge, which mark, what colour, and where. */
 export interface EdgeBadgeMark {
-  /** The EDGE's id. It is the pool key for the glyph and the id a hover reports. */
+  /** The EDGE's id. Half the pool key for the glyph, and what a hover reports. */
   id: string;
-  severity: Finding["severity"];
+  kind: EdgeMarkKind;
+  /** The disc's fill. The glyph knocked out of it is always `errorGlyph`. */
+  colour: number;
   /** World space, on the curve. */
   anchor: Point;
 }
 
 /**
- * Where every finding disc goes, as data.
+ * Every disc an edge is carrying, as data.
  *
- * Three readers need this and they must agree to the world unit: the disc drawn
- * here, the flag `board-view` knocks out of it, and the rectangle
- * `viewport-controls` hands a hover tooltip. A function they all call is what
- * makes that structural rather than a matter of three files staying in step.
+ * Three readers need this and they must agree to the world unit: the discs drawn
+ * here, the glyphs `board-view` knocks out of them, and the rectangle
+ * `hover-target` hands a tooltip. A function they all call is what makes that
+ * structural rather than three files staying in step by hand — and the POINTS
+ * come from `edgeMarkPoint`, which `picking` uses too, so painter and pointer
+ * cannot disagree either.
+ *
+ * An edge can carry both at once. They sit at different `t` on the curve —
+ * `edge-geometry` says why a row at one point was rejected — so neither has to
+ * know about the other.
  *
  * `byId` rather than the scene's positions, because a node behind the camera is
- * absent from it — an edge with no visible end draws nothing, so it can carry no
+ * absent from it: an edge with no visible end draws nothing, so it can carry no
  * mark either.
  */
 export const edgeBadgeMarks = (
@@ -287,18 +295,28 @@ export const edgeBadgeMarks = (
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadgeMark[] =>
   scene.edges.flatMap((edge) => {
-    const finding = findingByEdge.get(edge.id);
     const from = byId.get(edge.from.node);
     const to = byId.get(edge.to.node);
-    if (!finding || !from || !to) return [];
+    if (!from || !to) return [];
+
+    const finding = findingByEdge.get(edge.id);
+    // Async only. Sync is the schema's default and the ordinary case, and a mark
+    // on every edge marks none of them — `asyncGlyph` carries that argument.
+    const kinds: { kind: EdgeMarkKind; colour: number }[] = [
+      ...(finding ? [{ kind: "finding" as const, colour: SEVERITY_COLOUR[finding.severity] }] : []),
+      ...(edge.mode === "async" ? [{ kind: "async" as const, colour: MODE_COLOUR }] : []),
+    ];
+    if (kinds.length === 0) return [];
 
     const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
     const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
 
-    // The apex, which is ON the curve — `edgeControlPoint` is not, and a disc
-    // there would hang half a bow clear of its own edge. `edge-geometry` has
-    // the sums.
-    return [{ id: edge.id, severity: finding.severity, anchor: edgeApexPoint(start, end) }];
+    return kinds.map(({ kind, colour }) => ({
+      id: edge.id,
+      kind,
+      colour,
+      anchor: edgeMarkPoint(kind, start, end),
+    }));
   });
 
 /**
@@ -327,15 +345,10 @@ export const edgeBadgeMarks = (
  * of in a second pass because at the middle of a curve nothing else lands: two
  * discs can only collide if two edges cross, which the arrowheads already do.
  */
-const drawFindingBadge = (
-  graphics: Graphics,
-  centre: Point,
-  severity: Finding["severity"],
-  scale: number,
-): void => {
+const drawEdgeBadge = (graphics: Graphics, centre: Point, colour: number, scale: number): void => {
   graphics
     .circle(centre.x, centre.y, Math.max(3.5, EDGE_BADGE_RADIUS * scale))
-    .fill({ color: SEVERITY_COLOUR[severity], alpha: 0.95 })
+    .fill({ color: colour, alpha: 0.95 })
     // Ringed in the FIELD colour, not the edge's: the ring is what separates the
     // disc from the line running under it, and it is the same trick the status
     // badges use to sit in a row without reading as one blob.

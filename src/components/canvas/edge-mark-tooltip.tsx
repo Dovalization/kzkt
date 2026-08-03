@@ -2,16 +2,17 @@
 
 import { type RefObject } from "react";
 
-import { Flag } from "lucide-react";
+import { Flag, Forward } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { worstFindingByEdge } from "@/engine/rules/evaluate";
-import { SEVERITY_COLOUR, toCssColour } from "@/render/palette";
+import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/render/palette";
 
 import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
+import { useSolvedScene } from "./solution-provider";
 
-interface EdgeFindingTooltipProps {
+interface EdgeMarkTooltipProps {
   /** The board's host, for turning a host-relative rect into a client one. */
   hostRef: RefObject<HTMLElement | null>;
 }
@@ -39,20 +40,31 @@ interface EdgeFindingTooltipProps {
  * while hovering — which is never while the camera moves, since
  * `viewport-controls` clears hover the moment a gesture starts.
  */
-export function EdgeFindingTooltip({ hostRef }: EdgeFindingTooltipProps) {
+export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
   const findings = useFindings();
+  // The solved scene, which is the one the disc was drawn from.
+  const scene = useSolvedScene();
 
   if (hovered?.kind !== "edgeBadge") return null;
 
   // The same reduction the disc was drawn from, so the panel cannot name a
   // different finding from the mark that raised it.
-  const finding = worstFindingByEdge(findings).get(hovered.id);
+  const finding =
+    hovered.mark === "finding" ? worstFindingByEdge(findings).get(hovered.id) : undefined;
 
-  // A finding that stopped firing between the hover and this render — the
-  // traffic came down, or the edge was patched. Nothing, rather than a stale
-  // claim about a design that no longer makes it.
-  if (!finding) return null;
+  /*
+   * A mark that stopped existing between the hover and this render.
+   *
+   * BOTH kinds need this and only the finding had it, which showed up the first
+   * time the mode disc was undone out from under a stationary pointer: the edge
+   * went back to `sync`, the disc vanished, and a panel explaining asynchrony
+   * stayed on screen. Hover is only cleared by the pointer MOVING, so anything
+   * the keyboard or a command can remove has to be re-checked here — the same
+   * defence `status-badge-tooltip` makes for a packed badge row.
+   */
+  const isStillAsync = scene.edges.find((edge) => edge.id === hovered.id)?.mode === "async";
+  if (hovered.mark === "finding" ? !finding : !isStillAsync) return null;
 
   const { screen } = hovered;
   const anchor = {
@@ -68,7 +80,33 @@ export function EdgeFindingTooltip({ hostRef }: EdgeFindingTooltipProps) {
     },
   };
 
-  const colour = toCssColour(SEVERITY_COLOUR[finding.severity]);
+  /*
+   * What each disc says, keyed off the same `mark` the hit test reported.
+   *
+   * The async copy is the only place on the board that states the consequence
+   * rather than the setting. "Asynchronous" alone is a restatement of a field
+   * the panel already shows; what a reader needs is that the caller does not
+   * wait — which is why this edge has no `callerWaitMs`, can never be on the
+   * critical path, and why a chain that misses its deadline can look identical
+   * to one that does not.
+   */
+  const panel =
+    finding !== undefined
+      ? {
+          colour: toCssColour(SEVERITY_COLOUR[finding.severity]),
+          Icon: Flag,
+          title: finding.title,
+          // `message` and not `explain`. The claim about THIS design is what a
+          // hover is for; the paragraph that teaches is four lines long and the
+          // findings panel already has a disclosure for it.
+          body: finding.message,
+        }
+      : {
+          colour: toCssColour(MODE_COLOUR),
+          Icon: Forward,
+          title: "Asynchronous",
+          body: "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path.",
+        };
 
   return (
     <TooltipProvider>
@@ -76,29 +114,28 @@ export function EdgeFindingTooltip({ hostRef }: EdgeFindingTooltipProps) {
         <TooltipContent
           anchor={anchor}
           disableAnchorTracking
-          // Above, because the disc sits at the apex of a bow that hangs BELOW
-          // the chord — so below would put the panel over the gap between the
-          // two nodes the edge connects, which is the one part of the board the
-          // reader is using to see what the finding is about.
+          // Above, because both discs sit on a bow that hangs BELOW the chord —
+          // so below would put the panel over the gap between the two nodes the
+          // edge connects, which is the one part of the board the reader is
+          // using to see what the mark is about.
           side="top"
           sideOffset={6}
           align="center"
           className="w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
           // No arrow, for the reasons `status-badge-tooltip` lists at length.
           arrowClassName="hidden"
-          style={{ borderColor: colour }}
+          style={{ borderColor: panel.colour }}
         >
           <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
-            <Flag aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: colour }} />
-            <span className="font-semibold">{finding.title}</span>
+            <panel.Icon
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0"
+              style={{ color: panel.colour }}
+            />
+            <span className="font-semibold">{panel.title}</span>
           </span>
-          {/*
-            `message` and not `explain`. The claim about THIS design is what a
-            hover is for; the paragraph that teaches is four lines long and the
-            findings panel already has a disclosure for it.
-          */}
           <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-            {finding.message}
+            {panel.body}
           </span>
         </TooltipContent>
       </Tooltip>

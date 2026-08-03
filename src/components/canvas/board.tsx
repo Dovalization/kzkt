@@ -18,7 +18,7 @@ import {
   type PendingConnection,
 } from "@/render/board-view";
 
-import { EdgeFindingTooltip } from "./edge-finding-tooltip";
+import { EdgeMarkTooltip } from "./edge-mark-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
@@ -292,7 +292,7 @@ export function Board() {
   return (
     <div className="board" ref={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
-      <EdgeFindingTooltip hostRef={hostRef} />
+      <EdgeMarkTooltip hostRef={hostRef} />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}

@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { type EdgeMarkKind } from "@/engine/edge-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
 
@@ -100,15 +101,18 @@ export type Hovered =
    */
   | { kind: "badge"; id: string; index: number; screen: ScreenRect }
   /**
-   * The finding disc on an edge, and the rectangle it occupies on screen.
+   * A disc on an edge — its worst finding, or its mode — and the rectangle it
+   * occupies on screen.
    *
-   * `id` is the EDGE's, and there is no index: a curve has one place a mark can sit,
-   * so an edge carries the single worst finding naming it rather than a row.
-   * Everything said above about the rect applies unchanged — it is the disc's own box,
-   * snapshotted, because anchoring to the pointer jitters and projecting in React
-   * re-renders on every pan.
+   * `id` is the EDGE's. `mark` names WHICH disc rather than indexing a row: the
+   * two sit at fixed points on the curve and each means one thing, where a node's
+   * badge row is packed and only an index can say which fault the third disc is.
+   *
+   * Everything said above about the rect applies unchanged — it is the disc's own
+   * box, snapshotted, because anchoring to the pointer jitters and projecting in
+   * React re-renders on every pan.
    */
-  | { kind: "edgeBadge"; id: string; screen: ScreenRect };
+  | { kind: "edgeBadge"; id: string; mark: EdgeMarkKind; screen: ScreenRect };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
@@ -122,7 +126,12 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
   left?.kind === right?.kind &&
   left?.id === right?.id &&
   (left?.kind === "badge" ? left.index : undefined) ===
-    (right?.kind === "badge" ? right.index : undefined);
+    (right?.kind === "badge" ? right.index : undefined) &&
+  // Two discs on ONE edge, so the id alone cannot tell them apart. Without this,
+  // crossing from an edge's mode disc to its finding disc left the first
+  // tooltip up, naming the mark the pointer had already left.
+  (left?.kind === "edgeBadge" ? left.mark : undefined) ===
+    (right?.kind === "edgeBadge" ? right.mark : undefined);
 
 /**
  * Which node a hover is ON, whether the pointer is over the card or one of its badges.

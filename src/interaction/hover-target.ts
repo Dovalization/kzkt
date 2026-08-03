@@ -1,4 +1,4 @@
-import { edgeAnchorPoint, edgeBadgeBounds } from "@/engine/edge-geometry";
+import { edgeAnchorPoint, edgeMarkBounds } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import { statusBadgeBounds } from "@/engine/node-chrome";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
@@ -111,7 +111,8 @@ const resolve = (
     return {
       kind: "edgeBadge",
       id: hit.edgeId,
-      screen: projectedRect(projector, span && edgeBadgeBounds(...span), point),
+      mark: hit.mark,
+      screen: projectedRect(projector, span && edgeMarkBounds(hit.mark, ...span), point),
     };
   }
 

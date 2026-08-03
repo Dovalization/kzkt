@@ -8,6 +8,7 @@ import {
   Database,
   DatabaseZap,
   Flag,
+  Forward,
   Gauge,
   Hourglass,
   Layers,
@@ -466,5 +467,26 @@ export const statusBadgeGlyphFor = (mark: {
 export const findingGlyph = (): ResolvedGlyph => ({
   name: "flag",
   node: Flag as IconNode,
+  colour: PALETTE.errorGlyph,
+});
+
+/**
+ * The mark for an edge's MODE, which is drawn only when the mode is `async`.
+ *
+ * Sync gets nothing. It is the schema's default and the ordinary case, and a
+ * mark on every edge of a design marks none of them — the same argument
+ * `statusBadgesFor` makes for drawing no badge on a healthy node. Absence means
+ * synchronous, which is one thing to learn instead of two.
+ *
+ * A `Forward` arrow rather than a clock or an hourglass: async is not about
+ * taking longer, it is about the caller HANDING OFF and not waiting. Hourglass
+ * and Timer are spoken for anyway — `queueing` and `p99` — and one shape meaning
+ * two things is the trap the finding flag was chosen to avoid.
+ *
+ * `errorGlyph` because it is knocked out of a disc, like every other mark here.
+ */
+export const asyncGlyph = (): ResolvedGlyph => ({
+  name: "forward",
+  node: Forward as IconNode,
   colour: PALETTE.errorGlyph,
 });

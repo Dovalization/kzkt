@@ -149,6 +149,20 @@ export const STATUS_COLOUR = {
 } as const;
 
 /**
+ * An edge's MODE disc, and it is deliberately OFF the severity ramp.
+ *
+ * Async is not a worse sync — it is a different thing, the same argument
+ * `edgeWrite` makes for a write not being a worse read. Green through red is a
+ * severity axis, and an async edge is a design decision rather than a problem;
+ * a colour borrowed from that ramp would mark a deliberate choice as a fault.
+ *
+ * `STATUS_COLOUR.idle` is the board's one slate rather than a hue, which is what
+ * "this is a kind, not a magnitude" needs. Bright enough to knock a glyph out of,
+ * too — that is what the measurement raising it from 82 to 161 luma bought.
+ */
+export const MODE_COLOUR = STATUS_COLOUR.idle;
+
+/**
  * How bad a FINDING is, which is not how loaded a node is.
  *
  * Taken from the chrome's tokens rather than from `STATUS_COLOUR`, and that is
