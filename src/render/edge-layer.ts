@@ -9,7 +9,7 @@ import {
 import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
+import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH } from "./flow-dashes";
 import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
@@ -125,10 +125,11 @@ const trackColour = (track: FlowTrack): number => {
  */
 const WRITE_TRACK_OFFSET = 7;
 
-/** One dash track: what colour, and how far off the curve it runs. */
+/** One dash track: what colour, how far off the curve, and which weave. */
 interface DrawnTrack {
   colour: number;
   offset: number;
+  pattern?: { length: number; gap: number };
 }
 
 /**
@@ -148,6 +149,10 @@ const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTra
   return tracks.map((track) => ({
     colour: trackColour(track),
     offset: track.kind === "write" ? WRITE_TRACK_OFFSET : 0,
+    // Texture is what says WHICH track, because the other channels are spent —
+    // colour is health on both, and "the outer one is writes" is a convention a
+    // reader has to be told. A different weave they can just see.
+    ...(track.kind === "write" ? { pattern: WRITE_DASH } : {}),
   }));
 };
 
@@ -273,7 +278,12 @@ export const drawEdges = (
         strokeFlowDashes(
           graphics,
           offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bow)),
-          { phase, color: track.colour, width: width * 1.35 },
+          {
+            phase,
+            color: track.colour,
+            width: width * 1.35,
+            ...(track.pattern ? { pattern: track.pattern } : {}),
+          },
         );
       });
     }

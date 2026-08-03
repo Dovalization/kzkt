@@ -16,30 +16,38 @@ import type { Graphics } from "pixi.js";
 const DASH = { length: 11, gap: 12, samples: 28 };
 
 /**
- * The pattern an async edge's own line is drawn with, at rest.
+ * The pattern the WRITE track draws with — short ticks against the read track's
+ * long dashes.
  *
- * Longer marks and a tighter gap than the flow dashes, so a line that is
- * *broken* does not read as a line that is *flowing*. They can appear together
- * — an async edge carrying traffic draws both — and the moving set is brighter
- * and shorter, which is what keeps them apart.
+ * Texture is what tells the two tracks apart, and it has to be, because the
+ * other channels are spent: colour is health on both, and position alone is a
+ * convention nobody can read off the board. A different weave is self-evident
+ * where "the outer one is writes" has to be taught.
+ *
+ * ── Why it shares the read track's PERIOD ────────────────────
+ *
+ * Two reasons, and both are load-bearing rather than tidy.
+ *
+ * `MAX_DASH_SPEED` below is derived from the period, and aliasing is a property
+ * of the SHORTEST pattern on screen: a period-12 write track at the 4× Speed
+ * ceiling would move 0.64 of a period per frame, past the 0.4 bound, and run
+ * visibly backwards while the read track beside it ran forwards. Sharing the
+ * period means the existing bound still covers both and `FLOW_SPEED` does not
+ * have to drop for everyone.
+ *
+ * And a shared period keeps the two trains in lockstep, so their marks stay
+ * paired across the gap instead of drifting in and out of phase — which reads
+ * as one flow with two strands, which is what it is.
+ *
+ * Written as `period − length` rather than as a second literal, so the two
+ * cannot fall out of step when either is tuned.
+ *
+ * LIGHTER than the read track, not heavier: 26% ink against 48%. Writes are
+ * usually the smaller share, and rate is no longer encoded anywhere on an edge —
+ * so a denser weave could only be misread as "more traffic", never confirmed.
  */
-export const ASYNC_DASH = { length: 14, gap: 7 };
-
-/**
- * Where a second train has to sit to interleave with the first.
- *
- * Half a period, so its badges land in the other's gaps rather than on its
- * marks. This is what lets an edge carrying both reads and writes show both
- * colours without blending them: two trains at one speed, alternating, reading
- * as one stream of mixed traffic. A blend would have produced the midpoint of
- * cyan and magenta, which is a desaturated grey-lavender — indistinguishable
- * from an edge that had been dimmed.
- *
- * The mark is 11 and the gap is 12, so the offset mark fits the gap with half a
- * unit either side. That is not a coincidence to rely on, but it is why the
- * alternation looks even rather than crowded.
- */
-export const INTERLEAVED_PHASE = (DASH.length + DASH.gap) / 2;
+const WRITE_MARK = 6;
+export const WRITE_DASH = { length: WRITE_MARK, gap: DASH.length + DASH.gap - WRITE_MARK };
 
 /**
  * The fastest the Speed slider may be allowed to run the flow.
@@ -109,7 +117,7 @@ export interface DashStyle {
   phase: number;
   color: number;
   width: number;
-  /** Defaults to the flow pattern; `ASYNC_DASH` draws a broken line instead. */
+  /** Defaults to the read track's weave; `WRITE_DASH` is the write track's. */
   pattern?: { length: number; gap: number };
   alpha?: number;
 }
