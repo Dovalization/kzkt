@@ -3,7 +3,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ERROR_FLOOR } from "@/engine/format";
+import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { createSolveCache } from "@/lib/solve-cache";
 import { cn } from "@/lib/utils";
@@ -142,7 +142,7 @@ export function HistoryTimeline() {
           <span className="min-w-0 truncate text-foreground">
             {reading.label}
             <span className="ml-2 font-mono text-muted-foreground">
-              {`${Math.round(reading.p99).toString()}ms`}
+              {formatLatency(reading.p99)}
             </span>
             <span
               className={cn(
@@ -150,7 +150,7 @@ export function HistoryTimeline() {
                 reading.errorRate >= ERROR_FLOOR ? "text-destructive" : "text-muted-foreground",
               )}
             >
-              {`${(reading.errorRate * 100).toFixed(1)}% errors`}
+              {`${formatErrorRate(reading.errorRate)} errors`}
             </span>
           </span>
         )}
@@ -254,7 +254,7 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, isRedoable, onPin
       <TooltipContent side="top" className="flex-col items-start gap-0.5">
         <span className="font-medium">{point.label}</span>
         <span className="font-mono opacity-80">
-          {`${Math.round(point.p99).toString()}ms · ${(point.errorRate * 100).toFixed(1)}% errors`}
+          {`${formatLatency(point.p99)} · ${formatErrorRate(point.errorRate)} errors`}
         </span>
       </TooltipContent>
     </Tooltip>

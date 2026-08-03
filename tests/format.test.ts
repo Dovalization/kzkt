@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatRps, formatUtilisation } from "@/engine/format";
+import {
+  ERROR_FLOOR,
+  formatLatency,
+  formatRps,
+  formatUtilisation,
+  isFailing,
+} from "@/engine/format";
 
 /**
  * The board, the inspector and the traffic sweep all print this number, so it
@@ -63,5 +69,48 @@ describe("formatRps", () => {
 
   it("survives a negative, for the deltas that pass a magnitude through it", () => {
     expect(formatRps(-2000)).toBe("-2.0k");
+  });
+});
+
+/**
+ * Six surfaces print a latency and every one of them used to round it: the
+ * board kept a tenth and the inspector beside it did not, so a face reading
+ * `74.8ms` sat next to a panel reading `75 ms`. That is the discrepancy this
+ * module exists to stop — the suite is here so the next surface reaches for the
+ * function rather than for `Math.round`.
+ */
+describe("formatLatency", () => {
+  it("keeps a tenth below a hundred, where the tenth is the signal", () => {
+    // The counterfactual case: stopping a store takes its caller from ~80ms to
+    // 74.8ms while it starts failing everything. Rounded, both read as 80/75
+    // and the gap that explains it is a whole millisecond of nothing.
+    expect(formatLatency(74.8)).toBe("74.8ms");
+    expect(formatLatency(0.5)).toBe("0.5ms");
+    expect(formatLatency(99.94)).toBe("99.9ms");
+  });
+
+  it("drops it at a hundred and above, where nobody can act on it", () => {
+    expect(formatLatency(100)).toBe("100ms");
+    expect(formatLatency(250.4)).toBe("250ms");
+  });
+
+  it("survives a magnitude passed through it by a delta row", () => {
+    // `design-diff` prints its own sign and hands over `Math.abs(value)`. A
+    // half-millisecond move used to inflate to `+1ms`, which overstated a
+    // change the diff had already decided was barely material.
+    expect(formatLatency(Math.abs(-0.6))).toBe("0.6ms");
+  });
+});
+
+describe("isFailing", () => {
+  it("is the floor, inclusive — the badge and the caption ask the same question", () => {
+    expect(isFailing({ errorRate: ERROR_FLOOR })).toBe(true);
+    expect(isFailing({ errorRate: ERROR_FLOOR - 1e-9 })).toBe(false);
+  });
+
+  it("ignores the baseline every healthy component carries", () => {
+    // `baseErrorRate` is nonzero by design, so a surface reacting to anything
+    // above zero glows forever.
+    expect(isFailing({ errorRate: 0.001 })).toBe(false);
   });
 });

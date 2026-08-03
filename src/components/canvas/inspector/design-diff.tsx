@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { compareSolves } from "@/engine/counterfactual";
+import { formatErrorRate, formatLatency } from "@/engine/format";
 import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
@@ -150,15 +151,15 @@ export function DesignDiff() {
       <div className="flex flex-col gap-1">
         <DeltaRow
           label="p99"
-          before={`${Math.round(system.p99).toString()}ms`}
-          after={`${Math.round(solution.system.p99).toString()}ms`}
+          before={formatLatency(system.p99)}
+          after={formatLatency(solution.system.p99)}
           delta={Math.abs(moved.p99Ms) < MATERIAL.p99Ms ? 0 : moved.p99Ms}
-          format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(Math.round(value)).toString()}ms`}
+          format={(value) => `${value > 0 ? "+" : "−"}${formatLatency(Math.abs(value))}`}
         />
         <DeltaRow
           label="errors"
-          before={`${(system.errorRate * 100).toFixed(1)}%`}
-          after={`${(solution.system.errorRate * 100).toFixed(1)}%`}
+          before={formatErrorRate(system.errorRate)}
+          after={formatErrorRate(solution.system.errorRate)}
           delta={Math.abs(moved.errorRate) < MATERIAL.errorRate ? 0 : moved.errorRate}
           format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(1)} points`}
         />

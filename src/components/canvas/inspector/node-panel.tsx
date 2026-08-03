@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRps, formatUtilisation } from "@/engine/format";
+import { formatLatency, formatRps, formatUtilisation } from "@/engine/format";
 
 import { useSceneStore } from "../scene-provider";
 import { BlastRadius } from "./blast-radius";
@@ -34,7 +34,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             value={formatUtilisation(state.utilisation)}
           />
           <Readout label="offered" value={`${formatRps(state.offeredRps)} rps`} />
-          <Readout label="p99" value={`${String(Math.round(state.latencyMs))} ms`} />
+          <Readout label="p99" value={formatLatency(state.latencyMs)} />
         </section>
       )}
 

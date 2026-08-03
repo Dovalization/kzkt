@@ -56,10 +56,9 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
  * 74.8 against 80.2 is the difference a counterfactual is showing you — and at
  * 250ms nobody is going to care about the 0.4.
  *
- * NOTE the inspector, the timeline and the diff all still print `Math.round`
- * directly, so a face reading `74.8ms` sits beside a panel reading `75 ms`.
- * That is the exact discrepancy this module exists to stop, and it is not fixed
- * here only because it is five components away from the change that moved this.
+ * No space before the unit, matching `formatUtilisation`. `formatRps` is the
+ * odd one out and deliberately so: it omits `rps` for callers to append, because
+ * `rps` is a word and `ms` and `%` are not.
  */
 export const formatLatency = (ms: number): string =>
   ms >= 100 ? `${Math.round(ms).toString()}ms` : `${ms.toFixed(1)}ms`;

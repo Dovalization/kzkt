@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { ERROR_FLOOR, formatRps } from "@/engine/format";
+import { ERROR_FLOOR, formatErrorRate, formatLatency, formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 import { MAX_SPEED_FACTOR } from "@/render/flow-dashes";
@@ -95,7 +95,7 @@ export function TrafficBar() {
 
       <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">
         <span>{formatRps(solution.system.totalRps)} rps</span>
-        <span>p99 {Math.round(solution.system.p99)}ms</span>
+        <span>p99 {formatLatency(solution.system.p99)}</span>
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
             base error rates a healthy system still carries. Red from 1%: a
@@ -103,7 +103,7 @@ export function TrafficBar() {
             out, and 1 in 100 requests failing is where a reader should look
             up. */}
         <span className={cn(solution.system.errorRate >= ERROR_FLOOR && "text-destructive")}>
-          {(solution.system.errorRate * 100).toFixed(1)}% errors
+          {formatErrorRate(solution.system.errorRate)} errors
         </span>
       </div>
     </header>
