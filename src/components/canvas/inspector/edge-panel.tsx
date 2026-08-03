@@ -244,6 +244,36 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <Readout label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
           <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
           <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+          {/*
+            What the CALLER waits here, which is not what the target takes: an
+            edge widens its target's tail for fan-out, truncates it at the
+            timeout, and multiplies by the attempts its failure rate provokes.
+            Both tracks, because behind a cache they can name different children.
+
+            Deliberately NOT a percentage of the caller's budget. `downstreamMs`
+            is a max over siblings rather than a sum, so no such share exists
+            and printing one would invent it. `EdgeState` says so at length.
+          */}
+          {state.callerWaitMs && (
+            <>
+              <Readout label="caller waits" value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`} />
+              <Readout label="caller waits" value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`} />
+            </>
+          )}
+        </section>
+      )}
+
+      {/*
+        The critical path, stated in words rather than as a number, because it
+        is a claim about which SIBLING the caller is actually blocked on — and a
+        boolean printed as `true` beside four figures reads as a fifth figure.
+      */}
+      {state?.setsCallerWait?.p99 === true && (
+        <section className="border-t border-border p-4">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            This is the call {nodeLabel(edge.from.node, scene, REGISTRY)} is waiting on. Of
+            everything it calls synchronously, this one sets its p99.
+          </p>
         </section>
       )}
 
