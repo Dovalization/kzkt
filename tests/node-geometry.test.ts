@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bodySlotAnchor,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
   headerBandBounds,
   nameAnchor,
   nodeBounds,
-  readoutAnchor,
+  PORT_RADIUS,
+  portAnchors,
   replicaAnchor,
+  statusGlyphCentre,
+  STATUS_GLYPH_RADIUS,
   stepperBounds,
   TYPE_ICON_RADIUS,
   typeIconCentre,
@@ -53,34 +57,41 @@ describe("the header band", () => {
     expect(nameAnchor(AT).y).toBe(typeIconCentre(AT).y);
   });
 
-  it("insets the replica count far enough to clear the failing badge", () => {
-    // They share the far corner. The badge is absent most of the time, which is
-    // exactly why this is a test — the collision only appears on a failing node.
-    expect(replicaAnchor(AT).x).toBeLessThan(errorBadgeCentre(AT).x - ERROR_BADGE_RADIUS);
-    expect(replicaAnchor(AT).y).toBe(typeIconCentre(AT).y);
+  it("insets the status mark far enough to clear the failing badge", () => {
+    // They share the far corner, and both are marks that mean "look here". The
+    // badge is absent most of the time, which is exactly why this is a test —
+    // the collision only appears on a node that is failing AND not healthy.
+    expect(statusGlyphCentre(AT).x + STATUS_GLYPH_RADIUS).toBeLessThan(
+      errorBadgeCentre(AT).x - ERROR_BADGE_RADIUS,
+    );
+    expect(statusGlyphCentre(AT).y).toBe(typeIconCentre(AT).y);
+  });
+
+  it("contains the status mark whole", () => {
+    const band = headerBandBounds(AT);
+    expect(statusGlyphCentre(AT).y - STATUS_GLYPH_RADIUS).toBeGreaterThan(band.minY);
+    expect(statusGlyphCentre(AT).y + STATUS_GLYPH_RADIUS).toBeLessThan(band.maxY);
   });
 });
 
-describe("the utilisation bar", () => {
-  it("sits inside the node, below the header band", () => {
+describe("the utilisation gauge", () => {
+  it("runs edge to edge along the foot", () => {
+    // Full-bleed is the point of moving it there: every node's gauge starts and
+    // ends at the same place, so two of them are directly comparable lengths.
     const node = nodeBounds(AT);
     const track = utilisationBarBounds(AT);
 
-    expect(track.minX).toBeGreaterThan(node.minX);
-    expect(track.maxX).toBeLessThan(node.maxX);
-    expect(track.maxY).toBeLessThan(headerBandBounds(AT).minY);
-    expect(track.minY).toBeGreaterThan(node.minY);
+    expect(track.minX).toBe(node.minX);
+    expect(track.maxX).toBe(node.maxX);
+    expect(track.minY).toBe(node.minY);
+    expect(track.maxY).toBeLessThan(node.minY + 12);
   });
 
   it("stays clear of the replica stepper", () => {
-    // They are one row closer than they used to be, since the band took the far
-    // edge. Still disjoint: the stepper is what you click and the bar is what
-    // you read while clicking it, so overlap would put the pointer on the answer.
     const track = utilisationBarBounds(AT);
-    const steppers = [stepperBounds(AT, -1), stepperBounds(AT, 1)];
 
-    steppers.forEach((stepper) => {
-      expect(stepper.maxY).toBeLessThan(track.minY);
+    [stepperBounds(AT, -1), stepperBounds(AT, 1)].forEach((stepper) => {
+      expect(stepper.minY).toBeGreaterThan(track.maxY);
     });
   });
 
@@ -121,29 +132,86 @@ describe("the utilisation bar", () => {
   });
 });
 
-describe("the state readout", () => {
-  it("takes the midpoint of what the bar and the steppers leave", () => {
-    const gapAbove = utilisationBarBounds(AT).minY - readoutAnchor(AT).y;
-    const gapBelow = readoutAnchor(AT).y - stepperBounds(AT, -1).maxY;
+describe("the numbers row", () => {
+  const SLOTS = ["left", "centre", "right"] as const;
 
-    expect(gapAbove).toBeCloseTo(gapBelow, 9);
+  it("puts all three slots on one line", () => {
+    const ys = SLOTS.map((slot) => bodySlotAnchor(AT, slot).y);
+    ys.forEach((y) => {
+      expect(y).toBeCloseTo(ys[0] as number, 9);
+    });
   });
 
-  it("leaves room for a line of text on both sides", () => {
-    // Half of a 16-unit line, which is what `drawLabels` sets. The anchor being
-    // between its neighbours is not enough — a centred line straddles it, so the
-    // clearance has to hold for the glyphs rather than for the point.
+  it("orders them left, centre, right", () => {
+    const xs = SLOTS.map((slot) => bodySlotAnchor(AT, slot).x);
+    expect(xs[0]).toBeLessThan(xs[1] as number);
+    expect(xs[1]).toBeLessThan(xs[2] as number);
+  });
+
+  it("leaves room for a line of text between the steppers and the gauge", () => {
+    // Half of a 15-unit line. The anchor being between its neighbours is not
+    // enough — the line straddles it, so the clearance has to hold for the
+    // glyphs rather than for the point.
     const halfLine = 9;
-    expect(readoutAnchor(AT).y + halfLine).toBeLessThan(utilisationBarBounds(AT).minY);
-    expect(readoutAnchor(AT).y - halfLine).toBeGreaterThan(stepperBounds(AT, -1).maxY);
+    const y = bodySlotAnchor(AT, "centre").y;
+
+    expect(y + halfLine).toBeLessThan(stepperBounds(AT, -1).minY);
+    expect(y - halfLine).toBeGreaterThan(utilisationBarBounds(AT).maxY);
+  });
+
+  it("clears the port discs, which reach into this row", () => {
+    // A two-port node puts a port at this height, and the corner slots are the
+    // ones at risk — they are anchored to the very edges the ports sit on.
+    const component = {
+      ports: { in: [{ key: "a" }, { key: "b" }], out: [{ key: "c" }] },
+    } as Parameters<typeof portAnchors>[1];
+
+    const left = bodySlotAnchor(AT, "left").x;
+    const right = bodySlotAnchor(AT, "right").x;
+
+    portAnchors(AT, component).forEach((anchor) => {
+      if (anchor.side === "in") expect(left).toBeGreaterThan(anchor.point.x + PORT_RADIUS);
+      else expect(right).toBeLessThan(anchor.point.x - PORT_RADIUS);
+    });
   });
 
   it("tracks the node when it moves", () => {
-    const moved = readoutAnchor({ x: 500, y: -200 });
-    const origin = readoutAnchor(AT);
+    const moved = bodySlotAnchor({ x: 500, y: -200 }, "centre");
+    const origin = bodySlotAnchor(AT, "centre");
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);
+  });
+});
+
+describe("the replica count", () => {
+  it("sits centred between the two plates, so revealing them moves nothing", () => {
+    const minus = stepperBounds(AT, -1);
+    const plus = stepperBounds(AT, 1);
+    const count = replicaAnchor(AT);
+
+    expect(count.x).toBeGreaterThan(minus.maxX);
+    expect(count.x).toBeLessThan(plus.minX);
+    expect(count.y).toBeCloseTo((minus.minY + minus.maxY) / 2, 9);
+  });
+
+  it("shares its band with the plates, directly under the header", () => {
+    // Replicas are document state, so the count belongs on the document's side
+    // of the rule — adjacent to the header rather than at the foot.
+    expect(stepperBounds(AT, -1).maxY).toBeLessThan(headerBandBounds(AT).minY);
+    expect(stepperBounds(AT, -1).maxY).toBeGreaterThan(headerBandBounds(AT).minY - 8);
+  });
+
+  it("insets the plates far enough to clear the port discs", () => {
+    const component = {
+      ports: { in: [{ key: "a" }], out: [{ key: "b" }] },
+    } as Parameters<typeof portAnchors>[1];
+
+    portAnchors(AT, component).forEach((anchor) => {
+      const plate = stepperBounds(AT, anchor.side === "in" ? -1 : 1);
+      if (anchor.side === "in") expect(plate.minX).toBeGreaterThan(anchor.point.x + PORT_RADIUS);
+      else expect(plate.maxX).toBeLessThan(anchor.point.x - PORT_RADIUS);
+    });
   });
 });
 

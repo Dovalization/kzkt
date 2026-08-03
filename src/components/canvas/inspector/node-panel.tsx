@@ -1,6 +1,7 @@
 "use client";
 
-import { formatLatency, formatRps, formatUtilisation } from "@/engine/format";
+import { formatErrorRate, formatLatency, formatRps, formatUtilisation } from "@/engine/format";
+import { shedFractionOf } from "@/render/node-labels";
 
 import { useSceneStore } from "../scene-provider";
 import { BlastRadius } from "./blast-radius";
@@ -35,6 +36,12 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           />
           <Readout label="offered" value={`${formatRps(state.offeredRps)} rps`} />
           <Readout label="p99" value={formatLatency(state.latencyMs)} />
+          {/* Shed and queue depth live here rather than on the face: the two
+              bottom slots hold two numbers and these lost the priority contest.
+              Both were computed on every solve and displayed NOWHERE before
+              this — a node dropping 40% of its traffic said so on no surface. */}
+          <Readout label="shed" value={formatErrorRate(shedFractionOf(state))} />
+          <Readout label="queued" value={formatRps(state.queueDepth)} />
         </section>
       )}
 

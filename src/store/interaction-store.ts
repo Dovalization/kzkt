@@ -71,9 +71,35 @@ export const selectEdge = (id: string): Selection => ({
   edges: new Set([id]),
 });
 
+/**
+ * What the pointer is over, at rest.
+ *
+ * Ports and steppers resolve to their node: a hover is about which THING you
+ * are addressing, and the parts of a node face are not separately hoverable —
+ * they are what the node reveals once you are on it.
+ *
+ * Edges are carried even though nothing reads them yet. The hit test already
+ * distinguishes them and a tooltip is the obvious next reader; narrowing this to
+ * nodes now would mean widening it again with no new information available.
+ */
+export type Hovered = { kind: "node"; id: string } | { kind: "edge"; id: string };
+
+export const sameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
+  left?.kind === right?.kind && left?.id === right?.id;
+
 export interface InteractionState {
   camera: Camera;
   selection: Selection;
+  /**
+   * What the pointer is over. Interaction state on the same reasoning as
+   * `trafficFactor` — moving a pointer across a design does not change it.
+   *
+   * This is what lets a node face show state at rest and controls under the
+   * pointer, which is how the replica steppers stopped costing a third of the
+   * face permanently. It is also why picking has to consult it: the plates are
+   * pickable only while they are drawn.
+   */
+  hovered: Hovered | undefined;
   /**
    * The traffic slider. Interaction state, not document state: turning the
    * traffic up asks a question about a design, it does not change one — which
@@ -114,6 +140,7 @@ export interface InteractionState {
   setRunning: (running: boolean) => void;
   setSpeedFactor: (factor: number) => void;
   setSelection: (selection: Selection) => void;
+  setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setComparisonCursor: (cursor: number | undefined) => void;
 }
@@ -124,6 +151,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
   return createStore<InteractionState>()((set) => ({
     camera,
     selection: EMPTY_SELECTION,
+    hovered: undefined,
     trafficFactor: 1,
     // Starts running. A board that opens frozen looks broken rather than
     // paused, and the first thing anyone does with this tool is watch it move.
@@ -139,6 +167,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     // name, and having two controls that mean "paused" makes neither reliable.
     setSpeedFactor: (factor) => set({ speedFactor: Math.max(0.1, factor) }),
     setSelection: (selection) => set({ selection }),
+    setHovered: (hovered) => set({ hovered }),
     setGesture: (next) => set({ gesture: next }),
     setComparisonCursor: (cursor) => set({ comparisonCursor: cursor }),
   }));

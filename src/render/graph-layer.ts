@@ -102,11 +102,20 @@ export const drawNodes = (
   projector: Projector,
   drawables: DrawableNode[],
   selection: ReadonlySet<string>,
+  /** The node under the pointer, if any — see `revealsControls`. */
+  hoveredNode: string | undefined,
+  /** True while an edge is being pulled, which is when every port matters. */
+  isConnecting: boolean,
 ): void => {
   graphics.clear();
 
   drawables.forEach(({ id, position, component, state }) => {
     const selected = selection.has(id);
+    // Hover OR selection, because a touch pointer has no hover — tap-to-select
+    // is the only way the plates are reachable without a mouse. `pickAt` is
+    // gated on the same predicate, or a tap on an invisible plate would change
+    // a replica count nobody could see.
+    const revealsControls = selected || hoveredNode === id;
     const scale = projector.scaleAt(position);
     const status = state?.status;
 
@@ -122,9 +131,11 @@ export const drawNodes = (
       drawErrorBadge(graphics, projector, position, state, scale);
     }
 
-    ([-1, 1] as const).forEach((delta) => {
-      drawStepper(graphics, projector, position, delta, scale);
-    });
+    if (revealsControls) {
+      ([-1, 1] as const).forEach((delta) => {
+        drawStepper(graphics, projector, position, delta, scale);
+      });
+    }
 
     // The outline goes on LAST, after the band. They share the far edge, and a
     // band filled over a stroke already drawn eats its inner half — which shows
@@ -147,11 +158,18 @@ export const drawNodes = (
 
     if (!component) return;
 
+    // Six bright dots per node were competing with every state channel on the
+    // board for attention, and they are only actionable during a drag. Faded at
+    // rest, full while you are on the node or already pulling an edge — which is
+    // when you need to see every port, not just this node's.
+    const portAlpha = isConnecting || revealsControls ? 0.95 : 0.28;
+
     portAnchors(position, component).forEach((anchor) => {
       const centre = projector.project(anchor.point);
-      graphics
-        .circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale))
-        .fill({ color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn, alpha: 0.95 });
+      graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
+        color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
+        alpha: portAlpha,
+      });
     });
   });
 };
@@ -279,13 +297,24 @@ const drawErrorBadge = (
 };
 
 /**
- * The utilisation bar: a track, a fill, and a tick where the node starts
+ * The utilisation gauge: a track, a fill, and a tick where the node starts
  * shedding.
  *
- * The tick is what makes the bar readable as more than a progress indicator.
- * Without it, 85% and 95% look like "quite full" and "quite full"; with the
- * component's own `shedAbove` marked on the track, one of them is visibly past
- * the line the registry drew and the other is not.
+ * The tick is what makes it readable as more than a progress indicator. Without
+ * it, 85% and 95% look like "quite full" and "quite full"; with the component's
+ * own `shedAbove` marked on the track, one of them is visibly past the line the
+ * registry drew and the other is not.
+ *
+ * The fill is NEUTRAL now, not the status colour. Status was on three channels —
+ * outline, fill and now a header glyph — and the gauge was the one paying for it:
+ * it meant "how full" and "how bad" at once, so a reader had to decide which
+ * question a colour was answering. Length says how full. The glyph says how bad.
+ *
+ * Not drawn at all for a node with no throughput ceiling. A client cannot
+ * saturate, so an empty track on one is not a meter reading zero — it is a claim
+ * that the node is idle, which is false while it passes 8,000 rps. The face's
+ * left slot already suppresses the `0%` for the same reason; the gauge was still
+ * asserting it.
  */
 const drawUtilisationBar = (
   graphics: Graphics,
@@ -295,6 +324,9 @@ const drawUtilisationBar = (
   component: ComponentDef | undefined,
   scale: number,
 ): void => {
+  const shedAbove = component?.capacity.shedAbove;
+  if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
+
   const track = utilisationBarBounds(position);
   if (!traceRect(graphics, projector, track)) return;
   // Opaque, not 0.85 — bleeding the face through the track was half of why
@@ -307,13 +339,12 @@ const drawUtilisationBar = (
     // artefact at the left edge, which reads as a node under load when it is
     // not. A sliver of traffic is what the colour and the readout are for.
     if (fill.maxX - fill.minX > 1 && traceRect(graphics, projector, fill)) {
-      graphics.fill({ color: STATUS_COLOUR[state.status], alpha: 0.95 });
+      graphics.fill({ color: PALETTE.gauge, alpha: 0.95 });
     }
   }
 
   // The registry's own number, not one derived from the current load — the
   // whole value of the tick is that it stays put while the fill moves past it.
-  const shedAbove = component?.capacity.shedAbove;
   if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
 
   const markX = track.minX + (track.maxX - track.minX) * shedAbove;

@@ -1,8 +1,23 @@
-import { Boxes, Cloud, Database, DatabaseZap, Layers, Radio, Server, Users } from "lucide";
+import {
+  Boxes,
+  Cloud,
+  Database,
+  DatabaseZap,
+  Hourglass,
+  Layers,
+  PowerOff,
+  Radio,
+  Server,
+  TrendingDown,
+  TriangleAlert,
+  Users,
+} from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
+import { STATUS_COLOUR } from "./palette";
+
 import type { Point } from "@/engine/projection";
-import type { Archetype, ComponentDef } from "@/engine/schema";
+import type { Archetype, ComponentDef, NodeState, NodeStatus } from "@/engine/schema";
 
 /**
  * What a node IS, as a mark rather than a word.
@@ -194,15 +209,32 @@ const buildIcon = (key: string, markup: string): Graphics | undefined => {
   }
 };
 
-export const drawTypeIcons = (
+/**
+ * What to draw for a node, or nothing. Per drawable, and carrying its own
+ * colour — the status mark is tinted by the status it reports, where the type
+ * mark is one colour for the whole board.
+ */
+export interface ResolvedGlyph {
+  name: string;
+  node: IconNode;
+  colour: number;
+}
+
+export const drawGlyphs = (
   container: Container,
   pool: Map<string, PooledIcon>,
   centreFor: (drawable: DrawableLike) => Point,
   radiusFor: (drawable: DrawableLike) => number,
   drawables: readonly DrawableLike[],
-  colour: number,
+  glyphFor: (drawable: DrawableLike) => ResolvedGlyph | undefined,
 ): void => {
-  const live = new Set(drawables.map((drawable) => drawable.id));
+  // A node whose glyph resolves to nothing has to be evicted too, not merely
+  // skipped: a node that recovers from `saturated` back to `healthy` keeps its
+  // id, and a pooled `Graphics` left in the container would draw the mark for a
+  // status it no longer has.
+  const live = new Set(
+    drawables.filter((drawable) => glyphFor(drawable)).map((drawable) => drawable.id),
+  );
 
   [...pool.entries()].forEach(([id, entry]) => {
     if (live.has(id)) return;
@@ -212,10 +244,10 @@ export const drawTypeIcons = (
   });
 
   drawables.forEach((drawable) => {
-    const icon = iconFor(drawable.component);
+    const icon = glyphFor(drawable);
     if (!icon) return;
 
-    const key = `${icon.name}:${colour.toString(16)}`;
+    const key = `${icon.name}:${icon.colour.toString(16)}`;
     const existing = pool.get(drawable.id);
 
     // A node whose component changed keeps its id and needs new geometry.
@@ -226,7 +258,7 @@ export const drawTypeIcons = (
     }
 
     const built =
-      pool.get(drawable.id)?.graphics ?? buildIcon(key, svgFor(icon.name, icon.node, colour));
+      pool.get(drawable.id)?.graphics ?? buildIcon(key, svgFor(icon.name, icon.node, icon.colour));
     if (!built) return;
 
     const entry = pool.get(drawable.id) ?? { key, graphics: built };
@@ -251,9 +283,51 @@ export interface DrawableLike {
   id: string;
   position: Point;
   component: ComponentDef | undefined;
+  state: NodeState | undefined;
 }
 
-const iconFor = (component: ComponentDef | undefined) => {
-  if (!component) return undefined;
-  return BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];
+/**
+ * The type mark for a node, as a resolver.
+ *
+ * `colour` is closed over rather than taken per drawable: what a node IS does
+ * not change with how it is doing, so the whole board draws these in one tint.
+ */
+export const typeGlyphFor =
+  (colour: number) =>
+  (drawable: DrawableLike): ResolvedGlyph | undefined => {
+    const { component } = drawable;
+    if (!component) return undefined;
+
+    const icon = BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];
+    return { ...icon, colour };
+  };
+
+/**
+ * The status mark, and only for the statuses worth marking.
+ *
+ * Four glyphs chosen to differ in SILHOUETTE rather than in hue, because the
+ * point of having them is that hue was not enough. An hourglass, a falling line,
+ * a warning triangle and a killed switch are four different shapes at eighteen
+ * pixels; amber and orange are not.
+ *
+ * `idle` and `healthy` return nothing. Marking the default would put a badge on
+ * every node in a working design, which is the same as marking none of them.
+ *
+ * `zap` would have been the obvious mark for `down` and is unavailable — its
+ * path compresses arc flags, which Pixi's parser calls malformed. That is the
+ * same trap `cache` hit, and the reason it draws `database-zap`.
+ */
+const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
+  queueing: { name: "hourglass", node: Hourglass as IconNode },
+  shedding: { name: "trending-down", node: TrendingDown as IconNode },
+  saturated: { name: "triangle-alert", node: TriangleAlert as IconNode },
+  down: { name: "power-off", node: PowerOff as IconNode },
+};
+
+export const statusGlyphFor = (drawable: DrawableLike): ResolvedGlyph | undefined => {
+  const status = drawable.state?.status;
+  if (!status) return undefined;
+
+  const icon = BY_STATUS[status];
+  return icon ? { ...icon, colour: STATUS_COLOUR[status] } : undefined;
 };

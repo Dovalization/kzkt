@@ -61,6 +61,13 @@ export const PALETTE = {
    */
   meterTrack: 0x070c15,
   /**
+   * The gauge's fill. One colour at every level, because the gauge answers one
+   * question: how full. It used to take the status colour, which made it answer
+   * two — and status is already on the outline and now on a header glyph, so the
+   * gauge was the third copy and the only one whose meaning was ambiguous.
+   */
+  gauge: 0x6fd3e8,
+  /**
    * The failing badge, and the glyph knocked out of it.
    *
    * `--destructive` and `--destructive-foreground` to the digit. The board and

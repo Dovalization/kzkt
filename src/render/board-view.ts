@@ -1,6 +1,11 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import { TYPE_ICON_RADIUS, typeIconCentre } from "@/engine/node-geometry";
+import {
+  STATUS_GLYPH_RADIUS,
+  statusGlyphCentre,
+  TYPE_ICON_RADIUS,
+  typeIconCentre,
+} from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 
@@ -9,9 +14,10 @@ import { drawEdges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
-import { drawTypeIcons, type PooledIcon } from "./type-glyphs";
+import { drawGlyphs, type PooledIcon, statusGlyphFor, typeGlyphFor } from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
+import type { Hovered } from "@/store/interaction-store";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -63,6 +69,11 @@ export interface BoardViewState {
    * set of ids is made once, in the layer that owns the document.
    */
   writeClasses: ReadonlySet<string>;
+  /**
+   * What the pointer is over. Drives the two things a face reveals rather than
+   * states: the replica plates, and the ports at full brightness.
+   */
+  hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
   marquee: ScreenRect | undefined;
   /** The rubber-band line while an edge is being pulled from a port. */
@@ -139,6 +150,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const overlay = new Graphics();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
+  // Its own pool: a node draws two marks, and one of them changes with status.
+  const statusPool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
@@ -153,6 +166,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selection: new Set(),
     selectedEdges: new Set(),
     writeClasses: new Set(),
+    hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
     speed: 1,
@@ -206,14 +220,29 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.elapsed,
       );
     } else edges.clear();
-    drawNodes(nodes, projector, drawables, loop.selection);
-    drawTypeIcons(
+    drawNodes(
+      nodes,
+      projector,
+      drawables,
+      loop.selection,
+      loop.hovered?.kind === "node" ? loop.hovered.id : undefined,
+      loop.pending !== undefined,
+    );
+    drawGlyphs(
       icons,
       iconPool,
       (drawable) => projector.project(typeIconCentre(drawable.position)),
       (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
       drawables,
-      PALETTE.labelDim,
+      typeGlyphFor(PALETTE.labelDim),
+    );
+    drawGlyphs(
+      icons,
+      statusPool,
+      (drawable) => projector.project(statusGlyphCentre(drawable.position)),
+      (drawable) => Math.max(3.5, STATUS_GLYPH_RADIUS * projector.scaleAt(drawable.position)),
+      drawables,
+      statusGlyphFor,
     );
     drawLabels(labels, labelPool, projector, drawables);
     drawOverlay(overlay, projector, loop.marquee, loop.pending);

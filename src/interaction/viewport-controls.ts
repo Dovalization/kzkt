@@ -4,7 +4,9 @@ import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
   EMPTY_SELECTION,
+  type Hovered,
   type InteractionStore,
+  sameHovered,
   selectEdge,
   selectNodes,
   toggledNode,
@@ -143,9 +145,23 @@ export function attachViewportControls({
       return;
     }
 
+    // Gated on the plate being VISIBLE, not merely on the geometry. `pickAt`
+    // answers from `stepperBounds` alone, and the plates now draw only while the
+    // node is hovered or selected — so without this a tap on empty-looking face
+    // would change a replica count through a control nobody could see. Touch is
+    // where that actually happens: there is no hover, so the first tap has to
+    // select and the second act.
     if (hit.kind === "replicas") {
-      stepReplicas(hit.nodeId, hit.delta);
-      return;
+      const { hovered, selection } = interaction.getState();
+      const isRevealed =
+        selection.nodes.has(hit.nodeId) || (hovered?.kind === "node" && hovered.id === hit.nodeId);
+
+      if (isRevealed) {
+        stepReplicas(hit.nodeId, hit.delta);
+        return;
+      }
+      // Not revealed: fall through and treat it as a tap on the node, which
+      // selects it and therefore reveals the plates for the next tap.
     }
 
     // Only an OUTPUT port starts a connection. An input port falls through to
@@ -203,9 +219,36 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
+  /**
+   * What the pointer is over, or nothing.
+   *
+   * A port or a stepper resolves to its node: hovering is about which THING you
+   * are addressing, and the parts of a face are not separately hoverable — they
+   * are what the node reveals once you are on it.
+   */
+  const hoveredAt = (point: Point): Hovered | undefined => {
+    const hit = pickAt(scene.getState().scene, components, projector(), point);
+    if (!hit) return undefined;
+
+    return hit.kind === "edge"
+      ? { kind: "edge", id: hit.edgeId }
+      : { kind: "node", id: hit.nodeId };
+  };
+
   const onPointerMove = (event: PointerEvent) => {
-    const { gesture, setGesture, setCamera, camera } = interaction.getState();
-    if (gesture.kind === "idle") return;
+    const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
+
+    if (gesture.kind === "idle") {
+      // Hover only means anything at rest. Mid-gesture the pointer is already
+      // committed to something, and a face swapping its controls in under a drag
+      // would move the target out from under the hand holding it.
+      const next = onBoardSurface(event) ? hoveredAt(localPoint(event)) : undefined;
+      // Compared rather than written every move: this fires at pointer rate, and
+      // an unconditional `set` would re-render the React tree a hundred times a
+      // second to store the value it already held.
+      if (!sameHovered(hovered, next)) setHovered(next);
+      return;
+    }
 
     const point = localPoint(event);
 
@@ -321,7 +364,13 @@ export function attachViewportControls({
   };
 
   host.addEventListener("pointerdown", onPointerDown);
+  const onPointerLeave = () => {
+    const { hovered, setHovered } = interaction.getState();
+    if (hovered) setHovered(undefined);
+  };
+
   host.addEventListener("pointermove", onPointerMove);
+  host.addEventListener("pointerleave", onPointerLeave);
   host.addEventListener("pointerup", onPointerUp);
   host.addEventListener("pointercancel", onPointerUp);
   // Not passive: the whole point is to stop the page scrolling under the board.
@@ -330,6 +379,7 @@ export function attachViewportControls({
   return () => {
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("pointermove", onPointerMove);
+    host.removeEventListener("pointerleave", onPointerLeave);
     host.removeEventListener("pointerup", onPointerUp);
     host.removeEventListener("pointercancel", onPointerUp);
     host.removeEventListener("wheel", onWheel);
