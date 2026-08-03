@@ -14,10 +14,9 @@ import type { ComponentDef } from "./schema";
  * ```
  *  +60  ⬢  App Server                                   the label, OUTSIDE
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
- *  +10  │  [−]   ×6   [+]                        ⌄   │││
- *  -16  ├──────┬──────┬──────┬──────┬──────┬─────────┤││
- *  -36  │▓▓▓▓▓▓│▓▓░░░░│  2.0k / 18.0k rps  │░░░░░░░░░│││  the meter
- *       └──────┴──────┴──────┴──────┴──────┴─────────┘┘┘  minY
+ *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
+ *  -10  │  [−]   ×6   [+]                        ⌄   │││
+ *  -36  └────────────────────────────────────────────┘┘┘  minY
  * ```
  *
  * ── Why the label is outside ─────────────────────────────────
@@ -85,12 +84,18 @@ export const rectCentre = (rect: WorldRect): Point => ({
 });
 
 /**
- * The meter along the foot: how much capacity is in use, out of how much there is.
+ * The meter across the TOP: how much capacity is in use, out of how much there is.
+ *
+ * Directly under the label, so the card reads name, then load, then the control
+ * that changes it — the state you are reacting to sits above the thing you reach
+ * for, which is the order you actually use them in. It also puts the meter's foot
+ * against the control row rather than against the card's edge, so when a card
+ * opens the row divides the meter from the body instead of the meter doing it.
  *
  * Chunky enough to carry its own reading, which is the point of the height. A
- * percentage alone never said what it was a percentage OF; `2.0k / 18.0k rps`
- * does, and the second figure is `replicas × rpsPerReplica` — so the meter
- * visibly grows when you press `+` rather than the fill merely shrinking.
+ * percentage alone never said what it was a percentage OF; `2.0k / 18k rps` does,
+ * and the second figure is `replicas × rpsPerReplica` — so the meter visibly grows
+ * when you press `+` rather than the fill merely shrinking.
  *
  * ── Not segmented, and not framed ────────────────────────────
  *
@@ -117,7 +122,7 @@ const METER = { height: 20 };
 export const utilisationBarBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
 
-  return { ...bounds, maxY: bounds.minY + METER.height * scale };
+  return { ...bounds, minY: bounds.maxY - METER.height * scale };
 };
 
 /** Where the meter's own reading sits: centred on it. */
@@ -231,7 +236,9 @@ const ROW = {
 const rowCentreY = (position: Point, scale = 1): number => {
   const bounds = nodeBounds(position, scale);
 
-  return (bounds.maxY + bounds.minY + METER.height * scale) / 2;
+  // Centred in what the meter leaves, which is now the LOWER band — the meter sits
+  // under the label and the controls under the meter.
+  return (bounds.minY + bounds.maxY - METER.height * scale) / 2;
 };
 
 /**

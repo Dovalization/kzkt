@@ -107,8 +107,11 @@ describe("replicas, said two ways", () => {
 });
 
 describe("the row", () => {
-  it("clears the row of the meter", () => {
-    expect(stepperLayout(AT).minus.minY).toBeGreaterThan(utilisationBarBounds(AT).maxY);
+  it("sits below the meter", () => {
+    // Name, then load, then the control that changes it — the state you react to
+    // above the thing you reach for, which is the order they get used in.
+    expect(stepperLayout(AT).minus.maxY).toBeLessThan(utilisationBarBounds(AT).minY);
+    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(utilisationBarBounds(AT).minY);
   });
 });
 
@@ -130,16 +133,16 @@ describe("the control", () => {
 });
 
 describe("the meter", () => {
-  it("runs edge to edge along the foot", () => {
-    // Full-bleed is the point: every node's gauge starts and ends at the same
+  it("runs edge to edge across the top", () => {
+    // Full-bleed is the point: every node's meter starts and ends at the same
     // place, so two of them are directly comparable lengths.
     const node = nodeBounds(AT);
     const track = utilisationBarBounds(AT);
 
     expect(track.minX).toBe(node.minX);
     expect(track.maxX).toBe(node.maxX);
-    expect(track.minY).toBe(node.minY);
-    expect(track.maxY).toBeLessThan(node.minY + 24);
+    expect(track.maxY).toBe(node.maxY);
+    expect(track.minY).toBeGreaterThan(node.maxY - 24);
   });
 
   it("fills in proportion", () => {

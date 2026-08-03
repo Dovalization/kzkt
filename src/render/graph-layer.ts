@@ -6,6 +6,7 @@ import {
   cardScale,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
+  nodeBounds,
   PORT_RADIUS,
   portAnchors,
   rectCentre,
@@ -154,11 +155,10 @@ export const drawNodes = (
         graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
       }
 
-      // The divider under the strip, which only exists once there is a body below
-      // it to divide from. The gauge sits just above it, so together they read as
-      // the header rule an accordion has.
+      // The divider under the control row, which only exists once there is a body
+      // below it to divide from — the closed card's own edge does that job.
       if (open > 0.02) {
-        const foot = utilisationBarBounds(position, grown).minY;
+        const foot = nodeBounds(position, grown).minY;
         const left = projector.project({ x: card.minX, y: foot });
         const right = projector.project({ x: card.maxX, y: foot });
 
