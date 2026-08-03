@@ -54,6 +54,19 @@ const AMPLIFICATION = { floor: 1.05, full: 2 };
 const EDGE_WIDTH = { base: 2, critical: 3.2, selected: 3.8 };
 
 /**
+ * How far along the amplification ramp an edge sits, `0` to `1`.
+ *
+ * One derived number driving both the hue and the line's opacity, so the two
+ * cannot disagree about how amplified an edge is.
+ */
+export const amplificationRamp = (state: EdgeState | undefined): number => {
+  if (!state) return 0;
+
+  const span = AMPLIFICATION.full - AMPLIFICATION.floor;
+  return Math.min(1, Math.max(0, (state.amplification - AMPLIFICATION.floor) / span));
+};
+
+/**
  * What colour an edge is, and the order of precedence is the argument.
  *
  * Selection wins, because knowing what you are about to edit beats knowing how
@@ -62,13 +75,28 @@ const EDGE_WIDTH = { base: 2, critical: 3.2, selected: 3.8 };
  * payoff and were visible only as faster dashes, which reads as "more traffic"
  * rather than as "the same traffic, sent repeatedly".
  */
-const edgeColour = (isSelected: boolean, state: EdgeState | undefined): number => {
-  if (isSelected) return PALETTE.nodeSelected;
-  if (!state || state.amplification < AMPLIFICATION.floor) return PALETTE.edge;
+const edgeColour = (isSelected: boolean, ramp: number): number =>
+  isSelected ? PALETTE.nodeSelected : mixColour(PALETTE.edge, PALETTE.error, ramp);
 
-  const span = AMPLIFICATION.full - AMPLIFICATION.floor;
-  return mixColour(PALETTE.edge, PALETTE.error, (state.amplification - AMPLIFICATION.floor) / span);
-};
+/**
+ * How solid the edge's own line is.
+ *
+ * A solved edge dims so the flow dashes read ON it rather than fighting it —
+ * and that dimming used to be flat, which put the most consequential thing an
+ * edge can say at the weakest presentation the board has. Amplification is the
+ * Phase 2 payoff; it was delivered at 0.45 alpha underneath a class colour drawn
+ * at 0.95 and 1.35× the width. The channel carrying the least important fact was
+ * the loudest one on the object.
+ *
+ * So opacity now rides the same ramp as the hue: an ordinary edge stays quiet
+ * and out of the dashes' way, and one sending everything twice comes up to full
+ * strength and turns red at the same time. Salience matches severity instead of
+ * working against it.
+ *
+ * An UNSOLVED edge is fully opaque because nothing is drawn over it yet.
+ */
+const edgeAlpha = (state: EdgeState | undefined, ramp: number): number =>
+  state ? 0.45 + 0.45 * ramp : 0.9;
 
 /**
  * Which kinds of traffic are actually MOVING on an edge.
@@ -169,8 +197,9 @@ export const drawEdges = (
         : EDGE_WIDTH.base;
     const width = Math.max(1, weight * projector.scaleAt(bow));
     const state = solution?.edges[edge.id];
-    const colour = edgeColour(isSelected, state);
-    const alpha = state ? 0.45 : 0.9;
+    const ramp = amplificationRamp(state);
+    const colour = edgeColour(isSelected, ramp);
+    const alpha = edgeAlpha(state, ramp);
 
     // The line always draws; the flow dashes ride on top of it. A carrying edge
     // that rendered as dashes alone would flicker in and out of existence as
