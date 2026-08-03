@@ -3,7 +3,7 @@ import { solve, solveKey } from "@/engine/solver";
 import type { ComponentDef, SolveInput, SolveResult } from "@/engine/schema";
 
 /**
- * Answers already computed, kept so the history rail does not re-derive an
+ * Answers already computed, kept so the history timeline does not re-derive an
  * unchanged past on every edit.
  *
  * Sound only because `solve()` is pure — same input, same output, no clock, no
@@ -18,26 +18,25 @@ import type { ComponentDef, SolveInput, SolveResult } from "@/engine/schema";
  * ── What it does and does not buy ────────────────────────────
  *
  * Measured before it was written, because `solveKey` had been waiting for a
- * consumer since Phase 2 and "the rail will need a cache" is the kind of claim
- * that builds the wrong thing. A solve costs ~0.14 ms at 6 nodes, ~0.36 ms at
+ * consumer since Phase 2 and "the timeline will need a cache" is the kind of
+ * claim that builds the wrong thing. A solve costs ~0.14 ms at 6 nodes, ~0.36 ms at
  * 13 and ~1.7 ms at 31.
  *
  * It buys the EDIT path. Change the design and every point behind you has an
- * unchanged scene, workload and traffic factor, so an eight-point rail is eight
- * hits and one real solve.
+ * unchanged scene, workload and traffic factor, so an eight-point timeline is
+ * eight hits and one real solve.
  *
  * It does NOT buy the traffic slider. `trafficFactor` is part of the key — it
  * has to be, or the cache returns yesterday's answer at twice the load — so
  * every frame of a drag is a new key and a guaranteed miss. At 31 nodes an
- * eight-point rail re-solving per frame is ~800 ms of work per second of drag,
- * and no cache fixes that. Whatever the rail does about it — solving only the
- * selected pair, settling after the drag, or solving off the main thread — is a
- * decision for the rail, and this file should not be mistaken for having made
- * it.
+ * eight-point timeline re-solving per frame is ~800 ms of work per second of
+ * drag, and no cache fixes that. What the timeline does about it — it defers to
+ * `useDeferredValue`, so the board stays live and this settles when the main
+ * thread is idle — is its decision, not this file's.
  */
 
 /**
- * Enough for a rail plus the live answer, and bounded because a session is
+ * Enough for a timeline plus the live answer, and bounded because a session is
  * long. Entries are not small: `NodeState.trace` carries an equation and its
  * terms per node, so a 30-node result is kilobytes rather than bytes.
  */

@@ -97,6 +97,17 @@ export interface InteractionState {
    */
   speedFactor: number;
   gesture: Gesture;
+  /**
+   * Which point in the history the design is being compared against, as a
+   * cursor into the log. `undefined` is "nothing pinned".
+   *
+   * Interaction state on the same reasoning as `trafficFactor`: comparing two
+   * points asks a question about a design rather than changing one, so it must
+   * not enter the history, must not move `contentHash`, and must not survive
+   * into a saved document. Picking a point to compare against is not an edit,
+   * and a rail that made it one would put "I looked at this" in the undo stack.
+   */
+  comparisonCursor: number | undefined;
 
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
@@ -104,6 +115,7 @@ export interface InteractionState {
   setSpeedFactor: (factor: number) => void;
   setSelection: (selection: Selection) => void;
   setGesture: (gesture: Gesture) => void;
+  setComparisonCursor: (cursor: number | undefined) => void;
 }
 
 export type InteractionStore = StoreApi<InteractionState>;
@@ -118,6 +130,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     isRunning: true,
     speedFactor: 1,
     gesture: { kind: "idle" },
+    comparisonCursor: undefined,
 
     setCamera: (next) => set({ camera: next }),
     setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
@@ -127,6 +140,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     setSpeedFactor: (factor) => set({ speedFactor: Math.max(0.1, factor) }),
     setSelection: (selection) => set({ selection }),
     setGesture: (next) => set({ gesture: next }),
+    setComparisonCursor: (cursor) => set({ comparisonCursor: cursor }),
   }));
 }
 

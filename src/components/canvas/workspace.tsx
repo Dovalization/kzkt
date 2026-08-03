@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 
 import { FindingsPanel } from "./findings-panel";
 import { FindingsProvider } from "./findings-provider";
+import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
 import { InteractionProvider } from "./interaction-provider";
 import { SaveButton } from "./save-button";
@@ -65,6 +66,7 @@ export function Workspace({ account, design }: WorkspaceProps) {
             <div className="workspace">
               <TrafficBar />
               <Board />
+              <HistoryTimeline />
               {/*
                 Two regions, and only the top one scrolls. The findings panel is
                 pinned to the bottom and sized by its own content, so opening it
@@ -73,7 +75,7 @@ export function Workspace({ account, design }: WorkspaceProps) {
                 of fixed height. `min-h-0` on both is what lets a flex child
                 shrink below its content instead of pushing the aside taller.
               */}
-              <aside className="flex min-h-0 flex-col border-l border-border bg-card">
+              <aside className="inspector-pane flex min-h-0 flex-col border-l border-border bg-card">
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   <div className="border-b border-border p-4 empty:hidden">{account}</div>
                   {design && (

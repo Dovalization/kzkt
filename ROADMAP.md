@@ -233,7 +233,7 @@ the fixed node → edge → node shape is what rules actually wanted from `path`
 
 **Split out of Phase 3**, which originally carried all three interrogation
 modes. _Compare this to before I added the queue_ is a different machine from a
-counterfactual solve: it needs `SceneDiff` implemented and a history rail to
+counterfactual solve: it needs `SceneDiff` implemented and a history timeline to
 pick a point from.
 
 The substrate is already built and unused. `sceneAt()` reconstructs the scene at

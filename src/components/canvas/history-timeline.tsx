@@ -1,0 +1,189 @@
+"use client";
+
+import { useDeferredValue, useMemo, useState } from "react";
+
+import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
+import { createSolveCache } from "@/lib/solve-cache";
+import { cn } from "@/lib/utils";
+import { sceneAt } from "@/store/scene-store";
+
+import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useScene } from "./scene-provider";
+
+/**
+ * How a number moved while you were editing.
+ *
+ * `docs/DESIGN.md` item 4, and the payoff for undo replaying rather than
+ * inverting: every point behind the cursor is a scene the log can reconstruct,
+ * and `solve()` is pure, so re-deriving one is exact rather than remembered.
+ * Nothing is stored per point — the numbers below were never written down.
+ *
+ * **Attributable, not faithful.** Every point is solved under TODAY'S workload
+ * and traffic factor, not the ones in force when the edit was made. So a
+ * difference between two points is a difference in the DESIGN, which is the
+ * question worth answering — and it means dragging the traffic slider re-ranks
+ * the whole history at once: at 1× the queue bought nothing, at 8× it is the
+ * only reason this survives. A faithful reading would show a number you cannot
+ * reproduce by looking at the board, because the slider has moved since.
+ */
+
+/**
+ * How many points fit before this stops being legible.
+ *
+ * Announced rather than silent when it bites — see the header below. A strip
+ * that quietly drops the first eighty edits reads as a complete history, and
+ * being wrong about how far back you can see is worse than being told.
+ */
+const MAX_POINTS = 24;
+
+/** Bars are relative to the tallest in view, with a floor so zero is visible. */
+const MIN_BAR_PERCENT = 4;
+
+interface TimelinePoint {
+  /** Index into the log; `-1` is the scene before any command. */
+  cursor: number;
+  label: string;
+  p99: number;
+  errorRate: number;
+}
+
+interface PointBarProps {
+  point: TimelinePoint;
+  heightPercent: number;
+  isCurrent: boolean;
+  isPinned: boolean;
+  onPin: (cursor: number) => void;
+}
+
+export function HistoryTimeline() {
+  const base = useScene((state) => state.base);
+  const history = useScene((state) => state.history);
+  const cursor = useScene((state) => state.cursor);
+  const workload = useScene((state) => state.workload);
+
+  const interaction = useInteractionStore();
+  const trafficFactor = useInteraction((state) => state.trafficFactor);
+  const comparisonCursor = useInteraction((state) => state.comparisonCursor);
+
+  /*
+   * The traffic slider drives the board at 60Hz and this at whatever React has
+   * left over. Measured before it was written: a solve is ~1.7ms at 31 nodes,
+   * so re-solving 24 points per frame of a drag is ~800ms of work per second —
+   * and no cache helps, because `trafficFactor` is part of the key and every
+   * frame is a genuine miss.
+   *
+   * `useDeferredValue` rather than a timeout: the board stays live, this
+   * catches up when the main thread is idle, and there is no interval to tune
+   * or to leak.
+   */
+  const settledTraffic = useDeferredValue(trafficFactor);
+  const isCatchingUp = settledTraffic !== trafficFactor;
+
+  // One cache per mount, so opening a different design does not answer from the
+  // last one's history.
+  const [cache] = useState(() => createSolveCache(REGISTRY));
+
+  const points = useMemo<TimelinePoint[]>(() => {
+    // Every entry, not just those behind the cursor: after an undo the redone
+    // future is still real and still worth seeing, with the cursor marking
+    // where the document actually stands.
+    const cursors = Array.from({ length: history.length + 1 }, (_, index) => index - 1).slice(
+      -MAX_POINTS,
+    );
+
+    return cursors.map((at) => {
+      const scene = sceneAt({ base, history }, at);
+      const solution = cache.solve({
+        scene,
+        workload,
+        registryVersion: REGISTRY_VERSION,
+        trafficFactor: settledTraffic,
+      });
+
+      return {
+        cursor: at,
+        label: at === -1 ? "opened" : (history[at]?.label ?? "edit"),
+        p99: solution.system.p99,
+        errorRate: solution.system.errorRate,
+      };
+    });
+  }, [base, history, workload, settledTraffic, cache]);
+
+  const tallest = Math.max(...points.map((point) => point.p99), 1);
+  const hidden = history.length + 1 - points.length;
+
+  const pin = (at: number) => {
+    // Clicking the pinned point clears it. A comparison you cannot put down is
+    // a mode, and this is a question.
+    interaction.getState().setComparisonCursor(comparisonCursor === at ? undefined : at);
+  };
+
+  return (
+    <section className="history-timeline flex flex-col gap-1 border-t border-border bg-card px-4 py-2">
+      <header className="flex items-baseline gap-3 text-xs text-muted-foreground">
+        <span>Timeline</span>
+        {hidden > 0 && (
+          <span className="text-muted-foreground/70">
+            {`last ${points.length.toString()} of ${(history.length + 1).toString()}`}
+          </span>
+        )}
+        <span className="ml-auto font-mono text-muted-foreground/70">
+          {/* Says what the numbers are answers to, because they are not the
+              numbers the board showed at the time. */}
+          {`p99 at ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+          {isCatchingUp && " …"}
+        </span>
+      </header>
+
+      {history.length === 0 ? (
+        <p className="py-2 text-[11px] text-muted-foreground/70">
+          Nothing yet. Change something and this fills in — every edit becomes a point you can
+          compare the design against.
+        </p>
+      ) : (
+        <div className={cn("flex items-end gap-1", isCatchingUp && "opacity-60")}>
+          {points.map((point) => (
+            <PointBar
+              key={point.cursor}
+              point={point}
+              heightPercent={Math.max(MIN_BAR_PERCENT, (point.p99 / tallest) * 100)}
+              isCurrent={point.cursor === cursor}
+              isPinned={point.cursor === comparisonCursor}
+              onPin={pin}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBarProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onPin(point.cursor);
+      }}
+      // Native title rather than a tooltip component: it carries the whole
+      // answer for one point, and a hover card here would overlap the board.
+      title={`${point.label} — p99 ${Math.round(point.p99).toString()}ms, ${(point.errorRate * 100).toFixed(1)}% errors`}
+      aria-label={`Compare against ${point.label}`}
+      aria-pressed={isPinned}
+      className="group flex h-10 min-w-2 flex-1 cursor-pointer items-end"
+    >
+      <span
+        style={{ height: `${heightPercent.toString()}%` }}
+        className={cn(
+          "w-full rounded-t-sm transition-colors",
+          // Red from 1%, the same threshold the traffic bar uses. A baseline
+          // 0.1% glowing red forever is the nagging DESIGN.md rules out.
+          point.errorRate >= 0.01 ? "bg-destructive/60" : "bg-primary/40",
+          isCurrent && "bg-primary",
+          isPinned && "ring-1 ring-foreground",
+          "group-hover:bg-primary/70",
+        )}
+      />
+    </button>
+  );
+}

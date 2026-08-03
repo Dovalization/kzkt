@@ -95,8 +95,8 @@ export interface SceneStoreOptions {
  * the schema does not say which side it falls on, and reading it the other way
  * puts every replayed scene one command behind.
  *
- * Exported for the history rail, which is what the log was built to make cheap:
- * undo has been the only caller since Phase 1, and a mechanism with one
+ * Exported for the history timeline, which is what the log was built to make
+ * cheap: undo has been the only caller since Phase 1, and a mechanism with one
  * consumer is indistinguishable from a mechanism that only does that one thing.
  * Takes the two fields it reads rather than the whole store, so a caller with a
  * `base` and a `history` from anywhere — a saved design, a test — can use it.

@@ -53,7 +53,7 @@ export const HistoryEntry = z.object({
   seq: z.number(),
   at: z.string(),
   command: Command,
-  /** Human label for the history rail: "added cache", "scaled DB to 9". */
+  /** Human label for the history timeline: "added cache", "scaled DB to 9". */
   label: z.string(),
   /** Full scene every N commands, so replay stays cheap on long sessions. */
   snapshot: Scene.optional(),

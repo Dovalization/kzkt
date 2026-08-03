@@ -128,16 +128,24 @@ body {
 .workspace {
   display: grid;
   grid-template-columns: 1fr var(--inspector-width);
-  /* The traffic bar spans both columns; the board and the inspector share the
-     row beneath it. `minmax(0, 1fr)` rather than `1fr` because a grid track
-     sized by content refuses to shrink below it — the canvas would push the row
-     taller than the viewport and the whole page would scroll. */
-  grid-template-rows: auto minmax(0, 1fr);
+  /* The traffic bar spans both columns; the board, the history timeline and the
+     inspector share the rows beneath it. `minmax(0, 1fr)` rather than `1fr`
+     because a grid track sized by content refuses to shrink below it — the
+     canvas would push the row taller than the viewport and the whole page would
+     scroll.
+
+     The timeline's row is `auto`, so it is sized by its own content and takes
+     its height from the board rather than from the page. Placement below is
+     explicit rather than left to auto-flow: with four children and two columns,
+     auto-placement puts the inspector where the timeline belongs. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }
 
 .board {
+  grid-column: 1;
+  grid-row: 2;
   position: relative;
   overflow: hidden;
   background: var(--canvas-field);
@@ -149,4 +157,17 @@ body {
 
 .board canvas {
   display: block;
+}
+
+.history-timeline {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+/* Spans both rows beside the board, so the timeline sits under the canvas and
+   not under the inspector — the inspector is already a full-height column and
+   cutting it short to make room would move the findings panel off the bottom. */
+.inspector-pane {
+  grid-column: 2;
+  grid-row: 2 / 4;
 }
