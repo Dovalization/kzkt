@@ -8,7 +8,7 @@ import {
 } from "@/engine/edge-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { ASYNC_DASH, dashSpeed, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
+import { ASYNC_DASH, FLOW_SPEED, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
 import { FLOW_COLOUR, mixColour, PALETTE, SEVERITY_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
@@ -33,6 +33,25 @@ import type { EdgeState, Finding, Scene, SolveResult } from "@/engine/schema";
  * its point and the inspector carries the figure.
  */
 const AMPLIFICATION = { floor: 1.05, full: 2 };
+
+/**
+ * Three widths, and the middle one is the first DATA ever on this channel.
+ *
+ * Width used to mean selection and zoom and nothing else. It is the only
+ * geometric channel an edge has that is not already spent — hue is
+ * amplification, a broken line is `mode: async`, dash colour is the traffic
+ * class — and it is the one that survives the ticker being stopped, which
+ * matters because the board spends most of its life paused in edit mode.
+ *
+ * `critical` marks the chain the system's p99 is waiting on. A boolean is the
+ * right tenant for a channel with three usable steps: the failure of the old
+ * dash-speed encoding was an unbounded quantity in a bounded channel, and this
+ * is the opposite of that mistake.
+ *
+ * Selection still wins, because knowing what you are about to edit beats
+ * knowing how it behaves — the same precedence `edgeColour` uses.
+ */
+const EDGE_WIDTH = { base: 2, critical: 3.2, selected: 3.8 };
 
 /**
  * What colour an edge is, and the order of precedence is the argument.
@@ -123,6 +142,8 @@ export const drawEdges = (
   writeClasses: ReadonlySet<string>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
   findingByEdge: ReadonlyMap<string, Finding>,
+  /** The chain the system's p99 waits on, walked from the workload's sources. */
+  criticalEdges: ReadonlySet<string>,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -141,7 +162,12 @@ export const drawEdges = (
     const control = projector.project(bow);
     const endScreen = projector.project(end);
     const isSelected = selected.has(edge.id);
-    const width = Math.max(1, (isSelected ? 3.4 : 2) * projector.scaleAt(bow));
+    const weight = isSelected
+      ? EDGE_WIDTH.selected
+      : criticalEdges.has(edge.id)
+        ? EDGE_WIDTH.critical
+        : EDGE_WIDTH.base;
+    const width = Math.max(1, weight * projector.scaleAt(bow));
     const state = solution?.edges[edge.id];
     const colour = edgeColour(isSelected, state);
     const alpha = state ? 0.45 : 0.9;
@@ -174,8 +200,11 @@ export const drawEdges = (
     // about the FLOW, not about the pipe. The line underneath keeps hue for
     // amplification and selection, so nothing has to share a channel: a pipe is
     // neither a read nor a write, and what moves through it is one or both.
+    // One rate for every edge, so this says only that traffic is moving. How
+    // MUCH was here and left — `FLOW_SPEED` records the measurement that took it
+    // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      const phase = elapsedSeconds * dashSpeed(state);
+      const phase = elapsedSeconds * FLOW_SPEED;
 
       flowTrains(isSelected, flowKindsOf(state, writeClasses)).forEach((train) => {
         strokeFlowDashes(graphics, [startScreen, control, endScreen], {

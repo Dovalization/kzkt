@@ -1,5 +1,4 @@
 import type { Point } from "@/engine/projection";
-import type { EdgeState } from "@/engine/schema";
 import type { Graphics } from "pixi.js";
 
 /**
@@ -74,26 +73,37 @@ const MAX_DASH_SPEED =
   ((DASH.length + DASH.gap) * SAFE_PERIOD_FRACTION * FRAME_RATE) / MAX_SPEED_FACTOR;
 
 /**
- * How fast the dashes crawl, in screen pixels per second.
+ * How fast the dashes crawl, in screen pixels per second. ONE rate, for every
+ * edge that is carrying anything.
  *
- * Logarithmic, not linear. A linear rate has to be calibrated against some
- * assumed traffic level, and then a graph an order of magnitude away from it is
- * either frozen or strobing — and the whole point of the traffic slider is to
- * move across orders of magnitude. A log rate keeps 200 rps and 200,000 rps
- * both legible and still visibly different, which is the property that matters.
+ * ── Why the rate left the edge ───────────────────────────────
  *
- * The coefficient was 16, which put 2,000 rps at 53 px/s — a dash taking six
- * seconds to cross an edge, which reads as stalled rather than as slow. At 35 a
- * typical board moves at about 116 px/s.
+ * This encoded `attemptedRps` logarithmically, and it came out on a measurement
+ * rather than an argument. `35 · log10(1 + rps)` reaches `MAX_DASH_SPEED` at
+ * about 8,770 rps, and the only real design in this repo runs its two edges at
+ * 22k and 34k — so both drew at exactly 138 px/s and the channel distinguished
+ * nothing on the board it was calibrated for. The note that used to live here
+ * bet that "the range worth being able to compare is the one a board actually
+ * sits in rather than the one above it". That board sits above it.
  *
- * The trade is at the top: 35 reaches the clamp at about 8,800 rps, where 16
- * never reached it at all. Past that every edge draws at one speed, and the
- * range worth being able to compare is the one a board actually sits in rather
- * than the one above it — the readouts carry the figure, and this only has to
- * say that traffic is moving and roughly how much.
+ * Re-ranging would not have fixed it, because the ceiling is PHYSICAL: past
+ * `SAFE_PERIOD_FRACTION` of a period per frame the pattern aliases backwards.
+ * Speed can only ever carry a bounded quantity, and a request rate is unbounded.
+ * That mismatch is the actual defect; the clamp was the symptom.
+ *
+ * So the rate left the edge entirely rather than moving channel. What an edge
+ * carries is already printed on both node cards it joins and again in its own
+ * panel — the board was spending its one motion channel on a third copy of a
+ * figure two surfaces already had.
+ *
+ * What motion still says is binary and worth keeping: `drawEdges` draws dashes
+ * only when `attemptedRps > 0`, so a live path moves and a dead one does not.
+ *
+ * 116 is what the old coefficient produced for a typical board, so a board that
+ * looked right still does. Clamped rather than asserted, so shortening `DASH`
+ * cannot silently push the pattern past the aliasing bound.
  */
-export const dashSpeed = (state: EdgeState): number =>
-  Math.min(MAX_DASH_SPEED, 35 * Math.log10(1 + state.attemptedRps));
+export const FLOW_SPEED = Math.min(116, MAX_DASH_SPEED);
 
 export interface DashStyle {
   phase: number;

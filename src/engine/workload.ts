@@ -72,6 +72,17 @@ export const writeClassIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
     [...classKindsOf(workload)].filter(([, kind]) => kind === "write").map(([classId]) => classId),
   );
 
+/**
+ * Where traffic enters the graph — every node some class names as its source.
+ *
+ * The starting set for any walk that has to begin at the top rather than
+ * anywhere: the critical path is a path FROM somewhere, and "every node with no
+ * inbound edge" is a different question with a different answer on a graph that
+ * has cycles.
+ */
+export const sourceNodeIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
+  new Set(workload.classes.map((each) => each.source));
+
 export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
   return {
     rps: 2000,

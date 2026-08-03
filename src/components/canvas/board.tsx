@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { criticalPathEdges } from "@/engine/critical-path";
 import { resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
 import { worstFindingByEdge } from "@/engine/rules/evaluate";
-import { writeClassIdsOf } from "@/engine/workload";
+import { sourceNodeIdsOf, writeClassIdsOf } from "@/engine/workload";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import {
@@ -20,8 +21,8 @@ import { EdgeFindingTooltip } from "./edge-finding-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
-import { useSceneStore } from "./scene-provider";
-import { useSolution } from "./solution-provider";
+import { useScene, useSceneStore } from "./scene-provider";
+import { useSolution, useSolvedScene } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { ComponentDef } from "@/engine/schema";
@@ -84,6 +85,20 @@ export function Board() {
   const edgeFindings = useMemo(() => worstFindingByEdge(findings), [findings]);
 
   /**
+   * The chain the p99 waits on, walked here for the reason above.
+   *
+   * `setsCallerWait` alone is a spanning forest — every node's worst call is
+   * flagged, on the path or not — so the walk from the workload's sources is
+   * what turns it into the thing the board claims to show.
+   */
+  const solvedScene = useSolvedScene();
+  const workload = useScene((state) => state.workload);
+  const criticalEdges = useMemo(
+    () => criticalPathEdges(solvedScene, solution.edges, sourceNodeIdsOf(workload)),
+    [solvedScene, solution, workload],
+  );
+
+  /**
    * The live scene handle, and the latest solution for the creation path to
    * pick up.
    *
@@ -95,6 +110,7 @@ export function Board() {
   const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
   const edgeFindingsRef = useRef(edgeFindings);
+  const criticalEdgesRef = useRef(criticalEdges);
 
   useEffect(() => {
     solutionRef.current = solution;
@@ -109,6 +125,11 @@ export function Board() {
     edgeFindingsRef.current = edgeFindings;
     viewRef.current?.update({ edgeFindings });
   }, [edgeFindings]);
+
+  useEffect(() => {
+    criticalEdgesRef.current = criticalEdges;
+    viewRef.current?.update({ criticalEdges });
+  }, [criticalEdges]);
 
   // Stable, or the effect below tears the canvas down on every render.
   const onInsertRequested = useCallback((request: InsertionRequest) => {
@@ -149,6 +170,7 @@ export function Board() {
         selection: selection.nodes,
         selectedEdges: selection.edges,
         edgeFindings: edgeFindingsRef.current,
+        criticalEdges: criticalEdgesRef.current,
         hovered,
         writeClasses: writeClassIdsOf(sceneStore.getState().workload),
         marquee: marqueeRect(gesture),

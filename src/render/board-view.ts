@@ -83,6 +83,16 @@ export interface BoardViewState {
    */
   edgeFindings: ReadonlyMap<string, Finding>;
   /**
+   * The chain the system's p99 waits on, as edge ids.
+   *
+   * Walked from the workload's sources rather than read off `setsCallerWait`
+   * directly — that flag is per CALLER, so every node with a sync child carries
+   * one and the raw set is a spanning forest. `engine/critical-path` says why
+   * the distinction matters. Resolved before it crosses this seam, like
+   * `writeClasses`: the renderer draws what it is handed.
+   */
+  criticalEdges: ReadonlySet<string>;
+  /**
    * Which traffic classes are writes, for the colour of an edge's flow.
    *
    * The resolved set rather than the workload, so `render/` stays ignorant of
@@ -194,6 +204,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selection: new Set(),
     selectedEdges: new Set(),
     edgeFindings: new Map(),
+    criticalEdges: new Set(),
     writeClasses: new Set(),
     hovered: undefined,
     marquee: undefined,
@@ -246,6 +257,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.selectedEdges,
         loop.writeClasses,
         loop.edgeFindings,
+        loop.criticalEdges,
         loop.solution,
         loop.elapsed,
       );
