@@ -1,7 +1,5 @@
 "use client";
 
-import { type CSSProperties } from "react";
-
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { cn } from "@/lib/utils";
@@ -26,7 +24,6 @@ function TooltipContent({
   alignOffset = 0,
   anchor,
   arrowClassName,
-  arrowStyle,
   disableAnchorTracking,
   children,
   ...props
@@ -38,19 +35,12 @@ function TooltipContent({
     /**
      * Restyles the arrow, which defaults to the popup's own inverted surface.
      *
-     * Needed because the arrow's fill is baked in here rather than inherited: a caller that
-     * changes the popup's background gets a notch in the old colour, which reads as a
-     * rendering fault rather than as a pointer.
+     * Needed because the arrow's fill is baked in here rather than inherited, so a caller
+     * that changes the popup's background gets a notch in the old colour — which reads as a
+     * rendering fault rather than as a pointer. `hidden` is a valid use: a panel that opens
+     * against the thing it describes has nothing to disambiguate.
      */
     arrowClassName?: string;
-    /**
-     * For an arrow whose colour is not a Tailwind token.
-     *
-     * `arrowClassName` cannot express a computed colour, and the one caller that needs it
-     * takes its colour from a palette the canvas and the chrome share — so the value exists
-     * only at runtime.
-     */
-    arrowStyle?: CSSProperties;
   }) {
   return (
     <TooltipPrimitive.Portal>
@@ -77,7 +67,6 @@ function TooltipContent({
               "z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5",
               arrowClassName,
             )}
-            style={arrowStyle}
           />
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>

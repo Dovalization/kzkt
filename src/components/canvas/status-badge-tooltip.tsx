@@ -122,7 +122,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
           // the badge belongs to. Centred on the disc, which is what anchoring to the badge's
           // rect rather than the pointer's position buys.
           side="bottom"
-          sideOffset={8}
+          sideOffset={6}
           align="center"
           /*
            * The board's own dark surface, not the inverted light chip the primitive defaults
@@ -135,33 +135,22 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
            */
           className="w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
           /*
-           * A speech-bubble arrow: the panel's outline OPENS where the arrow is.
+           * NO arrow. The primitive draws one, so it is hidden rather than absent.
            *
-           * Three wrong answers before this, each instructive. `bg-popover` alone left
-           * `fill-foreground` standing, so it drew a white diamond. Filling it with the
-           * badge's colour fixed the visibility and lost the point — a solid wedge reads as
-           * an object stuck to the panel rather than as the panel reaching toward the disc.
-           * Bordering all four sides gave an outlined diamond FLOATING over the panel's own
-           * top border, which is the artefact this fixes.
+           * Four attempts at making it work are worth recording, because each failed for a
+           * different reason and the last one nearly worked. A plain `bg-popover` left
+           * `fill-foreground` standing and drew a white diamond. Filling it with the badge's
+           * colour was visible and wrong — a solid wedge reads as an object stuck to the
+           * panel rather than as the panel reaching toward the disc. Bordering all four sides
+           * gave an outlined diamond floating over the panel's own top border. Bordering two
+           * adjacent sides did give a real speech bubble, and still needed a pixel of nudge
+           * because the primitive's offset assumes a borderless popup.
            *
-           * The arrow is a square rotated 45°, so bordering two adjacent sides leaves
-           * exactly the upward-pointing V. Its background is the panel's surface and it
-           * paints above it, so it masks the segment of the panel's border it covers — which
-           * is what makes the outline continuous instead of crossed.
-           *
-           * `rounded-none` because a 2px corner radius on a 10px square, rotated, rounds the
-           * tip into a blob.
-           *
-           * The rotation is the primitive's own and is NOT restated here. Restating it per
-           * side — to keep the borders on the visible edges after a flip — silently killed it:
-           * `rotate-45` and `data-[side=bottom]:rotate-45` are the same tailwind-merge group,
-           * so the variant won and then never matched, and the arrow rendered as an unrotated
-           * square. Measured `transform: none` rather than guessed. The cost is that a flip
-           * near the bottom of the viewport puts the V on the wrong two edges, which this
-           * tooltip does not hit — it opens below a badge that is itself well above the fold.
+           * It came out because none of that is load-bearing: the panel opens eight units
+           * under the disc that raised it, and the disc is the only thing near it. An arrow
+           * was disambiguating something that was never ambiguous.
            */
-          arrowClassName="rounded-none border-t border-l bg-popover fill-transparent"
-          arrowStyle={{ borderColor: colour }}
+          arrowClassName="hidden"
           style={{ borderColor: colour }}
         >
           <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
