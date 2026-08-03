@@ -88,13 +88,21 @@ disagreement, it's rework.
   `scripts/build-registry.ts`
 - Dark spatial vector aesthetic — grid background, tilted group planes, chrome that
   collapses to a contextual bar. Not isometric, not pixel art.
-- **Pitched camera, not flat top-down.** _(DECIDED.)_ The board plane is z = 0 in a 3D
-  world, projected through a pinhole camera pitched down at it — the grid converges to a
-  real vanishing point, and `height` lifts nodes and group planes off the plane. All of
-  it goes through `src/engine/projection.ts`, which is dependency-free with an exact
-  closed-form inverse. That inverse is what makes world-space picking possible: unproject
-  the pointer into a world-space ray and intersect there, never project N candidates into
-  screen space.
+- **Square-on camera. Pan and zoom, never rotate or tilt.** _(DECIDED 2026-08-03,
+  reversing the pitched camera — see `ROADMAP.md`, "Reopened once, on the record".)_ The
+  board plane is z = 0, viewed along the axis perpendicular to it, so scale is uniform and
+  the grid does not converge. `Camera` is `{ focusX, focusY, zoom }`; pitch and yaw are
+  gone rather than pinned, because a field nobody can change is state that misleads.
+  All of it still goes through `src/engine/projection.ts`, which is dependency-free with
+  an exact closed-form inverse. That inverse is what makes world-space picking possible:
+  unproject the pointer into world space and intersect there, never project N candidates
+  into screen space.
+
+  Two consequences to keep in mind before proposing board work. **Extruded faces are not
+  expressible** — from directly above there is no side to see, and `height` survives only
+  as a scale change. And **depth carries no information**: every ground point shares one
+  depth, so the grid's fade is flat and overlap resolves by draw order rather than by
+  distance.
 
 **Rendering has two modes.** Dirty-set, render-on-demand while editing (ticker stopped);
 live ticker while simulating. Get this in early — retrofitting it is unpleasant.

@@ -1,22 +1,33 @@
 /**
- * Pinhole projection of a ground plane, pitched toward the camera.
+ * Pinhole projection of a ground plane, viewed square on from directly above.
  *
- * Board data stays flat `(x, y)`. This module reinterprets that plane as
- * z = 0 in a 3D world and projects it through a camera pitched down at it, so
- * the grid genuinely converges to a vanishing point rather than faking depth
- * with a skew. `height` lifts a point off the plane — that is what nodes
- * standing on the board will use, and what the floor planes are.
+ * Board data stays flat `(x, y)`. This module reinterprets that plane as z = 0
+ * in a 3D world and projects it through a camera on the axis perpendicular to
+ * it. `height` lifts a point off the plane, which under this camera is a change
+ * in DEPTH rather than in position — a lifted node draws slightly larger and
+ * nothing else.
  *
- * Deliberately dependency-free. The inverse is closed-form and exact, not
- * iterative, and `roundTripError` exists so that claim stays testable.
+ * ── The pitched camera, and why it is gone ───────────────────
  *
- * ONE convention, stated once: screen y grows downward, world y grows away
- * from the viewer. The flip lives in `project` and `unprojectAt` and NOWHERE
- * else — every other module goes through this seam.
+ * Phase 0 chose a camera pitched 55° at the board, on the argument that the
+ * vocabulary it wanted — extruded nodes, rim halos, depth fade — is *earned* by
+ * a real vanishing point and reads as decoration without one. That was true and
+ * the aesthetic was never built on it: three phases later the nodes were still
+ * flat quads, the only thing using depth was the grid's fade, and every reading
+ * of the board fought a projection that made two nodes at the same size draw
+ * differently depending where they sat.
+ *
+ * Reversed deliberately rather than drifted away from. `ROADMAP.md` carries it
+ * under "Reopened once, on the record", beside the Vite-to-Next move.
+ *
+ * The projection MATHS is kept rather than replaced with an affine transform.
+ * It is proven, it has an exact closed-form inverse with a round-trip test, and
+ * two of its inputs are now fixed instead of variable — which is a smaller and
+ * more reversible change than deleting a working camera and writing another.
+ * Pitch and yaw leave `Camera` entirely, because a field nobody can change is
+ * state that misleads.
  */
 
-/** Below this the camera is nearly edge-on and the inverse loses all precision. */
-const MIN_PITCH = 0.15;
 const EPSILON = 1e-9;
 
 /**
@@ -34,12 +45,8 @@ export interface Camera {
   /** Ground point the camera orbits and looks at. */
   focusX: number;
   focusY: number;
-  /** Screen pixels per world unit, at the focus point. */
+  /** Screen pixels per world unit. Uniform, under a square-on camera. */
   zoom: number;
-  /** Radians above the ground plane. `Math.PI / 2` is straight down. */
-  pitch: number;
-  /** Turntable rotation about the focus, in radians. */
-  yaw: number;
 }
 
 export interface ScreenSize {
@@ -58,84 +65,71 @@ export interface Projector {
   depthAt: (world: Point, height?: number) => number;
   /** Screen pixels per world unit at that point — for line widths and hit radii. */
   scaleAt: (world: Point, height?: number) => number;
-  /** Null above the horizon, where the ray never meets the plane. */
+  /**
+   * Null only when the plane is behind the camera, which needs a `height` past
+   * the camera's own distance. Under the pitched camera this was also null for
+   * anything above the vanishing line; square-on there is no vanishing line, so
+   * every screen point maps to a ground point and the whole plane is reachable.
+   */
   unprojectAt: (screen: Point, height: number) => Point | null;
   unprojectGround: (screen: Point) => Point | null;
-  /** Screen y of the vanishing line. Nothing on the plane projects above it. */
-  horizonY: number;
 }
 
 export const DEFAULT_CAMERA: Camera = {
   focusX: 0,
   focusY: 0,
   zoom: 1,
-  pitch: (55 * Math.PI) / 180,
-  yaw: 0,
 };
 
 /** Camera distance for a zoom level. */
 const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
 
-const clampPitch = (pitch: number): number => Math.min(Math.max(pitch, MIN_PITCH), Math.PI / 2);
-
+/**
+ * Pitch is π/2 and yaw no longer exists, so the general pinhole reduces. At
+ * π/2 the ground plane sits at uniform depth, so scale is constant across it
+ * and the grid does not converge — which is what square-on means.
+ * Written out reduced rather than left multiplying by `sin(π/2)` and
+ * `cos(π/2)`: the second of those is 6.1e-17 rather than 0, which is not zero
+ * and drifts every coordinate by a hair for no reason a reader could see.
+ *
+ * What survives the reduction is the part worth having — depth still varies
+ * with `height`, so the inverse still has to be told which plane to land on,
+ * and it is still exact.
+ */
 export const createProjector = (camera: Camera, screen: ScreenSize): Projector => {
-  const pitch = clampPitch(camera.pitch);
-  const sinPitch = Math.sin(pitch);
-  const cosPitch = Math.cos(pitch);
-  const sinYaw = Math.sin(camera.yaw);
-  const cosYaw = Math.cos(camera.yaw);
-
   const focal = FOCAL_LENGTH;
   const distance = distanceForZoom(camera.zoom);
   const centerX = screen.width / 2;
   const centerY = screen.height / 2;
 
-  const toEye = (world: Point, height: number) => {
-    const dx = world.x - camera.focusX;
-    const dy = world.y - camera.focusY;
-    const rotatedX = dx * cosYaw - dy * sinYaw;
-    const rotatedY = dx * sinYaw + dy * cosYaw;
-    return {
-      x: rotatedX,
-      y: rotatedY * sinPitch + height * cosPitch,
-      z: rotatedY * cosPitch - height * sinPitch + distance,
-    };
-  };
+  /** Every point on a plane at `height` shares one depth. That IS square-on. */
+  const depthOf = (height: number) => distance - height;
 
   const project = (world: Point, height = 0): Point => {
-    const eye = toEye(world, height);
+    const depth = depthOf(height);
+
     return {
-      x: centerX + (focal * eye.x) / eye.z,
-      y: centerY - (focal * eye.y) / eye.z,
+      x: centerX + (focal * (world.x - camera.focusX)) / depth,
+      y: centerY - (focal * (world.y - camera.focusY)) / depth,
     };
   };
 
   const unprojectAt = (screenPoint: Point, height: number): Point | null => {
-    const u = (screenPoint.x - centerX) / focal;
-    const v = -(screenPoint.y - centerY) / focal;
-
-    const denominator = sinPitch - v * cosPitch;
-    if (denominator <= EPSILON) return null;
-
-    const depth = (distance * sinPitch - height) / denominator;
+    const depth = depthOf(height);
     if (depth <= EPSILON) return null;
 
-    const rotatedY = (v * depth - height * cosPitch) / sinPitch;
-    const rotatedX = u * depth;
-
     return {
-      x: camera.focusX + rotatedX * cosYaw + rotatedY * sinYaw,
-      y: camera.focusY - rotatedX * sinYaw + rotatedY * cosYaw,
+      x: camera.focusX + ((screenPoint.x - centerX) / focal) * depth,
+      y: camera.focusY - ((screenPoint.y - centerY) / focal) * depth,
     };
   };
 
   return {
     project,
-    depthAt: (world, height = 0) => toEye(world, height).z,
-    scaleAt: (world, height = 0) => focal / toEye(world, height).z,
+    depthAt: (_world, height = 0) => depthOf(height),
+    scaleAt: (_world, height = 0) => focal / depthOf(height),
     unprojectAt,
     unprojectGround: (screenPoint) => unprojectAt(screenPoint, 0),
-    horizonY: centerY - focal * (sinPitch / cosPitch),
   };
 };
 

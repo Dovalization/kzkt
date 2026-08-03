@@ -64,9 +64,20 @@ const hitWithin = (
 /**
  * What the pointer is over, or undefined.
  *
- * Overlaps resolve to whichever node is nearest the camera, which is also what
- * is drawn on top — picking and painting have to agree about depth or clicking
- * the visible node hits the one behind it.
+ * Overlaps resolve to whatever is DRAWN ON TOP, which is the rule that matters
+ * — picking and painting disagreeing means clicking the visible node hits the
+ * one behind it.
+ *
+ * Under the pitched camera that was "nearest the camera", and depth decided it.
+ * Square-on, every ground point shares one depth, so depth decides nothing and
+ * the tie-break IS the rule. `drawNodes` sorts far-to-near, which on a uniform
+ * depth is a stable no-op, so nodes paint in document order and the last one
+ * lands on top. This takes the last on a tie to match.
+ *
+ * Found by a test rather than by reasoning: with `<=` the incumbent survived a
+ * tie, so picking returned the FIRST node while painting put the last on top —
+ * exactly the disagreement this comment has always warned about, introduced by
+ * the very change that made depth uniform.
  */
 export function pickAt(
   scene: Scene,
@@ -83,7 +94,8 @@ export function pickAt(
       if (!hit) return nearest;
 
       const depth = projector.depthAt(position);
-      if (nearest && nearest.depth <= depth) return nearest;
+      // Strictly nearer, so an equal depth prefers the later node.
+      if (nearest && nearest.depth < depth) return nearest;
 
       return { hit, depth };
     },
@@ -133,26 +145,22 @@ const nearestEdge = (
   return closest ? { kind: "edge", edgeId: closest.edgeId } : undefined;
 };
 
-/** Just below the vanishing line, where unprojection is defined but enormous. */
-const HORIZON_MARGIN = 1;
-
 /**
  * The four ground points a screen rectangle covers — a trapezoid, not a
  * rectangle, which is the whole reason this is done in world space.
  *
- * A marquee dragged off the top of the screen reaches above the vanishing
- * line, where no ground point exists. Clamping to just below the horizon keeps
- * the gesture working instead of silently selecting nothing, at the cost of a
- * very deep far edge — which is what the user asked for by dragging there.
+ * Under the pitched camera a marquee dragged off the top of the screen reached
+ * above the vanishing line, where no ground point existed, and the corners had
+ * to be clamped to just below the horizon or the gesture silently selected
+ * nothing. Square-on there is no vanishing line: every screen point maps to a
+ * ground point, so the four corners go through unmodified.
  */
 const groundQuad = (projector: Projector, rect: ScreenRect): Point[] => {
-  const belowHorizon = (y: number) => Math.max(y, projector.horizonY + HORIZON_MARGIN);
-
   const corners: Point[] = [
-    { x: rect.minX, y: belowHorizon(rect.minY) },
-    { x: rect.maxX, y: belowHorizon(rect.minY) },
-    { x: rect.maxX, y: belowHorizon(rect.maxY) },
-    { x: rect.minX, y: belowHorizon(rect.maxY) },
+    { x: rect.minX, y: rect.minY },
+    { x: rect.maxX, y: rect.minY },
+    { x: rect.maxX, y: rect.maxY },
+    { x: rect.minX, y: rect.maxY },
   ];
 
   return corners

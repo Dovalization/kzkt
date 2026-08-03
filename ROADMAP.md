@@ -18,6 +18,25 @@ is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
 
 ### Reopened once, on the record
 
+**The pitched camera is gone, as of 2026-08-03.** Phase 0 chose a camera pitched
+55° at the board and argued the case at length: the vocabulary it wanted —
+extruded nodes, rim halos, depth fade — is _earned_ by a real vanishing point
+and reads as decoration without one. The argument was sound and the aesthetic
+was never built on it.
+
+What three phases actually produced was flat quads on a converging plane. The
+only thing reading depth was the grid's fade. Meanwhile every reading of the
+board fought the projection: two identical nodes drew at two sizes depending
+where they sat, which is exactly wrong for a tool whose whole job is comparing
+nodes at a glance.
+
+Decided with the cost understood. Extruded faces are no longer expressible —
+there is no side to see from directly above — so the node-anatomy work sketched
+in that direction goes with it. The projection _maths_ is kept rather than
+replaced by an affine transform: it is proven, its inverse is exact and tested,
+and fixing two of its inputs is smaller and more reversible than deleting a
+working camera to write another.
+
 **"No backend in v1" is no longer true.** Phase 0 chose Vite and no server, and
 Phase 1.5 replaced both with Next.js, GitHub sign-in and Postgres. Recording it
 rather than editing it away, because the reasoning matters more than the state:
@@ -61,9 +80,9 @@ rather than editing it away, because the reasoning matters more than the state:
   review — `rpsPerReplica: 40000` in a PR is unreviewable without one.
 - **Share links are a dense export with a content hash** over the canonical
   semantic form, `layout` excluded.
-- **Dark spatial vector, pitched camera.** The board plane is z = 0 projected
-  through a camera pitched down at it. The aesthetic being borrowed is earned by
-  that camera; taking it flat would take the half that does not work.
+- **Dark spatial vector, square-on camera.** The board plane is z = 0 viewed
+  along its perpendicular. Pan and zoom; never rotate or tilt. _(Reversed from a
+  pitched camera on 2026-08-03 — see below.)_
 - **Layer boundaries are mechanical.** `engine/` cannot import `app/`,
   `components/`, `render/`, `store/` or `lib/`; `store/` cannot import `app/`,
   `components/` or `render/`. Enforced by eslint, not by discipline. (Restated

@@ -1,4 +1,4 @@
-import { panCamera, rotateCamera, tiltCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
+import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
@@ -28,9 +28,6 @@ import type { ComponentDef } from "@/engine/schema";
 
 /** Below this a drag is a click. Without it every click runs a zero-area marquee. */
 const MOVE_THRESHOLD = 4;
-
-const TILT_SPEED = 0.005;
-const ROTATE_SPEED = 0.004;
 
 export interface InsertionRequest {
   fromNode: string;
@@ -309,21 +306,11 @@ export function attachViewportControls({
       return;
     }
 
-    if (event.altKey) {
-      // One trackpad gesture always carries both deltas, so route by the
-      // dominant axis or a diagonal swipe tilts and spins at once.
-      setCamera(
-        Math.abs(event.deltaX) > Math.abs(event.deltaY)
-          ? rotateCamera(camera, event.deltaX * ROTATE_SPEED)
-          : tiltCamera(camera, -event.deltaY * TILT_SPEED),
-      );
-      return;
-    }
-
     // Plain wheel pans, which is the trackpad-first default: two-finger scroll
     // is a pan gesture people already have in their hands. A mouse user who
-    // expects wheel-to-zoom holds cmd. Anchored at the screen centre because
-    // that point is always below the horizon.
+    // expects wheel-to-zoom holds cmd. Anchored at the screen centre, which
+    // square-on is simply the middle of the board rather than the one point
+    // guaranteed to be below the horizon.
     const centre = { x: size.width / 2, y: size.height / 2 };
     setCamera(
       panCamera(camera, projector(), centre, {

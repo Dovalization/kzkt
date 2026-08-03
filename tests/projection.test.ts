@@ -14,6 +14,16 @@ const SAMPLES = [
   { x: -1100, y: -600 },
 ];
 
+/**
+ * The camera is square on to the board and cannot be turned.
+ *
+ * These replaced a suite that asserted the opposite of several of them — that
+ * the grid converged, that a horizon existed, that it stayed pinned across zoom
+ * because zoom is a dolly. Those were true of the pitched camera and are not
+ * facts this projection has any more. Kept as a rewrite rather than as edits,
+ * because "farther ground is compressed" flipping to "every point scales alike"
+ * is a different claim, not a tightened one.
+ */
 describe("projection", () => {
   it("round-trips on the ground plane", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
@@ -26,27 +36,12 @@ describe("projection", () => {
   });
 
   it.each([
-    ["yawed", { yaw: 0.7 }],
-    ["shallow", { pitch: 0.4 }],
-    ["top-down", { pitch: Math.PI / 2 }],
     ["zoomed in", { zoom: 3.5 }],
     ["zoomed out", { zoom: 0.2 }],
     ["off-centre focus", { focusX: -320, focusY: 940 }],
   ] as [string, Partial<Camera>][])("round-trips when %s", (_label, overrides) => {
     const projector = createProjector({ ...DEFAULT_CAMERA, ...overrides }, SCREEN);
-    // Zooming in is a dolly, so at high zoom the camera sits close to the
-    // focus and distant near-side samples fall behind it. Those genuinely do
-    // not round-trip; the identity only claims to hold in front of the lens.
-    const inFront = SAMPLES.filter((sample) => projector.depthAt(sample) > 0);
-    expect(inFront.length).toBeGreaterThan(0);
-    expect(roundTripError(projector, inFront)).toBeLessThan(1e-5);
-  });
-
-  it("refuses to unproject a point behind the camera", () => {
-    const projector = createProjector({ ...DEFAULT_CAMERA, zoom: 3.5 }, SCREEN);
-    const behind = { x: 0, y: -900 };
-    expect(projector.depthAt(behind)).toBeLessThan(0);
-    expect(roundTripError(projector, [behind])).toBe(Number.POSITIVE_INFINITY);
+    expect(roundTripError(projector, SAMPLES)).toBeLessThan(1e-6);
   });
 
   it("puts the focus point at the screen centre", () => {
@@ -56,43 +51,77 @@ describe("projection", () => {
     expect(centre.y).toBeCloseTo(SCREEN.height / 2, 9);
   });
 
-  it("renders one world unit as one pixel at the focus", () => {
+  it("renders one world unit as one pixel at zoom 1", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     expect(projector.scaleAt({ x: 0, y: 0 })).toBeCloseTo(1, 9);
   });
 
-  it("converges — farther ground is compressed and dimmer per pixel", () => {
+  it("scales every ground point alike — the board does not converge", () => {
+    // The property the whole change is for. Under the pitched camera the far
+    // sample drew smaller than the near one, so two identical nodes rendered at
+    // two sizes depending where they sat.
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    const near = projector.scaleAt({ x: 0, y: -800 });
-    const far = projector.scaleAt({ x: 0, y: 800 });
-    expect(near).toBeGreaterThan(far);
+    const scales = SAMPLES.map((sample) => projector.scaleAt(sample));
+
+    scales.forEach((scale) => {
+      expect(scale).toBeCloseTo(scales[0] as number, 12);
+    });
   });
 
-  it("has no ground intersection above the horizon", () => {
+  it("keeps world distance proportional to screen distance", () => {
+    // The same claim from the other side, and the one a reader actually cares
+    // about: two nodes 400 units apart look 400 units apart wherever they are.
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    expect(projector.unprojectGround({ x: 640, y: projector.horizonY - 1 })).toBeNull();
-    expect(projector.unprojectGround({ x: 640, y: projector.horizonY + 40 })).not.toBeNull();
-  });
+    const span = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      const a = projector.project(from);
+      const b = projector.project(to);
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
 
-  it("pins the horizon across zoom, because zoom is a dolly", () => {
-    // Widening the lens would move the vanishing line and make the board
-    // appear to fold. Moving the camera instead leaves it exactly where it is.
-    const horizons = [0.25, 1, 4].map(
-      (zoom) => createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN).horizonY,
+    expect(span({ x: 0, y: -900 }, { x: 400, y: -900 })).toBeCloseTo(
+      span({ x: 0, y: 900 }, { x: 400, y: 900 }),
+      9,
     );
-    horizons.forEach((horizon) => expect(horizon).toBeCloseTo(horizons[0] as number, 9));
   });
 
-  it("reports zoom as the scale at the focus, at every zoom level", () => {
+  it("reaches every screen point, because there is no vanishing line", () => {
+    // The pitched camera returned null above the horizon and `picking` had to
+    // clamp a marquee to just below it. Nothing on screen is unreachable now.
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    [-4000, 0, SCREEN.height / 2, SCREEN.height + 4000].forEach((y) => {
+      expect(projector.unprojectGround({ x: 640, y })).not.toBeNull();
+    });
+  });
+
+  it("reports zoom as the scale, at every zoom level", () => {
     [0.25, 1, 4].forEach((zoom) => {
       const projector = createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
       expect(projector.scaleAt({ x: 0, y: 0 })).toBeCloseTo(zoom, 9);
     });
   });
 
-  it("clamps pitch rather than dividing by zero at the degenerate edge", () => {
-    const projector = createProjector({ ...DEFAULT_CAMERA, pitch: 0 }, SCREEN);
-    expect(Number.isFinite(projector.horizonY)).toBe(true);
-    expect(roundTripError(projector, SAMPLES)).toBeLessThan(1e-4);
+  it("draws a raised point larger, which is the only thing height still does", () => {
+    // Square-on, elevation cannot shift a point sideways — it can only bring it
+    // nearer the lens. So `height` survives as a scale change and nothing else,
+    // which is why extruded faces are not expressible under this camera.
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const onGround = projector.project({ x: 300, y: 300 });
+    const raised = projector.project({ x: 300, y: 300 }, 200);
+
+    expect(projector.scaleAt({ x: 0, y: 0 }, 200)).toBeGreaterThan(
+      projector.scaleAt({ x: 0, y: 0 }),
+    );
+    // Farther from centre, on the ray through it — not displaced along it.
+    expect(Math.abs(raised.x - SCREEN.width / 2)).toBeGreaterThan(
+      Math.abs(onGround.x - SCREEN.width / 2),
+    );
+  });
+
+  it("refuses to unproject onto a plane behind the camera", () => {
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    // The camera sits `FOCAL_LENGTH / zoom` above the board; a plane past that
+    // is behind the lens and has no intersection.
+    expect(projector.unprojectAt({ x: 640, y: 400 }, 5000)).toBeNull();
   });
 });

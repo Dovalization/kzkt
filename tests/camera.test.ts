@@ -4,9 +4,6 @@ import {
   clampZoom,
   fitCamera,
   panCamera,
-  PITCH_RANGE,
-  rotateCamera,
-  tiltCamera,
   wheelZoomFactor,
   ZOOM_RANGE,
   zoomCamera,
@@ -42,27 +39,33 @@ describe("panCamera", () => {
     expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);
   });
 
-  it("holds at every pitch, including nearly edge-on", () => {
+  it("holds at every zoom", () => {
+    // Was "holds at every pitch, including nearly edge-on", which was the hard
+    // case: a pan written as a scaled screen delta passed near the centre and
+    // failed near the horizon. Square-on there is no near-the-horizon, so zoom
+    // is the only axis left that can break it.
     const grabbed = { x: 420, y: 700 };
     const released = { x: 640, y: 560 };
 
-    [0.25, 0.6, 1.0, Math.PI / 2 - 0.05].forEach((pitch) => {
-      const camera = { ...DEFAULT_CAMERA, pitch };
+    [0.25, 1, 2.5, 4].forEach((zoom) => {
+      const camera = { ...DEFAULT_CAMERA, zoom };
       const panned = panCamera(camera, projectorFor(camera), grabbed, released);
 
       const before = projectorFor(camera).unprojectGround(grabbed);
       const after = projectorFor(panned).unprojectGround(released);
-      if (!before || !after) throw new Error(`no ground point at pitch ${pitch}`);
+      if (!before || !after) throw new Error(`no ground point at zoom ${zoom.toString()}`);
 
       expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);
     });
   });
 
-  it("does nothing when the gesture reaches above the horizon", () => {
+  it("pans anywhere on screen, because nothing is above a horizon", () => {
+    // The gesture this replaces asserted the opposite — that a drag reaching
+    // above the vanishing line was refused. There is no vanishing line.
     const projector = projectorFor(DEFAULT_CAMERA);
-    const aboveHorizon = { x: 600, y: projector.horizonY - 40 };
+    const wayUp = { x: 600, y: -4000 };
 
-    expect(panCamera(DEFAULT_CAMERA, projector, { x: 600, y: 700 }, aboveHorizon)).toEqual(
+    expect(panCamera(DEFAULT_CAMERA, projector, { x: 600, y: 700 }, wayUp)).not.toEqual(
       DEFAULT_CAMERA,
     );
   });
@@ -123,47 +126,17 @@ describe("wheelZoomFactor", () => {
   });
 });
 
-describe("tiltCamera", () => {
-  it("stops short of a plan view, where the perspective would be gone", () => {
-    expect(tiltCamera(DEFAULT_CAMERA, 10).pitch).toBe(PITCH_RANGE.max);
-    expect(tiltCamera(DEFAULT_CAMERA, -10).pitch).toBe(PITCH_RANGE.min);
-  });
-
-  it("leaves the focus and zoom alone", () => {
-    const tilted = tiltCamera(DEFAULT_CAMERA, 0.2);
-
-    expect(tilted.focusX).toBe(DEFAULT_CAMERA.focusX);
-    expect(tilted.zoom).toBe(DEFAULT_CAMERA.zoom);
-  });
-});
-
-describe("rotateCamera", () => {
-  it("wraps rather than accumulating without bound", () => {
-    const spun = Array.from({ length: 50 }, () => 0).reduce(
-      (camera) => rotateCamera(camera, 0.5),
-      DEFAULT_CAMERA,
-    );
-
-    expect(Math.abs(spun.yaw)).toBeLessThanOrEqual(Math.PI);
-  });
-
-  it("stays equivalent to the unwrapped angle", () => {
-    const spun = rotateCamera(DEFAULT_CAMERA, Math.PI * 2 + 0.3);
-    expect(spun.yaw).toBeCloseTo(0.3, 12);
-  });
-});
-
 describe("fitCamera", () => {
   const bounds = { minX: -400, maxX: 400, minY: -200, maxY: 600 };
 
-  it("seats content below the middle rather than dead centre", () => {
-    // Deliberate: a centred fit puts the content in the middle of an empty
-    // frame, where a receding grid above it reads as depth.
+  it("centres the content", () => {
+    // Was "seats content below the middle", which existed so a receding grid
+    // filled the frame above it. Square-on there is nothing receding, and the
+    // offset would just be a design that looks misaligned.
     const fitted = fitCamera(DEFAULT_CAMERA, bounds, SCREEN);
-    const centreY = (bounds.minY + bounds.maxY) / 2;
 
-    expect(fitted.focusX).toBe(0);
-    expect(fitted.focusY).toBeLessThan(centreY);
+    expect(fitted.focusX).toBe((bounds.minX + bounds.maxX) / 2);
+    expect(fitted.focusY).toBe((bounds.minY + bounds.maxY) / 2);
   });
 
   it("keeps the zoom inside the allowed range", () => {

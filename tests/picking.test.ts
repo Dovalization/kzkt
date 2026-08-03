@@ -32,19 +32,18 @@ const board = (): Scene => ({
 });
 
 /**
- * Cameras that between them exercise everything the projector does: default,
- * zoomed both ways, nearly edge-on, nearly overhead, and turned. The
- * acceptance criterion for this step is that picking holds at every zoom and
- * pitch, so it is tested at every zoom and pitch rather than at one.
+ * Cameras that between them exercise everything the projector still does.
+ *
+ * Four of the seven were pitch and yaw cases — edge-on, overhead, turned, and
+ * turned-and-edge-on — and they went with the camera that could do those. Zoom
+ * and focus are the two axes left, which is the whole of what a square-on
+ * camera varies.
  */
 const CAMERAS: { name: string; camera: Camera }[] = [
   { name: "default", camera: DEFAULT_CAMERA },
   { name: "zoomed in", camera: { ...DEFAULT_CAMERA, zoom: 3.5 } },
   { name: "zoomed out", camera: { ...DEFAULT_CAMERA, zoom: 0.3 } },
-  { name: "shallow pitch", camera: { ...DEFAULT_CAMERA, pitch: 0.25 } },
-  { name: "steep pitch", camera: { ...DEFAULT_CAMERA, pitch: Math.PI / 2 - 0.05 } },
-  { name: "yawed", camera: { ...DEFAULT_CAMERA, yaw: 0.7 } },
-  { name: "yawed and shallow", camera: { ...DEFAULT_CAMERA, yaw: -1.2, pitch: 0.3 } },
+  { name: "off-centre focus", camera: { ...DEFAULT_CAMERA, focusX: -820, focusY: 640 } },
 ];
 
 describe("pickNodeAt", () => {
@@ -98,15 +97,20 @@ describe("pickNodeAt", () => {
     expect(pickNodeAt(scene, projector, projector.project({ x: 0, y: 40 }))).toBe("middle");
   });
 
-  it("finds nothing above the horizon", () => {
+  it("finds nothing on empty board, however far off screen", () => {
+    // Was "finds nothing above the horizon". There is no horizon; what remains
+    // worth asserting is that a point far outside the content still resolves to
+    // a real ground position and picks nothing, rather than throwing.
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
-    expect(pickNodeAt(board(), projector, { x: 600, y: projector.horizonY - 20 })).toBeUndefined();
+    expect(pickNodeAt(board(), projector, { x: 600, y: -4000 })).toBeUndefined();
   });
 
-  it("resolves an overlap to the node nearest the camera", () => {
-    // Which must be the one drawn on top, or clicking what you see selects what
-    // you cannot.
+  it("resolves an overlap to the node drawn on top", () => {
+    // Square-on every ground point shares a depth, so the tie-break is the
+    // whole rule: `drawNodes` paints in document order, so the LAST node lands
+    // on top and the pointer must agree. This caught the change to a uniform
+    // depth silently flipping picking to the first node.
     const scene: Scene = {
       ...board(),
       nodes: [node("far"), node("near")],

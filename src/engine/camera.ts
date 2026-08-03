@@ -21,16 +21,6 @@ import {
 
 export const ZOOM_RANGE = { min: 0.25, max: 4 };
 
-/**
- * Interaction's pitch limits, tighter than the projector's.
- *
- * `projection.ts` clamps at `MIN_PITCH` because below it the inverse loses all
- * precision — a numerical floor. These are a usability ceiling on top: at a
- * true 90° the view is a plan and the perspective this whole module exists for
- * is gone, so tilting stops just short.
- */
-export const PITCH_RANGE = { min: 0.2, max: (85 * Math.PI) / 180 };
-
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
@@ -108,31 +98,6 @@ export function zoomCamera(
   };
 }
 
-/**
- * Swing the camera's pitch about the focus.
- *
- * Lowering it toward the horizon is what separates things that overlap from
- * directly above — the reason to have a pitched camera at all rather than a
- * plan view with drop shadows.
- */
-export const tiltCamera = (camera: Camera, deltaPitch: number): Camera => ({
-  ...camera,
-  pitch: clamp(camera.pitch + deltaPitch, PITCH_RANGE.min, PITCH_RANGE.max),
-});
-
-/**
- * Turntable the board about the focus.
- *
- * Wrapped into (−π, π] so a few hundred swipes do not accumulate a yaw with no
- * precision left in its low bits.
- */
-export function rotateCamera(camera: Camera, deltaYaw: number): Camera {
-  const raw = (camera.yaw + deltaYaw) % (Math.PI * 2);
-  const yaw = raw > Math.PI ? raw - Math.PI * 2 : raw <= -Math.PI ? raw + Math.PI * 2 : raw;
-
-  return { ...camera, yaw };
-}
-
 export interface WorldBounds {
   minX: number;
   maxX: number;
@@ -143,13 +108,13 @@ export interface WorldBounds {
 /**
  * Frame a set of world bounds.
  *
- * Two things here are not obvious and both came from watching the reference
- * implementation frame better than a naive fit does. The zoom is deliberately
- * loose, because perspective compresses depth and a tight fit puts the far
- * edge right on the vanishing line. And the focus is pushed *past* the centre
- * toward the far edge, which seats the content in the lower half and leaves
- * the receding grid filling the top — a centred fit looks like a diagram
- * floating in the middle of nothing.
+ * Centred, and the zoom deliberately loose. Both were different under the
+ * pitched camera: the focus was pushed past the centre toward the far edge so
+ * content sat in the lower half with the receding grid above it, and the zoom
+ * was loose because perspective compressed depth and a tight fit put the far
+ * edge on the vanishing line. Square-on there is no far edge and no vanishing
+ * line, so the offset would just be a design that looks off-centre. The looseness
+ * stays as margin, which is what it always really was.
  */
 export function fitCamera(camera: Camera, bounds: WorldBounds, screen: ScreenSize): Camera {
   const width = Math.max(bounds.maxX - bounds.minX, 1);
@@ -158,7 +123,7 @@ export function fitCamera(camera: Camera, bounds: WorldBounds, screen: ScreenSiz
   return {
     ...camera,
     focusX: (bounds.minX + bounds.maxX) / 2,
-    focusY: (bounds.minY + bounds.maxY) / 2 - height * 0.2,
+    focusY: (bounds.minY + bounds.maxY) / 2,
     zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * 0.5),
   };
 }
