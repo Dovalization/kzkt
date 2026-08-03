@@ -28,6 +28,7 @@ import {
   typeGlyphFor,
 } from "./type-glyphs";
 
+import type { EdgeMarkKind } from "@/engine/edge-marks";
 import type { ComponentDef, Finding, Scene, SolveResult } from "@/engine/schema";
 
 /**
@@ -83,6 +84,14 @@ export interface BoardViewState {
    * it, the renderer draws what it is handed.
    */
   edgeFindings: ReadonlyMap<string, Finding>;
+  /**
+   * The marks each edge draws, in row order — the same map the hit test is given.
+   *
+   * Resolved before it crosses this seam, like `writeClasses` and `edgeFindings`.
+   * Two lists would be two packings, and slot 2 only means the third mark if the
+   * painter and the pointer agree about the first two.
+   */
+  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>;
   /**
    * The chain the system's p99 waits on, as edge ids.
    *
@@ -205,6 +214,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selection: new Set(),
     selectedEdges: new Set(),
     edgeFindings: new Map(),
+    edgeMarks: new Map(),
     criticalEdges: new Set(),
     writeClasses: new Set(),
     hovered: undefined,
@@ -257,6 +267,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         byId,
         loop.selectedEdges,
         loop.writeClasses,
+        loop.edgeMarks,
         loop.edgeFindings,
         loop.criticalEdges,
         loop.solution,
@@ -331,7 +342,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawGlyphs(
       icons,
       edgeBadgePool,
-      loop.scene ? edgeBadgeMarks(loop.scene, byId, loop.edgeFindings) : [],
+      loop.scene ? edgeBadgeMarks(loop.scene, byId, loop.edgeMarks, loop.edgeFindings) : [],
       (mark) => [
         {
           slot: mark.kind,

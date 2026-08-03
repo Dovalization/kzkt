@@ -4,9 +4,9 @@ import {
   EDGE_BADGE_RADIUS,
   edgeAnchorPoint,
   edgeControlPoint,
-  type EdgeMarkKind,
-  edgeMarkPoint,
+  edgeMarkCentre,
 } from "@/engine/edge-geometry";
+import { type EdgeMarkKind, type FlowKinds, flowKindsOf } from "@/engine/edge-marks";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { FLOW_SPEED, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
@@ -100,43 +100,6 @@ const edgeAlpha = (state: EdgeState | undefined, ramp: number): number =>
   state ? 0.45 + 0.45 * ramp : 0.9;
 
 /**
- * Which kinds of traffic are actually MOVING on an edge.
- *
- * `Edge.carries` is a declaration and this is the consequence of it: a class the
- * edge does not carry contributes no rate, so reading the solver's per-class
- * breakdown answers the same question and answers it about the traffic rather
- * than about the field. It also gets two cases right that set membership does
- * not — `carries` omitted means "all of them", and a class carried at zero rps
- * is not flowing.
- *
- * `writeClasses` rather than the workload, because that is the whole of what
- * this needs and `render/` should not know what a `WorkloadSpec` is. It is keyed
- * on `TrafficClass.kind`, so it survives a workload calling its class `writes`
- * or `mutations` — the same reason `cache.on-write-path` is keyed on kind and
- * not on a name.
- */
-export interface FlowKinds {
-  reads: boolean;
-  writes: boolean;
-}
-
-export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowKinds => {
-  // No breakdown is the single-class case, which is a read unless told otherwise
-  // — the same default `TrafficClass.kind` itself takes.
-  if (!state.byClass) return { reads: true, writes: false };
-
-  return Object.entries(state.byClass).reduce<FlowKinds>(
-    (kinds, [classId, rates]) =>
-      rates.attemptedRps <= 0
-        ? kinds
-        : writeClasses.has(classId)
-          ? { ...kinds, writes: true }
-          : { ...kinds, reads: true },
-    { reads: false, writes: false },
-  );
-};
-
-/**
  * The dash trains to draw, in the order they are drawn.
  *
  * Selection collapses to one train, because two colours alternating is the
@@ -169,6 +132,8 @@ export const drawEdges = (
   selected: ReadonlySet<string>,
   /** Class ids whose `kind` is `write`. Empty is a read-only workload. */
   writeClasses: ReadonlySet<string>,
+  /** The marks each edge draws, in row order. The hit test is handed the same map. */
+  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
   findingByEdge: ReadonlyMap<string, Finding>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
@@ -255,7 +220,7 @@ export const drawEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  edgeBadgeMarks(scene, byId, findingByEdge).forEach(({ colour, anchor }) => {
+  edgeBadgeMarks(scene, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
     drawEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 };
@@ -292,30 +257,28 @@ export interface EdgeBadgeMark {
 export const edgeBadgeMarks = (
   scene: Scene,
   byId: Map<string, DrawableNode>,
+  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadgeMark[] =>
   scene.edges.flatMap((edge) => {
+    const kinds = edgeMarks.get(edge.id) ?? [];
     const from = byId.get(edge.from.node);
     const to = byId.get(edge.to.node);
-    if (!from || !to) return [];
-
-    const finding = findingByEdge.get(edge.id);
-    // Async only. Sync is the schema's default and the ordinary case, and a mark
-    // on every edge marks none of them — `asyncGlyph` carries that argument.
-    const kinds: { kind: EdgeMarkKind; colour: number }[] = [
-      ...(finding ? [{ kind: "finding" as const, colour: SEVERITY_COLOUR[finding.severity] }] : []),
-      ...(edge.mode === "async" ? [{ kind: "async" as const, colour: MODE_COLOUR }] : []),
-    ];
-    if (kinds.length === 0) return [];
+    if (kinds.length === 0 || !from || !to) return [];
 
     const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
     const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
+    const severity = findingByEdge.get(edge.id)?.severity;
 
-    return kinds.map(({ kind, colour }) => ({
+    // The INDEX is the slot, and it comes from the position in this list rather
+    // than from the kind — which is what makes the row packed and what the hit
+    // test indexes the same way.
+    return kinds.map((kind, index) => ({
       id: edge.id,
       kind,
-      colour,
-      anchor: edgeMarkPoint(kind, start, end),
+      colour:
+        kind === "finding" && severity !== undefined ? SEVERITY_COLOUR[severity] : MODE_COLOUR,
+      anchor: edgeMarkCentre(start, end, index),
     }));
   });
 

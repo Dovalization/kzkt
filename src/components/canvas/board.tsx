@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { criticalPathEdges } from "@/engine/critical-path";
+import { edgeMarksFor } from "@/engine/edge-marks";
 import { resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
@@ -86,13 +87,28 @@ export function Board() {
   const edgeFindings = useMemo(() => worstFindingByEdge(findings), [findings]);
 
   /**
+   * The marks each edge draws, resolved ONCE and handed to both the renderer and
+   * the pointer.
+   *
+   * The row is packed, so its order is what makes a slot mean a mark. Two
+   * derivations would be two packings that agree until one of them changes.
+   */
+  const solvedScene = useSolvedScene();
+  const edgeMarks = useMemo(
+    () =>
+      new Map(
+        solvedScene.edges.map((edge) => [edge.id, edgeMarksFor(edge, edgeFindings.has(edge.id))]),
+      ),
+    [solvedScene, edgeFindings],
+  );
+
+  /**
    * The chain the p99 waits on, walked here for the reason above.
    *
    * `setsCallerWait` alone is a spanning forest — every node's worst call is
    * flagged, on the path or not — so the walk from the workload's sources is
    * what turns it into the thing the board claims to show.
    */
-  const solvedScene = useSolvedScene();
   const workload = useScene((state) => state.workload);
   const criticalEdges = useMemo(
     () => criticalPathEdges(solvedScene, solution.edges, sourceNodeIdsOf(workload)),
@@ -111,6 +127,7 @@ export function Board() {
   const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
   const edgeFindingsRef = useRef(edgeFindings);
+  const edgeMarksRef = useRef(edgeMarks);
   const criticalEdgesRef = useRef(criticalEdges);
 
   useEffect(() => {
@@ -131,6 +148,11 @@ export function Board() {
     criticalEdgesRef.current = criticalEdges;
     viewRef.current?.update({ criticalEdges });
   }, [criticalEdges]);
+
+  useEffect(() => {
+    edgeMarksRef.current = edgeMarks;
+    viewRef.current?.update({ edgeMarks });
+  }, [edgeMarks]);
 
   // Stable, or the effect below tears the canvas down on every render.
   const onInsertRequested = useCallback((request: InsertionRequest) => {
@@ -171,6 +193,7 @@ export function Board() {
         selection: selection.nodes,
         selectedEdges: selection.edges,
         edgeFindings: edgeFindingsRef.current,
+        edgeMarks: edgeMarksRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
         writeClasses: writeClassIdsOf(sceneStore.getState().workload),
@@ -221,8 +244,9 @@ export function Board() {
       // The same ref the renderer draws from, so the pointer and the eye cannot be
       // looking at two different solve results.
       solution: () => solutionRef.current,
-      // Likewise: the discs the pointer can hit are exactly the ones being drawn.
-      edgeFindings: () => edgeFindingsRef.current,
+      // Likewise: the discs the pointer can hit are exactly the ones being drawn,
+      // in exactly the order they were drawn in.
+      edgeMarks: () => edgeMarksRef.current,
       onInsertRequested,
     });
 

@@ -3,8 +3,8 @@ import {
   EDGE_HIT_DISTANCE,
   edgeAnchorPoint,
   edgeMarkBounds,
-  type EdgeMarkKind,
 } from "./edge-geometry";
+import { type EdgeMarkKind } from "./edge-marks";
 import { placedNodes, resolvePositions } from "./layout";
 import { nodeHitBounds, statusBadgeBounds } from "./node-chrome";
 import { containsPoint, stepperLayout } from "./node-geometry";
@@ -37,17 +37,17 @@ export interface BoardShowing {
   marks?: ReadonlyMap<string, number>;
   addressed?: ReadonlySet<string>;
   /**
-   * Edges carrying a finding disc, so only a drawn mark is a hittable one.
+   * The marks each edge is DRAWING, in the order they are drawn.
    *
-   * The ids rather than the findings: a hit test decides WHAT was pointed at,
-   * and which finding that is belongs to whoever renders the answer. Passing
+   * The order is load-bearing rather than incidental: the row is packed, so a
+   * mark's slot is its index in this list, and a hit test that saw a different
+   * list from the painter would report the wrong disc rather than no disc.
+   *
+   * Kinds rather than findings — a hit test decides WHAT was pointed at, and
+   * which finding that is belongs to whoever renders the answer. Passing
    * `Finding` here would put a rules-layer type in the geometry.
-   *
-   * The MODE disc needs no such list — `edge.mode` is on the scene this function
-   * was already handed, so the pointer can read the same field the renderer drew
-   * from without being told.
    */
-  flaggedEdges?: ReadonlySet<string>;
+  edgeMarks?: ReadonlyMap<string, readonly EdgeMarkKind[]>;
 }
 
 export interface ScreenRect {
@@ -215,7 +215,7 @@ export function pickAt(
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
   return (
-    edgeMarkAt(scene, components, positions, world, showing.flaggedEdges) ??
+    edgeMarkAt(scene, components, positions, world, showing.edgeMarks) ??
     nearestEdge(scene, components, positions, world)
   );
 }
@@ -245,43 +245,38 @@ const edgeSpan = (
 /**
  * A disc on an edge under the pointer, and only where one is drawn.
  *
- * Each mark is gated on the same condition that puts it on screen, for the
- * reason the stepper plates are gated on being addressed: a control nobody can
- * see must be a control nobody can hit. Ungated, fixed points on every edge
- * would swallow the pointer from the line and report marks that are not there.
+ * Gated on the list the RENDERER used, for the reason the stepper plates are
+ * gated on being addressed: a control nobody can see must be a control nobody
+ * can hit. Ungated, a row of phantom slots on every edge would swallow the
+ * pointer from the line and report marks that are not there.
  *
- * The finding disc needs `flaggedEdges` because whether a rule fired is not
- * knowable from the scene. The mode disc needs nothing — `edge.mode` is right
- * there, and reading it here is reading the same field the renderer drew from.
- *
- * The FINDING wins a tie. The two sit at different points on the curve so they
- * can only overlap on a very short edge, and a rule that fired is the more
- * urgent of the two things an edge can say about itself.
+ * Taking the list rather than re-deriving it is what makes the packing safe.
+ * Slot 2 only means the third mark if both sides agree on the first two, and
+ * two modules each assembling that list from findings, `edge.mode` and traffic
+ * would agree right up until one of them changed.
  */
 const edgeMarkAt = (
   scene: Scene,
   components: ReadonlyMap<string, ComponentDef>,
   positions: ReadonlyMap<string, Point>,
   world: Point,
-  flagged: ReadonlySet<string> | undefined,
+  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]> | undefined,
 ): Hit | undefined => {
-  const marksOn = (edge: Scene["edges"][number]): EdgeMarkKind[] => [
-    ...(flagged?.has(edge.id) === true ? (["finding"] as const) : []),
-    ...(edge.mode === "async" ? (["async"] as const) : []),
-  ];
+  if (!edgeMarks || edgeMarks.size === 0) return undefined;
 
   return scene.edges.reduce<Hit | undefined>((found, edge) => {
     if (found) return found;
 
-    const kinds = marksOn(edge);
+    const kinds = edgeMarks.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
     const span = edgeSpan(scene, components, positions, edge);
     if (!span) return undefined;
 
-    const hit = kinds.find((kind) => containsPoint(edgeMarkBounds(kind, ...span), world));
+    const index = kinds.findIndex((_, slot) => containsPoint(edgeMarkBounds(...span, slot), world));
+    const mark = kinds[index];
 
-    return hit ? { kind: "edgeBadge", edgeId: edge.id, mark: hit } : undefined;
+    return mark ? { kind: "edgeBadge", edgeId: edge.id, mark } : undefined;
   }, undefined);
 };
 

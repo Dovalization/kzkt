@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { type EdgeMarkKind } from "@/engine/edge-geometry";
+import { type EdgeMarkKind } from "@/engine/edge-marks";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
 

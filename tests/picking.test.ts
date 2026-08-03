@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeAnchorPoint, edgeApexPoint, edgeMarkPoint } from "@/engine/edge-geometry";
+import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import { NODE_FOOTPRINT } from "@/engine/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
@@ -276,7 +276,7 @@ describe("the finding disc on an edge", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const projector = createProjector(camera, SCREEN);
       const hit = pickAt(scene, REGISTRY, projector, discPixel(scene, projector), {
-        flaggedEdges: new Set(["left-right"]),
+        edgeMarks: new Map([["left-right", ["finding"] as const]]),
       });
 
       expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" });
@@ -319,7 +319,7 @@ describe("the mode disc on an edge", () => {
     edges: [{ id: "left-right", from: { node: "left" }, to: { node: "right" }, mode, fanout: 1 }],
   });
 
-  const markPixel = (scene: Scene, projector: Projector, kind: "finding" | "async") => {
+  const markPixel = (scene: Scene, projector: Projector, slot: number) => {
     const positions = resolvePositions(scene);
     const from = positions.get("left");
     const to = positions.get("right");
@@ -328,10 +328,10 @@ describe("the mode disc on an edge", () => {
     const component = REGISTRY.get("compute.app_server");
 
     return projector.project(
-      edgeMarkPoint(
-        kind,
+      edgeMarkCentre(
         edgeAnchorPoint(from, component, "out", undefined),
         edgeAnchorPoint(to, component, "in", undefined),
+        slot,
       ),
     );
   };
@@ -340,7 +340,9 @@ describe("the mode disc on an edge", () => {
     const scene = twoNodes("async");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
-    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"))).toEqual({
+    const showing = { edgeMarks: new Map([["left-right", ["async"] as const]]) };
+
+    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0), showing)).toEqual({
       kind: "edgeBadge",
       edgeId: "left-right",
       mark: "async",
@@ -351,7 +353,7 @@ describe("the mode disc on an edge", () => {
     const scene = twoNodes("sync");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
-    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"))).toEqual({
+    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0))).toEqual({
       kind: "edge",
       edgeId: "left-right",
     });
@@ -362,13 +364,14 @@ describe("the mode disc on an edge", () => {
     // resolved to one another the two tooltips would swap.
     const scene = twoNodes("async");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    const showing = { flaggedEdges: new Set(["left-right"]) };
+    // Packed: finding takes slot 0, async appends at slot 1.
+    const showing = { edgeMarks: new Map([["left-right", ["finding", "async"] as const]]) };
 
     expect(
-      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "async"), showing),
-    ).toMatchObject({ mark: "async" });
-    expect(
-      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, "finding"), showing),
+      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0), showing),
     ).toMatchObject({ mark: "finding" });
+    expect(
+      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 1), showing),
+    ).toMatchObject({ mark: "async" });
   });
 });

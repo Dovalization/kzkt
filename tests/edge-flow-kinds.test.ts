@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flowKindsOf } from "@/render/edge-layer";
+import { flowKindsOf } from "@/engine/edge-marks";
 
 import type { EdgeState } from "@/engine/schema";
 

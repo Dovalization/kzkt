@@ -16,7 +16,8 @@ import { type SceneStore } from "@/store/scene-store";
 
 import { hoveredAt } from "./hover-target";
 
-import type { ComponentDef, Finding, SolveResult } from "@/engine/schema";
+import type { EdgeMarkKind } from "@/engine/edge-marks";
+import type { ComponentDef, SolveResult } from "@/engine/schema";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
@@ -60,13 +61,13 @@ export interface ViewportControlsOptions {
    */
   solution: () => SolveResult | undefined;
   /**
-   * The worst finding naming each edge, read lazily for the same reason.
+   * The marks each edge is drawing, read lazily for the same reason.
    *
-   * Same job `solution` does for the badge row: an edge's finding disc is drawn
-   * conditionally, so the pointer needs the same list the renderer drew from or
-   * it will report a mark that is not there — or miss one that is.
+   * Same job `solution` does for the badge row, and the same list the renderer
+   * was handed: the row is packed, so the pointer needs the painter's ORDER, not
+   * just its contents, or slot 2 means two different marks on the two sides.
    */
-  edgeFindings: () => ReadonlyMap<string, Finding>;
+  edgeMarks: () => ReadonlyMap<string, readonly EdgeMarkKind[]>;
   /**
    * Called when an edge is released on empty board. The insertion menu is
    * React, so the decision is handed up rather than reached for here.
@@ -80,7 +81,7 @@ export function attachViewportControls({
   scene,
   components,
   solution,
-  edgeFindings,
+  edgeMarks,
   onInsertRequested,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -108,7 +109,7 @@ export function attachViewportControls({
     const onNode = hoveredNodeId(hovered);
     if (onNode !== undefined) addressed.add(onNode);
 
-    return { marks, addressed, flaggedEdges: new Set(edgeFindings().keys()) };
+    return { marks, addressed, edgeMarks: edgeMarks() };
   };
 
   const localPoint = (event: PointerEvent | WheelEvent): Point => {

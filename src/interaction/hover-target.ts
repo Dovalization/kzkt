@@ -93,7 +93,7 @@ export const hoveredAt = (
   const hit = pickAt(scene, components, projector, point, showing);
   if (!hit) return undefined;
 
-  return resolve(hit, scene, components, projector, point);
+  return resolve(hit, scene, components, projector, point, showing);
 };
 
 const resolve = (
@@ -102,17 +102,21 @@ const resolve = (
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   point: Point,
+  showing: BoardShowing,
 ): Hovered => {
   if (hit.kind === "edge") return { kind: "edge", id: hit.edgeId };
 
   if (hit.kind === "edgeBadge") {
     const span = spanOf(scene, components, hit.edgeId);
+    // The slot, from the same list the hit test indexed. Re-deriving the order
+    // here would be the second assembly of a packed row that has to match.
+    const slot = (showing.edgeMarks?.get(hit.edgeId) ?? []).indexOf(hit.mark);
 
     return {
       kind: "edgeBadge",
       id: hit.edgeId,
       mark: hit.mark,
-      screen: projectedRect(projector, span && edgeMarkBounds(hit.mark, ...span), point),
+      screen: projectedRect(projector, span && edgeMarkBounds(...span, Math.max(0, slot)), point),
     };
   }
 

@@ -83,32 +83,36 @@ export const edgeApexPoint = (start: Point, end: Point): Point =>
  */
 export const EDGE_BADGE_RADIUS = 11;
 
-/**
- * Where the MODE mark sits: a quarter of the way along, from the caller.
- *
- * Not the apex, which the finding disc holds — two marks at one point is one
- * mark you cannot read. A fixed `t` rather than a row at the apex, because a row
- * would move the finding disc sideways the moment an edge became async, and a
- * mark that shifts when a neighbour appears is a mark you cannot point at.
- *
- * The CALLER's quarter rather than the callee's, for the reason the schema gives
- * `circuitBreaker` — "lives on the caller side, as it does in reality". Async is
- * a fact about how the call is made, not about what answers it.
- */
-export const edgeModePoint = (start: Point, end: Point): Point =>
-  quadraticAt(start, edgeControlPoint(start, end), end, 0.25);
+/** Between two discs' edges in the row. Tight, exactly as the node band is. */
+const MARK_SPACING = 3;
 
 /**
- * The marks an edge can carry.
+ * Where the marks sit: a row starting AT the apex, running along the curve.
  *
- * Named here rather than in the renderer because WHERE each one sits is
- * geometry, and the hit test has to agree with the painter about it. Both go
- * through `edgeMarkPoint`, which is the only place either question is answered.
+ * Anchored rather than centred, which is the whole reason a row is safe here.
+ * `statusBadgeCentre` made the same choice for the node band and gave the same
+ * reason — "a node with one mark starts at the same x as a node with four" — so
+ * slot 0 sits exactly where a lone disc sat before there was a row, and adding a
+ * mark appends rather than shuffling. Centring would have moved the finding disc
+ * sideways the moment an edge became async, and a mark that shifts when a
+ * neighbour appears is a mark you cannot point at.
+ *
+ * Along the CHORD direction, which is the curve's own tangent at the apex — that
+ * is a property of a quadratic whose control point sits above the chord midpoint,
+ * so the row lies on the line rather than drifting off a steep edge the way a
+ * horizontal row would.
  */
-export type EdgeMarkKind = "finding" | "async";
+export const edgeMarkCentre = (start: Point, end: Point, index: number): Point => {
+  const apex = edgeApexPoint(start, end);
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  // A zero-length chord is a self-edge drawn as a point; stack the row on it
+  // rather than dividing by zero.
+  const span = Math.hypot(dx, dy) || 1;
+  const along = index * (EDGE_BADGE_RADIUS * 2 + MARK_SPACING);
 
-export const edgeMarkPoint = (kind: EdgeMarkKind, start: Point, end: Point): Point =>
-  kind === "finding" ? edgeApexPoint(start, end) : edgeModePoint(start, end);
+  return { x: apex.x + (dx / span) * along, y: apex.y + (dy / span) * along };
+};
 
 /**
  * A mark's own box, for the hit test and for anchoring what a hover shows.
@@ -117,8 +121,8 @@ export const edgeMarkPoint = (kind: EdgeMarkKind, start: Point, end: Point): Poi
  * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
  * has on `statusBadgeCentre`.
  */
-export const edgeMarkBounds = (kind: EdgeMarkKind, start: Point, end: Point): WorldRect => {
-  const centre = edgeMarkPoint(kind, start, end);
+export const edgeMarkBounds = (start: Point, end: Point, index: number): WorldRect => {
+  const centre = edgeMarkCentre(start, end, index);
 
   return {
     minX: centre.x - EDGE_BADGE_RADIUS,
