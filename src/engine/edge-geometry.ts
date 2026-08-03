@@ -1,4 +1,4 @@
-import { portAnchors } from "./node-geometry";
+import { portAnchors } from "./port-geometry";
 
 import type { Point } from "./projection";
 import type { ComponentDef } from "./schema";

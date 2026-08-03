@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { resolvePositions } from "@/engine/layout";
-import { portAnchors } from "@/engine/node-geometry";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
+import { portAnchors } from "@/engine/port-geometry";
 import { writeClassIdsOf } from "@/engine/workload";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";

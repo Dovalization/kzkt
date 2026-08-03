@@ -327,8 +327,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawGlyphs(
       icons,
       badgePool,
-      (drawable) =>
-        projector.project(statusBadgeCentre(drawable.position, cardScale(drawable.open))),
+      (drawable) => projector.project(statusBadgeCentre(drawable.position, drawable.open)),
       (drawable) =>
         Math.max(
           2.5,

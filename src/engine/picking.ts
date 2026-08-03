@@ -5,10 +5,9 @@ import {
   containsPoint,
   controlBounds,
   nodeHitBounds,
-  portAnchors,
-  portBounds,
   stepperLayout,
 } from "./node-geometry";
+import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
 import type { ComponentDef, Scene } from "./schema";

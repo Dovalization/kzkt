@@ -5,8 +5,6 @@ import {
   cardBounds,
   cardScale,
   nodeBounds,
-  PORT_RADIUS,
-  portAnchors,
   rectCentre,
   replicaBadgeBounds,
   stackDepth,
@@ -19,6 +17,7 @@ import {
   type WorldRect,
 } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
+import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { PALETTE, STATUS_COLOUR } from "./palette";
@@ -178,7 +177,7 @@ export const drawNodes = (
         // After the gauge, so the badge overlaps its corner rather than the reverse.
         const badge = badgeColourFor(state);
         if (badge !== undefined)
-          drawStatusBadge(graphics, projector, position, badge, scale * grown, grown);
+          drawStatusBadge(graphics, projector, position, badge, scale * grown, open);
       }
 
       // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -326,9 +325,9 @@ const drawStatusBadge = (
   position: Point,
   colour: number,
   scale: number,
-  grown: number,
+  open: number,
 ): void => {
-  const centre = projector.project(statusBadgeCentre(position, grown));
+  const centre = projector.project(statusBadgeCentre(position, open));
   const radius = Math.max(3, STATUS_BADGE_RADIUS * scale);
 
   graphics.circle(centre.x, centre.y, radius).fill({ color: colour, alpha: 0.97 });

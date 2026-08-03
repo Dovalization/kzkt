@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cardBounds,
   CONTROL_RADIUS,
   controlCentre,
   meterReadingAnchor,
@@ -8,8 +9,6 @@ import {
   NODE_FOOTPRINT,
   nodeBounds,
   nodeHitBounds,
-  PORT_RADIUS,
-  portAnchors,
   rectCentre,
   replicaBadgeBounds,
   stackDepth,
@@ -21,6 +20,7 @@ import {
   utilisationBarBounds,
   utilisationFillBounds,
 } from "@/engine/node-geometry";
+import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
 
 const AT = { x: 0, y: 0 };
 
@@ -142,10 +142,10 @@ describe("the row", () => {
 describe("the control", () => {
   it("cannot collide with the status badge, which is on another band entirely", () => {
     // They shared the card's top-right corner until the meter took that band. The
-    // badge is above the card now and the chevron inside it, so there is nothing
+    // badge is below the card now and the chevron inside it, so there is nothing
     // left to reconcile — which is why this asserts separation rather than order.
-    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(
-      statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
+    expect(statusBadgeCentre(AT).y + STATUS_BADGE_RADIUS).toBeLessThan(
+      controlCentre(AT).y - CONTROL_RADIUS,
     );
   });
 
@@ -207,16 +207,30 @@ describe("the meter", () => {
 });
 
 describe("the status badge", () => {
-  it("sits on the label line, left of the count, outside the card", () => {
-    // It overhung the card's top-right corner until the meter took that band, at
-    // which point the disc was sitting on the `shedAbove` tick. Outside the card it
-    // covers nothing, and it is beside the two things a reader already looks at.
+  it("sits below the card, left-aligned with it", () => {
+    // Identity above, mechanism inside, CONSEQUENCES below. A warning is neither
+    // part of what a node is nor one of its controls, and this band has the whole
+    // width — which is what `breakerOpen` and rule findings will want.
     const node = nodeBounds(AT);
     const centre = statusBadgeCentre(AT);
 
-    expect(centre.y).toBeGreaterThan(node.maxY);
-    expect(centre.y).toBeCloseTo(nameAnchor(AT).y, 9);
-    expect(centre.x + STATUS_BADGE_RADIUS).toBeLessThan(replicaBadgeBounds(AT).minX);
+    expect(centre.y).toBeLessThan(node.minY);
+    expect(centre.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
+  });
+
+  it("follows the foot of an open card down", () => {
+    // Hung off `cardBounds`, not `nodeBounds` — otherwise the body would grow over
+    // the top of it.
+    expect(statusBadgeCentre(AT, 1).y).toBeLessThan(statusBadgeCentre(AT, 0).y);
+    expect(statusBadgeCentre(AT, 1).y + STATUS_BADGE_RADIUS).toBeLessThan(
+      cardBounds(AT, 1).minY + 1,
+    );
+  });
+
+  it("is inside the node's hit area, so clicking a warning selects the node", () => {
+    expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(
+      statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
+    );
   });
 
   it("is the only non-colour status channel a closed card has", () => {

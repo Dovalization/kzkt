@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { resolvePositions } from "@/engine/layout";
 import { NODE_FOOTPRINT } from "@/engine/node-geometry";
 import { nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
+import { PORT_RADIUS } from "@/engine/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
 import { loadComponentRegistry } from "@/lib/registry";
 
@@ -90,19 +91,21 @@ describe("pickNodeAt", () => {
     // A point just outside the footprint's world edge, checked while zoomed out
     // far enough that the whole node covers a handful of pixels.
     //
-    // Derived from `NODE_FOOTPRINT` rather than written as a number: this was
-    // `y: 40` for a 96-unit-tall card and silently became a point OUTSIDE the
-    // face when it became a 48-unit strip, so the test failed for the right
-    // reason and for no useful one.
+    // Derived from `NODE_FOOTPRINT` rather than written as a number, and probed
+    // SIDEWAYS. Both vertical directions are extended on purpose — the label above
+    // and the status badge below both belong to the node — so a point just past
+    // `maxY` or `minY` is legitimately a hit and says nothing about the footprint.
+    // Written vertically, this test broke twice for reasons that were not bugs.
     const scene = board();
     const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
     const projector = createProjector(camera, SCREEN);
-    const halfHeight = NODE_FOOTPRINT.height / 2;
+    const halfWidth = NODE_FOOTPRINT.width / 2;
 
-    // BELOW the card, not above it: the label sits above and counts as part of
-    // the node, so `nodeHitBounds` reaches up past `maxY` on purpose.
-    const justOutside = projector.project({ x: 0, y: -(halfHeight + 12) });
-    const justInside = projector.project({ x: 0, y: -(halfHeight - 4) });
+    // Past the PORTS, whose hit areas reach `PORT_RADIUS * 1.8` beyond the edge on
+    // purpose — a port is a small target and deliberately easier to hit than it
+    // looks. 12 units out was landing on one.
+    const justOutside = projector.project({ x: halfWidth + PORT_RADIUS * 2, y: 0 });
+    const justInside = projector.project({ x: halfWidth - 4, y: 0 });
 
     expect(pickNodeAt(scene, projector, justOutside)).toBeUndefined();
     expect(pickNodeAt(scene, projector, justInside)).toBe("middle");

@@ -1,5 +1,4 @@
 import type { Point } from "./projection";
-import type { ComponentDef } from "./schema";
 
 /**
  * Where the parts of a node are, on the ground, in world units.
@@ -12,12 +11,20 @@ import type { ComponentDef } from "./schema";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +53  ⬢  App Server                            ⚠  (×6)   OUTSIDE the card
+ *  +53  ⬢  App Server                               (×6)   identity, ABOVE
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
  *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
  *  -10  │  [−][+]                                ⌄   │││
  *  -36  └────────────────────────────────────────────┘┘┘  minY
+ *  -52  ⚠                                                consequences, BELOW
  * ```
+ *
+ * Identity above, mechanism inside, consequences below — which is what settled
+ * where the warning goes after two wrong answers.
+ *
+ * PORTS are not here. They live in `port-geometry`, because a port is part of the
+ * graph rather than part of how a card presents itself: edges terminate on them
+ * and `edge-geometry` reads them. Nothing in this file needs to know they exist.
  *
  * ── Why the label is outside ─────────────────────────────────
  *
@@ -298,24 +305,40 @@ export const nameAnchor = (position: Point, scale = 1): Point => ({
  * against "on fire" goes back to a three-luminance difference: measured against a
  * deuteranope response `healthy` is 157 and `saturated` is 154.
  *
- * ── Why it moved off the corner ──────────────────────────────
+ * ── Why it is below the card ─────────────────────────────────
  *
- * It used to overhang the card's top-right corner, which was free when a header
- * row lived there. The meter runs edge to edge across that band now, so the disc
- * was sitting on the `shedAbove` tick — the same collision that stops the replica
- * pill from taking that corner.
+ * It overhung the card's top-right corner, which was free when a header row lived
+ * there. The meter runs edge to edge across that band now, so the disc was sitting
+ * on the `shedAbove` tick — the same collision that stops the replica pill taking
+ * that corner. It moved to the label line next, which fixed the overlap and put a
+ * warning in among the node's identity.
  *
- * On the label line instead, just left of the count. Outside the card entirely, so
- * it covers nothing, and beside the two things a reader is already looking at.
+ * Below the card is where it belongs, and the reason is the reading order the rest
+ * of the layout already has: IDENTITY above the card, MECHANISM inside it, and
+ * CONSEQUENCES below. A warning is not part of what a node is, and it is not one of
+ * its controls.
+ *
+ * It also has the whole width down here rather than a corner. Nothing else uses
+ * that yet, and two things want to: `breakerOpen`, which has no representation on
+ * any surface, and a node's rule findings, which have never reached the board at
+ * all. A band that can hold a row of marks is why this is worth the move.
+ *
+ * Hung off `cardBounds` rather than `nodeBounds`, so it follows the foot of an
+ * OPEN card down instead of being buried under the body.
  */
-const STATUS_BADGE = { radius: 9, gap: 6 };
+const STATUS_BADGE = { radius: 9, gap: 7 };
 
 export const STATUS_BADGE_RADIUS = STATUS_BADGE.radius;
 
-export const statusBadgeCentre = (position: Point, scale = 1): Point => ({
-  x: replicaBadgeBounds(position, scale).minX - (STATUS_BADGE.gap + STATUS_BADGE.radius) * scale,
-  y: labelCentreY(position, scale),
-});
+export const statusBadgeCentre = (position: Point, open = 0): Point => {
+  const card = cardBounds(position, open);
+  const scale = cardScale(open);
+
+  return {
+    x: card.minX + STATUS_BADGE.radius * scale,
+    y: card.minY - (STATUS_BADGE.gap + STATUS_BADGE.radius) * scale,
+  };
+};
 
 /**
  * What the pointer treats as the node, which includes its label.
@@ -330,7 +353,11 @@ export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
   const card = cardBounds(position, open);
   const scale = cardScale(open);
 
-  return { ...card, maxY: card.maxY + LABEL_STACK_HEIGHT * scale };
+  return {
+    ...card,
+    maxY: card.maxY + LABEL_STACK_HEIGHT * scale,
+    minY: card.minY - (STATUS_BADGE.gap + STATUS_BADGE.radius * 2) * scale,
+  };
 };
 
 /**
@@ -440,57 +467,5 @@ export const cardBodyLayout = (position: Point, scale = 1): CardBodyLayout => {
         value: { x: isRightColumn ? right : midpoint - gap, y },
       };
     }),
-  };
-};
-
-/**
- * Smaller than it was, because two ports on one edge have to clear each other. At
- * the old radius of 11 their discs overlapped.
- */
-export const PORT_RADIUS = 8;
-
-export interface PortAnchor {
-  key: string;
-  side: "in" | "out";
-  point: Point;
-}
-
-/**
- * Inputs on the left edge, outputs on the right, spread evenly along it.
- *
- * Left to right because that is how a request path reads, and because
- * drag-from-output is the primary way nodes get added.
- */
-export function portAnchors(position: Point, component: ComponentDef, scale = 1): PortAnchor[] {
-  const bounds = nodeBounds(position, scale);
-  const spread = (index: number, count: number) =>
-    bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);
-
-  const inputs = component.ports.in ?? [];
-  const outputs = component.ports.out ?? [];
-
-  return [
-    ...inputs.map((port, index) => ({
-      key: port.key,
-      side: "in" as const,
-      point: { x: bounds.minX, y: spread(index, inputs.length) },
-    })),
-    ...outputs.map((port, index) => ({
-      key: port.key,
-      side: "out" as const,
-      point: { x: bounds.maxX, y: spread(index, outputs.length) },
-    })),
-  ];
-}
-
-/** A port's hit area, which is deliberately larger than the dot that marks it. */
-export const portBounds = (anchor: PortAnchor, scale = 1): WorldRect => {
-  const reach = PORT_RADIUS * 1.8 * scale;
-
-  return {
-    minX: anchor.point.x - reach,
-    maxX: anchor.point.x + reach,
-    minY: anchor.point.y - reach,
-    maxY: anchor.point.y + reach,
   };
 };
