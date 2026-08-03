@@ -3,8 +3,8 @@ import { type Graphics } from "pixi.js";
 import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { ASYNC_DASH, dashSpeed, strokeFlowDashes } from "./flow-dashes";
-import { mixColour, PALETTE } from "./palette";
+import { ASYNC_DASH, dashSpeed, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
+import { FLOW_COLOUR, mixColour, PALETTE } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { EdgeState, Scene, SolveResult } from "@/engine/schema";
@@ -47,6 +47,60 @@ const edgeColour = (isSelected: boolean, state: EdgeState | undefined): number =
 };
 
 /**
+ * Which kinds of traffic are actually MOVING on an edge.
+ *
+ * `Edge.carries` is a declaration and this is the consequence of it: a class the
+ * edge does not carry contributes no rate, so reading the solver's per-class
+ * breakdown answers the same question and answers it about the traffic rather
+ * than about the field. It also gets two cases right that set membership does
+ * not — `carries` omitted means "all of them", and a class carried at zero rps
+ * is not flowing.
+ *
+ * `writeClasses` rather than the workload, because that is the whole of what
+ * this needs and `render/` should not know what a `WorkloadSpec` is. It is keyed
+ * on `TrafficClass.kind`, so it survives a workload calling its class `writes`
+ * or `mutations` — the same reason `cache.on-write-path` is keyed on kind and
+ * not on a name.
+ */
+export interface FlowKinds {
+  reads: boolean;
+  writes: boolean;
+}
+
+export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowKinds => {
+  // No breakdown is the single-class case, which is a read unless told otherwise
+  // — the same default `TrafficClass.kind` itself takes.
+  if (!state.byClass) return { reads: true, writes: false };
+
+  return Object.entries(state.byClass).reduce<FlowKinds>(
+    (kinds, [classId, rates]) =>
+      rates.attemptedRps <= 0
+        ? kinds
+        : writeClasses.has(classId)
+          ? { ...kinds, writes: true }
+          : { ...kinds, reads: true },
+    { reads: false, writes: false },
+  );
+};
+
+/**
+ * The dash trains to draw, in the order they are drawn.
+ *
+ * Selection collapses to one train, because two colours alternating is the
+ * thing selection most needs to override — an interleaved edge is the busiest
+ * an edge gets, and picking it out of a graph matters more than knowing what it
+ * carries while you are already looking at its panel.
+ */
+const flowTrains = (isSelected: boolean, kinds: FlowKinds): { colour: number; phase: number }[] => {
+  if (isSelected) return [{ colour: PALETTE.nodeSelected, phase: 0 }];
+
+  return [
+    ...(kinds.reads ? [{ colour: FLOW_COLOUR.read, phase: 0 }] : []),
+    ...(kinds.writes ? [{ colour: FLOW_COLOUR.write, phase: INTERLEAVED_PHASE }] : []),
+  ];
+};
+
+/**
  * Edges as curves, bowed toward the viewer.
  *
  * A straight line between two nodes on a pitched plane reads as a line *on*
@@ -60,6 +114,8 @@ export const drawEdges = (
   scene: Scene,
   byId: Map<string, DrawableNode>,
   selected: ReadonlySet<string>,
+  /** Class ids whose `kind` is `write`. Empty is a read-only workload. */
+  writeClasses: ReadonlySet<string>,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -107,11 +163,19 @@ export const drawEdges = (
         .stroke({ color: colour, width, alpha, cap: "round" });
     }
 
+    // The traffic, coloured by what kind of traffic it is — which is a fact
+    // about the FLOW, not about the pipe. The line underneath keeps hue for
+    // amplification and selection, so nothing has to share a channel: a pipe is
+    // neither a read nor a write, and what moves through it is one or both.
     if (state && state.attemptedRps > 0) {
-      strokeFlowDashes(graphics, [startScreen, control, endScreen], {
-        phase: elapsedSeconds * dashSpeed(state),
-        color: colour,
-        width: width * 1.35,
+      const phase = elapsedSeconds * dashSpeed(state);
+
+      flowTrains(isSelected, flowKindsOf(state, writeClasses)).forEach((train) => {
+        strokeFlowDashes(graphics, [startScreen, control, endScreen], {
+          phase: phase + train.phase,
+          color: train.colour,
+          width: width * 1.35,
+        });
       });
     }
 

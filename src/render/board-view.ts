@@ -55,6 +55,14 @@ export interface BoardViewState {
   selection: ReadonlySet<string>;
   /** Kept apart from `selection` because the inspector treats edges differently. */
   selectedEdges: ReadonlySet<string>;
+  /**
+   * Which traffic classes are writes, for the colour of an edge's flow.
+   *
+   * The resolved set rather than the workload, so `render/` stays ignorant of
+   * what a `WorkloadSpec` is — and so the mapping from `TrafficClass.kind` to a
+   * set of ids is made once, in the layer that owns the document.
+   */
+  writeClasses: ReadonlySet<string>;
   /** Screen-space, and absent when no marquee is being dragged. */
   marquee: ScreenRect | undefined;
   /** The rubber-band line while an edge is being pulled from a port. */
@@ -144,6 +152,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     pending: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
+    writeClasses: new Set(),
     marquee: undefined,
     isAnimating: () => false,
     speed: 1,
@@ -192,6 +201,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.scene,
         byId,
         loop.selectedEdges,
+        loop.writeClasses,
         loop.solution,
         loop.elapsed,
       );

@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { FLOW_COLOUR, toCssColour } from "@/render/palette";
 
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
@@ -189,6 +190,14 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
   return (
     <div className="flex flex-col gap-2 rounded border border-border/60 p-2">
       <div className="flex items-center gap-2">
+        {/* The legend for the board. An edge's flow dashes draw in this colour,
+            so the panel that declares a class is where you learn what its
+            traffic looks like — rather than a key in a corner nobody reads. */}
+        <span
+          aria-hidden
+          className="size-3 shrink-0 rounded-sm"
+          style={{ backgroundColor: toCssColour(FLOW_COLOUR[trafficClass.kind ?? "read"]) }}
+        />
         <Input
           type="text"
           aria-label="Class name"

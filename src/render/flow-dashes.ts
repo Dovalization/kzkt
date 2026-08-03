@@ -27,6 +27,22 @@ const DASH = { length: 11, gap: 12, samples: 28 };
 export const ASYNC_DASH = { length: 14, gap: 7 };
 
 /**
+ * Where a second train has to sit to interleave with the first.
+ *
+ * Half a period, so its marks land in the other's gaps rather than on its
+ * marks. This is what lets an edge carrying both reads and writes show both
+ * colours without blending them: two trains at one speed, alternating, reading
+ * as one stream of mixed traffic. A blend would have produced the midpoint of
+ * cyan and magenta, which is a desaturated grey-lavender — indistinguishable
+ * from an edge that had been dimmed.
+ *
+ * The mark is 11 and the gap is 12, so the offset mark fits the gap with half a
+ * unit either side. That is not a coincidence to rely on, but it is why the
+ * alternation looks even rather than crowded.
+ */
+export const INTERLEAVED_PHASE = (DASH.length + DASH.gap) / 2;
+
+/**
  * The fastest the Speed slider may be allowed to run the flow.
  *
  * Exported so the slider takes its ceiling from here rather than the other way

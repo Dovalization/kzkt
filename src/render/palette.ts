@@ -1,3 +1,5 @@
+import type { TrafficClassKind } from "@/engine/schema";
+
 /**
  * Board colours in one place, because a hex literal repeated across three
  * layers is a colour scheme nobody can change.
@@ -23,7 +25,28 @@ export const PALETTE = {
   stepperMark: 0x9fd8f2,
   portIn: 0x38bdf8,
   portOut: 0x7dd3fc,
+  /**
+   * An edge's neutral, and the colour of READ traffic moving along one.
+   *
+   * The two are one value on purpose: reads are the ordinary case, so a
+   * read-only path looks exactly like a path with no class distinction at all.
+   * Nothing new to learn until something other than a read shows up.
+   */
   edge: 0x5eb3d6,
+  /**
+   * Write traffic. Magenta, and deliberately OFF the status ramp.
+   *
+   * Green-amber-orange-red is a severity axis, and a write is not a worse read
+   * — it is a different thing, one a cache cannot absorb and a replica has to
+   * agree about. Anything borrowed from that ramp would say "this path is in
+   * trouble" on a perfectly healthy design.
+   *
+   * Equal red and blue puts it at pure magenta, which is what keeps it clear of
+   * both `error` (a salmon red, same red channel and half the blue) and `down`
+   * (a violet, same blue channel and half the red). Those are the two it would
+   * otherwise be mistaken for on a thin dash.
+   */
+  edgeWrite: 0xd47ad4,
   label: 0xdbeafe,
   labelDim: 0x8fa9c4,
   /**
@@ -47,6 +70,26 @@ export const PALETTE = {
   error: 0xe07070,
   errorGlyph: 0x0c0e1a,
 } as const;
+
+/**
+ * The colour traffic of each kind draws in.
+ *
+ * Here rather than inside `edge-layer` because the workload panel is the LEGEND
+ * for it, and a magenta dash means nothing until the class that produces it is
+ * sitting beside the same magenta. One map, two readers. The alternative is a
+ * board and its own legend drifting apart, which is worse than no legend — a
+ * reader who has been told the wrong key stops trusting the channel.
+ *
+ * Keyed on `TrafficClassKind` rather than on a string, so adding a third kind
+ * fails here, at the two places that would otherwise silently draw it as a read.
+ */
+export const FLOW_COLOUR: Record<TrafficClassKind, number> = {
+  read: PALETTE.edge,
+  write: PALETTE.edgeWrite,
+};
+
+/** A packed colour as CSS, for the chrome that has to agree with the canvas. */
+export const toCssColour = (value: number): string => `#${value.toString(16).padStart(6, "0")}`;
 
 /**
  * Blend two packed colours, `0` all `from` and `1` all `to`.

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { resolvePositions } from "@/engine/layout";
 import { portAnchors } from "@/engine/node-geometry";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
+import { writeClassIdsOf } from "@/engine/workload";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import {
@@ -122,6 +123,7 @@ export function Board() {
         camera,
         selection: selection.nodes,
         selectedEdges: selection.edges,
+        writeClasses: writeClassIdsOf(sceneStore.getState().workload),
         marquee: marqueeRect(gesture),
         pending: pendingFor(gesture, sceneStore),
         speed: speedFactor,
@@ -135,8 +137,12 @@ export function Board() {
     });
 
     const unsubscribeScene = sceneStore.subscribe((state, previous) => {
-      if (state.scene === previous.scene) return;
-      update({ scene: state.scene });
+      if (state.scene !== previous.scene) update({ scene: state.scene });
+      // Its own arm: the workload is not part of the scene (invariant 4), so
+      // editing a class changes nothing `state.scene` can report.
+      if (state.workload !== previous.workload) {
+        update({ writeClasses: writeClassIdsOf(state.workload) });
+      }
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
