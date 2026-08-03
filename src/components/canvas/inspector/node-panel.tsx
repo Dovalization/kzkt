@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  capitaliseLabel,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -39,14 +40,21 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             label={STATUS_LABEL[state.status]}
             value={formatUtilisation(state.utilisation)}
           />
-          <Readout label="offered" value={`${formatRps(state.offeredRps)} rps`} />
-          <Readout label="p99" value={formatLatency(state.latencyMs)} />
+          {/* Capitalised at the call site, not inside `Readout`. That component also renders
+              the WHY panel's derivation terms, which are identifiers lifted out of the
+              equation beside them — `RpsPerReplica` would stop matching
+              `utilisation = offered / (replicas × rpsPerReplica)`. */}
+          <Readout
+            label={capitaliseLabel("offered")}
+            value={`${formatRps(state.offeredRps)} rps`}
+          />
+          <Readout label={capitaliseLabel("p99")} value={formatLatency(state.latencyMs)} />
           {/* Shed and queue depth live here rather than on the face: the two
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
-          <Readout label="shed" value={formatErrorRate(shedFractionOf(state))} />
-          <Readout label="queued" value={formatRps(state.queueDepth)} />
+          <Readout label={capitaliseLabel("shed")} value={formatErrorRate(shedFractionOf(state))} />
+          <Readout label={capitaliseLabel("queued")} value={formatRps(state.queueDepth)} />
         </section>
       )}
 

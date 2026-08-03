@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ERROR_FLOOR,
+  capitaliseLabel,
   formatHeadroom,
   formatLatency,
   formatRps,
@@ -144,5 +145,22 @@ describe("headroom", () => {
     expect(formatHeadroom(0.5, false)).toBeUndefined();
     // An idle node with a ceiling has no multiple either — dividing by zero load.
     expect(formatHeadroom(0, true)).toBeUndefined();
+  });
+});
+
+describe("label capitalisation", () => {
+  it("is sentence case, not title case", () => {
+    // These are labels beside a figure, not headings, so only the first letter moves.
+    expect(capitaliseLabel("hit rate")).toBe("Hit rate");
+    expect(capitaliseLabel("no traffic")).toBe("No traffic");
+    expect(capitaliseLabel("replicas")).toBe("Replicas");
+    expect(capitaliseLabel("p99")).toBe("P99");
+  });
+
+  it("leaves an already-capitalised or empty label alone", () => {
+    // Empty is real: a body row with nothing in it is blanked rather than removed, so this
+    // runs on "" every frame for every unused row on the board.
+    expect(capitaliseLabel("Errors")).toBe("Errors");
+    expect(capitaliseLabel("")).toBe("");
   });
 });

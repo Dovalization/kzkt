@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { capitaliseLabel } from "@/engine/format";
 import { statusBadgesFor } from "@/engine/node-figures";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { statusBadgeColourFor, toCssColour } from "@/render/palette";
@@ -155,7 +156,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
         >
           <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
             <Icon aria-hidden className="size-4 shrink-0" style={{ color: colour }} />
-            <span className="font-semibold">{badge.label}</span>
+            <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
             {badge.value !== undefined && (
               <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>
                 {badge.value}

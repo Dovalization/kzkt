@@ -1,6 +1,6 @@
 import { Text } from "pixi.js";
 
-import { formatRps } from "@/engine/format";
+import { capitaliseLabel, formatRps } from "@/engine/format";
 import { nameAnchor } from "@/engine/node-chrome";
 import { bodyRowsFor, ROWS } from "@/engine/node-figures";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/engine/node-geometry";
@@ -193,7 +193,7 @@ export const drawLabels = (
 
       // Blanked rather than left holding whatever it last showed, which is what a node
       // recovering from saturation would otherwise do with its vacated fault rows.
-      place(label, slot?.label ?? position, row?.label ?? "");
+      place(label, slot?.label ?? position, row ? capitaliseLabel(row.label) : "");
       place(value, slot?.value ?? position, row?.value ?? "");
     });
   });

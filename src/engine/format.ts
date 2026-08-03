@@ -164,3 +164,19 @@ export const formatHeadroom = (utilisation: number, hasCeiling: boolean): string
   // and ×9.2 is worth reading and the difference between ×47 and ×47.3 is not.
   return multiple >= 10 ? `×${Math.round(multiple).toString()}` : `×${multiple.toFixed(1)}`;
 };
+
+/**
+ * A label as it is shown, which is sentence case.
+ *
+ * Applied at DISPLAY rather than stored capitalised, because these strings are also keys:
+ * `FIGURE_GLYPH` and `BADGE_ICON` are looked up by label, and `statusBadgesFor` compares
+ * one against `"queued"` to keep a source from claiming a queue. Capitalising the source
+ * would have to change all three in step, and the first one missed fails silently — a
+ * figure that simply has no glyph.
+ *
+ * Here rather than in either caller so the card and the tooltip cannot disagree about how a
+ * word is written. Only the FIRST letter, so `hit rate` becomes `Hit rate` rather than
+ * `Hit Rate` — these are labels in a sentence, not headings.
+ */
+export const capitaliseLabel = (label: string): string =>
+  label.charAt(0).toUpperCase() + label.slice(1);
