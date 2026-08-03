@@ -68,10 +68,13 @@ const MAX_DASH_SPEED =
  *
  * The coefficient was 16, which put 2,000 rps at 53 px/s — a dash taking six
  * seconds to cross an edge, which reads as stalled rather than as slow. At 35 a
- * typical board moves at about 116 px/s and the clamp starts biting near 16,000
- * rps. Everything past that draws at one speed, which is the honest limit of the
- * channel: the readouts carry the figure, and this only has to say that traffic
- * is moving and roughly how much.
+ * typical board moves at about 116 px/s.
+ *
+ * The trade is at the top: 35 reaches the clamp at about 8,800 rps, where 16
+ * never reached it at all. Past that every edge draws at one speed, and the
+ * range worth being able to compare is the one a board actually sits in rather
+ * than the one above it — the readouts carry the figure, and this only has to
+ * say that traffic is moving and roughly how much.
  */
 export const dashSpeed = (state: EdgeState): number =>
   Math.min(MAX_DASH_SPEED, 35 * Math.log10(1 + state.attemptedRps));
