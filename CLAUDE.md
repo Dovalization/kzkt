@@ -254,7 +254,7 @@ Don't resolve these silently — flag them.
   model's own principle. Declined because it needs a rule for when no class clears the
   bar, it puts a second step-change into a headline, and overstating a tail is the safe
   direction for a tool whose claim is that it does not overclaim. The consequence is
-  written where the number is computed. `solver/solve.ts`, `systemMetrics`
+  written where the number is computed. `solver/system-metrics.ts`
 - ~~**Whether the session's edit history is persisted**~~ — **asked and settled
   (2026-08-02): session-only.** The history timeline is useful within a session, the
   IndexedDB record stays small, and persisting it needs a length bound that interacts

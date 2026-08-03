@@ -14,12 +14,11 @@ import type { Point } from "./projection";
  *  +77  (×6) ⬢  App Server                          identity, ABOVE
  *            ↑ flush with minX; the count hangs in the margin
  *  +60      ┌──────────────────────────────────┐┐┐  maxY, ×N deep
- *  +50  [+] │▓▓▓▓▓░░░  15k / 18k rps  ░░┊░░░░░░│││  the meter
- *  +30  [−] │                                  │││
- *  +21      │ queueing — work is waiting       │││
- *   -3      │ util    81%        p99    343ms  │││
- *  -21      │ errors  59%        shed    0.0%  │││
- *  -39      │ queued  1.0k                     │││
+ *  +50  [+] │▓▓▓▓▓░░░  27k / 18k rps  ░░┊░░░░░░│││  the meter
+ *  +30  [−] │ ⚠ saturated                      │││  status, when worth saying
+ *   +9      │ ◠ headroom                  ×0.7 │││  ↑ four rows, packed
+ *  -12      │ ⏱ p99                     343ms  │││
+ *  -33      │ ↳ waiting                 127ms  │││
  *  -60      └──────────────────────────────────┘┘┘  minY
  *  -76      ⚠                                      consequences, BELOW
  * ```
@@ -367,36 +366,71 @@ export const stepperLayout = (position: Point): StepperLayout => {
 };
 
 /**
- * The body: the status in words, and the figures.
+ * The body: one figure per row, in a single column.
  *
- * Everything the card has below the meter, which is everything below the meter —
- * there is no other claim on the space, so the two columns and the status line are
- * sized to fill it rather than to fit inside something.
+ * A glyph, a label, and a value right-aligned against the card's inner edge. Three
+ * columns rather than two, and the third is what pays for the first: a mark is about
+ * twelve units where the word it sits beside runs to sixty.
  *
- * Two columns rather than one because five figures down a single column is 90 units
- * of card and paired they are 54. That was worth the pairing when the body had to
- * justify a card growing to hold it, and it is still worth it now for a plain
- * reason: `util` opposite `p99` puts the two you compare on one line.
+ * ── Why one column ───────────────────────────────────────────
  *
- * `NODE_FOOTPRINT.height` is `METER.height + BODY.height` and the check below is
- * what keeps that true, because nothing else would notice. Adding a stat row without
- * growing the card would push `queued` through the floor.
+ * Because two never fitted, and the widths say so rather than the eye. Measured at
+ * 13px in the board's font: `headroom` is 61.1 units, `queued` 45.5, `p99` 24.3, and
+ * a value like `79.7ms` is 43.5. Two label/value pairs on one 168-unit row came to
+ * 156.1 — under twelve units for every gap on the row — so the label ran into its own
+ * value. Two attempts at fixing that by moving the divide both failed, because the
+ * row was over budget at any divide.
  *
- * One layout object rather than an anchor function per part. Indexing `stats[3]`
- * cannot pick the label of a row it did not mean.
+ * One column gives every figure the whole width, so no label can collide with
+ * anything, ever, and the constraint stops being a constraint. It also right-aligns
+ * every value into one column, which makes the figures comparable DOWN a card and
+ * ACROSS cards — the property the meter has for being full-bleed.
+ *
+ * The cost is a row per figure, which is what the card grew for: 120 to 144.
+ *
+ * ── Why the glyph column ─────────────────────────────────────
+ *
+ * Not to replace the labels. Glyphs alone would fit three figures to a row and were
+ * declined for a specific reason: the board is a Pixi canvas with no tooltip layer —
+ * the HTML overlay that could have carried one was removed for re-rendering N
+ * subtrees per `pointermove` — so an unlabelled mark here is a rebus with nothing to
+ * ask. The glyph is there to make a card scannable WITHOUT reading it, and the word
+ * is there so it can be read.
+ *
+ * ── The height check ─────────────────────────────────────────
+ *
+ * `NODE_FOOTPRINT.height` is `METER.height + BODY.height`, and the throw below is
+ * what keeps that true, because nothing else would notice. A sixth row without
+ * growing the card pushes the last figure through the floor, and the only symptom is
+ * text over the ground.
  */
 const BODY = {
   inset: 12,
   padTop: 10,
-  padBottom: 12,
-  statusHeight: 18,
-  statHeight: 18,
-  statRows: 3,
-  gap: 6,
+  padBottom: 9,
+  rowHeight: 18,
+  /**
+   * Four, and `node-labels` packs whatever a node has into them.
+   *
+   * Five was tried and the card went to 144 to hold them. It looked broken: with the
+   * fault rows quiet and the status row absent on a healthy node, a client used ONE of
+   * five and had 120 units of empty card under it. Sizing a card for its worst case
+   * means every card carries the worst case's dimensions all the time.
+   *
+   * Four fits status plus three figures, or four figures on a healthy node, and puts
+   * the card back at 120 — which is what it was before any of this. The archetype sets
+   * are trimmed to match rather than the cap being an arbitrary truncation: three
+   * figures is what a service, a store and a cache each have to say.
+   */
+  rows: 4,
+  gap: 3,
+  /** Half the glyph's width. Smaller than the type mark above the card — this one
+   * sits beside 13px text rather than a 15px name. */
+  glyphRadius: 6,
+  /** Between the glyph and the label it belongs to. */
+  glyphGap: 6,
   get height() {
-    return (
-      this.padTop + this.statusHeight + this.gap + this.statRows * this.statHeight + this.padBottom
-    );
+    return this.padTop + this.rowHeight * this.rows + this.gap * (this.rows - 1) + this.padBottom;
   },
 };
 
@@ -407,35 +441,37 @@ if (METER.height + BODY.height !== NODE_FOOTPRINT.height) {
   );
 }
 
+export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
+
+/** One row of the body: a mark, a word, and a figure. */
+export interface BodyRow {
+  /** Centre of the glyph, which is drawn rather than typeset. */
+  glyph: Point;
+  /** Left-anchored, clear of the glyph. */
+  label: Point;
+  /** Right-anchored against the inner edge, so values line up on their last digit. */
+  value: Point;
+}
+
 export interface CardBodyLayout {
-  /** Left-anchored, full width. */
-  status: Point;
-  /** Row-major, two per row: label left-anchored, value right-anchored. */
-  stats: { label: Point; value: Point }[];
+  rows: BodyRow[];
 }
 
 export const cardBodyLayout = (position: Point): CardBodyLayout => {
   const card = nodeBounds(position);
-  const left = card.minX + BODY.inset;
-  const right = card.maxX - BODY.inset;
-  const midpoint = (card.minX + card.maxX) / 2;
-  const gap = BODY.gap;
+  const glyphX = card.minX + BODY.inset + BODY.glyphRadius;
+  const labelX = glyphX + BODY.glyphRadius + BODY.glyphGap;
+  const valueX = card.maxX - BODY.inset;
 
-  // Downward from the METER's foot rather than the card's, so a row's y falls as its
-  // index rises and the first row clears the bar above it.
-  const statusY = utilisationBarBounds(position).minY - (BODY.padTop + BODY.statusHeight / 2);
-  const firstStatY = statusY - (BODY.statusHeight / 2 + BODY.statHeight / 2) - gap;
+  // Downward from the METER's foot rather than the card's, so the first row clears
+  // the bar above it and every y falls as its index rises.
+  const firstY = utilisationBarBounds(position).minY - (BODY.padTop + BODY.rowHeight / 2);
 
   return {
-    status: { x: left, y: statusY },
-    stats: Array.from({ length: BODY.statRows * 2 }, (_, index) => {
-      const y = firstStatY - Math.floor(index / 2) * BODY.statHeight;
-      const isRightColumn = index % 2 === 1;
+    rows: Array.from({ length: BODY.rows }, (_, index) => {
+      const y = firstY - index * (BODY.rowHeight + BODY.gap);
 
-      return {
-        label: { x: isRightColumn ? midpoint + gap : left, y },
-        value: { x: isRightColumn ? right : midpoint - gap, y },
-      };
+      return { glyph: { x: glyphX, y }, label: { x: labelX, y }, value: { x: valueX, y } };
     }),
   };
 };

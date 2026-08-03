@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BODY_GLYPH_RADIUS,
   cardBodyLayout,
   meterReadingAnchor,
   nameAnchor,
@@ -42,7 +43,7 @@ const componentWith = (inputs: number, outputs: number) =>
 describe("the card", () => {
   it("aligns to the grid", () => {
     // 48 is the minor grid step, 24 a half of one. The height went to 120 when the
-    // body stopped being something you opened and became part of the card.
+    // body became a single column of figures, one row each.
     expect(NODE_FOOTPRINT.width % 48).toBe(0);
     expect(NODE_FOOTPRINT.height % 24).toBe(0);
   });
@@ -161,40 +162,71 @@ describe("replicas, said two ways", () => {
 });
 
 describe("the body", () => {
-  it("fills what the meter leaves, without either overrunning the other", () => {
-    // The card has one height and two things in it, so the only way this goes wrong
-    // is silently: a row added to the body pushes `queued` through the floor, and
-    // nothing else on the board would notice.
+  it("is a single column, so no label can collide with its own value", () => {
+    // The constraint two columns kept failing. Measured at 13px: `headroom` is 61.1
+    // units, `p99` 24.3, a value like `79.7ms` 43.5 — two label/value pairs came to
+    // 156.1 of the row's 168, leaving under twelve units for every gap on it. Two
+    // attempts at moving the divide both collided, because the row was over budget at
+    // any divide. One column gives every figure the whole width.
+    const node = nodeBounds(AT);
+    const { rows } = cardBodyLayout(AT);
+
+    rows.forEach((row) => {
+      expect(row.glyph.x).toBeLessThan(row.label.x);
+      expect(row.label.x).toBeLessThan(row.value.x);
+      // The whole inner width per figure, rather than half of it.
+      expect(row.value.x - row.label.x).toBeGreaterThan((node.maxX - node.minX) / 2);
+    });
+  });
+
+  it("aligns every value on one right edge, down the card and across cards", () => {
+    // The property that makes the figures comparable without reading the labels — the
+    // same reason the meter is full-bleed. Two nodes' values land on the same offset
+    // from their own card, so a column of cards is a column of numbers.
+    const { rows } = cardBodyLayout(AT);
+    const elsewhere = cardBodyLayout({ x: 500, y: -300 });
+
+    rows.forEach((row, index) => {
+      expect(row.value.x).toBeCloseTo(rows[0]?.value.x ?? 0, 9);
+      expect(row.label.x).toBeCloseTo(rows[0]?.label.x ?? 0, 9);
+      // Same offset within the card, wherever the card is.
+      const there = elsewhere.rows[index];
+      expect((there?.value.x ?? 0) - 500).toBeCloseTo(row.value.x, 9);
+    });
+  });
+
+  it("reads downward, under the meter, and stays inside the card", () => {
+    // The slack between the bands is single digits, so nudging one constant does not
+    // make the next row look slightly off — it makes it overlap, or fall through the
+    // floor with no symptom but text on the ground.
     const node = nodeBounds(AT);
     const meter = utilisationBarBounds(AT);
-    const rows = cardBodyLayout(AT).stats;
-    const last = rows[rows.length - 1]?.label.y ?? 0;
+    const { rows } = cardBodyLayout(AT);
 
-    expect(cardBodyLayout(AT).status.y).toBeLessThan(meter.minY);
-    expect(last).toBeGreaterThan(node.minY);
-  });
-
-  it("reads top to bottom, and pairs each row across two columns", () => {
-    const { stats } = cardBodyLayout(AT);
-    const [first, second, third] = [stats[0], stats[1], stats[2]];
-
-    // Row-major: the pair shares a line, and the next row is below it.
-    expect(first?.label.y).toBe(second?.label.y);
-    expect(third?.label.y).toBeLessThan(first?.label.y ?? 0);
-    // Value right of its own label, and the right column right of the left one.
-    expect(first?.value.x).toBeGreaterThan(first?.label.x ?? 0);
-    expect(second?.label.x).toBeGreaterThan(first?.value.x ?? 0);
-  });
-
-  it("stays inside the card, so no figure hangs off the face", () => {
-    const node = nodeBounds(AT);
-
-    cardBodyLayout(AT).stats.forEach(({ label, value }) => {
-      expect(label.x).toBeGreaterThan(node.minX);
-      expect(value.x).toBeLessThan(node.maxX);
-      expect(label.y).toBeGreaterThan(node.minY);
-      expect(label.y).toBeLessThan(node.maxY);
+    expect(rows[0]?.label.y).toBeLessThan(meter.minY);
+    rows.forEach((row, index) => {
+      if (index > 0) expect(row.label.y).toBeLessThan(rows[index - 1]?.label.y ?? 0);
+      expect(row.label.y).toBeGreaterThan(node.minY);
+      expect(row.glyph.x - BODY_GLYPH_RADIUS).toBeGreaterThan(node.minX);
+      expect(row.value.x).toBeLessThan(node.maxX);
     });
+  });
+
+  it("keeps the glyph gutter clear of the labels, so the two never touch", () => {
+    const { rows } = cardBodyLayout(AT);
+
+    rows.forEach((row) => {
+      expect(row.label.x).toBeGreaterThan(row.glyph.x + BODY_GLYPH_RADIUS);
+    });
+  });
+
+  it("has four rows, not five, so a quiet card is not mostly empty", () => {
+    // Five was built and the card went to 144 to hold them. A client used ONE of the
+    // five — its faults quiet, its status row absent because it was healthy — and had
+    // 120 units of empty card under it. Sizing for the worst case makes every card
+    // carry the worst case's dimensions permanently.
+    expect(cardBodyLayout(AT).rows).toHaveLength(4);
+    expect(NODE_FOOTPRINT.height).toBe(120);
   });
 });
 

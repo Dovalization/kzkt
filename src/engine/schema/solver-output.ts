@@ -96,6 +96,25 @@ export interface SolveResult {
   findings: Finding[];
 }
 
+/**
+ * `latencyMs` attributed to where the time was spent.
+ *
+ * Three terms rather than the two the card first wanted, because "own work" is
+ * two different facts a reader would act on differently: `serviceMs` is what the
+ * contributor declared this component costs, and `queueingMs` is what congestion
+ * and the bounded queue added on top of it. One says "this component is slow",
+ * the other says "this component is BUSY", and the fixes do not resemble each
+ * other.
+ */
+export interface LatencySplit {
+  /** Own work, as declared, with no congestion on it. */
+  serviceMs: number;
+  /** What the queueing factor and the drain plateau added to its own work. */
+  queueingMs: number;
+  /** Waiting on synchronous callees — the term a node does not control. */
+  downstreamMs: number;
+}
+
 export interface NodeState {
   /** Totals across all classes. */
   offeredRps: number;
@@ -109,6 +128,19 @@ export interface NodeState {
   utilisation: number; // >1 means saturated
   queueDepth: number;
   latencyMs: number;
+  /**
+   * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same class
+   * that produced it rather than collapsed separately.
+   *
+   * "343ms" cannot answer the question a reader actually has, which is whether
+   * this node is slow or WAITING on something slow — and those have different
+   * fixes. Splitting own work from queueing separates them again: a slow
+   * component and a busy one look identical in the total and do not resemble
+   * each other in what you would do about it.
+   *
+   * Absent only before the first solve, like every other field here.
+   */
+  latencyBreakdownMs?: LatencySplit;
   errorRate: number;
   status: NodeStatus;
 
@@ -144,6 +176,22 @@ export interface NodeState {
    * exactly the loads where the skew is doing the most damage.
    */
   skewPenalty?: number;
+
+  /**
+   * The share of reads this cache answers without going downstream. Absent unless
+   * the component is a cache.
+   *
+   * Resolved rather than the registry's default, so a node whose `hitRate` param was
+   * turned down reports what the solver actually used. It is the one figure a cache
+   * exists for and the card had no way to show it — every archetype was given the
+   * same five figures, which is what made a cache indistinguishable from a service
+   * apart from its name.
+   *
+   * Optional on the same precedent as the two fields above: a field present only
+   * where the archetype makes it meaningful, rather than a zero everywhere else that
+   * a reader would take for a measurement.
+   */
+  hitRate?: number;
 
   /**
    * The solver's working, not just its answer. Feeds "why is this 320%?"

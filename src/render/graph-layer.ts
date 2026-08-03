@@ -1,5 +1,6 @@
 import { type Graphics } from "pixi.js";
 
+import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import {
   nodeBounds,
@@ -158,14 +159,24 @@ export const drawNodes = (
     // The outline goes on LAST, so nothing filled inside the card eats its inner
     // half — which shows up as one node in the graph having a thinner edge.
     if (traceRect(graphics, projector, card)) {
-      // Selection wins the outline, because you need to know what you are about
-      // to edit more than you need the status colour on that one node — and the
-      // bar underneath is still carrying it.
+      /*
+       * Selection wins the outline, because you need to know what you are about to edit
+       * more than you need the status colour on that one node — and the meter is still
+       * carrying it.
+       *
+       * FAILING outranks the status colour, which it did not, and the card said so:
+       * a client reading `failing` with a red badge below it had a GREEN outline,
+       * because `status` is derived from capacity and stays `healthy` when a dependency
+       * is rejecting everything. Three surfaces on one node and the largest of them
+       * disagreed with the other two.
+       */
       const outline = selected
         ? PALETTE.nodeSelected
-        : status && status !== "idle"
-          ? STATUS_COLOUR[status]
-          : PALETTE.nodeStroke;
+        : state && isFailing(state)
+          ? PALETTE.error
+          : status && status !== "idle"
+            ? STATUS_COLOUR[status]
+            : PALETTE.nodeStroke;
 
       graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
     }

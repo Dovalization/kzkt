@@ -5,7 +5,14 @@ import { solveKey } from "@/engine/solver/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { ComponentDef, Edge, Scene, SolveInput, WorkloadSpec } from "@/engine/schema";
+import type {
+  ComponentDef,
+  Edge,
+  NodeState,
+  Scene,
+  SolveInput,
+  WorkloadSpec,
+} from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };
@@ -1128,5 +1135,76 @@ describe("solveKey", () => {
 
   it("is stable for the same inputs", () => {
     expect(solveKey(at(2), snapshot)).toBe(solveKey(at(2), snapshot));
+  });
+});
+
+describe("the latency breakdown", () => {
+  const partsOf = (state: NodeState | undefined) => {
+    const split = state?.latencyBreakdownMs;
+    return {
+      service: split?.serviceMs ?? 0,
+      queueing: split?.queueingMs ?? 0,
+      downstream: split?.downstreamMs ?? 0,
+    };
+  };
+
+  it("sums to the latency it explains, at every node and every load", () => {
+    // The one property the card depends on: three segments drawn as fractions of
+    // `latencyMs` have to fill it exactly. Checked across a range because the
+    // terms trade off — congestion grows the queueing term, timeouts truncate the
+    // downstream one — and a reconciliation that held at 1x could fail at 8x.
+    [1, 4, 8, 16].forEach((factor) => {
+      const result = solve(at(factor), components);
+
+      Object.entries(result.nodes).forEach(([nodeId, state]) => {
+        const parts = partsOf(state);
+        const total = parts.service + parts.queueing + parts.downstream;
+
+        expect(total, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.latencyMs, 9);
+      });
+    });
+  });
+
+  it("charges a source's whole wait to downstream, because it does no work itself", () => {
+    // `client.yaml` says it in words: a client does NOT appear in the latency
+    // budget as a hop. So its own terms are zero and its number is entirely the
+    // chain below it — which is what makes "100% downstream" a true reading
+    // rather than a rounding artefact.
+    const parts = partsOf(solve(at(1), components).nodes.client);
+
+    expect(parts.service).toBe(0);
+    expect(parts.queueing).toBe(0);
+    expect(parts.downstream).toBeGreaterThan(0);
+  });
+
+  it("charges a leaf's whole wait to its own work, because it calls nothing", () => {
+    const parts = partsOf(solve(at(1), components).nodes.db);
+
+    expect(parts.service).toBeGreaterThan(0);
+    expect(parts.downstream).toBe(0);
+  });
+
+  it("grows the queueing term under load while the declared service time holds", () => {
+    // The distinction the split exists for: a component that is SLOW and one that
+    // is BUSY look identical in the total. `serviceMs` is what the contributor
+    // declared and does not move with traffic; `queueingMs` is what congestion
+    // added to it.
+    const light = partsOf(solve(at(1), components).nodes.db);
+    const heavy = partsOf(solve(at(8), components).nodes.db);
+
+    expect(heavy.service).toBeCloseTo(light.service, 9);
+    expect(heavy.queueing).toBeGreaterThan(light.queueing);
+  });
+
+  it("splits a caller's wait between its own queueing and the callee's total", () => {
+    const api = partsOf(solve(at(8), components).nodes.api);
+    const db = solve(at(8), components).nodes.db?.latencyMs ?? 0;
+
+    expect(api.downstream).toBeGreaterThan(0);
+    expect(api.queueing).toBeGreaterThan(0);
+    // The caller waits for the callee's WHOLE number, so its downstream term can
+    // never be less than what the callee reported — the fan-out widening can push
+    // it above, never below.
+    expect(api.downstream).toBeGreaterThanOrEqual(db - 1e-9);
   });
 });

@@ -2,13 +2,18 @@ import {
   Boxes,
   CircleAlert,
   Cloud,
+  CornerDownRight,
   Database,
   DatabaseZap,
+  Gauge,
   Hourglass,
   Layers,
   PowerOff,
   Radio,
+  Scale,
   Server,
+  Target,
+  Timer,
   TrendingDown,
   TriangleAlert,
   Users,
@@ -223,59 +228,78 @@ export interface ResolvedGlyph {
   colour: number;
 }
 
+/** One mark to draw: what it is, where, and how big. */
+export interface GlyphPlacement {
+  /**
+   * Which mark on the node this is. Anything stable per node — a fixed name for the
+   * type mark, the row index for a body figure.
+   *
+   * Part of the pool key, so a card carrying five marks keeps five `Graphics` and
+   * does not rebuild them when one row's figure changes.
+   */
+  slot: string;
+  glyph: ResolvedGlyph;
+  centre: Point;
+  radius: number;
+}
+
+/**
+ * Draw a set of marks per node, pooled across frames.
+ *
+ * Takes placements rather than one glyph per node, because a card's body is a column
+ * of figures each with its own mark — five on a busy node. The single-glyph callers
+ * pass a one-element array, which is why there is one implementation of the eviction
+ * and rebuild logic rather than two that drift.
+ */
 export const drawGlyphs = (
   container: Container,
   pool: Map<string, PooledIcon>,
-  centreFor: (drawable: DrawableLike) => Point,
-  radiusFor: (drawable: DrawableLike) => number,
   drawables: readonly DrawableLike[],
-  glyphFor: (drawable: DrawableLike) => ResolvedGlyph | undefined,
+  placementsFor: (drawable: DrawableLike) => readonly GlyphPlacement[],
 ): void => {
-  // A node whose glyph resolves to nothing has to be evicted too, not merely
-  // skipped: a node that recovers from `saturated` back to `healthy` keeps its
-  // id, and a pooled `Graphics` left in the container would draw the mark for a
-  // status it no longer has.
-  const live = new Set(
-    drawables.filter((drawable) => glyphFor(drawable)).map((drawable) => drawable.id),
-  );
+  const wanted = new Map<string, GlyphPlacement>();
+  drawables.forEach((drawable) => {
+    placementsFor(drawable).forEach((placement) => {
+      wanted.set(`${drawable.id}\u0000${placement.slot}`, placement);
+    });
+  });
 
+  // A mark that resolves to nothing has to be EVICTED, not merely skipped: a node
+  // recovering from `saturated` to `healthy` keeps its id, and a pooled `Graphics`
+  // left in the container would go on drawing the mark for a status it no longer has.
+  // Same for a row whose figure has gone quiet.
   [...pool.entries()].forEach(([id, entry]) => {
-    if (live.has(id)) return;
+    if (wanted.has(id)) return;
     container.removeChild(entry.graphics);
     entry.graphics.destroy();
     pool.delete(id);
   });
 
-  drawables.forEach((drawable) => {
-    const icon = glyphFor(drawable);
-    if (!icon) return;
+  [...wanted.entries()].forEach(([id, { glyph, centre, radius }]) => {
+    const key = `${glyph.name}:${glyph.colour.toString(16)}`;
+    const existing = pool.get(id);
 
-    const key = `${icon.name}:${icon.colour.toString(16)}`;
-    const existing = pool.get(drawable.id);
-
-    // A node whose component changed keeps its id and needs new geometry.
+    // A slot whose mark changed keeps its key and needs new geometry.
     if (existing && existing.key !== key) {
       container.removeChild(existing.graphics);
       existing.graphics.destroy();
-      pool.delete(drawable.id);
+      pool.delete(id);
     }
 
     const built =
-      pool.get(drawable.id)?.graphics ?? buildIcon(key, svgFor(icon.name, icon.node, icon.colour));
+      pool.get(id)?.graphics ?? buildIcon(key, svgFor(glyph.name, glyph.node, glyph.colour));
     if (!built) return;
 
-    const entry = pool.get(drawable.id) ?? { key, graphics: built };
+    const entry = pool.get(id) ?? { key, graphics: built };
 
-    if (!pool.has(drawable.id)) {
+    if (!pool.has(id)) {
       // Lucide centres on (12, 12) of its 24-unit grid; the pivot is what lets
       // `position` mean the middle of the mark rather than its top-left.
       entry.graphics.pivot.set(LUCIDE_VIEWBOX / 2, LUCIDE_VIEWBOX / 2);
       container.addChild(entry.graphics);
-      pool.set(drawable.id, entry);
+      pool.set(id, entry);
     }
 
-    const centre = centreFor(drawable);
-    const radius = radiusFor(drawable);
     entry.graphics.position.set(centre.x, centre.y);
     entry.graphics.scale.set((radius * 2) / LUCIDE_VIEWBOX);
   });
@@ -360,3 +384,57 @@ export const typeGlyphFor =
     const icon = BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];
     return { ...icon, colour };
   };
+
+/**
+ * The mark beside each figure in a card's body.
+ *
+ * Chosen so a card is scannable WITHOUT reading it — the shape of the column tells you
+ * what kind of node this is and whether anything is wrong, before any word resolves.
+ * The words stay, because a glyph on this canvas has nothing to ask: the board is Pixi
+ * and the HTML overlay that could have carried a tooltip was removed.
+ *
+ * Reusing marks the board already draws where the meaning is the same: `TriangleAlert`
+ * and `TrendingDown` are the status glyphs for shedding and saturation, so a fault row
+ * carries the same shape the badge below the card would.
+ */
+export const FIGURE_GLYPH: Record<string, IconNode> = {
+  headroom: Gauge as IconNode,
+  p99: Timer as IconNode,
+  waiting: CornerDownRight as IconNode,
+  "hit rate": Target as IconNode,
+  skew: Scale as IconNode,
+  errors: TriangleAlert as IconNode,
+  shed: TrendingDown as IconNode,
+  queued: Layers as IconNode,
+  backlog: Hourglass as IconNode,
+};
+
+/**
+ * The mark for one body row, or nothing if the label has none.
+ *
+ * The status row takes its glyph from the status, so a saturated card's first row
+ * carries the same shape as the badge below the card — one idea, said twice, rather
+ * than two marks a reader has to reconcile.
+ */
+export const rowGlyphFor = (row: {
+  label: string;
+  status?: NodeStatus;
+  failing?: boolean;
+}): ResolvedGlyph | undefined => {
+  if (row.status) {
+    // The same priority `badgeGlyphFor` uses, so the status row and the badge below the
+    // card cannot show different shapes for one state — a notable status first, then a
+    // bare failure. Without the second arm a failing CLIENT had no mark on its status
+    // row while the badge under the same card had one: `status` stays `healthy` when a
+    // dependency is rejecting everything, and `BY_STATUS` has no entry for healthy.
+    const notable = BY_STATUS[row.status];
+    if (notable) return { ...notable, colour: STATUS_COLOUR[row.status] };
+
+    return row.failing
+      ? { name: "circle-alert", node: CircleAlert as IconNode, colour: PALETTE.error }
+      : undefined;
+  }
+
+  const node = FIGURE_GLYPH[row.label];
+  return node ? { name: row.label, node, colour: PALETTE.labelDim } : undefined;
+};

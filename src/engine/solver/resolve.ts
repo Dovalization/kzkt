@@ -11,7 +11,7 @@ import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
 import { exceedance, maxOfN } from "./quantiles";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
-import type { Edge, RetryPolicy } from "../schema";
+import type { Edge, LatencySplit, RetryPolicy } from "../schema";
 
 /**
  * One round of the fixed point: the post-order walk that derives latency,
@@ -60,6 +60,17 @@ export const edgeFailureRate = (
 
 interface WalkResult {
   latencyMs: number;
+  /**
+   * Where `latencyMs` went, and it SUMS to `latencyMs` by construction rather
+   * than by a reconciliation step — every term is one of the two already on the
+   * line that computes it.
+   *
+   * Emitted because "343ms" alone cannot answer the question a reader actually
+   * has, which is whether this node is slow or merely WAITING on something slow.
+   * A client with no service time of its own reads 100% downstream, which is the
+   * honest reading of a source that only forwards.
+   */
+  breakdown: LatencySplit;
   /**
    * The same walk on the registry's stated p50.
    *
@@ -225,6 +236,9 @@ function walkNode(
   if (visiting.has(nodeId)) {
     return {
       latencyMs: own,
+      // No downstream term: the guard is what stops us walking the callees, so
+      // charging any wait to them here would be inventing a number.
+      breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
       latencyP50Ms: ownP50,
       failureRate: ownFailureRate,
       wasTruncatedByCycleGuard: true,
@@ -297,7 +311,8 @@ function walkNode(
         }),
     );
 
-  const latencyMs = own + waitOn(0.99);
+  const downstreamMs = waitOn(0.99);
+  const latencyMs = own + downstreamMs;
   const latencyP50Ms = ownP50 + waitOn(0.5);
 
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
@@ -316,6 +331,7 @@ function walkNode(
 
   const walkResult: WalkResult = {
     latencyMs,
+    breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs },
     latencyP50Ms,
     failureRate,
     wasTruncatedByCycleGuard,
@@ -327,6 +343,12 @@ function walkNode(
 
 export interface RoundFacts {
   latencyByNodeClass: Map<string, Map<string, number>>;
+  /**
+   * Per node per class, so the split shown beside a node's `latencyMs` comes from
+   * the SAME class that produced it. Collapsing to the worst class here instead
+   * would let one class's total carry another's attribution.
+   */
+  latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
   latencyP50ByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
@@ -343,14 +365,14 @@ export interface RoundFacts {
   truncatedCycleNodeIds: readonly string[];
 }
 
-/** Writes into a node→class→number table, creating the inner map on first use. */
-const record = (
-  table: Map<string, Map<string, number>>,
+/** Writes into a node→class→value table, creating the inner map on first use. */
+const record = <T>(
+  table: Map<string, Map<string, T>>,
   nodeId: string,
   classId: string,
-  value: number,
+  value: T,
 ): void => {
-  const forNode = table.get(nodeId) ?? new Map<string, number>();
+  const forNode = table.get(nodeId) ?? new Map<string, T>();
   forNode.set(classId, value);
   table.set(nodeId, forNode);
 };
@@ -364,6 +386,7 @@ export function resolveRoundFacts(
 ): RoundFacts {
   const round: RoundWalk = { sceneIndex, offered, served, memo: new Map<string, WalkResult>() };
   const latencyByNodeClass = new Map<string, Map<string, number>>();
+  const latencySplitByNodeClass = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
   const failureByNodeClass = new Map<string, Map<string, number>>();
   const truncatedCycleNodeIds = new Set<string>();
@@ -374,6 +397,7 @@ export function resolveRoundFacts(
       if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
 
       record(latencyByNodeClass, nodeId, classId, result.latencyMs);
+      record(latencySplitByNodeClass, nodeId, classId, result.breakdown);
       record(latencyP50ByNodeClass, nodeId, classId, result.latencyP50Ms);
       record(failureByNodeClass, nodeId, classId, result.failureRate);
     });
@@ -381,6 +405,7 @@ export function resolveRoundFacts(
 
   return {
     latencyByNodeClass,
+    latencySplitByNodeClass,
     latencyP50ByNodeClass,
     failureByNodeClass,
     truncatedCycleNodeIds: [...truncatedCycleNodeIds],

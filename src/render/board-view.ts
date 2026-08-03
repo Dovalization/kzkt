@@ -1,6 +1,8 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import {
+  BODY_GLYPH_RADIUS,
+  cardBodyLayout,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   TYPE_ICON_RADIUS,
@@ -12,9 +14,15 @@ import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projectio
 import { drawBoard } from "./board-layer";
 import { drawEdges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
-import { drawLabels, type NodeLabels } from "./node-labels";
+import { bodyRowsFor, drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
-import { badgeGlyphFor, drawGlyphs, type PooledIcon, typeGlyphFor } from "./type-glyphs";
+import {
+  badgeGlyphFor,
+  drawGlyphs,
+  type PooledIcon,
+  rowGlyphFor,
+  typeGlyphFor,
+} from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
 import type { Hovered } from "@/store/interaction-store";
@@ -149,6 +157,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two marks, and this one changes with state.
   const badgePool = new Map<string, PooledIcon>();
+  const rowGlyphPool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
@@ -225,23 +234,59 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.hovered?.kind === "node" ? loop.hovered.id : undefined,
       loop.pending !== undefined,
     );
-    drawGlyphs(
-      icons,
-      iconPool,
-      (drawable) => projector.project(typeIconCentre(drawable.position)),
-      (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
-      drawables,
-      typeGlyphFor(PALETTE.labelDim),
-    );
-    drawGlyphs(
-      icons,
-      badgePool,
-      (drawable) => projector.project(statusBadgeCentre(drawable.position)),
-      (drawable) =>
-        Math.max(2.5, STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position)),
-      drawables,
-      badgeGlyphFor,
-    );
+    const typeGlyph = typeGlyphFor(PALETTE.labelDim);
+    drawGlyphs(icons, iconPool, drawables, (drawable) => {
+      const glyph = typeGlyph(drawable);
+      return glyph
+        ? [
+            {
+              slot: "type",
+              glyph,
+              centre: projector.project(typeIconCentre(drawable.position)),
+              radius: Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
+            },
+          ]
+        : [];
+    });
+    drawGlyphs(icons, badgePool, drawables, (drawable) => {
+      const glyph = badgeGlyphFor(drawable);
+      return glyph
+        ? [
+            {
+              slot: "badge",
+              glyph,
+              centre: projector.project(statusBadgeCentre(drawable.position)),
+              radius: Math.max(
+                2.5,
+                STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
+              ),
+            },
+          ]
+        : [];
+    });
+
+    /*
+     * The mark beside each figure in a card's body.
+     *
+     * Its own pool, because a node draws up to five of these and the two pools above
+     * draw one each — a shared pool would evict a body mark whenever the type mark for
+     * the same node changed. The rows come from `bodyRowsFor`, the same function the
+     * text is placed from, so a mark cannot end up beside the wrong word.
+     */
+    drawGlyphs(icons, rowGlyphPool, drawables, (drawable) => {
+      const layout = cardBodyLayout(drawable.position);
+      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(drawable.position));
+
+      return bodyRowsFor(drawable.state, drawable.component?.archetype).flatMap((row, index) => {
+        const slot = layout.rows[index];
+        const glyph = rowGlyphFor(row);
+        if (!slot || !glyph) return [];
+
+        return [
+          { slot: `row${index.toString()}`, glyph, centre: projector.project(slot.glyph), radius },
+        ];
+      });
+    });
     drawLabels(labels, labelPool, projector, drawables);
     drawOverlay(overlay, projector, loop.marquee, loop.pending);
     app.render();

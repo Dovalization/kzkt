@@ -4,12 +4,15 @@ import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./cl
 import { edgeStates } from "./edge-states";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
-import { interpolateP95, meanOf } from "./quantiles";
+import { meanOf } from "./quantiles";
 import { buildSceneIndex, type SceneIndex } from "./scene-index";
+import { systemMetrics } from "./system-metrics";
 
 import type {
+  Archetype,
   ComponentDef,
   Derivation,
+  LatencySplit,
   NodeInstance,
   NodeState,
   Scene,
@@ -120,6 +123,8 @@ export interface SolveOptions {
  */
 interface SettledNode {
   node: NodeInstance;
+  /** What KIND of thing this is, for the figures only an archetype has. */
+  archetype: Archetype | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
   offeredByClass: ClassRates;
@@ -156,6 +161,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         nodeId,
         {
           node: entry.node,
+          archetype: entry.component?.archetype,
           resolved: entry.resolved,
           capacity: entry.capacity,
           offeredByClass,
@@ -181,6 +187,28 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     Math.max(0, ...ratesAt(byNodeClass, nodeId).values());
 
   const latencyOf = (nodeId: string) => worstClassValue(flow.latencyByNodeClass, nodeId);
+
+  /**
+   * The split belonging to the class that PRODUCED `latencyMs`, not a split
+   * collapsed on its own.
+   *
+   * Per-term maxima would not sum to the total — the slowest class downstream
+   * need not be the one queueing hardest — so the card would show three bars
+   * adding up to more than the number beside them.
+   */
+  const latencySplitOf = (nodeId: string): LatencySplit | undefined => {
+    const byClass = flow.latencyByNodeClass.get(nodeId);
+    const splits = flow.latencySplitByNodeClass.get(nodeId);
+    if (!byClass || !splits) return undefined;
+
+    const worst = [...byClass.entries()].reduce<{ classId: string; latencyMs: number } | undefined>(
+      (slowest, [classId, latencyMs]) =>
+        slowest && slowest.latencyMs >= latencyMs ? slowest : { classId, latencyMs },
+      undefined,
+    );
+
+    return worst ? splits.get(worst.classId) : undefined;
+  };
   const latencyP50Of = (nodeId: string) => worstClassValue(flow.latencyP50ByNodeClass, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
@@ -188,6 +216,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       nodeId,
       nodeStateFrom(settled, {
         latencyMs: latencyOf(nodeId),
+        latencySplit: latencySplitOf(nodeId),
         failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
         latencyByClass: ratesAt(flow.latencyByNodeClass, nodeId),
         latencyP50ByClass: ratesAt(flow.latencyP50ByNodeClass, nodeId),
@@ -299,6 +328,8 @@ const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
 interface WalkedFacts {
   /** The worst class's tail — the one number a node face has room for. */
   latencyMs: number;
+  /** That same class's attribution, so the parts sum to the whole. */
+  latencySplit: LatencySplit | undefined;
   /**
    * Per class, the chance a request through this node ultimately fails — the
    * node's own base-error-and-shed term combined with what every synchronous
@@ -342,7 +373,14 @@ const inFlightAcrossClasses = (
 
 const nodeStateFrom = (
   settled: SettledNode,
-  { latencyMs, failureByClass, latencyByClass, latencyP50ByClass, contributors }: WalkedFacts,
+  {
+    latencyMs,
+    latencySplit,
+    failureByClass,
+    latencyByClass,
+    latencyP50ByClass,
+    contributors,
+  }: WalkedFacts,
 ): NodeState => {
   // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
   //
@@ -374,6 +412,7 @@ const nodeStateFrom = (
     // long, the ones shed above fail fast. Splitting them needs a second
     // latency field, and nothing reads one yet.
     latencyMs,
+    ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureByClass),
     status: statusFor(
       settled.offeredRps,
@@ -382,6 +421,10 @@ const nodeStateFrom = (
       settled.resolved,
       settled.node.replicas,
     ),
+    // On the archetype, not on the number being non-zero: a cache configured to miss
+    // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
+    // reading it can produce.
+    ...(settled.archetype === "cache" ? { hitRate: settled.resolved.hitRate } : {}),
     ...(settled.capacity.shardCount > 1
       ? {
           evenlyDistributedUtilisation: evenlyDistributedUtilisationOf(
@@ -405,72 +448,5 @@ const nodeStateFrom = (
       settled.resolved,
       contributors,
     ),
-  };
-};
-
-const systemMetrics = (
-  nodes: Record<string, NodeState>,
-  entries: Map<string, Map<string, number>>,
-  entryLatencyP50: (nodeId: string) => number,
-  failureByNodeClass: ReadonlyMap<string, ClassRates>,
-): SolveResult["system"] => {
-  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalOf(rates), 0);
-
-  // The longest synchronous path from any entry point, which is what a caller
-  // actually waits for. Latencies already include downstream, so the entry
-  // nodes carry the whole path. Each quantile takes its own maximum: the
-  // slowest path at the median need not be the slowest at the tail.
-  //
-  // A maximum over CLASSES as well, because `NodeState.latencyMs` is already
-  // the worst class's. Stated rather than left to be discovered: with a second
-  // class this headline is the slowest class's tail regardless of how little
-  // traffic it carries, so a nightly batch at half a percent of the load owns
-  // the number the header shows.
-  //
-  // Left as the maximum on purpose. The walk gates a child out of a quantile
-  // when its reach falls under 1−q, and the same gate applied here would be
-  // consistent — but it needs a rule for the case where no class clears the
-  // bar, it puts a second step-change into a headline number, and overstating
-  // a tail is the safe direction for a tool whose whole claim is that it does
-  // not overclaim. A real decision, not an oversight.
-  const entryIds = [...entries.keys()];
-  const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
-  const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
-
-  // The chance a request that ENTERED the system ultimately failed — the
-  // walked failure rate at each entry point, weighted by how much traffic
-  // enters there. The same quantity the node panel calls `errorRate`, at the
-  // same boundary a user means by "availability".
-  //
-  // It replaced `(Σoffered − Σserved) / Σoffered` summed over every node,
-  // which was a different quantity wearing the same name: hop-weighted
-  // shedding. A request crossing three nodes counted three times, and
-  // `baseErrorRate` and timeouts never reached it at all, so a chain whose
-  // entry failure was visibly nonzero still headlined 100.0% available.
-  const weightedEntryFailure = [...entries.entries()].reduce(
-    (sum, [nodeId, rates]) =>
-      sum +
-      [...rates].reduce(
-        (nodeSum, [classId, rps]) =>
-          nodeSum + rps * (ratesAt(failureByNodeClass, nodeId).get(classId) ?? 0),
-        0,
-      ),
-    0,
-  );
-  const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
-
-  return {
-    totalRps,
-    // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
-    // had nothing behind the 0.35, and no single ratio could have been right:
-    // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
-    // do not even share a tail shape.
-    p50,
-    p95: interpolateP95(p50, p99),
-    p99,
-    errorRate,
-    availability: 1 - errorRate,
-    // SLOs arrive with scenarios, which are post-Phase-1.
-    sloResults: [],
   };
 };
