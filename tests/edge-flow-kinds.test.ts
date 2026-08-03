@@ -10,7 +10,6 @@ const stateWith = (byClass: EdgeState["byClass"]): EdgeState => ({
   ...(byClass ? { byClass } : {}),
   amplification: 1,
   timeoutRate: 0,
-  breakerOpen: false,
 });
 
 const WRITES = new Set(["writes"]);

@@ -69,6 +69,10 @@ More standing infrastructure than expected. Do not rebuild any of it.
 - **The whole failure model is already in the schema**, and dead: `timeoutMs`, `retry`,
   `circuitBreaker`, `fallback` on `Edge`, plus `EdgeState.timeoutRate` and
   `EdgeState.breakerOpen`, which are hardcoded to `0` and `false`
+  <br>_(Superseded, and left as written because this is the record of what Phase 2 started
+  from. `timeoutRate` is computed now. `breakerOpen` and the breaker inputs were deleted
+  instead — a closed-form steady state has no window to count failures in, so the honest
+  version is a Rule. See `EdgeState` and `CLAUDE.md`, "Open, deliberately".)_
 - **The iteration harness exists** — `settle`, `MAX_ITERATIONS`, `CONVERGENCE_EPSILON`,
   `divergence`. It simply has no retry term
 - **Amplified edges will speed up for free.** `flow-dashes.ts` derives `dashSpeed` from

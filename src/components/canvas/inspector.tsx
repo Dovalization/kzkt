@@ -17,9 +17,9 @@ import { useSolution } from "./solution-provider";
  * parameter is to watch what it does to everything else.
  *
  * Edges get a panel of their own rather than an afterthought behind nodes. The
- * failure model lives on edges — fan-out, timeouts, retries, circuit breakers
- * are all edge properties — and a tool that makes them harder to reach than a
- * replica count has quietly decided they matter less.
+ * failure model lives on edges — fan-out, timeouts and retries are all edge
+ * properties — and a tool that makes them harder to reach than a replica count
+ * has quietly decided they matter less.
  */
 export function Inspector() {
   const selection = useInteraction((state) => state.selection);

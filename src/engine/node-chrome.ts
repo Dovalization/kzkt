@@ -89,10 +89,18 @@ export const nameAnchor = (position: Point): Point => ({
  * CONSEQUENCES below. A warning is not part of what a node is, and it is not one of
  * its controls.
  *
- * It also has the whole width down here rather than a corner. Nothing else uses
- * that yet, and two things want to: `breakerOpen`, which has no representation on
- * any surface, and a node's rule findings, which have never reached the board at
- * all. A band that can hold a row of badges is why this is worth the move.
+ * It also has the whole width down here rather than a corner, and the row now carries the
+ * status and every fault rather than one badge.
+ *
+ * This note used to list `breakerOpen` as a second thing wanting the space — "no
+ * representation on any surface" — which was true and misleading enough that it sent a
+ * reader looking for the wiring. There was none: the field was hardcoded `false`, no `Edge`
+ * declared a breaker, and nothing read it. It has been deleted; `EdgeState` records why, and
+ * why the honest version is a Rule rather than a solver output.
+ *
+ * What DOES still want this space is a node's rule findings, which have never reached the
+ * board at all. That one is real — the findings exist, they are computed on every solve, and
+ * they are visible only in a panel.
  *
  * The band is the full width of the card rather than a corner, which is what makes
  * it a place a second mark can go.

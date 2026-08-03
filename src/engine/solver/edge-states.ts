@@ -85,7 +85,6 @@ const edgeStateFrom = (loads: readonly EdgeClassLoad[]): EdgeState => {
     ),
     amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
     timeoutRate: attemptWeightedTimeoutRate(loads, attemptedRps),
-    breakerOpen: false,
   };
 };
 
