@@ -224,13 +224,19 @@ Don't resolve these silently — flag them.
   Little's Law pairing the total served rate with the worst class's wait. The workload
   is persisted now but still not undoable — it belongs to the run rather than the
   document, the same way the traffic slider does
-- **The headline `system.p99` is a maximum over classes**, so a nightly batch at half a
-  percent of the load owns the number the header shows. Gating it the way the walk gates
-  a child out of a quantile — a class counts only when its share clears 1−q — would be
-  consistent with the model's own principle, but it needs a rule for when no class
-  clears the bar and it puts a second step-change into a headline. Left as the maximum
-  deliberately, because overstating a tail is the safe direction for a tool whose claim
-  is that it does not overclaim. `solver/solve.ts`, `systemMetrics`
+- ~~**The headline `system.p99` is a maximum over classes**~~ — **asked and settled
+  (2026-08-02): it stays a maximum.** A nightly batch at half a percent of the load owns
+  the number the header shows, and gating it the way the walk gates a child out of a
+  quantile — a class counts only when its share clears 1−q — would be consistent with the
+  model's own principle. Declined because it needs a rule for when no class clears the
+  bar, it puts a second step-change into a headline, and overstating a tail is the safe
+  direction for a tool whose claim is that it does not overclaim. The consequence is
+  written where the number is computed. `solver/solve.ts`, `systemMetrics`
+- ~~**Whether the session's edit history is persisted**~~ — **asked and settled
+  (2026-08-02): session-only.** The history timeline is useful within a session, the
+  IndexedDB record stays small, and persisting it needs a length bound that interacts
+  with the 50-entry snapshot interval. Recorded as a decision rather than left as a gap:
+  reloading loses the timeline, on purpose. Revisit if it actually bites
 - **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
   wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
   about replica counts. A product decision about what a freshly-dropped node claims to

@@ -123,6 +123,31 @@ reasons:
   component list can't be extended by anyone. That's a moat that doesn't depend on
   out-executing a stranger.
 
+#### The moat argument, three phases of evidence later — 2026-08-02
+
+**It is not being borne out, and the registry stays anyway.** Recorded rather than
+edited away, because the reasoning is what matters.
+
+The claim is that declarative files let contributors extend the tool without touching
+the engine. Every rule shipped so far has needed an engine change to be expressible.
+Phase 3 widened `NodePredicate` from one field to six — _"the rule language could see
+less than the user could"_. The second math audit added `NodeState.skewPenalty` so
+`datastore.hot-partition` could say what it meant. `cache.on-write-path` needed
+`EdgePredicate.carriesKind`, `RuleContext.classKinds` and `classKindsOf`. **Zero rules
+have been added as pure data.** That is what you would expect early — a predicate
+vocabulary converges — but "eventually" is not evidence, and the moat should not be
+quoted as though it were working.
+
+Asked directly at this point and answered: **keep rules as YAML, on a narrower
+justification that does not depend on contributors ever existing.** `message` and
+`explain` are prose, the corpus holds them to an editorial standard (`explain` teaches
+rather than scolds, and is longer than `message`, which a test checks), and YAML is a
+better place to write and review prose than a TypeScript string literal.
+
+What that buys is smaller than a moat, and it is honest. The alternative was costed:
+cutting the DSL removes ~500 lines of `engine/rules/` and turns eight rules into eight
+functions. Re-ask if the vocabulary is still moving when there are twenty rules.
+
 ---
 
 ## 3. Schema

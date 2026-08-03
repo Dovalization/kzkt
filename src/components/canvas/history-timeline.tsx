@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { createSolveCache } from "@/lib/solve-cache";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,13 @@ const MAX_POINTS = 24;
 /** Bars are relative to the tallest in view, with a floor so zero is visible. */
 const MIN_BAR_PERCENT = 4;
 
+/**
+ * Where an error rate starts being worth a colour — the same 1% the traffic bar
+ * uses, and for the same reason: a healthy system carries a baseline, and a
+ * strip glowing faintly red forever is the nagging `docs/DESIGN.md` rules out.
+ */
+const ERROR_FLOOR = 0.01;
+
 interface TimelinePoint {
   /** Index into the log; `-1` is the scene before any command. */
   cursor: number;
@@ -52,6 +60,8 @@ interface PointBarProps {
   heightPercent: number;
   isCurrent: boolean;
   isPinned: boolean;
+  /** Ahead of the cursor: a future that was undone rather than a past. */
+  isRedoable: boolean;
   onPin: (cursor: number) => void;
 }
 
@@ -112,6 +122,12 @@ export function HistoryTimeline() {
   const tallest = Math.max(...points.map((point) => point.p99), 1);
   const hidden = history.length + 1 - points.length;
 
+  // The header states where the document actually stands, and holds still while
+  // you sweep across the strip — the hovered point is the tooltip's job, and a
+  // header that followed the pointer would flicker through six labels on the
+  // way to the one you wanted.
+  const reading = points.find((point) => point.cursor === cursor);
+
   const pin = (at: number) => {
     // Clicking the pinned point clears it. A comparison you cannot put down is
     // a mode, and this is a question.
@@ -121,16 +137,34 @@ export function HistoryTimeline() {
   return (
     <section className="history-timeline flex flex-col gap-1 border-t border-border bg-card px-4 py-2">
       <header className="flex items-baseline gap-3 text-xs text-muted-foreground">
-        <span>Timeline</span>
+        <span className="shrink-0">Timeline</span>
         {hidden > 0 && (
-          <span className="text-muted-foreground/70">
+          <span className="shrink-0 text-muted-foreground/70">
             {`last ${points.length.toString()} of ${(history.length + 1).toString()}`}
           </span>
         )}
-        <span className="ml-auto font-mono text-muted-foreground/70">
+
+        {reading && (
+          <span className="min-w-0 truncate text-foreground">
+            {reading.label}
+            <span className="ml-2 font-mono text-muted-foreground">
+              {`${Math.round(reading.p99).toString()}ms`}
+            </span>
+            <span
+              className={cn(
+                "ml-2 font-mono",
+                reading.errorRate >= ERROR_FLOOR ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {`${(reading.errorRate * 100).toFixed(1)}% errors`}
+            </span>
+          </span>
+        )}
+
+        <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
           {/* Says what the numbers are answers to, because they are not the
               numbers the board showed at the time. */}
-          {`p99 at ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+          {`at ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
           {isCatchingUp && " …"}
         </span>
       </header>
@@ -141,49 +175,94 @@ export function HistoryTimeline() {
           compare the design against.
         </p>
       ) : (
-        <div className={cn("flex items-end gap-1", isCatchingUp && "opacity-60")}>
-          {points.map((point) => (
-            <PointBar
-              key={point.cursor}
-              point={point}
-              heightPercent={Math.max(MIN_BAR_PERCENT, (point.p99 / tallest) * 100)}
-              isCurrent={point.cursor === cursor}
-              isPinned={point.cursor === comparisonCursor}
-              onPin={pin}
-            />
-          ))}
-        </div>
+        <TooltipProvider delay={120}>
+          <div className={cn("flex items-end gap-1", isCatchingUp && "opacity-60")}>
+            {points.map((point) => (
+              <PointBar
+                key={point.cursor}
+                point={point}
+                heightPercent={Math.max(MIN_BAR_PERCENT, (point.p99 / tallest) * 100)}
+                isCurrent={point.cursor === cursor}
+                isPinned={point.cursor === comparisonCursor}
+                isRedoable={point.cursor > cursor}
+                onPin={pin}
+              />
+            ))}
+          </div>
+        </TooltipProvider>
       )}
     </section>
   );
 }
 
-function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBarProps) {
+/**
+ * The error track's fill.
+ *
+ * Nothing below the 1% floor, which is the threshold the traffic bar already
+ * uses: a healthy system carries a baseline error rate, and a track glowing
+ * faintly red forever is the nagging `docs/DESIGN.md` rules out. Above it the
+ * mix ramps from a quarter to full, so "some" and "everything" are different
+ * shades rather than both simply red.
+ */
+const errorFill = (errorRate: number): string =>
+  errorRate < ERROR_FLOOR
+    ? "var(--border)"
+    : `color-mix(in oklab, var(--destructive) ${(25 + 75 * Math.min(1, errorRate)).toFixed(0)}%, transparent)`;
+
+function PointBar({ point, heightPercent, isCurrent, isPinned, isRedoable, onPin }: PointBarProps) {
   return (
-    <button
-      type="button"
-      onClick={() => {
-        onPin(point.cursor);
-      }}
-      // Native title rather than a tooltip component: it carries the whole
-      // answer for one point, and a hover card here would overlap the board.
-      title={`${point.label} — p99 ${Math.round(point.p99).toString()}ms, ${(point.errorRate * 100).toFixed(1)}% errors`}
-      aria-label={`Compare against ${point.label}`}
-      aria-pressed={isPinned}
-      className="group flex h-10 min-w-2 flex-1 cursor-pointer items-end"
-    >
-      <span
-        style={{ height: `${heightPercent.toString()}%` }}
+    <Tooltip>
+      <TooltipTrigger
+        // `render` rather than wrapping, so the trigger IS the button instead
+        // of nesting one inside another.
+        render={
+          <button
+            type="button"
+            onClick={() => {
+              onPin(point.cursor);
+            }}
+            aria-label={`Compare against ${point.label}`}
+            aria-pressed={isPinned}
+          />
+        }
         className={cn(
-          "w-full rounded-t-sm transition-colors",
-          // Red from 1%, the same threshold the traffic bar uses. A baseline
-          // 0.1% glowing red forever is the nagging DESIGN.md rules out.
-          point.errorRate >= 0.01 ? "bg-destructive/60" : "bg-primary/40",
-          isCurrent && "bg-primary",
+          "group flex w-3 shrink-0 cursor-pointer flex-col gap-px rounded-sm",
+          // A point ahead of the cursor is a future you stepped back from.
+          // Still real, still solvable, and not where the document stands.
+          isRedoable && "opacity-40",
           isPinned && "ring-1 ring-foreground",
-          "group-hover:bg-primary/70",
         )}
-      />
-    </button>
+      >
+        {/* p99, relative to the tallest in view. */}
+        <span className="flex h-9 w-full items-end">
+          <span
+            style={{ height: `${heightPercent.toString()}%` }}
+            className="w-full rounded-t-sm bg-primary/40 transition-colors group-hover:bg-primary/80"
+          />
+        </span>
+
+        {/* Errors, on their own track. The 8× reading is what moved this off
+            the p99 bar's fill: latency crept 343→200 across a session where the
+            error rate went 69% → 100% → 0.1%, so height alone was encoding the
+            weaker signal and colour was already spoken for. */}
+        <span
+          style={{ backgroundColor: errorFill(point.errorRate) }}
+          className="h-1 w-full rounded-sm"
+        />
+
+        {/* Which one is "now". A mark rather than a fill, because fill already
+            means health — and when the two shared it, `twMerge` resolved the
+            conflict in favour of the current point, so the one bar you most
+            need to see failing was the only one that could not go red. */}
+        <span className={cn("h-0.5 w-full rounded-full", isCurrent && "bg-foreground")} />
+      </TooltipTrigger>
+
+      <TooltipContent side="top" className="flex-col items-start gap-0.5">
+        <span className="font-medium">{point.label}</span>
+        <span className="font-mono opacity-80">
+          {`${Math.round(point.p99).toString()}ms · ${(point.errorRate * 100).toFixed(1)}% errors`}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
