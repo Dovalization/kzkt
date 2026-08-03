@@ -131,7 +131,7 @@ export function DesignDiff() {
   return (
     <section className="flex flex-col gap-3 border-t border-border p-4">
       <header className="flex items-baseline justify-between gap-2">
-        <h3 className="min-w-0 truncate text-xs tracking-wide text-muted-foreground uppercase">
+        <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
           {`Compared with ${label}`}
         </h3>
         <button
@@ -139,7 +139,7 @@ export function DesignDiff() {
           onClick={() => {
             interaction.getState().setComparisonCursor(undefined);
           }}
-          className="shrink-0 rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/40"
+          className="shrink-0 rounded border border-border px-2 py-0.5 text-sm text-muted-foreground hover:bg-accent/40"
         >
           Clear
         </button>
@@ -169,7 +169,7 @@ export function DesignDiff() {
           {moved.affected
             .filter((impact) => impact.status)
             .map((impact) => (
-              <p key={impact.nodeId} className="text-[11px] text-muted-foreground">
+              <p key={impact.nodeId} className="text-sm text-muted-foreground">
                 {`${nodeLabel(impact.nodeId, input.scene, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
               </p>
             ))}
@@ -177,7 +177,7 @@ export function DesignDiff() {
       )}
 
       <div className="flex flex-col gap-1">
-        <h4 className="text-[11px] text-muted-foreground/70">What changed</h4>
+        <h4 className="text-sm text-muted-foreground/70">What changed</h4>
         <ChangeList diff={diff} lines={lines} />
       </div>
     </section>
@@ -198,7 +198,7 @@ export function DesignDiff() {
 function ChangeList({ diff, lines }: ChangeListProps) {
   if (isEmptyDiff(diff)) {
     return (
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         Nothing. Whatever happened between these two points cancelled out — this is the same design.
       </p>
     );
@@ -206,7 +206,7 @@ function ChangeList({ diff, lines }: ChangeListProps) {
 
   if (lines.length === 0) {
     return (
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         These two differ in a way this panel does not describe yet.
       </p>
     );
@@ -215,7 +215,7 @@ function ChangeList({ diff, lines }: ChangeListProps) {
   return (
     <ul className="flex flex-col gap-0.5">
       {lines.map((line) => (
-        <li key={line} className="text-[11px] text-foreground">
+        <li key={line} className="text-sm text-foreground">
           {line}
         </li>
       ))}
@@ -225,7 +225,7 @@ function ChangeList({ diff, lines }: ChangeListProps) {
 
 function DeltaRow({ label, before, after, delta, format }: DeltaRowProps) {
   return (
-    <div className="flex items-baseline justify-between gap-2 text-xs">
+    <div className="flex items-baseline justify-between gap-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-mono">
         <span className="text-muted-foreground/70">{before}</span>

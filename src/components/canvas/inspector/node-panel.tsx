@@ -23,8 +23,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-sm">{node.label ?? component.name}</h2>
-        <p className="text-xs text-muted-foreground">{component.category}</p>
+        <h2 className="text-base">{node.label ?? component.name}</h2>
+        <p className="text-sm text-muted-foreground">{component.category}</p>
       </header>
 
       {state && (
@@ -69,9 +69,9 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
       {component.doesNot && component.doesNot.length > 0 && (
         <section className="flex flex-col gap-1 border-t border-border p-4">
-          <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Does not</h3>
+          <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Does not</h3>
           {component.doesNot.map((claim) => (
-            <p key={claim} className="text-[11px] leading-relaxed text-muted-foreground">
+            <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
               {claim}
             </p>
           ))}

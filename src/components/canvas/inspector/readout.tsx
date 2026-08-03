@@ -19,8 +19,8 @@ interface ReadoutProps {
 export function Readout({ label, value, isWorse = false }: ReadoutProps) {
   return (
     <div className="flex items-baseline justify-between">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={cn("font-mono text-xs", isWorse && "text-destructive")}>{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className={cn("font-mono text-sm", isWorse && "text-destructive")}>{value}</span>
     </div>
   );
 }

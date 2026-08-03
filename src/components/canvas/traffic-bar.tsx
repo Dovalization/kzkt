@@ -62,7 +62,7 @@ export function TrafficBar() {
         // label saying "stop" over a board still showing 320% would be a lie.
         title={isRunning ? "Freeze the flow animation" : "Animate the flow"}
         className={cn(
-          "h-7 w-20 shrink-0 rounded-md border border-border text-xs font-medium transition-colors",
+          "h-7 w-20 shrink-0 rounded-md border border-border text-sm font-medium transition-colors",
           isRunning ? "bg-muted text-foreground" : "bg-transparent text-muted-foreground",
         )}
       >
@@ -85,13 +85,13 @@ export function TrafficBar() {
         onValueChange={setSpeedFactor}
       />
 
-      <div className="flex items-center gap-4 text-xs">
+      <div className="flex items-center gap-4 text-sm">
         {entries.map((entry) => (
           <ClassReadout key={entry.classId} entry={entry} />
         ))}
       </div>
 
-      <div className="ml-auto flex items-center gap-4 font-mono text-xs text-muted-foreground">
+      <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">
         <span>{formatRps(solution.system.totalRps)} rps</span>
         <span>p99 {Math.round(solution.system.p99)}ms</span>
         {/* Entry failure, not shed fraction — the headline changed meaning
@@ -110,7 +110,7 @@ export function TrafficBar() {
 
 function SliderField({ label, value, range, format, onValueChange }: SliderFieldProps) {
   return (
-    <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+    <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
       <span className="w-11">{label}</span>
       <input
         type="range"

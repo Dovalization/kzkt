@@ -44,22 +44,22 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
 
   return (
     <section className="flex flex-col gap-2 border-t border-border p-4">
-      <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Why</h3>
+      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Why</h3>
 
-      <p className="font-mono text-xs leading-relaxed text-foreground/90">{derivation.equation}</p>
+      <p className="font-mono text-sm leading-relaxed text-foreground/90">{derivation.equation}</p>
 
       <dl className="flex flex-col gap-1">
         {derivation.terms.map((term) => (
           <div key={term.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-xs text-muted-foreground">{term.label}</dt>
-            <dd className="font-mono text-xs">{formatTermValue(term)}</dd>
+            <dt className="text-sm text-muted-foreground">{term.label}</dt>
+            <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
           </div>
         ))}
       </dl>
 
       {derivation.contributors && derivation.contributors.length > 0 && (
         <div className="mt-1 flex flex-col gap-1">
-          <h4 className="text-xs tracking-wide text-muted-foreground uppercase">
+          <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
             Where it came from
           </h4>
           {/*
@@ -78,10 +78,10 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
               }}
               className="-mx-1 flex items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-accent/40"
             >
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="truncate text-sm text-muted-foreground">
                 {contributor.classId ?? "all"}
               </span>
-              <span className="font-mono text-xs">
+              <span className="font-mono text-sm">
                 {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
               </span>
             </button>

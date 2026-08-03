@@ -23,7 +23,7 @@ export async function AccountPanel() {
   if (!session?.user) {
     return (
       <form action={signInWithGitHub} className="flex flex-col gap-2">
-        <p className="text-[13px] leading-snug text-muted-foreground">
+        <p className="text-sm leading-snug text-muted-foreground">
           Designs are saved in this browser. Sign in to keep them across devices.
         </p>
         <Button type="submit" size="sm" variant="outline">
@@ -35,7 +35,7 @@ export async function AccountPanel() {
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="truncate text-[13px] text-muted-foreground">
+      <span className="truncate text-sm text-muted-foreground">
         {session.user.name ?? session.user.email}
       </span>
       <form action={signOutOfAccount}>

@@ -35,7 +35,7 @@ interface ClassRowProps {
   onRemove: (index: number) => void;
 }
 
-const FIELD = "w-full rounded border border-border bg-background px-2 py-1 text-xs";
+const FIELD = "w-full rounded border border-border bg-background px-2 py-1 text-sm";
 const NUMBER_FIELD = `${FIELD} font-mono`;
 
 /**
@@ -106,10 +106,10 @@ export function WorkloadPanel() {
 
   return (
     <section className="flex flex-col gap-3 border-t border-border p-4">
-      <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Traffic</h3>
+      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Traffic</h3>
 
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Headline rps</span>
+        <span className="text-sm text-muted-foreground">Headline rps</span>
         <input
           type="number"
           className={NUMBER_FIELD}
@@ -120,7 +120,7 @@ export function WorkloadPanel() {
             commit({ ...workload, rps: Number(event.target.value) });
           }}
         />
-        <span className="text-[11px] text-muted-foreground/70">
+        <span className="text-sm text-muted-foreground/70">
           What the slider multiplies. Share-based classes scale with it; fixed ones do not.
         </span>
       </label>
@@ -137,7 +137,7 @@ export function WorkloadPanel() {
       ))}
 
       {workload.classes.length === 0 && (
-        <p className="text-[11px] leading-relaxed text-muted-foreground/70">
+        <p className="text-sm leading-relaxed text-muted-foreground/70">
           No classes, so nothing enters the graph and every node reads idle. Add one to put traffic
           back on the board.
         </p>
@@ -146,7 +146,7 @@ export function WorkloadPanel() {
       <button
         type="button"
         onClick={addClass}
-        className="self-start rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent/40"
+        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
       >
         Add a class
       </button>
@@ -198,14 +198,14 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
           onClick={() => {
             onRemove(index);
           }}
-          className="shrink-0 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent/40"
+          className="shrink-0 rounded border border-border px-2 py-1 text-sm text-muted-foreground hover:bg-accent/40"
         >
           ×
         </button>
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-muted-foreground">Enters at</span>
+        <span className="text-sm text-muted-foreground">Enters at</span>
         <select
           className={FIELD}
           value={trafficClass.source}
@@ -223,7 +223,7 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
 
       <div className="flex gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">Rate</span>
+          <span className="text-sm text-muted-foreground">Rate</span>
           <select
             className={FIELD}
             value={isShare ? "share" : "fixed"}
@@ -237,7 +237,7 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
         </label>
 
         <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[11px] text-muted-foreground">{isShare ? "Percent" : "Rps"}</span>
+          <span className="text-sm text-muted-foreground">{isShare ? "Percent" : "Rps"}</span>
           <input
             type="number"
             className={NUMBER_FIELD}
@@ -252,7 +252,7 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-muted-foreground">Kind</span>
+        <span className="text-sm text-muted-foreground">Kind</span>
         <select
           className={FIELD}
           value={trafficClass.kind ?? "read"}

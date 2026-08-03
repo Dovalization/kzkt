@@ -130,7 +130,7 @@ export function HistoryTimeline() {
 
   return (
     <section className="history-timeline flex flex-col gap-1 border-t border-border bg-card px-4 py-2">
-      <header className="flex items-baseline gap-3 text-xs text-muted-foreground">
+      <header className="flex items-baseline gap-3 text-sm text-muted-foreground">
         <span className="shrink-0">Timeline</span>
         {hidden > 0 && (
           <span className="shrink-0 text-muted-foreground/70">
@@ -164,7 +164,7 @@ export function HistoryTimeline() {
       </header>
 
       {history.length === 0 ? (
-        <p className="py-2 text-[11px] text-muted-foreground/70">
+        <p className="py-2 text-sm text-muted-foreground/70">
           Nothing yet. Change something and this fills in — every edit becomes a point you can
           compare the design against.
         </p>

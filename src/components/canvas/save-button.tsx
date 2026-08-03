@@ -35,7 +35,7 @@ export function SaveButton({ designId }: SaveButtonProps) {
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="truncate text-[13px] text-muted-foreground">{status}</span>
+      <span className="truncate text-sm text-muted-foreground">{status}</span>
       <Button size="xs" variant="outline" disabled={isPending} onClick={handleClick}>
         {isPending ? "Saving…" : "Save"}
       </Button>

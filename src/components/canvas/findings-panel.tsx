@@ -111,13 +111,11 @@ export function FindingsPanel() {
         className="flex shrink-0 items-center gap-2 px-4 py-2.5 text-left hover:bg-accent/40"
       >
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", SEVERITY_DOT[worst])} />
-        <span className="text-xs text-foreground">
+        <span className="text-sm text-foreground">
           {plural(findings.length, "finding", "findings")}
         </span>
-        <span className="text-[11px] text-muted-foreground">{summarise(findings)}</span>
-        <span className="ml-auto text-[11px] text-muted-foreground">
-          {isOpen ? "Hide" : "Show"}
-        </span>
+        <span className="text-sm text-muted-foreground">{summarise(findings)}</span>
+        <span className="ml-auto text-sm text-muted-foreground">{isOpen ? "Hide" : "Show"}</span>
       </button>
 
       {isOpen && (
@@ -151,12 +149,12 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
           className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", SEVERITY_DOT[finding.severity])}
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-xs text-foreground">{finding.title}</span>
-          <span className="block text-[11px] leading-snug text-muted-foreground">
+          <span className="block text-sm text-foreground">{finding.title}</span>
+          <span className="block text-sm leading-snug text-muted-foreground">
             {finding.message}
           </span>
         </span>
-        <span className="shrink-0 text-[11px] whitespace-nowrap text-muted-foreground/70">
+        <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground/70">
           {describeSubjects(finding.subjects)}
         </span>
       </button>
@@ -167,7 +165,7 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
         row would make every finding four lines tall and the ranking pointless.
       */}
       {isExpanded && (
-        <p className="px-4 pb-3 pl-8 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="px-4 pb-3 pl-8 text-sm leading-relaxed text-muted-foreground">
           {finding.explain}
         </p>
       )}

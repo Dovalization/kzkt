@@ -32,7 +32,7 @@ export default async function DesignsPage() {
 
       <DesignList designs={designs} />
 
-      <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
         Back to the canvas
       </Link>
     </main>

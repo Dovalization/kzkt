@@ -174,18 +174,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-sm">{edge.label ?? "Edge"}</h2>
+        <h2 className="text-base">{edge.label ?? "Edge"}</h2>
         {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {nodeLabel(edge.from.node, scene, REGISTRY)} → {nodeLabel(edge.to.node, scene, REGISTRY)}
         </p>
       </header>
 
       <section className="flex flex-col gap-3 border-t border-border p-4">
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">Mode</span>
+          <span className="text-sm text-muted-foreground">Mode</span>
           <select
-            className="w-full rounded border border-border bg-background px-2 py-1 text-xs"
+            className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
             value={edge.mode}
             onChange={(event) => {
               setMode(event.target.value);
@@ -204,9 +204,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         */}
         {classes.length > 1 && (
           <fieldset className="flex flex-col gap-1">
-            <legend className="text-xs text-muted-foreground">Carries</legend>
+            <legend className="text-sm text-muted-foreground">Carries</legend>
             {classes.map((trafficClass) => (
-              <label key={trafficClass.id} className="flex items-center gap-2 text-xs">
+              <label key={trafficClass.id} className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   className="accent-primary"
@@ -218,7 +218,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                 <span className="text-foreground">{trafficClass.label}</span>
               </label>
             ))}
-            <span className="text-[11px] text-muted-foreground/70">
+            <span className="text-sm text-muted-foreground/70">
               Untick to route a class around this edge — writes past a cache, say.
             </span>
           </fieldset>
@@ -253,9 +253,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       */}
       {modelLimits.length > 0 && (
         <section className="flex flex-col gap-2 border-t border-border p-4">
-          <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Not modelled</h3>
+          <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Not modelled</h3>
           {modelLimits.map((limit) => (
-            <p key={limit.id} className="text-[11px] leading-relaxed text-muted-foreground/70">
+            <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground/70">
               {limit.caption}
             </p>
           ))}
@@ -268,13 +268,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">
+      <span className="text-sm text-muted-foreground">
         {field.label}
         {isClassNamed ? ` · ${trafficClass.label}` : ""}
       </span>
       <input
         type="number"
-        className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+        className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-sm"
         min={field.min}
         step={1}
         placeholder={field.placeholder ?? ""}
@@ -283,7 +283,7 @@ function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
           field.onValueChange(trafficClass.id, event.target.value);
         }}
       />
-      <span className="text-[11px] text-muted-foreground/70">{field.hint}</span>
+      <span className="text-sm text-muted-foreground/70">{field.hint}</span>
     </label>
   );
 }

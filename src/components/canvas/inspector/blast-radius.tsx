@@ -82,12 +82,12 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 
   return (
     <section className="flex flex-col gap-2 border-t border-border p-4">
-      <h3 className="text-xs tracking-wide text-muted-foreground uppercase">If this dies</h3>
+      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">If this dies</h3>
 
       <button
         type="button"
         onClick={run}
-        className="self-start rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent/40"
+        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
       >
         {comparison ? "Ask again" : "What breaks?"}
       </button>
@@ -121,7 +121,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 
           {elsewhere.length > 0 ? (
             <div className="mt-2 flex flex-col gap-1">
-              <h4 className="text-xs tracking-wide text-muted-foreground uppercase">
+              <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
                 Takes with it
               </h4>
               {elsewhere.map((impact) => (
@@ -133,7 +133,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               Nothing else is affected. Whatever depends on this is not calling it on the path this
               workload exercises.
             </p>
@@ -153,8 +153,8 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 function ImpactRow({ label, impact }: ImpactRowProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="truncate text-xs text-muted-foreground">{label}</span>
-      <span className="shrink-0 font-mono text-[11px]">
+      <span className="truncate text-sm text-muted-foreground">{label}</span>
+      <span className="shrink-0 font-mono text-sm">
         {impact.status && (
           <>
             <span className="text-muted-foreground">{STATUS_LABEL[impact.status.from]}</span>

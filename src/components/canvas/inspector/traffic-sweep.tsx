@@ -60,14 +60,14 @@ export function TrafficSweep() {
 
   return (
     <section className="flex flex-col gap-2 p-4">
-      <h3 className="text-xs tracking-wide text-muted-foreground uppercase">Where it gives way</h3>
+      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Where it gives way</h3>
 
       <button
         type="button"
         onClick={() => {
           setHasAsked(true);
         }}
-        className="self-start rounded border border-border px-2 py-1 text-xs text-foreground hover:bg-accent/40"
+        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
       >
         What breaks first?
       </button>
@@ -83,13 +83,13 @@ export function TrafficSweep() {
                   point={point}
                 />
               ))}
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/70">
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground/70">
                 Turning up user traffic only. A class with an absolute rate — a nightly batch —
                 holds still, here and on the slider.
               </p>
             </>
           ) : (
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {`Nothing gives way up to ${formatFactor(TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 0)}.`}{" "}
               Either there is real headroom here, or the traffic is not reaching what you think it
               is.
@@ -104,10 +104,10 @@ export function TrafficSweep() {
 function BreakingPointRow({ label, point }: BreakingPointRowProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="min-w-0 truncate text-xs text-foreground">
+      <span className="min-w-0 truncate text-sm text-foreground">
         {label} <span className="text-muted-foreground">{STATUS_VERB[point.status]}</span>
       </span>
-      <span className="shrink-0 font-mono text-xs">
+      <span className="shrink-0 font-mono text-sm">
         {/*
           The percentage is the tie-break made visible. Two nodes giving way on
           the same rung is the ordinary case under backpressure, and without

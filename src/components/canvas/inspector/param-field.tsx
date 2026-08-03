@@ -30,7 +30,7 @@ const FIELDS: {
   number: ({ spec, value, onChange }) => (
     <input
       type="number"
-      className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-xs"
+      className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-sm"
       min={spec.min}
       max={spec.max}
       step={spec.step ?? 1}
@@ -43,7 +43,7 @@ const FIELDS: {
 
   enum: ({ spec, value, onChange }) => (
     <select
-      className="w-full rounded border border-border bg-background px-2 py-1 text-xs"
+      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
       value={typeof value === "string" ? value : spec.default}
       onChange={(event) => {
         onChange(event.target.value);
@@ -69,7 +69,7 @@ const FIELDS: {
 
   text: ({ spec, value, onChange }) => (
     <textarea
-      className="w-full rounded border border-border bg-background px-2 py-1 text-xs"
+      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
       rows={spec.multiline ? 3 : 1}
       placeholder={spec.placeholder ?? ""}
       value={typeof value === "string" ? value : ""}
@@ -92,9 +92,9 @@ export function ParamField({ spec, value, onChange }: ParamFieldProps) {
 
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{spec.label}</span>
+      <span className="text-sm text-muted-foreground">{spec.label}</span>
       <Field spec={spec} value={value} onChange={onChange} />
-      {spec.help && <span className="text-[11px] text-muted-foreground/70">{spec.help}</span>}
+      {spec.help && <span className="text-sm text-muted-foreground/70">{spec.help}</span>}
     </label>
   );
 }

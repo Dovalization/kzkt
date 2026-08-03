@@ -64,7 +64,7 @@
   /* One seed; every step below is derived from it. */
   --radius: 0.5rem;
 
-  --inspector-width: 320px;
+  --inspector-width: 360px;
 }
 
 /*

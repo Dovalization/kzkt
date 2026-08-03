@@ -26,7 +26,7 @@ export default function SignInPage() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-xl font-medium">Sign in</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <p className="text-base leading-relaxed text-muted-foreground">
           The canvas works without an account — designs are saved in this browser. Signing in keeps
           them across devices.
         </p>
@@ -38,7 +38,7 @@ export default function SignInPage() {
         </Button>
       </form>
 
-      <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
         Back to the canvas
       </Link>
     </main>
