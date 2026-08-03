@@ -12,7 +12,8 @@ import type { ComponentDef } from "./schema";
  * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +60  (×6) ⬢  App Server                             the label, OUTSIDE
+ *  +71  (×6)                                          OUTSIDE the card
+ *  +53  ⬢  App Server
  *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
  *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
  *  -10  │  [−][+]                                ⌄   │││
@@ -35,10 +36,10 @@ import type { ComponentDef } from "./schema";
  *
  * ── Replicas say themselves twice ────────────────────────────
  *
- * A pill at the head of the label line, and the stack of edges behind the card.
+ * A pill on its own line above the label, and the stack of edges behind the card.
  * The number is exact; the stack is what you read across a whole board without
  * focusing on any one node. The plates that change it stay down in the control
- * row, so the reading and the control are on separate lines — which is the right
+ * row, so the reading and the control are two bands apart — which is the right
  * split, because you scan the one far more often than you press the other.
  *
  * A third reading was tried and removed: the meter divided into one cell per
@@ -248,33 +249,41 @@ const rowCentreY = (position: Point, scale = 1): number => {
  * Left-aligned with the card's own edge, so a column of nodes reads as a column
  * of labels rather than as text floating at three different indents.
  *
- * The COUNT leads it, in a pill. It used to sit between its own plates down in
- * the control row, which read fine and buried the one number you scan a board
- * for: how many of these are there. Up here it is the first thing on the line and
- * it reads as part of the node's identity — `×6 App Server` — while the plates
- * stay below as the control that changes it.
+ * The COUNT sits on its OWN LINE above them, in a pill. It began between its own
+ * plates down in the control row, which read fine and buried the one number you
+ * scan a board for behind the control that changes it. It then led the label line,
+ * which fixed that and made the line three things long. On its own line it is the
+ * topmost thing on the node and the label below it is only ever a mark and a name.
  *
- * The pill is a FIXED width rather than fitted to its text, so `×9` becoming `×10`
- * does not shift the icon and the name a few units right. A badge that jitters
- * when you press `+` draws the eye to the wrong thing.
+ * Everything above the card left-aligns on `minX`, so the badge, the mark and the
+ * name form one column rather than three indents.
+ *
+ * The pill is a FIXED width rather than fitted to its text. That mattered more
+ * when it shared a line — `×9` becoming `×10` would have nudged the name — and it
+ * is kept because a badge that changes size when you press `+` still draws the eye
+ * to the wrong thing.
  */
-const LABEL = { gap: 8, height: 18, badgeWidth: 34, badgeGap: 8, iconGap: 6 };
+const LABEL = { gap: 8, height: 18, badgeWidth: 34, badgeHeight: 18, badgeGap: 4, iconGap: 6 };
 
 export const TYPE_ICON_RADIUS = 9;
+
+/** How far the label stack reaches above the card, badge included. */
+const LABEL_STACK_HEIGHT = LABEL.gap + LABEL.height + LABEL.badgeGap + LABEL.badgeHeight;
 
 const labelCentreY = (position: Point, scale = 1): number =>
   nodeBounds(position, scale).maxY + (LABEL.gap + LABEL.height / 2) * scale;
 
 export const replicaBadgeBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
-  const y = labelCentreY(position, scale);
-  const height = LABEL.height * scale;
+  const height = LABEL.badgeHeight * scale;
+  const centreY =
+    bounds.maxY + (LABEL.gap + LABEL.height + LABEL.badgeGap + LABEL.badgeHeight / 2) * scale;
 
   return {
     minX: bounds.minX,
     maxX: bounds.minX + LABEL.badgeWidth * scale,
-    minY: y - height / 2,
-    maxY: y + height / 2,
+    minY: centreY - height / 2,
+    maxY: centreY + height / 2,
   };
 };
 
@@ -283,7 +292,7 @@ export const replicaAnchor = (position: Point, scale = 1): Point =>
   rectCentre(replicaBadgeBounds(position, scale));
 
 export const typeIconCentre = (position: Point, scale = 1): Point => ({
-  x: replicaBadgeBounds(position, scale).maxX + (LABEL.badgeGap + TYPE_ICON_RADIUS) * scale,
+  x: nodeBounds(position, scale).minX + TYPE_ICON_RADIUS * scale,
   y: labelCentreY(position, scale),
 });
 
@@ -306,7 +315,7 @@ export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
   const card = cardBounds(position, open);
   const scale = cardScale(open);
 
-  return { ...card, maxY: card.maxY + (LABEL.gap + LABEL.height) * scale };
+  return { ...card, maxY: card.maxY + LABEL_STACK_HEIGHT * scale };
 };
 
 /**

@@ -12,7 +12,6 @@ import {
   nodeHitBounds,
   PORT_RADIUS,
   portAnchors,
-  replicaAnchor,
   replicaBadgeBounds,
   stackDepth,
   stepperLayout,
@@ -61,15 +60,19 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
   });
 
-  it("leads the label with the replica badge, then the mark, then the name", () => {
-    // The count is the thing you scan a board for, so it comes first and reads as
-    // part of the node's identity — `×6 App Server`.
+  it("stacks the replica badge above the label, both left-aligned", () => {
+    // Three bands above the card, sharing one left edge: badge, then mark and
+    // name. A column rather than three indents.
     const badge = replicaBadgeBounds(AT);
 
+    expect(badge.minY).toBeGreaterThan(nameAnchor(AT).y);
     expect(badge.minX).toBe(nodeBounds(AT).minX);
-    expect(badge.maxX).toBeLessThan(typeIconCentre(AT).x - TYPE_ICON_RADIUS);
+    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(nodeBounds(AT).minX, 9);
     expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
-    expect(replicaAnchor(AT).y).toBeCloseTo(nameAnchor(AT).y, 9);
+  });
+
+  it("reaches the badge with its hit area, so the whole stack selects", () => {
+    expect(nodeHitBounds(AT).maxY).toBeGreaterThanOrEqual(replicaBadgeBounds(AT).maxY);
   });
 
   it("keeps the badge a fixed width, so pressing + does not shift the name", () => {
@@ -256,8 +259,10 @@ describe("the ports", () => {
 });
 
 describe("the type mark", () => {
-  it("sits at the head of the row, with the name after it", () => {
+  it("leads the label line, flush with the card's left edge", () => {
+    // Flush rather than inset: the badge above it starts at `minX` too, and the
+    // three bands above the card share one left edge on purpose.
     expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x + TYPE_ICON_RADIUS);
-    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeGreaterThan(nodeBounds(AT).minX);
+    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(nodeBounds(AT).minX, 9);
   });
 });
