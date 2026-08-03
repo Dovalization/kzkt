@@ -92,6 +92,20 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
   };
 
+  /**
+   * `share` is a FRACTION on the document and a percentage in the field.
+   *
+   * The workload panel already made that choice for a class's own share, so an
+   * edge asking for `0.5` beside a panel asking for `50` would be one concept
+   * with two spellings. Rounded to two places rather than to whole percents,
+   * which is where that panel loses a three-way split: `1/3` survives here as
+   * `33.33` and comes back as `0.3333`.
+   */
+  const setShare = (classId: string, percent: number) => {
+    const share = mergeByClass<number>(edge.share, classId, percent / 100, classIds);
+    patchEdge({ share }, "changed share", `share:${edge.id}:${classId}`);
+  };
+
   const setFanout = (classId: string, value: number) => {
     // `fanout` is required on `Edge`, and `mergeByClass` only returns
     // `undefined` for an empty result — unreachable here, since `value` is
@@ -156,6 +170,29 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       valueFor: (classId) => forClassOr<number>(edge.fanout, classId, 1),
       onValueChange: (classId, raw) => {
         setFanout(classId, Number(raw));
+      },
+    },
+    {
+      /*
+       * Read by the solver since Phase 1 and reachable from nothing until now.
+       *
+       * Absent means 1, and that is worth stating because the obvious guess is
+       * wrong: an undeclared branch does not split its caller's traffic, it
+       * sends the FULL rate down every path. `edgeContribution` multiplies
+       * `served × forwarded × fanout × share`, so two children of one node each
+       * saw 100% and there was no way to say otherwise.
+       *
+       * Nothing checks that a node's outbound shares sum to 100%, and nothing
+       * should: invariant 6 says incompleteness lowers confidence, never
+       * availability. A branch summing to 140% is a claim worth a RULE, not a
+       * field that refuses to take the number.
+       */
+      label: "Share (%)",
+      min: 0,
+      hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
+      valueFor: (classId) => Math.round(forClassOr<number>(edge.share, classId, 1) * 10000) / 100,
+      onValueChange: (classId, raw) => {
+        setShare(classId, Number(raw));
       },
     },
     {

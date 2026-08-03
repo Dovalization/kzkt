@@ -96,14 +96,35 @@ export const Edge = z.object({
    */
   fanout: byClass(NumericValue),
 
-  /** Fraction of the caller's traffic on this path, when a node branches. */
+  /**
+   * Fraction of the caller's traffic on this path, when a node branches.
+   *
+   * Read by the solver — `resolve.ts` folds it into an edge's reach — and absent
+   * means 1 rather than an even split, so an undeclared branch sends the FULL
+   * rate down every path. Nothing checks that a node's outbound shares sum to 1,
+   * deliberately: invariant 6 keeps every scene simulable, so a branch summing to
+   * 1.4 solves and is a candidate for a rule rather than a rejection.
+   */
   share: byClass(NumericValue).optional(),
 
   // ── The failure model. This is the depth. ──
   timeoutMs: byClass(NumericValue).optional(),
   /** Per-class because reads are safe to retry and writes usually aren't. */
   retry: byClass(RetryPolicy).optional(),
-  /** Lives on the caller side, as it does in reality. */
+  /**
+   * Lives on the caller side, as it does in reality.
+   *
+   * NOT read by the solver, and `ROADMAP.md` schedules it — "Phase 5 — Circuit
+   * breakers, fallbacks, cost". `EdgePredicate.hasCircuitBreaker` matches on its
+   * presence, which is the whole of what consumes it today.
+   *
+   * `openMs` is why there is no `EdgeState.breakerOpen`: a duration makes "is it
+   * open" a question about a moment, and a closed-form steady state with no
+   * clock (invariant 1) can only answer permanently. What a clockless model CAN
+   * say is a claim about the design — "this edge fails often enough that its
+   * breaker would be tripping" — and that is a Rule needing a `timeoutRate`
+   * predicate that does not exist yet. `solver-output.ts` has the long version.
+   */
   circuitBreaker: z
     .object({
       errorThreshold: z.number(),
@@ -111,7 +132,25 @@ export const Edge = z.object({
       halfOpenProbes: z.number().optional(),
     })
     .optional(),
-  /** Caller degrades instead of failing when the callee is down. */
+  /**
+   * Caller degrades instead of failing when the callee is down.
+   *
+   * Read by NOTHING today — not the solver, not a rule, not a panel — and that
+   * is scheduling rather than an oversight: `ROADMAP.md` puts fallbacks in Phase
+   * 5 with circuit breakers and cost. Said here because the field cannot say it
+   * itself, and finding out otherwise means grepping three documents.
+   *
+   * Worth keeping straight from the deleted `EdgeState.breakerOpen`, which the
+   * schema notes above are careful about: that field could never be honest,
+   * because it asked a question about a moment. This one has no such problem.
+   * "When the callee is down the caller serves stale data instead of failing" is
+   * a steady-state claim needing no clock — so this is deferred work, not
+   * impossible work, and deleting it would throw away a legitimate field.
+   *
+   * Wiring it attenuates the residual an edge hands its caller in `resolve.ts`,
+   * turning some inherited failure into a degraded success. That moves settled
+   * numbers, which is the other reason it waits for its phase.
+   */
   fallback: z.enum(["none", "stale_cache", "default_value", "shed"]).optional(),
 
   label: z.string().optional(),
