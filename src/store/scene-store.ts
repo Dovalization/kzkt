@@ -88,12 +88,23 @@ export interface SceneStoreOptions {
 }
 
 /**
+ * The scene as it stood at any point in the log. `-1` is the base scene.
+ *
  * `snapshot` holds the scene AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. Stating this matters:
  * the schema does not say which side it falls on, and reading it the other way
  * puts every replayed scene one command behind.
+ *
+ * Exported for the history rail, which is what the log was built to make cheap:
+ * undo has been the only caller since Phase 1, and a mechanism with one
+ * consumer is indistinguishable from a mechanism that only does that one thing.
+ * Takes the two fields it reads rather than the whole store, so a caller with a
+ * `base` and a `history` from anywhere — a saved design, a test — can use it.
  */
-const sceneAt = (state: Pick<SceneStoreState, "base" | "history">, cursor: number): Scene => {
+export const sceneAt = (
+  state: Pick<SceneStoreState, "base" | "history">,
+  cursor: number,
+): Scene => {
   const applied = state.history.slice(0, cursor + 1);
   // `findLastIndex` is ES2023 and this project's lib is ES2022. Bumping the
   // baseline for one method would quietly admit `toSorted` and friends too,

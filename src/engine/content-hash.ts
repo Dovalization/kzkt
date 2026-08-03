@@ -51,6 +51,17 @@ const canonicalise = (value: unknown): unknown => {
 };
 
 /**
+ * Any value in canonical form, as a string that can be compared.
+ *
+ * Exported so that "these two are different" means one thing across the engine.
+ * `scene-diff` decides whether an edge changed, and this file decides whether a
+ * design's identity moved; two notions of equality would let a diff report no
+ * change to a scene whose hash had moved, which is the one contradiction that
+ * makes a diff untrustworthy. `diffScenes` is tested against exactly that.
+ */
+export const canonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
+
+/**
  * The exact bytes that get hashed. Exported because a hash you cannot inspect
  * is a hash you cannot debug — when two scenes disagree, this is what you diff.
  */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canonicalSceneForm } from "@/engine/content-hash";
 import { createDefaultWorkload } from "@/engine/workload";
-import { canRedo, canUndo, createSceneStore } from "@/store/scene-store";
+import { canRedo, canUndo, createSceneStore, sceneAt } from "@/store/scene-store";
 
 import type { Command, Edge, NodeInstance, Scene } from "@/engine/schema";
 
@@ -159,6 +159,61 @@ describe("load", () => {
     });
 
     expect(scene.getState().workload.classes[0]?.source).toBe(chain().nodes[0]?.id);
+  });
+});
+
+describe("sceneAt", () => {
+  /**
+   * Undo was its only caller since Phase 1, so what it does at an arbitrary
+   * cursor was implied by one walk backwards and never asserted. The history
+   * rail reads it at every point at once.
+   */
+  it("reconstructs the scene at any point in the log", () => {
+    const scene = store();
+    [2, 5, 9].forEach((replicas, index) => {
+      scene.getState().dispatch(scale(replicas), `scaled to ${replicas.toString()}`, {
+        // Distinct keys, or the three fold into one entry.
+        coalesceKey: `step-${index.toString()}`,
+      });
+    });
+
+    const state = scene.getState();
+
+    expect(sceneAt(state, -1).nodes[1]?.replicas).toBe(1);
+    expect(sceneAt(state, 0).nodes[1]?.replicas).toBe(2);
+    expect(sceneAt(state, 1).nodes[1]?.replicas).toBe(5);
+    expect(sceneAt(state, 2).nodes[1]?.replicas).toBe(9);
+  });
+
+  it("agrees with the live scene at the tip", () => {
+    const scene = store();
+    scene.getState().dispatch(scale(7), "scaled");
+
+    const state = scene.getState();
+
+    // The property the rail depends on: replaying to the cursor and holding the
+    // scene are the same answer, or "now" would render differently from the
+    // last entry beside it.
+    expect(canonicalSceneForm(sceneAt(state, state.cursor))).toBe(canonicalSceneForm(state.scene));
+  });
+
+  it("replays from the nearest snapshot rather than from the base", () => {
+    // Snapshots land every 50 entries and exist to bound replay. Crossing one
+    // is the case where an off-by-one in which side `snapshot` falls on would
+    // show up — every scene after it would be one command behind.
+    const scene = store();
+    Array.from({ length: 60 }, (_, index) => index).forEach((index) => {
+      scene
+        .getState()
+        .dispatch(scale(index + 1), "scaled", { coalesceKey: `s${index.toString()}` });
+    });
+
+    const state = scene.getState();
+    const snapshotAt = state.history.findIndex((entry) => entry.snapshot !== undefined);
+
+    expect(snapshotAt).toBeGreaterThanOrEqual(0);
+    expect(sceneAt(state, snapshotAt).nodes[1]?.replicas).toBe(snapshotAt + 1);
+    expect(sceneAt(state, snapshotAt + 1).nodes[1]?.replicas).toBe(snapshotAt + 2);
   });
 });
 

@@ -214,7 +214,23 @@ export interface Finding {
   explain: string;
 }
 
-/** Semantic, not textual — a YAML diff is useless for comparing topologies. */
+/**
+ * Semantic, not textual — a YAML diff is useless for comparing topologies.
+ *
+ * Complete with respect to `canonicalSceneForm`, and tested that way rather
+ * than field by field: if two scenes hash differently, this reports something.
+ * A diff that can say "no changes" about two designs the storage layer calls
+ * different is worse than no diff, because the whole point is deciding whether
+ * an edit did anything.
+ *
+ * That property is what added `containersChanged`. `setContainer` has been a
+ * working command since Phase 0 — no UI reaches it, but the reducer and its
+ * tests do — so a diff without it had a reachable hole, and the property found
+ * it rather than someone remembering.
+ *
+ * `layout` is excluded, per invariant 11: moving a node is not a change to the
+ * design, and `canonicalSceneForm` drops it for the same reason.
+ */
 export interface SceneDiff {
   nodesAdded: string[];
   nodesRemoved: string[];
@@ -223,6 +239,9 @@ export interface SceneDiff {
   edgesAdded: string[];
   edgesRemoved: string[];
   edgesChanged: { edgeId: string; patch: EdgePatch }[];
+  containersAdded: string[];
+  containersRemoved: string[];
+  containersChanged: string[];
   /** Both sides solved under one pinned workload. This is the payoff. */
   impact?: {
     workload: WorkloadSpec;
