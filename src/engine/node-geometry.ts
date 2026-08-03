@@ -12,12 +12,12 @@ import type { Point } from "./projection";
  *
  * ```
  *  +53  (×6) ⬢  App Server                                identity, ABOVE
- *            ↑ flush with minX; the pill hangs in the margin
- *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
- *  +16  │▓▓▓▓▓▓▓▓▓░░░░  2.0k / 18k rps  ░░░░░░┊░░░░░░│││  the meter
- *  -10  │  [−][+]                                ⌄   │││
- *  -36  └────────────────────────────────────────────┘┘┘  minY
- *  -52  ⚠                                                consequences, BELOW
+ *            ↑ flush with minX; the count hangs in the margin
+ *  +36  [+] ┌────────────────────────────────────────┐┐┐  maxY, ×N deep
+ *  +16  [−] │▓▓▓▓▓░░░  2.0k / 18k rps  ░░░░░┊░░░░░░░░│││  the meter
+ *  -10      │                                    ⌄   │││
+ *  -36      └────────────────────────────────────────┘┘┘  minY
+ *  -52      ⚠                                            consequences, BELOW
  * ```
  *
  * Identity above, mechanism inside, consequences below — which is what settled
@@ -211,14 +211,7 @@ export const stackedCardBounds = (position: Point, open: number, index: number):
  * reads better against an edge than floating in the middle.
  */
 const ROW = {
-  /** Between the type mark's edge and the first letter of the name. */
-  nameGap: 6,
-  inset: 14,
-  /** Big enough to hit without aiming, which 20 was not. */
-  plate: 28,
-  /** Between a plate and the count between them. */
-  plateGap: 8,
-  /** Clear of the failing badge, which overhangs this corner. */
+  /** Clear of the failing badge, which used to overhang this corner. */
   controlInset: 24,
 };
 
@@ -372,33 +365,44 @@ export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
 };
 
 /**
- * The two plates, adjacent, at the left of the control row.
+ * The two plates, stacked under the count in the left margin.
  *
- * They used to flank the count. The count moved up to the label line, and they
- * closed together rather than keeping the hole it left — a pair of adjacent plates
- * is the ordinary stepper idiom, and the number it changes is still on the same
- * card, one line up.
+ * They have followed the count out of the card, which is the arrangement the count
+ * has been circling all along: the reading and the two things that change it in one
+ * column, none of it inside the card. What is left in the control row is the
+ * chevron.
+ *
+ * `+` ABOVE `−`, the way a number input's spinner arrows go. Up is more.
+ *
+ * Smaller than they were — 28 units was sized for a horizontal pair on a 192-unit
+ * row, where the constraint was hitting them without aiming. Stacked in a margin
+ * the constraint is different: they have to read as a pair belonging to the pill
+ * above them, and a 28-unit square under a 32-unit pill reads as a third badge.
+ *
+ * Centred on the pill's own axis, so the column has one centre line rather than
+ * three left edges.
  */
+const STEPPER = { plate: 18, gap: 3, belowBadge: 5 };
+
 export interface StepperLayout {
   minus: WorldRect;
   plus: WorldRect;
 }
 
 export const stepperLayout = (position: Point, scale = 1): StepperLayout => {
-  const bounds = nodeBounds(position, scale);
-  const y = rowCentreY(position, scale);
-  const plate = ROW.plate * scale;
-  const gap = ROW.plateGap * scale;
-  const left = bounds.minX + ROW.inset * scale;
+  const badge = replicaBadgeBounds(position, scale);
+  const plate = STEPPER.plate * scale;
+  const centreX = rectCentre(badge).x;
+  const top = badge.minY - STEPPER.belowBadge * scale;
 
-  const at = (minX: number): WorldRect => ({
-    minX,
-    maxX: minX + plate,
-    minY: y - plate / 2,
-    maxY: y + plate / 2,
+  const at = (maxY: number): WorldRect => ({
+    minX: centreX - plate / 2,
+    maxX: centreX + plate / 2,
+    minY: maxY - plate,
+    maxY,
   });
 
-  return { minus: at(left), plus: at(left + plate + gap) };
+  return { plus: at(top), minus: at(top - plate - STEPPER.gap * scale) };
 };
 
 export const CONTROL_RADIUS = 11;

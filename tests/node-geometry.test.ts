@@ -101,16 +101,30 @@ describe("the card", () => {
     expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
   });
 
-  it("puts the stepper and the chevron on one row, inside", () => {
+  it("stacks the stepper under the count, in the margin", () => {
     const node = nodeBounds(AT);
+    const badge = replicaBadgeBounds(AT);
     const stepper = stepperLayout(AT);
 
-    expect(stepper.minus.maxY).toBeLessThan(node.maxY);
-    // Adjacent now that the count has moved up to the label, rather than keeping
-    // the hole it left between them.
-    expect(stepper.minus.maxX).toBeLessThan(stepper.plus.minX);
-    expect(stepper.plus.minX - stepper.minus.maxX).toBeLessThan(12);
-    expect(stepper.plus.maxX).toBeLessThan(controlCentre(AT).x - CONTROL_RADIUS);
+    // Outside the card, in one column with the pill: the reading and the two
+    // things that change it, none of it taking room inside the card.
+    expect(stepper.plus.maxX).toBeLessThan(node.minX);
+    expect(rectCentre(stepper.plus).x).toBeCloseTo(rectCentre(badge).x, 9);
+    expect(rectCentre(stepper.minus).x).toBeCloseTo(rectCentre(badge).x, 9);
+
+    // `+` above `−`, the way a number input's spinner arrows go. Up is more.
+    expect(stepper.plus.maxY).toBeLessThanOrEqual(badge.minY);
+    expect(stepper.minus.maxY).toBeLessThan(stepper.plus.minY);
+  });
+
+  it("keeps the plates smaller than the pill above them", () => {
+    // 28 units was sized for a horizontal pair on a 192-unit row. Stacked in a
+    // margin, a plate as wide as the pill reads as a third badge rather than as
+    // its controls.
+    const badge = replicaBadgeBounds(AT);
+    const plate = stepperLayout(AT).plus;
+
+    expect(plate.maxX - plate.minX).toBeLessThan(badge.maxX - badge.minX);
   });
 
   it("counts the label as part of the node for picking", () => {
@@ -140,11 +154,11 @@ describe("replicas, said two ways", () => {
 });
 
 describe("the row", () => {
-  it("sits below the meter", () => {
-    // Name, then load, then the control that changes it — the state you react to
-    // above the thing you reach for, which is the order they get used in.
-    expect(stepperLayout(AT).minus.maxY).toBeLessThan(utilisationBarBounds(AT).minY);
+  it("sits below the meter, holding the chevron", () => {
+    // Name, then load, then the control — the state you react to above the thing
+    // you reach for. The stepper left for the margin; the chevron is what remains.
     expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(utilisationBarBounds(AT).minY);
+    expect(controlCentre(AT).y - CONTROL_RADIUS).toBeGreaterThan(nodeBounds(AT).minY);
   });
 });
 
