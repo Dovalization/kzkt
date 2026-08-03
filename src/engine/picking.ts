@@ -1,6 +1,13 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
-import { containsPoint, nodeBounds, portAnchors, portBounds } from "./node-geometry";
+import {
+  cardBodyLayout,
+  cardBounds,
+  containsPoint,
+  controlBounds,
+  portAnchors,
+  portBounds,
+} from "./node-geometry";
 
 import type { Point, Projector } from "./projection";
 import type { ComponentDef, Scene } from "./schema";
@@ -30,12 +37,20 @@ export interface ScreenRect {
  * edge, select — so the controls switch on it once instead of asking questions
  * in a row and getting the order subtly wrong.
  *
- * There used to be a `replicas` hit, for the stepper plates on the node face.
- * The face is a strip now with no room for them: the count is text and its
- * controls live in the hover reveal, as real buttons a keyboard can reach.
+ * `toggle` is the chevron, and only the chevron. Clicking anywhere on the card
+ * was tried and reverted: a press on a card is the start of a drag until it is
+ * not, so the toggle had to resolve on pointer UP, which meant every nudge that
+ * fell short of the move threshold flipped a card open.
+ *
+ * `replicas` steps the count and only exists while a card is OPEN, because that
+ * is the only time the plates are drawn. The rule this module lives by is that
+ * the pointer agrees with the eye, so a control nobody can see is a control
+ * nobody can hit.
  */
 export type Hit =
   | { kind: "node"; nodeId: string }
+  | { kind: "toggle"; nodeId: string }
+  | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
   | { kind: "edge"; edgeId: string };
 
@@ -48,13 +63,23 @@ const hitWithin = (
   position: Point,
   component: ComponentDef | undefined,
   world: Point,
+  isOpen: boolean,
 ): Hit | undefined => {
   const port = component
     ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
     : undefined;
   if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
 
-  if (containsPoint(nodeBounds(position), world)) return { kind: "node", nodeId };
+  if (containsPoint(controlBounds(position), world)) return { kind: "toggle", nodeId };
+
+  if (isOpen) {
+    const { stepper } = cardBodyLayout(position);
+    if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
+    if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
+  }
+
+  // The whole card, body included, so an open one drags from anywhere on it.
+  if (containsPoint(cardBounds(position, isOpen ? 1 : 0), world)) return { kind: "node", nodeId };
 
   return undefined;
 };
@@ -82,13 +107,21 @@ export function pickAt(
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   screenPoint: Point,
+  /** Which cards are open. Their bodies are pickable; a closed one's is not. */
+  expanded: ReadonlySet<string> = new Set(),
 ): Hit | undefined {
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
   const nearestNode = placedNodes(scene).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
-      const hit = hitWithin(node.id, position, components.get(node.component), world);
+      const hit = hitWithin(
+        node.id,
+        position,
+        components.get(node.component),
+        world,
+        expanded.has(node.id),
+      );
       if (!hit) return nearest;
 
       const depth = projector.depthAt(position);

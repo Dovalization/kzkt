@@ -67,6 +67,24 @@ export function attachViewportControls({
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
 
+  /**
+   * The replica count, stepped by the plates an open card draws.
+   *
+   * Back here after a detour through an HTML popover. The plates are Pixi again,
+   * so the command belongs with the other gestures rather than in a component.
+   */
+  const stepReplicas = (nodeId: string, delta: -1 | 1) => {
+    const node = scene.getState().scene.nodes.find((each) => each.id === nodeId);
+    if (!node) return;
+
+    const replicas = Math.max(0, node.replicas + delta);
+    if (replicas === node.replicas) return;
+
+    scene
+      .getState()
+      .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
+  };
+
   const connect = (
     fromNode: string,
     fromPort: string,
@@ -113,7 +131,13 @@ export function attachViewportControls({
 
     if (event.button !== 0) return;
 
-    const hit = pickAt(scene.getState().scene, components, projector(), point);
+    const hit = pickAt(
+      scene.getState().scene,
+      components,
+      projector(),
+      point,
+      interaction.getState().expanded,
+    );
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -127,6 +151,16 @@ export function attachViewportControls({
 
     if (hit.kind === "edge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
+      return;
+    }
+
+    if (hit.kind === "toggle") {
+      interaction.getState().toggleExpanded(hit.nodeId);
+      return;
+    }
+
+    if (hit.kind === "replicas") {
+      stepReplicas(hit.nodeId, hit.delta);
       return;
     }
 
@@ -193,7 +227,13 @@ export function attachViewportControls({
    * are what the node reveals once you are on it.
    */
   const hoveredAt = (point: Point): Hovered | undefined => {
-    const hit = pickAt(scene.getState().scene, components, projector(), point);
+    const hit = pickAt(
+      scene.getState().scene,
+      components,
+      projector(),
+      point,
+      interaction.getState().expanded,
+    );
     if (!hit) return undefined;
 
     return hit.kind === "edge"

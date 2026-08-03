@@ -1,8 +1,28 @@
-import { Boxes, Cloud, Database, DatabaseZap, Layers, Radio, Server, Users } from "lucide";
+import {
+  Boxes,
+  ChevronDown,
+  ChevronUp,
+  CircleAlert,
+  Cloud,
+  Database,
+  DatabaseZap,
+  Hourglass,
+  Layers,
+  PowerOff,
+  Radio,
+  Server,
+  TrendingDown,
+  TriangleAlert,
+  Users,
+} from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
+import { ERROR_FLOOR } from "@/engine/format";
+
+import { PALETTE, STATUS_COLOUR } from "./palette";
+
 import type { Point } from "@/engine/projection";
-import type { Archetype, ComponentDef, NodeState } from "@/engine/schema";
+import type { Archetype, ComponentDef, NodeState, NodeStatus } from "@/engine/schema";
 
 /**
  * What a node IS, as a mark rather than a word.
@@ -269,7 +289,83 @@ export interface DrawableLike {
   position: Point;
   component: ComponentDef | undefined;
   state: NodeState | undefined;
+  /** Eased 0..1, which is what decides which way the chevron points. */
+  open: number;
 }
+
+/**
+ * The mark on the toggle, which does two jobs with one glyph.
+ *
+ * When a node is worth flagging it shows WHAT — an hourglass, a falling line, a
+ * warning triangle, a killed switch. Four silhouettes rather than four hues,
+ * because hue was not enough: measured against a deuteranope response `healthy`
+ * and `saturated` are three luminance apart, so fine and on fire were arriving in
+ * the weakest channel left.
+ *
+ * Otherwise it shows a chevron, because there is still a control there and an
+ * empty slot would not say so. `idle` and `healthy` earn no warning — badging the
+ * default marks every node in a working design, which is the same as marking none.
+ *
+ * An OPEN card always shows the chevron, pointing up. Once the body is visible the
+ * status is written out in words below, so the glyph's job narrows to "close me".
+ * `zap` would have been the obvious mark for `down` and is unavailable: its path
+ * compresses arc flags, which Pixi's parser calls malformed — the same trap that
+ * makes `cache` draw `database-zap`.
+ */
+const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
+  queueing: { name: "hourglass", node: Hourglass as IconNode },
+  shedding: { name: "trending-down", node: TrendingDown as IconNode },
+  saturated: { name: "triangle-alert", node: TriangleAlert as IconNode },
+  down: { name: "power-off", node: PowerOff as IconNode },
+};
+
+const CHEVRON = {
+  closed: { name: "chevron-down", node: ChevronDown as IconNode },
+  open: { name: "chevron-up", node: ChevronUp as IconNode },
+};
+
+/**
+ * The chevron, and only ever the chevron.
+ *
+ * It says which way a click will go, and nothing else — the status moved to the
+ * corner badge, where it does not have to share a slot with a disclosure state.
+ * Two facts in one glyph was legible until the card could be open, at which point
+ * "warning triangle" and "close me" wanted the same sixteen pixels.
+ */
+export const toggleGlyphFor = (drawable: DrawableLike): ResolvedGlyph =>
+  drawable.open > 0.5
+    ? { ...CHEVRON.open, colour: PALETTE.label }
+    : { ...CHEVRON.closed, colour: PALETTE.labelDim };
+
+/**
+ * The corner badge: the one mark that says something is wrong here.
+ *
+ * Priority-ordered, because a node can be several of these at once and the corner
+ * holds one. A notable status outranks a bare failure rate: `saturated` tells you
+ * WHY the errors are happening, where `failing` only tells you that they are.
+ *
+ * Absent for a healthy node, which is the whole point — a badge on every node in a
+ * working design marks none of them.
+ */
+export const badgeGlyphFor = (drawable: DrawableLike): ResolvedGlyph | undefined => {
+  const { state } = drawable;
+  if (!state) return undefined;
+
+  const notable = BY_STATUS[state.status];
+  if (notable) return { ...notable, colour: PALETTE.errorGlyph };
+
+  return state.errorRate >= ERROR_FLOOR
+    ? { name: "circle-alert", node: CircleAlert as IconNode, colour: PALETTE.errorGlyph }
+    : undefined;
+};
+
+/** The disc behind the badge, coloured by what put it there. */
+export const badgeColourFor = (state: NodeState | undefined): number | undefined => {
+  if (!state) return undefined;
+  if (BY_STATUS[state.status]) return STATUS_COLOUR[state.status];
+
+  return state.errorRate >= ERROR_FLOOR ? PALETTE.error : undefined;
+};
 
 /**
  * The type mark for a node, as a resolver.

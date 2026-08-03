@@ -1,27 +1,65 @@
 import { Text } from "pixi.js";
 
-import { nameAnchor, nameWidthBudget, replicaAnchor } from "@/engine/node-geometry";
+import {
+  formatErrorRate,
+  formatLatency,
+  formatRps,
+  formatUtilisation,
+  shedFractionOf,
+} from "@/engine/format";
+import { cardBodyLayout, nameAnchor, nameWidthBudget, replicaAnchor } from "@/engine/node-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { PALETTE } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
+import type { NodeState, NodeStatus } from "@/engine/schema";
 import type { Container } from "pixi.js";
 
 /**
  * The text on a node face, pooled by node id.
  *
- * Two pieces now: the name and the replica count. Every FIGURE moved to the
- * hover reveal when the face became a strip — see `node-geometry`, which carries
- * the arithmetic for why nothing else fits.
+ * The strip carries two: the name and the replica count. An open card carries
+ * nine more — a status line and five label/value pairs — and they are pooled
+ * whether it is open or not, because building eleven `Text` objects at the moment
+ * a card opens is a stutter exactly when the eye is on it.
  *
  * Pooled because a `Text` rebuilt per frame costs a font-atlas entry sixty times
  * a second. Created once, moved and rescaled per frame, destroyed with the node.
  */
 
+/**
+ * What an open card lists, in the order it lists them.
+ *
+ * Two columns of three, which is what keeps an open card from being absurd: five
+ * figures down one column is 90 units of body and paired they are 54. The pair
+ * order matters — `util` opposite `p99` puts the two you compare on one line, and
+ * `errors` opposite `shed` puts the two that usually move together on the next.
+ *
+ * `queued` is last and alone because it is the one figure with no other home on
+ * any surface, and the sixth cell is left empty rather than filled for symmetry.
+ */
+const STATS: readonly {
+  label: string;
+  of: (state: NodeState, hasCeiling: boolean) => string | undefined;
+}[] = [
+  {
+    label: "util",
+    of: (state, hasCeiling) => (hasCeiling ? formatUtilisation(state.utilisation) : undefined),
+  },
+  { label: "p99", of: (state) => formatLatency(state.latencyMs) },
+  { label: "errors", of: (state) => formatErrorRate(state.errorRate) },
+  { label: "shed", of: (state) => formatErrorRate(shedFractionOf(state)) },
+  { label: "queued", of: (state) => formatRps(state.queueDepth) },
+];
+
 export interface NodeLabels {
   name: Text;
   replicas: Text;
+  /** The status, in words — what the strip's glyph abbreviates. */
+  status: Text;
+  /** Label and value per stat, pooled whether the card is open or not. */
+  stats: { label: Text; value: Text }[];
   /**
    * The last name this label was asked to fit, and the budget it fitted against.
    *
@@ -34,6 +72,9 @@ export interface NodeLabels {
 
 const FONT = "ui-sans-serif, system-ui";
 
+const body = (fill: number, size: number) =>
+  new Text({ text: "", style: { fill, fontFamily: FONT, fontSize: size } });
+
 const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
     name: new Text({
@@ -44,11 +85,18 @@ const buildLabels = (): NodeLabels => {
       text: "",
       style: { fill: PALETTE.labelDim, fontFamily: FONT, fontSize: 15 },
     }),
+    status: body(PALETTE.label, 13),
+    stats: STATS.map(() => ({ label: body(PALETTE.labelDim, 13), value: body(PALETTE.label, 13) })),
     fittedFor: "",
   };
 
   labels.name.anchor.set(0, 0.5);
   labels.replicas.anchor.set(1, 0.5);
+  labels.status.anchor.set(0, 0.5);
+  labels.stats.forEach(({ label, value }) => {
+    label.anchor.set(0, 0.5);
+    value.anchor.set(1, 0.5);
+  });
 
   return labels;
 };
@@ -105,7 +153,7 @@ export const drawLabels = (
 
   [...pool.entries()].forEach(([id, labels]) => {
     if (live.has(id)) return;
-    [labels.name, labels.replicas].forEach((text) => {
+    everyText(labels).forEach((text) => {
       container.removeChild(text);
       text.destroy();
     });
@@ -117,7 +165,7 @@ export const drawLabels = (
     const labels = existing ?? buildLabels();
 
     if (!existing) {
-      container.addChild(labels.name, labels.replicas);
+      container.addChild(...everyText(labels));
       pool.set(drawable.id, labels);
     }
 
@@ -135,13 +183,67 @@ export const drawLabels = (
     const count = `×${drawable.replicas.toString()}`;
     if (labels.replicas.text !== count) labels.replicas.text = count;
 
-    const place = (text: Text, anchor: Point) => {
+    const place = (text: Text, anchor: Point, content?: string) => {
+      if (content !== undefined && text.text !== content) text.text = content;
+      // Hidden rather than transparent: a `Text` at alpha 0 still costs a draw
+      // call, and a closed card has eleven of them.
+      text.visible = text.alpha > 0.01 && text.text !== "";
       const screen = projector.project(anchor);
       text.position.set(screen.x, screen.y);
       text.scale.set(scale);
     };
 
     place(labels.name, nameAnchor(position));
-    place(labels.replicas, replicaAnchor(position));
+
+    /*
+     * The count moves when the card opens: on the strip it is text at the row's
+     * end, and in an open card it sits between the plates that change it. Same
+     * `Text`, two homes — which is why it is centre-anchored, so neither reading
+     * is off-centre.
+     */
+    const { state, open } = drawable;
+    const layout = cardBodyLayout(position);
+    const isOpen = open > 0.9;
+    // Right-anchored on the strip so it stops short of the toggle; centred once
+    // it is between the plates, so neither reading sits off its own axis.
+    labels.replicas.anchor.set(isOpen ? 0.5 : 1, 0.5);
+    place(labels.replicas, isOpen ? layout.stepper.count : replicaAnchor(position));
+
+    // The body appears over the last tenth of the growth. Pixi has no cheap clip
+    // here, so anything faded in earlier would show outside a card still growing.
+    const alpha = isOpen ? (open - 0.9) / 0.1 : 0;
+    const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
+
+    labels.status.alpha = alpha;
+    place(labels.status, layout.status, state ? STATUS_WORD[state.status] : "not solved yet");
+
+    labels.stats.forEach(({ label, value }, index) => {
+      const slot = layout.stats[index];
+      const stat = STATS[index];
+      const figure = state && stat ? stat.of(state, hasCeiling) : undefined;
+
+      label.alpha = alpha;
+      value.alpha = alpha;
+      place(label, slot?.label ?? position, figure === undefined ? "" : (stat?.label ?? ""));
+      place(value, slot?.value ?? position, figure ?? "");
+    });
   });
+};
+
+/** Every pooled `Text`, for adding and destroying them as one set. */
+const everyText = (labels: NodeLabels): Text[] => [
+  labels.name,
+  labels.replicas,
+  labels.status,
+  ...labels.stats.flatMap(({ label, value }) => [label, value]),
+];
+
+/** What the status means, since the strip only carries a shape. */
+const STATUS_WORD: Record<NodeStatus, string> = {
+  idle: "no traffic reaches this",
+  healthy: "healthy",
+  queueing: "queueing — work is waiting",
+  shedding: "shedding — dropping requests",
+  saturated: "saturated — past capacity",
+  down: "down",
 };

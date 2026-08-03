@@ -168,6 +168,41 @@ export const replicaAnchor = (position: Point): Point => ({
 });
 
 /**
+ * The card, which is the strip plus however much of its body is open.
+ *
+ * Grows DOWNWARD, and that is the load-bearing choice rather than a stylistic
+ * one. The strip keeps `maxY`, so the content row, the gauge and — critically —
+ * every PORT stays exactly where it was. Edges attach to ports, so an opening
+ * card does not drag its edges around with it, and `portAnchors` needs to know
+ * nothing about expansion at all.
+ *
+ * It also LIFTS slightly — a few units out on every side, which is a scale-up
+ * small enough that no port visibly leaves its edge and large enough to say
+ * "this one is open" on a board where several cards are not. Three units at 192
+ * wide is about 1.6%.
+ *
+ * `open` is a fraction rather than a boolean because it is what the renderer
+ * eases. Picking uses the TARGET rather than this, so for the ~200ms of a growth
+ * the hit area is ahead of the paint. That is a real inconsistency and a benign
+ * one: the region it covers is the empty board just below a card, where there is
+ * nothing else to hit.
+ */
+const LIFT = 3;
+
+export const cardBounds = (position: Point, open = 0): WorldRect => {
+  const strip = nodeBounds(position);
+  const fraction = Math.min(1, Math.max(0, open));
+  const lift = LIFT * fraction;
+
+  return {
+    minX: strip.minX - lift,
+    maxX: strip.maxX + lift,
+    maxY: strip.maxY + lift,
+    minY: strip.minY - fraction * BODY.height - lift,
+  };
+};
+
+/**
  * Where the node's one control sits, at the end of the row.
  *
  * This is an HTML button rather than anything drawn, and it does two jobs with
@@ -192,6 +227,124 @@ export const controlCentre = (position: Point): Point => ({
   x: nodeBounds(position).maxX - ROW.controlInset,
   y: rowCentreY(position),
 });
+
+/** Deliberately larger than the glyph, the same way a port's hit area is. */
+export const controlBounds = (position: Point): WorldRect => {
+  const centre = controlCentre(position);
+  const reach = CONTROL_RADIUS * 1.5;
+
+  return {
+    minX: centre.x - reach,
+    maxX: centre.x + reach,
+    minY: centre.y - reach,
+    maxY: centre.y + reach,
+  };
+};
+
+/**
+ * The body: what the card shows once it is open.
+ *
+ * ```
+ *  ┌────────────────────────────────────────────┐
+ *  │ ⬢  App Server                  ×6   [⌄]    │  the strip — never moves
+ *  │▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓┊░░░░░░░░░░░░░░░░░░░░░░░│
+ *  ├────────────────────────────────────────────┤
+ *  │  saturated — past capacity                 │
+ *  │  replicas          [−]   6   [+]           │
+ *  │  util      333%      p99      79.7ms       │
+ *  │  errors     93%      shed        41%       │
+ *  │  queued      18                            │
+ *  └────────────────────────────────────────────┘
+ * ```
+ *
+ * TWO COLUMNS for the stats, which is what keeps the open card from being absurd:
+ * five figures down one column is 90 units of body, and paired they are 54. The
+ * card is 192 wide and `p99 79.7ms` is about 69px at 13px, so two fit across with
+ * room to spare — the same width that could not hold three slots on ONE row holds
+ * two columns over three rows comfortably.
+ *
+ * One layout object rather than an anchor function per part. There are eleven
+ * anchors here and eleven exported functions would be eleven chances for the
+ * renderer to reach for the wrong one; indexing `stats[3]` cannot pick the label
+ * of a row it did not mean.
+ */
+const BODY = {
+  inset: 12,
+  padTop: 10,
+  padBottom: 10,
+  statusHeight: 18,
+  stepperHeight: 26,
+  statHeight: 18,
+  statRows: 3,
+  gap: 5,
+  plate: 20,
+  get height() {
+    return (
+      this.padTop +
+      this.statusHeight +
+      this.gap +
+      this.stepperHeight +
+      this.gap +
+      this.statRows * this.statHeight +
+      this.padBottom
+    );
+  },
+};
+
+export const CARD_BODY_HEIGHT = BODY.height;
+
+export interface CardBodyLayout {
+  /** Left-anchored, full width. */
+  status: Point;
+  /**
+   * The count sits BETWEEN its plates, so revealing them does not move it — it
+   * is the same `Text` the strip shows at the row's end, re-anchored.
+   *
+   * Spaced by whole plate widths rather than by eye: `×12` is about 30 units and
+   * the first attempt put the count 26 from the right edge, which ran it straight
+   * through the `+`.
+   */
+  stepper: { minus: WorldRect; count: Point; plus: WorldRect };
+  /** Row-major, two per row: label left-anchored, value right-anchored. */
+  stats: { label: Point; value: Point }[];
+}
+
+export const cardBodyLayout = (position: Point): CardBodyLayout => {
+  const strip = nodeBounds(position);
+  const left = strip.minX + BODY.inset;
+  const right = strip.maxX - BODY.inset;
+  const midpoint = (strip.minX + strip.maxX) / 2;
+
+  // Downward from the strip's foot, so a row's y falls as its index rises.
+  const statusY = strip.minY - BODY.padTop - BODY.statusHeight / 2;
+  const stepperY = statusY - BODY.statusHeight / 2 - BODY.gap - BODY.stepperHeight / 2;
+  const firstStatY = stepperY - BODY.stepperHeight / 2 - BODY.gap - BODY.statHeight / 2;
+
+  const plate = (centreX: number): WorldRect => ({
+    minX: centreX - BODY.plate / 2,
+    maxX: centreX + BODY.plate / 2,
+    minY: stepperY - BODY.plate / 2,
+    maxY: stepperY + BODY.plate / 2,
+  });
+
+  return {
+    status: { x: left, y: statusY },
+    stepper: {
+      minus: plate(right - BODY.plate * 3.5),
+      count: { x: right - BODY.plate * 2, y: stepperY },
+      plus: plate(right - BODY.plate / 2),
+    },
+    stats: Array.from({ length: BODY.statRows * 2 }, (_, index) => {
+      const y = firstStatY - Math.floor(index / 2) * BODY.statHeight;
+      const isRightColumn = index % 2 === 1;
+
+      return {
+        label: { x: isRightColumn ? midpoint + BODY.gap : left, y },
+        value: { x: isRightColumn ? right : midpoint - BODY.gap, y },
+      };
+    }),
+  };
+};
 
 /**
  * How much room the name has before it reaches the count.
