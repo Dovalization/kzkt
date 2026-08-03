@@ -3,6 +3,7 @@ import { placedNodes, resolvePositions } from "./layout";
 import {
   cardBodyLayout,
   cardBounds,
+  cardScale,
   containsPoint,
   controlBounds,
   portAnchors,
@@ -65,15 +66,21 @@ const hitWithin = (
   world: Point,
   isOpen: boolean,
 ): Hit | undefined => {
+  // The TARGET scale, matching `cardBounds` — for the ~200ms of a growth the hit
+  // areas are where the card is going rather than where it is.
+  const scale = cardScale(isOpen ? 1 : 0);
+
   const port = component
-    ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
+    ? portAnchors(position, component, scale).find((anchor) =>
+        containsPoint(portBounds(anchor, scale), world),
+      )
     : undefined;
   if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
 
-  if (containsPoint(controlBounds(position), world)) return { kind: "toggle", nodeId };
+  if (containsPoint(controlBounds(position, scale), world)) return { kind: "toggle", nodeId };
 
   if (isOpen) {
-    const { stepper } = cardBodyLayout(position);
+    const { stepper } = cardBodyLayout(position, scale);
     if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
     if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
   }

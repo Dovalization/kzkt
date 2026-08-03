@@ -47,6 +47,24 @@ import type { ComponentDef } from "./schema";
 /** Four minor grid cells wide, one tall. */
 export const NODE_FOOTPRINT = { width: 192, height: 48 };
 
+/**
+ * How much bigger an open card is, and why this is a SCALE rather than an outset.
+ *
+ * It began as three units of outset — enough to say "this one is open" without
+ * moving anything. A quarter is a different thing: at 192 wide it pushes each
+ * edge out 24 units, which is far enough that a port left behind on the old edge
+ * would sit visibly inside the card with its edge stopping short of it.
+ *
+ * So everything scales about the node's own centre, ports included, and the edges
+ * follow — which is the right reading anyway: an opening card pulls its
+ * connections with it rather than growing out from under them. Every function
+ * here takes the factor for that reason, and the renderer derives it once per
+ * node from the eased `open`.
+ */
+const OPEN_SCALE = 0.25;
+
+export const cardScale = (open: number): number => 1 + Math.min(1, Math.max(0, open)) * OPEN_SCALE;
+
 export interface WorldRect {
   minX: number;
   maxX: number;
@@ -54,11 +72,11 @@ export interface WorldRect {
   maxY: number;
 }
 
-export const nodeBounds = (position: Point): WorldRect => ({
-  minX: position.x - NODE_FOOTPRINT.width / 2,
-  maxX: position.x + NODE_FOOTPRINT.width / 2,
-  minY: position.y - NODE_FOOTPRINT.height / 2,
-  maxY: position.y + NODE_FOOTPRINT.height / 2,
+export const nodeBounds = (position: Point, scale = 1): WorldRect => ({
+  minX: position.x - (NODE_FOOTPRINT.width * scale) / 2,
+  maxX: position.x + (NODE_FOOTPRINT.width * scale) / 2,
+  minY: position.y - (NODE_FOOTPRINT.height * scale) / 2,
+  maxY: position.y + (NODE_FOOTPRINT.height * scale) / 2,
 });
 
 export const containsPoint = (rect: WorldRect, point: Point): boolean =>
@@ -83,10 +101,10 @@ export const rectCentre = (rect: WorldRect): Point => ({
  */
 const GAUGE = { height: 6 };
 
-export const utilisationBarBounds = (position: Point): WorldRect => {
-  const bounds = nodeBounds(position);
+export const utilisationBarBounds = (position: Point, scale = 1): WorldRect => {
+  const bounds = nodeBounds(position, scale);
 
-  return { ...bounds, maxY: bounds.minY + GAUGE.height };
+  return { ...bounds, maxY: bounds.minY + GAUGE.height * scale };
 };
 
 /**
@@ -97,8 +115,12 @@ export const utilisationBarBounds = (position: Point): WorldRect => {
  * the deliberate trade: the reveal carries the figure, and the status mark is
  * what tells you to open it.
  */
-export const utilisationFillBounds = (position: Point, utilisation: number): WorldRect => {
-  const track = utilisationBarBounds(position);
+export const utilisationFillBounds = (
+  position: Point,
+  utilisation: number,
+  scale = 1,
+): WorldRect => {
+  const track = utilisationBarBounds(position, scale);
   const filled = Math.min(1, Math.max(0, utilisation));
 
   return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
@@ -116,12 +138,12 @@ const ERROR_BADGE = { radius: 8, overhang: 2 };
 
 export const ERROR_BADGE_RADIUS = ERROR_BADGE.radius;
 
-export const errorBadgeCentre = (position: Point): Point => {
-  const bounds = nodeBounds(position);
+export const errorBadgeCentre = (position: Point, scale = 1): Point => {
+  const bounds = nodeBounds(position, scale);
 
   return {
-    x: bounds.maxX - ERROR_BADGE.overhang,
-    y: bounds.maxY - ERROR_BADGE.overhang,
+    x: bounds.maxX - ERROR_BADGE.overhang * scale,
+    y: bounds.maxY - ERROR_BADGE.overhang * scale,
   };
 };
 
@@ -142,29 +164,29 @@ const ROW = {
   controlInset: 24,
 };
 
-const rowCentreY = (position: Point): number => {
-  const bounds = nodeBounds(position);
+const rowCentreY = (position: Point, scale = 1): number => {
+  const bounds = nodeBounds(position, scale);
 
-  return (bounds.maxY + bounds.minY + GAUGE.height) / 2;
+  return (bounds.maxY + bounds.minY + GAUGE.height * scale) / 2;
 };
 
 export const TYPE_ICON_RADIUS = 9;
 
-export const typeIconCentre = (position: Point): Point => ({
-  x: nodeBounds(position).minX + ROW.iconInset,
-  y: rowCentreY(position),
+export const typeIconCentre = (position: Point, scale = 1): Point => ({
+  x: nodeBounds(position, scale).minX + ROW.iconInset * scale,
+  y: rowCentreY(position, scale),
 });
 
 /** Left-anchored, starting where the mark ends. */
-export const nameAnchor = (position: Point): Point => ({
-  x: nodeBounds(position).minX + ROW.iconInset + TYPE_ICON_RADIUS + ROW.nameGap,
-  y: rowCentreY(position),
+export const nameAnchor = (position: Point, scale = 1): Point => ({
+  x: nodeBounds(position, scale).minX + (ROW.iconInset + TYPE_ICON_RADIUS + ROW.nameGap) * scale,
+  y: rowCentreY(position, scale),
 });
 
 /** Right-anchored. The count stays on the face; only its controls moved. */
-export const replicaAnchor = (position: Point): Point => ({
-  x: nodeBounds(position).maxX - ROW.replicaInset,
-  y: rowCentreY(position),
+export const replicaAnchor = (position: Point, scale = 1): Point => ({
+  x: nodeBounds(position, scale).maxX - ROW.replicaInset * scale,
+  y: rowCentreY(position, scale),
 });
 
 /**
@@ -187,19 +209,12 @@ export const replicaAnchor = (position: Point): Point => ({
  * one: the region it covers is the empty board just below a card, where there is
  * nothing else to hit.
  */
-const LIFT = 3;
-
 export const cardBounds = (position: Point, open = 0): WorldRect => {
-  const strip = nodeBounds(position);
   const fraction = Math.min(1, Math.max(0, open));
-  const lift = LIFT * fraction;
+  const scale = cardScale(fraction);
+  const strip = nodeBounds(position, scale);
 
-  return {
-    minX: strip.minX - lift,
-    maxX: strip.maxX + lift,
-    maxY: strip.maxY + lift,
-    minY: strip.minY - fraction * BODY.height - lift,
-  };
+  return { ...strip, minY: strip.minY - fraction * BODY.height * scale };
 };
 
 /**
@@ -223,15 +238,15 @@ export const cardBounds = (position: Point, open = 0): WorldRect => {
  */
 export const CONTROL_RADIUS = 11;
 
-export const controlCentre = (position: Point): Point => ({
-  x: nodeBounds(position).maxX - ROW.controlInset,
-  y: rowCentreY(position),
+export const controlCentre = (position: Point, scale = 1): Point => ({
+  x: nodeBounds(position, scale).maxX - ROW.controlInset * scale,
+  y: rowCentreY(position, scale),
 });
 
 /** Deliberately larger than the glyph, the same way a port's hit area is. */
-export const controlBounds = (position: Point): WorldRect => {
-  const centre = controlCentre(position);
-  const reach = CONTROL_RADIUS * 1.5;
+export const controlBounds = (position: Point, scale = 1): WorldRect => {
+  const centre = controlCentre(position, scale);
+  const reach = CONTROL_RADIUS * 1.5 * scale;
 
   return {
     minX: centre.x - reach,
@@ -309,38 +324,40 @@ export interface CardBodyLayout {
   stats: { label: Point; value: Point }[];
 }
 
-export const cardBodyLayout = (position: Point): CardBodyLayout => {
-  const strip = nodeBounds(position);
-  const left = strip.minX + BODY.inset;
-  const right = strip.maxX - BODY.inset;
+export const cardBodyLayout = (position: Point, scale = 1): CardBodyLayout => {
+  const strip = nodeBounds(position, scale);
+  const left = strip.minX + BODY.inset * scale;
+  const right = strip.maxX - BODY.inset * scale;
   const midpoint = (strip.minX + strip.maxX) / 2;
+  const gap = BODY.gap * scale;
+  const plateSize = BODY.plate * scale;
 
   // Downward from the strip's foot, so a row's y falls as its index rises.
-  const statusY = strip.minY - BODY.padTop - BODY.statusHeight / 2;
-  const stepperY = statusY - BODY.statusHeight / 2 - BODY.gap - BODY.stepperHeight / 2;
-  const firstStatY = stepperY - BODY.stepperHeight / 2 - BODY.gap - BODY.statHeight / 2;
+  const statusY = strip.minY - (BODY.padTop + BODY.statusHeight / 2) * scale;
+  const stepperY = statusY - (BODY.statusHeight / 2 + BODY.stepperHeight / 2) * scale - gap;
+  const firstStatY = stepperY - (BODY.stepperHeight / 2 + BODY.statHeight / 2) * scale - gap;
 
   const plate = (centreX: number): WorldRect => ({
-    minX: centreX - BODY.plate / 2,
-    maxX: centreX + BODY.plate / 2,
-    minY: stepperY - BODY.plate / 2,
-    maxY: stepperY + BODY.plate / 2,
+    minX: centreX - plateSize / 2,
+    maxX: centreX + plateSize / 2,
+    minY: stepperY - plateSize / 2,
+    maxY: stepperY + plateSize / 2,
   });
 
   return {
     status: { x: left, y: statusY },
     stepper: {
-      minus: plate(right - BODY.plate * 3.5),
-      count: { x: right - BODY.plate * 2, y: stepperY },
-      plus: plate(right - BODY.plate / 2),
+      minus: plate(right - plateSize * 3.5),
+      count: { x: right - plateSize * 2, y: stepperY },
+      plus: plate(right - plateSize / 2),
     },
     stats: Array.from({ length: BODY.statRows * 2 }, (_, index) => {
-      const y = firstStatY - Math.floor(index / 2) * BODY.statHeight;
+      const y = firstStatY - Math.floor(index / 2) * BODY.statHeight * scale;
       const isRightColumn = index % 2 === 1;
 
       return {
-        label: { x: isRightColumn ? midpoint + BODY.gap : left, y },
-        value: { x: isRightColumn ? right : midpoint - BODY.gap, y },
+        label: { x: isRightColumn ? midpoint + gap : left, y },
+        value: { x: isRightColumn ? right : midpoint - gap, y },
       };
     }),
   };
@@ -374,8 +391,8 @@ export interface PortAnchor {
  * Left to right because that is how a request path reads, and because
  * drag-from-output is the primary way nodes get added.
  */
-export function portAnchors(position: Point, component: ComponentDef): PortAnchor[] {
-  const bounds = nodeBounds(position);
+export function portAnchors(position: Point, component: ComponentDef, scale = 1): PortAnchor[] {
+  const bounds = nodeBounds(position, scale);
   const spread = (index: number, count: number) =>
     bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);
 
@@ -397,9 +414,13 @@ export function portAnchors(position: Point, component: ComponentDef): PortAncho
 }
 
 /** A port's hit area, which is deliberately larger than the dot that marks it. */
-export const portBounds = (anchor: PortAnchor): WorldRect => ({
-  minX: anchor.point.x - PORT_RADIUS * 1.8,
-  maxX: anchor.point.x + PORT_RADIUS * 1.8,
-  minY: anchor.point.y - PORT_RADIUS * 1.8,
-  maxY: anchor.point.y + PORT_RADIUS * 1.8,
-});
+export const portBounds = (anchor: PortAnchor, scale = 1): WorldRect => {
+  const reach = PORT_RADIUS * 1.8 * scale;
+
+  return {
+    minX: anchor.point.x - reach,
+    maxX: anchor.point.x + reach,
+    minY: anchor.point.y - reach,
+    maxY: anchor.point.y + reach,
+  };
+};

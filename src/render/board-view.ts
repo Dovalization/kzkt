@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import {
+  cardScale,
   CONTROL_RADIUS,
   controlCentre,
   ERROR_BADGE_RADIUS,
@@ -302,24 +303,40 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawGlyphs(
       icons,
       iconPool,
-      (drawable) => projector.project(typeIconCentre(drawable.position)),
-      (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
+      (drawable) => projector.project(typeIconCentre(drawable.position, cardScale(drawable.open))),
+      (drawable) =>
+        Math.max(
+          4,
+          TYPE_ICON_RADIUS * projector.scaleAt(drawable.position) * cardScale(drawable.open),
+        ),
       drawables,
       typeGlyphFor(PALETTE.labelDim),
     );
     drawGlyphs(
       icons,
       togglePool,
-      (drawable) => projector.project(controlCentre(drawable.position)),
-      (drawable) => Math.max(4, CONTROL_RADIUS * 0.75 * projector.scaleAt(drawable.position)),
+      (drawable) => projector.project(controlCentre(drawable.position, cardScale(drawable.open))),
+      (drawable) =>
+        Math.max(
+          4,
+          CONTROL_RADIUS * 0.75 * projector.scaleAt(drawable.position) * cardScale(drawable.open),
+        ),
       drawables,
       toggleGlyphFor,
     );
     drawGlyphs(
       icons,
       badgePool,
-      (drawable) => projector.project(errorBadgeCentre(drawable.position)),
-      (drawable) => Math.max(2.5, ERROR_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position)),
+      (drawable) =>
+        projector.project(errorBadgeCentre(drawable.position, cardScale(drawable.open))),
+      (drawable) =>
+        Math.max(
+          2.5,
+          ERROR_BADGE_RADIUS *
+            0.62 *
+            projector.scaleAt(drawable.position) *
+            cardScale(drawable.open),
+        ),
       drawables,
       badgeGlyphFor,
     );

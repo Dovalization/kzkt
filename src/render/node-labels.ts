@@ -7,7 +7,13 @@ import {
   formatUtilisation,
   shedFractionOf,
 } from "@/engine/format";
-import { cardBodyLayout, nameAnchor, nameWidthBudget, replicaAnchor } from "@/engine/node-geometry";
+import {
+  cardBodyLayout,
+  cardScale,
+  nameAnchor,
+  nameWidthBudget,
+  replicaAnchor,
+} from "@/engine/node-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { PALETTE } from "./palette";
@@ -169,8 +175,10 @@ export const drawLabels = (
       pool.set(drawable.id, labels);
     }
 
-    const { position } = drawable;
-    const scale = Math.max(0.35, projector.scaleAt(position));
+    const { position, open } = drawable;
+    const grown = cardScale(open);
+    // The card's own scale multiplies the projector's, so text grows with the box.
+    const scale = Math.max(0.35, projector.scaleAt(position)) * grown;
 
     const raw = drawable.component?.name ?? drawable.id;
     const budget = nameWidthBudget(position);
@@ -193,7 +201,7 @@ export const drawLabels = (
       text.scale.set(scale);
     };
 
-    place(labels.name, nameAnchor(position));
+    place(labels.name, nameAnchor(position, grown));
 
     /*
      * The count moves when the card opens: on the strip it is text at the row's
@@ -201,13 +209,13 @@ export const drawLabels = (
      * `Text`, two homes — which is why it is centre-anchored, so neither reading
      * is off-centre.
      */
-    const { state, open } = drawable;
-    const layout = cardBodyLayout(position);
+    const { state } = drawable;
+    const layout = cardBodyLayout(position, grown);
     const isOpen = open > 0.9;
     // Right-anchored on the strip so it stops short of the toggle; centred once
     // it is between the plates, so neither reading sits off its own axis.
     labels.replicas.anchor.set(isOpen ? 0.5 : 1, 0.5);
-    place(labels.replicas, isOpen ? layout.stepper.count : replicaAnchor(position));
+    place(labels.replicas, isOpen ? layout.stepper.count : replicaAnchor(position, grown));
 
     // The body appears over the last tenth of the growth. Pixi has no cheap clip
     // here, so anything faded in earlier would show outside a card still growing.

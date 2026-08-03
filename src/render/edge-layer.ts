@@ -1,6 +1,7 @@
 import { type Graphics } from "pixi.js";
 
 import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
+import { cardScale } from "@/engine/node-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
 import { ASYNC_DASH, dashSpeed, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
@@ -126,8 +127,14 @@ export const drawEdges = (
     const to = byId.get(edge.to.node);
     if (!from || !to) return;
 
-    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
-    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
+    const start = edgeAnchorPoint(
+      from.position,
+      from.component,
+      "out",
+      edge.from.port,
+      cardScale(from.open),
+    );
+    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port, cardScale(to.open));
     const bow = edgeControlPoint(start, end);
 
     const startScreen = projector.project(start);

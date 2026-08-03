@@ -4,6 +4,7 @@ import { placedNodes } from "@/engine/layout";
 import {
   cardBodyLayout,
   cardBounds,
+  cardScale,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
   nodeBounds,
@@ -128,6 +129,9 @@ export const drawNodes = (
       const status = state?.status;
 
       const card = cardBounds(position, open);
+      // Every part of this node is laid out at its own scale, so an open card
+      // grows as one object rather than a box around unchanged contents.
+      const grown = cardScale(open);
 
       if (traceRect(graphics, projector, card)) {
         graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
@@ -137,7 +141,7 @@ export const drawNodes = (
       // it to divide from. The gauge sits just above it, so together they read as
       // the header rule an accordion has.
       if (open > 0.02) {
-        const foot = nodeBounds(position).minY;
+        const foot = nodeBounds(position, grown).minY;
         const left = projector.project({ x: card.minX, y: foot });
         const right = projector.project({ x: card.maxX, y: foot });
 
@@ -148,15 +152,16 @@ export const drawNodes = (
       }
 
       if (open > 0.9) {
-        drawCardBody(graphics, projector, position, scale, (open - 0.9) / 0.1);
+        drawCardBody(graphics, projector, position, scale * grown, grown, (open - 0.9) / 0.1);
       }
 
       if (state) {
-        drawUtilisationBar(graphics, projector, position, state, component, scale);
+        drawUtilisationBar(graphics, projector, position, state, component, scale * grown, grown);
 
         // After the gauge, so the badge overlaps its corner rather than the reverse.
         const badge = badgeColourFor(state);
-        if (badge !== undefined) drawStatusBadge(graphics, projector, position, badge, scale);
+        if (badge !== undefined)
+          drawStatusBadge(graphics, projector, position, badge, scale * grown, grown);
       }
 
       // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -175,7 +180,7 @@ export const drawNodes = (
           color: outline,
           // An open card is lifted, so its edge carries a little more weight — the
           // same cue the outset gives, on the channel a 3-unit outset cannot.
-          width: Math.max(1, (selected ? 2.6 : 1.7 + open * 0.7) * scale),
+          width: Math.max(1, (selected ? 2.6 : 1.7) * scale * grown),
         });
       }
 
@@ -187,7 +192,7 @@ export const drawNodes = (
       // when you need to see every port, not just this node's.
       const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
 
-      portAnchors(position, component).forEach((anchor) => {
+      portAnchors(position, component, grown).forEach((anchor) => {
         const centre = projector.project(anchor.point);
         graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
           color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
@@ -240,9 +245,10 @@ const drawCardBody = (
   projector: Projector,
   position: Point,
   scale: number,
+  grown: number,
   alpha: number,
 ): void => {
-  const { stepper } = cardBodyLayout(position);
+  const { stepper } = cardBodyLayout(position, grown);
 
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
@@ -283,8 +289,9 @@ const drawStatusBadge = (
   position: Point,
   colour: number,
   scale: number,
+  grown: number,
 ): void => {
-  const centre = projector.project(errorBadgeCentre(position));
+  const centre = projector.project(errorBadgeCentre(position, grown));
   const radius = Math.max(3, ERROR_BADGE_RADIUS * scale);
 
   graphics.circle(centre.x, centre.y, radius).fill({ color: colour, alpha: 0.97 });
@@ -317,18 +324,19 @@ const drawUtilisationBar = (
   state: NodeState,
   component: ComponentDef | undefined,
   scale: number,
+  grown: number,
 ): void => {
   const shedAbove = component?.capacity.shedAbove;
   if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
 
-  const track = utilisationBarBounds(position);
+  const track = utilisationBarBounds(position, grown);
   if (!traceRect(graphics, projector, track)) return;
   // Opaque, not 0.85 — bleeding the face through the track was half of why
   // it read as flat.
   graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
   if (state.utilisation > 0) {
-    const fill = utilisationFillBounds(position, state.utilisation);
+    const fill = utilisationFillBounds(position, state.utilisation, grown);
     // Below about a world unit the quad degenerates and Pixi draws a hairline
     // artefact at the left edge, which reads as a node under load when it is
     // not. A sliver of traffic is what the colour and the readout are for.
