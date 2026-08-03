@@ -176,11 +176,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // `app.screen` is the view rectangle in stage coordinates, which is what
     // Graphics draws in. `renderer.width` is device pixels and would put the
     // projection centre in the wrong place under autoDensity.
-    const projector = createProjector(loop.camera, {
-      width: app.screen.width,
-      height: app.screen.height,
-    });
-    drawBoard(board, projector, loop.camera);
+    const screen = { width: app.screen.width, height: app.screen.height };
+    const projector = createProjector(loop.camera, screen);
+    drawBoard(board, projector, loop.camera, screen);
 
     const drawables = loop.scene
       ? drawableNodes(loop.scene, loop.components, projector, loop.solution)

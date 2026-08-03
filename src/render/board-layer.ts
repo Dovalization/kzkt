@@ -1,129 +1,199 @@
 import { type Graphics } from "pixi.js";
 
-import { type Camera, type Projector } from "@/engine/projection";
+import { type Camera, type Point, type Projector, type ScreenSize } from "@/engine/projection";
 
 import { PALETTE } from "./palette";
 
 /**
- * The ground plane: field, grid, and the depth cue that makes a vanishing point
- * read as distance rather than as a skewed rectangle.
+ * The ground plane: field, grid, and the falloff that gives the board a centre.
  */
 
-/**
- * Board extent in world units, relative to the camera focus.
- *
- * Asymmetric on purpose. The camera sits behind the focus at ground distance
- * `distance * cos(pitch)`, so a board that reaches as far toward the viewer as
- * it does away from them puts its near edge on top of the lens — where scale
- * goes to infinity and the grid fans out into noise. Reaching further away
- * than toward is also what you actually want to see under a pitched camera.
- */
-const BOARD = { near: 700, far: 2600, lateral: 2600 };
 const GRID_MINOR_STEP = 48;
 const GRID_MAJOR_EVERY = 5;
+const GRID_MAJOR_STEP = GRID_MINOR_STEP * GRID_MAJOR_EVERY;
+
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
 
+const ramp = (value: number, low: number, high: number): number =>
+  Math.min(Math.max((value - low) / Math.max(high - low, 1e-6), 0), 1);
+
 /**
- * Alpha from depth, so the board recedes rather than tiling flat.
+ * How much a line dims with distance from what the camera is looking at.
  *
- * Under a pitched camera this is not decoration — near-to-far brightness is
- * how the vanishing point reads as distance instead of as a skewed rectangle.
+ * This replaces a depth fade that had stopped being able to fade. It read
+ * `depthAt` and interpolated near-to-far brightness, which under a pitched
+ * camera is not decoration — it is how a vanishing point reads as distance
+ * rather than as a skewed rectangle. Square-on, `depthAt` returns ONE value for
+ * every point on the ground plane, so `near` and `far` were equal and the whole
+ * thing evaluated to its own `bright` argument on every line. Twenty lines of
+ * machinery computing a constant.
+ *
+ * Distance from the FOCUS is the spatial quantity that still varies, and it is
+ * honest about what it encodes: not how far away the board is — it is flat and
+ * uniformly far — but how far from the middle of your attention.
+ *
+ * Each family measures along its own axis, because that is the only distance a
+ * full-length line has: a vertical line is everywhere the same distance from
+ * `focusX`, so there is nothing to interpolate along its length. The two
+ * families together darken the corners, where both are far, and leave the
+ * middle lit.
+ *
+ * Gentle on purpose. Panning moves the focus, so anything steeper would make
+ * the grid pulse as you drag rather than sit still under the nodes.
  */
-const depthAlpha = (depth: number, near: number, far: number, bright: number, faint: number) => {
-  const t = Math.min(Math.max((depth - near) / Math.max(far - near, 1), 0), 1);
-  return lerp(bright, faint, t);
-};
+const FALLOFF = { centre: 1, edge: 0.45 };
+
+/**
+ * Minor lines fade out once they are too close together to read as a grid.
+ *
+ * At the minimum zoom of 0.25 a 48-unit step is twelve screen pixels, which is
+ * not a grid — it is a hatch, and it moirés against the pixel raster as you
+ * pan. The majors are five steps apart, so they are sixty pixels at that zoom
+ * and carry the board on their own.
+ *
+ * This is the zoom response the flat fade never had, and it is the honest one
+ * under this camera: zoom is a real change in how much you can see, where depth
+ * is not a quantity the ground plane has any more. Below `hidden` the minors are
+ * not drawn at all rather than drawn at an alpha nobody can see — same picture,
+ * a hundred and eighty fewer strokes at the zoom that needs them least.
+ */
+const MINOR_SPACING = { hidden: 10, full: 22 };
+
+/** Alpha at the focus, before the falloff scales it down toward the edges. */
+const GRID_ALPHA = { major: 0.4, minor: 0.24 };
 
 interface GridLine {
-  from: { x: number; y: number };
-  to: { x: number; y: number };
+  from: Point;
+  to: Point;
   major: boolean;
+  /** Already scaled by distance from the focus, so the draw loop just multiplies. */
+  falloff: number;
 }
 
-interface BoardRect {
+export interface BoardRect {
   minX: number;
   maxX: number;
   minY: number;
   maxY: number;
 }
 
-const boardRect = (camera: Camera): BoardRect => ({
-  minX: camera.focusX - BOARD.lateral,
-  maxX: camera.focusX + BOARD.lateral,
-  minY: camera.focusY - BOARD.near,
-  maxY: camera.focusY + BOARD.far,
-});
+/**
+ * The world rectangle the screen can see, plus a step of margin.
+ *
+ * Derived rather than fixed. It used to be `{ near: 700, far: 2600, lateral:
+ * 2600 }` — asymmetric, because a pitched camera sits BEHIND its focus, and a
+ * board reaching as far toward the viewer as away from them would have put its
+ * near edge on the lens where scale goes to infinity.
+ *
+ * Square-on there is no near edge and no horizon, and the constant became a
+ * bug rather than merely stale: at the minimum zoom the screen sees about 7,600
+ * world units across and the board was 5,200 wide, so the field's own edge sat
+ * on screen with bare background past it. Vertically it was worse, because 700
+ * toward the viewer against 2,600 away is visibly off-centre.
+ *
+ * Two opposite screen corners give the rectangle exactly — square-on, the
+ * visible region IS an axis-aligned rectangle in world space, which is the
+ * other thing the reduction bought.
+ */
+export const visibleRect = (projector: Projector, screen: ScreenSize): BoardRect | null => {
+  const topLeft = projector.unprojectGround({ x: 0, y: 0 });
+  const bottomRight = projector.unprojectGround({ x: screen.width, y: screen.height });
+  if (!topLeft || !bottomRight) return null;
 
-const stepsBetween = (from: number, to: number): number[] => {
-  const first = Math.ceil(from / GRID_MINOR_STEP);
-  const last = Math.floor(to / GRID_MINOR_STEP);
+  // A step of margin, so a line arrives already at full width instead of
+  // appearing at the screen edge mid-pan.
+  return {
+    minX: Math.min(topLeft.x, bottomRight.x) - GRID_MINOR_STEP,
+    maxX: Math.max(topLeft.x, bottomRight.x) + GRID_MINOR_STEP,
+    minY: Math.min(topLeft.y, bottomRight.y) - GRID_MINOR_STEP,
+    maxY: Math.max(topLeft.y, bottomRight.y) + GRID_MINOR_STEP,
+  };
+};
+
+const stepsBetween = (from: number, to: number, step: number): number[] => {
+  const first = Math.ceil(from / step);
+  const last = Math.floor(to / step);
   return Array.from({ length: Math.max(last - first + 1, 0) }, (_, index) => first + index);
 };
 
-const collectGridLines = (rect: BoardRect): GridLine[] => [
-  ...stepsBetween(rect.minX, rect.maxX).map((index) => ({
-    from: { x: index * GRID_MINOR_STEP, y: rect.minY },
-    to: { x: index * GRID_MINOR_STEP, y: rect.maxY },
-    major: index % GRID_MAJOR_EVERY === 0,
-  })),
-  ...stepsBetween(rect.minY, rect.maxY).map((index) => ({
-    from: { x: rect.minX, y: index * GRID_MINOR_STEP },
-    to: { x: rect.maxX, y: index * GRID_MINOR_STEP },
-    major: index % GRID_MAJOR_EVERY === 0,
-  })),
-];
+/**
+ * One family of lines, at one step, already carrying its falloff.
+ *
+ * `step` rather than a fixed minor step with a modulo test, because when the
+ * minors are skipped the majors have to be walked at their own spacing — a
+ * modulo over a step nobody is drawing would iterate five times as many indices
+ * to keep one in five.
+ */
+const linesAt = (rect: BoardRect, camera: Camera, step: number, major: boolean): GridLine[] => {
+  const halfWidth = (rect.maxX - rect.minX) / 2;
+  const halfHeight = (rect.maxY - rect.minY) / 2;
+  const fade = (offset: number, halfExtent: number) =>
+    lerp(FALLOFF.centre, FALLOFF.edge, ramp(Math.abs(offset), 0, halfExtent));
 
-export const drawBoard = (board: Graphics, projector: Projector, camera: Camera): void => {
+  return [
+    ...stepsBetween(rect.minX, rect.maxX, step).map((index) => ({
+      from: { x: index * step, y: rect.minY },
+      to: { x: index * step, y: rect.maxY },
+      major,
+      falloff: fade(index * step - camera.focusX, halfWidth),
+    })),
+    ...stepsBetween(rect.minY, rect.maxY, step).map((index) => ({
+      from: { x: rect.minX, y: index * step },
+      to: { x: rect.maxX, y: index * step },
+      major,
+      falloff: fade(index * step - camera.focusY, halfHeight),
+    })),
+  ];
+};
+
+export const drawBoard = (
+  board: Graphics,
+  projector: Projector,
+  camera: Camera,
+  screen: ScreenSize,
+): void => {
   board.clear();
 
-  const rect = boardRect(camera);
+  const rect = visibleRect(projector, screen);
+  if (!rect) return;
+
   const corners = [
     { x: rect.minX, y: rect.minY },
     { x: rect.maxX, y: rect.minY },
     { x: rect.maxX, y: rect.maxY },
     { x: rect.minX, y: rect.maxY },
-  ];
-  if (corners.some((corner) => projector.depthAt(corner) <= 0)) return;
+  ].map((corner) => projector.project(corner));
 
-  const projected = corners.map((corner) => projector.project(corner));
-  const [first, ...rest] = projected;
+  const [first, ...rest] = corners;
   if (!first) return;
 
   board.moveTo(first.x, first.y);
   rest.forEach((point) => board.lineTo(point.x, point.y));
   board.closePath().fill(PALETTE.field);
 
-  const near = projector.depthAt({ x: camera.focusX, y: rect.minY });
-  const far = projector.depthAt({ x: camera.focusX, y: rect.maxY });
+  // Uniform across the plane, so it is asked once rather than per line.
+  const scale = projector.scaleAt({ x: camera.focusX, y: camera.focusY });
+  const minorStrength = ramp(GRID_MINOR_STEP * scale, MINOR_SPACING.hidden, MINOR_SPACING.full);
 
-  // Minors first so the majors overdraw them.
-  const lines = collectGridLines(rect);
-  [false, true].forEach((major) => {
-    lines
-      .filter((line) => line.major === major)
-      .forEach((line) => {
-        if (projector.depthAt(line.from) <= 0 || projector.depthAt(line.to) <= 0) return;
+  const lines = [
+    // Minors first, so the majors overdraw them at every crossing.
+    ...(minorStrength > 0 ? linesAt(rect, camera, GRID_MINOR_STEP, false) : []),
+    ...linesAt(rect, camera, GRID_MAJOR_STEP, true),
+  ];
 
-        const from = projector.project(line.from);
-        const to = projector.project(line.to);
-        const midpoint = {
-          x: (line.from.x + line.to.x) / 2,
-          y: (line.from.y + line.to.y) / 2,
-        };
-        const scale = projector.scaleAt(midpoint);
-        const depth = projector.depthAt(midpoint);
+  lines.forEach((line) => {
+    const from = projector.project(line.from);
+    const to = projector.project(line.to);
+    const alpha = line.falloff * (line.major ? GRID_ALPHA.major : GRID_ALPHA.minor * minorStrength);
 
-        board
-          .moveTo(from.x, from.y)
-          .lineTo(to.x, to.y)
-          .stroke({
-            color: major ? PALETTE.gridMajor : PALETTE.gridMinor,
-            width: Math.max(major ? 0.6 : 0.4, (major ? 1.4 : 0.9) * scale),
-            alpha: major
-              ? depthAlpha(depth, near, far, 0.34, 0.05)
-              : depthAlpha(depth, near, far, 0.2, 0.02),
-            cap: "round",
-          });
+    board
+      .moveTo(from.x, from.y)
+      .lineTo(to.x, to.y)
+      .stroke({
+        color: line.major ? PALETTE.gridMajor : PALETTE.gridMinor,
+        width: Math.max(line.major ? 0.6 : 0.4, (line.major ? 1.4 : 0.9) * scale),
+        alpha,
+        cap: "round",
       });
   });
 };

@@ -101,8 +101,13 @@ disagreement, it's rework.
   Two consequences to keep in mind before proposing board work. **Extruded faces are not
   expressible** — from directly above there is no side to see, and `height` survives only
   as a scale change. And **depth carries no information**: every ground point shares one
-  depth, so the grid's fade is flat and overlap resolves by draw order rather than by
-  distance.
+  depth, so overlap resolves by draw order rather than by distance, and `depthAt` is a
+  constant no visual channel can be keyed on. That last one bit twice — `picking.ts` had
+  to change its tie-break to prefer the later node, and the grid's depth fade silently
+  became a function returning its own `bright` argument. The grid fades on **distance from
+  the camera focus** now, and its minor lines fade by **screen spacing** rather than by
+  anything spatial; `render/board-layer.ts` has the reasoning. Reach for one of those two
+  before inventing a third — a new cue keyed on depth cannot work.
 
 **Rendering has two modes.** Dirty-set, render-on-demand while editing (ticker stopped);
 live ticker while simulating. Get this in early — retrofitting it is unpleasant.
