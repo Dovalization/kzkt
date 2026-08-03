@@ -104,6 +104,49 @@ export const utilisationFillBounds = (position: Point, utilisation: number): Wor
   return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
 };
 
+/**
+ * The error bar, in the inset between the utilisation track and the far edge.
+ *
+ * A second meter rather than a second colour on the first, because they are
+ * genuinely different questions and a node routinely answers them oppositely.
+ * The case is not hypothetical: `counterfactual.ts` records that a hard-down
+ * dependency fails FAST — its latency collapses to its own service time, so
+ * callers are never blocked, occupancy never rises, and `status` does not move
+ * at all. What moves is `errorRate`, from nothing to everything. Until this
+ * existed the board drew that caller healthy, at low utilisation, with a quick
+ * latency, while it failed every request — and only the blast-radius panel
+ * disagreed.
+ *
+ * Outward toward the far edge rather than inward, which is where the timeline
+ * puts its error track: inward is where the caption goes, and a meter over
+ * two lines of text is worse than a meter on the other side of the one it
+ * pairs with.
+ */
+const ERROR_BAR = { height: 4, gap: 2 };
+
+export const errorBarBounds = (position: Point): WorldRect => {
+  const track = utilisationBarBounds(position);
+
+  return {
+    minX: track.minX,
+    maxX: track.maxX,
+    minY: track.maxY + ERROR_BAR.gap,
+    maxY: track.maxY + ERROR_BAR.gap + ERROR_BAR.height,
+  };
+};
+
+/**
+ * The filled portion. Unlike utilisation this cannot exceed its track — a rate
+ * is a fraction of the requests that arrived — so there is nothing to clamp
+ * away and a full bar means every one of them failed.
+ */
+export const errorFillBounds = (position: Point, errorRate: number): WorldRect => {
+  const track = errorBarBounds(position);
+  const filled = Math.min(1, Math.max(0, errorRate));
+
+  return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
+};
+
 export const PORT_RADIUS = 11;
 
 export interface PortAnchor {

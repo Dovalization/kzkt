@@ -3,6 +3,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ERROR_FLOOR } from "@/engine/format";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { createSolveCache } from "@/lib/solve-cache";
 import { cn } from "@/lib/utils";
@@ -39,13 +40,6 @@ const MAX_POINTS = 24;
 
 /** Bars are relative to the tallest in view, with a floor so zero is visible. */
 const MIN_BAR_PERCENT = 4;
-
-/**
- * Where an error rate starts being worth a colour — the same 1% the traffic bar
- * uses, and for the same reason: a healthy system carries a baseline, and a
- * strip glowing faintly red forever is the nagging `docs/DESIGN.md` rules out.
- */
-const ERROR_FLOOR = 0.01;
 
 interface TimelinePoint {
   /** Index into the log; `-1` is the scene before any command. */

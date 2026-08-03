@@ -22,6 +22,20 @@
 const MAX_QUOTED_PERCENT = 999;
 
 /**
+ * Where an error rate starts being worth saying out loud.
+ *
+ * A healthy system carries a baseline — the registry gives every component a
+ * `baseErrorRate` — so a surface that reacts to any nonzero figure glows
+ * forever, which is the nagging `docs/DESIGN.md` rules out. One in a hundred
+ * requests failing is where a reader should look up.
+ *
+ * Here rather than beside any one of them because the traffic bar, the history
+ * timeline and the node face all draw the same line, and three copies of a
+ * threshold is how two of them end up somewhere else.
+ */
+export const ERROR_FLOOR = 0.01;
+
+/**
  * A node's utilisation as a percentage. `1` is exactly at capacity, so this
  * reads past 100% routinely and that is the point.
  */

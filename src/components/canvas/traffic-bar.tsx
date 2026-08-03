@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRps } from "@/engine/format";
+import { ERROR_FLOOR, formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +100,7 @@ export function TrafficBar() {
             baseline 0.1% glowing red forever is the nagging DESIGN.md rules
             out, and 1 in 100 requests failing is where a reader should look
             up. */}
-        <span className={cn(solution.system.errorRate >= 0.01 && "text-destructive")}>
+        <span className={cn(solution.system.errorRate >= ERROR_FLOOR && "text-destructive")}>
           {(solution.system.errorRate * 100).toFixed(1)}% errors
         </span>
       </div>

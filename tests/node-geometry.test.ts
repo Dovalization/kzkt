@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  errorBarBounds,
+  errorFillBounds,
   nodeBounds,
   stepperBounds,
   utilisationBarBounds,
@@ -64,6 +66,55 @@ describe("the utilisation bar", () => {
   it("tracks the node when it moves", () => {
     const moved = utilisationBarBounds({ x: 500, y: -200 });
     const origin = utilisationBarBounds(AT);
+
+    expect(moved.minX - origin.minX).toBeCloseTo(500, 6);
+    expect(moved.minY - origin.minY).toBeCloseTo(-200, 6);
+  });
+});
+
+describe("the error bar", () => {
+  it("sits inside the node, past the utilisation track", () => {
+    // Outward toward the far edge, in the inset. Inward is where the caption
+    // goes, and a meter over two lines of text is worse than one beside its
+    // pair.
+    const node = nodeBounds(AT);
+    const utilisation = utilisationBarBounds(AT);
+    const errors = errorBarBounds(AT);
+
+    expect(errors.minY).toBeGreaterThan(utilisation.maxY);
+    expect(errors.maxY).toBeLessThan(node.maxY);
+  });
+
+  it("shares the utilisation track's span, so the two read as a pair", () => {
+    expect(errorBarBounds(AT).minX).toBeCloseTo(utilisationBarBounds(AT).minX, 6);
+    expect(errorBarBounds(AT).maxX).toBeCloseTo(utilisationBarBounds(AT).maxX, 6);
+  });
+
+  it("stays clear of the replica stepper", () => {
+    [stepperBounds(AT, -1), stepperBounds(AT, 1)].forEach((stepper) => {
+      expect(stepper.maxY).toBeLessThan(errorBarBounds(AT).minY);
+    });
+  });
+
+  it("fills in proportion, and a total failure fills it", () => {
+    const track = errorBarBounds(AT);
+
+    expect(width(errorFillBounds(AT, 0.5))).toBeCloseTo(width(track) / 2, 6);
+    expect(width(errorFillBounds(AT, 1))).toBeCloseTo(width(track), 6);
+  });
+
+  it("cannot exceed its track, unlike utilisation", () => {
+    // A rate is a fraction of the requests that arrived, so there is no
+    // equivalent of a node at 320%. Clamped anyway rather than trusted.
+    const track = errorBarBounds(AT);
+
+    expect(width(errorFillBounds(AT, 2))).toBeCloseTo(width(track), 6);
+    expect(width(errorFillBounds(AT, -1))).toBe(0);
+  });
+
+  it("tracks the node when it moves", () => {
+    const moved = errorBarBounds({ x: 500, y: -200 });
+    const origin = errorBarBounds(AT);
 
     expect(moved.minX - origin.minX).toBeCloseTo(500, 6);
     expect(moved.minY - origin.minY).toBeCloseTo(-200, 6);

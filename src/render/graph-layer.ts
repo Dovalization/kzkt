@@ -1,9 +1,11 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
 import { edgeAnchorPoint, edgeControlPoint } from "@/engine/edge-geometry";
-import { formatUtilisation } from "@/engine/format";
+import { ERROR_FLOOR, formatUtilisation } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import {
+  errorBarBounds,
+  errorFillBounds,
   nodeBounds,
   PORT_RADIUS,
   portAnchors,
@@ -125,7 +127,10 @@ export const drawNodes = (
       });
     }
 
-    if (state) drawUtilisationBar(graphics, projector, position, state, component, scale);
+    if (state) {
+      drawUtilisationBar(graphics, projector, position, state, component, scale);
+      drawErrorBar(graphics, projector, position, state);
+    }
 
     ([-1, 1] as const).forEach((delta) => {
       drawStepper(graphics, projector, position, delta, scale);
@@ -240,6 +245,37 @@ const drawUtilisationBar = (
     .moveTo(top.x, top.y)
     .lineTo(bottom.x, bottom.y)
     .stroke({ color: PALETTE.labelDim, width: Math.max(0.8, 1.2 * scale), alpha: 0.85 });
+};
+
+/**
+ * The error bar, drawn only when there is something to say.
+ *
+ * Absent below the floor rather than an empty track, because every healthy node
+ * would otherwise carry a permanent second meter reading zero — and the node
+ * face is 168 world units with two lines of text already on it. Present, it is
+ * unmissable; absent, it costs nothing.
+ *
+ * The track draws with the fill so the fill has a reference. A red strip at 60%
+ * of nothing is indistinguishable from one at 100%.
+ */
+const drawErrorBar = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  state: NodeState,
+): void => {
+  if (state.errorRate < ERROR_FLOOR) return;
+
+  const track = errorBarBounds(position);
+  if (!traceRect(graphics, projector, track)) return;
+  graphics.fill({ color: PALETTE.meterTrack, alpha: 0.85 });
+
+  const fill = errorFillBounds(position, state.errorRate);
+  // Same hairline guard as the utilisation fill: below a world unit the quad
+  // degenerates and Pixi draws an artefact at the left edge.
+  if (fill.maxX - fill.minX > 1 && traceRect(graphics, projector, fill)) {
+    graphics.fill({ color: PALETTE.error, alpha: 0.95 });
+  }
 };
 
 /**
