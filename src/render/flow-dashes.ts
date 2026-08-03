@@ -16,13 +16,19 @@ import type { Graphics } from "pixi.js";
 /**
  * The read track's weave, and the one every other pattern is measured against.
  *
+ * Exported because the workload panel is the LEGEND for it, and the legend draws
+ * the real numbers rather than an impression of them — these are screen-space
+ * units, so a swatch can render them 1:1 and be exactly what the board draws.
+ *
  * The mark doubled from 11 while the gap stayed at 12, which widens the contrast
  * with the write track rather than just scaling both: reads went from 48% ink to
  * 65% and read as a near-continuous stream, where writes are sparse ticks. Two
  * weaves that differ in DENSITY as well as in mark length are separable at a
  * glance and at a distance, which two similar dash patterns were not.
  */
-const DASH = { length: 22, gap: 12, samples: 28 };
+export const READ_DASH = { length: 22, gap: 12 };
+
+const DASH = { ...READ_DASH, samples: 28 };
 
 /**
  * The pattern the WRITE track draws with — short ticks against the read track's

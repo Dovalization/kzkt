@@ -3,13 +3,31 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { FLOW_COLOUR, toCssColour } from "@/render/palette";
+import { READ_DASH, WRITE_DASH } from "@/render/flow-dashes";
+import { toCssColour, TRACK_COLOUR } from "@/render/palette";
 
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
 import { FieldSelect } from "./field-select";
 
-import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
+import type { TrafficClass, TrafficClassKind, WorkloadSpec } from "@/engine/schema";
+
+interface WeaveSwatchProps {
+  kind: TrafficClassKind;
+}
+
+/**
+ * What the colours on a track mean, in the order they get worse.
+ *
+ * Drawn from `TRACK_COLOUR` rather than from Tailwind tokens, so the key and the
+ * canvas cannot drift — the one failure mode `palette` calls worse than having
+ * no legend at all.
+ */
+const TRACK_KEY: [keyof typeof TRACK_COLOUR, string][] = [
+  ["healthy", "keeping up"],
+  ["degraded", "retrying"],
+  ["failing", "losing requests"],
+];
 
 /**
  * Where a traffic class comes from.
@@ -157,6 +175,19 @@ export function WorkloadPanel() {
       <Button variant="outline" size="sm" onClick={addClass} className="self-start">
         Add a class
       </Button>
+
+      {/*
+        The other half of the key, said ONCE rather than per class.
+
+        A class's weave is its own, so it belongs on its row. Health is not — it
+        is the same three colours on every track on the board — and repeating it
+        beside each class would imply the ramp was somehow per class.
+
+        Only shown when there is traffic to colour. Nothing on an empty board is
+        drawing a track, and a key for marks that are not on screen is the kind
+        of permanent reassurance the findings panel refuses to print.
+      */}
+      {workload.classes.length > 0 && <TrackHealthKey />}
     </section>
   );
 }
@@ -190,14 +221,21 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
   return (
     <div className="flex flex-col gap-2 rounded border border-border/60 p-2">
       <div className="flex items-center gap-2">
-        {/* The legend for the board. An edge's flow dashes draw in this colour,
-            so the panel that declares a class is where you learn what its
-            traffic looks like — rather than a key in a corner nobody reads. */}
-        <span
-          aria-hidden
-          className="size-3 shrink-0 rounded-sm"
-          style={{ backgroundColor: toCssColour(FLOW_COLOUR[trafficClass.kind ?? "read"]) }}
-        />
+        {/*
+          The legend for the board, and it teaches WEAVE rather than colour now.
+
+          It was a coloured chip per class, which had become a lie twice over.
+          Colour on an edge means how the traffic is FARING — green, amber, red —
+          so a fixed class colour named something the board no longer draws. And
+          the chip was per CLASS while the colour map behind it was keyed by
+          KIND, so two read classes always drew the same cyan: the old key
+          implied a granularity the board never had. That map is deleted.
+
+          A sample of the actual weave says the true thing, at the true size.
+          `READ_DASH` and `WRITE_DASH` are screen-space units, so this renders
+          them 1:1 — what is in the swatch is what is on the curve.
+        */}
+        <WeaveSwatch kind={trafficClass.kind ?? "read"} />
         <Input
           type="text"
           aria-label="Class name"
@@ -263,6 +301,63 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
           onValueChange={setKind}
         />
       </label>
+    </div>
+  );
+}
+
+/**
+ * One class's weave, drawn at the size the board draws it.
+ *
+ * A repeating gradient rather than an SVG or a canvas: the pattern is two
+ * numbers and a direction, which is exactly what `repeating-linear-gradient`
+ * takes, and it inherits `currentColor` so the swatch stays a neutral sample of
+ * the SHAPE. Colouring it would re-introduce the thing this replaced — colour on
+ * an edge is health, and a legend chip in a fixed hue would claim otherwise.
+ *
+ * Reads are long dashes; writes are close-set dots on a track beside them. The
+ * width holds one full read period, so a read swatch shows one dash and one gap
+ * and a write swatch shows nearly three dots — the same difference in density
+ * the eye has to make on the board.
+ */
+function WeaveSwatch({ kind }: WeaveSwatchProps) {
+  const weave = kind === "write" ? WRITE_DASH : READ_DASH;
+  const period = weave.length + weave.gap;
+
+  return (
+    <span
+      aria-hidden
+      className="h-[3px] shrink-0 rounded-full text-muted-foreground"
+      style={{
+        width: READ_DASH.length + READ_DASH.gap,
+        background: `repeating-linear-gradient(90deg, currentColor 0 ${String(weave.length)}px, transparent ${String(weave.length)}px ${String(period)}px)`,
+      }}
+    />
+  );
+}
+
+/**
+ * The health ramp, as three chips.
+ *
+ * The board's colours mean how traffic is FARING, not which class it is — the
+ * reallocation that made this key necessary. A reader who has learnt the old one
+ * has to be told, and a reader who has learnt neither gets it here.
+ */
+function TrackHealthKey() {
+  return (
+    <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
+      <span className="text-sm text-muted-foreground">Track colour</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {TRACK_KEY.map(([level, meaning]) => (
+          <span key={level} className="flex items-center gap-1.5 text-sm text-muted-foreground/70">
+            <span
+              aria-hidden
+              className="h-[3px] w-4 shrink-0 rounded-full"
+              style={{ backgroundColor: toCssColour(TRACK_COLOUR[level]) }}
+            />
+            {meaning}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
