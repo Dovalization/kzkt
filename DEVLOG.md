@@ -957,5 +957,29 @@ into a number people read at a glance. Overstating a tail is the safe direction 
 whose whole claim is that it does not overclaim, so it stays a maximum, with what that
 means written where the number is computed.
 
-Also still open, carried forward: async latency semantics, and queue overflow feeding back
-into `served`. 488 tests, up from 466.
+### A deferral that turned out to describe nothing
+
+"Queue overflow feeding back into `served`" was carried as open by the second math audit
+above, by `queueDepthOf`'s own comment, and by every handoff since. Read against the code
+it is not a gap. `servedFraction` caps served at `effectiveRps × shedAbove`, and
+`shedAbove` defaults to `1` — so every node with a ceiling already refuses what it cannot
+serve, queue or no queue. The "second admission-control stage" the comment deferred to
+would have been a no-op.
+
+The division of labour was complete rather than half-built: `shedAbove` bounds the served
+RATE, `queueDepth` bounds the WAIT through the drain-time plateau. What a bounded queue
+would add beyond those is absorbing a BURST, and a closed-form steady-state model has no
+bursts — against a persistent excess a finite buffer fills and the reject rate settles at
+λ − μ, which is what the code computes.
+
+Pinned rather than argued: a 100,000-deep queue in front of a 1,000-rps service, offered
+8,000, serves exactly 1,000. The audit entry above is left as it was written, because it
+recorded what was believed at the time and the log is written as it happens — but the
+comment that misled three sessions of planning is gone.
+
+Worth naming as its own lesson: this cost more than the correction did. A deferral is a
+claim about the code, and this one was never checked against it — it was inherited,
+restated, and used to scope work that would have been building against a gap that was not
+there.
+
+Also still open, carried forward: async latency semantics. 489 tests, up from 466.

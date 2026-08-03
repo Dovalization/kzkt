@@ -270,11 +270,21 @@ const perClassStates = (
  * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
  * bound nothing enforces is a bound that reads as a promise.
  *
- * Reporting the cap is honest and stops short of modelling what overflow DOES.
- * Rejecting the excess is a second admission-control stage feeding back into
- * `served`, which changes the fixed point — a real modelling decision rather
- * than a display fix, and one for whoever wants queues to shed. Until then the
- * number says "full", not "and here is how much it lost".
+ * **Overflow already rejects, and this comment used to say otherwise.** It
+ * deferred rejection to "a second admission-control stage feeding back into
+ * `served`", which read as a gap in the model and was not one: `servedFraction`
+ * caps served at `effectiveRps × shedAbove`, and `shedAbove` defaults to 1, so
+ * every node with a ceiling already refuses what it cannot serve — queue or no
+ * queue. That stage would be a no-op, and `tests/solve.test.ts` pins it: a
+ * 100,000-deep queue in front of a 1,000-rps service offered 8,000 serves
+ * exactly 1,000.
+ *
+ * So the division of labour is complete rather than half-built. `shedAbove`
+ * bounds the SERVED RATE; `queueDepth` bounds the WAIT, via the drain-time
+ * plateau. What a bounded queue would add beyond that is absorbing a burst,
+ * and a closed-form steady-state model has no bursts to absorb — against a
+ * persistent excess a finite buffer fills and the reject rate settles at
+ * λ − μ, which is the number above.
  */
 const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);

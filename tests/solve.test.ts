@@ -241,6 +241,57 @@ describe("saturation", () => {
     expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
     expect(result.nodes.svc?.latencyMs).toBeCloseTo(500, 6);
   });
+
+  it("gives a bounded queue no throughput of its own", () => {
+    // The claim `queueDepthOf` used to defer to a future "second admission
+    // stage": that overflow rejection was unmodelled. It is not — `shedAbove`
+    // defaults to 1, so `servedFraction` caps served at capacity for every node
+    // with a ceiling, whether or not it declares a queue.
+    //
+    // A deep queue buys latency (the drain-time plateau) and nothing else,
+    // which is correct for a steady-state model. A finite buffer absorbs a
+    // BURST; against a persistent excess it fills and the reject rate settles
+    // at λ − μ, which is exactly what this computes. There are no bursts here
+    // by construction — `solve()` is a fixed point, not a trace.
+    const buffered: ComponentDef = {
+      schema: "sdc/component@1",
+      id: "service.buffered",
+      name: "Buffered",
+      archetype: "service",
+      category: "Compute",
+      summary: "A deep queue and no shed threshold, for testing that the queue adds no capacity.",
+      ports: { in: [{ key: "in", label: "In" }], out: [] },
+      params: [],
+      capacity: {
+        rpsPerReplica: 1000,
+        serviceTimeMs: { p50: 10, p99: 100 },
+        queueDepth: 100_000,
+        confidence: { rpsPerReplica: { tier: "estimate" } },
+      },
+    };
+    const scene: Scene = {
+      schema: "sdc/scene@1",
+      id: "scene-buffered",
+      title: "Buffered",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "svc", component: "service.buffered", replicas: 1 },
+      ],
+      edges: [edge("client-svc", "client", "svc")],
+    };
+    const result = solve(
+      { ...at(4), scene },
+      { components: new Map([...REGISTRY, [buffered.id, buffered]]) },
+    );
+    const svc = result.nodes.svc;
+    if (!svc) throw new Error("svc should be in the result");
+
+    // Offered 8,000 against a 1,000 ceiling and a 100,000-deep queue. Served is
+    // the ceiling exactly: the excess is already refused.
+    expect(svc.offeredRps).toBeCloseTo(8000, 6);
+    expect(svc.servedRps).toBeCloseTo(1000, 6);
+    expect(svc.errorRate).toBeGreaterThan(0.87);
+  });
 });
 
 describe("latency", () => {
