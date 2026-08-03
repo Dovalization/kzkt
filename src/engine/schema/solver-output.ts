@@ -226,6 +226,52 @@ export interface EdgeState {
   byClass?: Record<string, { attemptedRps: number; baseRps: number }>;
   amplification: number; // attempted / base — the retry-storm number
   timeoutRate: number;
+  /**
+   * How long the CALLER waits on this edge, per quantile track.
+   *
+   * Not "how much latency this edge contributes". There is no such number: a
+   * node's `downstreamMs` is a `max` over its synchronous children, not a sum,
+   * so sibling edges do not decompose additively and any percentage-of-budget
+   * reading would be invented. This is the whole wait, for this one edge,
+   * as if it were the only child.
+   *
+   * What an edge does to latency is TRANSFORM it. `waitMsFor` widens the
+   * target's tail for fan-out, truncates it at `timeoutMs`, and multiplies by
+   * the attempts the failure rate provokes — so a slow target behind a tight
+   * timeout waits less than the target takes, and a flaky one behind three
+   * attempts waits more. That is the failure model on the schema finally
+   * producing a number.
+   *
+   * Both tracks, because they can name different children: `waitOn` keeps a
+   * child only when its reach clears `1 − q`, so behind an 85%-hit cache the
+   * store is in the p99 and absent from the p50. A p50 path is not the p99
+   * path scaled down.
+   *
+   * ABSENT on an async edge, rather than zero. An async edge is outside the
+   * caller's budget entirely — `syncOutEdges` never offers it to the walk — and
+   * zero would read as "instant" for something that is not being waited on at
+   * all. That absence also makes the open question visible for the first time:
+   * request/reply over a queue IS waited on, and this model does not say so.
+   * `CLAUDE.md`, "Async latency semantics".
+   */
+  callerWaitMs?: { p50: number; p99: number };
+  /**
+   * Whether this edge is the one its caller actually waits on — the argmax.
+   *
+   * The critical path, as a per-edge fact. Exactly one of a node's children
+   * sets its `downstreamMs` at a given track, and until now that child was
+   * computed and discarded inside `Math.max`. Reading it off the board is what
+   * the derivation panel currently makes you do node by node.
+   *
+   * Per track for the same reason `callerWaitMs` is. False for an edge whose
+   * reach cannot hold the quantile, and false when the winning wait is zero —
+   * there is no critical path through a chain that waits for nothing.
+   *
+   * A tie marks every edge that achieves it. Two children with identical waits
+   * genuinely both set the number, and picking one by document order would be
+   * an answer the model does not have.
+   */
+  setsCallerWait?: { p50: boolean; p99: boolean };
 }
 
 /*

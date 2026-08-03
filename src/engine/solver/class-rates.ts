@@ -81,6 +81,42 @@ export const forwardedFraction = (
 ): number => (component?.archetype === "cache" && !isWriteClass ? 1 - (resolved?.hitRate ?? 0) : 1);
 
 /**
+ * What fraction of a source's requests for one class actually go down an edge.
+ *
+ * The forwarded fraction — a cache sends only its misses — times the edge's
+ * `share`, and zero outright when `carries` excludes the class. Deliberately
+ * NOT multiplied by `fanout`: reach is the probability a request takes this
+ * path, and a request that fans out to 150 calls still took the path once.
+ *
+ * Extracted verbatim from the walk's own `reachOf`, which is the only reason
+ * the arithmetic is written in this order. Two readers now — the latency walk,
+ * which uses it to decide whether a child can hold a quantile, and
+ * `edgeStates`, which uses it to decide which sibling sets the caller's wait.
+ * They have to agree or the number an edge reports and the number its caller
+ * reports would come from different sets of children.
+ *
+ * `edgeContribution` below does the same multiplication inline rather than
+ * calling this. That is on purpose: floating-point multiplication is not
+ * associative, so factoring it out would regroup `served × forwarded × fanout ×
+ * share` and could move a settled number in its last bits. This function is
+ * additive; it does not get to reorder anything that already ships.
+ */
+export function edgeReach(
+  edge: Edge,
+  classId: string,
+  sourceComponent: ComponentDef | undefined,
+  sourceResolved: ResolvedCapacity | undefined,
+  isWriteClass: boolean,
+): number {
+  if (edge.carries && !edge.carries.includes(classId)) return 0;
+
+  return (
+    forwardedFraction(sourceComponent, sourceResolved, isWriteClass) *
+    forClassOr<number>(edge.share, classId, 1)
+  );
+}
+
+/**
  * One edge's contribution to its target's offered load, for one class —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
  * class. The single site the propagation round and the readouts

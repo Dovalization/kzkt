@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+
+import { solve } from "@/engine/solver";
+import { createDefaultWorkload } from "@/engine/workload";
+import { loadComponentRegistry } from "@/lib/registry";
+
+import type { Edge, Scene, SolveInput } from "@/engine/schema";
+
+/**
+ * `EdgeState.callerWaitMs`, and whether it is honest.
+ *
+ * The number is RECONSTRUCTED in `edge-states` rather than plumbed out of the
+ * recursive walk in `resolve` — same inputs, same `maxOfN` → `waitMsFor`, but a
+ * second call site. So the property that matters is not "is the arithmetic
+ * plausible" but "does it equal what the walk actually used", and that is
+ * checkable exactly: a node's `downstreamMs` IS the max of its sync children's
+ * waits, so the two must agree to the digit.
+ *
+ * Single-class scenes for the cross-check, deliberately. Both sides collapse to
+ * a worst class independently — `latencyBreakdownMs` takes the class that
+ * produced `latencyMs`, and `callerWaitMs` takes the class that waits longest
+ * on that edge — and with two classes those can be different classes, so the
+ * identity is only exact when there is one. That collapse is documented on
+ * `EdgeState`; this pins the arithmetic underneath it.
+ */
+
+const REGISTRY = loadComponentRegistry();
+const components = { components: REGISTRY };
+
+const edge = (id: string, from: string, to: string, patch: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...patch,
+});
+
+const sceneOf = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
+  schema: "sdc/scene@1",
+  id: "scene-1",
+  title: "Waits",
+  nodes,
+  edges,
+});
+
+const at = (scene: Scene, trafficFactor: number): SolveInput => ({
+  scene,
+  workload: createDefaultWorkload("client"),
+  registryVersion: "test",
+  trafficFactor,
+});
+
+/** A client into an app server that calls two stores of unequal weight. */
+const branching = (): Scene =>
+  sceneOf(
+    [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "api", component: "compute.app_server", replicas: 6 },
+      { id: "fast", component: "storage.nosql", replicas: 8 },
+      { id: "slow", component: "storage.nosql", replicas: 1 },
+    ],
+    [
+      edge("client-api", "client", "api"),
+      edge("api-fast", "api", "fast"),
+      edge("api-slow", "api", "slow", { fanout: 3 }),
+    ],
+  );
+
+describe("callerWaitMs", () => {
+  it("equals the walk's own downstreamMs at the node that waits", () => {
+    // The identity that makes this honest rather than merely additional.
+    const scene = branching();
+    const result = solve(at(scene, 6), components);
+
+    const waits = scene.edges
+      .filter((each) => each.from.node === "api")
+      .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
+
+    expect(Math.max(...waits)).toBeCloseTo(
+      result.nodes.api?.latencyBreakdownMs?.downstreamMs ?? -1,
+      9,
+    );
+  });
+
+  it("holds at both ends of the traffic range", () => {
+    const scene = branching();
+
+    [0.5, 1, 4, 12, 40].forEach((factor) => {
+      const result = solve(at(scene, factor), components);
+      const waits = scene.edges
+        .filter((each) => each.from.node === "api")
+        .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
+
+      expect(Math.max(...waits), `at ${String(factor)}x`).toBeCloseTo(
+        result.nodes.api?.latencyBreakdownMs?.downstreamMs ?? -1,
+        9,
+      );
+    });
+  });
+
+  it("marks exactly one sibling as the one the caller waits on", () => {
+    const result = solve(at(branching(), 6), components);
+    const critical = ["api-fast", "api-slow"].filter(
+      (id) => result.edges[id]?.setsCallerWait?.p99 === true,
+    );
+
+    expect(critical).toEqual(["api-slow"]);
+  });
+
+  it("costs the caller more than its target takes, when the edge fans out", () => {
+    /*
+     * The measurement that justifies the whole field, and it is counterintuitive
+     * enough to be worth pinning: a caller can wait LONGER on the faster store.
+     *
+     * `heavy` has 24 replicas and answers in 180 ms; `starved` has one and takes
+     * 103 ms. But the edge into `heavy` fans out to 8 parallel calls, and a
+     * request needing all 8 waits for the slowest — `maxOfN` requantiles at
+     * q^(1/8) — so the caller waits 307.6 ms on it against 103.3 ms on the
+     * starved one. Reading the target's own latency off the two nodes would have
+     * ranked them the other way round.
+     *
+     * This is why an edge needs a number of its own rather than borrowing its
+     * target's, and it is the argument for `callerWaitMs` over any per-node
+     * reading.
+     */
+    const scene = sceneOf(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "heavy", component: "storage.nosql", replicas: 24 },
+        { id: "starved", component: "storage.nosql", replicas: 1 },
+      ],
+      [
+        edge("client-api", "client", "api"),
+        edge("api-heavy", "api", "heavy", { fanout: 8 }),
+        edge("api-starved", "api", "starved"),
+      ],
+    );
+    const result = solve(at(scene, 6), components);
+
+    const heavyWait = result.edges["api-heavy"]?.callerWaitMs?.p99 ?? 0;
+    const starvedWait = result.edges["api-starved"]?.callerWaitMs?.p99 ?? 0;
+
+    expect(heavyWait).toBeGreaterThan(result.nodes.heavy?.latencyMs ?? 0);
+    expect(heavyWait).toBeGreaterThan(starvedWait);
+    // And the flag follows the WAIT, not the target's own latency.
+    expect(result.edges["api-heavy"]?.setsCallerWait?.p99).toBe(true);
+    expect(result.edges["api-starved"]?.setsCallerWait?.p99).toBe(false);
+  });
+
+  it("truncates the wait at the edge's own timeout", () => {
+    // The transform, which is the whole reason an edge is worth a number: the
+    // same target, waited on through a tight timeout, costs the caller less.
+    const withTimeout = sceneOf(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { timeoutMs: 5 })],
+    );
+
+    const capped = solve(at(withTimeout, 12), components).edges["api-db"]?.callerWaitMs?.p99 ?? 0;
+    expect(capped).toBeLessThanOrEqual(5);
+    expect(capped).toBeGreaterThan(0);
+  });
+
+  it("says nothing at all about an async edge", () => {
+    // Absent, not zero. An async edge is outside the caller's budget entirely,
+    // and zero would read as instant.
+    const scene = sceneOf(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "queue", component: "storage.nosql", replicas: 1 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-queue", "api", "queue", { mode: "async" })],
+    );
+    const state = solve(at(scene, 4), components).edges["api-queue"];
+
+    expect(state).toBeDefined();
+    expect(state?.callerWaitMs).toBeUndefined();
+    expect(state?.setsCallerWait).toBeUndefined();
+  });
+
+  it("is still pure — same input, same waits", () => {
+    const scene = branching();
+    const once = solve(at(scene, 7), components).edges;
+    const twice = solve(at(scene, 7), components).edges;
+
+    expect(once["api-slow"]?.callerWaitMs).toEqual(twice["api-slow"]?.callerWaitMs);
+    expect(once["api-slow"]?.setsCallerWait).toEqual(twice["api-slow"]?.setsCallerWait);
+  });
+});

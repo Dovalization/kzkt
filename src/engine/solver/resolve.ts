@@ -1,12 +1,6 @@
 import { forClass, forClassOr } from "./by-class";
 import { queueingFactor } from "./capacity";
-import {
-  addRate,
-  type ClassRates,
-  edgeContribution,
-  forwardedFraction,
-  totalAt,
-} from "./class-rates";
+import { addRate, type ClassRates, edgeContribution, edgeReach, totalAt } from "./class-rates";
 import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
 import { exceedance, maxOfN } from "./quantiles";
 import { type SceneIndex, servedFrom } from "./scene-index";
@@ -253,13 +247,14 @@ function walkNode(
   // excludes the class. One number drives both halves below, because the wait
   // a request might suffer and the failure it might inherit are both
   // conditional on the same event — the request actually going down the edge.
-  const reachOf = (edge: Edge): number => {
-    if (edge.carries && !edge.carries.includes(classId)) return 0;
-    return (
-      forwardedFraction(entry?.component, entry?.resolved, sceneIndex.writeClassIds.has(classId)) *
-      forClassOr<number>(edge.share, classId, 1)
+  const reachOf = (edge: Edge): number =>
+    edgeReach(
+      edge,
+      classId,
+      entry?.component,
+      entry?.resolved,
+      sceneIndex.writeClassIds.has(classId),
     );
-  };
 
   // Each child's edge failure rate is computed once, up front, because both
   // halves of this node's answer need it: the wait, because it decides how many
