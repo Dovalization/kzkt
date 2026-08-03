@@ -1,0 +1,278 @@
+import { z } from "zod";
+
+import { Doc, NumericValue, Unit } from "./shared";
+
+/**
+ * Archetypes are the trick that keeps contributions data-only.
+ *
+ * The solver knows how to simulate seven things. A contributor adding
+ * Memcached, Varnish or a CDN doesn't write behaviour — they pick
+ * `cache` and set numbers. This is the single most important constraint
+ * in the schema: it's what stops the component format from turning into
+ * a programming language.
+ *
+ * Adding an eighth archetype is an engine change and should be rare.
+ */
+export const Archetype = z.enum([
+  "client", // traffic source; has no capacity
+  "proxy", // LB / gateway / WAF / CDN — forwards, cheap, can shed
+  "service", // app server / worker / auth — does work, has concurrency
+  "datastore", // SQL / NoSQL / object store — capacity, optional sharding
+  "cache", // hit rate, TTL, absorbs reads only
+  "queue", // bounded buffer, decouples, produces backpressure
+  "stream", // pub/sub — fans one message out to N consumers
+]);
+export type Archetype = z.infer<typeof Archetype>;
+
+export const PortSpec = z.object({
+  key: z.string(),
+  label: z.string(),
+
+  /**
+   * RANKS, does not forbid.
+   *
+   * Listed archetypes sort to the top of the insertion menu; everything else
+   * is one click away under "show all". Hard-blocking a connection is a gate,
+   * and gates contradict the always-simulable principle — let someone wire a
+   * cache straight to a load balancer, then have a Rule tell them it's odd.
+   * Guidance beats prohibition, and it's also more honest: the tool's opinion
+   * about what connects to what is an opinion.
+   */
+  accepts: z.array(Archetype).optional(),
+
+  /** A component with a required port left unconnected is a lint finding. */
+  required: z.boolean().optional(),
+});
+export type PortSpec = z.infer<typeof PortSpec>;
+
+// ── Params ────────────────────────────────────────────────────
+
+/**
+ * `affects` declares which solver inputs a param feeds. Params that
+ * affect nothing are annotation only — still useful (the LLM reads them,
+ * the user reasons with them) but they never silently change the numbers.
+ * Being explicit here is what keeps the sim honest.
+ */
+export const SolverField = z.enum([
+  "rpsPerReplica",
+  "serviceTimeMs",
+  "concurrency",
+  "queueDepth",
+  "errorRate",
+  "hitRate",
+  "shardCount",
+  "keySkew",
+]);
+export type SolverField = z.infer<typeof SolverField>;
+
+const paramBase = {
+  key: z.string(),
+  label: z.string(),
+  help: z.string().optional(),
+  affects: z.array(SolverField).optional(),
+};
+
+export const ParamSpec = z.discriminatedUnion("kind", [
+  z.object({
+    ...paramBase,
+    kind: z.literal("number"),
+    unit: Unit.optional(),
+    min: z.number(),
+    max: z.number(),
+    step: z.number().optional(),
+    /** Log scale for things like shard count that span orders of magnitude. */
+    scale: z.enum(["linear", "log"]).optional(),
+    default: z.number(),
+  }),
+  z.object({
+    ...paramBase,
+    kind: z.literal("enum"),
+    options: z.array(
+      z.object({ value: z.string(), label: z.string(), help: z.string().optional() }),
+    ),
+    default: z.string(),
+  }),
+  z.object({ ...paramBase, kind: z.literal("boolean"), default: z.boolean() }),
+  z.object({
+    ...paramBase,
+    /**
+     * Free text. Never touches the solver. This is the "implementation
+     * notes" field — the bridge between the deterministic layer and the
+     * language layer. The grader reads it; the maths ignores it.
+     */
+    kind: z.literal("text"),
+    placeholder: z.string().optional(),
+    multiline: z.boolean().optional(),
+  }),
+]);
+export type ParamSpec = z.infer<typeof ParamSpec>;
+
+// ── Capacity ──────────────────────────────────────────────────
+
+/**
+ * How much a number should be trusted.
+ *
+ * The point of this is less user-facing trust than **contribution review**: a PR
+ * containing `rpsPerReplica: 40000` is unreviewable on its own. A tier makes it
+ * arguable. Without one you either accept everything and the registry becomes
+ * unreliable, or accept nothing and the openness is theatre.
+ *
+ * A tier is also more honest than a citation alone — someone who has run Redis for
+ * five years can tag `rule_of_thumb` truthfully without hunting for a link, and
+ * that's worth more than a stale benchmark URL presented authoritatively.
+ */
+export const ConfidenceTier = z.enum([
+  "benchmarked", // measured, reproducible, ideally linked
+  "vendor_claim", // the vendor says so
+  "rule_of_thumb", // practitioner experience
+  "estimate", // someone's best guess, honestly labelled
+]);
+export type ConfidenceTier = z.infer<typeof ConfidenceTier>;
+
+export const Cited = z.object({
+  tier: ConfidenceTier,
+  url: z.string().optional(),
+  note: z.string().optional(),
+});
+export type Cited = z.infer<typeof Cited>;
+
+/** All values are per replica. The solver multiplies by `replicas`. */
+export const CapacitySpec = z.object({
+  /** Throughput ceiling. Omit for `client`. */
+  rpsPerReplica: NumericValue.optional(),
+  /** Latency when comfortably below saturation. Queueing is derived, not stated. */
+  serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
+  /** Max in-flight requests. Bounded concurrency is where backpressure comes from. */
+  concurrency: NumericValue.optional(),
+  /** Bounded queue in front of the component. Overflow → rejection, not infinite wait. */
+  queueDepth: NumericValue.optional(),
+  /** Utilisation at which it begins shedding rather than queueing (0–1). */
+  shedAbove: NumericValue.optional(),
+  /** Failure rate under no load at all. Nothing is perfect. */
+  baseErrorRate: NumericValue.optional(),
+
+  /**
+   * Confidence per capacity field, keyed by field name (`"rpsPerReplica"`, …).
+   * Scoped to capacity only — confidence is meaningless for an eviction policy.
+   *
+   * Coverage cannot be expressed in the shape, so it is enforced as a check on
+   * `ComponentDef` below. The key is left open here so that check can report a
+   * misspelled field itself, with a message better than "unrecognised key".
+   */
+  confidence: z.record(z.string(), Cited).optional(),
+
+  /** cache archetype only */
+  hitRate: NumericValue.optional(),
+  /** datastore archetype only */
+  sharding: z
+    .object({
+      shardCount: NumericValue,
+      strategy: z.enum(["hash", "range", "round_robin", "geo"]),
+      /**
+       * Fraction of traffic landing on the hottest shard beyond an even
+       * split (0–1). This is the parameter that makes "just add replicas"
+       * visibly fail to fix a skewed key — arguably the single most
+       * valuable teaching moment the simulator can produce.
+       */
+      keySkew: NumericValue.optional(),
+    })
+    .optional(),
+});
+export type CapacitySpec = z.infer<typeof CapacitySpec>;
+
+/**
+ * Capacity fields that state a number a contributor could have got wrong, and
+ * therefore have to carry a confidence tier. Structural fields (`sharding`,
+ * `shedAbove`) describe configuration rather than measured behaviour.
+ */
+const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate"] as const;
+
+export const componentDefBase = Doc.extend({
+  schema: z.literal("sdc/component@1"),
+  /** Stable id used by scenes: "storage.nosql", "cache.redis". */
+  id: z.string(),
+  name: z.string(),
+  archetype: Archetype,
+  /** Palette grouping: "Traffic & Edge", "Compute", "Storage", "Messaging". */
+  category: z.string(),
+  summary: z.string(),
+
+  /**
+   * What this component does NOT do. Rendered in the inspector.
+   *
+   * Stolen shamelessly, because it's the cheapest known defence against
+   * plausible-sounding nonsense: "It does NOT help writes" teaches more
+   * per word than three paragraphs of what a cache is.
+   */
+  doesNot: z.array(z.string()).optional(),
+
+  icon: z.string().optional(),
+
+  /**
+   * REQUIRED. Ports are load-bearing UI, not just validation: drag-from-port
+   * is the primary way nodes get added, and `accepts` is what filters the
+   * insertion menu. A component without ports degrades that menu to the full
+   * catalogue.
+   */
+  ports: z.object({ in: z.array(PortSpec).optional(), out: z.array(PortSpec).optional() }),
+  params: z.array(ParamSpec),
+  capacity: CapacitySpec,
+
+  /** Rough unit economics, so cost is a first-class output, not an afterthought. */
+  cost: z
+    .object({
+      perReplicaMonth: NumericValue.optional(),
+      perGbMonth: NumericValue.optional(),
+      perMillionReq: NumericValue.optional(),
+    })
+    .optional(),
+});
+
+/**
+ * The registry validator, as a schema check rather than a separate CI script.
+ *
+ * Two directions, because only one of them was ever checked and the other is
+ * the one that fails silently: a `confidence` entry for a field the component
+ * doesn't set is a typo that looks like diligence.
+ */
+export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
+  // Ports are load-bearing UI, not validation: drag-from-port is the primary
+  // insertion affordance. A component with none degrades the insertion menu to
+  // the full catalogue, so an empty `ports` object is a defect, not a choice.
+  if ((component.ports.in ?? []).length + (component.ports.out ?? []).length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ports"],
+      message: "declares no ports — drag-from-port insertion has nothing to filter on",
+    });
+  }
+
+  const cited = component.capacity.confidence ?? {};
+
+  CITED_CAPACITY_FIELDS.filter(
+    (field) => component.capacity[field] !== undefined && cited[field] === undefined,
+  ).forEach((field) =>
+    ctx.addIssue({
+      code: "custom",
+      path: ["capacity", "confidence", field],
+      message: `capacity.${field} states a number but cites no confidence tier`,
+    }),
+  );
+
+  const statedCapacityFields = new Set(
+    Object.entries(component.capacity)
+      .filter(([key, value]) => key !== "confidence" && value !== undefined)
+      .map(([key]) => key),
+  );
+
+  Object.keys(cited)
+    .filter((field) => !statedCapacityFields.has(field))
+    .forEach((field) =>
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacity", "confidence", field],
+        message: `cites a confidence tier for capacity.${field}, which this component does not set`,
+      }),
+    );
+});
+export type ComponentDef = z.infer<typeof ComponentDef>;

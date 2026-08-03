@@ -1,0 +1,61 @@
+import { z } from "zod";
+
+import { Container, Edge, EdgePatch, LayoutHint, NodeInstance, Scene } from "./scene";
+
+/**
+ * Every mutation is a serialisable command. This is the decision that makes
+ * three separately-scoped features fall out of one implementation:
+ *
+ *   undo/redo   walk the log
+ *   diff        compare the scene at any two points in the log
+ *   run history re-solve an earlier snapshot (solve is pure, so this is exact)
+ *
+ * Built the usual way — an ad-hoc stack of inverse operations — you get undo,
+ * and then rebuild the machinery twice.
+ *
+ * Recursive through `batch`; see the note on `Matcher` for why the type is
+ * hand-written. Optionals are spelled `| undefined` to match what Zod infers
+ * under `exactOptionalPropertyTypes`.
+ */
+export type Command =
+  | { op: "addNode"; node: NodeInstance; layout?: LayoutHint | undefined }
+  | { op: "removeNode"; nodeId: string }
+  | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
+  | { op: "setReplicas"; nodeId: string; replicas: number }
+  | { op: "addEdge"; edge: Edge }
+  | { op: "removeEdge"; edgeId: string }
+  | { op: "patchEdge"; edgeId: string; patch: EdgePatch }
+  | { op: "setContainer"; container: Container }
+  | { op: "move"; nodeId: string; to: LayoutHint }
+  | { op: "batch"; label: string; commands: Command[] };
+
+export const Command: z.ZodType<Command> = z.lazy(() =>
+  z.discriminatedUnion("op", [
+    z.object({ op: z.literal("addNode"), node: NodeInstance, layout: LayoutHint.optional() }),
+    z.object({ op: z.literal("removeNode"), nodeId: z.string() }),
+    z.object({
+      op: z.literal("setParam"),
+      nodeId: z.string(),
+      key: z.string(),
+      value: z.union([z.number(), z.string(), z.boolean()]),
+    }),
+    z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
+    z.object({ op: z.literal("addEdge"), edge: Edge }),
+    z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),
+    z.object({ op: z.literal("patchEdge"), edgeId: z.string(), patch: EdgePatch }),
+    z.object({ op: z.literal("setContainer"), container: Container }),
+    z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
+    z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
+  ]),
+);
+
+export const HistoryEntry = z.object({
+  seq: z.number(),
+  at: z.string(),
+  command: Command,
+  /** Human label for the history rail: "added cache", "scaled DB to 9". */
+  label: z.string(),
+  /** Full scene every N commands, so replay stays cheap on long sessions. */
+  snapshot: Scene.optional(),
+});
+export type HistoryEntry = z.infer<typeof HistoryEntry>;

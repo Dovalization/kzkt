@@ -1,0 +1,177 @@
+import { z } from "zod";
+
+import { byClass, Doc, NumericValue } from "./shared";
+
+export const LayoutHint = z.looseObject({
+  x: z.number(),
+  y: z.number(),
+  /** Renderer-specific extras (grid cell, sprite variant, collapsed state). */
+});
+export type LayoutHint = z.infer<typeof LayoutHint>;
+
+/**
+ * Sparse sidecar, and deliberately NOT implemented yet.
+ *
+ * `default` and `stated` are already encoded by absence/presence in `params`, so
+ * the only states needing storage are the ones that arrive from outside — and
+ * import is post-v1. Adding this later is purely additive.
+ *
+ * Resolution order: absent from params → default. In params, not here →
+ * stated. Here → whatever this says.
+ */
+const Provenance = z.record(
+  z.string(),
+  z.object({
+    /** `derived` = back-computed by the tool (e.g. rpsPerReplica from an
+     *  observed p99). Calling that `measured` would be a lie. */
+    source: z.enum(["measured", "derived"]),
+    /** A number imported three months ago is not one from this morning.
+     *  Lets the UI grey out stale values instead of overstating them. */
+    at: z.string().optional(),
+  }),
+);
+
+export const NodeInstance = z.object({
+  id: z.string(),
+  /** ComponentDef.id */
+  component: z.string(),
+  label: z.string().optional(),
+  replicas: z.number(),
+
+  /**
+   * SPARSE — only what the user actually touched. Absent keys resolve to the
+   * ComponentDef default at solve time, they are not written in.
+   *
+   * Three things fall out of this:
+   *  - defaults improve retroactively; dense scenes freeze whatever the
+   *    default was the day they were drawn
+   *  - SceneDiff stays readable, instead of noisy with untouched values
+   *  - `default` vs `stated` provenance is free, as absence vs presence
+   *
+   * Cost: a scene is not self-contained — it needs the registry to be
+   * interpretable, which is why SolveInput pins `registryVersion`. A
+   * self-contained scene is an export format, not the storage format.
+   */
+  params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
+
+  provenance: Provenance.optional(),
+
+  /**
+   * Ownership. Not used by the solver — but a graph that knows which team
+   * owns which service can answer questions no other tool can:
+   * bus factor, unowned services, boundaries that cut across teams.
+   * Cheap to carry now, expensive to retrofit.
+   */
+  owners: z.array(z.string()).optional(),
+});
+export type NodeInstance = z.infer<typeof NodeInstance>;
+
+export const RetryPolicy = z.object({
+  attempts: z.number(),
+  backoff: z.enum(["none", "fixed", "exponential"]).optional(),
+  jitter: z.boolean().optional(),
+  /** Retry budget as a fraction of base load — the actual fix for storms. */
+  budget: z.number().optional(),
+});
+export type RetryPolicy = z.infer<typeof RetryPolicy>;
+
+export const Edge = z.object({
+  id: z.string(),
+  from: z.object({ node: z.string(), port: z.string().optional() }),
+  to: z.object({ node: z.string(), port: z.string().optional() }),
+
+  /** async edges don't contribute to the caller's latency budget. */
+  mode: z.enum(["sync", "async"]),
+
+  /**
+   * Which traffic classes traverse this edge. Omit for all of them.
+   * Class ids are declared in WorkloadSpec.classes — an open set, not an enum.
+   */
+  carries: z.array(z.string()).optional(),
+
+  /**
+   * Downstream calls per inbound request. 1 = pass-through, 150 = fan-out.
+   * Per-class because this is exactly where classes diverge: a timeline write
+   * fans out to every follower; the read of the same data does not.
+   */
+  fanout: byClass(NumericValue),
+
+  /** Fraction of the caller's traffic on this path, when a node branches. */
+  share: byClass(NumericValue).optional(),
+
+  // ── The failure model. This is the depth. ──
+  timeoutMs: byClass(NumericValue).optional(),
+  /** Per-class because reads are safe to retry and writes usually aren't. */
+  retry: byClass(RetryPolicy).optional(),
+  /** Lives on the caller side, as it does in reality. */
+  circuitBreaker: z
+    .object({
+      errorThreshold: z.number(),
+      openMs: z.number(),
+      halfOpenProbes: z.number().optional(),
+    })
+    .optional(),
+  /** Caller degrades instead of failing when the callee is down. */
+  fallback: z.enum(["none", "stale_cache", "default_value", "shed"]).optional(),
+
+  label: z.string().optional(),
+
+  /** Same sparse convention as NodeInstance — edge timeouts and retries are
+   *  just as defaulted as node params. Deferred alongside it. */
+  provenance: Provenance.optional(),
+});
+export type Edge = z.infer<typeof Edge>;
+
+/**
+ * A sparse edge update. Derived from the schema rather than written as
+ * `Partial<Edge>`, because under `exactOptionalPropertyTypes` those are
+ * different types — `Partial` forbids an explicit `undefined` where Zod
+ * permits it, and the two then refuse to line up.
+ */
+export const EdgePatch = Edge.partial();
+export type EdgePatch = z.infer<typeof EdgePatch>;
+
+export const Container = z.object({
+  id: z.string(),
+  label: z.string(),
+  /**
+   * Typed, deliberately. An untyped group is a rectangle; a typed one
+   * lets you ask "what fails together", "what crosses a trust boundary",
+   * "which team owns this". Half the interesting checks need this field.
+   */
+  kind: z.enum(["deployment", "trust_zone", "ownership", "logical"]),
+  children: z.array(z.string()),
+  parent: z.string().optional(),
+});
+export type Container = z.infer<typeof Container>;
+
+/**
+ * A new scene is seeded with a single `client` node.
+ *
+ * Not just convenience: contextual insertion can't place the first node, and
+ * `TrafficClass.source` must name one — so a scene with zero nodes cannot
+ * carry a workload at all. Seeding is schema-implied.
+ *
+ * NOTE: workload deliberately does NOT live here.
+ *
+ * Diffing two topologies under one workload, and one topology under two
+ * workloads, are both first-class operations. If the workload is embedded
+ * in the scene, each requires surgery. It's a separate pinned input to
+ * `solve()` instead — see SolveInput.
+ */
+export const Scene = Doc.extend({
+  schema: z.literal("sdc/scene@1"),
+  title: z.string(),
+  nodes: z.array(NodeInstance),
+  edges: z.array(Edge),
+  containers: z.array(Container).optional(),
+  /**
+   * Positions live apart from semantics so a second renderer (isometric
+   * pixel grid, dense vector) can keep its own hints without forking the
+   * document. Deleting `layout` entirely must leave a valid, simulable scene.
+   */
+  layout: z.record(z.string(), LayoutHint).optional(),
+  /** Set when this scene answers a Scenario. */
+  scenarioId: z.string().optional(),
+});
+export type Scene = z.infer<typeof Scene>;

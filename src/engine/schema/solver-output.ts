@@ -1,0 +1,232 @@
+/**
+ * Derived, never persisted.
+ *
+ * Nothing here is parsed, so nothing here is a Zod schema. These are plain
+ * interfaces: they erase at build time, which keeps the solver free of a
+ * runtime import — hence `import type` below, which is load-bearing rather
+ * than stylistic — and they keep exact optionals, which `z.infer` would widen.
+ */
+
+import type { Severity } from "./rule";
+import type { EdgePatch, Scene } from "./scene";
+import type { NodeStatus, Unit } from "./shared";
+import type { Slo, WorkloadSpec } from "./workload";
+
+/**
+ * `solve` MUST be pure: same input, same output, no ambient state, no clock,
+ * no RNG (seed it if you need jitter).
+ *
+ * Purity is what makes run history cheap — you store scenes, never results,
+ * and re-derive on demand. It's also what makes diff meaningful: any
+ * difference in output is attributable to a difference in input.
+ *
+ * `registryVersion` is pinned because a contributor editing cache.yaml would
+ * otherwise silently rewrite your recorded past.
+ */
+export interface SolveInput {
+  scene: Scene;
+  workload: WorkloadSpec;
+  registryVersion: string;
+  /** Traffic slider. Multiplies workload.rps. */
+  trafficFactor?: number;
+}
+
+/**
+ * Which of four ways a solve landed. Only `settled` means the numbers below
+ * are a fixed point rather than the state of an iteration still in flight.
+ *
+ * Non-convergence is not an error — it is reported as a finding, not a stack
+ * trace — but it is not the retry storm either. Bounded attempts and bounded
+ * capacity mean a retry storm converges, to a terrible fixed point:
+ * `solve.retry-storm` fires on amplification at a SETTLED solution, not on
+ * `converged: false`. `growing` is the narrower, less interesting case a
+ * cycle with no ceiling anywhere produces. See `docs/MILESTONE-2.md` §4.
+ */
+export type SolveOutcome = "settled" | "growing" | "oscillating" | "unfinished";
+
+/**
+ * Which node to blame when the iteration did not settle, and in what sense.
+ *
+ * A union rather than one number, because the two cases measure genuinely
+ * different things and there is no honest name for both. Normally the worst
+ * node is the one furthest past its own ceiling. But the scene that most often
+ * fails to settle is a cycle in which NOTHING declares a ceiling — and there
+ * the only available signal is how fast load is still moving. Reporting a
+ * growth rate under a name that means a capacity ratio is how a number gets
+ * read as five times over capacity when it means five percent per round.
+ *
+ * Both were `amplification` before, and neither was amplification.
+ */
+export type Divergence =
+  | {
+      kind: "over-capacity";
+      nodeId: string;
+      /**
+       * Offered over what it can serve — the same quantity as
+       * `NodeState.utilisation`, and `3` means it was asked for three times
+       * what it can do.
+       */
+      utilisation: number;
+    }
+  | {
+      kind: "growth-per-round";
+      nodeId: string;
+      /** Round-over-round change as a fraction of the node's current load. */
+      growthPerRound: number;
+    };
+
+export interface SolveResult {
+  converged: boolean;
+  outcome: SolveOutcome;
+  iterations: number;
+  /** Absent when `outcome` is `"settled"`, or when no node carries any load. */
+  divergence?: Divergence;
+  nodes: Record<string, NodeState>;
+  edges: Record<string, EdgeState>;
+  system: {
+    totalRps: number;
+    p50: number;
+    p95: number;
+    p99: number;
+    errorRate: number;
+    availability: number;
+    costMonthly?: number;
+    sloResults: { slo: Slo; pass: boolean; actual: number }[];
+  };
+  findings: Finding[];
+}
+
+export interface NodeState {
+  /** Totals across all classes. */
+  offeredRps: number;
+  servedRps: number;
+  /**
+   * The breakdown. This is what the vector buys beyond extensibility:
+   * "at 320%, of which 78% is analytics reads" is a finding that points at a
+   * fix. A scalar can never produce it.
+   */
+  byClass?: Record<string, { offeredRps: number; servedRps: number; errorRate: number }>;
+  utilisation: number; // >1 means saturated
+  queueDepth: number;
+  latencyMs: number;
+  errorRate: number;
+  status: NodeStatus;
+
+  /**
+   * What `utilisation` would be if the key were distributed evenly. Absent
+   * unless the component is sharded.
+   *
+   * The COUNTERFACTUAL, not the hot shard's own figure. That was the previous
+   * field, `hottestShardUtilisation`, and it was algebraically `utilisation` —
+   * `effectiveRps` already divides capacity by `shardCount × hottestShardShare`,
+   * so dividing offered load by it and computing the hot shard's own load
+   * against a single shard's capacity are the same expression. The two agreed
+   * to 1.1e-16, which is float noise, not a second measurement.
+   *
+   * A rule matching that was matching `utilisation` under another name, and the
+   * proxy problem `NodePredicate` warns about was still there. This is a
+   * genuinely different number: the gap between the two IS the skew penalty, so
+   * "187% now, 47% if the key were even" is expressible, and a rule can require
+   * that gap to be wide rather than merely require the store to be busy.
+   */
+  evenlyDistributedUtilisation?: number;
+
+  /**
+   * How many times over an even key would out-serve this one —
+   * `utilisation / evenlyDistributedUtilisation`, precomputed. Absent unless
+   * the component is sharded; `1` when the key is even.
+   *
+   * The RATIO of the two fields above, as its own field, because the matcher
+   * deliberately has no arithmetic: a rule wanting "over its ceiling AND skew
+   * is most of why" needs the gap to be wide RELATIVE to the load, and two
+   * absolute bounds cannot say that once the store is overloaded even on the
+   * counterfactual — `evenlyDistributedUtilisation: { lt: 1 }` goes quiet at
+   * exactly the loads where the skew is doing the most damage.
+   */
+  skewPenalty?: number;
+
+  /**
+   * The solver's working, not just its answer. Feeds "why is this 320%?"
+   * in the inspector.
+   *
+   * Emit this from day one. Retrofitting means re-running instrumented,
+   * and by then the solver has grown enough branches that the trace and
+   * the computation drift apart.
+   */
+  trace?: Derivation;
+}
+
+export interface Derivation {
+  /**
+   * The solver's working, shown to the user — an equation, with an `=`, and
+   * never evaluated. Distinct from anything the registry might one day
+   * evaluate; see the `NumericValue` note above.
+   *
+   * e.g. "utilisation = offered / (replicas × rpsPerReplica)"
+   */
+  equation: string;
+  /** Named inputs, in the order they appear in the equation. */
+  terms: { label: string; value: number; unit?: Unit; fromEdge?: string }[];
+  result: number;
+  /** Upstream edges contributing load, largest first. Clickable in the UI. */
+  contributors?: { edgeId: string; classId?: string; rps: number; sharePct: number }[];
+}
+
+export interface EdgeState {
+  attemptedRps: number; // includes retries
+  baseRps: number; // excludes retries
+  byClass?: Record<string, { attemptedRps: number; baseRps: number }>;
+  amplification: number; // attempted / base — the retry-storm number
+  timeoutRate: number;
+  breakerOpen: boolean;
+}
+
+/**
+ * What a finding is about, tagged with which side of the graph it lives on.
+ *
+ * A bare id cannot say. `solve.retry-storm` names edges and
+ * `solve.did-not-converge` names nodes, and with both flattened into one
+ * `string[]` nothing downstream could tell them apart — so "click a finding to
+ * select what it names" had to either guess or scan the scene for each id.
+ * `Selection` is already split by kind for the same reason.
+ */
+export interface FindingSubject {
+  kind: "node" | "edge";
+  id: string;
+}
+
+/**
+ * Three levels of detail, and the surface picks how far to go.
+ *
+ * `title` names the finding in three or four words — what a collapsed row shows
+ * and what someone scanning reads. `message` is the specific claim about this
+ * design. `explain` is the paragraph that teaches, shown when the user asks
+ * why. `Rule` has carried all three since Phase 0; the solver's findings gained
+ * a `title` when the two lists were merged, rather than leaving one side of a
+ * shared shape unable to fill it in.
+ */
+export interface Finding {
+  ruleId: string;
+  severity: Severity;
+  subjects: FindingSubject[];
+  title: string;
+  message: string;
+  explain: string;
+}
+
+/** Semantic, not textual — a YAML diff is useless for comparing topologies. */
+export interface SceneDiff {
+  nodesAdded: string[];
+  nodesRemoved: string[];
+  paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
+  replicasChanged: { nodeId: string; from: number; to: number }[];
+  edgesAdded: string[];
+  edgesRemoved: string[];
+  edgesChanged: { edgeId: string; patch: EdgePatch }[];
+  /** Both sides solved under one pinned workload. This is the payoff. */
+  impact?: {
+    workload: WorkloadSpec;
+    before: SolveResult["system"];
+    after: SolveResult["system"];
+  };
+}

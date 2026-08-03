@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+import { componentDefBase } from "./component";
+import { Scene } from "./scene";
+import { WorkloadSpec } from "./workload";
+
+/** Only the components a scene actually uses. Hundreds of bytes. */
+export const RegistrySnapshot = z.record(
+  z.string(),
+  componentDefBase.pick({ id: true, name: true, archetype: true, capacity: true, params: true }),
+);
+export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
+
+/**
+ * Storage is sparse and needs the registry. A share link is an EXPORT, so it
+ * dense-resolves: the capacity actually used is embedded, and the link
+ * reproduces forever with no infrastructure.
+ *
+ * The alternative — hosting every past registry version — is a permanent
+ * operational burden for a benefit recipients don't want. If I open your link,
+ * I want to see what you saw.
+ *
+ * `contentHash` identifies the SCENE (see `content-hash.ts`), so it catches a
+ * link mangled in the scene and not one mangled in the workload. Whole-bundle
+ * integrity would be a third hash, and is open.
+ */
+export const ShareBundle = z.object({
+  schema: z.literal("sdc/share@1"),
+  scene: Scene,
+  workload: WorkloadSpec,
+  registrySnapshot: RegistrySnapshot,
+  contentHash: z.string(),
+  createdAt: z.string(),
+});
+export type ShareBundle = z.infer<typeof ShareBundle>;
+
+/** A recipient's copy stays pinned to the sender's defaults until they say otherwise. */
+export const RegistryBinding = z.object({
+  mode: z.enum(["pinned", "current"]),
+  /** Present while pinned. Detaching is an explicit user action, never silent. */
+  snapshot: RegistrySnapshot.optional(),
+  pinnedAt: z.string().optional(),
+});
+export type RegistryBinding = z.infer<typeof RegistryBinding>;

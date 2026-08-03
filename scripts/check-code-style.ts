@@ -1993,12 +1993,17 @@ function selectedRules(families?: Set<RuleFamily>): Rule[] {
  * Adding an entry is a decision to defer, so each one carries its reason and is
  * expected to leave again.
  */
-const MIGRATION_NOTES = new Map<string, string>([
-  [
-    "CS011:src/engine/schema.ts",
-    "The canonical schema is deliberately one file — README and docs/SCHEMA.md both point at it as the single place the document format is defined. Splitting it is a real refactor (a `schema/` folder re-exported from one module), not a line-count fix, and it should happen when the solver lands and the file grows again.",
-  ],
-]);
+/**
+ * Empty, and worth keeping rather than deleting: the mechanism is the point,
+ * and the one entry it held left the way an entry is supposed to.
+ *
+ * `CS011:src/engine/schema.ts` deferred a 1,200-line file on the grounds that
+ * splitting it was a real refactor rather than a line-count fix, and named its
+ * own trigger — "when the solver lands and the file grows again". Both
+ * happened, so it was split into `src/engine/schema/` and the note went with
+ * the file it was about.
+ */
+const MIGRATION_NOTES = new Map<string, string>([]);
 
 function applyMigrationNotes(item: Finding): Finding {
   const note = MIGRATION_NOTES.get(`${item.ruleId}:${item.path}`);

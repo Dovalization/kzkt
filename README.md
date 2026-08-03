@@ -98,7 +98,7 @@ docs/            DESIGN.md, SCHEMA.md, MILESTONE-1.md
 tests/           pure; tests/db/ needs a database
 ```
 
-`src/engine/schema.ts` is the **canonical schema**. `docs/SCHEMA.md` explains how
+`src/engine/schema/` is the **canonical schema**, read through its barrel. `docs/SCHEMA.md` explains how
 it works and why — read it before changing types.
 
 ## Layer boundaries are mechanical
@@ -124,16 +124,16 @@ importing the renderer, and a server-only module missing its marker.
 
 ## Documents
 
-| File                   | Authority                                                     |
-| ---------------------- | ------------------------------------------------------------- |
-| `src/engine/schema.ts` | **Canonical.** The schema is whatever this file says.         |
-| `docs/SCHEMA.md`       | How the schema works and why.                                 |
-| `docs/DESIGN.md`       | Product rationale, competitive context, rejected options.     |
-| `ROADMAP.md`           | Sequencing, status, and what is locked.                       |
-| `docs/MILESTONE-1.md`  | What to build first.                                          |
-| `CLAUDE.md`            | Invariants, stack, conventions, what not to do.               |
-| `code-style.md`        | TypeScript, React and Next conventions. Binding.              |
-| `registry/`            | Real files that parse. Keep them valid — they are the corpus. |
+| File                  | Authority                                                     |
+| --------------------- | ------------------------------------------------------------- |
+| `src/engine/schema/`  | **Canonical.** The schema is whatever this folder says.       |
+| `docs/SCHEMA.md`      | How the schema works and why.                                 |
+| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.     |
+| `ROADMAP.md`          | Sequencing, status, and what is locked.                       |
+| `docs/MILESTONE-1.md` | What to build first.                                          |
+| `CLAUDE.md`           | Invariants, stack, conventions, what not to do.               |
+| `code-style.md`       | TypeScript, React and Next conventions. Binding.              |
+| `registry/`           | Real files that parse. Keep them valid — they are the corpus. |
 
 ## Open
 

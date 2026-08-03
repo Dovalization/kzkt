@@ -18,19 +18,19 @@ a number against reality.
 
 ## Documents
 
-| File                   | Authority                                                          |
-| ---------------------- | ------------------------------------------------------------------ |
-| `src/engine/schema.ts` | **Canonical.** The schema is whatever this file says.              |
-| `docs/SCHEMA.md`       | How the schema works and why. Read before changing the types.      |
-| `docs/DESIGN.md`       | Product rationale, competitive context, rejected options.          |
-| `ROADMAP.md`           | **Sequencing and status.** Phases, and what is locked.             |
-| `DEVLOG.md`            | Narrative log, one entry per phase. Written as it happens.         |
-| `docs/MILESTONE-1.md`  | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
-| `docs/MILESTONE-2.md`  | Phase 2 in detail — retries and the fixed point. Closed.           |
-| `docs/MILESTONE-3.md`  | Phase 3 in detail — rules, the matcher, interrogation. Closed.     |
-| `registry/`            | Real files that parse. Keep them valid — they're the test corpus.  |
-| `code-style.md`        | TypeScript, React and Next conventions. Binding, not aspirational. |
-| `docs/pixi-notes.md`   | Pixi v8 traps found here. Not an API reference — use `context7`.   |
+| File                  | Authority                                                          |
+| --------------------- | ------------------------------------------------------------------ |
+| `src/engine/schema/`  | **Canonical.** The schema is whatever this folder says.            |
+| `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.      |
+| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.          |
+| `ROADMAP.md`          | **Sequencing and status.** Phases, and what is locked.             |
+| `DEVLOG.md`           | Narrative log, one entry per phase. Written as it happens.         |
+| `docs/MILESTONE-1.md` | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
+| `docs/MILESTONE-2.md` | Phase 2 in detail — retries and the fixed point. Closed.           |
+| `docs/MILESTONE-3.md` | Phase 3 in detail — rules, the matcher, interrogation. Closed.     |
+| `registry/`           | Real files that parse. Keep them valid — they're the test corpus.  |
+| `code-style.md`       | TypeScript, React and Next conventions. Binding, not aspirational. |
+| `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.   |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
@@ -148,7 +148,7 @@ importing `@/render` (BD001), and a server-only module missing its marker (BD002
   `exactOptionalPropertyTypes` — stricter than Next's template, deliberately
 - Zod is canonical for anything parsed from outside the process — registry YAML,
   IndexedDB, share links, **Server Action inputs and database rows**. Below the
-  `Solver output` divider in `src/engine/schema.ts` nothing is ever parsed, so those stay
+  `schema/solver-output.ts` nothing is ever parsed, so those stay
   plain interfaces: they erase at build time, keeping the solver free of a runtime
   import. Schema and inferred type share a name (`const ComponentDef` /
   `type ComponentDef`); no `Schema` suffix

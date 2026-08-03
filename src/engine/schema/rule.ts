@@ -1,0 +1,209 @@
+import { z } from "zod";
+
+import { Archetype } from "./component";
+import { Container, Edge } from "./scene";
+import { Doc, NodeStatus } from "./shared";
+import { TrafficClass } from "./workload";
+
+/**
+ * A test against a number, wherever a rule needs one.
+ *
+ * A bare number means equality; the object form conjoins every key present, so
+ * `{ gte: 0.8, lt: 1 }` is a band. Named to sit alongside `NodePredicate` and
+ * `EdgePredicate` below — the predicates are built out of predicates — and to
+ * pair with `NumericValue` above: that one marks a number, this one marks a
+ * test against one.
+ *
+ * The empty object is rejected rather than treated as vacuously true. `{}` is a
+ * conjunction over nothing, so it matches every number, and a rule that fires
+ * on everything looks deliberate while carrying no information. Rejecting it
+ * here means a contributor sees the mistake at build, naming the file and the
+ * field, rather than shipping a rule that reads as coverage.
+ */
+const comparison = z.object({
+  gt: z.number().optional(),
+  gte: z.number().optional(),
+  lt: z.number().optional(),
+  lte: z.number().optional(),
+  eq: z.number().optional(),
+});
+
+export const NumericPredicate = z.union([z.number(), comparison]).superRefine((predicate, ctx) => {
+  if (typeof predicate === "number") return;
+  if (Object.values(predicate).some((bound) => bound !== undefined)) return;
+
+  ctx.addIssue({
+    code: "custom",
+    message:
+      "states no comparison — an empty object matches every number, which is a rule that always fires",
+  });
+});
+export type NumericPredicate = z.infer<typeof NumericPredicate>;
+
+export const NodePredicate = z.object({
+  node: z.object({
+    archetype: z.union([Archetype, z.array(Archetype)]).optional(),
+    component: z.union([z.string(), z.array(z.string())]).optional(),
+    replicas: NumericPredicate.optional(),
+    params: z.record(z.string(), z.union([NumericPredicate, z.string(), z.boolean()])).optional(),
+
+    /**
+     * Derived from the last solve — this is what lets rules reason about
+     * simulated state rather than only about topology.
+     *
+     * All six mirror `NodeState` exactly, and the totality is the point: a rule
+     * that cannot name the number it means has to match a proxy instead, and a
+     * proxy keeps firing after the fix.
+     *
+     * `status` is the one that is not a number, and it earns its place on its
+     * own: a service `queueing` at 27% utilisation is the case where every
+     * measure looks comfortable and no work can proceed. No numeric threshold
+     * expresses it, because the number in question is low.
+     */
+    utilisation: NumericPredicate.optional(),
+    status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
+    queueDepth: NumericPredicate.optional(),
+    latencyMs: NumericPredicate.optional(),
+    errorRate: NumericPredicate.optional(),
+    /**
+     * What `utilisation` would be with an even key. Absent unless the component
+     * is sharded, so a rule on it skips the rest.
+     *
+     * Pair it with `utilisation` to ask about the GAP, which is the only way to
+     * write a skew rule that stops firing once the skew is gone: a store busy
+     * for ordinary reasons has the two close together.
+     */
+    evenlyDistributedUtilisation: NumericPredicate.optional(),
+    /**
+     * The ratio between the two — how many times over an even key would
+     * out-serve this one. The gap as a multiplier rather than as two bounds,
+     * because "skew is most of why this is over its ceiling" must keep firing
+     * when the store would be over even on the counterfactual, and
+     * `evenlyDistributedUtilisation: { lt: 1 }` cannot.
+     */
+    skewPenalty: NumericPredicate.optional(),
+
+    inContainer: z.object({ kind: Container.shape.kind }).optional(),
+  }),
+});
+export type NodePredicate = z.infer<typeof NodePredicate>;
+
+export const EdgePredicate = z.object({
+  edge: z.object({
+    mode: Edge.shape.mode.optional(),
+    /** Matches if the edge carries any of these classes. */
+    carries: z.union([z.string(), z.array(z.string())]).optional(),
+    /**
+     * Matches if the edge carries any class of this kind.
+     *
+     * The kind and not the name, because `TrafficClass.id` is an open set a
+     * scenario invents: a rule spelling `carries: "write"` matches a workload
+     * that happened to call it that and misses `writes`, `mutations` and
+     * `checkout`. `kind` is the closed pair, so a rule keyed on it asks about
+     * the traffic rather than about someone's naming.
+     */
+    carriesKind: TrafficClass.shape.kind.unwrap().optional(),
+    /**
+     * Scalar here, per class on the edge. Matches if ANY class satisfies it —
+     * there is one class today, so this is invisible until there is not.
+     */
+    fanout: NumericPredicate.optional(),
+    /** "Declared for any class", not "declared uniformly". */
+    hasRetry: z.boolean().optional(),
+    hasTimeout: z.boolean().optional(),
+    hasCircuitBreaker: z.boolean().optional(),
+    crossesContainer: Container.shape.kind.optional(),
+
+    /**
+     * Solver output — `EdgeState.amplification`, attempted over base. `1` is a
+     * call tried once; `3` is a call that landed three times for every request
+     * that asked for it.
+     *
+     * Here for the same reason `NodePredicate` gained `status` and the rest in
+     * Phase 3: the rule language could see less than the user could. A retry
+     * storm was a hardcoded threshold in `solver/findings.ts` and is now a rule,
+     * where the number is reviewable rather than compiled in.
+     */
+    amplification: NumericPredicate.optional(),
+
+    /**
+     * The nodes at either end. This is what `path` was removed in favour of.
+     *
+     * Almost every useful edge rule is really about an endpoint — a call INTO
+     * something saturated, a client talking straight TO a datastore — and a
+     * general walker was a lot of machinery to express a shape that is always
+     * exactly three steps long. Recursion is not a concern: `NodePredicate`
+     * cannot reach back to an edge, so this bottoms out immediately and needs
+     * no `z.lazy`.
+     */
+    from: NodePredicate.optional(),
+    to: NodePredicate.optional(),
+  }),
+});
+export type EdgePredicate = z.infer<typeof EdgePredicate>;
+
+/**
+ * A small declarative graph-pattern language. Deliberately weak: if a
+ * check can't be expressed here it probably belongs in the solver as a
+ * derived metric, not in a rule.
+ *
+ * A matcher evaluates to a SET of subjects, not to a boolean over one: `all`
+ * intersects, `any` unions, `none` complements. That is what lets the natural
+ * rule read naturally — an archetype clause and a replica clause under one
+ * `all` — without a subject having to be a node and an edge at once. It is
+ * also the trap: `all` of a node matcher and an edge matcher intersects to
+ * empty on both kinds, so it parses, validates, and never fires. Neither the
+ * type system nor a schema check can see that; the corpus test is the guard.
+ *
+ * Recursive through `all` / `any` / `none`, so the TypeScript type is written
+ * by hand and the schema is annotated with it — inference cannot close a cycle
+ * on its own. The same applies to `Command` below. These are the only two
+ * hand-written types above the divider; keep them in step with the schema.
+ *
+ * A `path` arm was removed in favour of `EdgePredicate.from`/`to`; reinstating
+ * it is one arm. Why, and when to re-ask, is `docs/DESIGN.md` §3.
+ */
+export type Matcher =
+  | { kind: "node"; where: NodePredicate }
+  | { kind: "edge"; where: EdgePredicate }
+  | { kind: "all"; of: Matcher[] }
+  | { kind: "any"; of: Matcher[] }
+  | { kind: "none"; of: Matcher };
+
+export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("node"), where: NodePredicate }),
+    z.object({ kind: z.literal("edge"), where: EdgePredicate }),
+    // `.min(1)` for the same reason an empty `NumericPredicate` is rejected: an
+    // empty `all` conjoins over nothing and matches everything, an empty `any`
+    // disjoins over nothing and matches nothing, and both look deliberate.
+    z.object({ kind: z.literal("all"), of: z.array(Matcher).min(1) }),
+    z.object({ kind: z.literal("any"), of: z.array(Matcher).min(1) }),
+    z.object({ kind: z.literal("none"), of: Matcher }),
+  ]),
+);
+
+/**
+ * Ordered, and the order is load-bearing: findings are ranked by it before
+ * anything is shown, because a surface that is collapsed by default has to
+ * decide what the one visible line says.
+ *
+ * Named rather than inlined on `Rule` so `Finding` and the ranking comparator
+ * can both refer to it. Three levels against the board's six-level status ramp
+ * is deliberate — severity is how much this matters, not how loaded a node is.
+ */
+export const Severity = z.enum(["info", "warn", "error"]);
+export type Severity = z.infer<typeof Severity>;
+
+export const Rule = Doc.extend({
+  schema: z.literal("sdc/rule@1"),
+  severity: Severity,
+  title: z.string(),
+  /** Shown when the user asks why. Should teach, not scold. */
+  explain: z.string(),
+  message: z.string(),
+  match: Matcher,
+  /** Suppress when another rule already fired — avoids nagging pile-ups. */
+  supersededBy: z.array(z.string()).optional(),
+});
+export type Rule = z.infer<typeof Rule>;
