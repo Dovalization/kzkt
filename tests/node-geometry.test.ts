@@ -5,16 +5,13 @@ import {
   controlCentre,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
-  meterInnerBounds,
   meterReadingAnchor,
-  meterSegments,
   nameAnchor,
   NODE_FOOTPRINT,
   nodeBounds,
   nodeHitBounds,
   PORT_RADIUS,
   portAnchors,
-  segmentCount,
   stackDepth,
   stepperLayout,
   TYPE_ICON_RADIUS,
@@ -36,10 +33,11 @@ const componentWith = (inputs: number, outputs: number) =>
   }) as Parameters<typeof portAnchors>[1];
 
 /**
- * The face is a strip: one row of content and a gauge along the foot. It is 48
- * units tall, so the vertical slack that used to absorb a misplaced constant is
- * gone — everything on it has to be derived from the row or the gauge, and these
- * are what hold that.
+ * The card is a control row over a meter, with its label outside and above.
+ *
+ * These are tests rather than a diagram because the slack between the bands is
+ * single digits: nudging one constant does not make the next band look slightly
+ * off, it makes it overlap.
  */
 describe("the card", () => {
   it("aligns to the grid", () => {
@@ -90,21 +88,13 @@ describe("the card", () => {
   });
 });
 
-describe("replicas, said three ways", () => {
+describe("replicas, said two ways", () => {
   it("stacks one edge per replica beyond the first, capped", () => {
     expect(stackDepth(1)).toBe(0);
     expect(stackDepth(2)).toBe(1);
     expect(stackDepth(3)).toBe(2);
     // Capped rather than growing into a smear. The count beside it stays exact.
     expect(stackDepth(40)).toBe(stackDepth(4));
-  });
-
-  it("segments the meter, until the segments stop being legible", () => {
-    // An undivided bar is already the right picture for one replica.
-    expect(segmentCount(1)).toBe(0);
-    expect(segmentCount(6)).toBe(6);
-    // 192 units over 40 is under 5 each — a texture rather than a count.
-    expect(segmentCount(40)).toBe(0);
   });
 
   it("puts the meter reading on the meter", () => {
@@ -152,23 +142,11 @@ describe("the meter", () => {
     expect(track.maxY).toBeLessThan(node.minY + 24);
   });
 
-  it("has a casing the fill stays inside of", () => {
-    // The casing is what makes it an instrument rather than a quantity — it says
-    // where full is while empty. Fill spilling onto it would read as a leak.
+  it("fills in proportion", () => {
     const track = utilisationBarBounds(AT);
-    const inner = meterInnerBounds(AT);
 
-    expect(inner.minX).toBeGreaterThan(track.minX);
-    expect(inner.maxX).toBeLessThan(track.maxX);
-    expect(inner.minY).toBeGreaterThan(track.minY);
-    expect(inner.maxY).toBeLessThan(track.maxY);
-  });
-
-  it("fills in proportion, inside the casing", () => {
-    const inner = meterInnerBounds(AT);
-
-    expect(width(utilisationFillBounds(AT, 0.5))).toBeCloseTo(width(inner) / 2, 6);
-    expect(width(utilisationFillBounds(AT, 1))).toBeCloseTo(width(inner), 6);
+    expect(width(utilisationFillBounds(AT, 0.5))).toBeCloseTo(width(track) / 2, 6);
+    expect(width(utilisationFillBounds(AT, 1))).toBeCloseTo(width(track), 6);
   });
 
   it("is empty at zero, rather than a sliver", () => {
@@ -180,31 +158,12 @@ describe("the meter", () => {
    * node from drawing its fill off the far side of its own casing and across
    * whatever is behind it. `used / total` on the meter carries the real figure.
    */
-  it("clamps past saturation instead of overflowing the casing", () => {
-    const inner = meterInnerBounds(AT);
+  it("clamps past saturation instead of overflowing the track", () => {
+    const track = utilisationBarBounds(AT);
     const overloaded = utilisationFillBounds(AT, 3.2);
 
-    expect(overloaded.maxX).toBeCloseTo(inner.maxX, 6);
-    expect(width(overloaded)).toBeCloseTo(width(inner), 6);
-  });
-
-  it("divides into one cell per replica, inside the casing", () => {
-    const inner = meterInnerBounds(AT);
-    const cells = meterSegments(AT, 6);
-
-    expect(cells).toHaveLength(6);
-    expect(cells[0]?.minX).toBeCloseTo(inner.minX, 6);
-    expect(cells[5]?.maxX).toBeCloseTo(inner.maxX, 6);
-
-    // Gaps between them, not lines over them: a divider would have to contrast
-    // with the dark track AND the bright fill, and nothing does both.
-    expect(cells[1]?.minX ?? 0).toBeGreaterThan(cells[0]?.maxX ?? 0);
-  });
-
-  it("collapses to a single cell when they would be too fine to read", () => {
-    // 192 units over 40 is under 5 each. One bar is the honest picture then.
-    expect(meterSegments(AT, 40)).toHaveLength(1);
-    expect(meterSegments(AT, 1)).toHaveLength(1);
+    expect(overloaded.maxX).toBeCloseTo(track.maxX, 6);
+    expect(width(overloaded)).toBeCloseTo(width(track), 6);
   });
 
   it("clamps a negative utilisation to empty", () => {

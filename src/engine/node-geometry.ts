@@ -92,12 +92,27 @@ export const rectCentre = (rect: WorldRect): Point => ({
  * does, and the second figure is `replicas × rpsPerReplica` — so the meter
  * visibly grows when you press `+` rather than the fill merely shrinking.
  *
- * Segmented by replica, which is what ties the three readings of the count
- * together. Cells are drawn only while each is wide enough to read; past that the
- * bar is one cell, because thirty hairlines is a texture rather than a count.
- * `segmentCount` is where that gives out.
+ * ── Not segmented, and not framed ────────────────────────────
+ *
+ * Both were built and both came out. The battery layout — a frame in the border
+ * colour with one cell punched per replica — tied the meter to the replica count
+ * and looked like an instrument, and it lost on clutter: a chunky bar carrying its
+ * own reading is already busy, and dividers plus a frame plus text plus a
+ * `shedAbove` tick is four things competing in twenty units of height.
+ *
+ * What is kept from that round is what earned its place: the HEIGHT, so the
+ * reading fits on the bar, and the READING itself. Replicas still say themselves
+ * twice — the count and the stack behind the card — which is enough.
+ *
+ * Recorded rather than deleted because the failure modes are worth not
+ * rediscovering. Dividers stroked over a continuous bar cannot work at all: a
+ * divider has to contrast with the dark track AND the bright fill at once and no
+ * single colour does both. Cells with gaps do work, and a stroked frame around
+ * them does not — the stroke needs an inset, and the inset plus the cells' own gap
+ * leaves a band of the card's dark fill between outline and ground, which reads as
+ * a gap in the frame rather than as the frame.
  */
-const METER = { height: 20, minSegmentWidth: 7, segmentGap: 3, casing: 2.5 };
+const METER = { height: 20 };
 
 export const utilisationBarBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
@@ -105,91 +120,23 @@ export const utilisationBarBounds = (position: Point, scale = 1): WorldRect => {
   return { ...bounds, maxY: bounds.minY + METER.height * scale };
 };
 
-/**
- * The band the cells occupy: the meter inset by one gap on every side.
- *
- * ONE inset, not two. It had a casing inset as well and the two together left a
- * band of the card's own dark fill between the outline and the ground — which read
- * as a gap in the gauge rather than as its frame. The border colour now runs
- * edge to edge and the cells are punched into it, so the frame IS the ground and
- * every separator on the meter is the same thickness.
- */
-export const meterInnerBounds = (position: Point, scale = 1): WorldRect => {
-  const track = utilisationBarBounds(position, scale);
-  const gap = METER.segmentGap * scale;
-
-  return {
-    minX: track.minX + gap,
-    maxX: track.maxX - gap,
-    minY: track.minY + gap,
-    maxY: track.maxY - gap,
-  };
-};
-
-/**
- * How many cells the meter can carry, or none.
- *
- * Zero for one replica — an undivided bar is already the right picture — and zero
- * again once the cells would be narrower than the eye can separate.
- */
-export const segmentCount = (replicas: number): number => {
-  if (replicas < 2) return 0;
-
-  return NODE_FOOTPRINT.width / replicas >= METER.minSegmentWidth ? replicas : 0;
-};
-
-/**
- * The meter as discrete cells inside its casing, one per replica.
- *
- * CELLS WITH GAPS rather than dividers stroked over a continuous bar, and the
- * first attempt was the latter. It failed for a reason worth keeping: a divider
- * has to contrast with the dark track AND with the bright fill at once, and no
- * single colour does both — drawn in the card's own fill they vanished against the
- * track, and drawn light they would have vanished against the fill.
- *
- * Punching the gaps out instead makes the segmentation structural, so it cannot
- * fail to read: it is absence rather than a line. Each cell then takes the same
- * border as the casing, which is the battery-meter idiom nobody has to be taught.
- *
- * Returns the single inner rect when unsegmented, so a caller has one shape to
- * loop over either way rather than a branch.
- */
-export const meterSegments = (position: Point, replicas: number, scale = 1): WorldRect[] => {
-  const band = meterInnerBounds(position, scale);
-  const count = segmentCount(replicas);
-  if (count === 0) return [band];
-
-  const gap = METER.segmentGap * scale;
-  const cell = (band.maxX - band.minX - gap * (count - 1)) / count;
-
-  return Array.from({ length: count }, (_, index) => ({
-    ...band,
-    minX: band.minX + index * (cell + gap),
-    maxX: band.minX + index * (cell + gap) + cell,
-  }));
-};
-
 /** Where the meter's own reading sits: centred on it. */
 export const meterReadingAnchor = (position: Point, scale = 1): Point =>
   rectCentre(utilisationBarBounds(position, scale));
 
 /**
- * The filled portion, clamped to the inside of the casing.
+ * The filled portion, clamped to the track.
  *
- * Inside rather than across the whole track, because the casing is a border and
- * fill spilling onto it would read as the gauge leaking. The renderer clips this
- * per cell, so a segmented meter fills continuously and the gaps stay gaps.
- *
- * A meter cannot show 320% — it runs out of card — so past 100% it is simply
- * full. The reading on it says `58.0k / 18k rps`, which is the same fact stated in
- * a form that has no ceiling.
+ * A meter cannot show 320% — it runs out of card — so past 100% it is simply full.
+ * The reading on it says `58.0k / 18k rps`, which is the same fact stated in a form
+ * that has no ceiling, and is the reason the clamp costs nothing here.
  */
 export const utilisationFillBounds = (
   position: Point,
   utilisation: number,
   scale = 1,
 ): WorldRect => {
-  const track = meterInnerBounds(position, scale);
+  const track = utilisationBarBounds(position, scale);
   const filled = Math.min(1, Math.max(0, utilisation));
 
   return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };

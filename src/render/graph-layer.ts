@@ -6,8 +6,6 @@ import {
   cardScale,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
-  meterInnerBounds,
-  meterSegments,
   PORT_RADIUS,
   portAnchors,
   rectCentre,
@@ -173,16 +171,7 @@ export const drawNodes = (
       drawStepper(graphics, projector, position, scale * grown, grown);
 
       if (state) {
-        drawUtilisationBar(
-          graphics,
-          projector,
-          position,
-          state,
-          component,
-          replicas,
-          scale * grown,
-          grown,
-        );
+        drawUtilisationBar(graphics, projector, position, state, component, scale * grown, grown);
 
         // After the gauge, so the badge overlaps its corner rather than the reverse.
         const badge = badgeColourFor(state);
@@ -343,7 +332,6 @@ const drawUtilisationBar = (
   position: Point,
   state: NodeState,
   component: ComponentDef | undefined,
-  replicas: number,
   scale: number,
   grown: number,
 ): void => {
@@ -352,45 +340,21 @@ const drawUtilisationBar = (
 
   const track = utilisationBarBounds(position, grown);
 
-  /*
-   * THE CASING, as a solid ground rather than an outline.
-   *
-   * This is what the gaps between cells show, and it is why they read as dividers
-   * rather than as holes punched in the bar. The cells are dark wells drawn over
-   * it, so the frame, the dividers and the ends are one colour, one thickness and
-   * one idea — a bar with no frame is a quantity, a bar in a frame is an
-   * INSTRUMENT that says where full is while it is empty.
-   *
-   * A fill and not a stroke because a stroke needs an inset to sit inside, and an
-   * inset plus the cells' own gap left a band of the card's dark fill between the
-   * outline and the ground. That read as a gap in the gauge.
-   *
-   * The alternative — stroking a divider per cell over a continuous bar — was
-   * tried and failed for a reason worth keeping: a divider has to contrast with the
-   * dark track AND with the bright fill at once, and no single colour does both.
-   */
+  // One track, no frame and no cells. The battery layout is recorded in
+  // `node-geometry` along with why it came out: a chunky bar already carrying its
+  // own reading and a `shedAbove` tick had no room left for dividers as well.
   if (!traceRect(graphics, projector, track)) return;
-  graphics.fill({ color: PALETTE.nodeStroke, alpha: 0.9 });
+  graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
-  const fillTo = utilisationFillBounds(position, state.utilisation, grown).maxX;
+  const filled = utilisationFillBounds(position, state.utilisation, grown);
 
-  // One cell per replica, or one cell when the count would be too fine to read —
-  // `meterSegments` collapses that, so this covers both without a branch.
-  meterSegments(position, replicas, grown).forEach((cell) => {
-    if (!traceRect(graphics, projector, cell)) return;
-    graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
-
-    // Clipped to this cell, so the fill runs continuously across the gauge while
-    // the gaps stay gaps. Below a unit the quad degenerates and Pixi draws a
-    // hairline at the left edge, which reads as load on an idle node.
-    const filled = { ...cell, maxX: Math.min(cell.maxX, fillTo) };
-    if (filled.maxX - filled.minX <= 1) return;
-    if (!traceRect(graphics, projector, filled)) return;
-
+  // Below about a unit the quad degenerates and Pixi draws a hairline at the left
+  // edge, which reads as load on a node that has none.
+  if (filled.maxX - filled.minX > 1 && traceRect(graphics, projector, filled)) {
     // Dimmed, because the meter's own reading is drawn ON it — a saturated fill
     // would swallow the light text where the two overlap.
     graphics.fill({ color: PALETTE.gauge, alpha: 0.55 });
-  });
+  }
 
   /*
    * Where the component's own `shedAbove` sits, as a tick on the scale.
@@ -399,16 +363,15 @@ const drawUtilisationBar = (
    * of it is that it stays put while the fill moves past it. Without it, 85% and
    * 95% look like "quite full" and "quite full".
    *
-   * A SHORT tick hanging from the casing rather than a full-height line, which is
-   * what it was. Full height it was indistinguishable from the divider between two
-   * cells, so on a segmented gauge it read as a stray seventh replica.
+   * A SHORT tick hanging from the top rather than a full-height line, kept from
+   * the segmented round: full height it looked like a cell divider, and now that
+   * there are no cells it would still compete with the reading printed beside it.
    */
   if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
 
-  const inner = meterInnerBounds(position, grown);
-  const markX = inner.minX + (inner.maxX - inner.minX) * shedAbove;
-  const top = projector.project({ x: markX, y: inner.maxY });
-  const bottom = projector.project({ x: markX, y: inner.maxY - (inner.maxY - inner.minY) * 0.45 });
+  const markX = track.minX + (track.maxX - track.minX) * shedAbove;
+  const top = projector.project({ x: markX, y: track.maxY });
+  const bottom = projector.project({ x: markX, y: track.maxY - (track.maxY - track.minY) * 0.4 });
 
   graphics
     .moveTo(top.x, top.y)
