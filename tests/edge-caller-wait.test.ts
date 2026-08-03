@@ -193,3 +193,56 @@ describe("callerWaitMs", () => {
     expect(once["api-slow"]?.setsCallerWait).toEqual(twice["api-slow"]?.setsCallerWait);
   });
 });
+
+/**
+ * The per-class timeout rate on `EdgeState.byClass`.
+ *
+ * Published so an edge can say which HALF of its traffic is losing requests —
+ * the asymmetry `forwardedFraction` and `cache.on-write-path` are both built
+ * around, and the one an attempt-weighted headline averages away.
+ *
+ * The property worth pinning is that it reconstructs the headline. The total is
+ * `attemptWeightedTimeoutRate` over the same per-class numbers, so if the two
+ * ever disagreed it would mean the published figure was not the one the solver
+ * actually used.
+ */
+describe("per-class timeout rate", () => {
+  const timingOut = sceneOf(
+    [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "api", component: "compute.app_server", replicas: 6 },
+      { id: "db", component: "storage.nosql", replicas: 1 },
+    ],
+    [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3, timeoutMs: 8 })],
+  );
+
+  it("re-weights to the edge's headline rate", () => {
+    const state = solve(at(timingOut, 10), components).edges["api-db"];
+    if (!state?.byClass) throw new Error("expected a per-class breakdown");
+
+    const weighted =
+      Object.values(state.byClass).reduce(
+        (sum, each) => sum + each.timeoutRate * each.attemptedRps,
+        0,
+      ) / state.attemptedRps;
+
+    expect(weighted).toBeCloseTo(state.timeoutRate, 9);
+  });
+
+  it("is a real rate once a timeout is tight enough to bite", () => {
+    const state = solve(at(timingOut, 10), components).edges["api-db"];
+    const only = Object.values(state?.byClass ?? {})[0];
+
+    expect(only?.timeoutRate).toBeGreaterThan(0);
+  });
+
+  it("is zero on an edge with no timeout at all", () => {
+    // No `timeoutMs` means the caller waits forever, which is a configuration
+    // rather than a missing value — invariant 6.
+    const state = solve(at(branching(), 6), components).edges["api-slow"];
+
+    Object.values(state?.byClass ?? {}).forEach((each) => {
+      expect(each.timeoutRate).toBe(0);
+    });
+  });
+});

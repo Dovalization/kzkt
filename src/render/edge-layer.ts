@@ -6,11 +6,11 @@ import {
   edgeControlPoint,
   edgeMarkCentre,
 } from "@/engine/edge-geometry";
-import { type EdgeMarkKind, type FlowKinds, flowKindsOf } from "@/engine/edge-marks";
+import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { FLOW_SPEED, INTERLEAVED_PHASE, strokeFlowDashes } from "./flow-dashes";
-import { FLOW_COLOUR, mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR } from "./palette";
+import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
+import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { EdgeState, Finding, Scene, SolveResult } from "@/engine/schema";
@@ -100,19 +100,87 @@ const edgeAlpha = (state: EdgeState | undefined, ramp: number): number =>
   state ? 0.45 + 0.45 * ramp : 0.9;
 
 /**
- * The dash trains to draw, in the order they are drawn.
+ * Where a track's colour comes off the ramp.
  *
- * Selection collapses to one train, because two colours alternating is the
- * thing selection most needs to override — an interleaved edge is the busiest
- * an edge gets, and picking it out of a graph matters more than knowing what it
- * carries while you are already looking at its panel.
+ * Two inputs, and the worse one wins: requests being LOST outranks requests
+ * being retried, because a retry that succeeds cost latency and a timeout cost
+ * the request. The thresholds are deliberately coarse — this is a reasoning
+ * tool, and "some of this is failing" is the claim it can support. The figures
+ * are in the panel.
  */
-const flowTrains = (isSelected: boolean, kinds: FlowKinds): { colour: number; phase: number }[] => {
-  if (isSelected) return [{ colour: PALETTE.nodeSelected, phase: 0 }];
+const TRACK = { losing: 0.01, amplifying: AMPLIFICATION.floor };
 
-  return [
-    ...(kinds.reads ? [{ colour: FLOW_COLOUR.read, phase: 0 }] : []),
-    ...(kinds.writes ? [{ colour: FLOW_COLOUR.write, phase: INTERLEAVED_PHASE }] : []),
+const trackColour = (track: FlowTrack): number => {
+  if (track.losing >= TRACK.losing) return TRACK_COLOUR.failing;
+  if (track.amplifying >= TRACK.amplifying) return TRACK_COLOUR.degraded;
+
+  return TRACK_COLOUR.healthy;
+};
+
+/**
+ * How far a track sits off the curve, in world units.
+ *
+ * Reads run ON the line at zero, so a read-only edge is drawn exactly as it was
+ * before there were tracks. Writes are the ones that appear.
+ */
+const WRITE_TRACK_OFFSET = 7;
+
+/** One dash track: what colour, and how far off the curve it runs. */
+interface DrawnTrack {
+  colour: number;
+  offset: number;
+}
+
+/**
+ * The dash tracks to draw.
+ *
+ * Selection collapses to one, because picking an edge out of a graph matters
+ * more than reading its traffic while you are already looking at its panel.
+ *
+ * `INTERLEAVED_PHASE` is gone with this. It existed to stop two same-speed
+ * trains overlapping on ONE curve; separated in space, they no longer need
+ * separating in time — and they could not be told apart by phase anyway now
+ * that colour means health rather than class.
+ */
+const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
+  if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0 }];
+
+  return tracks.map((track) => ({
+    colour: trackColour(track),
+    offset: track.kind === "write" ? WRITE_TRACK_OFFSET : 0,
+  }));
+};
+
+/**
+ * The three curve points, shifted perpendicular to the chord.
+ *
+ * A translated quadratic rather than a true parallel curve. The error is where
+ * it does not matter: at the apex the tangent IS the chord direction, so the
+ * separation is exactly the offset, narrowing to `offset · cos θ` toward the
+ * ends where the tangent diverges most. A true offset curve would mean sampling
+ * and displacing along per-point normals, which is a change to
+ * `strokeFlowDashes` to buy a difference of a pixel or two in the middle of an
+ * edge.
+ */
+const offsetTriple = (
+  points: [Point, Point, Point],
+  start: Point,
+  end: Point,
+  offset: number,
+): [Point, Point, Point] => {
+  if (offset === 0) return points;
+
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const span = Math.hypot(dx, dy) || 1;
+  // The chord's normal, in SCREEN space — these are already projected points, so
+  // the shift has to be too or it would scale with the zoom twice.
+  const shift = { x: (-dy / span) * offset, y: (dx / span) * offset };
+
+  return points.map((point) => ({ x: point.x + shift.x, y: point.y + shift.y })) as [
+    Point,
+    Point,
+    Point,
   ];
 };
 
@@ -199,13 +267,14 @@ export const drawEdges = (
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
       const phase = elapsedSeconds * FLOW_SPEED;
+      const onCurve: [Point, Point, Point] = [startScreen, control, endScreen];
 
-      flowTrains(isSelected, flowKindsOf(state, writeClasses)).forEach((train) => {
-        strokeFlowDashes(graphics, [startScreen, control, endScreen], {
-          phase: phase + train.phase,
-          color: train.colour,
-          width: width * 1.35,
-        });
+      flowTracks(isSelected, flowTracksOf(state, writeClasses)).forEach((track) => {
+        strokeFlowDashes(
+          graphics,
+          offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bow)),
+          { phase, color: track.colour, width: width * 1.35 },
+        );
       });
     }
 

@@ -223,7 +223,21 @@ export interface Derivation {
 export interface EdgeState {
   attemptedRps: number; // includes retries
   baseRps: number; // excludes retries
-  byClass?: Record<string, { attemptedRps: number; baseRps: number }>;
+  /**
+   * Per class, and `timeoutRate` is here for the same reason `callerWaitMs` is:
+   * `edge-states` computes it per class and then collapses it.
+   *
+   * The collapse is attempt-weighted and stays — an edge has one headline. What
+   * it costs is the ASYMMETRY, and that asymmetry is central to this model
+   * rather than incidental to it: `forwardedFraction` exists precisely because a
+   * cache absorbs reads and not writes, and `cache.on-write-path` is a rule
+   * about that. So an edge where writes are timing out and reads are sailing
+   * through has one blended number and no way to say which half is which.
+   *
+   * `amplification` is not repeated here because it already falls out —
+   * `attemptedRps / baseRps` for the class is the class's amplification.
+   */
+  byClass?: Record<string, { attemptedRps: number; baseRps: number; timeoutRate: number }>;
   amplification: number; // attempted / base — the retry-storm number
   timeoutRate: number;
   /**

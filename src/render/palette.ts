@@ -163,6 +163,26 @@ export const STATUS_COLOUR = {
 export const MODE_COLOUR = STATUS_COLOUR.idle;
 
 /**
+ * How the traffic on a track is FARING — green, amber, red.
+ *
+ * The board's one encoding a reader does not have to be taught, applied to the
+ * flow rather than to the pipe. That distinction is the whole allocation: a pipe
+ * does not have health, the requests going through it succeed or fail. It also
+ * puts the signal on the brightest, thickest, moving element instead of the dim
+ * line underneath — the same salience argument that moved amplification's
+ * opacity onto its own ramp.
+ *
+ * Taken from `STATUS_COLOUR` rather than invented, so an amber node and an amber
+ * track are one colour. There is no neutral: a track is drawn only when traffic
+ * is moving on it, so "nothing flowing" is already "no track".
+ */
+export const TRACK_COLOUR = {
+  healthy: STATUS_COLOUR.healthy,
+  degraded: STATUS_COLOUR.queueing,
+  failing: STATUS_COLOUR.saturated,
+} as const;
+
+/**
  * How bad a FINDING is, which is not how loaded a node is.
  *
  * Taken from the chrome's tokens rather than from `STATUS_COLOUR`, and that is

@@ -65,6 +65,70 @@ export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>)
 };
 
 /**
+ * One dash track: which kind of traffic it is, and how that traffic is faring.
+ *
+ * The health is the track's OWN, aggregated over the classes of that kind, which
+ * is the whole point of drawing two. An edge has one headline `timeoutRate` and
+ * one `amplification`, and both average across every class it carries — so a
+ * cache edge whose writes are timing out while its reads sail through reports a
+ * single blended number and cannot say which half is which.
+ *
+ * `losing` is attempt-weighted within the kind, the same weighting the headline
+ * uses across all of them. `amplifying` is the ratio the class breakdown already
+ * carries; no solver change was needed for it.
+ */
+export interface FlowTrack {
+  kind: "read" | "write";
+  /** Fraction of this kind's attempts that time out, 0 to 1. */
+  losing: number;
+  /** Attempted over base for this kind. 1 is a call tried once. */
+  amplifying: number;
+}
+
+/**
+ * The tracks an edge draws, in the order they are drawn.
+ *
+ * Reads first, because reads run ON the curve and writes on the offset track —
+ * so a read-only edge looks exactly as it did before there were tracks, and a
+ * write track is a thing that APPEARS. Absence is half the encoding here as it
+ * is on the badges.
+ *
+ * A kind with nothing moving gets no track. That is what makes unticking a class
+ * in the edge panel visible on the board: `carries` is a declaration, and this
+ * follows the rates, so routing writes around a cache removes the write track.
+ */
+export const flowTracksOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowTrack[] => {
+  // The single-class case carries no breakdown, so the edge's own headline IS
+  // the one track's health — there is nothing to average over.
+  if (!state.byClass) {
+    return [{ kind: "read", losing: state.timeoutRate, amplifying: state.amplification }];
+  }
+
+  const entries = Object.entries(state.byClass);
+
+  return (["read", "write"] as const).flatMap((kind) => {
+    const ofKind = entries.filter(
+      ([classId, rates]) =>
+        rates.attemptedRps > 0 && writeClasses.has(classId) === (kind === "write"),
+    );
+    const attempted = ofKind.reduce((sum, [, rates]) => sum + rates.attemptedRps, 0);
+    if (attempted <= 0) return [];
+
+    const base = ofKind.reduce((sum, [, rates]) => sum + rates.baseRps, 0);
+
+    return [
+      {
+        kind,
+        losing:
+          ofKind.reduce((sum, [, rates]) => sum + rates.timeoutRate * rates.attemptedRps, 0) /
+          attempted,
+        amplifying: base > 0 ? attempted / base : 1,
+      },
+    ];
+  });
+};
+
+/**
  * Every mark one edge is carrying, packed.
  *
  * Each is the NOTABLE half of a question whose ordinary answer is drawn as
