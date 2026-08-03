@@ -98,9 +98,12 @@ export const nameAnchor = (position: Point): Point => ({
  * declared a breaker, and nothing read it. It has been deleted; `EdgeState` records why, and
  * why the honest version is a Rule rather than a solver output.
  *
- * What DOES still want this space is a node's rule findings, which have never reached the
- * board at all. That one is real — the findings exist, they are computed on every solve, and
- * they are visible only in a panel.
+ * What DOES still want this space is a NODE's rule findings. Edges have theirs now — a disc
+ * at the middle of the curve, coloured by severity, naming its finding on hover — and the
+ * node half is the same claim about the other kind of subject. It is still worth doing and
+ * it is no longer urgent: `edge-layer` and `edge-finding-tooltip` are the pattern to copy,
+ * and the only new question is packing, since this band is already carrying the status and
+ * every fault and a finding would be competing for the same four slots.
  *
  * The band is the full width of the card rather than a corner, which is what makes
  * it a place a second mark can go.

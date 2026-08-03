@@ -92,16 +92,21 @@ disagreement, it's rework.
   `lucide-react` glyph _paths_ are still worth taking — see `type-glyphs.ts` — just
   rasterised into the scene rather than mounted as DOM.
 
-  **One exception, and the test it has to pass.** `status-badge-tooltip.tsx` is HTML over the
-  canvas. It qualifies because it breaks none of the three things that killed the
-  overlay: it is **one** element rather than N, anchored to a **screen** point captured
-  on hover rather than to a world position, and it exists only while hovering — which is
-  never while the camera moves, since `viewport-controls` clears hover the moment a
-  gesture starts. `sameHovered` also excludes the pointer position, so the state driving
-  it changes once per mark entered rather than at pointer rate. Anything anchored to a
-  node fails that test; a transient panel at the pointer passes it. It uses the shadcn
-  `Tooltip` with a **virtual anchor** — `Positioner.anchor` takes anything with a
-  `getBoundingClientRect`, which is how a Pixi-drawn mark gets a DOM-positioned popup
+  **One exception, and the test it has to pass.** A hover panel naming a Pixi-drawn mark is
+  HTML over the canvas — `status-badge-tooltip.tsx` for a node's status badge,
+  `edge-finding-tooltip.tsx` for the finding disc on an edge. They qualify because they
+  break none of the three things that killed the overlay: each is **one** element rather
+  than N, anchored to a **screen** point captured on hover rather than to a world position,
+  and it exists only while hovering — which is never while the camera moves, since
+  `viewport-controls` clears hover the moment a gesture starts. `sameHovered` also excludes
+  the pointer position, so the state driving it changes once per mark entered rather than
+  at pointer rate. Anything anchored to a node fails that test; a transient panel at the
+  pointer passes it. Both use the shadcn `Tooltip` with a **virtual anchor** —
+  `Positioner.anchor` takes anything with a `getBoundingClientRect`, which is how a
+  Pixi-drawn mark gets a DOM-positioned popup. The rect is measured in
+  `interaction/hover-target.ts`, never in the component: a component holding a projector
+  re-renders on every pan, which is the cost that killed the overlay in the first place.
+  **This is the shape a third one has to have too** — the test is the rule, not the count
 
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`
