@@ -1,0 +1,30 @@
+schema: sdc/rule@1
+id: cache.on-write-path
+severity: warn
+title: Writes routed through a cache
+
+message: >-
+  This edge carries write traffic into a cache. Every one of those writes
+  still reaches the datastore behind it — the cache is in the path without
+  taking anything out of it.
+
+explain: >-
+  A cache earns its place by answering reads the store would otherwise have
+  served. Writes have nothing to hit: they pass through, and they cost you a
+  hop and an invalidation you now have to get right. The board will show the
+  store's load unchanged by the hit rate on this traffic, because that is
+  what the model does with it.
+  Route writes straight at the store and let the cache have the reads — on
+  this edge, untick the write class under "Carries". If the writes are there
+  to keep the cache warm, that is write-through, and it is a different design
+  with a different failure mode: the write is now only as durable as the
+  slower of the two.
+
+match:
+  kind: edge
+  where:
+    edge:
+      carriesKind: write
+      to:
+        node:
+          archetype: cache

@@ -6,6 +6,7 @@ import { ruleContext } from "@/engine/rules/context";
 import { collectFindings } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/lib/registry";
 
+import { useScene } from "./scene-provider";
 import { useSolution, useSolvedScene } from "./solution-provider";
 
 import type { Finding } from "@/engine/schema";
@@ -38,10 +39,13 @@ interface FindingsProviderProps {
 export function FindingsProvider({ children }: FindingsProviderProps) {
   const scene = useSolvedScene();
   const solution = useSolution();
+  // For `carriesKind` — which classes are writes. The solution already moves
+  // when the workload does, so this adds no recompute the memo did not do.
+  const workload = useScene((state) => state.workload);
 
   const findings = useMemo(
-    () => collectFindings(RULES, ruleContext(scene, solution, REGISTRY)),
-    [scene, solution],
+    () => collectFindings(RULES, ruleContext(scene, solution, REGISTRY, workload)),
+    [scene, solution, workload],
   );
 
   return <FindingsContext value={findings}>{children}</FindingsContext>;

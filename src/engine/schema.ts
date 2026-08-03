@@ -593,6 +593,8 @@ export const TrafficClass = z.object({
   color: z.string().optional(),
 });
 export type TrafficClass = z.infer<typeof TrafficClass>;
+/** Resolved — `kind` is optional on the class and absent means read. */
+export type TrafficClassKind = NonNullable<TrafficClass["kind"]>;
 
 export const WorkloadSpec = z.object({
   /**
@@ -763,6 +765,16 @@ export const EdgePredicate = z.object({
     mode: Edge.shape.mode.optional(),
     /** Matches if the edge carries any of these classes. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
+    /**
+     * Matches if the edge carries any class of this kind.
+     *
+     * The kind and not the name, because `TrafficClass.id` is an open set a
+     * scenario invents: a rule spelling `carries: "write"` matches a workload
+     * that happened to call it that and misses `writes`, `mutations` and
+     * `checkout`. `kind` is the closed pair, so a rule keyed on it asks about
+     * the traffic rather than about someone's naming.
+     */
+    carriesKind: TrafficClass.shape.kind.unwrap().optional(),
     /**
      * Scalar here, per class on the edge. Matches if ANY class satisfies it —
      * there is one class today, so this is invisible until there is not.

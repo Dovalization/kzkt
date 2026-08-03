@@ -9,6 +9,7 @@ import type {
   NodePredicate,
   NumericPredicate,
   ParamSpec,
+  TrafficClassKind,
 } from "../schema";
 import type { RuleContext } from "./context";
 
@@ -168,6 +169,25 @@ const carriesAny = (edge: Edge, expected: string | string[]): boolean => {
   return wanted.some((classId) => edge.carries?.includes(classId) ?? false);
 };
 
+/**
+ * Whether any class of this kind travels this edge.
+ *
+ * Absence of `carries` reads as "every declared class" here too, so an edge
+ * that restricts itself to nothing carries a write exactly when the workload
+ * declares one. A workload with no write class makes this false everywhere,
+ * which is the honest answer and not a rule quietly matching nothing: there
+ * genuinely are no writes to put on the wrong path.
+ */
+const carriesKind = (
+  edge: Edge,
+  kind: TrafficClassKind,
+  classKinds: ReadonlyMap<string, TrafficClassKind>,
+): boolean =>
+  [...classKinds].some(
+    ([classId, classKind]) =>
+      classKind === kind && (edge.carries === undefined || edge.carries.includes(classId)),
+  );
+
 /** Endpoint lookup that tolerates a dangling reference rather than throwing. */
 const endpointMatches = (
   nodeId: string,
@@ -206,6 +226,7 @@ export const matchesEdge = (
   return (
     ifStated(where.mode, (want) => edge.mode === want) &&
     ifStated(where.carries, (want) => carriesAny(edge, want)) &&
+    ifStated(where.carriesKind, (want) => carriesKind(edge, want, context.classKinds)) &&
     // Any declared class satisfying it is a match. There is one class today, so
     // the distinction is invisible until there is not — but "some class fans out
     // past one" is the question, and asking it per named class would need a

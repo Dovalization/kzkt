@@ -6,7 +6,7 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry, loadRuleRegistry } from "@/lib/registry";
 
-import type { Edge, Scene } from "@/engine/schema";
+import type { Edge, Scene, WorkloadSpec } from "@/engine/schema";
 
 /**
  * The shipped rules, against designs built to trip them and the same designs
@@ -47,23 +47,22 @@ const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
 });
 
 /** Which rules fire on this design at this traffic level. */
-const firedOn = (subject: Scene, trafficFactor = 1): string[] =>
-  evaluateRules(
+const firedOn = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec): string[] => {
+  const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+
+  return evaluateRules(
     RULES,
     ruleContext(
       subject,
       solve(
-        {
-          scene: subject,
-          workload: createDefaultWorkload(subject.nodes[0]?.id ?? ""),
-          registryVersion: "test",
-          trafficFactor,
-        },
+        { scene: subject, workload: pinned, registryVersion: "test", trafficFactor },
         { components: COMPONENTS },
       ),
       COMPONENTS,
+      pinned,
     ),
   ).map((finding) => finding.ruleId);
+};
 
 const CLIENT = { id: "client", component: "traffic.client", replicas: 1 };
 const api = (replicas: number) => ({ id: "api", component: "compute.app_server", replicas });
@@ -99,9 +98,20 @@ interface RuleCase {
   ruleId: string;
   /** What the repair actually is, so a reader can check it is a real fix. */
   repair: string;
-  trips: { scene: Scene; trafficFactor: number };
-  repaired: { scene: Scene; trafficFactor: number };
+  trips: { scene: Scene; trafficFactor: number; workload?: WorkloadSpec };
+  repaired: { scene: Scene; trafficFactor: number; workload?: WorkloadSpec };
 }
+
+const cache = { id: "cache", component: "cache.redis", replicas: 1 };
+
+/** Reads and writes, both entering at the client. */
+const READ_WRITE: WorkloadSpec = {
+  rps: 2000,
+  classes: [
+    { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
+    { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+  ],
+};
 
 const CASES: RuleCase[] = [
   {
@@ -180,6 +190,33 @@ const CASES: RuleCase[] = [
     repaired: { scene: chain(6, 1, { fanout: 1 }), trafficFactor: 8 },
   },
   {
+    ruleId: "cache.on-write-path",
+    // A real repair and not a differently-shaped scene: the cache is still
+    // there, still fronting the store, still taking every read. Only the
+    // writes stop going through it.
+    repair: "route the writes past the cache",
+    trips: {
+      scene: scene(
+        [CLIENT, cache, store(3)],
+        [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+      ),
+      trafficFactor: 1,
+      workload: READ_WRITE,
+    },
+    repaired: {
+      scene: scene(
+        [CLIENT, cache, store(3)],
+        [
+          edge("client-cache", "client", "cache", { carries: ["reads"] }),
+          edge("cache-db", "cache", "db"),
+          edge("client-db", "client", "db", { carries: ["writes"] }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: READ_WRITE,
+    },
+  },
+  {
     ruleId: "solve.retry-storm",
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
@@ -193,8 +230,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships seven rules, not sixty", () => {
-    expect(RULES).toHaveLength(7);
+  it("ships eight rules, not sixty", () => {
+    expect(RULES).toHaveLength(8);
   });
 
   it("tests every rule it ships", () => {
@@ -223,11 +260,13 @@ describe("the shipped corpus", () => {
 
 describe.each(CASES)("$ruleId", ({ ruleId, repair, trips, repaired }) => {
   it("fires on a design that has the problem", () => {
-    expect(firedOn(trips.scene, trips.trafficFactor)).toContain(ruleId);
+    expect(firedOn(trips.scene, trips.trafficFactor, trips.workload)).toContain(ruleId);
   });
 
   it(`goes quiet once you ${repair}`, () => {
-    expect(firedOn(repaired.scene, repaired.trafficFactor)).not.toContain(ruleId);
+    expect(firedOn(repaired.scene, repaired.trafficFactor, repaired.workload)).not.toContain(
+      ruleId,
+    );
   });
 });
 
@@ -250,6 +289,42 @@ describe("what the rules deliberately do not say", () => {
 
   it("retry: nothing about a plain edge carrying no retry", () => {
     expect(firedOn(chain(6, 4))).not.toContain("retry.without-timeout");
+  });
+
+  it("cache.on-write-path: nothing about a cache in front of reads", () => {
+    // The whole point of a cache. Same topology as the tripping case, one
+    // class, and it is a good design rather than a repaired bad one.
+    const readsOnly = scene(
+      [CLIENT, cache, store(3)],
+      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    );
+
+    expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
+  });
+
+  it("cache.on-write-path: nothing about writes going to a store", () => {
+    // Writes reaching a datastore is where writes are supposed to go. The rule
+    // is about what receives them, not about their existence — without this it
+    // would be a rule that fires on every design that writes anything.
+    const direct = scene([CLIENT, store(3)], [edge("client-db", "client", "db")]);
+
+    expect(firedOn(direct, 1, READ_WRITE)).not.toContain("cache.on-write-path");
+  });
+
+  it("cache.on-write-path: nothing when the workload declares no writes", () => {
+    // `carriesKind` reads an absent `carries` as every declared class, so an
+    // unrestricted edge into a cache would match a write if one existed. None
+    // does here, and "no writes to misroute" is the honest silence.
+    const unrestricted = scene(
+      [CLIENT, cache, store(3)],
+      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    );
+    const readsOnly: WorkloadSpec = {
+      rps: 2000,
+      classes: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+    };
+
+    expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
   });
 
   it("sync.no-timeout: nothing until the callee is actually saturated", () => {

@@ -1,4 +1,13 @@
-import type { ComponentDef, NodeInstance, Scene, SolveResult } from "../schema";
+import { classKindsOf } from "../workload";
+
+import type {
+  ComponentDef,
+  NodeInstance,
+  Scene,
+  SolveResult,
+  TrafficClassKind,
+  WorkloadSpec,
+} from "../schema";
 
 /**
  * Everything a predicate is allowed to read.
@@ -19,15 +28,26 @@ export interface RuleContext {
   components: ReadonlyMap<string, ComponentDef>;
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
   nodesById: ReadonlyMap<string, NodeInstance>;
+  /**
+   * What each declared class is, for `carriesKind`.
+   *
+   * Kinds and not the classes, on the same reasoning as `SceneIndex`: a rule
+   * asks whether an edge carries a write, never what the write is called. The
+   * `label` a message would want is the language layer's, and this layer's
+   * messages are authored in the registry rather than assembled from data.
+   */
+  classKinds: ReadonlyMap<string, TrafficClassKind>;
 }
 
 export const ruleContext = (
   scene: Scene,
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDef>,
+  workload: WorkloadSpec,
 ): RuleContext => ({
   scene,
   solution,
   components,
   nodesById: new Map(scene.nodes.map((node) => [node.id, node])),
+  classKinds: classKindsOf(workload),
 });

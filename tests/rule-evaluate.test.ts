@@ -41,20 +41,19 @@ const SCENE: Scene = {
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };
 
-const contextFor = (subject: Scene, trafficFactor: number) =>
-  ruleContext(
+const contextFor = (subject: Scene, trafficFactor: number) => {
+  const workload = createDefaultWorkload("client");
+
+  return ruleContext(
     subject,
     solve(
-      {
-        scene: subject,
-        workload: createDefaultWorkload("client"),
-        registryVersion: "test",
-        trafficFactor,
-      },
+      { scene: subject, workload, registryVersion: "test", trafficFactor },
       { components: REGISTRY },
     ),
     REGISTRY,
+    workload,
   );
+};
 
 const contextAt = (trafficFactor: number) => contextFor(SCENE, trafficFactor);
 

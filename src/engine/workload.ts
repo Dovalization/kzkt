@@ -1,4 +1,4 @@
-import type { TrafficClass, WorkloadSpec } from "./schema";
+import type { TrafficClass, TrafficClassKind, WorkloadSpec } from "./schema";
 
 /**
  * The workload a new design starts with.
@@ -53,17 +53,24 @@ export function classEntryRates(
 }
 
 /**
- * The classes a cache cannot absorb.
+ * Every declared class's resolved kind — the one place absent-means-read is
+ * decided, so the solver and the rule matcher cannot disagree about it.
  *
- * A set of ids rather than the classes themselves, because the solver keys
- * everything on `classId` and handing it whole `TrafficClass` objects would put
- * `label` and `color` — language-layer fields — inside the engine's hot path.
- *
- * Absent `kind` means read, so this is empty for every workload authored before
- * the field existed, and the model behaves exactly as it did.
+ * Ids and kinds rather than the classes themselves, because both consumers key
+ * on `classId` and handing them whole `TrafficClass` objects would put `label`
+ * and `color` — language-layer fields — inside the engine (invariant 10).
+ */
+export const classKindsOf = (workload: WorkloadSpec): ReadonlyMap<string, TrafficClassKind> =>
+  new Map(workload.classes.map((each) => [each.id, each.kind ?? "read"]));
+
+/**
+ * The classes a cache cannot absorb. Empty for every workload authored before
+ * `kind` existed, so the model behaves exactly as it did.
  */
 export const writeClassIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
-  new Set(workload.classes.filter((each) => each.kind === "write").map((each) => each.id));
+  new Set(
+    [...classKindsOf(workload)].filter(([, kind]) => kind === "write").map(([classId]) => classId),
+  );
 
 export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
   return {

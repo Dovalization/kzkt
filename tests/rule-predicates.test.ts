@@ -6,7 +6,14 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Edge, EdgePredicate, NodeInstance, NodePredicate, Scene } from "@/engine/schema";
+import type {
+  Edge,
+  EdgePredicate,
+  NodeInstance,
+  NodePredicate,
+  Scene,
+  WorkloadSpec,
+} from "@/engine/schema";
 
 /**
  * The leaves, in isolation. Set algebra belongs to the matcher's own suite.
@@ -38,20 +45,19 @@ const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
 });
 
 /** Solved for real, so `utilisation` is the number the board would show. */
-const contextFor = (subject: Scene, trafficFactor = 1) =>
-  ruleContext(
+const contextFor = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec) => {
+  const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+
+  return ruleContext(
     subject,
     solve(
-      {
-        scene: subject,
-        workload: createDefaultWorkload(subject.nodes[0]?.id ?? ""),
-        registryVersion: "test",
-        trafficFactor,
-      },
+      { scene: subject, workload: pinned, registryVersion: "test", trafficFactor },
       { components: REGISTRY },
     ),
     REGISTRY,
+    pinned,
   );
+};
 
 const CHAIN = scene(
   [
@@ -407,5 +413,61 @@ describe("matchesEdge", () => {
     expect(matchesEdge(subject, { edge: { carries: "writes" } }, contextFor(restricted))).toBe(
       false,
     );
+  });
+});
+
+describe("carriesKind", () => {
+  const READ_WRITE: WorkloadSpec = {
+    rps: 1000,
+    classes: [
+      { id: "r", label: "Reads", source: "client", rate: { share: 0.5 } },
+      { id: "w", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
+    ],
+  };
+
+  const matchesKindOn = (carries: string[] | undefined, workload = READ_WRITE): boolean => {
+    const subject = scene(CHAIN.nodes, [edge("api-db", "api", "db", carries ? { carries } : {})]);
+
+    return matchesEdge(
+      edgeIn(subject, "api-db"),
+      { edge: { carriesKind: "write" } },
+      contextFor(subject, 1, workload),
+    );
+  };
+
+  it("matches an unrestricted edge when a write class is declared", () => {
+    // Same reading `carries` gets: absent means every class, so this edge does
+    // carry the write.
+    expect(matchesKindOn(undefined)).toBe(true);
+  });
+
+  it("matches an edge that names the write class by whatever it is called", () => {
+    // The reason the predicate is on `kind` at all — the id here is `w`, and a
+    // rule spelling `carries: "write"` would have missed it.
+    expect(matchesKindOn(["w"])).toBe(true);
+  });
+
+  it("does not match an edge restricted to reads", () => {
+    expect(matchesKindOn(["r"])).toBe(false);
+  });
+
+  it("does not match when the workload declares no write class", () => {
+    const readsOnly: WorkloadSpec = {
+      rps: 1000,
+      classes: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
+    };
+
+    expect(matchesKindOn(undefined, readsOnly)).toBe(false);
+  });
+
+  it("treats a class with no kind as a read", () => {
+    // The default that keeps every workload written before the field meaning
+    // what it meant.
+    const untyped: WorkloadSpec = {
+      rps: 1000,
+      classes: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+    };
+
+    expect(matchesKindOn(undefined, untyped)).toBe(false);
   });
 });

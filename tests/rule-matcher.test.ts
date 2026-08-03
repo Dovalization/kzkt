@@ -45,18 +45,16 @@ const SCENE: Scene = {
   ],
 };
 
+const WORKLOAD = createDefaultWorkload("zeta-client");
+
 const CONTEXT = ruleContext(
   SCENE,
   solve(
-    {
-      scene: SCENE,
-      workload: createDefaultWorkload("zeta-client"),
-      registryVersion: "test",
-      trafficFactor: 1,
-    },
+    { scene: SCENE, workload: WORKLOAD, registryVersion: "test", trafficFactor: 1 },
     { components: REGISTRY },
   ),
   REGISTRY,
+  WORKLOAD,
 );
 
 const nodesOf = (matcher: Matcher) => [...matchSubjects(matcher, CONTEXT).nodes];
