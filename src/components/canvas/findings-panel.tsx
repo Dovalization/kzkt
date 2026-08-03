@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 import { useFindings } from "./findings-provider";
@@ -102,37 +104,46 @@ export function FindingsPanel() {
   };
 
   return (
-    <section className="flex max-h-[60%] min-h-0 shrink-0 flex-col border-t border-border">
-      <button
-        type="button"
-        onClick={() => {
-          setIsOpen(!isOpen);
-        }}
-        className="flex shrink-0 items-center gap-2 px-4 py-2.5 text-left hover:bg-accent/40"
+    <Collapsible
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      render={
+        <section className="flex max-h-[60%] min-h-0 shrink-0 flex-col border-t border-border" />
+      }
+    >
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className="flex w-full shrink-0 items-center gap-2 px-4 py-2.5 text-left hover:bg-accent/40"
+          />
+        }
       >
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", SEVERITY_DOT[worst])} />
         <span className="text-sm text-foreground">
           {plural(findings.length, "finding", "findings")}
         </span>
-        <span className="text-sm text-muted-foreground">{summarise(findings)}</span>
+        {/* The breakdown by severity, which the count alone cannot give: three
+            warnings and three errors are the same number and not the same day. */}
+        <Badge variant="outline" className="text-muted-foreground">
+          {summarise(findings)}
+        </Badge>
         <span className="ml-auto text-sm text-muted-foreground">{isOpen ? "Hide" : "Show"}</span>
-      </button>
+      </CollapsibleTrigger>
 
-      {isOpen && (
-        <div className="min-h-0 overflow-y-auto border-t border-border">
-          {findings.map((finding) => (
-            <FindingRow
-              key={finding.ruleId}
-              finding={finding}
-              isExpanded={expandedRuleId === finding.ruleId}
-              onShow={() => {
-                show(finding);
-              }}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+      <CollapsibleContent className="min-h-0 overflow-y-auto border-t border-border">
+        {findings.map((finding) => (
+          <FindingRow
+            key={finding.ruleId}
+            finding={finding}
+            isExpanded={expandedRuleId === finding.ruleId}
+            onShow={() => {
+              show(finding);
+            }}
+          />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

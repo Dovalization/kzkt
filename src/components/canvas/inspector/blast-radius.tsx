@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { compareSolves, type SolveComparison, withNodeDown } from "@/engine/counterfactual";
 import { formatRps } from "@/engine/format";
 import { solve } from "@/engine/solver";
@@ -84,13 +85,9 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
     <section className="flex flex-col gap-2 border-t border-border p-4">
       <h3 className="text-sm tracking-wide text-muted-foreground uppercase">If this dies</h3>
 
-      <button
-        type="button"
-        onClick={run}
-        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
-      >
+      <Button variant="outline" size="sm" className="self-start" onClick={run}>
         {comparison ? "Ask again" : "What breaks?"}
-      </button>
+      </Button>
 
       {comparison && (
         <div className="flex flex-col gap-1">

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { Button } from "@/components/ui/button";
 import { compareSolves } from "@/engine/counterfactual";
 import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
 import { solve } from "@/engine/solver";
@@ -134,15 +135,16 @@ export function DesignDiff() {
         <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
           {`Compared with ${label}`}
         </h3>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
+          className="shrink-0 text-muted-foreground"
           onClick={() => {
             interaction.getState().setComparisonCursor(undefined);
           }}
-          className="shrink-0 rounded border border-border px-2 py-0.5 text-sm text-muted-foreground hover:bg-accent/40"
         >
           Clear
-        </button>
+        </Button>
       </header>
 
       <div className="flex flex-col gap-1">

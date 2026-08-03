@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/engine/counterfactual";
 import { formatUtilisation } from "@/engine/format";
 import { solve } from "@/engine/solver";
@@ -62,15 +63,16 @@ export function TrafficSweep() {
     <section className="flex flex-col gap-2 p-4">
       <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Where it gives way</h3>
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
         onClick={() => {
           setHasAsked(true);
         }}
-        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
       >
         What breaks first?
-      </button>
+      </Button>
 
       {points && (
         <div className="mt-1 flex flex-col gap-1">

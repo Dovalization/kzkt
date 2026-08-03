@@ -1,9 +1,12 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
+import { FieldSelect } from "./field-select";
 
 import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
 
@@ -35,8 +38,15 @@ interface ClassRowProps {
   onRemove: (index: number) => void;
 }
 
-const FIELD = "w-full rounded border border-border bg-background px-2 py-1 text-sm";
-const NUMBER_FIELD = `${FIELD} font-mono`;
+const RATE_OPTIONS = [
+  { value: "share", label: "Share of rps" },
+  { value: "fixed", label: "Fixed rate" },
+] as const;
+
+const KIND_OPTIONS = [
+  { value: "read", label: "Read — a cache can absorb it" },
+  { value: "write", label: "Write — every one reaches the store" },
+] as const;
 
 /**
  * One past the highest `class-N` already declared.
@@ -110,9 +120,9 @@ export function WorkloadPanel() {
 
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Headline rps</span>
-        <input
+        <Input
           type="number"
-          className={NUMBER_FIELD}
+          className="font-mono"
           min={0}
           step={100}
           value={typeof workload.rps === "number" ? workload.rps : 0}
@@ -143,13 +153,9 @@ export function WorkloadPanel() {
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={addClass}
-        className="self-start rounded border border-border px-2 py-1 text-sm text-foreground hover:bg-accent/40"
-      >
+      <Button variant="outline" size="sm" onClick={addClass} className="self-start">
         Add a class
-      </button>
+      </Button>
     </section>
   );
 }
@@ -183,64 +189,53 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
   return (
     <div className="flex flex-col gap-2 rounded border border-border/60 p-2">
       <div className="flex items-center gap-2">
-        <input
+        <Input
           type="text"
           aria-label="Class name"
-          className={FIELD}
           value={trafficClass.label}
           onChange={(event) => {
             onChange(index, { ...trafficClass, label: event.target.value });
           }}
         />
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon"
           aria-label={`Remove ${trafficClass.label}`}
           onClick={() => {
             onRemove(index);
           }}
-          className="shrink-0 rounded border border-border px-2 py-1 text-sm text-muted-foreground hover:bg-accent/40"
+          className="shrink-0"
         >
           ×
-        </button>
+        </Button>
       </div>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Enters at</span>
-        <select
-          className={FIELD}
+        <FieldSelect
           value={trafficClass.source}
-          onChange={(event) => {
-            onChange(index, { ...trafficClass, source: event.target.value });
+          options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
+          onValueChange={(source) => {
+            onChange(index, { ...trafficClass, source });
           }}
-        >
-          {sourceOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        />
       </label>
 
       <div className="flex gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-sm text-muted-foreground">Rate</span>
-          <select
-            className={FIELD}
+          <FieldSelect
             value={isShare ? "share" : "fixed"}
-            onChange={(event) => {
-              setRateKind(event.target.value);
-            }}
-          >
-            <option value="share">Share of rps</option>
-            <option value="fixed">Fixed rate</option>
-          </select>
+            options={RATE_OPTIONS}
+            onValueChange={setRateKind}
+          />
         </label>
 
         <label className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-sm text-muted-foreground">{isShare ? "Percent" : "Rps"}</span>
-          <input
+          <Input
             type="number"
-            className={NUMBER_FIELD}
+            className="font-mono"
             min={0}
             step={isShare ? 5 : 100}
             value={rateAmount()}
@@ -253,16 +248,11 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
 
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Kind</span>
-        <select
-          className={FIELD}
+        <FieldSelect
           value={trafficClass.kind ?? "read"}
-          onChange={(event) => {
-            setKind(event.target.value);
-          }}
-        >
-          <option value="read">Read — a cache can absorb it</option>
-          <option value="write">Write — every one reaches the store</option>
-        </select>
+          options={KIND_OPTIONS}
+          onValueChange={setKind}
+        />
       </label>
     </div>
   );

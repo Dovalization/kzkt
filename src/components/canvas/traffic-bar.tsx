@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { ERROR_FLOOR, formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
@@ -53,21 +54,19 @@ export function TrafficBar() {
 
   return (
     <header className="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border bg-card px-4 py-2">
-      <button
-        type="button"
-        onClick={() => {
-          setRunning(!isRunning);
-        }}
+      <Button
         // Flow, not traffic — the numbers do not change when this is off, and a
         // label saying "stop" over a board still showing 320% would be a lie.
         title={isRunning ? "Freeze the flow animation" : "Animate the flow"}
-        className={cn(
-          "h-7 w-20 shrink-0 rounded-md border border-border text-sm font-medium transition-colors",
-          isRunning ? "bg-muted text-foreground" : "bg-transparent text-muted-foreground",
-        )}
+        variant={isRunning ? "secondary" : "outline"}
+        size="sm"
+        className="w-20 shrink-0"
+        onClick={() => {
+          setRunning(!isRunning);
+        }}
       >
         {isRunning ? "Pause" : "Play"}
-      </button>
+      </Button>
 
       <SliderField
         label="Traffic"

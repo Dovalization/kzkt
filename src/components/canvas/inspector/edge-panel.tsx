@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { formatRps } from "@/engine/format";
 import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
@@ -7,6 +9,7 @@ import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
 import { useSolvedScene } from "../solution-provider";
+import { FieldSelect } from "./field-select";
 import { Readout } from "./readout";
 
 import type { Edge, EdgePatch, EdgeState, RetryPolicy, TrafficClass } from "@/engine/schema";
@@ -38,6 +41,11 @@ interface ClassFieldProps {
   /** Names the class in the label. Pointless, and noisy, with only one. */
   isClassNamed: boolean;
 }
+
+const MODE_OPTIONS = [
+  { value: "sync", label: "Synchronous — the caller waits" },
+  { value: "async", label: "Asynchronous — outside the caller\u2019s budget" },
+] as const;
 
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
@@ -184,16 +192,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       <section className="flex flex-col gap-3 border-t border-border p-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-muted-foreground">Mode</span>
-          <select
-            className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
+          <FieldSelect
             value={edge.mode}
-            onChange={(event) => {
-              setMode(event.target.value);
-            }}
-          >
-            <option value="sync">Synchronous — the caller waits</option>
-            <option value="async">Asynchronous — outside the caller&rsquo;s budget</option>
-          </select>
+            options={MODE_OPTIONS}
+            onValueChange={setMode}
+            ariaLabel="Mode"
+          />
         </label>
 
         {/*
@@ -207,12 +211,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             <legend className="text-sm text-muted-foreground">Carries</legend>
             {classes.map((trafficClass) => (
               <label key={trafficClass.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-primary"
+                <Checkbox
                   checked={edge.carries === undefined || edge.carries.includes(trafficClass.id)}
-                  onChange={(event) => {
-                    setCarries(trafficClass.id, event.target.checked);
+                  onCheckedChange={(checked) => {
+                    setCarries(trafficClass.id, checked);
                   }}
                 />
                 <span className="text-foreground">{trafficClass.label}</span>
@@ -272,9 +274,9 @@ function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
         {field.label}
         {isClassNamed ? ` · ${trafficClass.label}` : ""}
       </span>
-      <input
+      <Input
         type="number"
-        className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-sm"
+        className="font-mono"
         min={field.min}
         step={1}
         placeholder={field.placeholder ?? ""}

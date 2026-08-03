@@ -1,5 +1,10 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+
+import { FieldSelect } from "./field-select";
+
 import type { ParamSpec } from "@/engine/schema";
 import type { ReactNode } from "react";
 
@@ -28,9 +33,9 @@ const FIELDS: {
   }) => ReactNode;
 } = {
   number: ({ spec, value, onChange }) => (
-    <input
+    <Input
       type="number"
-      className="w-full rounded border border-border bg-background px-2 py-1 font-mono text-sm"
+      className="font-mono"
       min={spec.min}
       max={spec.max}
       step={spec.step ?? 1}
@@ -42,34 +47,23 @@ const FIELDS: {
   ),
 
   enum: ({ spec, value, onChange }) => (
-    <select
-      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
+    <FieldSelect
       value={typeof value === "string" ? value : spec.default}
-      onChange={(event) => {
-        onChange(event.target.value);
-      }}
-    >
-      {spec.options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      options={spec.options}
+      onValueChange={onChange}
+    />
   ),
 
   boolean: ({ spec, value, onChange }) => (
-    <input
-      type="checkbox"
+    <Checkbox
       checked={typeof value === "boolean" ? value : spec.default}
-      onChange={(event) => {
-        onChange(event.target.checked);
-      }}
+      onCheckedChange={onChange}
     />
   ),
 
   text: ({ spec, value, onChange }) => (
     <textarea
-      className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
+      className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       rows={spec.multiline ? 3 : 1}
       placeholder={spec.placeholder ?? ""}
       value={typeof value === "string" ? value : ""}
