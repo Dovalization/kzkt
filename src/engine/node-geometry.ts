@@ -129,6 +129,29 @@ export const errorBadgeCentre = (position: Point): Point => {
   };
 };
 
+/**
+ * The type mark, left of the caption.
+ *
+ * Not in a corner, which is where it was first put and where it does not fit.
+ * The far edge belongs to the utilisation bar, whose track runs the full width
+ * between the insets, so a nine-unit mark in either far corner lands on top of
+ * the fill — and the fill's leading edge is the most-read pixel on the face.
+ * The near edge is both steppers. What is actually free is the band the caption
+ * sits in: the name is centred and short, so the left of that row is empty.
+ *
+ * Seated on the caption's own centre line — `position.y + 8`, the offset
+ * `drawLabels` uses — so the mark and the name read as one row rather than as
+ * two things that happen to be near each other.
+ */
+const TYPE_ICON = { radius: 9, inset: 18, captionOffsetY: 8 };
+
+export const TYPE_ICON_RADIUS = TYPE_ICON.radius;
+
+export const typeIconCentre = (position: Point): Point => ({
+  x: nodeBounds(position).minX + TYPE_ICON.inset,
+  y: position.y + TYPE_ICON.captionOffsetY,
+});
+
 export const PORT_RADIUS = 11;
 
 export interface PortAnchor {

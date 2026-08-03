@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, type Text } from "pixi.js";
 
+import { TYPE_ICON_RADIUS, typeIconCentre } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 
@@ -12,6 +13,8 @@ import {
   drawOverlay,
   type PendingConnection,
 } from "./graph-layer";
+import { PALETTE } from "./palette";
+import { drawTypeIcons, type PooledIcon } from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
 
@@ -128,10 +131,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const board = new Graphics();
   const edges = new Graphics();
   const nodes = new Graphics();
+  const icons = new Container();
   const labels = new Container();
   const overlay = new Graphics();
   const labelPool = new Map<string, Text>();
-  world.addChild(board, edges, nodes, labels, overlay);
+  const iconPool = new Map<string, PooledIcon>();
+  world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
   const loop: LoopState = {
@@ -199,6 +204,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       );
     } else edges.clear();
     drawNodes(nodes, projector, drawables, loop.selection);
+    drawTypeIcons(
+      icons,
+      iconPool,
+      (drawable) => projector.project(typeIconCentre(drawable.position)),
+      (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
+      drawables,
+      PALETTE.labelDim,
+    );
     drawLabels(labels, labelPool, projector, drawables);
     drawOverlay(overlay, projector, loop.marquee, loop.pending);
     app.render();
