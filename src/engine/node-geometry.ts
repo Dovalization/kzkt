@@ -9,57 +9,54 @@ import type { ComponentDef } from "./schema";
  * chase with a mouse and never reproduce in a test — so neither owns the answer,
  * and both ask here.
  *
- * ── The strip ────────────────────────────────────────────────
+ * ── The card ─────────────────────────────────────────────────
  *
  * ```
- *  +24  ┌────────────────────────────────────────────┐  maxY
- *   +3  │ ⬢  App Server                  ×6   [⚠]    │
- *  -18  ├────────────────────────────────────────────┤
- *  -24  │▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓┊░░░░░░░░░░░░░░░░░│  the gauge
- *       └────────────────────────────────────────────┘  minY
+ *  +60  ⬢  App Server                                   the label, OUTSIDE
+ *  +36  ┌────────────────────────────────────────────┐┐┐  maxY, ×N deep
+ *  +10  │  [−]   ×6   [+]                        ⌄   │││
+ *  -16  ├──────┬──────┬──────┬──────┬──────┬─────────┤││
+ *  -36  │▓▓▓▓▓▓│▓▓░░░░│  2.0k / 18.0k rps  │░░░░░░░░░│││  the meter
+ *       └──────┴──────┴──────┴──────┴──────┴─────────┘┘┘  minY
  * ```
  *
- * One row and a gauge. 192 × 48 — 43% LESS area than the 168 × 96 card it
- * replaces, so roughly twice as many nodes fit on a screen, and a chain of them
- * reads as a pipeline rather than as a row of dashboards.
+ * ── Why the label is outside ─────────────────────────────────
  *
- * ── Why nothing else is on it ────────────────────────────────
+ * Because it was eating the row. The name held 93 of 192 units, which is why the
+ * stepper could not be permanent — `[−] ×6 [+]` needs 82 and there were 40 going.
+ * So scaling a service meant opening a card first, and this file had already
+ * argued why that is wrong: replicas are "the one thing you reach for repeatedly
+ * while reading a graph". That reversal was noted rather than justified.
  *
- * Because it does not fit, measured rather than judged. At 15px the icon plus a
- * name like `NoSQL Store` is ~115 units, the status mark 16, the count 22 — 153
- * of 168 on the old width, which is why this is 192 wide rather than 168. There
- * is no room left for a figure, labelled or otherwise, and none at all for the
- * `[−] ×6 [+]` plates, which need 66 units on their own.
+ * Moving the label out settles both. The row has the full width for controls, so
+ * the stepper is permanent with plates big enough to hit without aiming, and
+ * scaling is one click again. And a name has no width budget at all any more — it
+ * can overrun the card and nothing breaks, which DELETED the measure-and-
+ * ellipsise machinery rather than tuning it.
  *
- * So every NUMBER lives in the hover reveal — an HTML panel, where a label
- * beside a value costs nothing and there is no world-space width budget. The
- * board answers "what shape is this system, and where does it hurt". The reveal
- * answers "by how much".
+ * ── Replicas say themselves three ways ───────────────────────
  *
- * The replica stepper went with them, which reverses what this file argued for
- * two revisions. The argument was that a panel round trip would be "the
- * difference between poking at a design and editing one" — and it stands, which
- * is why the reveal appears UNDER THE POINTER rather than in the sidebar. What
- * is gone is the round trip, not the immediacy; what is gained is a real button
- * a keyboard can reach.
+ * The count, the stack of edges behind the card, and the number of segments in
+ * the meter. Redundant on purpose, and each answers a different question: the
+ * number is exact, the stack is glanceable across a whole board, and the segments
+ * are what make the meter mean "six replicas' worth of capacity" rather than an
+ * abstract percentage.
  */
 
-/** Four minor grid cells wide, one tall. */
-export const NODE_FOOTPRINT = { width: 192, height: 48 };
+/** Four minor grid cells wide; the height is one and a half of them. */
+export const NODE_FOOTPRINT = { width: 192, height: 72 };
 
 /**
  * How much bigger an open card is, and why this is a SCALE rather than an outset.
  *
  * It began as three units of outset — enough to say "this one is open" without
  * moving anything. A quarter is a different thing: at 192 wide it pushes each
- * edge out 24 units, which is far enough that a port left behind on the old edge
- * would sit visibly inside the card with its edge stopping short of it.
+ * edge out 24 units, far enough that a port left behind on the old edge would sit
+ * visibly inside the card with its edge stopping short of it.
  *
  * So everything scales about the node's own centre, ports included, and the edges
  * follow — which is the right reading anyway: an opening card pulls its
- * connections with it rather than growing out from under them. Every function
- * here takes the factor for that reason, and the renderer derives it once per
- * node from the eased `open`.
+ * connections with it rather than growing out from under them.
  */
 const OPEN_SCALE = 0.25;
 
@@ -88,39 +85,111 @@ export const rectCentre = (rect: WorldRect): Point => ({
 });
 
 /**
- * The utilisation gauge, along the foot.
+ * The meter along the foot: how much capacity is in use, out of how much there is.
  *
- * Full-bleed, so every node's gauge starts and ends at the same place and two of
- * them at a glance are directly comparable lengths rather than two bars whose
- * ends you have to find first. It is also the only quantitative channel left on
- * the face, which is why it keeps the whole width.
+ * Chunky enough to carry its own reading, which is the point of the height. A
+ * percentage alone never said what it was a percentage OF; `2.0k / 18.0k rps`
+ * does, and the second figure is `replicas × rpsPerReplica` — so the meter
+ * visibly grows when you press `+` rather than the fill merely shrinking.
  *
- * Neutral, not status-coloured. Length says how full; the status mark says how
- * bad. It used to say both at once, so a reader had to decide which question a
- * colour was answering.
+ * Segmented by replica, which is what ties the three readings of the count
+ * together. Cells are drawn only while each is wide enough to read; past that the
+ * bar is one cell, because thirty hairlines is a texture rather than a count.
+ * `segmentCount` is where that gives out.
  */
-const GAUGE = { height: 6 };
+const METER = { height: 20, minSegmentWidth: 7, segmentGap: 3, casing: 2.5 };
 
 export const utilisationBarBounds = (position: Point, scale = 1): WorldRect => {
   const bounds = nodeBounds(position, scale);
 
-  return { ...bounds, maxY: bounds.minY + GAUGE.height * scale };
+  return { ...bounds, maxY: bounds.minY + METER.height * scale };
 };
 
 /**
- * The filled portion, clamped to the track.
+ * The band the cells occupy: the meter inset by one gap on every side.
  *
- * A gauge cannot show 320% — it runs out of node — so past 100% it is simply
- * full. Nothing on the face distinguishes 105% from 333% any more, and that is
- * the deliberate trade: the reveal carries the figure, and the status mark is
- * what tells you to open it.
+ * ONE inset, not two. It had a casing inset as well and the two together left a
+ * band of the card's own dark fill between the outline and the ground — which read
+ * as a gap in the gauge rather than as its frame. The border colour now runs
+ * edge to edge and the cells are punched into it, so the frame IS the ground and
+ * every separator on the meter is the same thickness.
+ */
+export const meterInnerBounds = (position: Point, scale = 1): WorldRect => {
+  const track = utilisationBarBounds(position, scale);
+  const gap = METER.segmentGap * scale;
+
+  return {
+    minX: track.minX + gap,
+    maxX: track.maxX - gap,
+    minY: track.minY + gap,
+    maxY: track.maxY - gap,
+  };
+};
+
+/**
+ * How many cells the meter can carry, or none.
+ *
+ * Zero for one replica — an undivided bar is already the right picture — and zero
+ * again once the cells would be narrower than the eye can separate.
+ */
+export const segmentCount = (replicas: number): number => {
+  if (replicas < 2) return 0;
+
+  return NODE_FOOTPRINT.width / replicas >= METER.minSegmentWidth ? replicas : 0;
+};
+
+/**
+ * The meter as discrete cells inside its casing, one per replica.
+ *
+ * CELLS WITH GAPS rather than dividers stroked over a continuous bar, and the
+ * first attempt was the latter. It failed for a reason worth keeping: a divider
+ * has to contrast with the dark track AND with the bright fill at once, and no
+ * single colour does both — drawn in the card's own fill they vanished against the
+ * track, and drawn light they would have vanished against the fill.
+ *
+ * Punching the gaps out instead makes the segmentation structural, so it cannot
+ * fail to read: it is absence rather than a line. Each cell then takes the same
+ * border as the casing, which is the battery-meter idiom nobody has to be taught.
+ *
+ * Returns the single inner rect when unsegmented, so a caller has one shape to
+ * loop over either way rather than a branch.
+ */
+export const meterSegments = (position: Point, replicas: number, scale = 1): WorldRect[] => {
+  const band = meterInnerBounds(position, scale);
+  const count = segmentCount(replicas);
+  if (count === 0) return [band];
+
+  const gap = METER.segmentGap * scale;
+  const cell = (band.maxX - band.minX - gap * (count - 1)) / count;
+
+  return Array.from({ length: count }, (_, index) => ({
+    ...band,
+    minX: band.minX + index * (cell + gap),
+    maxX: band.minX + index * (cell + gap) + cell,
+  }));
+};
+
+/** Where the meter's own reading sits: centred on it. */
+export const meterReadingAnchor = (position: Point, scale = 1): Point =>
+  rectCentre(utilisationBarBounds(position, scale));
+
+/**
+ * The filled portion, clamped to the inside of the casing.
+ *
+ * Inside rather than across the whole track, because the casing is a border and
+ * fill spilling onto it would read as the gauge leaking. The renderer clips this
+ * per cell, so a segmented meter fills continuously and the gaps stay gaps.
+ *
+ * A meter cannot show 320% — it runs out of card — so past 100% it is simply
+ * full. The reading on it says `58.0k / 18k rps`, which is the same fact stated in
+ * a form that has no ceiling.
  */
 export const utilisationFillBounds = (
   position: Point,
   utilisation: number,
   scale = 1,
 ): WorldRect => {
-  const track = utilisationBarBounds(position, scale);
+  const track = meterInnerBounds(position, scale);
   const filled = Math.min(1, Math.max(0, utilisation));
 
   return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
@@ -130,9 +199,8 @@ export const utilisationFillBounds = (
  * The failing badge, pinned to the far corner and overhanging it.
  *
  * The app-icon idiom: centred a couple of units inside the corner so the disc
- * hangs over it, which keeps it clear of the row without shortening anything.
- * `maxX`/`maxY` is the top-right corner on screen — world y grows away from the
- * viewer, so the far edge draws upward.
+ * hangs over it. `maxX`/`maxY` is the top-right corner on screen — world y grows
+ * away from the viewer, so the far edge draws upward.
  */
 const ERROR_BADGE = { radius: 8, overhang: 2 };
 
@@ -148,66 +216,13 @@ export const errorBadgeCentre = (position: Point, scale = 1): Point => {
 };
 
 /**
- * The one content row: type mark, name, replica count, status mark.
- *
- * Centred in what the gauge leaves, so resizing the gauge carries it. Left to
- * right is identity, then scale, then state — which is also least to most
- * volatile, so the things that change sit together at one end.
- */
-const ROW = {
-  iconInset: 18,
-  /** Between the mark's edge and the first letter of the name. */
-  nameGap: 6,
-  /** Right-anchored, left of the control. */
-  replicaInset: 44,
-  /** Clear of the failing badge, which overhangs this corner. */
-  controlInset: 24,
-};
-
-const rowCentreY = (position: Point, scale = 1): number => {
-  const bounds = nodeBounds(position, scale);
-
-  return (bounds.maxY + bounds.minY + GAUGE.height * scale) / 2;
-};
-
-export const TYPE_ICON_RADIUS = 9;
-
-export const typeIconCentre = (position: Point, scale = 1): Point => ({
-  x: nodeBounds(position, scale).minX + ROW.iconInset * scale,
-  y: rowCentreY(position, scale),
-});
-
-/** Left-anchored, starting where the mark ends. */
-export const nameAnchor = (position: Point, scale = 1): Point => ({
-  x: nodeBounds(position, scale).minX + (ROW.iconInset + TYPE_ICON_RADIUS + ROW.nameGap) * scale,
-  y: rowCentreY(position, scale),
-});
-
-/** Right-anchored. The count stays on the face; only its controls moved. */
-export const replicaAnchor = (position: Point, scale = 1): Point => ({
-  x: nodeBounds(position, scale).maxX - ROW.replicaInset * scale,
-  y: rowCentreY(position, scale),
-});
-
-/**
  * The card, which is the strip plus however much of its body is open.
  *
- * Grows DOWNWARD, and that is the load-bearing choice rather than a stylistic
- * one. The strip keeps `maxY`, so the content row, the gauge and — critically —
- * every PORT stays exactly where it was. Edges attach to ports, so an opening
- * card does not drag its edges around with it, and `portAnchors` needs to know
- * nothing about expansion at all.
- *
- * It also LIFTS slightly — a few units out on every side, which is a scale-up
- * small enough that no port visibly leaves its edge and large enough to say
- * "this one is open" on a board where several cards are not. Three units at 192
- * wide is about 1.6%.
- *
- * `open` is a fraction rather than a boolean because it is what the renderer
- * eases. Picking uses the TARGET rather than this, so for the ~200ms of a growth
- * the hit area is ahead of the paint. That is a real inconsistency and a benign
- * one: the region it covers is the empty board just below a card, where there is
- * nothing else to hit.
+ * Grows DOWNWARD, and it keeps `maxY`, so the label above does not shift when a
+ * card opens. `open` is a fraction rather than a boolean because it is what the
+ * renderer eases; picking uses the TARGET, so for the ~200ms of a growth the hit
+ * area is ahead of the paint. That is a real inconsistency and a benign one — the
+ * region it covers is empty board just below a card.
  */
 export const cardBounds = (position: Point, open = 0): WorldRect => {
   const fraction = Math.min(1, Math.max(0, open));
@@ -218,24 +233,134 @@ export const cardBounds = (position: Point, open = 0): WorldRect => {
 };
 
 /**
- * Where the node's one control sits, at the end of the row.
+ * The stack of edges behind the card: one per replica beyond the first.
  *
- * This is an HTML button rather than anything drawn, and it does two jobs with
- * one element: it SHOWS the status as a glyph, and it OPENS the panel carrying
- * every figure the strip gave up. Those were separate — a Pixi-drawn status mark
- * and a hover — and collapsing them is what made room on a 192-unit row.
+ * Offset right and DOWN rather than up, because up is where the label is. Right
+ * hides behind the out-port's own disc, which is what makes it read as depth
+ * rather than as a misprint.
  *
- * A glyph rather than a hue because hue was not enough: measured against a
- * deuteranope response, `healthy` and `saturated` are three luminance apart, so
- * fine and on fire were arriving in the weakest channel left. Being a real
- * button now also means it has a focus ring, a label a screen reader can read,
- * and a keyboard path — none of which a shape in a canvas can have.
- *
- * The geometry stays here even though nothing in `render/` draws it, because the
- * rule this module exists for still applies: the thing that positions the button
- * and the thing that draws the face have to agree, and they are now in different
- * languages, which makes agreeing by accident less likely rather than more.
+ * Capped, because the stack is a glance and not the source of truth — the count
+ * beside it is exact. Past the cap it stops growing rather than turning into a
+ * smear, on the same principle that stops the meter drawing dividers.
  */
+const STACK = { offset: 4, max: 3 };
+
+export const stackDepth = (replicas: number): number =>
+  Math.min(Math.max(replicas - 1, 0), STACK.max);
+
+export const stackedCardBounds = (position: Point, open: number, index: number): WorldRect => {
+  const card = cardBounds(position, open);
+  const shift = STACK.offset * (index + 1) * cardScale(open);
+
+  return {
+    minX: card.minX + shift,
+    maxX: card.maxX + shift,
+    minY: card.minY - shift,
+    maxY: card.maxY - shift,
+  };
+};
+
+/**
+ * The control row: the stepper, and the chevron at the far end.
+ *
+ * Centred in what the meter leaves. The stepper is left-aligned as a group rather
+ * than centred, because the chevron holds the other end and a control cluster
+ * reads better against an edge than floating in the middle.
+ */
+const ROW = {
+  /** Between the type mark's edge and the first letter of the name. */
+  nameGap: 6,
+  inset: 14,
+  /** Big enough to hit without aiming, which 20 was not. */
+  plate: 28,
+  /** Between a plate and the count between them. */
+  plateGap: 8,
+  /** Room for `×12`, plus air. */
+  countWidth: 34,
+  /** Clear of the failing badge, which overhangs this corner. */
+  controlInset: 24,
+};
+
+const rowCentreY = (position: Point, scale = 1): number => {
+  const bounds = nodeBounds(position, scale);
+
+  return (bounds.maxY + bounds.minY + METER.height * scale) / 2;
+};
+
+/**
+ * The type mark and the name, on their own line above the card.
+ *
+ * Left-aligned with the card's own edge, so a column of nodes reads as a column
+ * of labels rather than as text floating at three different indents.
+ */
+const LABEL = { gap: 8, height: 16, iconInset: 8 };
+
+export const TYPE_ICON_RADIUS = 9;
+
+const labelCentreY = (position: Point, scale = 1): number =>
+  nodeBounds(position, scale).maxY + (LABEL.gap + LABEL.height / 2) * scale;
+
+export const typeIconCentre = (position: Point, scale = 1): Point => ({
+  x: nodeBounds(position, scale).minX + (LABEL.iconInset + TYPE_ICON_RADIUS) * scale,
+  y: labelCentreY(position, scale),
+});
+
+/** Left-anchored, starting where the mark ends. */
+export const nameAnchor = (position: Point, scale = 1): Point => ({
+  x:
+    nodeBounds(position, scale).minX +
+    (LABEL.iconInset + TYPE_ICON_RADIUS * 2 + ROW.nameGap) * scale,
+  y: labelCentreY(position, scale),
+});
+
+/**
+ * What the pointer treats as the node, which includes its label.
+ *
+ * The label is drawn outside the card and still belongs to it — clicking a name
+ * and having nothing happen would be a wart. So picking uses this and drawing
+ * uses `cardBounds`. It is the one place in this module where the painter and the
+ * picker deliberately disagree, and the disagreement is one-directional: the
+ * pickable region is never smaller than what was painted.
+ */
+export const nodeHitBounds = (position: Point, open = 0): WorldRect => {
+  const card = cardBounds(position, open);
+  const scale = cardScale(open);
+
+  return { ...card, maxY: card.maxY + (LABEL.gap + LABEL.height) * scale };
+};
+
+export interface StepperLayout {
+  minus: WorldRect;
+  count: Point;
+  plus: WorldRect;
+}
+
+export const stepperLayout = (position: Point, scale = 1): StepperLayout => {
+  const bounds = nodeBounds(position, scale);
+  const y = rowCentreY(position, scale);
+  const plate = ROW.plate * scale;
+  const gap = ROW.plateGap * scale;
+  const count = ROW.countWidth * scale;
+  const left = bounds.minX + ROW.inset * scale;
+
+  const at = (minX: number): WorldRect => ({
+    minX,
+    maxX: minX + plate,
+    minY: y - plate / 2,
+    maxY: y + plate / 2,
+  });
+
+  return {
+    minus: at(left),
+    count: { x: left + plate + gap + count / 2, y },
+    plus: at(left + plate + gap + count + gap),
+  };
+};
+
+/** Where the count sits, which is the middle of the stepper group. */
+export const replicaAnchor = (position: Point, scale = 1): Point =>
+  stepperLayout(position, scale).count;
+
 export const CONTROL_RADIUS = 11;
 
 export const controlCentre = (position: Point, scale = 1): Point => ({
@@ -259,49 +384,25 @@ export const controlBounds = (position: Point, scale = 1): WorldRect => {
 /**
  * The body: what the card shows once it is open.
  *
- * ```
- *  ┌────────────────────────────────────────────┐
- *  │ ⬢  App Server                  ×6   [⌄]    │  the strip — never moves
- *  │▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓┊░░░░░░░░░░░░░░░░░░░░░░░│
- *  ├────────────────────────────────────────────┤
- *  │  saturated — past capacity                 │
- *  │  replicas          [−]   6   [+]           │
- *  │  util      333%      p99      79.7ms       │
- *  │  errors     93%      shed        41%       │
- *  │  queued      18                            │
- *  └────────────────────────────────────────────┘
- * ```
+ * No stepper row any more — the row carries it permanently, so the body is the
+ * status in words and the figures. Two columns for the stats, which is what keeps
+ * an open card from being absurd: five figures down one column is 90 units and
+ * paired they are 54.
  *
- * TWO COLUMNS for the stats, which is what keeps the open card from being absurd:
- * five figures down one column is 90 units of body, and paired they are 54. The
- * card is 192 wide and `p99 79.7ms` is about 69px at 13px, so two fit across with
- * room to spare — the same width that could not hold three slots on ONE row holds
- * two columns over three rows comfortably.
- *
- * One layout object rather than an anchor function per part. There are eleven
- * anchors here and eleven exported functions would be eleven chances for the
- * renderer to reach for the wrong one; indexing `stats[3]` cannot pick the label
- * of a row it did not mean.
+ * One layout object rather than an anchor function per part. Indexing `stats[3]`
+ * cannot pick the label of a row it did not mean.
  */
 const BODY = {
   inset: 12,
   padTop: 10,
   padBottom: 10,
   statusHeight: 18,
-  stepperHeight: 26,
   statHeight: 18,
   statRows: 3,
-  gap: 5,
-  plate: 20,
+  gap: 6,
   get height() {
     return (
-      this.padTop +
-      this.statusHeight +
-      this.gap +
-      this.stepperHeight +
-      this.gap +
-      this.statRows * this.statHeight +
-      this.padBottom
+      this.padTop + this.statusHeight + this.gap + this.statRows * this.statHeight + this.padBottom
     );
   },
 };
@@ -311,15 +412,6 @@ export const CARD_BODY_HEIGHT = BODY.height;
 export interface CardBodyLayout {
   /** Left-anchored, full width. */
   status: Point;
-  /**
-   * The count sits BETWEEN its plates, so revealing them does not move it — it
-   * is the same `Text` the strip shows at the row's end, re-anchored.
-   *
-   * Spaced by whole plate widths rather than by eye: `×12` is about 30 units and
-   * the first attempt put the count 26 from the right edge, which ran it straight
-   * through the `+`.
-   */
-  stepper: { minus: WorldRect; count: Point; plus: WorldRect };
   /** Row-major, two per row: label left-anchored, value right-anchored. */
   stats: { label: Point; value: Point }[];
 }
@@ -330,27 +422,13 @@ export const cardBodyLayout = (position: Point, scale = 1): CardBodyLayout => {
   const right = strip.maxX - BODY.inset * scale;
   const midpoint = (strip.minX + strip.maxX) / 2;
   const gap = BODY.gap * scale;
-  const plateSize = BODY.plate * scale;
 
-  // Downward from the strip's foot, so a row's y falls as its index rises.
+  // Downward from the card's foot, so a row's y falls as its index rises.
   const statusY = strip.minY - (BODY.padTop + BODY.statusHeight / 2) * scale;
-  const stepperY = statusY - (BODY.statusHeight / 2 + BODY.stepperHeight / 2) * scale - gap;
-  const firstStatY = stepperY - (BODY.stepperHeight / 2 + BODY.statHeight / 2) * scale - gap;
-
-  const plate = (centreX: number): WorldRect => ({
-    minX: centreX - plateSize / 2,
-    maxX: centreX + plateSize / 2,
-    minY: stepperY - plateSize / 2,
-    maxY: stepperY + plateSize / 2,
-  });
+  const firstStatY = statusY - (BODY.statusHeight / 2 + BODY.statHeight / 2) * scale - gap;
 
   return {
     status: { x: left, y: statusY },
-    stepper: {
-      minus: plate(right - plateSize * 3.5),
-      count: { x: right - plateSize * 2, y: stepperY },
-      plus: plate(right - plateSize / 2),
-    },
     stats: Array.from({ length: BODY.statRows * 2 }, (_, index) => {
       const y = firstStatY - Math.floor(index / 2) * BODY.statHeight * scale;
       const isRightColumn = index % 2 === 1;
@@ -364,18 +442,8 @@ export const cardBodyLayout = (position: Point, scale = 1): CardBodyLayout => {
 };
 
 /**
- * How much room the name has before it reaches the count.
- *
- * Names are user-authored and were overflowing silently — straight off the end
- * of the face at any length. On a strip there is nowhere for overflow to go, so
- * `node-labels` measures against this and ellipsises.
- */
-export const nameWidthBudget = (position: Point): number =>
-  replicaAnchor(position).x - nameAnchor(position).x - ROW.replicaInset / 2;
-
-/**
- * Smaller than it was, because the strip is 48 units tall and two ports on one
- * edge sit 16 apart. At the old radius of 11 their discs overlapped each other.
+ * Smaller than it was, because two ports on one edge have to clear each other. At
+ * the old radius of 11 their discs overlapped.
  */
 export const PORT_RADIUS = 8;
 

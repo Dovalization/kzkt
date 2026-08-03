@@ -2,15 +2,18 @@ import { type Graphics } from "pixi.js";
 
 import { placedNodes } from "@/engine/layout";
 import {
-  cardBodyLayout,
   cardBounds,
   cardScale,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
-  nodeBounds,
+  meterInnerBounds,
+  meterSegments,
   PORT_RADIUS,
   portAnchors,
   rectCentre,
+  stackDepth,
+  stackedCardBounds,
+  stepperLayout,
   utilisationBarBounds,
   utilisationFillBounds,
   type WorldRect,
@@ -119,7 +122,7 @@ export const drawNodes = (
   // value for every node, so this is the only ordering that carries information.
   [...drawables]
     .sort((left, right) => left.open - right.open)
-    .forEach(({ id, position, component, state, open }) => {
+    .forEach(({ id, position, component, state, replicas, open }) => {
       const selected = selection.has(id);
       // What the node reveals rather than states. The plates are gone, so this is
       // now only about the ports — but hover still matters for them, and selection
@@ -133,6 +136,22 @@ export const drawNodes = (
       // grows as one object rather than a box around unchanged contents.
       const grown = cardScale(open);
 
+      // The replica stack, behind. Drawn before the card's own fill so the card
+      // covers all but the sliver of each that makes it read as depth.
+      Array.from({ length: stackDepth(replicas) }, (_, index) => index)
+        .reverse()
+        .forEach((index) => {
+          if (!traceRect(graphics, projector, stackedCardBounds(position, open, index))) return;
+
+          graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
+            // Dimmer the further back, which is the only cue that says these are
+            // behind rather than beside.
+            color: PALETTE.nodeStroke,
+            width: Math.max(0.6, 1.2 * scale * grown),
+            alpha: 0.75 / (index + 1),
+          });
+        });
+
       if (traceRect(graphics, projector, card)) {
         graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
       }
@@ -141,7 +160,7 @@ export const drawNodes = (
       // it to divide from. The gauge sits just above it, so together they read as
       // the header rule an accordion has.
       if (open > 0.02) {
-        const foot = nodeBounds(position, grown).minY;
+        const foot = utilisationBarBounds(position, grown).minY;
         const left = projector.project({ x: card.minX, y: foot });
         const right = projector.project({ x: card.maxX, y: foot });
 
@@ -151,12 +170,19 @@ export const drawNodes = (
           .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.55 * open });
       }
 
-      if (open > 0.9) {
-        drawCardBody(graphics, projector, position, scale * grown, grown, (open - 0.9) / 0.1);
-      }
+      drawStepper(graphics, projector, position, scale * grown, grown);
 
       if (state) {
-        drawUtilisationBar(graphics, projector, position, state, component, scale * grown, grown);
+        drawUtilisationBar(
+          graphics,
+          projector,
+          position,
+          state,
+          component,
+          replicas,
+          scale * grown,
+          grown,
+        );
 
         // After the gauge, so the badge overlaps its corner rather than the reverse.
         const badge = badgeColourFor(state);
@@ -240,22 +266,21 @@ const GLYPH_ARM_RATIO = 0.28;
  * Pixi has no cheap clip here, so content faded in from the start would be
  * visible outside a card that had not finished growing.
  */
-const drawCardBody = (
+const drawStepper = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
   scale: number,
   grown: number,
-  alpha: number,
 ): void => {
-  const { stepper } = cardBodyLayout(position, grown);
+  const stepper = stepperLayout(position, grown);
 
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
 
     graphics
-      .fill({ color: PALETTE.stepperFill, alpha: 0.9 * alpha })
-      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha });
+      .fill({ color: PALETTE.stepperFill, alpha: 0.9 })
+      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 1 });
 
     const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
 
@@ -265,12 +290,7 @@ const drawCardBody = (
       graphics
         .moveTo(fromScreen.x, fromScreen.y)
         .lineTo(toScreen.x, toScreen.y)
-        .stroke({
-          color: PALETTE.stepperMark,
-          width: Math.max(1, 1.6 * scale),
-          cap: "round",
-          alpha,
-        });
+        .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.6 * scale), cap: "round" });
     });
   });
 };
@@ -323,6 +343,7 @@ const drawUtilisationBar = (
   position: Point,
   state: NodeState,
   component: ComponentDef | undefined,
+  replicas: number,
   scale: number,
   grown: number,
 ): void => {
@@ -330,33 +351,69 @@ const drawUtilisationBar = (
   if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
 
   const track = utilisationBarBounds(position, grown);
+
+  /*
+   * THE CASING, as a solid ground rather than an outline.
+   *
+   * This is what the gaps between cells show, and it is why they read as dividers
+   * rather than as holes punched in the bar. The cells are dark wells drawn over
+   * it, so the frame, the dividers and the ends are one colour, one thickness and
+   * one idea — a bar with no frame is a quantity, a bar in a frame is an
+   * INSTRUMENT that says where full is while it is empty.
+   *
+   * A fill and not a stroke because a stroke needs an inset to sit inside, and an
+   * inset plus the cells' own gap left a band of the card's dark fill between the
+   * outline and the ground. That read as a gap in the gauge.
+   *
+   * The alternative — stroking a divider per cell over a continuous bar — was
+   * tried and failed for a reason worth keeping: a divider has to contrast with the
+   * dark track AND with the bright fill at once, and no single colour does both.
+   */
   if (!traceRect(graphics, projector, track)) return;
-  // Opaque, not 0.85 — bleeding the face through the track was half of why
-  // it read as flat.
-  graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
+  graphics.fill({ color: PALETTE.nodeStroke, alpha: 0.9 });
 
-  if (state.utilisation > 0) {
-    const fill = utilisationFillBounds(position, state.utilisation, grown);
-    // Below about a world unit the quad degenerates and Pixi draws a hairline
-    // artefact at the left edge, which reads as a node under load when it is
-    // not. A sliver of traffic is what the colour and the readout are for.
-    if (fill.maxX - fill.minX > 1 && traceRect(graphics, projector, fill)) {
-      graphics.fill({ color: PALETTE.gauge, alpha: 0.95 });
-    }
-  }
+  const fillTo = utilisationFillBounds(position, state.utilisation, grown).maxX;
 
-  // The registry's own number, not one derived from the current load — the
-  // whole value of the tick is that it stays put while the fill moves past it.
+  // One cell per replica, or one cell when the count would be too fine to read —
+  // `meterSegments` collapses that, so this covers both without a branch.
+  meterSegments(position, replicas, grown).forEach((cell) => {
+    if (!traceRect(graphics, projector, cell)) return;
+    graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
+
+    // Clipped to this cell, so the fill runs continuously across the gauge while
+    // the gaps stay gaps. Below a unit the quad degenerates and Pixi draws a
+    // hairline at the left edge, which reads as load on an idle node.
+    const filled = { ...cell, maxX: Math.min(cell.maxX, fillTo) };
+    if (filled.maxX - filled.minX <= 1) return;
+    if (!traceRect(graphics, projector, filled)) return;
+
+    // Dimmed, because the meter's own reading is drawn ON it — a saturated fill
+    // would swallow the light text where the two overlap.
+    graphics.fill({ color: PALETTE.gauge, alpha: 0.55 });
+  });
+
+  /*
+   * Where the component's own `shedAbove` sits, as a tick on the scale.
+   *
+   * The registry's number, not one derived from the current load — the whole value
+   * of it is that it stays put while the fill moves past it. Without it, 85% and
+   * 95% look like "quite full" and "quite full".
+   *
+   * A SHORT tick hanging from the casing rather than a full-height line, which is
+   * what it was. Full height it was indistinguishable from the divider between two
+   * cells, so on a segmented gauge it read as a stray seventh replica.
+   */
   if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
 
-  const markX = track.minX + (track.maxX - track.minX) * shedAbove;
-  const top = projector.project({ x: markX, y: track.minY });
-  const bottom = projector.project({ x: markX, y: track.maxY });
+  const inner = meterInnerBounds(position, grown);
+  const markX = inner.minX + (inner.maxX - inner.minX) * shedAbove;
+  const top = projector.project({ x: markX, y: inner.maxY });
+  const bottom = projector.project({ x: markX, y: inner.maxY - (inner.maxY - inner.minY) * 0.45 });
 
   graphics
     .moveTo(top.x, top.y)
     .lineTo(bottom.x, bottom.y)
-    .stroke({ color: PALETTE.labelDim, width: Math.max(0.8, 1.2 * scale), alpha: 0.85 });
+    .stroke({ color: PALETTE.label, width: Math.max(0.8, 1.3 * scale), alpha: 0.9, cap: "round" });
 };
 /** Screen space, so it stays a rectangle while everything under it does not. */
 export const drawOverlay = (

@@ -99,8 +99,10 @@ describe("pickNodeAt", () => {
     const projector = createProjector(camera, SCREEN);
     const halfHeight = NODE_FOOTPRINT.height / 2;
 
-    const justOutside = projector.project({ x: 0, y: halfHeight + 12 });
-    const justInside = projector.project({ x: 0, y: halfHeight - 4 });
+    // BELOW the card, not above it: the label sits above and counts as part of
+    // the node, so `nodeHitBounds` reaches up past `maxY` on purpose.
+    const justOutside = projector.project({ x: 0, y: -(halfHeight + 12) });
+    const justInside = projector.project({ x: 0, y: -(halfHeight - 4) });
 
     expect(pickNodeAt(scene, projector, justOutside)).toBeUndefined();
     expect(pickNodeAt(scene, projector, justInside)).toBe("middle");

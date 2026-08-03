@@ -1,13 +1,13 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
 import {
-  cardBodyLayout,
-  cardBounds,
   cardScale,
   containsPoint,
   controlBounds,
+  nodeHitBounds,
   portAnchors,
   portBounds,
+  stepperLayout,
 } from "./node-geometry";
 
 import type { Point, Projector } from "./projection";
@@ -43,10 +43,9 @@ export interface ScreenRect {
  * not, so the toggle had to resolve on pointer UP, which meant every nudge that
  * fell short of the move threshold flipped a card open.
  *
- * `replicas` steps the count and only exists while a card is OPEN, because that
- * is the only time the plates are drawn. The rule this module lives by is that
- * the pointer agrees with the eye, so a control nobody can see is a control
- * nobody can hit.
+ * `replicas` steps the count and no longer depends on a card being open, because
+ * the plates are on the row permanently. That is the whole reason they moved
+ * there: scaling a service is one click again rather than two.
  */
 export type Hit =
   | { kind: "node"; nodeId: string }
@@ -79,14 +78,17 @@ const hitWithin = (
 
   if (containsPoint(controlBounds(position, scale), world)) return { kind: "toggle", nodeId };
 
-  if (isOpen) {
-    const { stepper } = cardBodyLayout(position, scale);
-    if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
-    if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
-  }
+  // The stepper is on the row now, permanently, so this no longer depends on the
+  // card being open — which is the whole point of moving it there.
+  const stepper = stepperLayout(position, scale);
+  if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
+  if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
 
-  // The whole card, body included, so an open one drags from anywhere on it.
-  if (containsPoint(cardBounds(position, isOpen ? 1 : 0), world)) return { kind: "node", nodeId };
+  // The label counts as the node, so clicking a name selects it. Body included,
+  // so an open card drags from anywhere on it.
+  if (containsPoint(nodeHitBounds(position, isOpen ? 1 : 0), world)) {
+    return { kind: "node", nodeId };
+  }
 
   return undefined;
 };

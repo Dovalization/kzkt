@@ -5,13 +5,18 @@ import {
   controlCentre,
   ERROR_BADGE_RADIUS,
   errorBadgeCentre,
+  meterInnerBounds,
+  meterReadingAnchor,
+  meterSegments,
   nameAnchor,
-  nameWidthBudget,
   NODE_FOOTPRINT,
   nodeBounds,
+  nodeHitBounds,
   PORT_RADIUS,
   portAnchors,
-  replicaAnchor,
+  segmentCount,
+  stackDepth,
+  stepperLayout,
   TYPE_ICON_RADIUS,
   typeIconCentre,
   utilisationBarBounds,
@@ -36,37 +41,84 @@ const componentWith = (inputs: number, outputs: number) =>
  * gone — everything on it has to be derived from the row or the gauge, and these
  * are what hold that.
  */
-describe("the strip", () => {
-  it("is a whole number of grid cells", () => {
-    // 48 is the minor grid step. A footprint that is a whole number of cells is
-    // what keeps a node's edges aligned with the lines behind it.
+describe("the card", () => {
+  it("aligns to the grid", () => {
+    // 48 is the minor grid step, 24 a half of one. The height went to 72 when the
+    // meter got tall enough to carry its own reading.
     expect(NODE_FOOTPRINT.width % 48).toBe(0);
-    expect(NODE_FOOTPRINT.height % 48).toBe(0);
+    expect(NODE_FOOTPRINT.height % 24).toBe(0);
   });
 
-  it("takes less than half the area of the card it replaced", () => {
-    // The whole argument for moving the figures off the face: twice as many nodes
-    // on a screen, so a design reads as a system rather than a row of dashboards.
-    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96 * 0.6);
+  it("is a landscape card, not a square one", () => {
+    // 192 × 72. Wider than tall because a chain of these reads left to right, and
+    // because the meter wants length — it is the only channel carrying a magnitude.
+    //
+    // NOT smaller than the 168 × 96 card it replaced, which an earlier version of
+    // this test claimed: 13,824 against 16,128 is a seventh less, and the label
+    // band above pushes the total past it. The win was never area, it was that the
+    // row is free for controls.
+    expect(NODE_FOOTPRINT.width).toBeGreaterThan(NODE_FOOTPRINT.height);
+    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
   });
 
-  it("puts everything in the row on one line", () => {
-    const ys = [typeIconCentre(AT).y, nameAnchor(AT).y, replicaAnchor(AT).y, controlCentre(AT).y];
+  it("puts the label OUTSIDE, above the card", () => {
+    // The whole reason the stepper could become permanent: the name no longer
+    // competes with it for the row's width.
+    const node = nodeBounds(AT);
 
-    ys.forEach((y) => {
-      expect(y).toBeCloseTo(ys[0] as number, 9);
-    });
-  });
-
-  it("orders the row identity, then scale, then state", () => {
+    expect(nameAnchor(AT).y).toBeGreaterThan(node.maxY);
+    expect(typeIconCentre(AT).y).toBeCloseTo(nameAnchor(AT).y, 9);
     expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
-    expect(nameAnchor(AT).x).toBeLessThan(replicaAnchor(AT).x);
-    expect(replicaAnchor(AT).x).toBeLessThan(controlCentre(AT).x);
   });
 
-  it("clears the row of the gauge", () => {
-    // 48 units, and the row is 15px text. The one place a constant could collide.
-    expect(nameAnchor(AT).y - 9).toBeGreaterThan(utilisationBarBounds(AT).maxY);
+  it("puts the stepper and the chevron on one row, inside", () => {
+    const node = nodeBounds(AT);
+    const stepper = stepperLayout(AT);
+
+    expect(stepper.minus.maxY).toBeLessThan(node.maxY);
+    expect(stepper.count.y).toBeCloseTo(controlCentre(AT).y, 9);
+    expect(stepper.minus.maxX).toBeLessThan(stepper.count.x);
+    expect(stepper.count.x).toBeLessThan(stepper.plus.minX);
+    expect(stepper.plus.maxX).toBeLessThan(controlCentre(AT).x - CONTROL_RADIUS);
+  });
+
+  it("counts the label as part of the node for picking", () => {
+    // Painter and picker deliberately disagree here, one-directionally: clicking a
+    // node's name and having nothing happen would be a wart.
+    expect(nodeHitBounds(AT).maxY).toBeGreaterThan(nameAnchor(AT).y);
+    expect(nodeHitBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
+  });
+});
+
+describe("replicas, said three ways", () => {
+  it("stacks one edge per replica beyond the first, capped", () => {
+    expect(stackDepth(1)).toBe(0);
+    expect(stackDepth(2)).toBe(1);
+    expect(stackDepth(3)).toBe(2);
+    // Capped rather than growing into a smear. The count beside it stays exact.
+    expect(stackDepth(40)).toBe(stackDepth(4));
+  });
+
+  it("segments the meter, until the segments stop being legible", () => {
+    // An undivided bar is already the right picture for one replica.
+    expect(segmentCount(1)).toBe(0);
+    expect(segmentCount(6)).toBe(6);
+    // 192 units over 40 is under 5 each — a texture rather than a count.
+    expect(segmentCount(40)).toBe(0);
+  });
+
+  it("puts the meter reading on the meter", () => {
+    const track = utilisationBarBounds(AT);
+    const reading = meterReadingAnchor(AT);
+
+    expect(reading.y).toBeGreaterThan(track.minY);
+    expect(reading.y).toBeLessThan(track.maxY);
+  });
+});
+
+describe("the row", () => {
+  it("clears the row of the meter", () => {
+    expect(stepperLayout(AT).minus.minY).toBeGreaterThan(utilisationBarBounds(AT).maxY);
   });
 });
 
@@ -87,25 +139,7 @@ describe("the control", () => {
   });
 });
 
-describe("the name budget", () => {
-  it("stops short of the replica count", () => {
-    // Names are user-authored. Without a budget they overflowed silently, off the
-    // end of the face; on a strip the thing they overflow INTO is the count.
-    expect(nameAnchor(AT).x + nameWidthBudget(AT)).toBeLessThan(replicaAnchor(AT).x);
-  });
-
-  it("still leaves room for a plausible name", () => {
-    // `NoSQL Store` is about 88px at 15px semibold. A budget that could not hold
-    // the registry's own longest name would ellipsise every node on the board.
-    expect(nameWidthBudget(AT)).toBeGreaterThan(88);
-  });
-
-  it("does not change when the node moves", () => {
-    expect(nameWidthBudget({ x: 500, y: -200 })).toBeCloseTo(nameWidthBudget(AT), 6);
-  });
-});
-
-describe("the utilisation gauge", () => {
+describe("the meter", () => {
   it("runs edge to edge along the foot", () => {
     // Full-bleed is the point: every node's gauge starts and ends at the same
     // place, so two of them are directly comparable lengths.
@@ -115,14 +149,26 @@ describe("the utilisation gauge", () => {
     expect(track.minX).toBe(node.minX);
     expect(track.maxX).toBe(node.maxX);
     expect(track.minY).toBe(node.minY);
-    expect(track.maxY).toBeLessThan(node.minY + 12);
+    expect(track.maxY).toBeLessThan(node.minY + 24);
   });
 
-  it("fills in proportion", () => {
+  it("has a casing the fill stays inside of", () => {
+    // The casing is what makes it an instrument rather than a quantity — it says
+    // where full is while empty. Fill spilling onto it would read as a leak.
     const track = utilisationBarBounds(AT);
+    const inner = meterInnerBounds(AT);
 
-    expect(width(utilisationFillBounds(AT, 0.5))).toBeCloseTo(width(track) / 2, 6);
-    expect(width(utilisationFillBounds(AT, 1))).toBeCloseTo(width(track), 6);
+    expect(inner.minX).toBeGreaterThan(track.minX);
+    expect(inner.maxX).toBeLessThan(track.maxX);
+    expect(inner.minY).toBeGreaterThan(track.minY);
+    expect(inner.maxY).toBeLessThan(track.maxY);
+  });
+
+  it("fills in proportion, inside the casing", () => {
+    const inner = meterInnerBounds(AT);
+
+    expect(width(utilisationFillBounds(AT, 0.5))).toBeCloseTo(width(inner) / 2, 6);
+    expect(width(utilisationFillBounds(AT, 1))).toBeCloseTo(width(inner), 6);
   });
 
   it("is empty at zero, rather than a sliver", () => {
@@ -130,16 +176,35 @@ describe("the utilisation gauge", () => {
   });
 
   /**
-   * The gauge cannot show 320% — it runs out of node. Clamping keeps a saturated
-   * node from drawing its fill off the far side of its own face and across
-   * whatever is behind it. The figure lives in the hover reveal instead.
+   * The meter cannot show 320% — it runs out of card. Clamping keeps a saturated
+   * node from drawing its fill off the far side of its own casing and across
+   * whatever is behind it. `used / total` on the meter carries the real figure.
    */
-  it("clamps past saturation instead of overflowing the track", () => {
-    const track = utilisationBarBounds(AT);
+  it("clamps past saturation instead of overflowing the casing", () => {
+    const inner = meterInnerBounds(AT);
     const overloaded = utilisationFillBounds(AT, 3.2);
 
-    expect(overloaded.maxX).toBeCloseTo(track.maxX, 6);
-    expect(width(overloaded)).toBeCloseTo(width(track), 6);
+    expect(overloaded.maxX).toBeCloseTo(inner.maxX, 6);
+    expect(width(overloaded)).toBeCloseTo(width(inner), 6);
+  });
+
+  it("divides into one cell per replica, inside the casing", () => {
+    const inner = meterInnerBounds(AT);
+    const cells = meterSegments(AT, 6);
+
+    expect(cells).toHaveLength(6);
+    expect(cells[0]?.minX).toBeCloseTo(inner.minX, 6);
+    expect(cells[5]?.maxX).toBeCloseTo(inner.maxX, 6);
+
+    // Gaps between them, not lines over them: a divider would have to contrast
+    // with the dark track AND the bright fill, and nothing does both.
+    expect(cells[1]?.minX ?? 0).toBeGreaterThan(cells[0]?.maxX ?? 0);
+  });
+
+  it("collapses to a single cell when they would be too fine to read", () => {
+    // 192 units over 40 is under 5 each. One bar is the honest picture then.
+    expect(meterSegments(AT, 40)).toHaveLength(1);
+    expect(meterSegments(AT, 1)).toHaveLength(1);
   });
 
   it("clamps a negative utilisation to empty", () => {
