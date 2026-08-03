@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ERROR_FLOOR, formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
+import { MAX_SPEED_FACTOR } from "@/render/flow-dashes";
 
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScene } from "./scene-provider";
@@ -27,7 +28,9 @@ import type { ClassEntryRate } from "@/engine/workload";
 
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };
-const SPEED = { min: 0.25, max: 4, step: 0.25 };
+// The ceiling comes from the renderer, which is where aliasing is a fact: past
+// its bound the flow dashes reverse. See `MAX_SPEED_FACTOR`.
+const SPEED = { min: 0.25, max: MAX_SPEED_FACTOR, step: 0.25 };
 
 interface SliderFieldProps {
   label: string;

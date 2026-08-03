@@ -27,6 +27,37 @@ const DASH = { length: 11, gap: 12, samples: 28 };
 export const ASYNC_DASH = { length: 14, gap: 7 };
 
 /**
+ * The fastest the Speed slider may be allowed to run the flow.
+ *
+ * Exported so the slider takes its ceiling from here rather than the other way
+ * round. Aliasing is a property of the dash pattern, so the module that owns
+ * the pattern owns the limit — and `MAX_DASH_SPEED` below is derived from both,
+ * which is what keeps them from drifting apart when either changes.
+ */
+export const MAX_SPEED_FACTOR = 4;
+
+/** Frames the pattern has to survive per second. */
+const FRAME_RATE = 60;
+
+/**
+ * How far a dash may travel per frame, as a fraction of one period.
+ *
+ * Past a half the wagon-wheel effect takes over and the pattern appears to run
+ * backwards — Nyquist, on a repeating signal. 0.4 leaves a margin for a frame
+ * that arrives late, which under a dropped frame is a doubled step.
+ */
+const SAFE_PERIOD_FRACTION = 0.4;
+
+/**
+ * The ceiling on the BASE rate, which is lower than the ceiling on what you
+ * see: the Speed slider multiplies this by up to `MAX_SPEED_FACTOR`, so the
+ * bound has to be divided by it. That is the part the previous magic `140`
+ * encoded without saying — it is this expression, and it evaluates to 138.
+ */
+const MAX_DASH_SPEED =
+  ((DASH.length + DASH.gap) * SAFE_PERIOD_FRACTION * FRAME_RATE) / MAX_SPEED_FACTOR;
+
+/**
  * How fast the dashes crawl, in screen pixels per second.
  *
  * Logarithmic, not linear. A linear rate has to be calibrated against some
@@ -35,11 +66,15 @@ export const ASYNC_DASH = { length: 14, gap: 7 };
  * move across orders of magnitude. A log rate keeps 200 rps and 200,000 rps
  * both legible and still visibly different, which is the property that matters.
  *
- * The clamp at the top is not cosmetic: past roughly 140 px/s at this dash
- * period the pattern aliases against a 60Hz frame and appears to run backwards.
+ * The coefficient was 16, which put 2,000 rps at 53 px/s — a dash taking six
+ * seconds to cross an edge, which reads as stalled rather than as slow. At 35 a
+ * typical board moves at about 116 px/s and the clamp starts biting near 16,000
+ * rps. Everything past that draws at one speed, which is the honest limit of the
+ * channel: the readouts carry the figure, and this only has to say that traffic
+ * is moving and roughly how much.
  */
 export const dashSpeed = (state: EdgeState): number =>
-  Math.min(140, 16 * Math.log10(1 + state.attemptedRps));
+  Math.min(MAX_DASH_SPEED, 35 * Math.log10(1 + state.attemptedRps));
 
 export interface DashStyle {
   phase: number;
