@@ -131,13 +131,7 @@ export function attachViewportControls({
 
     if (event.button !== 0) return;
 
-    const hit = pickAt(
-      scene.getState().scene,
-      components,
-      projector(),
-      point,
-      interaction.getState().expanded,
-    );
+    const hit = pickAt(scene.getState().scene, components, projector(), point);
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -151,11 +145,6 @@ export function attachViewportControls({
 
     if (hit.kind === "edge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
-      return;
-    }
-
-    if (hit.kind === "toggle") {
-      interaction.getState().toggleExpanded(hit.nodeId);
       return;
     }
 
@@ -227,13 +216,7 @@ export function attachViewportControls({
    * are what the node reveals once you are on it.
    */
   const hoveredAt = (point: Point): Hovered | undefined => {
-    const hit = pickAt(
-      scene.getState().scene,
-      components,
-      projector(),
-      point,
-      interaction.getState().expanded,
-    );
+    const hit = pickAt(scene.getState().scene, components, projector(), point);
     if (!hit) return undefined;
 
     return hit.kind === "edge"

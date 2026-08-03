@@ -25,16 +25,10 @@ export function edgeAnchorPoint(
   component: ComponentDef | undefined,
   side: "in" | "out",
   portKey: string | undefined,
-  /**
-   * The node's card scale. An open card is a quarter larger, so its ports have
-   * moved out with its edges — and an edge that ignored this would stop short of
-   * the card it connects to, which is the one artefact a scaling card can produce.
-   */
-  scale = 1,
 ): Point {
   if (!component) return position;
 
-  const anchors = portAnchors(position, component, scale).filter((anchor) => anchor.side === side);
+  const anchors = portAnchors(position, component).filter((anchor) => anchor.side === side);
   const named = portKey ? anchors.find((anchor) => anchor.key === portKey) : undefined;
 
   return (named ?? anchors[0])?.point ?? position;

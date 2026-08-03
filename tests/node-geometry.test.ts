@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cardBounds,
-  CONTROL_RADIUS,
-  controlCentre,
+  cardBodyLayout,
   meterReadingAnchor,
   nameAnchor,
   NODE_FOOTPRINT,
@@ -43,22 +41,31 @@ const componentWith = (inputs: number, outputs: number) =>
  */
 describe("the card", () => {
   it("aligns to the grid", () => {
-    // 48 is the minor grid step, 24 a half of one. The height went to 72 when the
-    // meter got tall enough to carry its own reading.
+    // 48 is the minor grid step, 24 a half of one. The height went to 120 when the
+    // body stopped being something you opened and became part of the card.
     expect(NODE_FOOTPRINT.width % 48).toBe(0);
     expect(NODE_FOOTPRINT.height % 24).toBe(0);
   });
 
   it("is a landscape card, not a square one", () => {
-    // 192 × 72. Wider than tall because a chain of these reads left to right, and
+    // 192 × 120. Wider than tall because a chain of these reads left to right, and
     // because the meter wants length — it is the only channel carrying a magnitude.
-    //
-    // NOT smaller than the 168 × 96 card it replaced, which an earlier version of
-    // this test claimed: 13,824 against 16,128 is a seventh less, and the label
-    // band above pushes the total past it. The win was never area, it was that the
-    // row is free for controls.
     expect(NODE_FOOTPRINT.width).toBeGreaterThan(NODE_FOOTPRINT.height);
-    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeLessThan(168 * 96);
+  });
+
+  it("costs less board than the card you used to have to open", () => {
+    // 192 × 120 is 23,040 against the 168 × 96 original's 16,128 — 43% MORE, which
+    // this test used to claim the opposite of. Worth being exact about, because the
+    // trade is real: a permanent body costs board, and what it buys is six figures
+    // per node with no click.
+    //
+    // The comparison that matters is against the OPEN card, which is what this
+    // replaced. That was a 72-unit strip with a 98-unit body hung below it: 170
+    // tall, because opening it kept a control row that had gone empty. Dropping the
+    // row is where 50 of those units went, so the always-open card is SHORTER than
+    // the card a click used to get you.
+    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeGreaterThan(168 * 96);
+    expect(NODE_FOOTPRINT.height).toBeLessThan(170);
   });
 
   it("hangs the count in the left margin, leaving the name unbounded", () => {
@@ -153,29 +160,41 @@ describe("replicas, said two ways", () => {
   });
 });
 
-describe("the row", () => {
-  it("sits below the meter, holding the chevron", () => {
-    // Name, then load, then the control — the state you react to above the thing
-    // you reach for. The stepper left for the margin; the chevron is what remains.
-    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(utilisationBarBounds(AT).minY);
-    expect(controlCentre(AT).y - CONTROL_RADIUS).toBeGreaterThan(nodeBounds(AT).minY);
-  });
-});
-
-describe("the control", () => {
-  it("cannot collide with the status badge, which is on another band entirely", () => {
-    // They shared the card's top-right corner until the meter took that band. The
-    // badge is below the card now and the chevron inside it, so there is nothing
-    // left to reconcile — which is why this asserts separation rather than order.
-    expect(statusBadgeCentre(AT).y + STATUS_BADGE_RADIUS).toBeLessThan(
-      controlCentre(AT).y - CONTROL_RADIUS,
-    );
-  });
-
-  it("sits wholly inside the face", () => {
+describe("the body", () => {
+  it("fills what the meter leaves, without either overrunning the other", () => {
+    // The card has one height and two things in it, so the only way this goes wrong
+    // is silently: a row added to the body pushes `queued` through the floor, and
+    // nothing else on the board would notice.
     const node = nodeBounds(AT);
-    expect(controlCentre(AT).y + CONTROL_RADIUS).toBeLessThan(node.maxY);
-    expect(controlCentre(AT).x + CONTROL_RADIUS).toBeLessThan(node.maxX);
+    const meter = utilisationBarBounds(AT);
+    const rows = cardBodyLayout(AT).stats;
+    const last = rows[rows.length - 1]?.label.y ?? 0;
+
+    expect(cardBodyLayout(AT).status.y).toBeLessThan(meter.minY);
+    expect(last).toBeGreaterThan(node.minY);
+  });
+
+  it("reads top to bottom, and pairs each row across two columns", () => {
+    const { stats } = cardBodyLayout(AT);
+    const [first, second, third] = [stats[0], stats[1], stats[2]];
+
+    // Row-major: the pair shares a line, and the next row is below it.
+    expect(first?.label.y).toBe(second?.label.y);
+    expect(third?.label.y).toBeLessThan(first?.label.y ?? 0);
+    // Value right of its own label, and the right column right of the left one.
+    expect(first?.value.x).toBeGreaterThan(first?.label.x ?? 0);
+    expect(second?.label.x).toBeGreaterThan(first?.value.x ?? 0);
+  });
+
+  it("stays inside the card, so no figure hangs off the face", () => {
+    const node = nodeBounds(AT);
+
+    cardBodyLayout(AT).stats.forEach(({ label, value }) => {
+      expect(label.x).toBeGreaterThan(node.minX);
+      expect(value.x).toBeLessThan(node.maxX);
+      expect(label.y).toBeGreaterThan(node.minY);
+      expect(label.y).toBeLessThan(node.maxY);
+    });
   });
 });
 
@@ -241,15 +260,6 @@ describe("the status badge", () => {
     expect(centre.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
   });
 
-  it("follows the foot of an open card down", () => {
-    // Hung off `cardBounds`, not `nodeBounds` — otherwise the body would grow over
-    // the top of it.
-    expect(statusBadgeCentre(AT, 1).y).toBeLessThan(statusBadgeCentre(AT, 0).y);
-    expect(statusBadgeCentre(AT, 1).y + STATUS_BADGE_RADIUS).toBeLessThan(
-      cardBounds(AT, 1).minY + 1,
-    );
-  });
-
   it("is inside the node's hit area, so clicking a warning selects the node", () => {
     expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(
       statusBadgeCentre(AT).y - STATUS_BADGE_RADIUS,
@@ -258,10 +268,12 @@ describe("the status badge", () => {
     expect(nodeHitBounds(AT).minX).toBeLessThanOrEqual(replicaBadgeBounds(AT).minX);
   });
 
-  it("is the only non-colour status channel a closed card has", () => {
-    // Not a geometry claim, a design one, and the reason this badge survives: drop
-    // it and `healthy` against `saturated` is a three-luminance difference on the
-    // outline. Asserted as presence so removing it fails here, with the reason.
+  it("is the only status channel readable without reading", () => {
+    // Not a geometry claim, a design one, and the reason this badge survives the
+    // body going permanent: the words are there now, but a word is a thing you stop
+    // and read at ONE node, and drop the badge and `healthy` against `saturated`
+    // across a board is a three-luminance difference on the outline. Asserted as
+    // presence so removing it fails here, with the reason.
     expect(STATUS_BADGE_RADIUS).toBeGreaterThan(0);
   });
 

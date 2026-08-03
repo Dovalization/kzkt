@@ -1,12 +1,6 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchorPoint } from "./edge-geometry";
 import { placedNodes, resolvePositions } from "./layout";
-import {
-  cardScale,
-  containsPoint,
-  controlBounds,
-  nodeHitBounds,
-  stepperLayout,
-} from "./node-geometry";
+import { containsPoint, nodeHitBounds, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
@@ -37,18 +31,16 @@ export interface ScreenRect {
  * edge, select — so the controls switch on it once instead of asking questions
  * in a row and getting the order subtly wrong.
  *
- * `toggle` is the chevron, and only the chevron. Clicking anywhere on the card
- * was tried and reverted: a press on a card is the start of a drag until it is
- * not, so the toggle had to resolve on pointer UP, which meant every nudge that
- * fell short of the move threshold flipped a card open.
- *
- * `replicas` steps the count and no longer depends on a card being open, because
- * the plates are on the row permanently. That is the whole reason they moved
- * there: scaling a service is one click again rather than two.
+ * There was a `toggle` here, for the chevron that opened a card. Cards do not open
+ * any more — the body is always up — so the kind is gone rather than kept as a
+ * no-op. Two things it taught are worth not relearning: clicking anywhere on a card
+ * cannot toggle anything, because a press is the start of a drag until it is not, so
+ * it had to resolve on pointer UP and every nudge short of the move threshold
+ * flipped a card; and a hit area that leads an animation is a real inconsistency the
+ * pointer can feel.
  */
 export type Hit =
   | { kind: "node"; nodeId: string }
-  | { kind: "toggle"; nodeId: string }
   | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
   | { kind: "edge"; edgeId: string };
@@ -62,32 +54,19 @@ const hitWithin = (
   position: Point,
   component: ComponentDef | undefined,
   world: Point,
-  isOpen: boolean,
 ): Hit | undefined => {
-  // The TARGET scale, matching `cardBounds` — for the ~200ms of a growth the hit
-  // areas are where the card is going rather than where it is.
-  const scale = cardScale(isOpen ? 1 : 0);
-
   const port = component
-    ? portAnchors(position, component, scale).find((anchor) =>
-        containsPoint(portBounds(anchor, scale), world),
-      )
+    ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
     : undefined;
   if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
 
-  if (containsPoint(controlBounds(position, scale), world)) return { kind: "toggle", nodeId };
-
-  // The stepper is on the row now, permanently, so this no longer depends on the
-  // card being open — which is the whole point of moving it there.
-  const stepper = stepperLayout(position, scale);
+  const stepper = stepperLayout(position);
   if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
   if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
 
-  // The label counts as the node, so clicking a name selects it. Body included,
-  // so an open card drags from anywhere on it.
-  if (containsPoint(nodeHitBounds(position, isOpen ? 1 : 0), world)) {
-    return { kind: "node", nodeId };
-  }
+  // The label and the count in the margin both count as the node, so clicking a name
+  // selects it and clicking a pill does not fall through to the board.
+  if (containsPoint(nodeHitBounds(position), world)) return { kind: "node", nodeId };
 
   return undefined;
 };
@@ -115,21 +94,13 @@ export function pickAt(
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   screenPoint: Point,
-  /** Which cards are open. Their bodies are pickable; a closed one's is not. */
-  expanded: ReadonlySet<string> = new Set(),
 ): Hit | undefined {
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
   const nearestNode = placedNodes(scene).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
-      const hit = hitWithin(
-        node.id,
-        position,
-        components.get(node.component),
-        world,
-        expanded.has(node.id),
-      );
+      const hit = hitWithin(node.id, position, components.get(node.component), world);
       if (!hit) return nearest;
 
       const depth = projector.depthAt(position);

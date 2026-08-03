@@ -12,8 +12,8 @@ import type { ComponentDef } from "./schema";
  * of the GRAPH. Edges terminate on ports, `edge-geometry` reads them, and none of
  * it has anything to do with what the card looks like.
  *
- * Still derived from `nodeBounds`, because a port sits on the card's edge and
- * scales with it. That import is the whole of the dependency, and it runs one way.
+ * Still derived from `nodeBounds`, because a port sits on the card's edge. That
+ * import is the whole of the dependency, and it runs one way.
  */
 
 /**
@@ -34,8 +34,8 @@ export interface PortAnchor {
  * Left to right because that is how a request path reads, and because
  * drag-from-output is the primary way nodes get added.
  */
-export function portAnchors(position: Point, component: ComponentDef, scale = 1): PortAnchor[] {
-  const bounds = nodeBounds(position, scale);
+export function portAnchors(position: Point, component: ComponentDef): PortAnchor[] {
+  const bounds = nodeBounds(position);
   const spread = (index: number, count: number) =>
     bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);
 
@@ -57,8 +57,8 @@ export function portAnchors(position: Point, component: ComponentDef, scale = 1)
 }
 
 /** A port's hit area, which is deliberately larger than the dot that marks it. */
-export const portBounds = (anchor: PortAnchor, scale = 1): WorldRect => {
-  const reach = PORT_RADIUS * 1.8 * scale;
+export const portBounds = (anchor: PortAnchor): WorldRect => {
+  const reach = PORT_RADIUS * 1.8;
 
   return {
     minX: anchor.point.x - reach,

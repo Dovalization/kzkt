@@ -2,8 +2,6 @@ import { type Graphics } from "pixi.js";
 
 import { placedNodes } from "@/engine/layout";
 import {
-  cardBounds,
-  cardScale,
   nodeBounds,
   rectCentre,
   replicaBadgeBounds,
@@ -64,8 +62,6 @@ export interface DrawableNode {
   component: ComponentDef | undefined;
   replicas: number;
   depth: number;
-  /** Eased 0..1. The frame loop owns the tween; this is where it lands. */
-  open: number;
   /**
    * The solver's answer for this node, absent before the first solve. Handed
    * down with everything else rather than looked up here — this module reads no
@@ -83,7 +79,6 @@ export const drawableNodes = (
   scene: Scene,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
-  openness: ReadonlyMap<string, number>,
   solution?: SolveResult,
 ): DrawableNode[] => {
   return (
@@ -94,7 +89,6 @@ export const drawableNodes = (
         component: components.get(node.component),
         replicas: node.replicas,
         depth: projector.depthAt(position),
-        open: openness.get(node.id) ?? 0,
         state: solution?.nodes[node.id],
       }))
       // Behind the camera, so there is nothing to draw and `project` would put it
@@ -116,106 +110,82 @@ export const drawNodes = (
 ): void => {
   graphics.clear();
 
-  // Open cards last, so a body that overlaps the node below draws over it rather
-  // than under. `drawables` is already sorted by depth, which square-on is one
-  // value for every node, so this is the only ordering that carries information.
-  [...drawables]
-    .sort((left, right) => left.open - right.open)
-    .forEach(({ id, position, component, state, replicas, open }) => {
-      const selected = selection.has(id);
-      // What the node reveals rather than states. The plates are gone, so this is
-      // now only about the ports — but hover still matters for them, and selection
-      // still counts because a touch pointer has no hover at all.
-      const isAddressed = selected || hoveredNode === id;
-      const scale = projector.scaleAt(position);
-      const status = state?.status;
+  // Document order, which `drawableNodes` has already fixed. There WAS a second sort
+  // here putting open cards last, so a growing body drew over the node below rather
+  // than under it. Nothing grows now, and square-on every node shares one depth, so
+  // a second ordering pass would only be re-stating the first.
+  drawables.forEach(({ id, position, component, state, replicas }) => {
+    const selected = selection.has(id);
+    // What the node reveals rather than states. The plates are gone, so this is
+    // now only about the ports — but hover still matters for them, and selection
+    // still counts because a touch pointer has no hover at all.
+    const isAddressed = selected || hoveredNode === id;
+    const scale = projector.scaleAt(position);
+    const status = state?.status;
 
-      const card = cardBounds(position, open);
-      // Every part of this node is laid out at its own scale, so an open card
-      // grows as one object rather than a box around unchanged contents.
-      const grown = cardScale(open);
+    const card = nodeBounds(position);
 
-      // The replica stack, behind. Drawn before the card's own fill so the card
-      // covers all but the sliver of each that makes it read as depth.
-      Array.from({ length: stackDepth(replicas) }, (_, index) => index)
-        .reverse()
-        .forEach((index) => {
-          if (!traceRect(graphics, projector, stackedCardBounds(position, open, index))) return;
+    // The replica stack, behind. Drawn before the card's own fill so the card
+    // covers all but the sliver of each that makes it read as depth.
+    Array.from({ length: stackDepth(replicas) }, (_, index) => index)
+      .reverse()
+      .forEach((index) => {
+        if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
 
-          graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
-            // Dimmer the further back, which is the only cue that says these are
-            // behind rather than beside.
-            color: PALETTE.nodeStroke,
-            width: Math.max(0.6, 1.2 * scale * grown),
-            alpha: 0.75 / (index + 1),
-          });
-        });
-
-      if (traceRect(graphics, projector, card)) {
-        graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
-      }
-
-      // The divider under the control row, which only exists once there is a body
-      // below it to divide from — the closed card's own edge does that job.
-      if (open > 0.02) {
-        const foot = nodeBounds(position, grown).minY;
-        const left = projector.project({ x: card.minX, y: foot });
-        const right = projector.project({ x: card.maxX, y: foot });
-
-        graphics
-          .moveTo(left.x, left.y)
-          .lineTo(right.x, right.y)
-          .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.55 * open });
-      }
-
-      drawReplicaBadge(graphics, projector, position, scale * grown, grown);
-      drawStepper(graphics, projector, position, scale * grown, grown);
-
-      if (state) {
-        drawUtilisationBar(graphics, projector, position, state, component, scale * grown, grown);
-
-        // After the gauge, so the badge overlaps its corner rather than the reverse.
-        const badge = badgeColourFor(state);
-        if (badge !== undefined)
-          drawStatusBadge(graphics, projector, position, badge, scale * grown, open);
-      }
-
-      // The outline goes on LAST, so nothing filled inside the card eats its inner
-      // half — which shows up as one node in the graph having a thinner edge.
-      if (traceRect(graphics, projector, card)) {
-        // Selection wins the outline, because you need to know what you are about
-        // to edit more than you need the status colour on that one node — and the
-        // bar underneath is still carrying it.
-        const outline = selected
-          ? PALETTE.nodeSelected
-          : status && status !== "idle"
-            ? STATUS_COLOUR[status]
-            : PALETTE.nodeStroke;
-
-        graphics.stroke({
-          color: outline,
-          // An open card is lifted, so its edge carries a little more weight — the
-          // same cue the outset gives, on the channel a 3-unit outset cannot.
-          width: Math.max(1, (selected ? 2.6 : 1.7) * scale * grown),
-        });
-      }
-
-      if (!component) return;
-
-      // Six bright dots per node were competing with every state channel on the
-      // board for attention, and they are only actionable during a drag. Faded at
-      // rest, full while you are on the node or already pulling an edge — which is
-      // when you need to see every port, not just this node's.
-      const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
-
-      portAnchors(position, component, grown).forEach((anchor) => {
-        const centre = projector.project(anchor.point);
-        graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
-          color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
-          alpha: portAlpha,
+        graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
+          // Dimmer the further back, which is the only cue that says these are
+          // behind rather than beside.
+          color: PALETTE.nodeStroke,
+          width: Math.max(0.6, 1.2 * scale),
+          alpha: 0.75 / (index + 1),
         });
       });
+
+    if (traceRect(graphics, projector, card)) {
+      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
+    }
+
+    drawReplicaBadge(graphics, projector, position, scale);
+    drawStepper(graphics, projector, position, scale);
+
+    if (state) {
+      drawUtilisationBar(graphics, projector, position, state, component, scale);
+
+      const badge = badgeColourFor(state);
+      if (badge !== undefined) drawStatusBadge(graphics, projector, position, badge, scale);
+    }
+
+    // The outline goes on LAST, so nothing filled inside the card eats its inner
+    // half — which shows up as one node in the graph having a thinner edge.
+    if (traceRect(graphics, projector, card)) {
+      // Selection wins the outline, because you need to know what you are about
+      // to edit more than you need the status colour on that one node — and the
+      // bar underneath is still carrying it.
+      const outline = selected
+        ? PALETTE.nodeSelected
+        : status && status !== "idle"
+          ? STATUS_COLOUR[status]
+          : PALETTE.nodeStroke;
+
+      graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
+    }
+
+    if (!component) return;
+
+    // Six bright dots per node were competing with every state channel on the
+    // board for attention, and they are only actionable during a drag. Faded at
+    // rest, full while you are on the node or already pulling an edge — which is
+    // when you need to see every port, not just this node's.
+    const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
+
+    portAnchors(position, component).forEach((anchor) => {
+      const centre = projector.project(anchor.point);
+      graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
+        color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
+        alpha: portAlpha,
+      });
     });
+  });
 };
 
 type Segment = readonly [Point, Point];
@@ -247,23 +217,19 @@ const GLYPH_ARM_RATIO = 0.28;
 /**
  * The plates that step the replica count.
  *
- * Back in the canvas after a detour through HTML. Drawn only while the card is
- * open, and `pickAt` is gated on the same thing — the rule this pair lives by is
- * that the pointer agrees with the eye, so a control nobody can see is a control
- * nobody can hit.
- *
- * `alpha` ramps over the last tenth of the growth rather than the whole of it:
- * Pixi has no cheap clip here, so content faded in from the start would be
- * visible outside a card that had not finished growing.
+ * Back in the canvas after a detour through HTML, and permanent — drawn whatever the
+ * node is doing, which is what lets `pickAt` test them unconditionally. They were
+ * gated on a card being open once, and the rule that pair lived by still holds: the
+ * pointer agrees with the eye, so a control nobody can see is a control nobody can
+ * hit.
  */
 const drawStepper = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
   scale: number,
-  grown: number,
 ): void => {
-  const stepper = stepperLayout(position, grown);
+  const stepper = stepperLayout(position);
 
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
@@ -298,9 +264,8 @@ const drawReplicaBadge = (
   projector: Projector,
   position: Point,
   scale: number,
-  grown: number,
 ): void => {
-  const bounds = replicaBadgeBounds(position, grown);
+  const bounds = replicaBadgeBounds(position);
   const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
   const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
   const height = bottomRight.y - topLeft.y;
@@ -325,9 +290,8 @@ const drawStatusBadge = (
   position: Point,
   colour: number,
   scale: number,
-  open: number,
 ): void => {
-  const centre = projector.project(statusBadgeCentre(position, open));
+  const centre = projector.project(statusBadgeCentre(position));
   const radius = Math.max(3, STATUS_BADGE_RADIUS * scale);
 
   graphics.circle(centre.x, centre.y, radius).fill({ color: colour, alpha: 0.97 });
@@ -360,12 +324,11 @@ const drawUtilisationBar = (
   state: NodeState,
   component: ComponentDef | undefined,
   scale: number,
-  grown: number,
 ): void => {
   const shedAbove = component?.capacity.shedAbove;
   if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
 
-  const track = utilisationBarBounds(position, grown);
+  const track = utilisationBarBounds(position);
 
   // One track, no frame and no cells. The battery layout is recorded in
   // `node-geometry` along with why it came out: a chunky bar already carrying its
@@ -373,7 +336,7 @@ const drawUtilisationBar = (
   if (!traceRect(graphics, projector, track)) return;
   graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
-  const filled = utilisationFillBounds(position, state.utilisation, grown);
+  const filled = utilisationFillBounds(position, state.utilisation);
 
   // Below about a unit the quad degenerates and Pixi draws a hairline at the left
   // edge, which reads as load on a node that has none.

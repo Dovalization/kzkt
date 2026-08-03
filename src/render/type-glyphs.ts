@@ -1,7 +1,5 @@
 import {
   Boxes,
-  ChevronDown,
-  ChevronUp,
   CircleAlert,
   Cloud,
   Database,
@@ -289,8 +287,6 @@ export interface DrawableLike {
   position: Point;
   component: ComponentDef | undefined;
   state: NodeState | undefined;
-  /** Eased 0..1, which is what decides which way the chevron points. */
-  open: number;
 }
 
 /**
@@ -318,24 +314,6 @@ const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> =
   saturated: { name: "triangle-alert", node: TriangleAlert as IconNode },
   down: { name: "power-off", node: PowerOff as IconNode },
 };
-
-const CHEVRON = {
-  closed: { name: "chevron-down", node: ChevronDown as IconNode },
-  open: { name: "chevron-up", node: ChevronUp as IconNode },
-};
-
-/**
- * The chevron, and only ever the chevron.
- *
- * It says which way a click will go, and nothing else — the status moved to the
- * corner badge, where it does not have to share a slot with a disclosure state.
- * Two facts in one glyph was legible until the card could be open, at which point
- * "warning triangle" and "close me" wanted the same sixteen pixels.
- */
-export const toggleGlyphFor = (drawable: DrawableLike): ResolvedGlyph =>
-  drawable.open > 0.5
-    ? { ...CHEVRON.open, colour: PALETTE.label }
-    : { ...CHEVRON.closed, colour: PALETTE.labelDim };
 
 /**
  * The corner badge: the one mark that says something is wrong here.

@@ -10,7 +10,6 @@ import {
 } from "@/engine/format";
 import {
   cardBodyLayout,
-  cardScale,
   meterReadingAnchor,
   nameAnchor,
   replicaAnchor,
@@ -26,22 +25,22 @@ import type { Container } from "pixi.js";
 /**
  * The text on a node face, pooled by node id.
  *
- * The strip carries two: the name and the replica count. An open card carries
- * nine more — a status line and five label/value pairs — and they are pooled
- * whether it is open or not, because building eleven `Text` objects at the moment
- * a card opens is a stutter exactly when the eye is on it.
+ * Eleven per node: the name, the replica count, the meter's reading, the status
+ * line, and five label/value pairs.
  *
  * Pooled because a `Text` rebuilt per frame costs a font-atlas entry sixty times
  * a second. Created once, moved and rescaled per frame, destroyed with the node.
+ * That was worth doing when a card could open — eleven `Text` objects built at the
+ * moment the eye landed on a card was a stutter — and it is worth more now that
+ * every node on the board carries all eleven at once.
  */
 
 /**
- * What an open card lists, in the order it lists them.
+ * What the body lists, in the order it lists them.
  *
- * Two columns of three, which is what keeps an open card from being absurd: five
- * figures down one column is 90 units of body and paired they are 54. The pair
- * order matters — `util` opposite `p99` puts the two you compare on one line, and
- * `errors` opposite `shed` puts the two that usually move together on the next.
+ * Two columns of three. The pair order matters — `util` opposite `p99` puts the two
+ * you compare on one line, and `errors` opposite `shed` puts the two that usually
+ * move together on the next.
  *
  * `queued` is last and alone because it is the one figure with no other home on
  * any surface, and the sixth cell is left empty rather than filled for symmetry.
@@ -65,9 +64,8 @@ export interface NodeLabels {
   replicas: Text;
   /** `used / total`, on the meter. What a percentage never said it was OF. */
   meter: Text;
-  /** The status, in words — what the strip's glyph abbreviates. */
+  /** The status, in words — what the badge below the card abbreviates. */
   status: Text;
-  /** Label and value per stat, pooled whether the card is open or not. */
   stats: { label: Text; value: Text }[];
 }
 
@@ -136,16 +134,16 @@ export const drawLabels = (
       pool.set(drawable.id, labels);
     }
 
-    const { position, open } = drawable;
-    const grown = cardScale(open);
-    // The card's own scale multiplies the projector's, so text grows with the box.
-    const scale = Math.max(0.35, projector.scaleAt(position)) * grown;
+    const { position } = drawable;
+    // Floored, so text on a node at the far end of a zoomed-out board stays legible
+    // rather than collapsing into a smear.
+    const scale = Math.max(0.35, projector.scaleAt(position));
 
     const place = (text: Text, anchor: Point, content?: string) => {
       if (content !== undefined && text.text !== content) text.text = content;
-      // Hidden rather than transparent: a `Text` at alpha 0 still costs a draw
-      // call, and a closed card has eleven of them.
-      text.visible = text.alpha > 0.01 && text.text !== "";
+      // A figure with nothing to say is hidden rather than blanked: an empty `Text`
+      // still costs a draw call, and a client suppresses two of them.
+      text.visible = text.text !== "";
       const screen = projector.project(anchor);
       text.position.set(screen.x, screen.y);
       text.scale.set(scale);
@@ -154,12 +152,11 @@ export const drawLabels = (
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsis machinery this replaced was only ever there because the name had
     // to stop short of the count.
-    place(labels.name, nameAnchor(position, grown), drawable.component?.name ?? drawable.id);
-    place(labels.replicas, replicaAnchor(position, grown), `×${drawable.replicas.toString()}`);
+    place(labels.name, nameAnchor(position), drawable.component?.name ?? drawable.id);
+    place(labels.replicas, replicaAnchor(position), `×${drawable.replicas.toString()}`);
 
     const { state } = drawable;
-    const layout = cardBodyLayout(position, grown);
-    const isOpen = open > 0.9;
+    const layout = cardBodyLayout(position);
 
     /*
      * `used / total` on the meter, where `total` is `replicas × rpsPerReplica`.
@@ -173,27 +170,37 @@ export const drawLabels = (
     const capacity = (drawable.component?.capacity.rpsPerReplica ?? 0) * drawable.replicas;
     place(
       labels.meter,
-      meterReadingAnchor(position, grown),
+      meterReadingAnchor(position),
       state && capacity > 0 ? `${formatRps(state.offeredRps)} / ${formatRps(capacity)} rps` : "",
     );
 
-    // The body appears over the last tenth of the growth. Pixi has no cheap clip
-    // here, so anything faded in earlier would show outside a card still growing.
-    const alpha = isOpen ? (open - 0.9) / 0.1 : 0;
-    const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
-
-    labels.status.alpha = alpha;
     place(labels.status, layout.status, statusWordFor(state));
+
+    /*
+     * Whatever this node HAS, packed from the first slot — not one stat per fixed
+     * slot with the absent ones left blank.
+     *
+     * A client has no throughput ceiling, so `util` is suppressed, and slotting by
+     * stat index left a hole in the top-left with `p99` alone beside it. Invisible
+     * while the body was something you opened; permanent on every client once it is
+     * not, which is how this surfaced.
+     *
+     * It does cost the deliberate pairing — `util` opposite `p99`, `errors` opposite
+     * `shed` — but only where the pairing has already been broken by the missing
+     * figure. A node with all five keeps its rows exactly as they were.
+     */
+    const hasCeiling = (drawable.component?.capacity.rpsPerReplica ?? 0) > 0;
+    const present = STATS.map((stat) => ({
+      label: stat.label,
+      value: state ? stat.of(state, hasCeiling) : undefined,
+    })).filter((figure): figure is { label: string; value: string } => figure.value !== undefined);
 
     labels.stats.forEach(({ label, value }, index) => {
       const slot = layout.stats[index];
-      const stat = STATS[index];
-      const figure = state && stat ? stat.of(state, hasCeiling) : undefined;
+      const figure = present[index];
 
-      label.alpha = alpha;
-      value.alpha = alpha;
-      place(label, slot?.label ?? position, figure === undefined ? "" : (stat?.label ?? ""));
-      place(value, slot?.value ?? position, figure ?? "");
+      place(label, slot?.label ?? position, figure?.label ?? "");
+      place(value, slot?.value ?? position, figure?.value ?? "");
     });
   });
 };
@@ -207,15 +214,15 @@ const everyText = (labels: NodeLabels): Text[] => [
   ...labels.stats.flatMap(({ label, value }) => [label, value]),
 ];
 
-/** What the status means, since the strip only carries a shape. */
 /**
  * What the status line says, which is not always what `status` is called.
  *
  * A node can be `healthy` and FAILING at the same time — `status` is derived from
- * capacity and in-flight work, and neither moves when a hard-down dependency
- * starts rejecting everything. So a card was reading `healthy` with a red badge
- * below it and `errors 59%` two lines down, which is three surfaces on one card
- * disagreeing.
+ * capacity and in-flight work, and neither moves when a hard-down dependency starts
+ * rejecting everything. So a card read `healthy` with a red badge below it and
+ * `errors 59%` two lines down: three surfaces on one card disagreeing, and now that
+ * the body is always up it would be visible on every node at once rather than only
+ * on the one you opened.
  *
  * The failure wins the line when it happens, because it is the more urgent fact
  * and because the card should not contradict itself. The capacity status is still

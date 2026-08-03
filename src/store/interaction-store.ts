@@ -101,16 +101,6 @@ export interface InteractionState {
    */
   hovered: Hovered | undefined;
   /**
-   * Which cards are open, showing their figures.
-   *
-   * Interaction state on the same reasoning as `selection`: opening a card asks
-   * something about a design rather than changing one, so it must not enter the
-   * history, must not move `contentHash`, and must not survive into a saved
-   * document. The renderer eases toward this — the SET is the target, the tween
-   * belongs to the frame loop.
-   */
-  expanded: ReadonlySet<string>;
-  /**
    * The traffic slider. Interaction state, not document state: turning the
    * traffic up asks a question about a design, it does not change one — which
    * is why `contentHash` excludes it and `solveKey` includes it.
@@ -151,7 +141,6 @@ export interface InteractionState {
   setSpeedFactor: (factor: number) => void;
   setSelection: (selection: Selection) => void;
   setHovered: (hovered: Hovered | undefined) => void;
-  toggleExpanded: (nodeId: string) => void;
   setGesture: (gesture: Gesture) => void;
   setComparisonCursor: (cursor: number | undefined) => void;
 }
@@ -163,7 +152,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     camera,
     selection: EMPTY_SELECTION,
     hovered: undefined,
-    expanded: new Set(),
     trafficFactor: 1,
     // Starts running. A board that opens frozen looks broken rather than
     // paused, and the first thing anyone does with this tool is watch it move.
@@ -180,12 +168,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     setSpeedFactor: (factor) => set({ speedFactor: Math.max(0.1, factor) }),
     setSelection: (selection) => set({ selection }),
     setHovered: (hovered) => set({ hovered }),
-    toggleExpanded: (nodeId) =>
-      set((state) => {
-        const next = new Set(state.expanded);
-        if (!next.delete(nodeId)) next.add(nodeId);
-        return { expanded: next };
-      }),
     setGesture: (next) => set({ gesture: next }),
     setComparisonCursor: (cursor) => set({ comparisonCursor: cursor }),
   }));

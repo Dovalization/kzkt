@@ -1,9 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import {
-  cardScale,
-  CONTROL_RADIUS,
-  controlCentre,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   TYPE_ICON_RADIUS,
@@ -17,13 +14,7 @@ import { drawEdges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
-import {
-  badgeGlyphFor,
-  drawGlyphs,
-  type PooledIcon,
-  toggleGlyphFor,
-  typeGlyphFor,
-} from "./type-glyphs";
+import { badgeGlyphFor, drawGlyphs, type PooledIcon, typeGlyphFor } from "./type-glyphs";
 
 import type { ComponentDef, Scene, SolveResult } from "@/engine/schema";
 import type { Hovered } from "@/store/interaction-store";
@@ -70,8 +61,6 @@ export interface BoardViewState {
   selection: ReadonlySet<string>;
   /** Kept apart from `selection` because the inspector treats edges differently. */
   selectedEdges: ReadonlySet<string>;
-  /** Which cards should be open. The loop eases toward this; it is the target. */
-  expanded: ReadonlySet<string>;
   /**
    * Which traffic classes are writes, for the colour of an edge's flow.
    *
@@ -80,10 +69,7 @@ export interface BoardViewState {
    * set of ids is made once, in the layer that owns the document.
    */
   writeClasses: ReadonlySet<string>;
-  /**
-   * What the pointer is over. Drives the two things a face reveals rather than
-   * states: the replica plates, and the ports at full brightness.
-   */
+  /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
   marquee: ScreenRect | undefined;
@@ -120,51 +106,6 @@ export interface BoardView {
 /** Longest interval a single frame may advance the animation clock by. */
 const MAX_FRAME_MS = 100;
 
-/**
- * How fast a card opens, as an exponential approach per second.
- *
- * Exponential rather than linear over a fixed duration, for the reason the wheel
- * zoom is: it is interruptible. Toggling a card that is halfway open reverses
- * from where it is instead of restarting, and the two directions stay symmetric.
- * 14 settles visibly in about 200ms.
- */
-const OPEN_SPEED = 14;
-
-/** Below this the tween has arrived, and holding a residual would never stop. */
-const OPEN_EPSILON = 0.002;
-
-/**
- * Ease every card toward its target, and say whether any is still moving.
- *
- * Wall-clock rather than `loop.elapsed`, because that one only advances while the
- * flow is running and a card has to open on a paused board too.
- */
-const stepOpenness = (loop: LoopState, timestamp: number): boolean => {
-  const delta =
-    loop.lastTweenAt === undefined ? 0 : Math.min(timestamp - loop.lastTweenAt, MAX_FRAME_MS);
-  loop.lastTweenAt = timestamp;
-
-  const factor = 1 - Math.exp((-OPEN_SPEED * delta) / 1000);
-  const live = new Set([...loop.openness.keys(), ...loop.expanded]);
-
-  return [...live].reduce((isGrowing, id) => {
-    const target = loop.expanded.has(id) ? 1 : 0;
-    const current = loop.openness.get(id) ?? 0;
-    const next = current + (target - current) * factor;
-
-    if (Math.abs(target - next) < OPEN_EPSILON) {
-      // Settled. Drop a closed card rather than keeping a zero for every node
-      // ever opened — the map is meant to hold what is in flight or open.
-      if (target === 0) loop.openness.delete(id);
-      else loop.openness.set(id, 1);
-      return isGrowing;
-    }
-
-    loop.openness.set(id, next);
-    return true;
-  }, false);
-};
-
 /** The drawable state, plus the bookkeeping only the frame loop touches. */
 interface LoopState extends BoardViewState {
   /** Handle of the frame already scheduled; `0` when none is. */
@@ -172,16 +113,6 @@ interface LoopState extends BoardViewState {
   destroyed: boolean;
   /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
   elapsed: number;
-  /**
-   * How open each card is, eased toward `expanded` per frame.
-   *
-   * Renderer state, not store state: it changes every frame of a growth, and
-   * putting it in the store would re-render the React chrome sixty times a second
-   * to report a number only the canvas reads.
-   */
-  openness: Map<string, number>;
-  /** Wall-clock stamp of the last tween step, absent before the first frame. */
-  lastTweenAt: number | undefined;
   /** Timestamp of the previous animated frame, absent while paused. */
   lastFrameAt: number | undefined;
 }
@@ -217,7 +148,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two marks, and this one changes with state.
-  const togglePool = new Map<string, PooledIcon>();
   const badgePool = new Map<string, PooledIcon>();
   world.addChild(board, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
@@ -233,15 +163,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selection: new Set(),
     selectedEdges: new Set(),
     writeClasses: new Set(),
-    expanded: new Set(),
     hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
     speed: 1,
     elapsed: 0,
     lastFrameAt: undefined,
-    openness: new Map(),
-    lastTweenAt: undefined,
   };
 
   const renderFrame = (timestamp: number): void => {
@@ -273,10 +200,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const projector = createProjector(loop.camera, screen);
     drawBoard(board, projector, loop.camera, screen);
 
-    const isGrowing = stepOpenness(loop, timestamp);
-
     const drawables = loop.scene
-      ? drawableNodes(loop.scene, loop.components, projector, loop.openness, loop.solution)
+      ? drawableNodes(loop.scene, loop.components, projector, loop.solution)
       : [];
     const byId = new Map(drawables.map((drawable) => [drawable.id, drawable]));
 
@@ -303,39 +228,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawGlyphs(
       icons,
       iconPool,
-      (drawable) => projector.project(typeIconCentre(drawable.position, cardScale(drawable.open))),
-      (drawable) =>
-        Math.max(
-          4,
-          TYPE_ICON_RADIUS * projector.scaleAt(drawable.position) * cardScale(drawable.open),
-        ),
+      (drawable) => projector.project(typeIconCentre(drawable.position)),
+      (drawable) => Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
       drawables,
       typeGlyphFor(PALETTE.labelDim),
     );
     drawGlyphs(
       icons,
-      togglePool,
-      (drawable) => projector.project(controlCentre(drawable.position, cardScale(drawable.open))),
-      (drawable) =>
-        Math.max(
-          4,
-          CONTROL_RADIUS * 0.75 * projector.scaleAt(drawable.position) * cardScale(drawable.open),
-        ),
-      drawables,
-      toggleGlyphFor,
-    );
-    drawGlyphs(
-      icons,
       badgePool,
-      (drawable) => projector.project(statusBadgeCentre(drawable.position, drawable.open)),
+      (drawable) => projector.project(statusBadgeCentre(drawable.position)),
       (drawable) =>
-        Math.max(
-          2.5,
-          STATUS_BADGE_RADIUS *
-            0.62 *
-            projector.scaleAt(drawable.position) *
-            cardScale(drawable.open),
-        ),
+        Math.max(2.5, STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position)),
       drawables,
       badgeGlyphFor,
     );
@@ -343,9 +246,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawOverlay(overlay, projector, loop.marquee, loop.pending);
     app.render();
 
-    // Either the flow is running or a card is still growing. The second is why
-    // this is not just `isAnimating`: a card opens on a paused board too.
-    if (isAnimating || isGrowing) {
+    // The flow, and only the flow. A card tween used to re-arm the loop as well,
+    // on wall-clock rather than `elapsed`, because a card had to open on a paused
+    // board — nothing outside the simulation animates now.
+    if (isAnimating) {
       requestRender();
     }
   };
