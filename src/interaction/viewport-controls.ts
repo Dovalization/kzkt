@@ -168,6 +168,18 @@ export function attachViewportControls({
   const onPointerDown = (event: PointerEvent) => {
     if (!onBoardSurface(event)) return;
 
+    /*
+     * Touching the board takes focus off whatever field had it.
+     *
+     * The canvas cannot take focus itself — it has no `tabindex`, deliberately —
+     * so this is a blur rather than a focus. Without it, editing a timeout and
+     * then clicking a node leaves the number input focused, and `Delete` goes on
+     * editing that field instead of removing the node you just selected.
+     * `keyboard-controls` guards on the same condition from the other side.
+     */
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
+
     const point = localPoint(event);
     host.setPointerCapture(event.pointerId);
 

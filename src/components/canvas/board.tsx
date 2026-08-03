@@ -8,6 +8,7 @@ import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
 import { worstFindingByEdge } from "@/engine/rules/evaluate";
 import { sourceNodeIdsOf, writeClassIdsOf } from "@/engine/workload";
+import { attachKeyboardControls } from "@/interaction/keyboard-controls";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import {
@@ -225,12 +226,17 @@ export function Board() {
       onInsertRequested,
     });
 
+    // Window-scoped, because nothing on the board can hold focus — a listener
+    // on the host would never fire.
+    const detachKeys = attachKeyboardControls({ interaction, scene: sceneStore });
+
     const onResize = () => view.current?.resize();
     window.addEventListener("resize", onResize);
 
     return () => {
       active.current = false;
       detachControls();
+      detachKeys();
       unsubscribeScene();
       unsubscribeInteraction();
       window.removeEventListener("resize", onResize);
