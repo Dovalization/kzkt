@@ -2,8 +2,8 @@ import { type Graphics } from "pixi.js";
 
 import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
+import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-chrome";
-import { statusBadgesFor } from "@/engine/node-figures";
 import {
   cardBodyLayout,
   nodeBounds,
@@ -19,7 +19,7 @@ import { type ScreenRect } from "@/engine/picking";
 import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { PALETTE, STATUS_COLOUR, statusBadgeColourFor } from "./palette";
+import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "./palette";
 
 import type { ComponentDef, Finding, NodeState, Scene, SolveResult } from "@/engine/schema";
 
@@ -332,15 +332,38 @@ const drawStatusBadges = (
   scale: number,
   finding: Finding | undefined,
 ): void => {
-  statusBadgesFor(state, component?.archetype, finding).forEach((mark, index) => {
-    const centre = projector.project(statusBadgeCentre(position, index));
+  const groups = statusBadgeGroupsFor(state, component?.archetype, finding);
+  const sizes = groups.map((group) => group.badges.length);
 
-    graphics
-      .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
-      // `statusBadgeColourFor`, which the tooltip reads too — the disc and the panel naming it
-      // cannot disagree about what colour a fault is.
-      .fill({ color: statusBadgeColourFor(mark), alpha: 0.95 })
-      .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
+  groups.forEach((group, groupIndex) => {
+    // ONE colour for the run, from the level rather than from each mark — that is
+    // what makes three reds read as one claim about the node instead of three
+    // marks that happen to match.
+    const colour = badgeLevelColour(group.level);
+
+    /*
+     * Drawn RIGHT to left, so the leftmost disc ends up on top.
+     *
+     * Order is z-order in a single `Graphics`, and the natural loop put the last
+     * mark over the first — which reads as the run being stacked backwards, away
+     * from where the eye enters it. Reversed, the group fans out to the right
+     * from the mark that leads it, and the leading mark is the one whose glyph is
+     * never clipped.
+     *
+     * The glyphs need no equivalent: the overlap is bounded so their shapes never
+     * touch, which is what `STATUS_BADGE_GLYPH_RATIO` is doing beside the spacing.
+     */
+    group.badges.forEach((_, offset) => {
+      const indexInGroup = group.badges.length - 1 - offset;
+      const centre = projector.project(
+        statusBadgeCentre(position, sizes, groupIndex, indexInGroup),
+      );
+
+      graphics
+        .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
+        .fill({ color: colour, alpha: 0.95 })
+        .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
+    });
   });
 };
 /**

@@ -1,6 +1,6 @@
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { resolvePositions } from "@/engine/layout";
-import { statusBadgesFor } from "@/engine/node-figures";
+import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
 import {
@@ -101,8 +101,9 @@ export function attachViewportControls({
    * What the board is currently DRAWING per node, which is what `pickAt` tests against —
    * a control nobody can see must be a control nobody can hit.
    *
-   * `statusBadgesFor` is the same function the badges are drawn from, so the count
-   * cannot drift from what is on screen. The addressed set is hover PLUS selection:
+   * `statusBadgeGroupsFor` is the same function the badges are drawn from, so the
+   * shape of the row cannot drift from what is on screen — and it is the SHAPE now,
+   * not a count, because a grouped row is not evenly spaced. The addressed set is hover PLUS selection:
    * selection is in there because a touch pointer has no hover at all, and without it the
    * plates would be unreachable on a tablet.
    */
@@ -113,7 +114,7 @@ export function attachViewportControls({
     const marks = new Map(
       Object.entries(nodes).map(([id, state]) => [
         id,
-        statusBadgesFor(state, undefined, flagged.get(id)).length,
+        statusBadgeGroupsFor(state, undefined, flagged.get(id)).map((group) => group.badges.length),
       ]),
     );
     const addressed = new Set(selection.nodes);

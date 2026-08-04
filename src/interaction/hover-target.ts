@@ -1,6 +1,6 @@
 import { edgeAnchorPoint, edgeMarkBounds } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
-import { statusBadgeBounds } from "@/engine/node-chrome";
+import { statusBadgeGroupBounds } from "@/engine/node-chrome";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
 import { type Point, type Projector } from "@/engine/projection";
 
@@ -122,12 +122,15 @@ const resolve = (
 
   if (hit.kind === "badge") {
     const at = resolvePositions(scene).get(hit.nodeId);
+    // The whole run's box, so the tooltip sits under the group it names rather
+    // than under whichever disc the pointer happened to enter.
+    const sizes = showing.marks?.get(hit.nodeId) ?? [];
 
     return {
       kind: "badge",
       id: hit.nodeId,
       index: hit.index,
-      screen: projectedRect(projector, at && statusBadgeBounds(at, hit.index), point),
+      screen: projectedRect(projector, at && statusBadgeGroupBounds(at, sizes, hit.index), point),
     };
   }
 

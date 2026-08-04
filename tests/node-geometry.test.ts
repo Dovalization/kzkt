@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   nameAnchor,
   nodeHitBounds,
+  STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
-  statusBadgeBounds,
   statusBadgeCentre,
+  statusBadgeGroupBounds,
   TYPE_ICON_RADIUS,
   typeIconCentre,
 } from "@/engine/node-chrome";
@@ -237,29 +238,73 @@ describe("the status badge row", () => {
     // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
     const node = nodeBounds(AT);
-    const first = statusBadgeCentre(AT, 0);
+    const first = statusBadgeCentre(AT, [4], 0, 0);
 
     expect(first.y).toBeLessThan(node.minY);
     expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
   });
 
-  it("spaces the badges so their discs cannot overlap", () => {
-    // Touching discs read as one wide mark rather than two, which would undercount what
-    // is wrong with a node — the whole point of a row instead of a single badge.
-    const marks = [0, 1, 2, 3].map((index) => statusBadgeCentre(AT, index));
+  it("overlaps the discs inside a group, but leaves them countable", () => {
+    /*
+     * This asserted the OPPOSITE — "their discs cannot overlap" — and the intent
+     * is deliberately reversed. Spaced apart, three reds read as three marks that
+     * happen to line up; overlapped they read as one object, which is what a
+     * group is: three reds are one claim, and the hover answers for all of them.
+     *
+     * Bounded on both sides. Overlapping at all is the point; overlapping past
+     * about a third buries the glyphs, which are `radius * 0.62` and centred, and
+     * the run stops being countable.
+     */
+    const marks = [0, 1, 2, 3].map((index) => statusBadgeCentre(AT, [4], 0, index));
 
     marks.forEach((mark, index) => {
       if (index === 0) return;
-      const gap = mark.x - (marks[index - 1]?.x ?? 0);
-      expect(gap).toBeGreaterThan(STATUS_BADGE_RADIUS * 2);
+      const step = mark.x - (marks[index - 1]?.x ?? 0);
+      expect(step).toBeLessThan(STATUS_BADGE_RADIUS * 2);
+      // The real bound, rather than a ratio someone picked: a step under one
+      // glyph diameter buries the shapes and the run stops being countable.
+      expect(step).toBeGreaterThan(STATUS_BADGE_RADIUS * 2 * STATUS_BADGE_GLYPH_RATIO);
       expect(mark.y).toBe(marks[0]?.y);
     });
   });
 
+  it("opens a WIDER gap between groups than within one", () => {
+    // The whole of what makes grouping legible. Three reds spaced like everything
+    // else are three marks that share a colour; closed up, with air before the
+    // amber one, they read as a run — and a run is what the hover targets.
+    const sizes = [2, 1];
+    const withinGroup = statusBadgeCentre(AT, sizes, 0, 1).x - statusBadgeCentre(AT, sizes, 0, 0).x;
+    const betweenGroups =
+      statusBadgeCentre(AT, sizes, 1, 0).x - statusBadgeCentre(AT, sizes, 0, 1).x;
+
+    expect(betweenGroups).toBeGreaterThan(withinGroup);
+  });
+
+  it("gives a group one box spanning every disc in it", () => {
+    // The hover target is the run, not the disc: three reds are one claim, so
+    // pointing at any of them has to answer for all three.
+    const sizes = [3, 1];
+    const bounds = statusBadgeGroupBounds(AT, sizes, 0);
+
+    [0, 1, 2].forEach((indexInGroup) => {
+      const centre = statusBadgeCentre(AT, sizes, 0, indexInGroup);
+      expect(centre.x - STATUS_BADGE_RADIUS).toBeGreaterThanOrEqual(bounds.minX - 1e-9);
+      expect(centre.x + STATUS_BADGE_RADIUS).toBeLessThanOrEqual(bounds.maxX + 1e-9);
+    });
+  });
+
+  it("leaves no overlap between one group's box and the next", () => {
+    const sizes = [2, 2];
+
+    expect(statusBadgeGroupBounds(AT, sizes, 0).maxX).toBeLessThan(
+      statusBadgeGroupBounds(AT, sizes, 1).minX,
+    );
+  });
+
   it("puts every badge inside the node's hit area, so clicking one selects the node", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
-    [0, 1, 2, 3].forEach((index) => {
-      const bounds = statusBadgeBounds(AT, index);
+    [0, 1].forEach((groupIndex) => {
+      const bounds = statusBadgeGroupBounds(AT, [2, 2], groupIndex);
       expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
@@ -278,8 +323,8 @@ describe("the status badge row", () => {
   });
 
   it("tracks the node when it moves", () => {
-    const moved = statusBadgeCentre({ x: 500, y: -200 }, 0);
-    const origin = statusBadgeCentre(AT, 0);
+    const moved = statusBadgeCentre({ x: 500, y: -200 }, [1], 0, 0);
+    const origin = statusBadgeCentre(AT, [1], 0, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);

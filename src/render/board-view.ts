@@ -1,13 +1,15 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import { EDGE_BADGE_RADIUS } from "@/engine/edge-geometry";
+import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import {
+  STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
 } from "@/engine/node-chrome";
-import { bodyRowsFor, statusBadgesFor } from "@/engine/node-figures";
+import { bodyRowsFor } from "@/engine/node-figures";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
@@ -317,26 +319,35 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawGlyphs(icons, badgePool, drawables, (drawable) => {
       const radius = Math.max(
         2.5,
-        STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
+        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(drawable.position),
       );
 
-      return statusBadgesFor(
+      const groups = statusBadgeGroupsFor(
         drawable.state,
         drawable.component?.archetype,
         loop.nodeFindings.get(drawable.id),
-      ).flatMap((mark, index) => {
-        const glyph = statusBadgeGlyphFor(mark);
-        if (!glyph) return [];
+      );
+      const sizes = groups.map((group) => group.badges.length);
 
-        return [
-          {
-            slot: `badge${index.toString()}`,
-            glyph,
-            centre: projector.project(statusBadgeCentre(drawable.position, index)),
-            radius,
-          },
-        ];
-      });
+      // The glyph stays PER MARK even though the colour is per group: the run
+      // says how bad, and the shapes inside it say which three things.
+      return groups.flatMap((group, groupIndex) =>
+        group.badges.flatMap((mark, indexInGroup) => {
+          const glyph = statusBadgeGlyphFor(mark);
+          if (!glyph) return [];
+
+          return [
+            {
+              slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
+              glyph,
+              centre: projector.project(
+                statusBadgeCentre(drawable.position, sizes, groupIndex, indexInGroup),
+              ),
+              radius,
+            },
+          ];
+        }),
+      );
     });
 
     /*

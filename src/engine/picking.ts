@@ -6,7 +6,7 @@ import {
 } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { placedNodes, resolvePositions } from "./layout";
-import { nodeHitBounds, statusBadgeBounds } from "./node-chrome";
+import { nodeHitBounds, statusBadgeGroupBounds } from "./node-chrome";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
@@ -34,7 +34,14 @@ import type { ComponentDef, Scene } from "./schema";
  * module is what stops a hit test needing to run the solver.
  */
 export interface BoardShowing {
-  marks?: ReadonlyMap<string, number>;
+  /**
+   * The SHAPE of each node's badge row: how many marks in each group, in order.
+   *
+   * A count was enough while every mark was its own target. Grouped, the pointer
+   * has to know where each run starts and ends — the row is not evenly spaced —
+   * so it takes the same sizes the renderer laid the discs out from.
+   */
+  marks?: ReadonlyMap<string, readonly number[]>;
   addressed?: ReadonlySet<string>;
   /**
    * The marks each edge is DRAWING, in the order they are drawn.
@@ -76,12 +83,14 @@ export type Hit =
   | { kind: "node"; nodeId: string }
   | { kind: "replicas"; nodeId: string; delta: -1 | 1 }
   /**
-   * A mark in the status badge row, by its position in the row.
+   * A GROUP in the status badge row, by its position in the row.
    *
-   * An INDEX rather than a name, because the row is packed — which marks a node has
-   * depends on what is currently wrong with it, so the third disc is not always the same
-   * fault. Whoever resolves this asks `statusBadgesFor` for the same list the badges
-   * were drawn from, which is the only way the two cannot disagree.
+   * The group rather than the disc, because a run of equally-bad marks is one claim
+   * and hovering each in turn to read it is the cost grouping removes. An INDEX
+   * rather than a level, because the row is packed — which levels a node has depends
+   * on what is currently wrong with it. Whoever resolves this asks
+   * `statusBadgeGroupsFor` for the same list the discs were drawn from, which is the
+   * only way the two cannot disagree.
    */
   | { kind: "badge"; nodeId: string; index: number }
   | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
@@ -122,8 +131,8 @@ const hitWithin = (
   position: Point,
   component: ComponentDef | undefined,
   world: Point,
-  /** How many marks this node's band is carrying, so only drawn ones are hittable. */
-  markCount: number,
+  /** The group sizes this node's band is drawing, so only drawn runs are hittable. */
+  groupSizes: readonly number[],
   /** Whether this node is hovered or selected, which is when its plates are drawn. */
   isAddressed: boolean,
 ): Hit | undefined => {
@@ -145,10 +154,12 @@ const hitWithin = (
     if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
   }
 
-  const mark = Array.from({ length: markCount }, (_, index) => index).find((index) =>
-    containsPoint(statusBadgeBounds(position, index), world),
+  // The GROUP is the target, not the disc. Three reds are one claim about the
+  // node, so pointing at any of them answers for all three.
+  const group = groupSizes.findIndex((_, index) =>
+    containsPoint(statusBadgeGroupBounds(position, groupSizes, index), world),
   );
-  if (mark !== undefined) return { kind: "badge", nodeId, index: mark };
+  if (group !== -1) return { kind: "badge", nodeId, index: group };
 
   // The label counts as the node, so clicking a name selects it rather than falling
   // through to the board.
@@ -192,7 +203,7 @@ export function pickAt(
         position,
         components.get(node.component),
         world,
-        showing.marks?.get(node.id) ?? 0,
+        showing.marks?.get(node.id) ?? [],
         showing.addressed?.has(node.id) ?? false,
       );
       if (!hit) return nearest;

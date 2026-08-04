@@ -1,4 +1,5 @@
-import type { NodeStatus, Severity } from "@/engine/schema";
+import type { BadgeLevel } from "@/engine/node-badges";
+import type { Severity } from "@/engine/schema";
 
 /**
  * Board colours in one place, because a hex literal repeated across three
@@ -154,86 +155,53 @@ export const TRACK_COLOUR = {
 } as const;
 
 /**
- * How bad a FINDING is, which is not how loaded a node is.
+ * How bad a FINDING is, and it is a SUBSET of the status ramp rather than a
+ * palette of its own.
  *
- * Taken from the chrome's tokens rather than from `STATUS_COLOUR`, and that is
- * the decision worth stating. The findings panel already marks severity with a
- * dot — `bg-destructive`, `bg-warning`, `bg-muted-foreground` — and a chip on
- * the board is the same claim about the same finding, so it takes the same
- * three colours. `globals.css` set that precedent from the other direction:
- * `--warning` is `STATUS_COLOUR.queueing` to the digit precisely so a warning
- * in the sidebar and an amber node on the board are one colour.
+ * It was not. `error` took `--destructive` and `info` took `--muted-foreground`,
+ * to match the dots in the findings panel, and the argument was that a fault
+ * badge's red is a MAGNITUDE while a finding's is a SEVERITY — two meanings may
+ * share a board.
  *
- * This does put a second red on the board — `error` here against
- * `STATUS_COLOUR.saturated` on a node's fault badge. That is allowed, where the
- * two reds `statusBadgeColourFor` collapsed were not, and the difference is
- * meaning rather than distance: a fault badge's red is a MAGNITUDE on the
- * status ramp ("requests are being lost"), while this red is a SEVERITY ("this
- * is an error, not a warning"). The earlier defect was one meaning wearing two
- * reds. Two meanings may.
+ * Grouping the badge row by level is what settled it against that. Once a
+ * finding and a fault of equal level sit in one run, under one colour, "two
+ * meanings" becomes two nearly-identical reds adjacent on one node — 0xe07070
+ * beside 0xf87171 — which is the exact defect `statusBadgeColourFor` was
+ * written to remove. Inside the board there is now ONE ramp, and the chrome
+ * keeps its own tokens: they are different surfaces, and the panel's dot never
+ * sits next to a badge.
  */
 export const SEVERITY_COLOUR: Record<Severity, number> = {
-  error: PALETTE.error,
+  error: STATUS_COLOUR.saturated,
   warn: STATUS_COLOUR.queueing,
-  /** `--muted-foreground`. The only chrome token with no canvas equivalent. */
-  info: 0x627089,
+  info: STATUS_COLOUR.idle,
 };
 
 /**
- * The colour of one mark in a node's status badge row.
+ * The colour of a badge LEVEL, and the only place a level becomes a hex value.
  *
- * ONE definition, because the mark is a colour-coded channel and it is read on two
- * surfaces: the disc `graph-layer` draws on the board, and the icon and border of the
- * tooltip that names it. Two tables would drift, and a legend that disagrees with the
- * thing it explains is worse than no legend — a reader told the wrong key stops trusting
- * the channel entirely.
- *
- * A status takes its own ramp colour. That fixes a real defect rather than tidying one:
- * the disc used to come from `badgeColourFor`, which returns nothing for `idle` and fell
- * through to `error` — so a node with NO TRAFFIC was marked in the same red as a node
- * losing requests. "Nothing is flowing here" is not a fault.
- *
- * A failing node whose status is still `healthy` takes `error`, because that IS a fault
- * and `STATUS_COLOUR.healthy` would paint it green.
+ * It used to take a mark and sniff its label, which put the ramp's meaning in a
+ * renderer and made a finding's colour a third case. `badgeLevelOf` answers the
+ * "how bad" question in the engine now, where grouping and hit-testing also need
+ * it, and this is the last step.
  *
  * ── What each colour MEANS ───────────────────────────────────
  *
- * The badges sit on the status ramp by how bad the thing is, so one key reads across both
- * kinds. Amber, requests are WAITING. Orange, some are being REFUSED. Red, some are being
- * LOST. Slate, nothing is happening here at all. Violet is off the ramp on purpose — `down`
- * is not the far end of "busy", it is a different kind of thing, and the darkest red would
- * read as merely worse than saturated.
+ * Amber, requests are WAITING. Orange, some are being REFUSED. Red, some are
+ * being LOST. Slate, nothing is happening here at all. Violet is off the ramp on
+ * purpose — `down` is not the far end of "busy", it is a different kind of
+ * thing, and the darkest red would read as merely worse than saturated.
  *
- * A status badge and a fault badge CAN share a colour, and should: a shedding node shows an
- * orange status beside an orange `shed`, which is the state and its magnitude saying the
- * same thing twice. The glyph is what separates them, not the hue.
- *
- * `errors` therefore takes `STATUS_COLOUR.saturated` rather than `PALETTE.error`. Those are
- * two reds seven percent apart — 0xe07070 against 0xf87171 — which is an accident of two
- * palettes meeting rather than a distinction anyone could read. Red means requests are being
- * lost, whatever caused it, and it is one red.
+ * A finding and a fault CAN share a colour, and now share a group: a rule firing
+ * at `error` and a node losing requests are both "red" in the one sense the ramp
+ * encodes. The glyph is what separates them, not the hue.
  */
-const MARK_COLOUR: Record<string, number> = {
-  errors: STATUS_COLOUR.saturated,
-  shed: STATUS_COLOUR.shedding,
-  queued: STATUS_COLOUR.queueing,
-};
+export const badgeLevelColour = (level: BadgeLevel): number => LEVEL_COLOUR[level];
 
-export const statusBadgeColourFor = (mark: {
-  label: string;
-  status?: NodeStatus;
-  failing?: boolean;
-  severity?: Severity;
-}): number => {
-  // A finding is graded, not measured, so it takes the severity ramp — the same
-  // three colours it wears on an edge and in the findings panel. Branching on
-  // `severity` rather than on the label is what stops a rule whose title reads
-  // like a fault borrowing a fault's colour.
-  if (mark.severity) return SEVERITY_COLOUR[mark.severity];
-
-  // A failing node reads as `healthy` on `status`, and green would be a lie. Red, on the
-  // same grounds as `errors`: requests are being lost.
-  if (mark.status) return mark.failing ? STATUS_COLOUR.saturated : STATUS_COLOUR[mark.status];
-
-  return MARK_COLOUR[mark.label] ?? STATUS_COLOUR.saturated;
+const LEVEL_COLOUR: Record<BadgeLevel, number> = {
+  down: STATUS_COLOUR.down,
+  lost: STATUS_COLOUR.saturated,
+  refused: STATUS_COLOUR.shedding,
+  waiting: STATUS_COLOUR.queueing,
+  quiet: STATUS_COLOUR.idle,
 };

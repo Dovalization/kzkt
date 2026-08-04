@@ -5,6 +5,7 @@ import { type RefObject } from "react";
 import {
   CircleAlert,
   CircleDashed,
+  Flag,
   Hourglass,
   Layers,
   PowerOff,
@@ -14,14 +15,19 @@ import {
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { capitaliseLabel } from "@/engine/format";
-import { statusBadgesFor } from "@/engine/node-figures";
+import { type StatusBadge, statusBadgeGroupsFor } from "@/engine/node-badges";
 import { worstFindingBySubject } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { statusBadgeColourFor, toCssColour } from "@/render/palette";
+import { badgeLevelColour, toCssColour } from "@/render/palette";
 
 import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedScene } from "./solution-provider";
+
+interface StackedBadgeProps {
+  badge: StatusBadge;
+  colour: string;
+}
 
 interface StatusBadgeTooltipProps {
   /**
@@ -85,12 +91,12 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
   const finding = worstFindingBySubject(findings, "node").get(hovered.id);
-  const badge = statusBadgesFor(state, archetype, finding)[hovered.index];
+  const group = statusBadgeGroupsFor(state, archetype, finding)[hovered.index];
 
-  // The band is packed, so an index that resolved a moment ago can resolve to nothing now —
-  // a node recovering between the hover and this render drops the badge out from under it.
-  // Nothing, rather than a stale reading.
-  if (!badge) return null;
+  // The row is packed, so an index that resolved a moment ago can resolve to nothing
+  // now — a node recovering between the hover and this render drops a whole group out
+  // from under it. Nothing, rather than a stale reading.
+  if (!group) return null;
 
   /*
    * The badge's own box, shifted from host coordinates into client ones.
@@ -115,9 +121,9 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
     },
   };
 
-  const colour = toCssColour(statusBadgeColourFor(badge));
-  const Icon =
-    BADGE_ICON[badge.status && !badge.failing ? badge.status : badge.label] ?? CircleAlert;
+  // ONE colour for the panel, from the group's level — the same value the run of
+  // discs was filled with, so the border and the marks that raised it agree.
+  const colour = toCssColour(badgeLevelColour(group.level));
 
   return (
     <TooltipProvider>
@@ -160,18 +166,17 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
           arrowClassName="hidden"
           style={{ borderColor: colour }}
         >
-          <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
-            <Icon aria-hidden className="size-4 shrink-0" style={{ color: colour }} />
-            <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
-            {badge.value !== undefined && (
-              <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>
-                {badge.value}
-              </span>
-            )}
-          </span>
-          <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-            {badge.description}
-          </span>
+          {/*
+            Every mark in the run, stacked, because the group is what was hovered.
+            Three reds are one claim about the node and reading them meant pointing
+            at each disc in turn; this is the whole answer in one panel.
+
+            Divided rather than spaced: they are separate marks, and a rule and a
+            fault can sit together in here.
+          */}
+          {group.badges.map((badge) => (
+            <StackedBadge key={badge.label} badge={badge} colour={colour} />
+          ))}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -200,3 +205,34 @@ const BADGE_ICON: Record<string, typeof CircleAlert> = {
   shed: TrendingDown,
   queued: Layers,
 };
+
+/**
+ * One mark inside a group's panel.
+ *
+ * The GLYPH is per mark even though the colour is per group, matching the discs:
+ * the run says how bad, and the shapes inside it say which things. A finding
+ * takes the flag it wears on the board and on an edge — one shape for "a rule
+ * fired", learnt once.
+ */
+function StackedBadge({ badge, colour }: StackedBadgeProps) {
+  const Icon = badge.severity
+    ? Flag
+    : (BADGE_ICON[badge.status && !badge.failing ? badge.status : badge.label] ?? CircleAlert);
+
+  return (
+    <span className="flex flex-col border-b border-border/60 last:border-b-0">
+      <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: colour }} />
+        <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
+        {badge.value !== undefined && (
+          <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>
+            {badge.value}
+          </span>
+        )}
+      </span>
+      <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
+        {badge.description}
+      </span>
+    </span>
+  );
+}

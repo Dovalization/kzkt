@@ -98,38 +98,86 @@ export const nameAnchor = (position: Point): Point => ({
  * declared a breaker, and nothing read it. It has been deleted; `EdgeState` records why, and
  * why the honest version is a Rule rather than a solver output.
  *
- * What DOES still want this space is a NODE's rule findings. Edges have theirs now — a disc
- * at the middle of the curve, coloured by severity, naming its finding on hover — and the
- * node half is the same claim about the other kind of subject. It is still worth doing and
- * it is no longer urgent: `edge-layer` and `edge-finding-tooltip` are the pattern to copy,
- * and the only new question is packing, since this band is already carrying the status and
- * every fault and a finding would be competing for the same four slots.
+ * A node's rule findings land here too now, leading the row. That was the last subject
+ * kind with no board channel, and packing turned out to be the whole of the question:
+ * with a status, three faults and a finding the band can carry five marks, which is why
+ * they are grouped by level rather than merely listed.
  *
  * The band is the full width of the card rather than a corner, which is what makes
- * it a place a second mark can go.
+ * it a place a row of marks can go.
  */
 const BAND = {
   radius: 9,
   gap: 7,
   /**
-   * Between two discs' edges. Tight on purpose: the badges are one reading — "here is
-   * everything wrong with this node" — and spacing them like separate objects made a node
-   * with three of them look like three unrelated marks that happened to line up.
+   * Between two discs' edges INSIDE a group, and negative: they overlap.
    *
-   * It does not need to be wide to separate them, because each disc is stroked in the field
-   * colour: there is already a ring of board between any two.
+   * It was 3, which read as three marks that happened to line up. Overlapping
+   * makes the run one object — stacked coins rather than a queue — which is what
+   * the group is: three reds are one claim about the node, and the hover answers
+   * for all of them at once.
+   *
+   * The overlap is legible rather than muddy because every disc is stroked in the
+   * FIELD colour, so each one cuts a clean edge out of the one behind it. Drawn
+   * right to left, so the LEFTMOST sits on top and the run fans out away from the
+   * mark that leads it — `graph-layer` says why that direction.
+   *
+   * Five of eighteen, and the ceiling is not a matter of taste — it is derived
+   * just below. A glyph sits at its disc's CENTRE, and with the leftmost mark on
+   * top each disc is covered from its left edge inward by exactly the overlap.
+   * So a glyph stays inside its own disc only while `overlap ≤ step − radius`,
+   * and past that it spills onto the neighbour, which is what "overlapping with
+   * the icons" looks like.
+   *
+   * The whole trade, measured:
+   *
+   *     overlap   3 (17%)   glyph 12px
+   *     overlap   4 (22%)   glyph 10px
+   *     overlap   5 (28%)   glyph  8px   ← here
+   *     overlap   6 (33%)   glyph  6px
+   *     overlap   7 (39%)   glyph  4px   unreadable
+   *
+   * Tightening this past 5 does not fail loudly; it just shrinks the shapes that
+   * carry which fault a mark is, until the run is a colour and nothing else.
    */
-  spacing: 3,
+  spacing: -5,
+  /**
+   * Between two GROUPS, against 3 within one.
+   *
+   * The gap is what makes the grouping visible at all. Three reds spaced like
+   * everything else are three marks that happen to share a colour; the same
+   * three closed up, with air before the amber one, read as a run — and a run
+   * is what the hover then targets as a unit.
+   *
+   * Nine rather than something larger because the whole band still has to read
+   * as one row belonging to one card. Past about twelve the groups start looking
+   * like separate rows.
+   */
+  groupGap: 9,
 };
 
 export const STATUS_BADGE_RADIUS = BAND.radius;
 
 /**
- * The status badge row: a row of badges under the card, one per thing gone wrong.
+ * How much of a disc its glyph takes up, DERIVED from how far the discs overlap.
+ *
+ * Two numbers in two files could each look reasonable and together produce a
+ * smear, which is exactly what happened: the spacing tightened, the ratio stayed
+ * where it was, and every glyph began spilling over the disc to its right.
+ *
+ * `radius + spacing` is the exposed width of a covered disc measured from its
+ * centre — the leftmost mark is drawn last, so each one is eaten into from the
+ * left by the overlap. Capped at 0.55 so a row with no overlap at all does not
+ * grow a glyph bigger than the mark it sits in.
+ */
+export const STATUS_BADGE_GLYPH_RATIO = Math.min(0.55, (BAND.radius + BAND.spacing) / BAND.radius);
+
+/**
+ * The status badge row: a row of badges under the card, GROUPED by how bad they are.
  *
  * It held exactly one badge, and the note here said what it was waiting for — "a band
- * that can hold a row of badges is why this is worth the move". This is that: the status
- * mark leads and the faults follow it.
+ * that can hold a row of badges is why this is worth the move". This is that, twice
+ * over: the marks arrived, and then they learned to cluster.
  *
  * The faults CAME OUT of the card body to get here. `errors 84%` sat two rows under a
  * status of `failing` and one row above a badge already saying the same thing, so the
@@ -139,24 +187,68 @@ export const STATUS_BADGE_RADIUS = BAND.radius;
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-export const statusBadgeCentre = (position: Point, index: number): Point => {
+const BADGE_STEP = BAND.radius * 2 + BAND.spacing;
+
+/**
+ * How wide a run of `size` discs actually is.
+ *
+ * Written out rather than `size * BADGE_STEP`, which was close enough while the
+ * step exceeded a diameter and became wrong the moment the discs overlapped: a
+ * single disc is `2r` across, not one step, and with a negative spacing the
+ * shorthand under-measures every group and slid the next one on top of it.
+ */
+const groupWidth = (size: number): number => (size - 1) * BADGE_STEP + BAND.radius * 2;
+
+/** How far into the row a group starts, in world units from the card's left edge. */
+const groupOffset = (groupSizes: readonly number[], groupIndex: number): number =>
+  groupSizes
+    .slice(0, groupIndex)
+    .reduce((offset, size) => offset + groupWidth(size) + BAND.groupGap, 0);
+
+/**
+ * Where one mark sits, given the shape of the row it belongs to.
+ *
+ * Takes the GROUP SIZES rather than a flat index, because the row is no longer
+ * evenly spaced — marks close up inside a group and the gap widens between them,
+ * which is the whole of what makes the grouping legible. A flat index cannot
+ * express that, and two callers each deriving the offsets would put the discs
+ * and their glyphs in different places.
+ */
+export const statusBadgeCentre = (
+  position: Point,
+  groupSizes: readonly number[],
+  groupIndex: number,
+  indexInGroup: number,
+): Point => {
   const card = nodeBounds(position);
 
   return {
-    x: card.minX + BAND.radius + index * (BAND.radius * 2 + BAND.spacing),
+    x: card.minX + BAND.radius + groupOffset(groupSizes, groupIndex) + indexInGroup * BADGE_STEP,
     y: card.minY - (BAND.gap + BAND.radius),
   };
 };
 
-/** A mark's own hit area — what a hover tooltip is anchored to. */
-export const statusBadgeBounds = (position: Point, index: number): WorldRect => {
-  const centre = statusBadgeCentre(position, index);
+/**
+ * A whole GROUP's hit area — what a hover targets and what its tooltip anchors
+ * to.
+ *
+ * The group rather than the mark, which is the point of grouping: three reds are
+ * one claim about the node, so pointing at any of them should answer for all
+ * three rather than making you hover each in turn.
+ */
+export const statusBadgeGroupBounds = (
+  position: Point,
+  groupSizes: readonly number[],
+  groupIndex: number,
+): WorldRect => {
+  const first = statusBadgeCentre(position, groupSizes, groupIndex, 0);
+  const size = groupSizes[groupIndex] ?? 1;
 
   return {
-    minX: centre.x - BAND.radius,
-    maxX: centre.x + BAND.radius,
-    minY: centre.y - BAND.radius,
-    maxY: centre.y + BAND.radius,
+    minX: first.x - BAND.radius,
+    maxX: first.x + BAND.radius + (size - 1) * BADGE_STEP,
+    minY: first.y - BAND.radius,
+    maxY: first.y + BAND.radius,
   };
 };
 

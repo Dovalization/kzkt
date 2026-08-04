@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyRowsFor, statusBadgesFor } from "@/engine/node-figures";
+import { statusBadgeGroupsFor, statusBadgesFor } from "@/engine/node-badges";
+import { bodyRowsFor } from "@/engine/node-figures";
 
 import type { Archetype, Finding, NodeState } from "@/engine/schema";
 
@@ -238,5 +239,84 @@ describe("a finding on the badge row", () => {
     faults.forEach((badge) => {
       expect(badge.severity).toBeUndefined();
     });
+  });
+});
+
+/**
+ * Grouping the row by level.
+ *
+ * Three reds beside each other say one thing three times, and hovering each in
+ * turn to find out which three was the cost of treating every mark as its own
+ * target. What is under test is that the grouping is by LEVEL rather than by
+ * kind — a finding and a fault of equal severity share a run deliberately — and
+ * that the runs come out worst first.
+ */
+describe("badge groups", () => {
+  const warnFinding: Finding = {
+    ruleId: "spof.single-instance-store",
+    severity: "warn",
+    subjects: [{ kind: "node", id: "db" }],
+    title: "One instance holding state",
+    message: "This is the only instance, and it holds state.",
+    explain: "Utilisation says nothing about this.",
+  };
+
+  it("puts a finding and a fault of equal level in ONE run", () => {
+    // The deliberate half. They are different KINDS of claim — one graded, one
+    // measured — and a reader triaging a node wants everything at a level
+    // together. The glyphs still say which is which inside the run.
+    const queueing = state({ status: "queueing", queueDepth: 340, utilisation: 0.95 });
+    const groups = statusBadgeGroupsFor(queueing, "datastore", warnFinding);
+    const waiting = groups.find((group) => group.level === "waiting");
+
+    expect(waiting?.badges.map((badge) => badge.label)).toContain("One instance holding state");
+    expect(waiting?.badges.length).toBeGreaterThan(1);
+  });
+
+  it("orders the runs worst first", () => {
+    const failing = state({ status: "saturated", errorRate: 0.4, queueDepth: 12 });
+    const levels = statusBadgeGroupsFor(failing, "datastore", warnFinding).map(
+      (group) => group.level,
+    );
+
+    // Whatever fired, `lost` cannot come after `waiting`.
+    const lost = levels.indexOf("lost");
+    const waiting = levels.indexOf("waiting");
+    if (lost !== -1 && waiting !== -1) expect(lost).toBeLessThan(waiting);
+  });
+
+  it("emits no empty runs", () => {
+    statusBadgeGroupsFor(state({ status: "saturated", errorRate: 0.4 }), "datastore").forEach(
+      (group) => {
+        expect(group.badges.length).toBeGreaterThan(0);
+      },
+    );
+  });
+
+  it("keeps every mark — grouping reorders, it does not drop", () => {
+    const busy = state({ status: "saturated", errorRate: 0.4, queueDepth: 90 });
+    const flat = statusBadgesFor(busy, "datastore", warnFinding);
+    const grouped = statusBadgeGroupsFor(busy, "datastore", warnFinding).flatMap(
+      (group) => group.badges,
+    );
+
+    expect(grouped).toHaveLength(flat.length);
+    expect(new Set(grouped.map((badge) => badge.label))).toEqual(
+      new Set(flat.map((badge) => badge.label)),
+    );
+  });
+
+  it("reads a failing node as lost whatever its status says", () => {
+    // `status` is derived from capacity and stays healthy while a dependency
+    // rejects everything, so trusting it would put a quiet level on a node
+    // losing every request.
+    const failing = state({ status: "healthy", errorRate: 0.6 });
+    const [first] = statusBadgeGroupsFor(failing, "service");
+
+    expect(first?.level).toBe("lost");
+  });
+
+  it("says nothing at all about a node with nothing wrong", () => {
+    expect(statusBadgeGroupsFor(state(), "service")).toEqual([]);
   });
 });
