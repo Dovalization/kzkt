@@ -113,7 +113,40 @@ const READ_WRITE: WorkloadSpec = {
   ],
 };
 
+const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
+
 const CASES: RuleCase[] = [
+  {
+    /*
+     * A breaker is declared, and a 40ms timeout into a starved store loses
+     * enough calls that one would not be sitting closed.
+     *
+     * The repair is the honest one: not "delete the breaker", which hides the
+     * claim rather than answers it, but give the callee room so the calls stop
+     * timing out and the breaker has nothing to trip on.
+     *
+     * The timeout is 40ms because the numbers were measured rather than
+     * guessed. The store answers in 103ms starved and 36ms with room, so at 40
+     * the edge loses 29.4% of its calls before the repair and 0.7% after —
+     * either side of the rule's 20%. At 5ms, which this case had first, the
+     * timeout fires on a healthy store too and no amount of capacity clears it.
+     */
+    ruleId: "breaker.would-be-tripping",
+    repair: "give the callee room, so the calls stop timing out",
+    trips: {
+      scene: chain(6, 1, { timeoutMs: 40, circuitBreaker: BREAKER }),
+      trafficFactor: 8,
+    },
+    repaired: {
+      scene: chain(
+        6,
+        ROOMY_STORE.replicas,
+        { timeoutMs: 40, circuitBreaker: BREAKER },
+        ROOMY_STORE.params,
+      ),
+      trafficFactor: 8,
+    },
+  },
   {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
@@ -230,8 +263,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships eight rules, not sixty", () => {
-    expect(RULES).toHaveLength(8);
+  it("ships nine rules, not sixty", () => {
+    expect(RULES).toHaveLength(9);
   });
 
   it("tests every rule it ships", () => {

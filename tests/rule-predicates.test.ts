@@ -389,6 +389,34 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { amplification: 1 } })).toBe(true);
   });
 
+  it("reads the timeout rate off the solved edge", () => {
+    /*
+     * The predicate that made a circuit-breaker rule writable. `hasCircuitBreaker`
+     * has matched on the field's presence since Phase 3 with nothing to pair it
+     * with — the language could see an edge's retries and not its losses, which
+     * left the one claim a clockless model can make about a breaker unsayable.
+     *
+     * A tight timeout into a starved store loses a real fraction of its calls;
+     * the same edge with no timeout at all loses none, because a caller that
+     * waits forever never gives up. That second case is invariant 6, not a
+     * missing value.
+     */
+    const tight = scene(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", { fanout: 3, timeoutMs: 40 }),
+    ]);
+    const losing = contextFor(tight, 8);
+
+    expect(
+      matchesEdge(edgeIn(tight, "api-db"), { edge: { timeoutRate: { gte: 0.2 } } }, losing),
+    ).toBe(true);
+    expect(
+      matchesEdge(edgeIn(tight, "api-db"), { edge: { timeoutRate: { gte: 0.9 } } }, losing),
+    ).toBe(false);
+    // No timeout declared anywhere on `CHAIN`, so nothing times out.
+    expect(match("api-db", { edge: { timeoutRate: { lte: 0 } } })).toBe(true);
+  });
+
   it("composes an endpoint clause with the edge's own", () => {
     const loaded = contextFor(CHAIN, 8);
     const where: EdgePredicate = {

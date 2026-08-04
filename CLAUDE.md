@@ -94,7 +94,7 @@ disagreement, it's rework.
 
   **One exception, and the test it has to pass.** A hover panel naming a Pixi-drawn mark is
   HTML over the canvas — `status-badge-tooltip.tsx` for a node's status badge,
-  `edge-finding-tooltip.tsx` for the finding disc on an edge. They qualify because they
+  `edge-mark-tooltip.tsx` for the discs on an edge. They qualify because they
   break none of the three things that killed the overlay: each is **one** element rather
   than N, anchored to a **screen** point captured on hover rather than to a world position,
   and it exists only while hovering — which is never while the camera moves, since
@@ -277,18 +277,23 @@ Don't resolve these silently — flag them.
   IndexedDB record stays small, and persisting it needs a length bound that interacts
   with the 50-entry snapshot interval. Recorded as a decision rather than left as a gap:
   reloading loses the timeline, on purpose. Revisit if it actually bites
-- **Circuit breaking, and where it belongs.** The INPUT exists: `Edge.circuitBreaker`
-  (`errorThreshold`, `openMs`, `halfOpenProbes`) has been on the schema since Phase 0, and
-  `EdgePredicate.hasCircuitBreaker` matches on its presence. What was deleted is
-  `EdgeState.breakerOpen`, a hardcoded `false` that no logic computed and no reader
-  consumed. It went because nothing could set it honestly: `openMs` is a duration, so "is
-  it open" is a question about a moment, and a closed-form steady state with no clock
-  (invariant 1) can only answer permanently-open or permanently-closed. A
-  time-parameterised mechanism has no steady-state boolean.
-  What a clockless model CAN say is a claim about the design — "this edge fails often
-  enough that its breaker would be tripping" — which is a **Rule** over `timeoutRate` and
-  the walked failure rate, and half of it is already there. Re-ask when a scenario needs
-  it, not on a schedule. `schema/solver-output.ts`, `EdgeState`
+- ~~**Circuit breaking, and where it belongs.**~~ — **resolved (2026-08-03).** The
+  clockless claim is a Rule and it is written: `breaker.would-be-tripping` pairs
+  `hasCircuitBreaker` with a new `EdgePredicate.timeoutRate`, which is what the note here
+  said was the missing half. It fires at a 20% timeout rate and says what a reader
+  actually needs — that an open breaker fails fast and sheds load, so the downstream
+  figures on that edge are the never-trips case.
+
+  The static half went to `modelLimitsOf` rather than to the findings list: declaring a
+  breaker at all is a thing the solver ignores entirely, on every scene, forever, and a
+  permanent entry in an advisory list is the nagging `docs/DESIGN.md` rules out. The
+  inspector prints it on the edge it is about.
+
+  `EdgeState.breakerOpen` stays deleted, and the reason is unchanged: `openMs` is a
+  duration, so "is it open" is a question about a moment and a closed-form steady state
+  with no clock cannot answer it. What changed is that the question a clockless model CAN
+  answer now has somewhere to live. `schema/solver-output.ts`, `EdgeState`
+
 - **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
   wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
   about replica counts. A product decision about what a freshly-dropped node claims to

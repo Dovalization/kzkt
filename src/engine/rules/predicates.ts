@@ -238,6 +238,7 @@ export const matchesEdge = (
     ifStated(where.hasTimeout, (want) => declares(edge.timeoutMs) === want) &&
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     ifStated(where.amplification, (want) => satisfies(state?.amplification, want)) &&
+    ifStated(where.timeoutRate, (want) => satisfies(state?.timeoutRate, want)) &&
     ifStated(
       where.crossesContainer,
       (kind) =>

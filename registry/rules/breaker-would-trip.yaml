@@ -1,0 +1,33 @@
+schema: sdc/rule@1
+id: breaker.would-be-tripping
+severity: warn
+title: This breaker would be tripping
+
+message: >-
+  A fifth of the calls on this edge are timing out, and it declares a circuit
+  breaker — so in a real system this one would be opening, and none of what
+  happens next is in these numbers.
+
+explain: >-
+  A breaker is a thing that happens over TIME: it trips after enough failures
+  in a window, stays open for a while, then lets a probe through. This solver
+  is a closed-form steady state with no clock, so it cannot say whether a
+  breaker is open at a given moment — only that the failure rate is high
+  enough that one would not be sitting closed.
+  That matters for how much you trust the rest of the board. An open breaker
+  fails fast instead of waiting, which lowers the caller's latency and RAISES
+  its error rate, and it sheds load off the callee that the numbers here still
+  show arriving. Read this edge's downstream figures as the case where the
+  breaker never trips, because that is the case being drawn.
+
+match:
+  kind: all
+  of:
+    - kind: edge
+      where:
+        edge:
+          hasCircuitBreaker: true
+    - kind: edge
+      where:
+        edge:
+          timeoutRate: { gte: 0.2 }

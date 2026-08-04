@@ -33,6 +33,15 @@ const declaresUnmodelledBackoff = (edge: Edge): boolean =>
   );
 
 export const modelLimitsOf = (edge: Edge): ModelLimit[] => [
+  ...(edge.circuitBreaker
+    ? [
+        {
+          id: "circuit-breaker",
+          caption:
+            "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. `openMs` is a duration, and this solver has no clock to run it against.",
+        },
+      ]
+    : []),
   ...(edge.mode === "async"
     ? [
         {

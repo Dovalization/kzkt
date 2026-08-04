@@ -127,6 +127,22 @@ export const EdgePredicate = z.object({
     amplification: NumericPredicate.optional(),
 
     /**
+     * Solver output — `EdgeState.timeoutRate`, the fraction of calls on this
+     * edge that give up waiting. `0` is an edge with no timeout at all, since a
+     * caller that waits forever never times out.
+     *
+     * Here because the rule language could see an edge's retries and not its
+     * losses, which left the one claim a CLOCKLESS model can make about a
+     * circuit breaker unwritable. `hasCircuitBreaker` has matched on the field's
+     * presence since Phase 3 and there was nothing to pair it with.
+     *
+     * Attempt-weighted across classes, so an edge whose writes time out and
+     * whose reads do not reads somewhere in between — `byClass` carries the
+     * per-class figures for anything that needs to tell them apart.
+     */
+    timeoutRate: NumericPredicate.optional(),
+
+    /**
      * The nodes at either end. This is what `path` was removed in favour of.
      *
      * Almost every useful edge rule is really about an endpoint — a call INTO
