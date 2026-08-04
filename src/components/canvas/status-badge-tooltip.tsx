@@ -15,9 +15,11 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { capitaliseLabel } from "@/engine/format";
 import { statusBadgesFor } from "@/engine/node-figures";
+import { worstFindingBySubject } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { statusBadgeColourFor, toCssColour } from "@/render/palette";
 
+import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedScene } from "./solution-provider";
 
@@ -73,13 +75,17 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
   const solution = useSolution();
   const scene = useSolvedScene();
+  const findings = useFindings();
 
   if (hovered?.kind !== "badge") return null;
 
   const node = scene.nodes.find((each) => each.id === hovered.id);
   const state = solution.nodes[hovered.id];
   const archetype = node ? REGISTRY.get(node.component)?.archetype : undefined;
-  const badge = statusBadgesFor(state, archetype)[hovered.index];
+  // The same list the discs were drawn from, finding and all — the row is packed,
+  // so an index means nothing unless both sides agree about what leads it.
+  const finding = worstFindingBySubject(findings, "node").get(hovered.id);
+  const badge = statusBadgesFor(state, archetype, finding)[hovered.index];
 
   // The band is packed, so an index that resolved a moment ago can resolve to nothing now —
   // a node recovering between the hover and this render drops the badge out from under it.

@@ -93,6 +93,14 @@ export interface BoardViewState {
    */
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>;
   /**
+   * The worst finding naming each NODE, for its badge row.
+   *
+   * The finding itself rather than a flag, because the badge carries its title
+   * and its message into the hover — `statusBadgesFor` folds it into the same
+   * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
+   */
+  nodeFindings: ReadonlyMap<string, Finding>;
+  /**
    * The chain the system's p99 waits on, as edge ids.
    *
    * Walked from the workload's sources rather than read off `setsCallerWait`
@@ -215,6 +223,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selectedEdges: new Set(),
     edgeFindings: new Map(),
     edgeMarks: new Map(),
+    nodeFindings: new Map(),
     criticalEdges: new Set(),
     writeClasses: new Set(),
     hovered: undefined,
@@ -281,6 +290,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.selection,
       hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
+      loop.nodeFindings,
     );
     const typeGlyph = typeGlyphFor(PALETTE.labelDim);
     drawGlyphs(icons, iconPool, drawables, (drawable) => {
@@ -310,21 +320,23 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         STATUS_BADGE_RADIUS * 0.62 * projector.scaleAt(drawable.position),
       );
 
-      return statusBadgesFor(drawable.state, drawable.component?.archetype).flatMap(
-        (mark, index) => {
-          const glyph = statusBadgeGlyphFor(mark);
-          if (!glyph) return [];
+      return statusBadgesFor(
+        drawable.state,
+        drawable.component?.archetype,
+        loop.nodeFindings.get(drawable.id),
+      ).flatMap((mark, index) => {
+        const glyph = statusBadgeGlyphFor(mark);
+        if (!glyph) return [];
 
-          return [
-            {
-              slot: `badge${index.toString()}`,
-              glyph,
-              centre: projector.project(statusBadgeCentre(drawable.position, index)),
-              radius,
-            },
-          ];
-        },
-      );
+        return [
+          {
+            slot: `badge${index.toString()}`,
+            glyph,
+            centre: projector.project(statusBadgeCentre(drawable.position, index)),
+            radius,
+          },
+        ];
+      });
     });
 
     /*

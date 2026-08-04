@@ -9,7 +9,7 @@ import {
   shedFractionOf,
 } from "./format";
 
-import type { Archetype, NodeState, NodeStatus } from "./schema";
+import type { Archetype, Finding, NodeState, NodeStatus, Severity } from "./schema";
 
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.
@@ -294,6 +294,8 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
 export const statusBadgesFor = (
   state: NodeState | undefined,
   archetype?: Archetype,
+  /** The worst finding naming this node, if a rule fired on it. */
+  finding?: Finding,
 ): StatusBadge[] => {
   if (!state) return [];
 
@@ -335,12 +337,37 @@ export const statusBadgesFor = (
       : [{ label: fault.label, value, description: fault.description }];
   });
 
-  return [...status, ...faults];
+  /*
+   * The finding leads the row, and the reason is stability rather than rank.
+   *
+   * Everything after it comes and goes with the traffic slider — a node picks up
+   * a status badge and three faults on the way to saturation — so a finding
+   * anywhere else would slide sideways while you were reading it. At slot 0 it
+   * holds still, and the marks that appear beside it append.
+   *
+   * It also happens to be the actionable one: the faults describe what is
+   * happening, the finding says what to change.
+   */
+  const flagged: StatusBadge[] = finding
+    ? [{ label: finding.title, description: finding.message, severity: finding.severity }]
+    : [];
+
+  return [...flagged, ...status, ...faults];
 };
 
 export interface StatusBadge extends CardRow {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
+  /**
+   * Set on a FINDING badge only, and it is what separates the two kinds of mark
+   * this row now carries.
+   *
+   * A fault is a reading about this instant — requests are being lost, right
+   * now. A finding is a claim about the DESIGN, and it is graded rather than
+   * measured. Colour and glyph both branch on this rather than on the label, so
+   * a rule whose title happens to read like a fault cannot borrow its mark.
+   */
+  severity?: Severity;
 }
 
 const STATUS_MEANING: Record<NodeStatus, string> = {

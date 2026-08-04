@@ -7,7 +7,7 @@ import { edgeMarksFor } from "@/engine/edge-marks";
 import { resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
-import { worstFindingByEdge } from "@/engine/rules/evaluate";
+import { worstFindingBySubject } from "@/engine/rules/evaluate";
 import { sourceNodeIdsOf, writeClassIdsOf } from "@/engine/workload";
 import { attachKeyboardControls } from "@/interaction/keyboard-controls";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
@@ -84,7 +84,16 @@ export function Board() {
    * its own idea of which finding is worst would be a second ranking, and the
    * panel's is the one that exists.
    */
-  const edgeFindings = useMemo(() => worstFindingByEdge(findings), [findings]);
+  const edgeFindings = useMemo(() => worstFindingBySubject(findings, "edge"), [findings]);
+
+  /**
+   * The worst finding naming each NODE, for the badge row under its card.
+   *
+   * Resolved here for the same reason the edge half is: the row is packed, so
+   * its order is what makes a slot mean a mark, and the renderer, the pointer
+   * and the tooltip all have to be reading one list.
+   */
+  const nodeFindings = useMemo(() => worstFindingBySubject(findings, "node"), [findings]);
 
   /**
    * The marks each edge draws, resolved ONCE and handed to both the renderer and
@@ -128,6 +137,7 @@ export function Board() {
   const solutionRef = useRef(solution);
   const edgeFindingsRef = useRef(edgeFindings);
   const edgeMarksRef = useRef(edgeMarks);
+  const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
 
   useEffect(() => {
@@ -153,6 +163,11 @@ export function Board() {
     edgeMarksRef.current = edgeMarks;
     viewRef.current?.update({ edgeMarks });
   }, [edgeMarks]);
+
+  useEffect(() => {
+    nodeFindingsRef.current = nodeFindings;
+    viewRef.current?.update({ nodeFindings });
+  }, [nodeFindings]);
 
   // Stable, or the effect below tears the canvas down on every render.
   const onInsertRequested = useCallback((request: InsertionRequest) => {
@@ -194,6 +209,7 @@ export function Board() {
         selectedEdges: selection.edges,
         edgeFindings: edgeFindingsRef.current,
         edgeMarks: edgeMarksRef.current,
+        nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
         writeClasses: writeClassIdsOf(sceneStore.getState().workload),
@@ -247,6 +263,8 @@ export function Board() {
       // Likewise: the discs the pointer can hit are exactly the ones being drawn,
       // in exactly the order they were drawn in.
       edgeMarks: () => edgeMarksRef.current,
+      // The badge row's length depends on it, and the pointer counts those marks.
+      nodeFindings: () => nodeFindingsRef.current,
       onInsertRequested,
     });
 

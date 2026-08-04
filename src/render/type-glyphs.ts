@@ -27,7 +27,7 @@ import { type Container, Graphics } from "pixi.js";
 import { PALETTE } from "./palette";
 
 import type { Point } from "@/engine/projection";
-import type { Archetype, ComponentDef, NodeState, NodeStatus } from "@/engine/schema";
+import type { Archetype, ComponentDef, NodeState, NodeStatus, Severity } from "@/engine/schema";
 
 /**
  * What a node IS, as a mark rather than a word.
@@ -433,7 +433,13 @@ export const statusBadgeGlyphFor = (mark: {
   label: string;
   status?: NodeStatus;
   failing?: boolean;
+  severity?: Severity;
 }): ResolvedGlyph | undefined => {
+  // The SAME flag an edge's finding disc wears. One shape for "a rule fired",
+  // whichever kind of subject it fired on, so a reader learns it once — and the
+  // eight fault shapes stay meaning the eight things they name.
+  if (mark.severity) return findingGlyph();
+
   if (mark.status) {
     const notable = BY_STATUS[mark.status];
     if (notable) return { ...notable, colour: PALETTE.errorGlyph };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bodyRowsFor, statusBadgesFor } from "@/engine/node-figures";
 
-import type { Archetype, NodeState } from "@/engine/schema";
+import type { Archetype, Finding, NodeState } from "@/engine/schema";
 
 /**
  * Which figures a card shows, and in what order.
@@ -178,5 +178,65 @@ describe("what a card says when something is wrong", () => {
     // A component whose registry entry failed to resolve still has to draw something,
     // and invariant 6 is that every scene is always simulable.
     expect(labelsOf(state(), undefined)).toEqual(labelsOf(state(), "service"));
+  });
+});
+
+/**
+ * The finding badge, which is the second KIND of mark this row carries.
+ *
+ * A fault is a reading about this instant; a finding is a graded claim about the
+ * design. They share the row and the tooltip, and `severity` is the only thing
+ * separating them — colour and glyph both branch on it, so a rule whose title
+ * happens to read like a fault cannot borrow a fault's mark.
+ */
+describe("a finding on the badge row", () => {
+  const finding: Finding = {
+    ruleId: "spof.single-instance-store",
+    severity: "warn",
+    subjects: [{ kind: "node", id: "db" }],
+    title: "One instance holding state",
+    message: "This is the only instance, and it holds state.",
+    explain: "Utilisation says nothing about this.",
+  };
+
+  it("leads the row, so the marks beside it append rather than shove", () => {
+    // Everything after a finding comes and goes with the traffic slider. At slot
+    // 0 the finding holds still while a node picks up a status and three faults
+    // on its way to saturation.
+    const saturated = state({ status: "saturated", errorRate: 0.4, utilisation: 3 });
+    const badges = statusBadgesFor(saturated, "datastore", finding);
+
+    expect(badges[0]?.severity).toBe("warn");
+    expect(badges[0]?.label).toBe("One instance holding state");
+    expect(badges.length).toBeGreaterThan(1);
+  });
+
+  it("carries the finding's own words into the hover", () => {
+    // `StatusBadge` already had the shape — label and description — so the
+    // tooltip reads a finding with no branch of its own.
+    const [badge] = statusBadgesFor(state(), "datastore", finding);
+
+    expect(badge?.description).toBe(finding.message);
+  });
+
+  it("is the only mark on an otherwise healthy node", () => {
+    // A rule can fire on a node that is comfortably inside every limit —
+    // `spof.single-instance-store` is exactly that — and the row exists for it.
+    const badges = statusBadgesFor(state(), "datastore", finding);
+
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.severity).toBe("warn");
+  });
+
+  it("leaves the row alone when no rule fired", () => {
+    expect(statusBadgesFor(state(), "datastore")).toEqual([]);
+  });
+
+  it("sets no severity on a fault, which is what keeps the two kinds apart", () => {
+    const faults = statusBadgesFor(state({ status: "saturated", errorRate: 0.4 }), "datastore");
+
+    faults.forEach((badge) => {
+      expect(badge.severity).toBeUndefined();
+    });
   });
 });

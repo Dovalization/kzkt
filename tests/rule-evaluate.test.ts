@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ruleContext } from "@/engine/rules/context";
-import { collectFindings, evaluateRules, worstFindingByEdge } from "@/engine/rules/evaluate";
+import { collectFindings, evaluateRules, worstFindingBySubject } from "@/engine/rules/evaluate";
 import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -324,7 +324,7 @@ describe("supersededBy", () => {
  * the reduction over an ALREADY-RANKED list — feeding it a real solve would
  * test `byRank` a second time and say nothing about this.
  */
-describe("worstFindingByEdge", () => {
+describe("worstFindingBySubject", () => {
   const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Finding => ({
     ruleId,
     severity,
@@ -335,16 +335,16 @@ describe("worstFindingByEdge", () => {
   });
 
   it("keeps the first finding naming an edge, not the last", () => {
-    const byEdge = worstFindingByEdge([
-      finding("worst", "error", ["a"]),
-      finding("milder", "warn", ["a"]),
-    ]);
+    const byEdge = worstFindingBySubject(
+      [finding("worst", "error", ["a"]), finding("milder", "warn", ["a"])],
+      "edge",
+    );
 
     expect(byEdge.get("a")?.ruleId).toBe("worst");
   });
 
   it("puts one finding on every edge it names", () => {
-    const byEdge = worstFindingByEdge([finding("broad", "warn", ["a", "b", "c"])]);
+    const byEdge = worstFindingBySubject([finding("broad", "warn", ["a", "b", "c"])], "edge");
 
     expect([...byEdge.keys()].sort()).toEqual(["a", "b", "c"]);
   });
@@ -358,7 +358,7 @@ describe("worstFindingByEdge", () => {
       ],
     };
 
-    expect([...worstFindingByEdge([mixed]).keys()]).toEqual(["a"]);
+    expect([...worstFindingBySubject([mixed], "edge").keys()]).toEqual(["a"]);
   });
 
   it("agrees with the panel's own order", () => {
@@ -373,7 +373,7 @@ describe("worstFindingByEdge", () => {
       ],
       contextAt(1),
     );
-    const byEdge = worstFindingByEdge(ranked);
+    const byEdge = worstFindingBySubject(ranked, "edge");
     expect(byEdge.size).toBeGreaterThan(0);
 
     byEdge.forEach((worst, edgeId) => {

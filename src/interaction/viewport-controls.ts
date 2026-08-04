@@ -17,7 +17,7 @@ import { type SceneStore } from "@/store/scene-store";
 import { hoveredAt } from "./hover-target";
 
 import type { EdgeMarkKind } from "@/engine/edge-marks";
-import type { ComponentDef, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Finding, SolveResult } from "@/engine/schema";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
@@ -69,6 +69,14 @@ export interface ViewportControlsOptions {
    */
   edgeMarks: () => ReadonlyMap<string, readonly EdgeMarkKind[]>;
   /**
+   * The worst finding naming each node, read lazily for the same reason.
+   *
+   * The badge row is packed, and a finding leads it — so without this the
+   * pointer counts one mark fewer than the eye sees and every badge on a flagged
+   * node resolves to the one before it.
+   */
+  nodeFindings: () => ReadonlyMap<string, Finding>;
+  /**
    * Called when an edge is released on empty board. The insertion menu is
    * React, so the decision is handed up rather than reached for here.
    */
@@ -82,6 +90,7 @@ export function attachViewportControls({
   components,
   solution,
   edgeMarks,
+  nodeFindings,
   onInsertRequested,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -100,8 +109,12 @@ export function attachViewportControls({
   const showing = () => {
     const { selection, hovered } = interaction.getState();
     const nodes = solution()?.nodes ?? {};
+    const flagged = nodeFindings();
     const marks = new Map(
-      Object.entries(nodes).map(([id, state]) => [id, statusBadgesFor(state).length]),
+      Object.entries(nodes).map(([id, state]) => [
+        id,
+        statusBadgesFor(state, undefined, flagged.get(id)).length,
+      ]),
     );
     const addressed = new Set(selection.nodes);
     // A mark hover addresses its node too, so crossing the band does not make the node's

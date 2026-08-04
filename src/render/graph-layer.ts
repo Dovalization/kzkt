@@ -21,7 +21,7 @@ import { type Point, type Projector } from "@/engine/projection";
 
 import { PALETTE, STATUS_COLOUR, statusBadgeColourFor } from "./palette";
 
-import type { ComponentDef, NodeState, Scene, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Finding, NodeState, Scene, SolveResult } from "@/engine/schema";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges
@@ -107,6 +107,8 @@ export const drawNodes = (
   hoveredNode: string | undefined,
   /** True while an edge is being pulled, which is when every port matters. */
   isConnecting: boolean,
+  /** The worst finding naming each node. Empty is a design nothing fired on. */
+  nodeFindings: ReadonlyMap<string, Finding>,
 ): void => {
   graphics.clear();
 
@@ -161,7 +163,15 @@ export const drawNodes = (
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
-      drawStatusBadges(graphics, projector, position, state, component, scale);
+      drawStatusBadges(
+        graphics,
+        projector,
+        position,
+        state,
+        component,
+        scale,
+        nodeFindings.get(id),
+      );
     }
 
     // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -320,8 +330,9 @@ const drawStatusBadges = (
   state: NodeState,
   component: ComponentDef | undefined,
   scale: number,
+  finding: Finding | undefined,
 ): void => {
-  statusBadgesFor(state, component?.archetype).forEach((mark, index) => {
+  statusBadgesFor(state, component?.archetype, finding).forEach((mark, index) => {
     const centre = projector.project(statusBadgeCentre(position, index));
 
     graphics

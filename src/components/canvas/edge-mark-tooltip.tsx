@@ -5,7 +5,7 @@ import { type RefObject } from "react";
 import { Flag, Forward } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { worstFindingByEdge } from "@/engine/rules/evaluate";
+import { worstFindingBySubject } from "@/engine/rules/evaluate";
 import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/render/palette";
 
 import { useFindings } from "./findings-provider";
@@ -51,7 +51,9 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
   // The same reduction the disc was drawn from, so the panel cannot name a
   // different finding from the mark that raised it.
   const finding =
-    hovered.mark === "finding" ? worstFindingByEdge(findings).get(hovered.id) : undefined;
+    hovered.mark === "finding"
+      ? worstFindingBySubject(findings, "edge").get(hovered.id)
+      : undefined;
 
   /*
    * A mark that stopped existing between the hover and this render.

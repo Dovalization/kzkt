@@ -113,23 +113,30 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
   suppressed([...context.solution.findings, ...evaluateRules(rules, context)], rules).sort(byRank);
 
 /**
- * The one finding to show on each edge, for a surface with room for one line.
+ * The one finding to show on each subject, for a surface with room for one mark.
  *
  * Takes what `collectFindings` returned, in the order it returned it — "worst"
  * is defined as "first", not recomputed. That is the whole reason this lives
- * beside `byRank` rather than in the renderer: a chip on the board and the
- * panel's top row disagreeing about which finding matters most on an edge would
- * be two rankings, and the second one would be the one nobody knew existed.
+ * beside `byRank` rather than in a renderer: a mark on the board and the panel's
+ * top row disagreeing about which finding matters most would be two rankings,
+ * and the second one would be the one nobody knew existed.
  *
  * One finding names several subjects (`evaluateRules` is deliberately one
- * finding per rule), so a rule firing on four edges puts the same chip on all
- * four. That is the claim the rule made.
+ * finding per rule), so a rule firing on four edges marks all four. That is the
+ * claim the rule made.
+ *
+ * Parameterised by kind rather than written twice. The node half arrived second
+ * and was identical but for one string, which is the point at which a copy stops
+ * being cheaper than an argument.
  */
-export const worstFindingByEdge = (ranked: readonly Finding[]): ReadonlyMap<string, Finding> =>
-  ranked.reduce<Map<string, Finding>>((byEdge, finding) => {
+export const worstFindingBySubject = (
+  ranked: readonly Finding[],
+  kind: FindingSubject["kind"],
+): ReadonlyMap<string, Finding> =>
+  ranked.reduce<Map<string, Finding>>((worst, finding) => {
     finding.subjects.forEach((subject) => {
-      if (subject.kind !== "edge" || byEdge.has(subject.id)) return;
-      byEdge.set(subject.id, finding);
+      if (subject.kind !== kind || worst.has(subject.id)) return;
+      worst.set(subject.id, finding);
     });
-    return byEdge;
+    return worst;
   }, new Map());

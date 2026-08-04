@@ -223,7 +223,14 @@ export const statusBadgeColourFor = (mark: {
   label: string;
   status?: NodeStatus;
   failing?: boolean;
+  severity?: Severity;
 }): number => {
+  // A finding is graded, not measured, so it takes the severity ramp — the same
+  // three colours it wears on an edge and in the findings panel. Branching on
+  // `severity` rather than on the label is what stops a rule whose title reads
+  // like a fault borrowing a fault's colour.
+  if (mark.severity) return SEVERITY_COLOUR[mark.severity];
+
   // A failing node reads as `healthy` on `status`, and green would be a lie. Red, on the
   // same grounds as `errors`: requests are being lost.
   if (mark.status) return mark.failing ? STATUS_COLOUR.saturated : STATUS_COLOUR[mark.status];
