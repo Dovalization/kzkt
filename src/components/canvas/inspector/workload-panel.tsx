@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { classesForRatio, simpleWorkloadOf } from "@/engine/workload";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
@@ -152,82 +151,78 @@ export function WorkloadPanel() {
   };
 
   return (
-    <>
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Traffic</h3>
+    <section className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-muted-foreground">Headline rps</span>
+        <Input
+          type="number"
+          className="font-mono"
+          min={0}
+          step={100}
+          value={typeof workload.rps === "number" ? workload.rps : 0}
+          onChange={(event) => {
+            commit({ ...workload, rps: Number(event.target.value) });
+          }}
+        />
+        <span className="text-sm text-muted-foreground/70">
+          What the slider multiplies. Share-based classes scale with it; fixed ones do not.
+        </span>
+      </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted-foreground">Headline rps</span>
-          <Input
-            type="number"
-            className="font-mono"
-            min={0}
-            step={100}
-            value={typeof workload.rps === "number" ? workload.rps : 0}
-            onChange={(event) => {
-              commit({ ...workload, rps: Number(event.target.value) });
-            }}
-          />
-          <span className="text-sm text-muted-foreground/70">
-            What the slider multiplies. Share-based classes scale with it; fixed ones do not.
-          </span>
-        </label>
+      {useAdvanced ? (
+        <>
+          {workload.classes.map((trafficClass, index) => (
+            <ClassRow
+              key={trafficClass.id}
+              trafficClass={trafficClass}
+              index={index}
+              sourceOptions={sourceOptions}
+              onChange={setClassAt}
+              onRemove={removeClassAt}
+            />
+          ))}
 
-        {useAdvanced ? (
-          <>
-            {workload.classes.map((trafficClass, index) => (
-              <ClassRow
-                key={trafficClass.id}
-                trafficClass={trafficClass}
-                index={index}
-                sourceOptions={sourceOptions}
-                onChange={setClassAt}
-                onRemove={removeClassAt}
-              />
-            ))}
+          {workload.classes.length === 0 && (
+            <p className="text-sm leading-relaxed text-muted-foreground/70">
+              No classes, so nothing enters the graph and every node reads idle. Add one to put
+              traffic back on the board.
+            </p>
+          )}
 
-            {workload.classes.length === 0 && (
-              <p className="text-sm leading-relaxed text-muted-foreground/70">
-                No classes, so nothing enters the graph and every node reads idle. Add one to put
-                traffic back on the board.
-              </p>
-            )}
+          <Button variant="outline" size="sm" onClick={addClass} className="self-start">
+            Add a class
+          </Button>
 
-            <Button variant="outline" size="sm" onClick={addClass} className="self-start">
-              Add a class
-            </Button>
-
-            {/*
+          {/*
               Only when the reader asked their way in — a shape that fell out of
               "simple" on its own (a third class, a fixed rate) has nowhere to go
               back to without losing what made it not-simple.
             */}
-            {simple && userWantsAdvanced && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setUserWantsAdvanced(false);
-                }}
-                className="self-start"
-              >
-                Back to read/write split
-              </Button>
-            )}
-          </>
-        ) : (
-          <SimpleWorkloadFields
-            simple={simple}
-            sourceOptions={sourceOptions}
-            onSourceChange={setSimpleSource}
-            onCustomize={() => {
-              setUserWantsAdvanced(true);
-            }}
-          />
-        )}
+          {simple && userWantsAdvanced && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setUserWantsAdvanced(false);
+              }}
+              className="self-start"
+            >
+              Back to read/write split
+            </Button>
+          )}
+        </>
+      ) : (
+        <SimpleWorkloadFields
+          simple={simple}
+          sourceOptions={sourceOptions}
+          onSourceChange={setSimpleSource}
+          onCustomize={() => {
+            setUserWantsAdvanced(true);
+          }}
+        />
+      )}
 
-        {/*
+      {/*
         The other half of the key, said ONCE rather than per class.
 
         A class's weave is its own, so it belongs on its row. Health is not — it
@@ -238,8 +233,7 @@ export function WorkloadPanel() {
         drawing a track, and a key for marks that are not on screen is the kind
         of permanent reassurance the findings panel refuses to print.
       */}
-      </section>
-    </>
+    </section>
   );
 }
 

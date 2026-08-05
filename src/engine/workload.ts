@@ -24,6 +24,8 @@ export interface ClassEntryRate {
    * hold still while the others climb will read it as a bug.
    */
   scalesWithTraffic: boolean;
+  /** Absent means read, the same default `classKindsOf` applies. */
+  kind: TrafficClassKind;
 }
 
 /**
@@ -48,6 +50,7 @@ export function classEntryRates(
       source: trafficClass.source,
       rps: scalesWithTraffic ? workload.rps * rate.share * trafficFactor : rate.rps,
       scalesWithTraffic,
+      kind: trafficClass.kind ?? "read",
     };
   });
 }
