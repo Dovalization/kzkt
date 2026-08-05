@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 
-import { FindingsPanel } from "./findings-panel";
+import { Separator } from "@/components/ui/separator";
+
 import { FindingsProvider } from "./findings-provider";
 import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
@@ -64,28 +65,33 @@ export function Workspace({ account, design }: WorkspaceProps) {
         <SolutionProvider>
           <FindingsProvider>
             <div className="workspace">
-              <TrafficBar />
               <Board />
               <HistoryTimeline />
+              <TrafficBar />
               {/*
-                Two regions, and only the top one scrolls. The findings panel is
-                pinned to the bottom and sized by its own content, so opening it
-                takes room from the inspector rather than lengthening the column
-                — which is what "expands upward" has to mean inside a grid cell
-                of fixed height. `min-h-0` on both is what lets a flex child
-                shrink below its content instead of pushing the aside taller.
+                One scrolling region now that the findings summary has moved
+                to the traffic bar — see `findings-summary.tsx` for why. `min-h-0`
+                is still what lets it shrink below its content instead of pushing
+                the grid row taller than the viewport.
               */}
-              <aside className="inspector-pane flex min-h-0 flex-col border-l border-border bg-card">
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  <div className="border-b border-border p-4 empty:hidden">{account}</div>
-                  {design && (
-                    <div className="border-b border-border p-4">
+              <aside className="inspector-pane flex min-h-0 flex-col overflow-y-auto border-l border-border bg-card">
+                {/*
+                  Still a plain border, not `<Separator />`: `account` is an opaque
+                  `ReactNode` from a Server Component, and `empty:hidden` is a
+                  post-render CSS check this div can make about ITS OWN children that
+                  no sibling element could — there is no synchronous "did it render
+                  anything" this file can ask before committing to render a divider.
+                */}
+                <div className="border-b border-border p-4 empty:hidden">{account}</div>
+                {design && (
+                  <>
+                    <div className="p-4">
                       <SaveButton designId={design.id} />
                     </div>
-                  )}
-                  <Inspector />
-                </div>
-                <FindingsPanel />
+                    <Separator />
+                  </>
+                )}
+                <Inspector />
               </aside>
             </div>
           </FindingsProvider>

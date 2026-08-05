@@ -128,24 +128,25 @@ body {
 .workspace {
   display: grid;
   grid-template-columns: 1fr var(--inspector-width);
-  /* The traffic bar spans both columns; the board, the history timeline and the
-     inspector share the rows beneath it. `minmax(0, 1fr)` rather than `1fr`
-     because a grid track sized by content refuses to shrink below it — the
-     canvas would push the row taller than the viewport and the whole page would
-     scroll.
+  /* The board, the traffic bar and the history timeline stack in column 1; the
+     inspector runs the full height beside all three. `minmax(0, 1fr)` rather
+     than `1fr` on the board's row because a grid track sized by content
+     refuses to shrink below it — the canvas would push the row taller than the
+     viewport and the whole page would scroll.
 
-     The timeline's row is `auto`, so it is sized by its own content and takes
-     its height from the board rather than from the page. Placement below is
-     explicit rather than left to auto-flow: with four children and two columns,
-     auto-placement puts the inspector where the timeline belongs. */
-  grid-template-rows: auto minmax(0, 1fr) auto;
+     The traffic bar and the timeline are both `auto`, sized by their own
+     content and taking their height from the board rather than from the page.
+     Placement is explicit on every one of the four children rather than left
+     to auto-flow: with four children and two columns, auto-placement would
+     put the inspector where the traffic bar or the timeline belongs. */
+  grid-template-rows: minmax(0, 1fr) auto auto;
   height: 100%;
   overflow: hidden;
 }
 
 .board {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1;
   position: relative;
   overflow: hidden;
   background: var(--canvas-field);
@@ -159,15 +160,27 @@ body {
   display: block;
 }
 
-.history-timeline {
+/* Below the timeline rather than above it — the timeline reads as part of the
+   board (a history of the same design), where the controls are an input
+   surface, and the input surface sits at the bottom edge the way a player's
+   scrubber sits above its own transport controls, not the other way round.
+   Column 1 only, so it reads as part of the board's own column rather than
+   spanning the header the way it used to. */
+.traffic-bar {
   grid-column: 1;
   grid-row: 3;
 }
 
-/* Spans both rows beside the board, so the timeline sits under the canvas and
-   not under the inspector — the inspector is already a full-height column and
-   cutting it short to make room would move the findings panel off the bottom. */
+.history-timeline {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+/* Spans all three rows beside the board, so the timeline and the traffic bar
+   sit under the canvas and not under the inspector — the inspector is already
+   a full-height column and cutting it short to make room would move the
+   findings panel off the bottom. */
 .inspector-pane {
   grid-column: 2;
-  grid-row: 2 / 4;
+  grid-row: 1 / 4;
 }
