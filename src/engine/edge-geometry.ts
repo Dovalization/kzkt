@@ -2,7 +2,7 @@ import { portAnchors } from "./port-geometry";
 
 import type { WorldRect } from "./node-geometry";
 import type { Point } from "./projection";
-import type { ComponentDef } from "./schema";
+import type { ComponentDef, Edge } from "./schema";
 
 /**
  * Where an edge runs, on the ground.
@@ -33,6 +33,38 @@ export function edgeAnchorPoint(
   const named = portKey ? anchors.find((anchor) => anchor.key === portKey) : undefined;
 
   return (named ?? anchors[0])?.point ?? position;
+}
+
+/** One end of an edge: where its node sits, and what kind of node it is. */
+export interface EdgeEndpoint {
+  position: Point;
+  component: ComponentDef | undefined;
+}
+
+/**
+ * Both ends of an edge, anchored — or nothing if either end is unresolvable.
+ *
+ * Takes a lookup rather than a map because a missing node means different
+ * things on either side of the renderer boundary, and neither caller can be
+ * given the other's answer. The renderer looks through its drawable set, which
+ * excludes nodes behind the camera: an edge to an off-screen node correctly
+ * draws nothing. The hit test looks through the scene, which is total: a miss
+ * there is a stale reference to a deleted node. Both want "give up", so the
+ * shared part is what happens AFTER the lookup — and only the caller can say
+ * what a lookup even means.
+ */
+export function edgeAnchors(
+  edge: Pick<Edge, "from" | "to">,
+  lookup: (nodeId: string) => EdgeEndpoint | undefined,
+): [Point, Point] | undefined {
+  const fromEndpoint = lookup(edge.from.node);
+  const toEndpoint = lookup(edge.to.node);
+  if (!fromEndpoint || !toEndpoint) return undefined;
+
+  return [
+    edgeAnchorPoint(fromEndpoint.position, fromEndpoint.component, "out", edge.from.port),
+    edgeAnchorPoint(toEndpoint.position, toEndpoint.component, "in", edge.to.port),
+  ];
 }
 
 /**

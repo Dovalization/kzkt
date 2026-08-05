@@ -1,9 +1,4 @@
-import {
-  distanceToEdge,
-  EDGE_HIT_DISTANCE,
-  edgeAnchorPoint,
-  edgeMarkBounds,
-} from "./edge-geometry";
+import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { placedNodes, resolvePositions } from "./layout";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -237,21 +232,14 @@ const edgeSpan = (
   components: ReadonlyMap<string, ComponentDef>,
   positions: ReadonlyMap<string, Point>,
   edge: Scene["edges"][number],
-): [Point, Point] | undefined => {
-  const componentOf = (nodeId: string) => {
+): [Point, Point] | undefined =>
+  edgeAnchors(edge, (nodeId) => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+
     const node = scene.nodes.find((each) => each.id === nodeId);
-    return node ? components.get(node.component) : undefined;
-  };
-
-  const from = positions.get(edge.from.node);
-  const to = positions.get(edge.to.node);
-  if (!from || !to) return undefined;
-
-  return [
-    edgeAnchorPoint(from, componentOf(edge.from.node), "out", edge.from.port),
-    edgeAnchorPoint(to, componentOf(edge.to.node), "in", edge.to.port),
-  ];
-};
+    return { position, component: node ? components.get(node.component) : undefined };
+  });
 
 /**
  * A disc on an edge under the pointer, and only where one is drawn.

@@ -2,8 +2,9 @@ import { type Graphics } from "pixi.js";
 
 import {
   EDGE_BADGE_RADIUS,
-  edgeAnchorPoint,
+  edgeAnchors,
   edgeControlPoint,
+  type EdgeEndpoint,
   edgeMarkCentre,
 } from "@/engine/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
@@ -232,18 +233,16 @@ export const drawEdges = (
 ): void => {
   graphics.clear();
 
-  scene.edges.forEach((edge) => {
-    const fromNode = byId.get(edge.from.node);
-    const toNode = byId.get(edge.to.node);
-    if (!fromNode || !toNode) return;
+  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+    const drawable = byId.get(nodeId);
+    return drawable ? { position: drawable.position, component: drawable.component } : undefined;
+  };
 
-    const startAnchor = edgeAnchorPoint(
-      fromNode.position,
-      fromNode.component,
-      "out",
-      edge.from.port,
-    );
-    const endAnchor = edgeAnchorPoint(toNode.position, toNode.component, "in", edge.to.port);
+  scene.edges.forEach((edge) => {
+    const span = edgeAnchors(edge, lookup);
+    if (!span) return;
+
+    const [startAnchor, endAnchor] = span;
     const bowPoint = edgeControlPoint(startAnchor, endAnchor);
 
     const startScreen = projector.project(startAnchor);
@@ -362,20 +361,20 @@ export const edgeBadges = (
   byId: Map<string, DrawableNode>,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
-): EdgeBadge[] =>
-  scene.edges.flatMap((edge) => {
-    const badgeKinds = edgeMarks.get(edge.id) ?? [];
-    const fromNode = byId.get(edge.from.node);
-    const toNode = byId.get(edge.to.node);
-    if (badgeKinds.length === 0 || !fromNode || !toNode) return [];
+): EdgeBadge[] => {
+  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+    const drawable = byId.get(nodeId);
+    return drawable ? { position: drawable.position, component: drawable.component } : undefined;
+  };
 
-    const startAnchor = edgeAnchorPoint(
-      fromNode.position,
-      fromNode.component,
-      "out",
-      edge.from.port,
-    );
-    const endAnchor = edgeAnchorPoint(toNode.position, toNode.component, "in", edge.to.port);
+  return scene.edges.flatMap((edge) => {
+    const badgeKinds = edgeMarks.get(edge.id) ?? [];
+    if (badgeKinds.length === 0) return [];
+
+    const span = edgeAnchors(edge, lookup);
+    if (!span) return [];
+
+    const [startAnchor, endAnchor] = span;
     const findingSeverity = findingByEdge.get(edge.id)?.severity;
 
     // The INDEX is the slot, and it comes from the position in this list rather
@@ -394,6 +393,7 @@ export const edgeBadges = (
       anchor: edgeMarkCentre(startAnchor, endAnchor, index),
     }));
   });
+};
 
 /**
  * The disc that says a rule fired on this edge.

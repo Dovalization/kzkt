@@ -1,4 +1,4 @@
-import { edgeAnchorPoint, edgeApexPoint, edgeMarkBounds } from "@/engine/edge-geometry";
+import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
 import { statusBadgeGroupBounds } from "@/engine/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
@@ -44,19 +44,14 @@ const spanOf = (
   if (!edge) return undefined;
 
   const positions = resolvePositions(scene);
-  const componentOf = (nodeId: string) => {
+
+  return edgeAnchors(edge, (nodeId) => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+
     const node = scene.nodes.find((each) => each.id === nodeId);
-    return node ? components.get(node.component) : undefined;
-  };
-
-  const from = positions.get(edge.from.node);
-  const to = positions.get(edge.to.node);
-  if (!from || !to) return undefined;
-
-  return [
-    edgeAnchorPoint(from, componentOf(edge.from.node), "out", edge.from.port),
-    edgeAnchorPoint(to, componentOf(edge.to.node), "in", edge.to.port),
-  ];
+    return { position, component: node ? components.get(node.component) : undefined };
+  });
 };
 
 /**
