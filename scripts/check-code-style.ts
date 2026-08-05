@@ -128,11 +128,18 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * that into a build error rather than a lint one, which is the stronger gate —
  * BD002 only checks that the marker is present.
  *
- * `env.ts` is on the list because it holds secrets, and `prisma.ts` because it
- * holds the connection that uses them. Both are imported by `auth.ts`, which is
- * one prop away from a Client Component at all times.
+ * `prisma.ts` is on the list because it holds the connection, and it is
+ * imported by `auth.ts`, which is one prop away from a Client Component at all
+ * times.
+ *
+ * `env.ts` came OFF the list deliberately: a component needs `NODE_ENV`, and
+ * the alternative was threading a boolean down from the page for it. What keeps
+ * that safe is not this marker but the parse — it names each variable as a
+ * member, and a bundler substitutes nothing but `NODE_ENV` and `NEXT_PUBLIC_*`
+ * into a client bundle, so the secrets are absent there rather than guarded.
+ * `env.ts` says the same thing at more length.
  */
-const SERVER_ONLY_MODULES = new Set<string>(["src/lib/env.ts", "src/lib/prisma.ts"]);
+const SERVER_ONLY_MODULES = new Set<string>(["src/lib/prisma.ts"]);
 const FILE_LINE_BUDGET = 500;
 const FUNCTION_LINE_BUDGET = 400;
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

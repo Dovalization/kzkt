@@ -7,6 +7,7 @@ import { useStore } from "zustand";
 import { createSeedScene } from "@/engine/new-scene";
 import { createDefaultWorkload } from "@/engine/workload";
 import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
+import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
 
@@ -39,6 +40,9 @@ interface SceneProviderProps {
 }
 
 export function SceneProvider({ children, design }: SceneProviderProps) {
+  const { NODE_ENV } = getEnv();
+  const shouldExposeStoreOnWindow = NODE_ENV !== "production";
+
   const [store] = useState(() => {
     const scene = design?.scene ?? createSeedScene(() => crypto.randomUUID());
     // The workload names its source node, so it cannot be built before there is
@@ -80,7 +84,7 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
   useEffect(() => startAutosave(store, slot), [store, slot]);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
+    if (!shouldExposeStoreOnWindow) return;
 
     // The store drives without React, and until the canvas can edit, the
     // console is the only thing that proves it. Kept afterwards because
@@ -90,7 +94,7 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
     return () => {
       delete window.sceneStore;
     };
-  }, [store]);
+  }, [store, shouldExposeStoreOnWindow]);
 
   return <SceneStoreContext value={store}>{children}</SceneStoreContext>;
 }

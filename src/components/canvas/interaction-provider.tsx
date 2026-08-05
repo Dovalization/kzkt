@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
+import { getEnv } from "@/lib/env";
 import {
   createInteractionStore,
   type InteractionState,
@@ -36,9 +37,11 @@ interface InteractionProviderProps {
 
 export function InteractionProvider({ children }: InteractionProviderProps) {
   const [store] = useState(() => createInteractionStore());
+  const { NODE_ENV } = getEnv();
+  const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
+    if (!shouldExposeStoreOnWindow) return;
 
     // The camera and the selection are the two things you cannot read off a
     // screenshot, and checking a viewport by eye is how "picking is fine"
@@ -48,7 +51,7 @@ export function InteractionProvider({ children }: InteractionProviderProps) {
     return () => {
       delete window.interactionStore;
     };
-  }, [store]);
+  }, [store, shouldExposeStoreOnWindow]);
 
   return <InteractionStoreContext value={store}>{children}</InteractionStoreContext>;
 }
