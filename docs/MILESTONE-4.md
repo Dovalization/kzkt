@@ -30,8 +30,8 @@ has been a complete, unimported schema since Phase 0.
 | 1. Author one scenario                       | done    |
 | 2. Solve input — scenario overrides workload | done    |
 | 3. SLO readout                               | done    |
-| 4. Brief and requirements surface            | planned |
-| 5. Entry point — the picker                  | planned |
+| 4. Brief and requirements surface            | done    |
+| 5. Entry point — the picker                  | done    |
 | 6. Corpus and tests                          | planned |
 
 ---
@@ -300,7 +300,29 @@ view, not just the numbers grading it.
 
 **Done when:** opening a scenario-seeded design with nothing selected shows the brief and
 every requirement, and deselecting after picking a node returns to it rather than leaving
-the inspector empty.
+the inspector empty. — **Met.** 677 tests, `pnpm check` green.
+
+It landed on **two** surfaces rather than one, because the stated condition only covers
+half of the need: an inspector is selection-driven, so the brief is gone the moment you
+click a node — and re-reading what you were asked for should not cost you your selection.
+So `ScenarioBrief` is one component with two homes: the inspector when nothing is
+selected, and a popover in the traffic bar. `FindingsSummary` is the precedent for the
+shape and the home — the bar is where claims about the whole design live.
+
+**Step 3's SLO readout merged into that popover rather than sitting beside it.** Two
+triggers for one scenario was two openings of the same thing, and a requirement read
+without the number grading it is half an answer — `2. Don't lose more than 1 in 100
+requests` and `errors ≤ 1.0%   0.0%` are the same claim twice, so they belong in one
+panel. The trigger carries the title and the met count: which problem, and how it is
+going, without a click.
+
+Placed FIRST in the no-selection inspector rather than under the workload: the traffic
+below it is the scenario's claim about the load, and everything under that is how the
+design is doing against the problem stated here.
+
+Verified in the browser, since nothing here exercises a React tree: brief and both
+requirements present with nothing selected, replaced by the node panel on select, back on
+deselect, and absent entirely on `/draft`.
 
 ---
 
@@ -312,7 +334,17 @@ by title and difficulty, and creates a design seeded the way any new design is (
 
 **Done when:** picking a scenario from a cold start lands on a design with one node, the
 scenario's brief showing, and the workload panel already read-only and already showing the
-scenario's split.
+scenario's split. — **Met.**
+
+Scoped wider than "an item beside new design", and the gate decision that put it there was
+overturned on the way: `/designs` redirects a signed-out reader to `/sign-in`, so a picker
+living only there would have put bundled registry content behind a login — the thing
+`CLAUDE.md` says must be an explicit decision, not a side effect.
+
+So scenarios got routes of their own. `/scenarios` is public and lists them; `/scenarios/[id]`
+opens one as a canvas that is local exactly as the draft is — seeded from the scenario,
+autosaving to a slot of its own, never writing a row. `?design=<id>` became `/designs/[id]`
+in the same pass, and `/` became a menu rather than a canvas, with the draft at `/draft`.
 
 ---
 

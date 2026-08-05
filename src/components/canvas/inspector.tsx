@@ -6,6 +6,7 @@ import { useDesign } from "./design-provider";
 import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
+import { ScenarioPanel } from "./inspector/scenario-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction } from "./interaction-provider";
@@ -58,11 +59,17 @@ export function Inspector() {
   // come from.
   //
   // `DesignDiff` renders nothing unless a timeline point is pinned, and it goes
-  // first when it does: pinning one is a deliberate act, so the answer to it
-  // should not be below two things nobody just asked for.
+  // above the rest when it does: pinning one is a deliberate act, so the answer
+  // to it should not be below things nobody just asked for.
+  //
+  // `ScenarioPanel` is first on a scenario and absent otherwise. It is what the
+  // rest of this panel is in service of — the traffic under it is the
+  // scenario's claim about the load, and everything else is how the design is
+  // doing against the problem stated here.
   return (
     <div className="flex flex-col">
       <DesignDiff />
+      <ScenarioPanel />
       <TrafficSweep />
       <WorkloadPanel />
     </div>

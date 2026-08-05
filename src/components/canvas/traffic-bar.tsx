@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { SloSummary } from "./slo-summary";
+import { ScenarioSummary } from "./scenario-summary";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { ClassEntryRate } from "@/engine/workload";
@@ -117,7 +117,7 @@ export function TrafficBar() {
           {formatErrorRate(solution.system.errorRate)} errors
         </span>
 
-        <SloSummary />
+        <ScenarioSummary />
         <FindingsSummary />
       </div>
     </header>
