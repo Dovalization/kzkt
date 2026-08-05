@@ -312,29 +312,41 @@ quietly redefine what it shipped.
 
 ### Phase 4.5 — The submission gate, and an exercise set
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Started.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-4.5.md`.
 
 Findings are withheld while you work a scenario; you submit; you get a verdict against its
 SLOs and against your own last attempt. Plus an exercise set to spend it on — which needs
-three components before it needs two scenarios.
+three components and a rule fix before it needs two scenarios.
 
 | Step                                        | State   |
 | ------------------------------------------- | ------- |
 | 0. The gate — findings withheld             | planned |
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
-| 3a. Three components — proxy, queue, stream | planned |
-| 3b. Two more scenarios                      | planned |
+| 3a. Three components — proxy, queue, stream | done    |
+| 3b. The cache arm leaves the SPOF rule      | planned |
+| 3c. Two more scenarios                      | planned |
 | 4. Corpus and tests                         | planned |
 
-The palette is what limits scenario variety, and it is a data gap rather than an engine
-one: the solver simulates seven archetypes and the registry has components for four.
-`node-figures.ts` already draws figure rows for `proxy`, `queue` and `stream`,
-`spof.single-instance-store` already matches queues and streams, and `Edge.mode: async`
-has had nothing good to point at since Phase 0. Three YAML files close it — invariant 9
-working as designed, contributors setting numbers rather than writing behaviour. Without
-them every scenario is client → service → store, three failures wearing one silhouette.
+The palette was what limited scenario variety, and it was a data gap rather than an engine
+one: the solver simulates seven archetypes and the registry shipped components for four.
+`node-figures.ts` already drew figure rows for `proxy`, `queue` and `stream`,
+`spof.single-instance-store` already matched queues and streams, and `Edge.mode: async`
+had had nothing good to point at since Phase 0. **Three YAML files closed it (3a)** —
+invariant 9 working as designed, contributors setting numbers rather than writing
+behaviour. Without them every scenario was client → service → store, three failures
+wearing one silhouette.
+
+Filling the two archetypes that rule had always named then exposed a defect in the rule
+itself. `spof.single-instance-store` tells four archetypes that losing the node loses the
+data — true of a datastore, a queue and a stream, and false of a cache, which is
+reconstructible by definition. The corpus was already demonstrating it: `rule-corpus`'s
+shared single-replica `cache` fixture is the design the suite holds up as _correct_, and
+SPOF fires on it. **3b splits the cache out** onto its own hazard — the origin absorbing
+what the cache was answering — rather than genericising the shared message, because the
+repairs differ in kind and a message covering both stops telling you which risk you are
+taking.
 
 SLOs keep grading live while findings do not, and that split is the whole mechanic: an SLO
 says WHETHER you are failing, a finding says WHY. An attempt stores a design and never a

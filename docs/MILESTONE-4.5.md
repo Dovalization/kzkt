@@ -20,8 +20,12 @@ grades and records already exists and already works live.
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |
-| 3b. Two more scenarios                      | planned |
+| 3b. The cache arm leaves the SPOF rule      | planned |
+| 3c. Two more scenarios                      | planned |
 | 4. Corpus and tests                         | planned |
+
+Scenarios come last of the three deliberately. 3a widened what a design can contain and 3b
+widens what a design can be told, and a scenario is authored against both.
 
 ---
 
@@ -72,7 +76,7 @@ needs splitting: "component ids or rule ids" is two different checks behind one 
 
 **Entry condition, so this does not drift forever:** beats are ready when three scenarios
 want them and the schema above survives being written against all three. Two of those
-arrive in step 3b — and they are a real test of the schema only because 3a lets them
+arrive in step 3c — and they are a real test of the schema only because 3a and 3b let them
 differ in shape, not merely in which rule fires.
 
 ---
@@ -174,7 +178,75 @@ Removing `queue.yaml` fails exactly those two tests and nothing else.
 
 ---
 
-## 3b. Two more scenarios
+## 3b. The cache arm leaves the SPOF rule
+
+`spof.single-instance-store` matches `[datastore, cache, queue, stream]` and asserts one
+consequence:
+
+> losing it loses the data, not just the capacity
+
+True of a datastore, a queue and a stream. **False of a cache** — being reconstructible
+from the source of truth is what makes something a cache rather than a store. Losing one
+does not lose data; it puts every read onto the origin at once.
+
+3a made this worse rather than introducing it. The rule was authored in Phase 3 against a
+list of four, and the two arms added last are the two the sentence fits best, which leaves
+the cache as the only member being told something untrue about itself.
+
+**The corpus already demonstrates the defect.** `rule-corpus`'s shared `cache` fixture is
+`replicas: 1`, and it is the design the suite holds up as _correct_ — "nothing about a
+cache in front of reads", the case asserting the rule stays quiet on a good design. SPOF
+fires on it. Nothing fails, because the assertions are `not.toContain` on a different
+rule id, so the corpus has been shipping a design it calls good and warns about.
+
+### The split
+
+`cache` comes off the SPOF match, leaving `[datastore, queue, stream]` — otherwise both
+rules fire on one node and the reader gets two findings for one decision. A new
+`cache.single-instance` takes it, framed on the real hazard: the origin absorbing what the
+cache was answering. `cache.` is an established prefix (`cache.on-write-path`).
+
+The reason to split rather than to reword the shared message: **the repairs differ in
+kind.** Replicating a datastore buys durability; replicating a cache stops the origin
+melting. A message general enough to cover both says only "one instance of a stateful
+thing is risky", which does not tell you which risk you are taking — and it would cost the
+datastore message the specificity that makes it credible.
+
+### Say how much, not just that
+
+The weak version fires on every single-instance cache. Whether that matters depends
+entirely on the hit rate: a cache answering 95% of reads means the origin sees twenty
+times its current read load when the cache goes, and one answering 20% means it sees
+1.25×. Same topology, two very different findings — and a rule that cannot tell them apart
+is the "second way of saying something is busy" the corpus is written to avoid.
+
+**This is reachable, and it is a schema gap rather than an engine one.** `NodeState.hitRate`
+already carries the resolved value — explicitly "resolved rather than the registry's
+default" — and `NodePredicate` does not expose it. That omission contradicts the comment
+sitting directly above those arms:
+
+> All six mirror `NodeState` exactly, and the totality is the point: a rule that cannot
+> name the number it means has to match a proxy instead, and a proxy keeps firing after
+> the fix.
+
+So the arm is owed on the schema's own stated principle, independent of this rule. One
+field on `NodePredicate`, one `ifStated` line in `predicates.ts` beside `skewPenalty`, and
+the rule can say `hitRate: { gte: 0.8 }` and mean it.
+
+**Deliberately not attempted:** a counterfactual solve — "what would the origin's
+utilisation be at `hitRate: 0`". That is a second fixed point per cache, and the hit rate
+is the amplification factor already. If the sharper claim is ever wanted, it is a solver
+change and belongs in a phase that says so.
+
+**Done when:** SPOF matches three archetypes and stays silent on a single-replica cache;
+`cache.single-instance` fires on a high-hit-rate one and not on a marginal one;
+`NodePredicate.hitRate` exists and is exercised; the shared `cache` fixture in
+`rule-corpus` produces no finding it is not testing for; and `CASES` covers the new rule —
+which its set-equality check enforces without anyone remembering to.
+
+---
+
+## 3c. Two more scenarios
 
 One scenario proves a pipeline. Three make an exercise set, and give the beats schema
 something to be designed against later.
@@ -191,8 +263,10 @@ factor, none is solved by the same fix as another, and no two have the same topo
 
 ## 4. Corpus and tests
 
-- `registry-corpus` asserts the new component and scenario ids, the same shape it already
-  does for four and one.
+- `registry-corpus` asserts the new scenario ids. The component half landed with 3a, as
+  archetype coverage rather than as a list of ids — see that step for why.
+- `rule-corpus` gains a case for `cache.single-instance`, which its set-equality check
+  demands rather than trusts, and a silence for SPOF on a single-replica cache.
 - The gate is tested at the provider: a scenario yields nothing until submitted.
 - An attempt round-trips — stored, restored, re-solved, same numbers.
 - `tests/scenario-solve.test.ts` gains the two new scenarios, so each one's entry node
