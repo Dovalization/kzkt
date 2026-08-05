@@ -219,7 +219,7 @@ export function Board() {
       // Push what the stores already hold, then follow them. Subscriptions fire
       // only on change, so a canvas created after the last edit would otherwise
       // draw an empty board until something happened to move.
-      const { camera, selection, gesture, speedFactor, hovered } = interaction.getState();
+      const { camera, selection, gesture, hovered } = interaction.getState();
       created.update({
         components: REGISTRY,
         scene: sceneStore.getState().scene,
@@ -235,7 +235,6 @@ export function Board() {
         writeClasses: writeClassesRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingFor(gesture, sceneStore),
-        speed: speedFactor,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -260,7 +259,6 @@ export function Board() {
         update({ selection: state.selection.nodes, selectedEdges: state.selection.edges });
       }
       if (state.hovered !== previous.hovered) update({ hovered: state.hovered });
-      if (state.speedFactor !== previous.speedFactor) update({ speed: state.speedFactor });
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
       if (state.isRunning !== previous.isRunning) requestRender();

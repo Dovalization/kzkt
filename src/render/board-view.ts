@@ -127,11 +127,6 @@ export interface BoardViewState {
   /** The rubber-band line while an edge is being pulled from a port. */
   pending: PendingConnection | undefined;
   /**
-   * Animation playback rate. Scales the render clock only; it reaches nothing
-   * the solver sees, which is what keeps `solve()` free of a time dimension.
-   */
-  speed: number;
-  /**
    * Governs the two render modes. While this returns false the loop runs
    * strictly on demand with the ticker stopped; while it returns true the loop
    * re-arms itself every frame. Editing is the former, a running simulation the
@@ -231,7 +226,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
-    speed: 1,
     elapsed: 0,
     lastFrameAt: undefined,
   };
@@ -254,7 +248,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // pattern is periodic, so today that jump is invisible — this is here so
       // the next thing driven off `elapsed` does not have to discover it.
       const delta = Math.min(timestamp - loop.lastFrameAt, MAX_FRAME_MS);
-      loop.elapsed += (delta / 1000) * loop.speed;
+      loop.elapsed += delta / 1000;
     }
     loop.lastFrameAt = isAnimating ? timestamp : undefined;
 

@@ -77,16 +77,6 @@ export const WRITE_DASH = { length: WRITE_MARK, gap: WRITE_PERIOD - WRITE_MARK }
  */
 export const WRITE_SPEED_FACTOR = 0.85;
 
-/**
- * The fastest the Speed slider may be allowed to run the flow.
- *
- * Exported so the slider takes its ceiling from here rather than the other way
- * round. Aliasing is a property of the dash pattern, so the module that owns
- * the pattern owns the limit — and `MAX_DASH_SPEED` below is derived from both,
- * which is what keeps them from drifting apart when either changes.
- */
-export const MAX_SPEED_FACTOR = 4;
-
 /** Frames the pattern has to survive per second. */
 const FRAME_RATE = 60;
 
@@ -100,23 +90,23 @@ const FRAME_RATE = 60;
 const SAFE_PERIOD_FRACTION = 0.4;
 
 /**
- * The ceiling on the BASE rate, which is lower than the ceiling on what you
- * see: the Speed slider multiplies this by up to `MAX_SPEED_FACTOR`, so the
- * bound has to be divided by it. That is the part the previous magic `140`
- * encoded without saying.
+ * The ceiling on the rate, from the track that aliases first.
  *
- * Both PERIOD and SPEED decide it, per track. A track aliases when it advances
- * more than `SAFE_PERIOD_FRACTION` of its own period in a frame, so what bounds
- * the base rate is `period / factor` — a short pattern is dangerous, and a short
- * pattern running fast is worse. Taking the minimum across the tracks is what
- * makes the write weave safe rather than merely tempting: bound on the read
- * track alone and the dots would run visibly BACKWARDS beside forward-running
- * dashes at the top of the Speed slider, a defect that only ever appears at the
- * far end of a control.
+ * A track aliases when it advances more than `SAFE_PERIOD_FRACTION` of its own
+ * period in a frame, so what bounds the rate is `period / factor` — a short
+ * pattern is dangerous, and a short pattern running fast is worse. Taking the
+ * minimum across the tracks is what makes the write weave safe rather than
+ * merely tempting: bound on the read track alone and the dots would run visibly
+ * BACKWARDS beside forward-running dashes.
+ *
+ * No playback multiplier to divide by any more: the Speed slider was removed,
+ * and its factor went with it rather than staying as a divisor nothing can
+ * exercise. That headroom is why the flow ran at 85 px/s instead of the 116 the
+ * clamp below asks for.
  */
 const TIGHTEST_TRACK = Math.min(READ_PERIOD, WRITE_PERIOD / WRITE_SPEED_FACTOR);
 
-const MAX_DASH_SPEED = (TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE) / MAX_SPEED_FACTOR;
+const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
 
 /**
  * How fast the dashes crawl, in screen pixels per second. ONE rate, for every
@@ -145,12 +135,10 @@ const MAX_DASH_SPEED = (TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE) / MA
  * What motion still says is binary and worth keeping: `drawEdges` draws dashes
  * only when `attemptedRps > 0`, so a live path moves and a dead one does not.
  *
- * 116 is what the old coefficient produced for a typical board. The clamp is
- * what actually binds now — the write track's short, slightly-slower weave pulls
- * it to about 85 — and it is a clamp rather than an assertion precisely so
- * tightening either weave slows the flow instead of silently aliasing it. 85 is
- * still well clear of the 53 px/s that an earlier round found "reads as stalled
- * rather than as slow".
+ * 116 is what the old coefficient produced for a typical board, and it binds
+ * again now the Speed slider is gone — the aliasing bound sits near 339 with no
+ * multiplier reserved for. Still a clamp rather than a constant, so tightening
+ * either weave slows the flow instead of silently aliasing it.
  */
 export const FLOW_SPEED = Math.min(116, MAX_DASH_SPEED);
 

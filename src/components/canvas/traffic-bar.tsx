@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { ERROR_FLOOR, formatErrorRate, formatLatency, formatRps } from "@/engine/format";
 import { classEntryRates } from "@/engine/workload";
 import { cn } from "@/lib/utils";
-import { MAX_SPEED_FACTOR } from "@/render/flow-dashes";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -31,9 +30,6 @@ import type { ClassEntryRate } from "@/engine/workload";
 
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };
-// The ceiling comes from the renderer, which is where aliasing is a fact: past
-// its bound the flow dashes reverse. See `MAX_SPEED_FACTOR`.
-const SPEED = { min: 0.25, max: MAX_SPEED_FACTOR, step: 0.25 };
 
 interface SliderFieldProps {
   label: string;
@@ -57,11 +53,10 @@ export function TrafficBar() {
   const { workload } = useSolveInput();
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
-  const speedFactor = useInteraction((state) => state.speedFactor);
   const isRunning = useInteraction((state) => state.isRunning);
   const solution = useSolution();
 
-  const { setTrafficFactor, setSpeedFactor, setRunning } = interaction.getState();
+  const { setTrafficFactor, setRunning } = interaction.getState();
   const entries = classEntryRates(workload, trafficFactor);
 
   return (
@@ -86,14 +81,6 @@ export function TrafficBar() {
         range={TRAFFIC}
         format={(value) => `${value.toFixed(2).replace(/\.?0+$/, "")}x`}
         onValueChange={setTrafficFactor}
-      />
-
-      <SliderField
-        label="Speed"
-        value={speedFactor}
-        range={SPEED}
-        format={(value) => `${value}x`}
-        onValueChange={setSpeedFactor}
       />
 
       <div className="flex items-center gap-4 text-sm">
