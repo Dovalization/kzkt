@@ -4,12 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { z } from "zod";
 
-import { auth } from "@/auth";
+import { currentUser } from "@/auth";
 import { createSeedScene } from "@/engine/new-scene";
 import { Scene, WorkloadSpec } from "@/engine/schema";
 import { createDefaultWorkload } from "@/engine/workload";
 import * as designs from "@/lib/designs";
-import { isAuthConfigured } from "@/lib/env";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
@@ -28,13 +27,11 @@ const DesignId = z.string().min(1);
  * account — and wrong for anything needing live user state.
  */
 async function requireUserId(): Promise<string | null> {
-  // Same guard as `page.tsx`: a Server Action is a public endpoint, reachable
-  // whatever the UI shows, and `auth()` throws rather than returning nothing
-  // when no OAuth app is configured.
-  if (!isAuthConfigured) return null;
-
-  const session = await auth();
-  return session?.user?.id ?? null;
+  // A Server Action is a public endpoint, reachable whatever the UI shows, so
+  // this runs on every one of them — `currentUser` carries the unconfigured
+  // guard `auth()` needs and would otherwise be repeated here.
+  const user = await currentUser();
+  return user?.id ?? null;
 }
 
 export async function createDesign(): Promise<Result<{ id: string }>> {

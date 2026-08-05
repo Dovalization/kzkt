@@ -1,6 +1,6 @@
 import GitHub from "next-auth/providers/github";
 
-import { isAuthConfigured } from "@/lib/env";
+import { getEnv } from "@/lib/env";
 
 import type { NextAuthConfig } from "next-auth";
 
@@ -17,10 +17,13 @@ import type { NextAuthConfig } from "next-auth";
  *
  * Providers are empty when auth is unconfigured rather than the whole module
  * throwing, so a fresh clone runs. See `env.ts` for why that is the invariant
- * and not a convenience.
+ * and not a convenience — and for why checking the one variable this provider
+ * needs is the same answer as checking all four.
  */
+const { AUTH_GITHUB_ID } = getEnv();
+
 export default {
-  providers: isAuthConfigured ? [GitHub] : [],
+  providers: AUTH_GITHUB_ID ? [GitHub] : [],
   pages: {
     signIn: "/sign-in",
   },

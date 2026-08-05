@@ -1,7 +1,7 @@
-import { signInWithGitHub, signOutOfAccount } from "@/app/actions";
-import { auth } from "@/auth";
+import { signInWithGitHub } from "@/app/actions";
+import { sessionStatus } from "@/auth";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
-import { isAuthConfigured } from "@/lib/env";
 
 /**
  * The account strip at the top of the sidebar.
@@ -16,11 +16,10 @@ import { isAuthConfigured } from "@/lib/env";
  * cannot exist.
  */
 export async function AccountPanel() {
-  if (!isAuthConfigured) return null;
+  const session = await sessionStatus();
+  if (session.status === "unconfigured") return null;
 
-  const session = await auth();
-
-  if (!session?.user) {
+  if (session.status === "unauthenticated") {
     return (
       <form action={signInWithGitHub} className="flex flex-col gap-2">
         <p className="text-sm leading-snug text-muted-foreground">
@@ -38,11 +37,7 @@ export async function AccountPanel() {
       <span className="truncate text-sm text-muted-foreground">
         {session.user.name ?? session.user.email}
       </span>
-      <form action={signOutOfAccount}>
-        <Button type="submit" size="xs" variant="ghost">
-          Sign out
-        </Button>
-      </form>
+      <SignOutButton />
     </div>
   );
 }

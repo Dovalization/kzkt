@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { signInWithGitHub } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { isAuthConfigured } from "@/lib/env";
+import { getEnv } from "@/lib/env";
 
 import type { Metadata } from "next";
 
@@ -20,7 +20,8 @@ export const metadata: Metadata = {
  * old link in a deploy that has no OAuth app.
  */
 export default function SignInPage() {
-  if (!isAuthConfigured) redirect("/");
+  const { AUTH_GITHUB_ID } = getEnv();
+  if (!AUTH_GITHUB_ID) redirect("/");
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">

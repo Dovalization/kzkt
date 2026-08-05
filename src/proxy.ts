@@ -1,6 +1,8 @@
+import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
 import authConfig from "@/auth.config";
+import { getEnv } from "@/lib/env";
 
 /**
  * Next 16's name for middleware.
@@ -18,8 +20,21 @@ import authConfig from "@/auth.config";
  * and the one middleware cannot make.
  */
 const { auth } = NextAuth(authConfig);
+const { AUTH_SECRET } = getEnv();
 
-export const proxy = auth;
+/**
+ * Guarded on `AUTH_SECRET` for the same reason `sessionStatus` is, and on that
+ * variable because it is the one Auth.js throws `MissingSecret` about. Here the
+ * throw lands on EVERY request — this runs before the route does. The pages
+ * themselves were already guarded, so an unconfigured clone still answered
+ * correctly; what it also did was log a stack trace per request on the path
+ * invariant 12 promises works.
+ *
+ * Skipping the middleware outright rather than catching the throw: with no OAuth
+ * app there is no session cookie in existence, so there is nothing to refresh
+ * and this has no work to do. `NextResponse.next()` is that said out loud.
+ */
+export const proxy = AUTH_SECRET ? auth : () => NextResponse.next();
 
 export const config = {
   // Skip static assets and the auth routes themselves; refreshing a cookie on

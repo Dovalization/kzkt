@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-import { auth } from "@/auth";
+import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { type OpenDesign, Workspace } from "@/components/canvas/workspace";
 import { getDesign } from "@/lib/designs";
-import { isAuthConfigured } from "@/lib/env";
 import { loadComponentRegistry } from "@/lib/registry";
 
 // A malformed component definition fails here, during prerender, rather than
@@ -49,16 +48,13 @@ const SearchParams = z.object({
  * an id that behaves differently when it exists is an enumeration oracle.
  */
 async function openDesign(designId: string | undefined): Promise<OpenDesign | undefined> {
-  // `isAuthConfigured` before `auth()`, because Auth.js throws MissingSecret
-  // rather than returning an empty session when no OAuth app is set up. Without
-  // this, `?design=…` on a fresh clone logs a stack trace on a path invariant 12
-  // promises works — it renders the draft either way, which is exactly why it
-  // survived a green build and a browser check that never opened that URL
-  // unconfigured.
-  if (!designId || !isAuthConfigured) return undefined;
+  if (!designId) return undefined;
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  // `currentUser` rather than `auth()`, because an unconfigured clone has no
+  // session to read and Auth.js throws MissingSecret rather than saying so —
+  // `auth.ts` carries the full reasoning. Unconfigured and signed-out land in
+  // the same place here: `?design=…` renders the local draft either way.
+  const userId = (await currentUser())?.id;
   if (!userId) return undefined;
 
   const design = await getDesign(userId, designId);
@@ -75,7 +71,8 @@ async function openDesign(designId: string | undefined): Promise<OpenDesign | un
  * that autosaves to this browser and needs no account at all.
  */
 export default async function Page({ searchParams }: PageProps) {
-  const { design } = SearchParams.parse(await searchParams);
+  const { design: designId } = SearchParams.parse(await searchParams);
+  const design = await openDesign(designId);
 
-  return <Workspace account={<AccountPanel />} design={await openDesign(design)} />;
+  return <Workspace account={<AccountPanel />} design={design} />;
 }
