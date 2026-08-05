@@ -154,8 +154,9 @@ functions. Re-ask if the vocabulary is still moving when there are twenty rules.
 
 Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/engine/schema.ts`](../src/engine/schema.ts).
 
-Four document kinds — `ComponentDef`, `Rule`, `Scenario`, `Scene`. All plain data, all
-diffable, none containing renderer state. The engine hardcodes none of them.
+Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
+`Scenario`) and one design the user authors (`Scene`). All plain data, all diffable, none
+containing renderer state. The engine hardcodes none of them.
 
 **The one constraint that makes it work:** the solver simulates **seven archetypes**
 (`client`, `proxy`, `service`, `datastore`, `cache`, `queue`, `stream`). Contributors

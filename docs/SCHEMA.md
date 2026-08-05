@@ -1,6 +1,14 @@
 # System Design Canvas — schema v0.1 (draft)
 
-Four document kinds. All plain data, all diffable, none containing renderer state.
+Four schema files — one header, two very different lives. `ComponentDef`, `Rule` and
+`Scenario` are **registry entries**: contributors write them, the build validates them,
+and nothing mutates them at runtime. `Scene` is **the design**: the user authors it in
+the app, commands mutate it, and it alone has undo, a content hash and a save. What they
+share is `SchemaFileBase` — `schema:`, `id:`, `meta:` — and not much else, which is why
+"document" is reserved here for the Scene, the thing `documentSlot` and `StoredDocument`
+are about.
+
+All plain data, all diffable, none containing renderer state.
 
 | Kind           | What it is                  | Who writes it        |
 | -------------- | --------------------------- | -------------------- |

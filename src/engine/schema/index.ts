@@ -2,8 +2,9 @@
  * System Design Canvas — core schema
  * v0.1 — draft
  *
- * Four document kinds, all serialisable, all diffable, none containing
- * renderer state:
+ * Four schema files — three contributed registry entries and one design the
+ * user authors — all serialisable, all diffable, none containing renderer
+ * state:
  *
  *   ComponentDef  what a block IS          (contributed, data-only)
  *   Rule          a static check            (contributed, data-only)
