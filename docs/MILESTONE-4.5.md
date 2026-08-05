@@ -233,6 +233,15 @@ So the arm is owed on the schema's own stated principle, independent of this rul
 field on `NodePredicate`, one `ifStated` line in `predicates.ts` beside `skewPenalty`, and
 the rule can say `hitRate: { gte: 0.8 }` and mean it.
 
+**Matched on the miss edge, not on the cache.** A node matcher fires on a cache with
+nothing connected behind it, where "it hands the reads to what is behind it" is a sentence
+about nothing — and a rule that is vacuously true on a half-drawn design is exactly how the
+corpus loses the credibility it is written to protect. `EdgePredicate.from` takes a whole
+`NodePredicate` and exists for this ("almost every useful edge rule is really about an
+endpoint"), so it needed no new arm: an edge out of the cache cannot exist without an
+origin on the other end. The mark lands on the miss edge, which reads better than the node
+did — the thing the message points at is the thing the mark is attached to.
+
 **Deliberately not attempted:** a counterfactual solve — "what would the origin's
 utilisation be at `hitRate: 0`". That is a second fixed point per cache, and the hit rate
 is the amplification factor already. If the sharper claim is ever wanted, it is a solver

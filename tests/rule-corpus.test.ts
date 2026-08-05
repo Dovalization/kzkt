@@ -381,6 +381,18 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(marginal, 1)).not.toContain("cache.single-instance");
   });
 
+  it("cache.single-instance: nothing about a cache with nothing behind it", () => {
+    // The reason this rule matches the miss edge and not the cache. Its claim
+    // is that the reads land on the origin, and a cache nobody connected a
+    // store to has no origin for them to land on — the sentence would be
+    // about nothing. A half-drawn design is allowed to be half-drawn
+    // (invariant 6); what it must not draw is a finding that is vacuously
+    // true, which is the failure mode the whole corpus is written against.
+    const dangling = design([CLIENT, cache(1)], [edge("client-cache", "client", "cache")]);
+
+    expect(firedOn(dangling, 1)).not.toContain("cache.single-instance");
+  });
+
   it("cache.on-write-path: nothing about writes going to a store", () => {
     // Writes reaching a datastore is where writes are supposed to go. The rule
     // is about what receives them, not about their existence — without this it

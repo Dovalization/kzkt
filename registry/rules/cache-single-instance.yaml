@@ -23,14 +23,24 @@ explain: >-
   strategy and request coalescing are real answers too, and this tool models
   neither, so it says what it can see and stops.
 
+# Matched on the miss edge rather than on the cache, because the claim needs
+# somewhere for the load to GO. A node matcher fires on a cache with nothing
+# behind it, where "it hands the reads to what is behind it" is a sentence about
+# nothing — the disconnected cache is a half-drawn design, and a rule that is
+# vacuously true on one is how a corpus loses its credibility.
+#
+# `from` exists for exactly this, and needs no new predicate: an edge out of the
+# cache cannot exist unless there is an origin on the other end of it.
 match:
-  kind: node
+  kind: edge
   where:
-    node:
-      archetype: cache
-      replicas: { eq: 1 }
-      # 1 / (1 - 0.8) — five times the read load arriving at the origin at
-      # once, which is a regime change rather than a bump. Below this the
-      # multiplier is small enough that headroom for ordinary growth covers
-      # it, and a warning would be noise on a cache doing little.
-      hitRate: { gte: 0.8 }
+    edge:
+      from:
+        node:
+          archetype: cache
+          replicas: { eq: 1 }
+          # 1 / (1 - 0.8) — five times the read load arriving at the origin at
+          # once, which is a regime change rather than a bump. Below this the
+          # multiplier is small enough that headroom for ordinary growth covers
+          # it, and a warning would be noise on a cache doing little.
+          hitRate: { gte: 0.8 }
