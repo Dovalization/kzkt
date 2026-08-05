@@ -47,7 +47,7 @@ function DesignRow({ design }: DesignRowProps) {
 
   return (
     <li className="flex items-center justify-between gap-4 py-3">
-      <Link href={`/?design=${design.id}`} className="flex min-w-0 flex-col">
+      <Link href={`/designs/${design.id}`} className="flex min-w-0 flex-col">
         <span className="truncate text-base underline-offset-4 hover:underline">
           {design.title}
         </span>

@@ -7,6 +7,7 @@ import { loadComponentRegistry } from "@/lib/registry";
 import { createSceneStore } from "@/store/scene-store";
 
 import type { Scene, WorkloadSpec } from "@/engine/schema";
+import type { CanvasMode } from "@/lib/canvas-mode";
 
 /**
  * IndexedDB in memory. Mocking the storage rather than the module under test
@@ -30,6 +31,16 @@ vi.mock("idb-keyval", () => ({
 const REGISTRY = loadComponentRegistry();
 const SCENE_KEY = "sdc:scene";
 const QUARANTINE_KEY = "sdc:scene:rejected";
+
+const DRAFT: CanvasMode = { mode: "draft" };
+
+/** Only the id reaches `documentSlot`; the scene is what the type needs, not what it reads. */
+const design = (id: string): CanvasMode => ({
+  mode: "design",
+  design: { id, scene: createSeedScene(() => crypto.randomUUID()) },
+});
+
+const scenario = (scenarioId: string): CanvasMode => ({ mode: "scenario", scenarioId });
 
 const store = () =>
   createSceneStore(
@@ -227,10 +238,16 @@ describe("restoreDocument", () => {
 });
 
 describe("documentSlot", () => {
-  it("gives the draft and each design a slot of its own", () => {
-    expect(documentSlot()).toBe("sdc:scene");
-    expect(documentSlot("abc")).toBe("sdc:design:abc");
-    expect(documentSlot("abc")).not.toBe(documentSlot("def"));
+  it("gives the draft, each design and each scenario a slot of its own", () => {
+    expect(documentSlot(DRAFT)).toBe("sdc:scene");
+    expect(documentSlot(design("abc"))).toBe("sdc:design:abc");
+    expect(documentSlot(design("abc"))).not.toBe(documentSlot(design("def")));
+
+    // A scenario is neither the draft nor a saved design, so it namespaces
+    // apart from both — leaving a problem and coming back has to find the work
+    // where you left it, without that work being what `/draft` shows.
+    expect(documentSlot(scenario("feed.read-path"))).toBe("sdc:scenario:feed.read-path");
+    expect(documentSlot(scenario("feed.read-path"))).not.toBe(documentSlot(DRAFT));
   });
 
   it("does not let a design write over the local draft", () => {
@@ -242,7 +259,7 @@ describe("documentSlot", () => {
       createSeedScene(() => crypto.randomUUID(), "My draft"),
       createDefaultWorkload("any"),
     );
-    const stopDraft = startAutosave(draft, documentSlot(), { debounceMs: 500 });
+    const stopDraft = startAutosave(draft, documentSlot(DRAFT), { debounceMs: 500 });
     draft.getState().dispatch({ op: "setReplicas", nodeId: nodeId(draft), replicas: 2 }, "scaled");
     stopDraft();
 
@@ -250,27 +267,29 @@ describe("documentSlot", () => {
       createSeedScene(() => crypto.randomUUID(), "Cloud design"),
       createDefaultWorkload("any"),
     );
-    const stopOpened = startAutosave(opened, documentSlot("abc"), { debounceMs: 500 });
+    const stopOpened = startAutosave(opened, documentSlot(design("abc")), { debounceMs: 500 });
     opened
       .getState()
       .dispatch({ op: "setReplicas", nodeId: nodeId(opened), replicas: 7 }, "scaled");
     stopOpened();
 
-    expect(sceneIn(documentSlot()).title).toBe("My draft");
-    expect(sceneIn(documentSlot("abc")).title).toBe("Cloud design");
+    expect(sceneIn(documentSlot(DRAFT)).title).toBe("My draft");
+    expect(sceneIn(documentSlot(design("abc"))).title).toBe("Cloud design");
   });
 
   it("quarantines into the slot's own bin, not a shared one", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    stored.set(documentSlot("abc"), { scene: { schema: "sdc/scene@1", nodes: "not an array" } });
-    stored.set(documentSlot(), {
+    stored.set(documentSlot(design("abc")), {
+      scene: { schema: "sdc/scene@1", nodes: "not an array" },
+    });
+    stored.set(documentSlot(DRAFT), {
       scene: createSeedScene(() => crypto.randomUUID(), "Untouched draft"),
     });
 
-    await expect(restoreDocument(documentSlot("abc"), REGISTRY)).resolves.toBeNull();
+    await expect(restoreDocument(documentSlot(design("abc")), REGISTRY)).resolves.toBeNull();
 
     expect(stored.has("sdc:design:abc:rejected")).toBe(true);
-    expect(sceneIn(documentSlot()).title).toBe("Untouched draft");
+    expect(sceneIn(documentSlot(DRAFT)).title).toBe("Untouched draft");
   });
 });
 

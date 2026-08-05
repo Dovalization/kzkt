@@ -4,14 +4,14 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
-import { createSeedScene } from "@/engine/new-scene";
+import { createScenarioSeedScene, createSeedScene } from "@/engine/new-scene";
 import { createDefaultWorkload } from "@/engine/workload";
 import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
 import { getEnv } from "@/lib/env";
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/lib/registry";
 import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
 
-import type { OpenDesign } from "./workspace";
+import type { CanvasMode } from "@/lib/canvas-mode";
 import type { ReactNode } from "react";
 
 /**
@@ -35,27 +35,52 @@ declare global {
 
 interface SceneProviderProps {
   children: ReactNode;
-  /** A design opened from the cloud. Absent means this is the local draft. */
-  design?: OpenDesign | undefined;
+  canvas: CanvasMode;
 }
 
-export function SceneProvider({ children, design }: SceneProviderProps) {
+/**
+ * The document each kind opens with.
+ *
+ * A design brings its own. A scenario is seeded with the fixed entry node id
+ * its `workload.classes[].source` was written against, and takes the
+ * scenario's workload rather than a default — that is what makes the traffic
+ * panel read the problem's split from the first frame.
+ */
+const initialDocument = (canvas: CanvasMode) => {
+  if (canvas.mode === "design") {
+    const { scene, workload } = canvas.design;
+    // The workload names its source node, so it cannot be built before there is
+    // a scene to point at. A design that saved one brings it; a default is what
+    // a design predating the column gets.
+    return { scene, workload: workload ?? createDefaultWorkload(scene.nodes[0]?.id ?? "") };
+  }
+
+  if (canvas.mode === "scenario") {
+    const scenario = SCENARIOS.get(canvas.scenarioId);
+    if (scenario) {
+      return {
+        scene: createScenarioSeedScene(() => crypto.randomUUID(), scenario),
+        workload: scenario.workload,
+      };
+    }
+  }
+
+  const scene = createSeedScene(() => crypto.randomUUID());
+  return { scene, workload: createDefaultWorkload(scene.nodes[0]?.id ?? "") };
+};
+
+export function SceneProvider({ children, canvas }: SceneProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   const [store] = useState(() => {
-    const scene = design?.scene ?? createSeedScene(() => crypto.randomUUID());
-    // The workload names its source node, so it cannot be built before there is
-    // a scene to point at — which is also why the seed scene must have a node.
-    // A design that saved one brings it; a default is what a design predating
-    // the column gets, and it is what a fresh draft starts with.
-    const workload = design?.workload ?? createDefaultWorkload(scene.nodes[0]?.id ?? "");
+    const { scene, workload } = initialDocument(canvas);
     return createSceneStore(scene, workload);
   });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
   // overwrote the anonymous draft; see `documentSlot`.
-  const slot = documentSlot(design?.id);
+  const slot = documentSlot(canvas);
 
   useEffect(() => {
     // A cloud design loads what the server sent, because that is what was asked
@@ -63,7 +88,10 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
     // lose the work — but nothing reads it back yet, so unsaved local changes
     // are recoverable rather than surfaced. Choosing between a newer local copy
     // and a newer server one needs a prompt, and that is not this step.
-    if (design) return;
+    //
+    // A scenario DOES restore: its slot is the only copy there is, so leaving
+    // and coming back to a problem has to find the work where you left it.
+    if (canvas.mode === "design") return;
 
     // `restoreScene` is async and this effect runs twice under Strict Mode, so
     // a resolved restore can land after the component has moved on. Same guard
@@ -79,7 +107,7 @@ export function SceneProvider({ children, design }: SceneProviderProps) {
     return () => {
       active.current = false;
     };
-  }, [store, design, slot]);
+  }, [store, canvas, slot]);
 
   useEffect(() => startAutosave(store, slot), [store, slot]);
 

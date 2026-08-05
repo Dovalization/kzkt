@@ -5,6 +5,7 @@ import { findIntegrityProblems } from "@/engine/scene-integrity";
 import { Scene, WorkloadSpec } from "@/engine/schema";
 
 import type { ComponentDef } from "@/engine/schema";
+import type { CanvasMode } from "@/lib/canvas-mode";
 import type { SceneStore } from "@/store/scene-store";
 
 /**
@@ -54,9 +55,20 @@ const StoredPayload = z.union([
  * *as* your draft. Two documents, one key, and the second one silently ate the
  * first — which is the failure the two paths were meant to be distinct to
  * avoid, so a green build and a passing suite proved nothing here.
+ *
+ * A scenario gets its own namespace for the same reason and one of its own: it
+ * is neither the draft nor a saved design, and the work you do inside one has
+ * to survive leaving and coming back without being the thing `/draft` shows.
  */
-export function documentSlot(designId?: string): string {
-  return designId ? `sdc:design:${designId}` : DRAFT_SLOT;
+export function documentSlot(canvas: CanvasMode): string {
+  switch (canvas.mode) {
+    case "draft":
+      return DRAFT_SLOT;
+    case "design":
+      return `sdc:design:${canvas.design.id}`;
+    case "scenario":
+      return `sdc:scenario:${canvas.scenarioId}`;
+  }
 }
 
 /**

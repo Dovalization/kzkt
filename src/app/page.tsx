@@ -1,78 +1,112 @@
-import { z } from "zod";
+import Link from "next/link";
+
+import { PencilRuler, Target } from "lucide-react";
 
 import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { type OpenDesign, Workspace } from "@/components/canvas/workspace";
-import { getDesign } from "@/lib/designs";
-import { loadComponentRegistry } from "@/lib/registry";
+import { DesignList } from "@/components/designs/design-list";
+import { listDesigns } from "@/lib/designs";
+import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
 
 // A malformed component definition fails here, during prerender, rather than
 // lazily at the first solve with a NaN three layers from its cause. The build
-// script already validates the same files, so this is the second of two gates —
-// it catches a generated bundle that stopped matching the schema. The client
-// loads the map again in `scene-provider.tsx`, where the engine actually uses
-// it; this call is here for the failure, not the value.
+// script already validates the same files, so this is the second of two gates.
 loadComponentRegistry();
 
-interface PageProps {
-  /** Next's own type: a repeated key arrives as an array, an absent one as undefined. */
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+interface StatProps {
+  label: string;
+  value: string;
+}
+
+interface StartCardProps {
+  href: string;
+  title: string;
+  blurb: string;
+  icon: typeof Target;
 }
 
 /**
- * A URL is user input, so it is parsed rather than destructured.
+ * The way in: the two things you can start, and what you have already saved.
  *
- * `.catch(undefined)` on the field rather than a `safeParse` at the call site,
- * because every way this can be wrong has the same answer: no design, show the
- * local draft. `?design=` gives an empty string, `?design=a&design=b` gives an
- * array, and a hand-typed URL gives anything — none of it worth an error page,
- * and all of it the body below would otherwise have to handle.
- *
- * The payoff is downstream: `design` is a non-empty string or absent, with no
- * third case anywhere after this line.
+ * Both cards go to a canvas that needs no account — a draft and a scenario are
+ * local, and the account only ever adds saving across devices. The designs list
+ * below is the part that appears when there is one.
  */
-const SearchParams = z.object({
-  design: z.string().min(1).optional().catch(undefined),
-});
-
-/**
- * Every way of not opening a design, answered once.
- *
- * The alternative spreads the same question across the page body — no id, no
- * session, no row, not yours — and each of those reads as a separate condition
- * when they are one: the canvas either has a saved design behind it or it is a
- * local draft.
- *
- * The lookup is scoped by the session, so a guessed id returns nothing and
- * falls back to the draft. Same reasoning as `notFound()` in `lib/result.ts`:
- * an id that behaves differently when it exists is an enumeration oracle.
- */
-async function openDesign(designId: string | undefined): Promise<OpenDesign | undefined> {
-  if (!designId) return undefined;
-
-  // `currentUser` rather than `auth()`, because an unconfigured clone has no
-  // session to read and Auth.js throws MissingSecret rather than saying so —
-  // `auth.ts` carries the full reasoning. Unconfigured and signed-out land in
-  // the same place here: `?design=…` renders the local draft either way.
+export default async function MenuPage() {
+  const scenarios = [...loadScenarioRegistry().values()];
+  const components = loadComponentRegistry();
   const userId = (await currentUser())?.id;
-  if (!userId) return undefined;
+  const designs = userId ? await listDesigns(userId) : [];
 
-  const design = await getDesign(userId, designId);
-  if (!design) return undefined;
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-8 px-6 py-12">
+      <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-5">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-medium">System Design Canvas</h1>
+          <p className="text-base text-muted-foreground">
+            Assemble a system, turn the traffic up, watch what breaks.
+          </p>
+        </div>
+        <div className="flex gap-6">
+          <Stat label="Components" value={String(components.size)} />
+          <Stat label="Scenarios" value={String(scenarios.length)} />
+        </div>
+      </header>
 
-  // `?? undefined` rather than passing the null through: the column is nullable
-  // because a design predating it has no workload, and "absent" is what the
-  // provider already answers with a default.
-  return { id: design.id, scene: design.scene, workload: design.workload ?? undefined };
+      <div className="grid gap-4 sm:grid-cols-2">
+        <StartCard
+          href="/draft"
+          title="Draft"
+          blurb="A blank canvas. Build anything; nothing is graded."
+          icon={PencilRuler}
+        />
+        <StartCard
+          href="/scenarios"
+          title="Scenarios"
+          blurb="Start from a real problem, with objectives that grade live."
+          icon={Target}
+        />
+      </div>
+
+      {/* Only when there is something to list. A permanent empty "Designs"
+          panel over a signed-out canvas would advertise an account as the
+          point, which invariant 12 says it is not. */}
+      {designs.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm tracking-wide text-muted-foreground uppercase">Your designs</h2>
+          <DesignList designs={designs} />
+        </section>
+      )}
+
+      <div className="mt-auto border-t border-border pt-5">
+        <AccountPanel />
+      </div>
+    </main>
+  );
 }
 
-/**
- * `?design=<id>` opens a saved design. Without it the canvas is a local draft
- * that autosaves to this browser and needs no account at all.
- */
-export default async function Page({ searchParams }: PageProps) {
-  const { design: designId } = SearchParams.parse(await searchParams);
-  const design = await openDesign(designId);
+function Stat({ label, value }: StatProps) {
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <span className="font-mono text-[10.5px] tracking-[0.14em] text-muted-foreground uppercase">
+        {label}
+      </span>
+      <span className="font-mono text-lg tabular-nums">{value}</span>
+    </div>
+  );
+}
 
-  return <Workspace account={<AccountPanel />} design={design} />;
+function StartCard({ href, title, blurb, icon: Icon }: StartCardProps) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-4 border border-border p-6 transition-colors duration-150 hover:border-primary hover:bg-accent/40"
+    >
+      <Icon aria-hidden className="size-10 shrink-0 text-primary" />
+      <span className="flex flex-col gap-1.5">
+        <span className="text-lg font-medium">{title}</span>
+        <span className="text-sm leading-snug text-muted-foreground">{blurb}</span>
+      </span>
+    </Link>
+  );
 }

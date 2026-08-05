@@ -13,7 +13,7 @@ import { SceneProvider } from "./scene-provider";
 import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
-import type { Scene, WorkloadSpec } from "@/engine/schema";
+import type { CanvasMode } from "@/lib/canvas-mode";
 import type { ReactNode } from "react";
 
 /**
@@ -35,32 +35,13 @@ interface WorkspaceProps {
    * keeps session reads off the client entirely.
    */
   account: ReactNode;
-  /**
-   * Spelled `| undefined` rather than left to `?` alone, so the page can pass
-   * the result of a lookup straight through. Under
-   * `exactOptionalPropertyTypes` an optional prop refuses an explicit
-   * `undefined`, which forces callers into a conditional spread to express the
-   * same thing.
-   */
-  design?: OpenDesign | undefined;
+  /** Which of the three canvases this is — see `CanvasMode`. */
+  canvas: CanvasMode;
 }
 
-/**
- * A design opened from the cloud: the row's id, and the document to start from.
- *
- * The workload is absent for a design saved before it was stored, not for one
- * that has none — every solve needs a workload, so the provider supplies a
- * default rather than treating this as an empty traffic model.
- */
-export interface OpenDesign {
-  id: string;
-  scene: Scene;
-  workload?: WorkloadSpec | undefined;
-}
-
-export function Workspace({ account, design }: WorkspaceProps) {
+export function Workspace({ account, canvas }: WorkspaceProps) {
   return (
-    <SceneProvider design={design}>
+    <SceneProvider canvas={canvas}>
       <InteractionProvider>
         <SolutionProvider>
           <FindingsProvider>
@@ -83,10 +64,10 @@ export function Workspace({ account, design }: WorkspaceProps) {
                   anything" this file can ask before committing to render a divider.
                 */}
                 <div className="border-b border-border p-4 empty:hidden">{account}</div>
-                {design && (
+                {canvas.mode === "design" && (
                   <>
                     <div className="p-4">
-                      <SaveButton designId={design.id} />
+                      <SaveButton designId={canvas.design.id} />
                     </div>
                     <Separator />
                   </>
