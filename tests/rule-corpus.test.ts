@@ -435,3 +435,41 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(chain(6, 8, { retry: { attempts: 3 } }), 1)).not.toContain("solve.retry-storm");
   });
 });
+
+/**
+ * The archetypes a rule names, actually reachable.
+ *
+ * `spof.single-instance-store` has matched `[datastore, cache, queue, stream]`
+ * since Phase 3, and until Phase 4.5 the last two named nothing a design could
+ * contain — the registry shipped four archetypes of the seven the solver
+ * simulates. A matcher arm no component can satisfy is the defect `CLAUDE.md`
+ * keeps flagging on `inContainer`: it reads as coverage and tests as nothing.
+ */
+describe("a rule matching a whole archetype list", () => {
+  it("spof: fires on a single-instance queue, not only on a store", () => {
+    const singleBroker = design(
+      [CLIENT, api(3), { id: "q", component: "queue.broker", replicas: 1 }],
+      [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
+    );
+
+    expect(firedOn(singleBroker, 0)).toContain("spof.single-instance-store");
+  });
+
+  it("spof: fires on a single-instance stream too", () => {
+    const singleLog = design(
+      [CLIENT, api(3), { id: "log", component: "stream.log", replicas: 1 }],
+      [edge("client-api", "client", "api"), edge("api-log", "api", "log", { mode: "async" })],
+    );
+
+    expect(firedOn(singleLog, 0)).toContain("spof.single-instance-store");
+  });
+
+  it("spof: says nothing once the broker is replicated", () => {
+    const replicated = design(
+      [CLIENT, api(3), { id: "q", component: "queue.broker", replicas: 3 }],
+      [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
+    );
+
+    expect(firedOn(replicated, 0)).not.toContain("spof.single-instance-store");
+  });
+});

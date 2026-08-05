@@ -1,0 +1,87 @@
+schema: sdc/component@1
+id: queue.broker
+name: Message Queue
+archetype: queue
+category: Async
+summary: >-
+  Takes work now and hands it over later. A spike the consumer cannot serve
+  becomes a backlog rather than a wall of errors — the requests survive, and the
+  wait is what grows. Put one in front of anything whose load arrives faster than
+  it can be done.
+
+doesNot:
+  - Does NOT make the consumer faster — it changes a rejection into a delay
+  - Does NOT bound that delay; a backlog that never drains is unbounded latency, not resilience
+  - Does NOT help a synchronous caller waiting for the answer — that call still waits
+
+icon: queue
+
+ports:
+  in:
+    - key: publish
+      label: Published to
+      required: true
+      accepts: [service, proxy, client]
+  out:
+    - key: consume
+      label: Consumed by
+      accepts: [service, stream]
+
+params:
+  - key: queueDepth
+    label: Max depth
+    kind: number
+    unit: count
+    min: 100
+    max: 10000000
+    step: 100
+    scale: log
+    default: 100000
+    affects: [queueDepth]
+    help: >-
+      How much can wait before the queue starts refusing. A deep queue trades
+      errors for latency; an unbounded one trades them for both, eventually.
+
+  - key: serviceTimeMs
+    label: Enqueue time (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 500
+    step: 1
+    default: 3
+    affects: [serviceTimeMs]
+    help: The cost of accepting the message, not of doing the work it describes.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Delivery guarantee, visibility timeout, dead-letter policy...
+
+capacity:
+  rpsPerReplica: 30000
+  serviceTimeMs:
+    p50: 3
+    p99: 15
+  concurrency: 4096
+  queueDepth: 100000
+  shedAbove: 0.99
+  baseErrorRate: 0.0002
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A managed broker partition accepting small messages. Brokers are
+        usually not the bottleneck; the consumer behind them is, which is the
+        lesson this component exists to make visible.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        Accepting the message and acknowledging it. The work it describes costs
+        whatever the consumer costs, and that is a different node.
+    queueDepth:
+      tier: estimate
+      note: >-
+        Deliberately large, so a backlog is what a reader sees before a
+        rejection is. The default is a choice about teaching, not a measurement.

@@ -1,0 +1,81 @@
+schema: sdc/component@1
+id: net.load_balancer
+name: Load Balancer
+archetype: proxy
+category: Traffic & Edge
+summary: >-
+  Spreads requests across replicas and adds a hop. Cheap per request and hard to
+  saturate, which is exactly why it is rarely the thing that breaks — but every
+  call behind it now waits on one more machine, and its own failure takes
+  everything behind it with it.
+
+doesNot:
+  - Does NOT add capacity — it distributes load, it does not serve it
+  - Does NOT fix an overloaded pool; it spreads the same traffic over the same replicas
+  - Does NOT survive being a single instance any better than a datastore does
+
+icon: proxy
+
+ports:
+  in:
+    - key: requests
+      label: Requests
+      required: true
+      accepts: [client, proxy, service]
+  out:
+    - key: upstream
+      label: Upstream
+      accepts: [service, proxy, datastore, cache]
+
+params:
+  - key: serviceTimeMs
+    label: Added latency (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 200
+    step: 1
+    default: 2
+    affects: [serviceTimeMs]
+    help: Its own work only. A proxy's cost is the hop, not the handling.
+
+  - key: concurrency
+    label: Connections per replica
+    kind: number
+    min: 64
+    max: 65536
+    step: 64
+    scale: log
+    default: 8192
+    affects: [concurrency]
+    help: >-
+      In-flight connections one replica will hold. Reached long before its rps
+      ceiling when the pool behind it is slow.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: L4 or L7, health checks, sticky sessions, TLS termination...
+
+capacity:
+  rpsPerReplica: 50000
+  serviceTimeMs:
+    p50: 2
+    p99: 8
+  concurrency: 8192
+  queueDepth: 16384
+  shedAbove: 0.98
+  baseErrorRate: 0.0001
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A software load balancer doing L7 routing on a modern machine. An order
+        of magnitude above the app servers behind it, which is the point: this
+        is the component that should not be your ceiling.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        The hop, not the handling. Small enough that it only shows up in a
+        latency budget once several are chained.

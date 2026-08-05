@@ -19,7 +19,7 @@ grades and records already exists and already works live.
 | 0. The gate — findings withheld             | planned |
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
-| 3a. Three components — proxy, queue, stream | planned |
+| 3a. Three components — proxy, queue, stream | done    |
 | 3b. Two more scenarios                      | planned |
 | 4. Corpus and tests                         | planned |
 
@@ -145,6 +145,7 @@ engine one:
 ```
 archetypes the solver simulates   7   client proxy service datastore cache queue stream
 components in the registry        4   client       service datastore cache
+                        now       7   + net.load_balancer  queue.broker  stream.log
 ```
 
 `node-figures.ts` already declares figure rows for `proxy`, `queue` and `stream`.
@@ -163,6 +164,13 @@ reachable rather than declared.
 **Done when:** all seven archetypes have at least one component, a design can be built
 that fires `spof.single-instance-store` on a queue rather than a store, and
 `tests/registry-corpus.test.ts` guards the new ids the way it guards the four.
+
+**Closed 2026-08-05.** The guard turned out to be worth stating as coverage rather than as
+ids: `registry-corpus` now asserts that no archetype in `Archetype.options` is missing a
+component, which is the property the step is actually about and which a count of seven
+would not have caught. `rule-corpus` pins the other half — the SPOF rule firing on a
+single-instance queue and on a stream, and going quiet when the broker is replicated.
+Removing `queue.yaml` fails exactly those two tests and nothing else.
 
 ---
 

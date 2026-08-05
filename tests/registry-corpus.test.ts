@@ -34,11 +34,16 @@ describe("registry/components", () => {
     expect(registry.size).toBeGreaterThanOrEqual(3);
   });
 
-  it("covers distinct archetypes", () => {
-    // Not a shape check — the schema already rejects an unknown archetype. This
-    // asserts the corpus is worth solving against, rather than three services.
-    const archetypes = new Set([...registry.values()].map((component) => component.archetype));
-    expect(archetypes.size).toBeGreaterThanOrEqual(3);
+  it("gives every archetype the solver simulates something to place", () => {
+    // Coverage, not a count. An archetype with no component is a behaviour the
+    // engine implements and the palette cannot reach — which is the gap this
+    // corpus carried until Phase 4.5: seven simulated, four placeable, and
+    // `spof.single-instance-store` naming two archetypes that could not exist.
+    // The same reasoning `CLAUDE.md` applies to `inContainer`: machinery
+    // nothing can invoke reads as coverage.
+    const covered = new Set([...registry.values()].map((component) => component.archetype));
+
+    expect([...Archetype.options].filter((archetype) => !covered.has(archetype))).toEqual([]);
   });
 
   it("derives its archetype list from the schema", () => {

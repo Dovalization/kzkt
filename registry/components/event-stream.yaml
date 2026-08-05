@@ -1,0 +1,101 @@
+schema: sdc/component@1
+id: stream.log
+name: Event Stream
+archetype: stream
+category: Async
+summary: >-
+  An append-only log that many readers consume at their own pace. Unlike a queue,
+  reading does not remove — so a slow consumer falls behind rather than holding
+  anyone else up, and adding a second reader costs the writers nothing.
+
+doesNot:
+  - Does NOT remove on read — a slow consumer builds lag, it does not block the others
+  - Does NOT reorder across partitions; ordering is per key, and only per key
+  - Does NOT replace a queue for work that must be done exactly once by exactly one worker
+
+icon: stream
+
+ports:
+  in:
+    - key: produce
+      label: Produced by
+      required: true
+      accepts: [service, proxy, queue]
+  out:
+    - key: consume
+      label: Consumed by
+      accepts: [service, datastore, cache]
+
+params:
+  - key: partitions
+    label: Partitions
+    kind: number
+    unit: count
+    min: 1
+    max: 1024
+    step: 1
+    scale: log
+    default: 12
+    affects: [shardCount]
+    help: >-
+      The unit of parallelism. Consumers scale up to the partition count and no
+      further — a thirteenth reader on twelve partitions idles.
+
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 1
+    max: 20
+    step: 0.1
+    default: 1
+    affects: [keySkew]
+    help: >-
+      How much busier the hottest partition is than an even split. Ordering is
+      per key, so the key that gives you ordering is the key that concentrates load.
+
+  - key: serviceTimeMs
+    label: Append time (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 500
+    step: 1
+    default: 4
+    affects: [serviceTimeMs]
+    help: The cost of the append, not of anything a consumer later does with it.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Retention, partition key, consumer group layout...
+
+capacity:
+  rpsPerReplica: 40000
+  serviceTimeMs:
+    p50: 4
+    p99: 18
+  concurrency: 8192
+  queueDepth: 1000000
+  shedAbove: 0.99
+  baseErrorRate: 0.0002
+  sharding:
+    shardCount: 12
+    strategy: hash
+    keySkew: 1
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        One broker accepting batched appends. Streams are built to outrun their
+        consumers, and the interesting failure is lag rather than saturation.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        An append with the batch already assembled. Fast enough that a producer
+        rarely notices it, which is why lag shows up on the consumer instead.
+    queueDepth:
+      tier: estimate
+      note: >-
+        Retention rather than a buffer — a log holds far more than a queue
+        because nothing is removed when it is read.
