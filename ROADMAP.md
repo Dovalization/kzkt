@@ -280,7 +280,7 @@ reasoning in `CLAUDE.md` rather than as a gap.
 
 ### Phase 4 — A scenario becomes a loadable problem
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-05.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-4.md`.
 
 Narrower than this phase's name once promised. A picker seeds a fresh scene from a
@@ -289,15 +289,21 @@ mode's findings already stream live; one real scenario ships in `registry/scenar
 prove the pipeline against something that isn't a fixture. `Scenario` has been a complete,
 unimported schema since Phase 0 — this phase is almost entirely wiring, not invention.
 
-| Step                                         | State   |
-| -------------------------------------------- | ------- |
-| 0. Registry — scenario validation            | done    |
-| 1. Author one scenario                       | done    |
-| 2. Solve input — scenario overrides workload | done    |
-| 3. SLO readout                               | planned |
-| 4. Brief and requirements surface            | planned |
-| 5. Entry point — the picker                  | planned |
-| 6. Corpus and tests                          | planned |
+| Step                                         | State |
+| -------------------------------------------- | ----- |
+| 0. Registry — scenario validation            | done  |
+| 1. Author one scenario                       | done  |
+| 2. Solve input — scenario overrides workload | done  |
+| 3. SLO readout                               | done  |
+| 4. Brief and requirements surface            | done  |
+| 5. Entry point — the picker                  | done  |
+| 6. Corpus and tests                          | done  |
+
+Step 5 came out wider than scoped. "An item beside new design" would have put bundled
+registry content behind a login, since `/designs` redirects a signed-out reader to
+`/sign-in` — so scenarios took routes of their own, `?design=` became `/designs/[id]`, and
+`/` became a menu rather than a canvas. The gate decision was overturned on the record
+rather than worked around.
 
 The withhold-until-submit practice-mode gate and the guided `beats` sequence — what the
 phase's original one-liner actually described — are decided out at the gate and split into

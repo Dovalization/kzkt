@@ -24,15 +24,15 @@ has been a complete, unimported schema since Phase 0.
 
 ## Status
 
-| Step                                         | State   |
-| -------------------------------------------- | ------- |
-| 0. Registry — scenario validation            | done    |
-| 1. Author one scenario                       | done    |
-| 2. Solve input — scenario overrides workload | done    |
-| 3. SLO readout                               | done    |
-| 4. Brief and requirements surface            | done    |
-| 5. Entry point — the picker                  | done    |
-| 6. Corpus and tests                          | planned |
+| Step                                         | State |
+| -------------------------------------------- | ----- |
+| 0. Registry — scenario validation            | done  |
+| 1. Author one scenario                       | done  |
+| 2. Solve input — scenario overrides workload | done  |
+| 3. SLO readout                               | done  |
+| 4. Brief and requirements surface            | done  |
+| 5. Entry point — the picker                  | done  |
+| 6. Corpus and tests                          | done  |
 
 ---
 
@@ -363,7 +363,22 @@ in the same pass, and `/` became a menu rather than a canvas, with the draft at 
 
 **Done when:** `pnpm check` is green, and deleting `registry/scenarios/feed-read-path.yaml`
 makes exactly the tests that should fail, fail — nothing passes by accident because it
-never looked.
+never looked. — **Met.** 681 tests.
+
+Three of the four bullets landed with the steps that needed them: corpus coverage and the
+broken fixture with step 0, the SLO unit tests with step 3. The parity anchor is the one
+this step added, and it is not really about the numbers.
+
+Every other scenario test checks ONE link — the YAML parses, the seed design carries the
+right entry node, `autosaveSlot` namespaces it. `tests/scenario-solve.test.ts` runs the
+chain: registry, seeded design, `solve()`. Each link can hold while the chain does nothing,
+and the way that happens is silent — a `source` that stopped matching the entry node id
+injects no traffic and the solver reports a serene, entirely wrong zero. The anchor pins
+2,000 rps in and a 1,900/100 split, so that failure reads as a broken test rather than as a
+quiet day.
+
+The deletion check ran: removing the YAML fails `registry-corpus`, `scenario-solve` and
+`solution-provider`, and nothing else.
 
 ---
 
