@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { compareSolves } from "@/engine/counterfactual";
 import { formatErrorRate, formatLatency } from "@/engine/format";
 import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
@@ -131,59 +132,62 @@ export function DesignDiff() {
   const lines = changeLines(diff, before, input.scene);
 
   return (
-    <section className="flex flex-col gap-3 border-t border-border p-4">
-      <header className="flex items-baseline justify-between gap-2">
-        <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
-          {`Compared with ${label}`}
-        </h3>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="shrink-0 text-muted-foreground"
-          onClick={() => {
-            interaction.getState().setComparisonCursor(undefined);
-          }}
-        >
-          Clear
-        </Button>
-      </header>
+    <>
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <header className="flex items-baseline justify-between gap-2">
+          <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
+            {`Compared with ${label}`}
+          </h3>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="shrink-0 text-muted-foreground"
+            onClick={() => {
+              interaction.getState().setComparisonCursor(undefined);
+            }}
+          >
+            Clear
+          </Button>
+        </header>
 
-      <div className="flex flex-col gap-1">
-        <DeltaRow
-          label="p99"
-          before={formatLatency(system.p99)}
-          after={formatLatency(solution.system.p99)}
-          delta={Math.abs(moved.p99Ms) < MATERIAL.p99Ms ? 0 : moved.p99Ms}
-          format={(value) => `${value > 0 ? "+" : "−"}${formatLatency(Math.abs(value))}`}
-        />
-        <DeltaRow
-          label="errors"
-          before={formatErrorRate(system.errorRate)}
-          after={formatErrorRate(solution.system.errorRate)}
-          delta={Math.abs(moved.errorRate) < MATERIAL.errorRate ? 0 : moved.errorRate}
-          format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(1)} points`}
-        />
-      </div>
-
-      {/* Which nodes the change reached. Distinct from the structural list
-          below: one is what you did, this is what it did. */}
-      {(moved.affected.length > 0 || moved.appeared.length > 0) && (
         <div className="flex flex-col gap-1">
-          {moved.affected
-            .filter((impact) => impact.status)
-            .map((impact) => (
-              <p key={impact.nodeId} className="text-sm text-muted-foreground">
-                {`${nodeLabel(impact.nodeId, input.scene, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
-              </p>
-            ))}
+          <DeltaRow
+            label="p99"
+            before={formatLatency(system.p99)}
+            after={formatLatency(solution.system.p99)}
+            delta={Math.abs(moved.p99Ms) < MATERIAL.p99Ms ? 0 : moved.p99Ms}
+            format={(value) => `${value > 0 ? "+" : "−"}${formatLatency(Math.abs(value))}`}
+          />
+          <DeltaRow
+            label="errors"
+            before={formatErrorRate(system.errorRate)}
+            after={formatErrorRate(solution.system.errorRate)}
+            delta={Math.abs(moved.errorRate) < MATERIAL.errorRate ? 0 : moved.errorRate}
+            format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(1)} points`}
+          />
         </div>
-      )}
 
-      <div className="flex flex-col gap-1">
-        <h4 className="text-sm text-muted-foreground/70">What changed</h4>
-        <ChangeList diff={diff} lines={lines} />
-      </div>
-    </section>
+        {/* Which nodes the change reached. Distinct from the structural list
+          below: one is what you did, this is what it did. */}
+        {(moved.affected.length > 0 || moved.appeared.length > 0) && (
+          <div className="flex flex-col gap-1">
+            {moved.affected
+              .filter((impact) => impact.status)
+              .map((impact) => (
+                <p key={impact.nodeId} className="text-sm text-muted-foreground">
+                  {`${nodeLabel(impact.nodeId, input.scene, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
+                </p>
+              ))}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-1">
+          <h4 className="text-sm text-muted-foreground/70">What changed</h4>
+          <ChangeList diff={diff} lines={lines} />
+        </div>
+      </section>
+    </>
   );
 }
 

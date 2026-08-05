@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/engine/format";
 import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
@@ -226,7 +227,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </p>
       </header>
 
-      <section className="flex flex-col gap-3 border-t border-border p-4">
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-muted-foreground">Mode</span>
           <FieldSelect
@@ -276,12 +278,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       </section>
 
       {state && (
-        <section className="flex flex-col gap-1 border-t border-border p-4">
-          <Readout label="carries" value={`${formatRps(state.baseRps)} rps`} />
-          <Readout label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
-          <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
-          <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
-          {/*
+        <>
+          <Separator />
+          <section className="flex flex-col gap-1 p-4">
+            <Readout label="carries" value={`${formatRps(state.baseRps)} rps`} />
+            <Readout label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
+            <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
+            <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+            {/*
             What the CALLER waits here, which is not what the target takes: an
             edge widens its target's tail for fan-out, truncates it at the
             timeout, and multiplies by the attempts its failure rate provokes.
@@ -291,13 +295,20 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             is a max over siblings rather than a sum, so no such share exists
             and printing one would invent it. `EdgeState` says so at length.
           */}
-          {state.callerWaitMs && (
-            <>
-              <Readout label="caller waits" value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`} />
-              <Readout label="caller waits" value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`} />
-            </>
-          )}
-        </section>
+            {state.callerWaitMs && (
+              <>
+                <Readout
+                  label="caller waits"
+                  value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`}
+                />
+                <Readout
+                  label="caller waits"
+                  value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`}
+                />
+              </>
+            )}
+          </section>
+        </>
       )}
 
       {/*
@@ -306,12 +317,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         boolean printed as `true` beside four figures reads as a fifth figure.
       */}
       {state?.setsCallerWait?.p99 === true && (
-        <section className="border-t border-border p-4">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            This is the call {nodeLabel(edge.from.node, scene, REGISTRY)} is waiting on. Of
-            everything it calls synchronously, this one sets its p99.
-          </p>
-        </section>
+        <>
+          <Separator />
+          <section className="p-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              This is the call {nodeLabel(edge.from.node, scene, REGISTRY)} is waiting on. Of
+              everything it calls synchronously, this one sets its p99.
+            </p>
+          </section>
+        </>
       )}
 
       {/*
@@ -321,14 +335,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         design".
       */}
       {modelLimits.length > 0 && (
-        <section className="flex flex-col gap-2 border-t border-border p-4">
-          <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Not modelled</h3>
-          {modelLimits.map((limit) => (
-            <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground/70">
-              {limit.caption}
-            </p>
-          ))}
-        </section>
+        <>
+          <Separator />
+          <section className="flex flex-col gap-2 p-4">
+            <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Not modelled</h3>
+            {modelLimits.map((limit) => (
+              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground/70">
+                {limit.caption}
+              </p>
+            ))}
+          </section>
+        </>
       )}
     </div>
   );

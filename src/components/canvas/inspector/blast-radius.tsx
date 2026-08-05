@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { compareSolves, type SolveComparison, withNodeDown } from "@/engine/counterfactual";
 import { formatRps } from "@/engine/format";
 import { solve } from "@/engine/solver";
@@ -82,62 +83,68 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const elsewhere = comparison?.affected.filter((impact) => impact.nodeId !== node.id) ?? [];
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border p-4">
-      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">If this dies</h3>
+    <>
+      <Separator />
+      <section className="flex flex-col gap-2 p-4">
+        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">If this dies</h3>
 
-      <Button variant="outline" size="sm" className="self-start" onClick={run}>
-        {comparison ? "Ask again" : "What breaks?"}
-      </Button>
+        <Button variant="outline" size="sm" className="self-start" onClick={run}>
+          {comparison ? "Ask again" : "What breaks?"}
+        </Button>
 
-      {comparison && (
-        <div className="flex flex-col gap-1">
-          <Readout
-            label="p99"
-            value={signedFixed(comparison.p99Ms, " ms")}
-            isWorse={comparison.p99Ms > 0}
-          />
-          <Readout
-            label="errors"
-            value={signedFixed(comparison.errorRate * 100, "%", 1)}
-            isWorse={comparison.errorRate > 0}
-          />
-          {/*
+        {comparison && (
+          <div className="flex flex-col gap-1">
+            <Readout
+              label="p99"
+              value={signedFixed(comparison.p99Ms, " ms")}
+              isWorse={comparison.p99Ms > 0}
+            />
+            <Readout
+              label="errors"
+              value={signedFixed(comparison.errorRate * 100, "%", 1)}
+              isWorse={comparison.errorRate > 0}
+            />
+            {/*
             Only when it moved. `system.totalRps` is the rate ENTERING the
             graph, so a node kill never changes it — a permanent "+0 rps" row
             reads as a number that failed to update rather than one that
             correctly did not. It does move for the traffic sweep, which is why
             the field stays on `SolveComparison`.
           */}
-          {comparison.totalRps !== 0 && (
-            <Readout
-              label="traffic"
-              value={signed(comparison.totalRps, `${formatRps(Math.abs(comparison.totalRps))} rps`)}
-              isWorse={comparison.totalRps < 0}
-            />
-          )}
+            {comparison.totalRps !== 0 && (
+              <Readout
+                label="traffic"
+                value={signed(
+                  comparison.totalRps,
+                  `${formatRps(Math.abs(comparison.totalRps))} rps`,
+                )}
+                isWorse={comparison.totalRps < 0}
+              />
+            )}
 
-          {elsewhere.length > 0 ? (
-            <div className="mt-2 flex flex-col gap-1">
-              <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
-                Takes with it
-              </h4>
-              {elsewhere.map((impact) => (
-                <ImpactRow
-                  key={impact.nodeId}
-                  label={nodeLabel(impact.nodeId, input.scene, REGISTRY)}
-                  impact={impact}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Nothing else is affected. Whatever depends on this is not calling it on the path this
-              workload exercises.
-            </p>
-          )}
-        </div>
-      )}
-    </section>
+            {elsewhere.length > 0 ? (
+              <div className="mt-2 flex flex-col gap-1">
+                <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
+                  Takes with it
+                </h4>
+                {elsewhere.map((impact) => (
+                  <ImpactRow
+                    key={impact.nodeId}
+                    label={nodeLabel(impact.nodeId, input.scene, REGISTRY)}
+                    impact={impact}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                Nothing else is affected. Whatever depends on this is not calling it on the path
+                this workload exercises.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 

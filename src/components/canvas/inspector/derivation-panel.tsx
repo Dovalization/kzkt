@@ -1,5 +1,6 @@
 "use client";
 
+import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/engine/format";
 import { selectEdge } from "@/store/interaction-store";
 
@@ -43,51 +44,56 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
   const interaction = useInteractionStore();
 
   return (
-    <section className="flex flex-col gap-2 border-t border-border p-4">
-      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Why</h3>
+    <>
+      <Separator />
+      <section className="flex flex-col gap-2 p-4">
+        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Why</h3>
 
-      <p className="font-mono text-sm leading-relaxed text-foreground/90">{derivation.equation}</p>
+        <p className="font-mono text-sm leading-relaxed text-foreground/90">
+          {derivation.equation}
+        </p>
 
-      <dl className="flex flex-col gap-1">
-        {derivation.terms.map((term) => (
-          <div key={term.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-sm text-muted-foreground">{term.label}</dt>
-            <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
-          </div>
-        ))}
-      </dl>
+        <dl className="flex flex-col gap-1">
+          {derivation.terms.map((term) => (
+            <div key={term.label} className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-muted-foreground">{term.label}</dt>
+              <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
+            </div>
+          ))}
+        </dl>
 
-      {derivation.contributors && derivation.contributors.length > 0 && (
-        <div className="mt-1 flex flex-col gap-1">
-          <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
-            Where it came from
-          </h4>
-          {/*
+        {derivation.contributors && derivation.contributors.length > 0 && (
+          <div className="mt-1 flex flex-col gap-1">
+            <h4 className="text-sm tracking-wide text-muted-foreground uppercase">
+              Where it came from
+            </h4>
+            {/*
             Clickable, which `schema.ts` has claimed of `contributors` since the
             first solver and nothing delivered until the findings panel made
             selecting-from-the-sidebar an ordinary thing to do. Following a
             number back to the edge that produced it is the difference between
             a derivation you read and one you can argue with.
           */}
-          {derivation.contributors.map((contributor) => (
-            <button
-              type="button"
-              key={`${contributor.edgeId}:${contributor.classId ?? ""}`}
-              onClick={() => {
-                interaction.getState().setSelection(selectEdge(contributor.edgeId));
-              }}
-              className="-mx-1 flex items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-accent/40"
-            >
-              <span className="truncate text-sm text-muted-foreground">
-                {contributor.classId ?? "all"}
-              </span>
-              <span className="font-mono text-sm">
-                {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
+            {derivation.contributors.map((contributor) => (
+              <button
+                type="button"
+                key={`${contributor.edgeId}:${contributor.classId ?? ""}`}
+                onClick={() => {
+                  interaction.getState().setSelection(selectEdge(contributor.edgeId));
+                }}
+                className="-mx-1 flex items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-accent/40"
+              >
+                <span className="truncate text-sm text-muted-foreground">
+                  {contributor.classId ?? "all"}
+                </span>
+                <span className="font-mono text-sm">
+                  {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
   );
 }
