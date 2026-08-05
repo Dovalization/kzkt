@@ -97,7 +97,7 @@ const buildLabels = (): NodeLabels => {
  *
  * A `Text` per frame would rebuild a font atlas entry on every pan. These are
  * created once, moved and rescaled per frame, and destroyed only when their node
- * leaves the scene.
+ * leaves the design.
  */
 export const drawLabels = (
   container: Container,

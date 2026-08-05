@@ -6,7 +6,7 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Edge, Matcher, Scene } from "@/engine/schema";
+import type { Design, Edge, Matcher } from "@/engine/schema";
 
 /**
  * Set algebra. The leaves have their own suite; nothing here is about whether a
@@ -28,9 +28,9 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
  * Node and edge ids are deliberately NOT in alphabetical order, so a result
  * that came out sorted rather than in document order fails loudly.
  */
-const SCENE: Scene = {
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const DESIGN: Design = {
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Matcher",
   nodes: [
     { id: "zeta-client", component: "traffic.client", replicas: 1 },
@@ -48,9 +48,9 @@ const SCENE: Scene = {
 const WORKLOAD = createDefaultWorkload("zeta-client");
 
 const CONTEXT = ruleContext(
-  SCENE,
+  DESIGN,
   solve(
-    { scene: SCENE, workload: WORKLOAD, registryVersion: "test", trafficFactor: 1 },
+    { design: DESIGN, workload: WORKLOAD, registryVersion: "test", trafficFactor: 1 },
     { components: REGISTRY },
   ),
   REGISTRY,

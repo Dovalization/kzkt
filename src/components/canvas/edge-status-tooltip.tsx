@@ -10,7 +10,7 @@ import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/render/palette";
 
 import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
-import { useSolvedScene } from "./solution-provider";
+import { useSolvedDesign } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 
 interface EdgeStatusTooltipProps {
@@ -44,8 +44,8 @@ interface EdgeStatusTooltipProps {
 export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
   const findings = useFindings();
-  // The solved scene, which is the one the disc was drawn from.
-  const scene = useSolvedScene();
+  // The solved design, which is the one the disc was drawn from.
+  const design = useSolvedDesign();
 
   if (hovered?.kind !== "edgeBadge") return null;
 
@@ -66,7 +66,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
    * the keyboard or a command can remove has to be re-checked here — the same
    * defence `status-badge-tooltip` makes for a packed badge row.
    */
-  const isStillAsync = scene.edges.find((edge) => edge.id === hovered.id)?.mode === "async";
+  const isStillAsync = design.edges.find((edge) => edge.id === hovered.id)?.mode === "async";
   if (hovered.mark === "finding" ? !finding : !isStillAsync) return null;
 
   const { screen } = hovered;

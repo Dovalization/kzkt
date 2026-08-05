@@ -1,7 +1,7 @@
+import { type DesignStore } from "@/store/design-store";
 import { EMPTY_SELECTION, type InteractionStore } from "@/store/interaction-store";
-import { type SceneStore } from "@/store/scene-store";
 
-import type { Command, Scene } from "@/engine/schema";
+import type { Command, Design } from "@/engine/schema";
 
 /**
  * Keys, translated into commands.
@@ -26,7 +26,7 @@ import type { Command, Scene } from "@/engine/schema";
 
 export interface KeyboardControlsOptions {
   interaction: InteractionStore;
-  scene: SceneStore;
+  design: DesignStore;
 }
 
 /**
@@ -62,20 +62,20 @@ const deletionLabel = (nodes: number, edges: number): string => {
  * rules worth pinning both live here.
  *
  * EDGES FIRST. `removeNode` cascades the edges attached to it, because an edge
- * with a missing endpoint is an invalid scene rather than a lesser one, and
+ * with a missing endpoint is an invalid design rather than a lesser one, and
  * `removeEdge` throws on an id that is already gone. Nodes first would therefore
  * throw whenever a selection held a node and one of its own edges — which is
  * exactly what a marquee across two connected nodes produces.
  *
- * FILTERED against the live scene, because a selection outlives what it names:
+ * FILTERED against the live design, because a selection outlives what it names:
  * the history timeline can move the document under a selection made before it.
  */
 export const deletionFor = (
-  scene: Scene,
+  design: Design,
   selection: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> },
 ): { commands: Command[]; label: string } | undefined => {
-  const edgeIds = [...selection.edges].filter((id) => scene.edges.some((edge) => edge.id === id));
-  const nodeIds = [...selection.nodes].filter((id) => scene.nodes.some((node) => node.id === id));
+  const edgeIds = [...selection.edges].filter((id) => design.edges.some((edge) => edge.id === id));
+  const nodeIds = [...selection.nodes].filter((id) => design.nodes.some((node) => node.id === id));
   if (edgeIds.length === 0 && nodeIds.length === 0) return undefined;
 
   return {
@@ -89,15 +89,15 @@ export const deletionFor = (
 
 export function attachKeyboardControls({
   interaction,
-  scene,
+  design,
 }: KeyboardControlsOptions): () => void {
   /** Everything selected, removed as ONE history entry. */
   const deleteSelection = () => {
     const { selection, setSelection } = interaction.getState();
-    const deletion = deletionFor(scene.getState().scene, selection);
+    const deletion = deletionFor(design.getState().design, selection);
     if (!deletion) return;
 
-    scene
+    design
       .getState()
       .dispatch(
         { op: "batch", label: deletion.label, commands: deletion.commands },
@@ -119,14 +119,14 @@ export function attachKeyboardControls({
       event.preventDefault();
       // Shift is redo, which is the convention everywhere except Windows, where
       // Ctrl+Y is also expected. `redo` has been on the store as long as `undo`.
-      if (event.shiftKey) scene.getState().redo();
-      else scene.getState().undo();
+      if (event.shiftKey) design.getState().redo();
+      else design.getState().undo();
       return;
     }
 
     if (isAccel && event.key.toLowerCase() === "y") {
       event.preventDefault();
-      scene.getState().redo();
+      design.getState().redo();
       return;
     }
 

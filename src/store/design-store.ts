@@ -6,10 +6,10 @@ import {
   type DirtySet,
   emptyDirty,
   mergeDirty,
-  wholeSceneDirty,
+  wholeDesignDirty,
 } from "@/engine/commands";
 
-import type { Command, HistoryEntry, Scene, WorkloadSpec } from "@/engine/schema";
+import type { Command, Design, HistoryEntry, WorkloadSpec } from "@/engine/schema";
 
 /**
  * The document, its history, and what the renderer still owes a repaint.
@@ -51,19 +51,19 @@ export interface DispatchOptions {
   coalesceKey?: string;
 }
 
-export interface SceneStoreState {
+export interface DesignStoreState {
   /** Where replay starts. Only `load` replaces it. */
-  base: Scene;
-  scene: Scene;
+  base: Design;
+  design: Design;
   /**
-   * Saved alongside the scene but deliberately not part of it, so diffing two
+   * Saved alongside the design but deliberately not part of it, so diffing two
    * topologies under one workload and one topology under two workloads are both
    * ordinary operations rather than surgery. No `Command` touches it — editing
    * the traffic model is not editing the design.
    */
   workload: WorkloadSpec;
   history: HistoryEntry[];
-  /** Index of the last applied entry; `-1` is the base scene. */
+  /** Index of the last applied entry; `-1` is the base design. */
   cursor: number;
   /** The key of the last dispatch, for folding a gesture into one entry. */
   coalesceKey: string | undefined;
@@ -75,25 +75,25 @@ export interface SceneStoreState {
   redo: () => void;
   setWorkload: (workload: WorkloadSpec) => void;
   /** Replace the document. History does not survive, because it would not apply. */
-  load: (scene: Scene, workload?: WorkloadSpec) => void;
+  load: (design: Design, workload?: WorkloadSpec) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
 
-export type SceneStore = StoreApi<SceneStoreState>;
+export type DesignStore = StoreApi<DesignStoreState>;
 
-export interface SceneStoreOptions {
+export interface DesignStoreOptions {
   /** Injected because `HistoryEntry.at` is a clock, and a clock in a test is a flake. */
   now?: () => string;
 }
 
 /**
- * The scene as it stood at any point in the log. `-1` is the base scene.
+ * The design as it stood at any point in the log. `-1` is the base design.
  *
- * `snapshot` holds the scene AFTER its own entry's command, so replay starts at
+ * `snapshot` holds the design AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. Stating this matters:
  * the schema does not say which side it falls on, and reading it the other way
- * puts every replayed scene one command behind.
+ * puts every replayed design one command behind.
  *
  * Exported for the history timeline, which is what the log was built to make
  * cheap: undo has been the only caller since Phase 1, and a mechanism with one
@@ -101,10 +101,10 @@ export interface SceneStoreOptions {
  * Takes the two fields it reads rather than the whole store, so a caller with a
  * `base` and a `history` from anywhere — a saved design, a test — can use it.
  */
-export const sceneAt = (
-  state: Pick<SceneStoreState, "base" | "history">,
+export const designAt = (
+  state: Pick<DesignStoreState, "base" | "history">,
   cursor: number,
-): Scene => {
+): Design => {
   const applied = state.history.slice(0, cursor + 1);
   // `findLastIndex` is ES2023 and this project's lib is ES2022. Bumping the
   // baseline for one method would quietly admit `toSorted` and friends too,
@@ -116,7 +116,7 @@ export const sceneAt = (
   const start = applied[snapshotIndex]?.snapshot ?? state.base;
   const since = applied.slice(snapshotIndex + 1).map((entry) => entry.command);
 
-  return applyCommands(start, since).scene;
+  return applyCommands(start, since).design;
 };
 
 /**
@@ -126,11 +126,11 @@ export const sceneAt = (
  * workload keeps its identity rather than being rebuilt on every load — which
  * is what the autosave subscription tests to decide whether to write.
  */
-const repointedWorkload = (workload: WorkloadSpec, scene: Scene): WorkloadSpec => {
-  const known = new Set(scene.nodes.map((node) => node.id));
+const repointedWorkload = (workload: WorkloadSpec, design: Design): WorkloadSpec => {
+  const known = new Set(design.nodes.map((node) => node.id));
   if (workload.classes.every((each) => known.has(each.source))) return workload;
 
-  const fallback = scene.nodes[0]?.id;
+  const fallback = design.nodes[0]?.id;
   if (!fallback) return workload;
 
   return {
@@ -141,16 +141,16 @@ const repointedWorkload = (workload: WorkloadSpec, scene: Scene): WorkloadSpec =
   };
 };
 
-export function createSceneStore(
-  initial: Scene,
+export function createDesignStore(
+  initial: Design,
   initialWorkload: WorkloadSpec,
-  options: SceneStoreOptions = {},
-): SceneStore {
+  options: DesignStoreOptions = {},
+): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
 
-  return createStore<SceneStoreState>()((set, get) => ({
+  return createStore<DesignStoreState>()((set, get) => ({
     base: initial,
-    scene: initial,
+    design: initial,
     workload: initialWorkload,
     history: [],
     cursor: -1,
@@ -159,7 +159,7 @@ export function createSceneStore(
 
     dispatch: (command, label, options = {}) => {
       const state = get();
-      const result = applyCommand(state.scene, command);
+      const result = applyCommand(state.design, command);
 
       // Editing after an undo discards what was undone. The alternative is a
       // history tree, which is a real design and not this one: it needs a way
@@ -190,11 +190,11 @@ export function createSceneStore(
         at: now(),
         command,
         label,
-        ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.scene } : {}),
+        ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
       };
 
       set({
-        scene: result.scene,
+        design: result.design,
         history: [...base, entry],
         cursor: base.length,
         coalesceKey: options.coalesceKey,
@@ -207,13 +207,13 @@ export function createSceneStore(
       const undone = state.history[state.cursor];
       if (!undone) return;
 
-      const previous = sceneAt(state, state.cursor - 1);
+      const previous = designAt(state, state.cursor - 1);
 
       set({
-        scene: previous,
+        design: previous,
         cursor: state.cursor - 1,
         // What an undo repaints is exactly what the command touched, so
-        // re-applying it to the scene underneath recovers the set. Cheaper
+        // re-applying it to the design underneath recovers the set. Cheaper
         // than carrying a dirty set on `HistoryEntry`, which is a persisted
         // schema type and has no business holding a rendering concern.
         dirty: mergeDirty(state.dirty, applyCommand(previous, undone.command).dirty),
@@ -225,10 +225,10 @@ export function createSceneStore(
       const next = state.history[state.cursor + 1];
       if (!next) return;
 
-      const result = applyCommand(state.scene, next.command);
+      const result = applyCommand(state.design, next.command);
 
       set({
-        scene: result.scene,
+        design: result.design,
         cursor: state.cursor + 1,
         dirty: mergeDirty(state.dirty, result.dirty),
       });
@@ -236,29 +236,29 @@ export function createSceneStore(
 
     setWorkload: (workload) => set({ workload }),
 
-    load: (scene, workload) => {
-      // A workload names its source node, so a scene arriving from anywhere
+    load: (design, workload) => {
+      // A workload names its source node, so a design arriving from anywhere
       // else can leave that name pointing at nothing — and a dangling source
       // injects no traffic at all, which reads as a broken solver rather
       // than a broken reference. Re-point rather than refuse: the traffic
       // model is not the document, and losing it to a reload would be worse.
       //
-      // Re-pointed whether the workload came WITH the scene or was already
+      // Re-pointed whether the workload came WITH the design or was already
       // here. An incoming one used to be taken verbatim, which was safe only
       // while no incoming one existed: both storage paths now carry a workload,
       // so a design saved before a node was deleted arrives naming it.
       const incoming = workload ?? get().workload;
 
       set({
-        workload: repointedWorkload(incoming, scene),
-        base: scene,
-        scene,
+        workload: repointedWorkload(incoming, design),
+        base: design,
+        design,
         history: [],
         cursor: -1,
         coalesceKey: undefined,
         // A whole document arriving means everything on screen is stale,
-        // including whatever the outgoing scene had drawn.
-        dirty: mergeDirty(wholeSceneDirty(get().scene), wholeSceneDirty(scene)),
+        // including whatever the outgoing design had drawn.
+        dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
       });
     },
 
@@ -270,6 +270,7 @@ export function createSceneStore(
   }));
 }
 
-export const canUndo = (state: SceneStoreState): boolean => state.cursor >= 0;
+export const canUndo = (state: DesignStoreState): boolean => state.cursor >= 0;
 
-export const canRedo = (state: SceneStoreState): boolean => state.cursor < state.history.length - 1;
+export const canRedo = (state: DesignStoreState): boolean =>
+  state.cursor < state.history.length - 1;

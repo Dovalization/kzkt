@@ -19,26 +19,26 @@ import {
   type PendingConnection,
 } from "@/render/board-view";
 
+import { useDesignStore } from "./design-provider";
 import { EdgeHoverTooltip } from "./edge-hover-tooltip";
 import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
 import { LegendPopover } from "./legend-popover";
-import { useSceneStore } from "./scene-provider";
-import { useSolution, useSolvedScene, useSolveInput } from "./solution-provider";
+import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { ComponentDef } from "@/engine/schema";
+import type { DesignStore } from "@/store/design-store";
 import type { Gesture } from "@/store/interaction-store";
-import type { SceneStore } from "@/store/scene-store";
 
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`
  * and `requestAnimationFrame`, so this module must never be evaluated on the
  * server — `workspace.tsx` imports it dynamically with `ssr: false`.
  *
- * The host element and the scene lifecycle live together on purpose: the div
+ * The host element and the design lifecycle live together on purpose: the div
  * and the `Application` that owns it have the same lifetime, and splitting them
  * across two components is part of what made the teardown race hard to see.
  *
@@ -54,12 +54,12 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
 
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
-const pendingFor = (gesture: Gesture, scene: SceneStore): PendingConnection | undefined => {
+const pendingFor = (gesture: Gesture, design: DesignStore): PendingConnection | undefined => {
   if (gesture.kind !== "connect") return undefined;
 
-  const sceneDocument = scene.getState().scene;
-  const node = sceneDocument.nodes.find((each) => each.id === gesture.fromNode);
-  const position = resolvePositions(sceneDocument).get(gesture.fromNode);
+  const designDocument = design.getState().design;
+  const node = designDocument.nodes.find((each) => each.id === gesture.fromNode);
+  const position = resolvePositions(designDocument).get(gesture.fromNode);
   const component = node ? REGISTRY.get(node.component) : undefined;
   if (!position || !component) return undefined;
 
@@ -72,7 +72,7 @@ const pendingFor = (gesture: Gesture, scene: SceneStore): PendingConnection | un
 
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
-  const sceneStore = useSceneStore();
+  const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
   const solution = useSolution();
@@ -104,13 +104,13 @@ export function Board() {
    * The row is packed, so its order is what makes a slot mean a mark. Two
    * derivations would be two packings that agree until one of them changes.
    */
-  const solvedScene = useSolvedScene();
+  const solvedDesign = useSolvedDesign();
   const edgeMarks = useMemo(
     () =>
       new Map(
-        solvedScene.edges.map((edge) => [edge.id, edgeMarksFor(edge, edgeFindings.has(edge.id))]),
+        solvedDesign.edges.map((edge) => [edge.id, edgeMarksFor(edge, edgeFindings.has(edge.id))]),
       ),
-    [solvedScene, edgeFindings],
+    [solvedDesign, edgeFindings],
   );
 
   /**
@@ -124,22 +124,22 @@ export function Board() {
    */
   const { workload } = useSolveInput();
   const criticalEdges = useMemo(
-    () => criticalPathEdges(solvedScene, solution.edges, sourceNodeIdsOf(workload)),
-    [solvedScene, solution, workload],
+    () => criticalPathEdges(solvedDesign, solution.edges, sourceNodeIdsOf(workload)),
+    [solvedDesign, solution, workload],
   );
 
   /**
    * Which classes are writes, for the renderer's dash pattern. The same
    * RESOLVED `workload` `criticalEdges` above reads — not `state.workload`
    * pulled fresh from an imperative store subscription, which is how a
-   * scenario-seeded scene's dash pattern went stale the first time this was
+   * scenario-seeded design's dash pattern went stale the first time this was
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
   const writeClasses = useMemo(() => writeClassIdsOf(workload), [workload]);
 
   /**
-   * The live scene handle, and the latest solution for the creation path to
+   * The live design handle, and the latest solution for the creation path to
    * pick up.
    *
    * `createBoardView` is async, so the effect below cannot close over a
@@ -222,7 +222,7 @@ export function Board() {
       const { camera, selection, gesture, hovered } = interaction.getState();
       created.update({
         components: REGISTRY,
-        scene: sceneStore.getState().scene,
+        design: designStore.getState().design,
         solution: solutionRef.current,
         camera,
         selection: selection.nodes,
@@ -234,7 +234,7 @@ export function Board() {
         hovered,
         writeClasses: writeClassesRef.current,
         marquee: marqueeRect(gesture),
-        pending: pendingFor(gesture, sceneStore),
+        pending: pendingFor(gesture, designStore),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -249,8 +249,8 @@ export function Board() {
     // see `writeClassesRef` above — the same path `criticalEdges` and every
     // other pushed value already took, rather than a second resolution this
     // subscription had to keep in step with theirs by hand.
-    const unsubscribeScene = sceneStore.subscribe((state, previous) => {
-      if (state.scene !== previous.scene) update({ scene: state.scene });
+    const unsubscribeDesign = designStore.subscribe((state, previous) => {
+      if (state.design !== previous.design) update({ design: state.design });
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
@@ -266,14 +266,14 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        pending: pendingFor(state.gesture, sceneStore),
+        pending: pendingFor(state.gesture, designStore),
       });
     });
 
     const detachControls = attachViewportControls({
       host,
       interaction,
-      scene: sceneStore,
+      design: designStore,
       components: REGISTRY,
       // The same ref the renderer draws from, so the pointer and the eye cannot be
       // looking at two different solve results.
@@ -288,7 +288,7 @@ export function Board() {
 
     // Window-scoped, because nothing on the board can hold focus — a listener
     // on the host would never fire.
-    const detachKeys = attachKeyboardControls({ interaction, scene: sceneStore });
+    const detachKeys = attachKeyboardControls({ interaction, design: designStore });
 
     const onResize = () => view.current?.resize();
     window.addEventListener("resize", onResize);
@@ -297,13 +297,13 @@ export function Board() {
       active.current = false;
       detachControls();
       detachKeys();
-      unsubscribeScene();
+      unsubscribeDesign();
       unsubscribeInteraction();
       window.removeEventListener("resize", onResize);
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [sceneStore, interaction, onInsertRequested]);
+  }, [designStore, interaction, onInsertRequested]);
 
   const insertComponent = (component: ComponentDef, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();
@@ -311,7 +311,7 @@ export function Board() {
 
     // One batch, so the node and the edge that justified it undo together. Half
     // an insertion is not a state anyone asked for.
-    sceneStore.getState().dispatch(
+    designStore.getState().dispatch(
       {
         op: "batch",
         label: `added ${component.name}`,
@@ -340,7 +340,7 @@ export function Board() {
   };
 
   const acceptsFor = (request: InsertionRequest) => {
-    const node = sceneStore.getState().scene.nodes.find((each) => each.id === request.fromNode);
+    const node = designStore.getState().design.nodes.find((each) => each.id === request.fromNode);
     const component = node ? REGISTRY.get(node.component) : undefined;
     return component?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
   };

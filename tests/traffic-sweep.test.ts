@@ -5,7 +5,7 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Edge, Scene } from "@/engine/schema";
+import type { Design, Edge } from "@/engine/schema";
 
 /**
  * Where a design gives way, and in what order.
@@ -25,21 +25,21 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   ...rest,
 });
 
-const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Sweep",
   nodes,
   edges,
 });
 
-const sweep = (subject: Scene) =>
+const sweep = (subject: Design) =>
   breakingPoints(
     TRAFFIC_LADDER.map((trafficFactor) => ({
       trafficFactor,
       solution: solve(
         {
-          scene: subject,
+          design: subject,
           workload: createDefaultWorkload("client"),
           registryVersion: "test",
           trafficFactor,
@@ -52,7 +52,7 @@ const sweep = (subject: Scene) =>
 const CLIENT = { id: "client", component: "traffic.client", replicas: 1 };
 
 /** The store gives way well before the app server, which is the whole point. */
-const CHAIN = scene(
+const CHAIN = design(
   [
     CLIENT,
     { id: "api", component: "compute.app_server", replicas: 6 },
@@ -105,12 +105,12 @@ describe("breakingPoints", () => {
     expect(first?.nodeId).toBe("db");
   });
 
-  it("breaks a tie on how full each one is, not on scene order", () => {
+  it("breaks a tie on how full each one is, not on design order", () => {
     // Backpressure means a service and its store routinely give way on the same
     // rung: the store fills, latency rises, and the caller's concurrency runs
     // out behind it. In document order the caller can come first, which reads
     // as "the app server is the bottleneck" when it is the symptom.
-    const roomier = scene(
+    const roomier = design(
       [
         CLIENT,
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -134,7 +134,7 @@ describe("breakingPoints", () => {
   });
 
   it("returns nothing when nothing gives way", () => {
-    const roomy = scene(
+    const roomy = design(
       [CLIENT, { id: "db", component: "storage.nosql", replicas: 200 }],
       [edge("client-db", "client", "db")],
     );
@@ -145,7 +145,7 @@ describe("breakingPoints", () => {
   it("moves when the design is repaired", () => {
     // The reason it stays live in the UI: scale what gives way first, and the
     // ordering changes under you.
-    const scaled = scene(
+    const scaled = design(
       [
         CLIENT,
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -167,7 +167,7 @@ describe("breakingPoints", () => {
         trafficFactor,
         solution: solve(
           {
-            scene: CHAIN,
+            design: CHAIN,
             workload: createDefaultWorkload("client"),
             registryVersion: "test",
             trafficFactor,

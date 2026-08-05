@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createSeedScene } from "@/engine/new-scene";
+import { createSeedDesign } from "@/engine/new-design";
 import {
   deleteDesign,
   type DesignRecord,
@@ -59,7 +59,7 @@ describe("design ownership", () => {
     const bob = await createUser("bob@example.test");
     const hers = await saveOrFail({
       userId: alice.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
     });
 
     expect(await getDesign(bob.id, hers.id)).toBeNull();
@@ -71,13 +71,13 @@ describe("design ownership", () => {
     const bob = await createUser("bob@example.test");
     const hers = await saveOrFail({
       userId: alice.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
     });
 
     const attempt = await saveDesign({
       userId: bob.id,
       id: hers.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "Bob was here"),
+      design: createSeedDesign(() => crypto.randomUUID(), "Bob was here"),
     });
 
     expect(attempt).toBeNull();
@@ -90,7 +90,7 @@ describe("design ownership", () => {
     const bob = await createUser("bob@example.test");
     const hers = await saveOrFail({
       userId: alice.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "Alice's"),
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
     });
 
     expect(await deleteDesign(bob.id, hers.id)).toBe(false);
@@ -106,9 +106,12 @@ describe("design ownership", () => {
 
     await saveOrFail({
       userId: alice.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "Hers"),
+      design: createSeedDesign(() => crypto.randomUUID(), "Hers"),
     });
-    await saveOrFail({ userId: bob.id, scene: createSeedScene(() => crypto.randomUUID(), "His") });
+    await saveOrFail({
+      userId: bob.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "His"),
+    });
 
     expect((await listDesigns(alice.id)).map((design) => design.title)).toEqual(["Hers"]);
     expect((await listDesigns(bob.id)).map((design) => design.title)).toEqual(["His"]);
@@ -116,34 +119,34 @@ describe("design ownership", () => {
 });
 
 describe("saving", () => {
-  it("derives the title column from the scene", async () => {
+  it("derives the title column from the design", async () => {
     const alice = await createUser("alice@example.test");
     const saved = await saveOrFail({
       userId: alice.id,
-      scene: createSeedScene(() => crypto.randomUUID(), "From the scene"),
+      design: createSeedDesign(() => crypto.randomUUID(), "From the design"),
     });
 
     const row = await prisma.design.findUniqueOrThrow({ where: { id: saved.id } });
-    expect(row.title).toBe("From the scene");
+    expect(row.title).toBe("From the design");
   });
 
   it("stores a content hash that survives a round trip", async () => {
     const alice = await createUser("alice@example.test");
-    const scene = createSeedScene(() => crypto.randomUUID(), "Round trip");
-    const saved = await saveOrFail({ userId: alice.id, scene });
+    const design = createSeedDesign(() => crypto.randomUUID(), "Round trip");
+    const saved = await saveOrFail({ userId: alice.id, design });
 
     const loaded = await getDesign(alice.id, saved.id);
     expect(loaded?.contentHash).toBe(saved.contentHash);
-    expect(loaded?.scene).toEqual(scene);
+    expect(loaded?.design).toEqual(design);
   });
 
-  it("rejects a scene that does not match the schema", async () => {
+  it("rejects a design that does not match the schema", async () => {
     const alice = await createUser("alice@example.test");
     // A client is not a trust boundary — this is the write path re-parsing
-    // something that claimed to be a Scene and was not.
-    const notAScene = { schema: "sdc/scene@1", id: "x" } as never;
+    // something that claimed to be a Design and was not.
+    const notADesign = { schema: "sdc/design@1", id: "x" } as never;
 
-    await expect(saveDesign({ userId: alice.id, scene: notAScene })).rejects.toThrow();
+    await expect(saveDesign({ userId: alice.id, design: notADesign })).rejects.toThrow();
     expect(await listDesigns(alice.id)).toEqual([]);
   });
 });

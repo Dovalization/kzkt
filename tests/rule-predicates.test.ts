@@ -7,11 +7,11 @@ import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
 import type {
+  Design,
   Edge,
   EdgePredicate,
   NodeInstance,
   NodePredicate,
-  Scene,
   WorkloadSpec,
 } from "@/engine/schema";
 
@@ -36,22 +36,22 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   ...rest,
 });
 
-const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Predicates",
   nodes,
   edges,
 });
 
 /** Solved for real, so `utilisation` is the number the board would show. */
-const contextFor = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec) => {
+const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadSpec) => {
   const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return ruleContext(
     subject,
     solve(
-      { scene: subject, workload: pinned, registryVersion: "test", trafficFactor },
+      { design: subject, workload: pinned, registryVersion: "test", trafficFactor },
       { components: REGISTRY },
     ),
     REGISTRY,
@@ -59,7 +59,7 @@ const contextFor = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec) 
   );
 };
 
-const CHAIN = scene(
+const CHAIN = design(
   [
     { id: "client", component: "traffic.client", replicas: 1 },
     { id: "api", component: "compute.app_server", replicas: 6 },
@@ -69,13 +69,13 @@ const CHAIN = scene(
 );
 
 /** Throws rather than falling back, so a typo in a test id fails as a typo. */
-const nodeIn = (subject: Scene, id: string): NodeInstance => {
+const nodeIn = (subject: Design, id: string): NodeInstance => {
   const found = subject.nodes.find((each) => each.id === id);
   if (!found) throw new Error(`no node "${id}" in this fixture`);
   return found;
 };
 
-const edgeIn = (subject: Scene, id: string): Edge => {
+const edgeIn = (subject: Design, id: string): Edge => {
   const found = subject.edges.find((each) => each.id === id);
   if (!found) throw new Error(`no edge "${id}" in this fixture`);
   return found;
@@ -147,7 +147,7 @@ describe("matchesNode", () => {
   });
 
   it("prefers a stated param over the default", () => {
-    const skewed = scene(
+    const skewed = design(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } }],
       [],
     );
@@ -171,7 +171,7 @@ describe("matchesNode", () => {
   it("never matches a text param, even one that is set", () => {
     // Invariant 10, applied one layer out from the solver: free text is for the
     // language layer, and a finding is deterministic output too.
-    const noted = scene(
+    const noted = design(
       [
         {
           id: "db",
@@ -206,7 +206,7 @@ describe("matchesNode", () => {
     // utilisation stays low. Occupancy runs on the mean wait now, so a
     // blocked-not-busy node has to actually be blocked — the registry default
     // of 128 slots per replica rides out this store's honest latency.
-    const roomy = scene(
+    const roomy = design(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
         {
@@ -241,7 +241,7 @@ describe("matchesNode", () => {
     // over its ceiling BECAUSE of skew from one that is simply busy, and the
     // old `hottestShardUtilisation` was algebraically `utilisation`, so it
     // could not either.
-    const skewed = scene(
+    const skewed = design(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
       [],
     );
@@ -264,7 +264,7 @@ describe("matchesNode", () => {
     // The ratio is load-independent — shardCount × hottestShardShare, a
     // property of the key — so "over its ceiling AND skew costs half again"
     // fires at 4× and still at 8×, where the two-bound form above went quiet.
-    const skewed = scene(
+    const skewed = design(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
       [],
     );
@@ -281,7 +281,7 @@ describe("matchesNode", () => {
     // With no skew the two numbers are equal by construction, so the clause
     // `utilisation >= 1 AND evenlyDistributedUtilisation < 1` is unsatisfiable.
     // That is what stops the rule being a second way of saying "saturated".
-    const even = scene(
+    const even = design(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0 } }],
       [],
     );
@@ -328,7 +328,7 @@ describe("matchesEdge", () => {
   });
 
   it("reads fan-out through the byClass wrapper", () => {
-    const perClass = scene(CHAIN.nodes, [
+    const perClass = design(CHAIN.nodes, [
       edge("api-db", "api", "db", { fanout: { byClass: { default: 3 } } }),
     ]);
 
@@ -344,7 +344,7 @@ describe("matchesEdge", () => {
   it("treats a timeout of zero as a timeout", () => {
     // Emptiness, not falsiness. A `0` read as absent would make the rule about
     // missing timeouts miss the tightest one anybody could set.
-    const tight = scene(CHAIN.nodes, [edge("api-db", "api", "db", { timeoutMs: 0 })]);
+    const tight = design(CHAIN.nodes, [edge("api-db", "api", "db", { timeoutMs: 0 })]);
 
     expect(
       matchesEdge(edgeIn(tight, "api-db"), { edge: { hasTimeout: true } }, contextFor(tight)),
@@ -357,7 +357,7 @@ describe("matchesEdge", () => {
   });
 
   it("sees a retry declared for one class among several", () => {
-    const perClass = scene(CHAIN.nodes, [
+    const perClass = design(CHAIN.nodes, [
       edge("api-db", "api", "db", { retry: { byClass: { reads: { attempts: 3 } } } }),
     ]);
 
@@ -376,7 +376,7 @@ describe("matchesEdge", () => {
   it("reads amplification off the solved edge", () => {
     // Solver output, so it needs a solve behind it — an edge nobody retries
     // sits at exactly 1, and one retrying into a full store climbs past it.
-    const retrying = scene(CHAIN.nodes, [
+    const retrying = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
       edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
     ]);
@@ -401,7 +401,7 @@ describe("matchesEdge", () => {
      * waits forever never gives up. That second case is invariant 6, not a
      * missing value.
      */
-    const tight = scene(CHAIN.nodes, [
+    const tight = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
       edge("api-db", "api", "db", { fanout: 3, timeoutMs: 40 }),
     ]);
@@ -434,7 +434,7 @@ describe("matchesEdge", () => {
   });
 
   it("respects an edge that does restrict itself", () => {
-    const restricted = scene(CHAIN.nodes, [edge("api-db", "api", "db", { carries: ["reads"] })]);
+    const restricted = design(CHAIN.nodes, [edge("api-db", "api", "db", { carries: ["reads"] })]);
     const subject = edgeIn(restricted, "api-db");
 
     expect(matchesEdge(subject, { edge: { carries: "reads" } }, contextFor(restricted))).toBe(true);
@@ -454,7 +454,7 @@ describe("carriesKind", () => {
   };
 
   const matchesKindOn = (carries: string[] | undefined, workload = READ_WRITE): boolean => {
-    const subject = scene(CHAIN.nodes, [edge("api-db", "api", "db", carries ? { carries } : {})]);
+    const subject = design(CHAIN.nodes, [edge("api-db", "api", "db", carries ? { carries } : {})]);
 
     return matchesEdge(
       edgeIn(subject, "api-db"),

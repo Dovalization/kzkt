@@ -7,17 +7,17 @@ import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
 import { createSolveCache } from "@/lib/solve-cache";
 import { cn } from "@/lib/utils";
-import { sceneAt } from "@/store/scene-store";
+import { designAt } from "@/store/design-store";
 
+import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useScene } from "./scene-provider";
 import { useSolveInput } from "./solution-provider";
 
 /**
  * How a number moved while you were editing.
  *
  * `docs/DESIGN.md` item 4, and the payoff for undo replaying rather than
- * inverting: every point behind the cursor is a scene the log can reconstruct,
+ * inverting: every point behind the cursor is a design the log can reconstruct,
  * and `solve()` is pure, so re-deriving one is exact rather than remembered.
  * Nothing is stored per point — the numbers below were never written down.
  *
@@ -43,7 +43,7 @@ const MAX_POINTS = 24;
 const MIN_BAR_PERCENT = 4;
 
 interface TimelinePoint {
-  /** Index into the log; `-1` is the scene before any command. */
+  /** Index into the log; `-1` is the design before any command. */
   cursor: number;
   label: string;
   p99: number;
@@ -61,16 +61,16 @@ interface PointBarProps {
 }
 
 export function HistoryTimeline() {
-  const base = useScene((state) => state.base);
-  const history = useScene((state) => state.history);
-  const cursor = useScene((state) => state.cursor);
-  // The CURRENT scene's resolved workload, reused for every historical point
+  const base = useDesign((state) => state.base);
+  const history = useDesign((state) => state.history);
+  const cursor = useDesign((state) => state.cursor);
+  // The CURRENT design's resolved workload, reused for every historical point
   // rather than re-resolved per point. Sound only because `scenarioId` is
   // invariant across a document's whole history — no command reads or writes
-  // it, and `sceneAt` always starts from `base` or a snapshot, both scenes
+  // it, and `designAt` always starts from `base` or a snapshot, both designs
   // carrying the same one `base` does. If a future command ever changes
   // `scenarioId`, this stops being true and each point needs its own
-  // resolution again — `workloadForSolve(scenarioFor(scene.scenarioId),
+  // resolution again — `workloadForSolve(scenarioFor(design.scenarioId),
   // storeWorkload)` per point, the way this used to work.
   const { workload } = useSolveInput();
 
@@ -105,9 +105,9 @@ export function HistoryTimeline() {
     );
 
     return cursors.map((at) => {
-      const scene = sceneAt({ base, history }, at);
+      const design = designAt({ base, history }, at);
       const solution = cache.solve({
-        scene,
+        design,
         workload,
         registryVersion: REGISTRY_VERSION,
         trafficFactor: settledTraffic,

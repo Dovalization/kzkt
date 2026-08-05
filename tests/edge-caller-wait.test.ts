@@ -4,7 +4,7 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Edge, Scene, SolveInput } from "@/engine/schema";
+import type { Design, Edge, SolveInput } from "@/engine/schema";
 
 /**
  * `EdgeState.callerWaitMs`, and whether it is honest.
@@ -16,7 +16,7 @@ import type { Edge, Scene, SolveInput } from "@/engine/schema";
  * checkable exactly: a node's `downstreamMs` IS the max of its sync children's
  * waits, so the two must agree to the digit.
  *
- * Single-class scenes for the cross-check, deliberately. Both sides collapse to
+ * Single-class designs for the cross-check, deliberately. Both sides collapse to
  * a worst class independently — `latencyBreakdownMs` takes the class that
  * produced `latencyMs`, and `callerWaitMs` takes the class that waits longest
  * on that edge — and with two classes those can be different classes, so the
@@ -36,24 +36,24 @@ const edge = (id: string, from: string, to: string, patch: Partial<Edge> = {}): 
   ...patch,
 });
 
-const sceneOf = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const designOf = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Waits",
   nodes,
   edges,
 });
 
-const at = (scene: Scene, trafficFactor: number): SolveInput => ({
-  scene,
+const at = (design: Design, trafficFactor: number): SolveInput => ({
+  design,
   workload: createDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });
 
 /** A client into an app server that calls two stores of unequal weight. */
-const branching = (): Scene =>
-  sceneOf(
+const branching = (): Design =>
+  designOf(
     [
       { id: "client", component: "traffic.client", replicas: 1 },
       { id: "api", component: "compute.app_server", replicas: 6 },
@@ -70,10 +70,10 @@ const branching = (): Scene =>
 describe("callerWaitMs", () => {
   it("equals the walk's own downstreamMs at the node that waits", () => {
     // The identity that makes this honest rather than merely additional.
-    const scene = branching();
-    const result = solve(at(scene, 6), components);
+    const design = branching();
+    const result = solve(at(design, 6), components);
 
-    const waits = scene.edges
+    const waits = design.edges
       .filter((each) => each.from.node === "api")
       .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
@@ -84,11 +84,11 @@ describe("callerWaitMs", () => {
   });
 
   it("holds at both ends of the traffic range", () => {
-    const scene = branching();
+    const design = branching();
 
     [0.5, 1, 4, 12, 40].forEach((factor) => {
-      const result = solve(at(scene, factor), components);
-      const waits = scene.edges
+      const result = solve(at(design, factor), components);
+      const waits = design.edges
         .filter((each) => each.from.node === "api")
         .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
@@ -124,7 +124,7 @@ describe("callerWaitMs", () => {
      * target's, and it is the argument for `callerWaitMs` over any per-node
      * reading.
      */
-    const scene = sceneOf(
+    const design = designOf(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -137,7 +137,7 @@ describe("callerWaitMs", () => {
         edge("api-starved", "api", "starved"),
       ],
     );
-    const result = solve(at(scene, 6), components);
+    const result = solve(at(design, 6), components);
 
     const heavyWait = result.edges["api-heavy"]?.callerWaitMs?.p99 ?? 0;
     const starvedWait = result.edges["api-starved"]?.callerWaitMs?.p99 ?? 0;
@@ -152,7 +152,7 @@ describe("callerWaitMs", () => {
   it("truncates the wait at the edge's own timeout", () => {
     // The transform, which is the whole reason an edge is worth a number: the
     // same target, waited on through a tight timeout, costs the caller less.
-    const withTimeout = sceneOf(
+    const withTimeout = designOf(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -169,7 +169,7 @@ describe("callerWaitMs", () => {
   it("says nothing at all about an async edge", () => {
     // Absent, not zero. An async edge is outside the caller's budget entirely,
     // and zero would read as instant.
-    const scene = sceneOf(
+    const design = designOf(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -177,7 +177,7 @@ describe("callerWaitMs", () => {
       ],
       [edge("client-api", "client", "api"), edge("api-queue", "api", "queue", { mode: "async" })],
     );
-    const state = solve(at(scene, 4), components).edges["api-queue"];
+    const state = solve(at(design, 4), components).edges["api-queue"];
 
     expect(state).toBeDefined();
     expect(state?.callerWaitMs).toBeUndefined();
@@ -185,9 +185,9 @@ describe("callerWaitMs", () => {
   });
 
   it("is still pure — same input, same waits", () => {
-    const scene = branching();
-    const once = solve(at(scene, 7), components).edges;
-    const twice = solve(at(scene, 7), components).edges;
+    const design = branching();
+    const once = solve(at(design, 7), components).edges;
+    const twice = solve(at(design, 7), components).edges;
 
     expect(once["api-slow"]?.callerWaitMs).toEqual(twice["api-slow"]?.callerWaitMs);
     expect(once["api-slow"]?.setsCallerWait).toEqual(twice["api-slow"]?.setsCallerWait);
@@ -207,7 +207,7 @@ describe("callerWaitMs", () => {
  * actually used.
  */
 describe("per-class timeout rate", () => {
-  const timingOut = sceneOf(
+  const timingOut = designOf(
     [
       { id: "client", component: "traffic.client", replicas: 1 },
       { id: "api", component: "compute.app_server", replicas: 6 },

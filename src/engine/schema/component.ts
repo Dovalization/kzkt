@@ -189,7 +189,7 @@ const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate"] as c
 
 export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("sdc/component@1"),
-  /** Stable id used by scenes: "storage.nosql", "cache.redis". */
+  /** Stable id used by designs: "storage.nosql", "cache.redis". */
   id: z.string(),
   name: z.string(),
   archetype: Archetype,

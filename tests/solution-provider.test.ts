@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
-import { createScenarioSeedScene, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-scene";
+import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-design";
 import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Scene, WorkloadSpec } from "@/engine/schema";
+import type { Design, WorkloadSpec } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 
@@ -25,7 +25,7 @@ const scenario = () => {
 };
 
 describe("scenarioFor", () => {
-  it("resolves nothing for a scene naming no scenario", () => {
+  it("resolves nothing for a design naming no scenario", () => {
     expect(scenarioFor(undefined)).toBeUndefined();
   });
 
@@ -53,13 +53,13 @@ describe("workloadForSolve", () => {
 
 /**
  * The acceptance case Milestone 4 step 2 exists to pass: `solve()` on a
- * scenario-seeded scene uses the SCENARIO's workload, not whatever the store
+ * scenario-seeded design uses the SCENARIO's workload, not whatever the store
  * happens to be carrying — and an ordinary edit (adding a node) still moves
- * the numbers the way it would on any other scene, because nothing about a
- * scenario-seeded scene is special to the solver itself.
+ * the numbers the way it would on any other design, because nothing about a
+ * scenario-seeded design is special to the solver itself.
  */
-describe("solving a scenario-seeded scene", () => {
-  const scene = createScenarioSeedScene(() => "scene-1", scenario());
+describe("solving a scenario-seeded design", () => {
+  const design = createScenarioSeedDesign(() => "design-1", scenario());
   const decoyWorkload: WorkloadSpec = {
     rps: 999_999,
     classes: [
@@ -72,12 +72,12 @@ describe("solving a scenario-seeded scene", () => {
     ],
   };
 
-  it("uses the scenario's workload rather than the scene's own", () => {
-    const workload = workloadForSolve(scenarioFor(scene.scenarioId), decoyWorkload);
+  it("uses the scenario's workload rather than the design's own", () => {
+    const workload = workloadForSolve(scenarioFor(design.scenarioId), decoyWorkload);
     expect(workload).toBe(scenario().workload);
 
     const result = solve(
-      { scene, workload, registryVersion: "test", trafficFactor: 1 },
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
       { components: REGISTRY },
     );
 
@@ -85,14 +85,14 @@ describe("solving a scenario-seeded scene", () => {
     expect(result.nodes[SCENARIO_ENTRY_NODE_ID]?.offeredRps).toBeCloseTo(2000, 6);
   });
 
-  it("still reflects an ordinary edit, the same as any other scene", () => {
-    const grown: Scene = {
-      ...scene,
-      nodes: [...scene.nodes, { id: "extra", component: "storage.nosql", replicas: 2 }],
+  it("still reflects an ordinary edit, the same as any other design", () => {
+    const grown: Design = {
+      ...design,
+      nodes: [...design.nodes, { id: "extra", component: "storage.nosql", replicas: 2 }],
     };
     const workload = workloadForSolve(scenarioFor(grown.scenarioId), decoyWorkload);
     const result = solve(
-      { scene: grown, workload, registryVersion: "test", trafficFactor: 1 },
+      { design: grown, workload, registryVersion: "test", trafficFactor: 1 },
       { components: REGISTRY },
     );
 

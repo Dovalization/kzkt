@@ -7,7 +7,7 @@ import type { Edge } from "@/engine/schema";
 /**
  * Direct tests of the two formulas step 5 (docs/MILESTONE-2.md) adds to the
  * post-order walk, in the tradition of `tests/failure.test.ts` — isolated
- * from the load/failure coupling a full `solve()` scene would introduce.
+ * from the load/failure coupling a full `solve()` design would introduce.
  */
 
 const edge = (patch: Partial<Edge> = {}): Edge => ({
@@ -38,7 +38,7 @@ describe("waitMsFor", () => {
 
   it("charges the expected number of attempts in between", () => {
     // The same geometric series `attemptMultiplier` applies to load, so a
-    // scene's latency and its throughput agree about how many calls were made:
+    // design's latency and its throughput agree about how many calls were made:
     // (1 − 0.5³)/(1 − 0.5) = 1.75 attempts.
     expect(waitMsFor(edge({ retry: { attempts: 3 } }), "default", 200, 0.5)).toBeCloseTo(350, 9);
   });

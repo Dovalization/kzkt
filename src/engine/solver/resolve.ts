@@ -1,17 +1,17 @@
 import { forClass, forClassOr } from "./by-class";
 import { queueingFactor } from "./capacity";
 import { addRate, type ClassRates, edgeContribution, edgeReach, totalAt } from "./class-rates";
+import { type DesignIndex, servedFrom } from "./design-index";
 import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
 import { exceedance, maxOfN } from "./quantiles";
-import { type SceneIndex, servedFrom } from "./scene-index";
 
 import type { Edge, ErrorBreakdown, LatencySplit, RetryPolicy } from "../schema";
 
 /**
  * One round of the fixed point: the post-order walk that derives latency,
  * failure and timeout rates from an `offered` map, and `advanceRound`, which
- * turns those into the next `offered`. The scene itself — index and admission
- * control — lives in `scene-index.ts`.
+ * turns those into the next `offered`. The design itself — index and admission
+ * control — lives in `design-index.ts`.
  */
 
 export const attemptsFor = (edge: Edge, classId: string): number =>
@@ -97,7 +97,7 @@ interface WalkResult {
  * The number of attempts is EXPECTED, not the budget. A retry only happens if
  * the previous attempt failed, so the expected count is the same geometric
  * series `attemptMultiplier` already computes for load — and it has to be the
- * same one, or a scene's latency and its throughput would disagree about how
+ * same one, or a design's latency and its throughput would disagree about how
  * many times a call was made.
  *
  * Charging the budget unconditionally, which this did, meant `attempts: 3` on
@@ -129,7 +129,7 @@ export const waitMsFor = (
  * it does multiply failure: a request needing `fanout` responses fails if
  * ANY one of them fails entirely, so the caller's exposure is `1 − (1 −
  * residual)^fanout`, not the single-call residual alone. At `fanout: 1` this
- * is the identity, so a scene with no fan-out is unaffected.
+ * is the identity, so a design with no fan-out is unaffected.
  */
 export const fanoutAmplifiedFailure = (residual: number, fanout: number): number =>
   1 - (1 - residual) ** fanout;
@@ -155,7 +155,7 @@ export const fanoutAmplifiedFailure = (residual: number, fanout: number): number
  * class-blind.
  *
  * Memoized on `(nodeId, classId)`, but only when the walk did not hit its own
- * cycle guard — caching a truncated result would make a cyclic scene's answer
+ * cycle guard — caching a truncated result would make a cyclic design's answer
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
  *
@@ -164,7 +164,7 @@ export const fanoutAmplifiedFailure = (residual: number, fanout: number): number
  * class, and what is already on the stack.
  */
 interface RoundWalk {
-  sceneIndex: SceneIndex;
+  designIndex: DesignIndex;
   offered: ReadonlyMap<string, ClassRates>;
   served: ReadonlyMap<string, ClassRates>;
   /** Shared across every node and class in the round; see the note above. */
@@ -177,13 +177,13 @@ function walkNode(
   classId: string,
   visiting: ReadonlySet<string>,
 ): WalkResult {
-  const { sceneIndex, offered, served, memo } = round;
+  const { designIndex, offered, served, memo } = round;
 
   const memoKey = `${nodeId} ${classId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
 
-  const entry = sceneIndex.nodes.get(nodeId);
+  const entry = designIndex.nodes.get(nodeId);
   const offeredTotal = totalAt(offered, nodeId);
   const servedTotal = totalAt(served, nodeId);
 
@@ -253,7 +253,7 @@ function walkNode(
       classId,
       entry?.component,
       entry?.resolved,
-      sceneIndex.writeClassIds.has(classId),
+      designIndex.writeClassIds.has(classId),
     );
 
   // Each child's edge failure rate is computed once, up front, because both
@@ -261,7 +261,7 @@ function walkNode(
   // attempts actually happen, and the residual, because it is what survives
   // them. Deriving it twice would let latency and failure disagree about how
   // often the same call failed.
-  const children = (sceneIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
+  const children = (designIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
     const result = walkNode(round, edge.to.node, classId, seen);
     return {
       edge,
@@ -376,12 +376,12 @@ const record = <T>(
 
 /** Every node, every class, walked once — the derived facts one round produces. */
 export function resolveRoundFacts(
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
   offered: ReadonlyMap<string, ClassRates>,
   served: ReadonlyMap<string, ClassRates>,
   classIds: readonly string[],
 ): RoundFacts {
-  const round: RoundWalk = { sceneIndex, offered, served, memo: new Map<string, WalkResult>() };
+  const round: RoundWalk = { designIndex, offered, served, memo: new Map<string, WalkResult>() };
   const latencyByNodeClass = new Map<string, Map<string, number>>();
   const latencySplitByNodeClass = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
@@ -389,7 +389,7 @@ export function resolveRoundFacts(
   const failureBreakdownByNodeClass = new Map<string, Map<string, ErrorBreakdown>>();
   const truncatedCycleNodeIds = new Set<string>();
 
-  sceneIndex.nodes.forEach((_entry, nodeId) => {
+  designIndex.nodes.forEach((_entry, nodeId) => {
     classIds.forEach((classId) => {
       const result = walkNode(round, nodeId, classId, new Set());
       if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
@@ -422,7 +422,7 @@ export function resolveRoundFacts(
  * multiplied by `attemptMultiplier`, sourced from the TARGET's derived
  * failure rate this round. `attempts: 1` (the default when no `retry` is
  * set — invariant 3/6, never resolved from a registry default) makes the
- * multiplier exactly `1` for any failure rate, so a scene with no retries
+ * multiplier exactly `1` for any failure rate, so a design with no retries
  * anywhere reproduces today's plain fan-out × share forwarding bit for bit.
  *
  * Shedding and retrying are two separate, stacked multipliers, not one
@@ -440,33 +440,33 @@ export function resolveRoundFacts(
  * publish is real load — sourced from `resolveRoundFacts`, which computes a
  * result for every node regardless of how (or whether) it's sync-reachable.
  * What keeps async edges out of the caller's latency and failure rate is
- * `SceneIndex.syncOutEdges` excluding them from the walk's own recursion,
+ * `DesignIndex.syncOutEdges` excluding them from the walk's own recursion,
  * not a check here.
  */
 export function advanceRound(
   offered: ReadonlyMap<string, ClassRates>,
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
   entries: ReadonlyMap<string, ClassRates>,
   classIds: readonly string[],
 ): Map<string, ClassRates> {
-  const served = servedFrom(offered, sceneIndex);
+  const served = servedFrom(offered, designIndex);
   const { latencyByNodeClass, latencyP50ByNodeClass, failureByNodeClass } = resolveRoundFacts(
-    sceneIndex,
+    designIndex,
     offered,
     served,
     classIds,
   );
 
   const next = new Map<string, ClassRates>(
-    [...sceneIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+    [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
   );
 
-  sceneIndex.edges.forEach((edge) => {
+  designIndex.edges.forEach((edge) => {
     const sourceServed = served.get(edge.from.node);
     const target = next.get(edge.to.node);
     if (!sourceServed || !target) return;
 
-    const sourceEntry = sceneIndex.nodes.get(edge.from.node);
+    const sourceEntry = designIndex.nodes.get(edge.from.node);
 
     sourceServed.forEach((rate, classId) => {
       const base = edgeContribution(
@@ -475,7 +475,7 @@ export function advanceRound(
         rate,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        sceneIndex.writeClassIds.has(classId),
+        designIndex.writeClassIds.has(classId),
       );
       if (base === 0) return;
 

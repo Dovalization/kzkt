@@ -43,14 +43,14 @@ export const NodeInstance = z.object({
    * ComponentDef default at solve time, they are not written in.
    *
    * Three things fall out of this:
-   *  - defaults improve retroactively; dense scenes freeze whatever the
+   *  - defaults improve retroactively; dense designs freeze whatever the
    *    default was the day they were drawn
-   *  - SceneDiff stays readable, instead of noisy with untouched values
+   *  - DesignDiff stays readable, instead of noisy with untouched values
    *  - `default` vs `stated` provenance is free, as absence vs presence
    *
-   * Cost: a scene is not self-contained — it needs the registry to be
+   * Cost: a design is not self-contained — it needs the registry to be
    * interpretable, which is why SolveInput pins `registryVersion`. A
-   * self-contained scene is an export format, not the storage format.
+   * self-contained design is an export format, not the storage format.
    */
   params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
 
@@ -102,7 +102,7 @@ export const Edge = z.object({
    * Read by the solver — `resolve.ts` folds it into an edge's reach — and absent
    * means 1 rather than an even split, so an undeclared branch sends the FULL
    * rate down every path. Nothing checks that a node's outbound shares sum to 1,
-   * deliberately: invariant 6 keeps every scene simulable, so a branch summing to
+   * deliberately: invariant 6 keeps every design simulable, so a branch summing to
    * 1.4 solves and is a candidate for a rule rather than a rejection.
    */
   share: byClass(NumericValue).optional(),
@@ -185,21 +185,21 @@ export const Container = z.object({
 export type Container = z.infer<typeof Container>;
 
 /**
- * A new scene is seeded with a single `client` node.
+ * A new design is seeded with a single `client` node.
  *
  * Not just convenience: contextual insertion can't place the first node, and
- * `TrafficClass.source` must name one — so a scene with zero nodes cannot
+ * `TrafficClass.source` must name one — so a design with zero nodes cannot
  * carry a workload at all. Seeding is schema-implied.
  *
  * NOTE: workload deliberately does NOT live here.
  *
  * Diffing two topologies under one workload, and one topology under two
  * workloads, are both first-class operations. If the workload is embedded
- * in the scene, each requires surgery. It's a separate pinned input to
+ * in the design, each requires surgery. It's a separate pinned input to
  * `solve()` instead — see SolveInput.
  */
-export const Scene = SchemaFileBase.extend({
-  schema: z.literal("sdc/scene@1"),
+export const Design = SchemaFileBase.extend({
+  schema: z.literal("sdc/design@1"),
   title: z.string(),
   nodes: z.array(NodeInstance),
   edges: z.array(Edge),
@@ -207,10 +207,10 @@ export const Scene = SchemaFileBase.extend({
   /**
    * Positions live apart from semantics so a second renderer (isometric
    * pixel grid, dense vector) can keep its own hints without forking the
-   * document. Deleting `layout` entirely must leave a valid, simulable scene.
+   * document. Deleting `layout` entirely must leave a valid, simulable design.
    */
   layout: z.record(z.string(), LayoutHint).optional(),
-  /** Set when this scene answers a Scenario. */
+  /** Set when this design answers a Scenario. */
   scenarioId: z.string().optional(),
 });
-export type Scene = z.infer<typeof Scene>;
+export type Design = z.infer<typeof Design>;

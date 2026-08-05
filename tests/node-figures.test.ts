@@ -202,7 +202,7 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("still offers the replicas row before the first solve", () => {
-    // Invariant 6: every scene is always simulable, and the count is editable before
+    // Invariant 6: every design is always simulable, and the count is editable before
     // anything has been solved — so the row and its plates cannot depend on a result.
     expect(bodyRowsFor(undefined, "service")).toEqual([{ label: "replicas" }]);
     expect(statusBadgesFor(undefined)).toEqual([]);
@@ -210,7 +210,7 @@ describe("what a card says when something is wrong", () => {
 
   it("falls back to a service's figures for an unknown archetype", () => {
     // A component whose registry entry failed to resolve still has to draw something,
-    // and invariant 6 is that every scene is always simulable.
+    // and invariant 6 is that every design is always simulable.
     expect(labelsOf(state(), undefined)).toEqual(labelsOf(state(), "service"));
   });
 });

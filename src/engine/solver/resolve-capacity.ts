@@ -62,8 +62,8 @@ const overriddenCapacity = (node: NodeInstance, component: ComponentDef): Capaci
     const value = node.params?.[spec.key];
 
     // Invariant 10: text never reaches the solver. A stored value that
-    // doesn't match the param's own kind — stale or malformed scene data — is
-    // treated as absent, not thrown; `solve()` doesn't get to refuse a scene
+    // doesn't match the param's own kind — stale or malformed design data — is
+    // treated as absent, not thrown; `solve()` doesn't get to refuse a design
     // (invariant 6).
     if (spec.kind !== "number" || typeof value !== "number") return resolved;
 

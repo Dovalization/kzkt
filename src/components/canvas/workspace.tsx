@@ -4,12 +4,12 @@ import dynamic from "next/dynamic";
 
 import { Separator } from "@/components/ui/separator";
 
+import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
 import { InteractionProvider } from "./interaction-provider";
 import { SaveButton } from "./save-button";
-import { SceneProvider } from "./scene-provider";
 import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
@@ -41,7 +41,7 @@ interface WorkspaceProps {
 
 export function Workspace({ account, canvas }: WorkspaceProps) {
   return (
-    <SceneProvider canvas={canvas}>
+    <DesignProvider canvas={canvas}>
       <InteractionProvider>
         <SolutionProvider>
           <FindingsProvider>
@@ -78,6 +78,6 @@ export function Workspace({ account, canvas }: WorkspaceProps) {
           </FindingsProvider>
         </SolutionProvider>
       </InteractionProvider>
-    </SceneProvider>
+    </DesignProvider>
   );
 }

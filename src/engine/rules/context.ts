@@ -2,8 +2,8 @@ import { classKindsOf } from "../workload";
 
 import type {
   ComponentDef,
+  Design,
   NodeInstance,
-  Scene,
   SolveResult,
   TrafficClassKind,
   WorkloadSpec,
@@ -23,7 +23,7 @@ import type {
  * `rules/` returns a number that feeds anything.
  */
 export interface RuleContext {
-  scene: Scene;
+  design: Design;
   solution: SolveResult;
   components: ReadonlyMap<string, ComponentDef>;
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
@@ -31,7 +31,7 @@ export interface RuleContext {
   /**
    * What each declared class is, for `carriesKind`.
    *
-   * Kinds and not the classes, on the same reasoning as `SceneIndex`: a rule
+   * Kinds and not the classes, on the same reasoning as `DesignIndex`: a rule
    * asks whether an edge carries a write, never what the write is called. The
    * `label` a message would want is the language layer's, and this layer's
    * messages are authored in the registry rather than assembled from data.
@@ -40,14 +40,14 @@ export interface RuleContext {
 }
 
 export const ruleContext = (
-  scene: Scene,
+  design: Design,
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDef>,
   workload: WorkloadSpec,
 ): RuleContext => ({
-  scene,
+  design,
   solution,
   components,
-  nodesById: new Map(scene.nodes.map((node) => [node.id, node])),
+  nodesById: new Map(design.nodes.map((node) => [node.id, node])),
   classKinds: classKindsOf(workload),
 });

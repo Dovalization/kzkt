@@ -58,7 +58,7 @@ export default async function DesignPage({ params }: DesignPageProps) {
         // `?? undefined` rather than passing the null through: the column is
         // nullable because a design predating it has no workload, and "absent"
         // is what the provider already answers with a default.
-        design: { id: design.id, scene: design.scene, workload: design.workload ?? undefined },
+        design: { id: design.id, design: design.design, workload: design.workload ?? undefined },
       }}
     />
   );

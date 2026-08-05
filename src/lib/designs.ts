@@ -4,8 +4,8 @@ import "server-only";
 // is the sentinel that distinguishes a JSON `null` from an absent column.
 import { Prisma } from "@prisma/client";
 
-import { hashScene } from "@/engine/content-hash";
-import { Scene, WorkloadSpec } from "@/engine/schema";
+import { hashDesign } from "@/engine/content-hash";
+import { Design, WorkloadSpec } from "@/engine/schema";
 
 import { getPrisma } from "./prisma";
 
@@ -32,7 +32,7 @@ export interface DesignSummary {
 }
 
 export interface DesignRecord extends DesignSummary {
-  scene: Scene;
+  design: Design;
   workload: WorkloadSpec | null;
 }
 
@@ -40,12 +40,12 @@ export interface SaveDesignInput {
   userId: string;
   /** Absent creates; present updates, and only if the row is already theirs. */
   id?: string;
-  scene: Scene;
+  design: Design;
   workload?: WorkloadSpec | null;
 }
 
 /**
- * A row's `scene` column is `Json` — Prisma types it as `JsonValue`, which is
+ * The `design` column is `Json` — Prisma types it as `JsonValue`, which is
  * honest: nothing about the database guarantees it still matches the schema.
  * A migration, a manual edit, or an older writer could all have left something
  * else there, so it is parsed on the way out rather than cast.
@@ -55,14 +55,14 @@ const parseRow = (row: {
   title: string;
   contentHash: string;
   updatedAt: Date;
-  scene: Prisma.JsonValue;
+  design: Prisma.JsonValue;
   workload: Prisma.JsonValue | null;
 }): DesignRecord => ({
   id: row.id,
   title: row.title,
   contentHash: row.contentHash,
   updatedAt: row.updatedAt,
-  scene: Scene.parse(row.scene),
+  design: Design.parse(row.design),
   workload: row.workload === null ? null : WorkloadSpec.parse(row.workload),
 });
 
@@ -97,19 +97,19 @@ export async function getDesign(userId: string, id: string): Promise<DesignRecor
  * is indistinguishable, on purpose, from one that does not exist.
  */
 export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord | null> {
-  // Re-parsed even though the type says `Scene`: this value arrived from a
+  // Re-parsed even though the type says `Design`: this value arrived from a
   // client, and a client is not a trust boundary. This is what the schema being
   // canonical is *for*.
-  const scene = Scene.parse(input.scene);
+  const design = Design.parse(input.design);
   const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
 
   const record = {
-    // Denormalised from the scene rather than passed separately, so the column
+    // Denormalised from the design rather than passed separately, so the column
     // and the document cannot disagree.
-    title: scene.title,
-    scene: toJsonValue(scene),
+    title: design.title,
+    design: toJsonValue(design),
     workload: workload === null ? Prisma.JsonNull : toJsonValue(workload),
-    contentHash: await hashScene(scene),
+    contentHash: await hashDesign(design),
   };
 
   if (input.id === undefined) {

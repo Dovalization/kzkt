@@ -1,9 +1,9 @@
-import { canonicalSceneForm } from "../content-hash";
+import { canonicalDesignForm } from "../content-hash";
 
 import type { RegistrySnapshot, SolveInput } from "../schema";
 
 /**
- * The solve cache key: scene ⊕ workload ⊕ registry ⊕ traffic.
+ * The solve cache key: design ⊕ workload ⊕ registry ⊕ traffic.
  *
  * A different question from `contentHash`, which is why it is a different
  * hash. `contentHash` answers *which design is this* and must not move when
@@ -15,7 +15,7 @@ import type { RegistrySnapshot, SolveInput } from "../schema";
  */
 export function solveKey(input: SolveInput, registrySnapshot: RegistrySnapshot): string {
   return JSON.stringify({
-    scene: canonicalSceneForm(input.scene),
+    design: canonicalDesignForm(input.design),
     workload: input.workload,
     registryVersion: input.registryVersion,
     // Included, unlike in `contentHash`: the same topology under twice the

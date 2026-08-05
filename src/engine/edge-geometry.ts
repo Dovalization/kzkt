@@ -48,7 +48,7 @@ export interface EdgeEndpoint {
  * things on either side of the renderer boundary, and neither caller can be
  * given the other's answer. The renderer looks through its drawable set, which
  * excludes nodes behind the camera: an edge to an off-screen node correctly
- * draws nothing. The hit test looks through the scene, which is total: a miss
+ * draws nothing. The hit test looks through the design, which is total: a miss
  * there is a stale reference to a deleted node. Both want "give up", so the
  * shared part is what happens AFTER the lookup — and only the caller can say
  * what a lookup even means.

@@ -14,7 +14,7 @@ import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./
 import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
-import type { EdgeState, Finding, Scene, Severity, SolveResult } from "@/engine/schema";
+import type { Design, EdgeState, Finding, Severity, SolveResult } from "@/engine/schema";
 
 /**
  * Edges, their flow and their arrowheads.
@@ -217,7 +217,7 @@ const offsetTriple = (
 export const drawEdges = (
   graphics: Graphics,
   projector: Projector,
-  scene: Scene,
+  design: Design,
   byId: Map<string, DrawableNode>,
   selected: ReadonlySet<string>,
   /** Class ids whose `kind` is `write`. Empty is a read-only workload. */
@@ -238,7 +238,7 @@ export const drawEdges = (
     return drawable ? { position: drawable.position, component: drawable.component } : undefined;
   };
 
-  scene.edges.forEach((edge) => {
+  design.edges.forEach((edge) => {
     const span = edgeAnchors(edge, lookup);
     if (!span) return;
 
@@ -320,7 +320,7 @@ export const drawEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  edgeBadges(scene, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
+  edgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
     drawEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 };
@@ -352,12 +352,12 @@ export interface EdgeBadge {
  * `edge-geometry` says why a row at one point was rejected — so neither has to
  * know about the other.
  *
- * `byId` rather than the scene's positions, because a node behind the camera is
+ * `byId` rather than the design's positions, because a node behind the camera is
  * absent from it: an edge with no visible end draws nothing, so it carries no
  * badge either.
  */
 export const edgeBadges = (
-  scene: Scene,
+  design: Design,
   byId: Map<string, DrawableNode>,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
@@ -367,7 +367,7 @@ export const edgeBadges = (
     return drawable ? { position: drawable.position, component: drawable.component } : undefined;
   };
 
-  return scene.edges.flatMap((edge) => {
+  return design.edges.flatMap((edge) => {
     const badgeKinds = edgeMarks.get(edge.id) ?? [];
     if (badgeKinds.length === 0) return [];
 

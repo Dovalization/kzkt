@@ -10,7 +10,7 @@ import {
   shedFractionOf,
 } from "@/engine/format";
 
-import { useSceneStore } from "../scene-provider";
+import { useDesignStore } from "../design-provider";
 import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
@@ -26,7 +26,7 @@ interface NodePanelProps {
 }
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
-  const store = useSceneStore();
+  const store = useDesignStore();
 
   return (
     <div className="flex flex-col">
@@ -75,7 +75,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
                 spec={spec}
                 // Absent means the registry default is in force. Passing the
                 // resolved value instead would make every field look "set", and
-                // the next write would densify a scene that is meant to stay
+                // the next write would densify a design that is meant to stay
                 // sparse.
                 value={node.params?.[spec.key]}
                 onChange={(value) => {

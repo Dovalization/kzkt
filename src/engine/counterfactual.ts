@@ -1,4 +1,4 @@
-import type { NodeStatus, Scene, SolveResult } from "./schema";
+import type { Design, NodeStatus, SolveResult } from "./schema";
 
 /**
  * Asking the board a question, by solving a design that does not exist.
@@ -7,7 +7,7 @@ import type { NodeStatus, Scene, SolveResult } from "./schema";
  * engine — which is the whole reason purity was worth insisting on. Everything
  * here is a plain function of its arguments; nothing reaches a store.
  *
- * **These produce a scene to solve, never a scene to keep.** A counterfactual
+ * **These produce a design to solve, never a design to keep.** A counterfactual
  * is not a `Command`: it must not enter the history, must not touch
  * `contentHash`, and must not be applied so the user can "see it". Applying it
  * would put a node kill in the undo stack and change a design's identity in
@@ -16,7 +16,7 @@ import type { NodeStatus, Scene, SolveResult } from "./schema";
  */
 
 /**
- * The same scene with one node stopped.
+ * The same design with one node stopped.
  *
  * `replicas: 0` is the whole mechanism, and it needs no schema support: the
  * solver already reports `down` for a node with capacity and no replicas
@@ -30,9 +30,9 @@ import type { NodeStatus, Scene, SolveResult } from "./schema";
  * boundary condition on the model rather than a component that can fail inside
  * it. The UI does not offer the question where the answer would be "nothing".
  */
-export const withNodeDown = (scene: Scene, nodeId: string): Scene => ({
-  ...scene,
-  nodes: scene.nodes.map((node) => (node.id === nodeId ? { ...node, replicas: 0 } : node)),
+export const withNodeDown = (design: Design, nodeId: string): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => (node.id === nodeId ? { ...node, replicas: 0 } : node)),
 });
 
 /**
@@ -129,7 +129,7 @@ export interface BreakingPoint {
  * is what happens next, and padding it with everything that does not break
  * would bury the one line worth reading.
  *
- * **Ties break on utilisation, not on scene order**, and that matters more than
+ * **Ties break on utilisation, not on design order**, and that matters more than
  * it sounds. Backpressure means a service and the store it calls routinely give
  * way on the same rung — the store fills, its latency rises, and the caller's
  * concurrency runs out behind it. Ordered by position in the document, the

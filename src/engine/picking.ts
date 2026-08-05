@@ -6,7 +6,7 @@ import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
-import type { ComponentDef, Scene } from "./schema";
+import type { ComponentDef, Design } from "./schema";
 
 /**
  * Hit-testing, in world space.
@@ -25,7 +25,7 @@ import type { ComponentDef, Scene } from "./schema";
  * plates revealed.
  *
  * Passed in rather than derived here, because both answers depend on the solve result and
- * `pickAt` is given a scene. The caller has both, and keeping the dependency out of this
+ * `pickAt` is given a design. The caller has both, and keeping the dependency out of this
  * module is what stops a hit test needing to run the solver.
  */
 export interface BoardShowing {
@@ -182,7 +182,7 @@ const hitWithin = (
  * the very change that made depth uniform.
  */
 export function pickAt(
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   screenPoint: Point,
@@ -191,7 +191,7 @@ export function pickAt(
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
-  const nearestNode = placedNodes(scene).reduce<{ hit: Hit; depth: number } | undefined>(
+  const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
         node.id,
@@ -215,29 +215,29 @@ export function pickAt(
   // Nodes are drawn over edges, so they win the pointer over them too.
   if (nearestNode) return nearestNode.hit;
 
-  const positions = resolvePositions(scene);
+  const positions = resolvePositions(design);
 
   // A disc is drawn ON the line, so it takes the pointer from it. Without this
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
   return (
-    edgeMarkAt(scene, components, positions, world, showing.edgeMarks) ??
-    nearestEdge(scene, components, positions, world)
+    edgeMarkAt(design, components, positions, world, showing.edgeMarks) ??
+    nearestEdge(design, components, positions, world)
   );
 }
 
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
 const edgeSpan = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   positions: ReadonlyMap<string, Point>,
-  edge: Scene["edges"][number],
+  edge: Design["edges"][number],
 ): [Point, Point] | undefined =>
   edgeAnchors(edge, (nodeId) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
-    const node = scene.nodes.find((each) => each.id === nodeId);
+    const node = design.nodes.find((each) => each.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   });
 
@@ -255,7 +255,7 @@ const edgeSpan = (
  * would agree right up until one of them changed.
  */
 const edgeMarkAt = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   positions: ReadonlyMap<string, Point>,
   world: Point,
@@ -263,13 +263,13 @@ const edgeMarkAt = (
 ): Hit | undefined => {
   if (!edgeMarks || edgeMarks.size === 0) return undefined;
 
-  return scene.edges.reduce<Hit | undefined>((found, edge) => {
+  return design.edges.reduce<Hit | undefined>((found, edge) => {
     if (found) return found;
 
     const kinds = edgeMarks.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
-    const span = edgeSpan(scene, components, positions, edge);
+    const span = edgeSpan(design, components, positions, edge);
     if (!span) return undefined;
 
     const index = kinds.findIndex((_, slot) => containsPoint(edgeMarkBounds(...span, slot), world));
@@ -287,14 +287,14 @@ const edgeMarkAt = (
  * in first.
  */
 const nearestEdge = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   positions: ReadonlyMap<string, Point>,
   world: Point,
 ): Hit | undefined => {
-  const closest = scene.edges.reduce<{ edgeId: string; distance: number } | undefined>(
+  const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
-      const span = edgeSpan(scene, components, positions, edge);
+      const span = edgeSpan(design, components, positions, edge);
       if (!span) return nearest;
 
       const distance = distanceToEdge(...span, world);
@@ -353,11 +353,15 @@ const insideConvex = (polygon: readonly Point[], point: Point): boolean => {
  * a node's edge does not select it — worth revisiting once there is something
  * on the board to have an opinion about.
  */
-export function nodesInScreenRect(scene: Scene, projector: Projector, rect: ScreenRect): string[] {
+export function nodesInScreenRect(
+  design: Design,
+  projector: Projector,
+  rect: ScreenRect,
+): string[] {
   const quad = groundQuad(projector, rect);
   if (quad.length !== 4) return [];
 
-  return placedNodes(scene)
+  return placedNodes(design)
     .filter(({ position }) => insideConvex(quad, position))
     .map(({ node }) => node.id);
 }

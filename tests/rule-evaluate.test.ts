@@ -7,7 +7,7 @@ import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 import { checkSupersession } from "@/lib/registry-validate";
 
-import type { Edge, Finding, Matcher, Rule, Scene } from "@/engine/schema";
+import type { Design, Edge, Finding, Matcher, Rule } from "@/engine/schema";
 
 /**
  * Rules to findings, and both lists ranked as one.
@@ -29,9 +29,9 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   ...rest,
 });
 
-const SCENE: Scene = {
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const DESIGN: Design = {
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Evaluate",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -41,13 +41,13 @@ const SCENE: Scene = {
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };
 
-const contextFor = (subject: Scene, trafficFactor: number) => {
+const contextFor = (subject: Design, trafficFactor: number) => {
   const workload = createDefaultWorkload("client");
 
   return ruleContext(
     subject,
     solve(
-      { scene: subject, workload, registryVersion: "test", trafficFactor },
+      { design: subject, workload, registryVersion: "test", trafficFactor },
       { components: REGISTRY },
     ),
     REGISTRY,
@@ -55,7 +55,7 @@ const contextFor = (subject: Scene, trafficFactor: number) => {
   );
 };
 
-const contextAt = (trafficFactor: number) => contextFor(SCENE, trafficFactor);
+const contextAt = (trafficFactor: number) => contextFor(DESIGN, trafficFactor);
 
 /**
  * A synchronous cycle, which is the cheapest way to make the solver say
@@ -67,8 +67,8 @@ const contextAt = (trafficFactor: number) => contextFor(SCENE, trafficFactor);
  * `api` truncates the latency walk and reports `solve.sync-cycle-latency-
  * truncated`, a warn.
  */
-const CYCLIC: Scene = {
-  ...SCENE,
+const CYCLIC: Design = {
+  ...DESIGN,
   edges: [
     edge("client-api", "client", "api"),
     edge("api-db", "api", "db", { fanout: 3 }),

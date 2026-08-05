@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { criticalPathEdges } from "@/engine/critical-path";
 
-import type { EdgeState, Scene } from "@/engine/schema";
+import type { Design, EdgeState } from "@/engine/schema";
 
 /**
  * The walk that turns `setsCallerWait` into a path.
  *
  * Built from hand-written `EdgeState`s rather than a solve, because what is
- * under test is the graph walk, not the waits — a real scene would couple this
+ * under test is the graph walk, not the waits — a real design would couple this
  * to whichever design happens to produce the branch shape needed, and the
  * interesting shapes (a flagged side branch, a cycle) are awkward to provoke
  * through the solver on purpose.
  */
 
-const scene = (edges: [string, string, string][]): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const design = (edges: [string, string, string][]): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Paths",
   nodes: [],
   edges: edges.map(([id, from, to]) => ({
@@ -40,7 +40,7 @@ const state = (setsP99: boolean): EdgeState => ({
 
 describe("criticalPathEdges", () => {
   it("follows the flags from the source", () => {
-    const graph = scene([
+    const graph = design([
       ["a", "client", "api"],
       ["b", "api", "db"],
     ]);
@@ -59,7 +59,7 @@ describe("criticalPathEdges", () => {
      * next to the real one. `setsCallerWait` is a spanning forest; this is the
      * line that stops the board reporting it as a path.
      */
-    const graph = scene([
+    const graph = design([
       ["a", "client", "api"],
       ["side", "orphan", "elsewhere"],
     ]);
@@ -75,7 +75,7 @@ describe("criticalPathEdges", () => {
 
   it("stops where the flags stop", () => {
     // `api` waits on `fast`, not on `slow`, so the path ends at `fast`.
-    const graph = scene([
+    const graph = design([
       ["a", "client", "api"],
       ["fast", "api", "cache"],
       ["slow", "api", "db"],
@@ -91,8 +91,8 @@ describe("criticalPathEdges", () => {
   });
 
   it("terminates on a cycle", () => {
-    // The flagged set is a subgraph of the scene, so it inherits its cycles.
-    const graph = scene([
+    // The flagged set is a subgraph of the design, so it inherits its cycles.
+    const graph = design([
       ["a", "client", "api"],
       ["loop", "api", "worker"],
       ["back", "worker", "api"],
@@ -108,7 +108,7 @@ describe("criticalPathEdges", () => {
   });
 
   it("walks from every source a workload declares", () => {
-    const graph = scene([
+    const graph = design([
       ["a", "web", "api"],
       ["b", "batch", "db"],
     ]);
@@ -123,7 +123,7 @@ describe("criticalPathEdges", () => {
   });
 
   it("is empty before a solve has flagged anything", () => {
-    const graph = scene([["a", "client", "api"]]);
+    const graph = design([["a", "client", "api"]]);
 
     expect(criticalPathEdges(graph, {}, new Set(["client"])).size).toBe(0);
   });

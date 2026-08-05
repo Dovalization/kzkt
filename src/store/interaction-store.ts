@@ -8,7 +8,7 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
  * Everything about how you are looking at the document, and nothing that is the
  * document.
  *
- * Camera and selection never go through `Command` and never reach the scene.
+ * Camera and selection never go through `Command` and never reach the design.
  * Panning is not an edit — undo has no business walking the viewport backwards
  * — and it is also what keeps the content hash meaning what it says: two people
  * looking at one design from different angles are looking at one design.

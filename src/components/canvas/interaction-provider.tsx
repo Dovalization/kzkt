@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 
 /**
  * Camera and selection, kept in a store of their own rather than folded into
- * the scene store.
+ * the design store.
  *
  * Two stores because they have different lifetimes and different owners: the
  * document is persisted, undone and saved to a server, while the camera is none
@@ -26,7 +26,7 @@ const InteractionStoreContext = createContext<InteractionStore | null>(null);
 
 declare global {
   interface Window {
-    /** Development only, alongside `sceneStore`; see the effect that sets it. */
+    /** Development only, alongside `designStore`; see the effect that sets it. */
     interactionStore?: InteractionStore;
   }
 }

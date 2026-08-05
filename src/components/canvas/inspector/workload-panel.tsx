@@ -10,8 +10,8 @@ import { Separator } from "@/components/ui/separator";
 import { classesForRatio, simpleWorkloadOf } from "@/engine/workload";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
-import { useScene, useSceneStore } from "../scene-provider";
 import { useScenario } from "../solution-provider";
 import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
@@ -30,7 +30,7 @@ import type { SimpleWorkload } from "@/engine/workload";
  * exercised by exactly one value.
  *
  * It edits through `setWorkload` rather than a `Command`, and that is a
- * decision rather than an omission. The workload is not part of the Scene
+ * decision rather than an omission. The workload is not part of the Design
  * (invariant 4) — it is a pinned input to `solve()` — so it is not undoable,
  * for the same reason the traffic slider is not. What it IS is persisted, which
  * is the guarantee that actually matters here and the one that was missing.
@@ -84,12 +84,12 @@ const mintClassId = (existing: readonly TrafficClass[]): string => {
 };
 
 export function WorkloadPanel() {
-  const store = useSceneStore();
-  const workload = useScene((state) => state.workload);
-  // `scene.nodes` and not `scene`: the node list is a stable reference across a
+  const store = useDesignStore();
+  const workload = useDesign((state) => state.workload);
+  // `design.nodes` and not `design`: the node list is a stable reference across a
   // drag, so this panel re-renders when someone adds or renames a node rather
   // than on every frame of a move.
-  const nodes = useScene((state) => state.scene.nodes);
+  const nodes = useDesign((state) => state.design.nodes);
   // Only meaningful once the shape stops being simple — see `useAdvanced` below.
   const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
 

@@ -20,7 +20,7 @@
  * into one.
  *
  * Degenerate pairs fall back rather than throw — `solve()` does not get to
- * refuse a scene (invariant 6). A pair with no p50 keeps the exponential tail
+ * refuse a design (invariant 6). A pair with no p50 keeps the exponential tail
  * `failure.ts` historically assumed (smooth, and calibrated so p99 means 1%);
  * a zero-width pair is a point mass and answers accordingly.
  */

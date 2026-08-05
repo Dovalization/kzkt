@@ -147,7 +147,7 @@ describe("resolveCapacity", () => {
 
   it("treats a type-mismatched param value as absent rather than throwing", () => {
     const malformed = nodeWith("test.all-fields", {
-      // A stale scene predating a param's kind change, or a hand-edited share
+      // A stale design predating a param's kind change, or a hand-edited share
       // link — `resolveCapacity` must not throw on it (invariant 6).
       rpsPerReplica: "not-a-number" as unknown as number,
     });

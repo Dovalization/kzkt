@@ -69,7 +69,7 @@ export const validateScenario = (input: unknown, filename: string): Scenario =>
 
 /**
  * Ids are how documents get named from elsewhere, so a collision is not a merge
- * conflict to resolve later — it makes the reference ambiguous. A scene names a
+ * conflict to resolve later — it makes the reference ambiguous. A design names a
  * component by id; a rule's `supersededBy` names another rule the same way.
  *
  * `source` rather than a hardcoded directory, because the message is the whole

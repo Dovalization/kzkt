@@ -4,12 +4,12 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
-import { createScenarioSeedScene, createSeedScene } from "@/engine/new-scene";
+import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
 import { createDefaultWorkload } from "@/engine/workload";
 import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
 import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/lib/registry";
-import { createSceneStore, type SceneStore, type SceneStoreState } from "@/store/scene-store";
+import { createDesignStore, type DesignStore, type DesignStoreState } from "@/store/design-store";
 
 import type { CanvasMode } from "@/lib/canvas-mode";
 import type { ReactNode } from "react";
@@ -24,16 +24,16 @@ import type { ReactNode } from "react";
  * for and nothing else. The store being a plain object rather than a hook is
  * what makes that split possible at all.
  */
-const SceneStoreContext = createContext<SceneStore | null>(null);
+const DesignStoreContext = createContext<DesignStore | null>(null);
 
 declare global {
   interface Window {
     /** Development only; see the effect that sets it. */
-    sceneStore?: SceneStore;
+    designStore?: DesignStore;
   }
 }
 
-interface SceneProviderProps {
+interface DesignProviderProps {
   children: ReactNode;
   canvas: CanvasMode;
 }
@@ -48,34 +48,34 @@ interface SceneProviderProps {
  */
 const initialDocument = (canvas: CanvasMode) => {
   if (canvas.mode === "design") {
-    const { scene, workload } = canvas.design;
+    const { design, workload } = canvas.design;
     // The workload names its source node, so it cannot be built before there is
-    // a scene to point at. A design that saved one brings it; a default is what
+    // a design to point at. A design that saved one brings it; a default is what
     // a design predating the column gets.
-    return { scene, workload: workload ?? createDefaultWorkload(scene.nodes[0]?.id ?? "") };
+    return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
   if (canvas.mode === "scenario") {
     const scenario = SCENARIOS.get(canvas.scenarioId);
     if (scenario) {
       return {
-        scene: createScenarioSeedScene(() => crypto.randomUUID(), scenario),
+        design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
         workload: scenario.workload,
       };
     }
   }
 
-  const scene = createSeedScene(() => crypto.randomUUID());
-  return { scene, workload: createDefaultWorkload(scene.nodes[0]?.id ?? "") };
+  const design = createSeedDesign(() => crypto.randomUUID());
+  return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
-export function SceneProvider({ children, canvas }: SceneProviderProps) {
+export function DesignProvider({ children, canvas }: DesignProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   const [store] = useState(() => {
-    const { scene, workload } = initialDocument(canvas);
-    return createSceneStore(scene, workload);
+    const { design, workload } = initialDocument(canvas);
+    return createDesignStore(design, workload);
   });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
@@ -93,7 +93,7 @@ export function SceneProvider({ children, canvas }: SceneProviderProps) {
     // and coming back to a problem has to find the work where you left it.
     if (canvas.mode === "design") return;
 
-    // `restoreScene` is async and this effect runs twice under Strict Mode, so
+    // `restoreDesign` is async and this effect runs twice under Strict Mode, so
     // a resolved restore can land after the component has moved on. Same guard
     // as `board.tsx` uses for `createBoardView`, and for the same reason.
     const active = { current: true };
@@ -101,7 +101,7 @@ export function SceneProvider({ children, canvas }: SceneProviderProps) {
     void restoreDocument(slot, REGISTRY).then((restored) => {
       if (!active.current || !restored) return;
 
-      store.getState().load(restored.scene, restored.workload);
+      store.getState().load(restored.design, restored.workload);
     });
 
     return () => {
@@ -117,23 +117,23 @@ export function SceneProvider({ children, canvas }: SceneProviderProps) {
     // The store drives without React, and until the canvas can edit, the
     // console is the only thing that proves it. Kept afterwards because
     // reproducing a document bug by replaying commands beats clicking.
-    window.sceneStore = store;
+    window.designStore = store;
 
     return () => {
-      delete window.sceneStore;
+      delete window.designStore;
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  return <SceneStoreContext value={store}>{children}</SceneStoreContext>;
+  return <DesignStoreContext value={store}>{children}</DesignStoreContext>;
 }
 
-export function useSceneStore(): SceneStore {
-  const store = useContext(SceneStoreContext);
-  if (!store) throw new Error("useSceneStore must be called inside <SceneProvider>");
+export function useDesignStore(): DesignStore {
+  const store = useContext(DesignStoreContext);
+  if (!store) throw new Error("useDesignStore must be called inside <DesignProvider>");
   return store;
 }
 
-/** Subscribe to one slice. Anything reading the whole scene re-renders on every edit. */
-export function useScene<Slice>(selector: (state: SceneStoreState) => Slice): Slice {
-  return useStore(useSceneStore(), selector);
+/** Subscribe to one slice. Anything reading the whole design re-renders on every edit. */
+export function useDesign<Slice>(selector: (state: DesignStoreState) => Slice): Slice {
+  return useStore(useDesignStore(), selector);
 }

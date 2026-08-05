@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 // lazily at the first solve with a NaN three layers from its cause. The build
 // script already validates the same files, so this is the second of two gates —
 // it catches a generated bundle that stopped matching the schema. The client
-// loads the map again in `scene-provider.tsx`, where the engine actually uses
+// loads the map again in `design-provider.tsx`, where the engine actually uses
 // it; this call is here for the failure, not the value.
 loadComponentRegistry();
 

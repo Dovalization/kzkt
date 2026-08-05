@@ -8,9 +8,9 @@ import { loadComponentRegistry } from "@/lib/registry";
 
 import type {
   ComponentDef,
+  Design,
   Edge,
   NodeState,
-  Scene,
   SolveInput,
   WorkloadSpec,
 } from "@/engine/schema";
@@ -38,9 +38,9 @@ const chain = (
   replicas = { api: 6, db: 1 },
   dbParams?: Record<string, number>,
   apiParams?: Record<string, number>,
-): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -60,8 +60,8 @@ const chain = (
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
 });
 
-const at = (trafficFactor: number, scene: Scene = chain()): SolveInput => ({
-  scene,
+const at = (trafficFactor: number, design: Design = chain()): SolveInput => ({
+  design,
   workload: createDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
@@ -230,9 +230,9 @@ describe("saturation", () => {
         confidence: { rpsPerReplica: { tier: "estimate" } },
       },
     };
-    const scene: Scene = {
-      schema: "sdc/scene@1",
-      id: "scene-shed",
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-shed",
       title: "Shedder",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -242,7 +242,7 @@ describe("saturation", () => {
     };
 
     const result = solve(
-      { ...at(1), scene },
+      { ...at(1), design },
       { components: new Map([...REGISTRY, [shedder.id, shedder]]) },
     );
 
@@ -277,9 +277,9 @@ describe("saturation", () => {
         confidence: { rpsPerReplica: { tier: "estimate" } },
       },
     };
-    const scene: Scene = {
-      schema: "sdc/scene@1",
-      id: "scene-buffered",
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-buffered",
       title: "Buffered",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -288,7 +288,7 @@ describe("saturation", () => {
       edges: [edge("client-svc", "client", "svc")],
     };
     const result = solve(
-      { ...at(4), scene },
+      { ...at(4), design },
       { components: new Map([...REGISTRY, [buffered.id, buffered]]) },
     );
     const svc = result.nodes.svc;
@@ -312,9 +312,9 @@ describe("latency", () => {
   });
 
   it("waits for the slowest call of a fan-out, which is slower than any one of them", () => {
-    const direct = (fanout: number): Scene => ({
-      schema: "sdc/scene@1",
-      id: "scene-direct",
+    const direct = (fanout: number): Design => ({
+      schema: "sdc/design@1",
+      id: "design-direct",
       title: "Direct",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -345,11 +345,11 @@ describe("latency", () => {
     // the callee's latency and the subtraction below is an identity — a
     // fanned-out wait is wider than the callee (max of N), which is its own
     // test, not this one.
-    const syncScene: Scene = {
+    const syncDesign: Design = {
       ...chain(),
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
     };
-    const asyncScene: Scene = {
+    const asyncDesign: Design = {
       ...chain(),
       edges: [
         edge("client-api", "client", "api"),
@@ -357,8 +357,8 @@ describe("latency", () => {
       ],
     };
 
-    const synchronous = solve(at(1, syncScene), components).nodes.api?.latencyMs ?? 0;
-    const result = solve(at(1, asyncScene), components);
+    const synchronous = solve(at(1, syncDesign), components).nodes.api?.latencyMs ?? 0;
+    const result = solve(at(1, asyncDesign), components);
     const asynchronous = result.nodes.api?.latencyMs ?? 0;
 
     expect(asynchronous).toBeLessThan(synchronous);
@@ -366,7 +366,7 @@ describe("latency", () => {
     // And says so on the edge itself. This was a ranked `info` finding until it
     // became a caveat in the inspector — a disclosure that fires forever and
     // that no edit can clear does not belong in a list of things to fix.
-    expect(modelLimitsOf(asyncScene.edges[1] as Edge).map((limit) => limit.id)).toContain(
+    expect(modelLimitsOf(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
       "async-latency",
     );
   });
@@ -445,7 +445,7 @@ describe("backpressure", () => {
     const storeEdge = base.edges[1];
     if (!storeEdge) throw new Error("the chain should have an api → db edge");
 
-    const scene: Scene = {
+    const design: Design = {
       ...base,
       edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { byClass: { fast: 5 } } }],
     };
@@ -453,14 +453,14 @@ describe("backpressure", () => {
 
     const allSlow = solve(
       {
-        ...at(8, scene),
+        ...at(8, design),
         workload: { rps: 2000, classes: [{ ...slowClass, rate: { share: 1 } }] },
       },
       components,
     );
     const mostlyFast = solve(
       {
-        ...at(8, scene),
+        ...at(8, design),
         workload: {
           rps: 2000,
           classes: [
@@ -487,9 +487,9 @@ describe("backpressure", () => {
 });
 
 describe("a cache on the read path", () => {
-  const cachedChain = (hitRate: number, dbReplicas = 1): Scene => ({
-    schema: "sdc/scene@1",
-    id: "scene-cached",
+  const cachedChain = (hitRate: number, dbReplicas = 1): Design => ({
+    schema: "sdc/design@1",
+    id: "design-cached",
     title: "Cached",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -680,7 +680,7 @@ describe("a cache in front of the store", () => {
   };
 
   it("passes only the misses through", () => {
-    const withCache: Scene = {
+    const withCache: Design = {
       ...chain(),
       nodes: [...chain().nodes, { id: "cache", component: "cache.test", replicas: 1 }],
       edges: [
@@ -691,7 +691,7 @@ describe("a cache in front of the store", () => {
     };
 
     const result = solve(
-      { ...at(1), scene: withCache },
+      { ...at(1), design: withCache },
       { components: new Map([...REGISTRY, [cache.id, cache]]) },
     );
 
@@ -709,7 +709,7 @@ describe("a cycle", () => {
     // rather than a runaway. Genuine non-convergence needs retry amplification,
     // which multiplies *attempts* past any capacity ceiling, and that is
     // Phase 2.
-    const loop: Scene = {
+    const loop: Design = {
       ...chain(),
       edges: [
         edge("client-api", "client", "api"),
@@ -734,7 +734,7 @@ describe("a cycle", () => {
   it("gives up rather than hanging when nothing in the loop has a ceiling", () => {
     // The guard earning its place. A client declares no `rpsPerReplica`, so it
     // forwards whatever it is given and the loop grows without bound.
-    const uncapped: Scene = {
+    const uncapped: Design = {
       ...chain(),
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -765,12 +765,12 @@ describe("a cycle", () => {
 
   it("quotes the capacity ratio instead when something does have a ceiling", () => {
     // The other arm of `Divergence`, reached through `solve` rather than
-    // through `divergenceAt` directly. It needs a scene that both fails to
+    // through `divergenceAt` directly. It needs a design that both fails to
     // settle AND contains a ceiling to measure against — so an uncapped loop
     // that runs away, feeding a capped node that drowns in it. A loop whose
     // own members all have ceilings settles into mutual saturation instead,
     // which is what `solve.did-not-converge` says in as many words.
-    const runawayIntoCapped: Scene = {
+    const runawayIntoCapped: Design = {
       ...chain(),
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -803,7 +803,7 @@ describe("a cycle", () => {
 });
 
 describe("retries and timeouts", () => {
-  const withApiDbEdge = (patch: Partial<Edge>, mode: Edge["mode"] = "sync"): Scene => ({
+  const withApiDbEdge = (patch: Partial<Edge>, mode: Edge["mode"] = "sync"): Design => ({
     ...chain(),
     edges: [
       edge("client-api", "client", "api"),
@@ -817,7 +817,7 @@ describe("retries and timeouts", () => {
     // it inherits, so retrying should visibly inflate what db is offered.
     const withoutRetry = solve(at(8), components);
     const withRetry = solve(
-      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 3 } }) },
+      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }) },
       components,
     );
 
@@ -832,7 +832,7 @@ describe("retries and timeouts", () => {
   it("produces a nonzero EdgeState.timeoutRate when a timeout is tight enough to bite", () => {
     // db's latency at 8× is well over 1000ms (see the parity fixture); a 5ms
     // timeout on the edge into it should time out on nearly every attempt.
-    const result = solve({ ...at(8), scene: withApiDbEdge({ timeoutMs: 5 }) }, components);
+    const result = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 5 }) }, components);
 
     const rate = result.edges["api-db"]?.timeoutRate ?? -1;
     expect(rate).toBeGreaterThan(0);
@@ -845,7 +845,7 @@ describe("retries and timeouts", () => {
     // number, not just similar ones.
     const absent = solve(at(8), components);
     const explicitOne = solve(
-      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 1 } }) },
+      { ...at(8), design: withApiDbEdge({ retry: { attempts: 1 } }) },
       components,
     );
 
@@ -856,7 +856,7 @@ describe("retries and timeouts", () => {
   it("drives a caller's error rate up when its callee saturates, with no retry policy anywhere", () => {
     // The step 3 acceptance criterion, verbatim: cascading failure is
     // emergent, not scripted, and does not require a retry policy to exist
-    // anywhere in the scene — `attempts: 1` still lets `residualFailure`
+    // anywhere in the design — `attempts: 1` still lets `residualFailure`
     // flow upward even though it leaves the load multiplier at exactly 1.
     const result = solve(at(8), components);
     const api = result.nodes.api;
@@ -885,10 +885,10 @@ describe("retries and timeouts", () => {
 
   it("lets an async edge's retries add load without adding to the caller's latency", () => {
     const withAsyncRetry = solve(
-      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 3 }, timeoutMs: 5 }, "async") },
+      { ...at(1), design: withApiDbEdge({ retry: { attempts: 3 }, timeoutMs: 5 }, "async") },
       components,
     );
-    const asyncNoRetry = solve({ ...at(1), scene: withApiDbEdge({}, "async") }, components);
+    const asyncNoRetry = solve({ ...at(1), design: withApiDbEdge({}, "async") }, components);
 
     expect(withAsyncRetry.nodes.db?.offeredRps ?? 0).toBeGreaterThan(
       asyncNoRetry.nodes.db?.offeredRps ?? 0,
@@ -899,8 +899,8 @@ describe("retries and timeouts", () => {
     );
   });
 
-  it("stays finite on a cyclic scene with a retry policy on one leg", () => {
-    const loop: Scene = {
+  it("stays finite on a cyclic design with a retry policy on one leg", () => {
+    const loop: Design = {
       ...chain(),
       edges: [
         edge("client-api", "client", "api"),
@@ -915,23 +915,23 @@ describe("retries and timeouts", () => {
     expect(result.iterations).toBeLessThan(20);
   });
 
-  it("converges on a scene with single-digit total traffic", () => {
+  it("converges on a design with single-digit total traffic", () => {
     // The opposite end of the range from the parity fixtures (500-48,000
-    // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps scene.
+    // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps design.
     const tinyWorkload: SolveInput["workload"] = {
       rps: 5,
       classes: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
     };
 
     const result = solve(
-      { scene: chain(), workload: tinyWorkload, registryVersion: "test", trafficFactor: 1 },
+      { design: chain(), workload: tinyWorkload, registryVersion: "test", trafficFactor: 1 },
       components,
     );
 
     expect(result.converged).toBe(true);
   });
 
-  it("never engages damping on an ordinary converging scene", () => {
+  it("never engages damping on an ordinary converging design", () => {
     // An iteration-count assertion, not a value one — damped iteration still
     // reaches the same fixed point, just slower, so a value-based check
     // alone would not catch an always-damped regression.
@@ -945,7 +945,7 @@ describe("retries and timeouts", () => {
    */
   it("amplifies load onto a saturated node when retries are declared", () => {
     const result = solve(
-      { ...at(8), scene: withApiDbEdge({ retry: { attempts: 3 } }) },
+      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }) },
       components,
     );
 
@@ -974,7 +974,7 @@ describe("retries and timeouts", () => {
     // step 5. Isolated from retry-driven load amplification on purpose — no
     // `retry` here, so `attempts` defaults to 1 and db sees identical load
     // either way; only the timeout's effect on the wait itself is measured.
-    const withTimeout = solve({ ...at(8), scene: withApiDbEdge({ timeoutMs: 5 }) }, components);
+    const withTimeout = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 5 }) }, components);
     const withoutTimeout = solve(at(8), components);
 
     expect(withTimeout.nodes.db?.offeredRps).toBeCloseTo(
@@ -996,7 +996,7 @@ describe("retries and timeouts", () => {
     // actually is.
     const chained = solve(at(1), components).nodes.api?.latencyMs ?? 0;
     const explicitNoRetry = solve(
-      { ...at(1), scene: withApiDbEdge({ retry: { attempts: 1 } }) },
+      { ...at(1), design: withApiDbEdge({ retry: { attempts: 1 } }) },
       components,
     ).nodes.api?.latencyMs;
 
@@ -1007,17 +1007,17 @@ describe("retries and timeouts", () => {
     // Qualitative check on the real solve, not the isolated formula (below,
     // in tests/resolve.test.ts): everything else held constant, only the
     // fan-out changes.
-    const narrow: Scene = {
+    const narrow: Design = {
       ...chain(),
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 1)],
     };
-    const wide: Scene = {
+    const wide: Design = {
       ...chain(),
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
     };
 
-    const fanoutOne = solve({ ...at(0.5), scene: narrow }, components);
-    const fanoutThree = solve({ ...at(0.5), scene: wide }, components);
+    const fanoutOne = solve({ ...at(0.5), design: narrow }, components);
+    const fanoutThree = solve({ ...at(0.5), design: wide }, components);
 
     expect(fanoutThree.nodes.api?.errorRate ?? 0).toBeGreaterThan(
       fanoutOne.nodes.api?.errorRate ?? 0,
@@ -1026,12 +1026,12 @@ describe("retries and timeouts", () => {
 });
 
 describe("param overrides", () => {
-  const withDbParams = (params: Record<string, number>): Scene => ({
+  const withDbParams = (params: Record<string, number>): Design => ({
     ...chain(),
     nodes: chain().nodes.map((node) => (node.id === "db" ? { ...node, params } : node)),
   });
 
-  const withApiParams = (params: Record<string, number>): Scene => ({
+  const withApiParams = (params: Record<string, number>): Design => ({
     ...chain(),
     nodes: chain().nodes.map((node) => (node.id === "api" ? { ...node, params } : node)),
   });
@@ -1042,7 +1042,7 @@ describe("param overrides", () => {
     // shardCount-only override would correctly assert nothing changed and
     // prove nothing about the wiring.
     const overridden = solve(
-      { ...at(1), scene: withDbParams({ shardCount: 8, keySkew: 0.4 }) },
+      { ...at(1), design: withDbParams({ shardCount: 8, keySkew: 0.4 }) },
       components,
     );
 
@@ -1084,14 +1084,14 @@ describe("param overrides", () => {
     // Fan-out 1, so api's wait is exactly db's latency and subtracting it
     // isolates api's own share — a fanned-out wait is the max of N calls,
     // wider than the callee itself.
-    const fanoutOne = (scene: Scene): Scene => ({
-      ...scene,
+    const fanoutOne = (design: Design): Design => ({
+      ...design,
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
     });
 
     const baseline = solve(at(1, fanoutOne(chain())), components);
     const doubled = solve(
-      { ...at(1), scene: fanoutOne(withApiParams({ serviceTimeMs: defaultP50 * 2 })) },
+      { ...at(1), design: fanoutOne(withApiParams({ serviceTimeMs: defaultP50 * 2 })) },
       components,
     );
 
@@ -1115,14 +1115,14 @@ describe("param overrides", () => {
     const baseline = solve(at(1), components);
     expect(baseline.nodes.api?.status).toBe("healthy");
 
-    const constrained = solve({ ...at(1), scene: withApiParams({ concurrency: 1 }) }, components);
+    const constrained = solve({ ...at(1), design: withApiParams({ concurrency: 1 }) }, components);
 
     expect(constrained.nodes.api?.status).toBe("queueing");
     expect(constrained.nodes.api?.queueDepth).toBeGreaterThan(0);
   });
 
   it("changes the solve key when a node's params differ", () => {
-    const withParams: SolveInput = { ...at(1), scene: withDbParams({ shardCount: 8 }) };
+    const withParams: SolveInput = { ...at(1), design: withDbParams({ shardCount: 8 }) };
     expect(solveKey(at(1), {})).not.toBe(solveKey(withParams, {}));
   });
 });
@@ -1247,7 +1247,7 @@ describe("the error breakdown", () => {
     // not make THIS node look less reliable than it is. Traffic factor and api's
     // own replicas are held fixed across both — only `db`'s capacity moves, from
     // comfortable to genuinely shedding at 8x — so api's own offered load and
-    // utilisation are identical in both scenes, and only what it inherits from
+    // utilisation are identical in both designs, and only what it inherits from
     // `db` should change.
     const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api
       ?.errorBreakdown;

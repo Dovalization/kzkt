@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { applyCommands, CommandError } from "@/engine/commands";
-import { canonicalSceneForm } from "@/engine/content-hash";
-import { findIntegrityProblems } from "@/engine/scene-integrity";
+import { canonicalDesignForm } from "@/engine/content-hash";
+import { findIntegrityProblems } from "@/engine/design-integrity";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Command, Edge, NodeInstance, Scene } from "@/engine/schema";
+import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";
 
 /**
  * The reducer is pure, so it tests headlessly — no canvas, no store, no React.
@@ -25,9 +25,9 @@ const edge = (id: string, from: string, to: string): Edge => ({
 });
 
 /** A client calling an app server calling a store — the chain step 5 solves. */
-const chain = (): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const chain = (): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Chain",
   nodes: [
     node("client", "traffic.client"),
@@ -37,12 +37,12 @@ const chain = (): Scene => ({
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
 });
 
-const apply = (scene: Scene, ...commands: Command[]) => applyCommands(scene, commands);
+const apply = (design: Design, ...commands: Command[]) => applyCommands(design, commands);
 
 describe("applyCommand", () => {
-  it("leaves the scene it was given alone", () => {
+  it("leaves the design it was given alone", () => {
     const before = chain();
-    const snapshot = canonicalSceneForm(before);
+    const snapshot = canonicalDesignForm(before);
 
     apply(
       before,
@@ -51,7 +51,7 @@ describe("applyCommand", () => {
       { op: "move", nodeId: "client", to: { x: 10, y: 20 } },
     );
 
-    expect(canonicalSceneForm(before)).toBe(snapshot);
+    expect(canonicalDesignForm(before)).toBe(snapshot);
   });
 
   it("gives the same answer twice, which is what makes replay undo", () => {
@@ -61,18 +61,18 @@ describe("applyCommand", () => {
       { op: "setParam", nodeId: "cache", key: "hitRate", value: 0.9 },
     ];
 
-    const first = apply(chain(), ...commands).scene;
-    const second = apply(chain(), ...commands).scene;
+    const first = apply(chain(), ...commands).design;
+    const second = apply(chain(), ...commands).design;
 
-    expect(canonicalSceneForm(second)).toBe(canonicalSceneForm(first));
+    expect(canonicalDesignForm(second)).toBe(canonicalDesignForm(first));
   });
 
-  it("holds the scene invariants across every command", () => {
+  it("holds the design invariants across every command", () => {
     // The property the reducer exists to maintain, asserted against the real
     // registry rather than a stub — an edge left dangling or a component id
     // that stops resolving fails here, not three layers downstream in a solver
     // that returns NaN.
-    const { scene } = apply(
+    const { design } = apply(
       chain(),
       { op: "addNode", node: node("queue", "storage.nosql") },
       { op: "addEdge", edge: edge("api-queue", "api", "queue") },
@@ -83,24 +83,24 @@ describe("applyCommand", () => {
       { op: "removeNode", nodeId: "db" },
     );
 
-    expect(findIntegrityProblems(scene, REGISTRY)).toEqual([]);
+    expect(findIntegrityProblems(design, REGISTRY)).toEqual([]);
   });
 });
 
 describe("addNode", () => {
   it("seats the node and its position together", () => {
-    const { scene, dirty } = apply(chain(), {
+    const { design, dirty } = apply(chain(), {
       op: "addNode",
       node: node("cache", "storage.nosql"),
       layout: { x: 40, y: 80 },
     });
 
-    expect(scene.nodes.map((each) => each.id)).toContain("cache");
-    expect(scene.layout).toEqual({ cache: { x: 40, y: 80 } });
+    expect(design.nodes.map((each) => each.id)).toContain("cache");
+    expect(design.layout).toEqual({ cache: { x: 40, y: 80 } });
     expect([...dirty.nodes]).toEqual(["cache"]);
   });
 
-  it("refuses an id already in the scene, rather than shadowing it", () => {
+  it("refuses an id already in the design, rather than shadowing it", () => {
     expect(() => apply(chain(), { op: "addNode", node: node("api", "traffic.client") })).toThrow(
       CommandError,
     );
@@ -109,15 +109,15 @@ describe("addNode", () => {
 
 describe("removeNode", () => {
   it("takes the node's edges with it", () => {
-    const { scene, dirty } = apply(chain(), { op: "removeNode", nodeId: "api" });
+    const { design, dirty } = apply(chain(), { op: "removeNode", nodeId: "api" });
 
-    expect(scene.nodes.map((each) => each.id)).toEqual(["client", "db"]);
-    expect(scene.edges).toEqual([]);
+    expect(design.nodes.map((each) => each.id)).toEqual(["client", "db"]);
+    expect(design.edges).toEqual([]);
     expect([...dirty.edges].sort()).toEqual(["api-db", "client-api"]);
   });
 
   it("evicts it from any container holding it", () => {
-    const { scene, dirty } = apply(
+    const { design, dirty } = apply(
       chain(),
       {
         op: "setContainer",
@@ -126,15 +126,15 @@ describe("removeNode", () => {
       { op: "removeNode", nodeId: "api" },
     );
 
-    expect(scene.containers?.[0]?.children).toEqual(["db"]);
+    expect(design.containers?.[0]?.children).toEqual(["db"]);
     expect([...dirty.containers]).toEqual(["zone"]);
   });
 
   it("leaves no layout entry behind, and no empty layout either", () => {
-    const positioned = apply(chain(), { op: "move", nodeId: "api", to: { x: 5, y: 5 } }).scene;
-    const { scene } = apply(positioned, { op: "removeNode", nodeId: "api" });
+    const positioned = apply(chain(), { op: "move", nodeId: "api", to: { x: 5, y: 5 } }).design;
+    const { design } = apply(positioned, { op: "removeNode", nodeId: "api" });
 
-    expect("layout" in scene).toBe(false);
+    expect("layout" in design).toBe(false);
   });
 
   it("refuses a node that is not there", () => {
@@ -144,13 +144,13 @@ describe("removeNode", () => {
 
 describe("setParam", () => {
   it("writes only the key it was given", () => {
-    const { scene } = apply(
+    const { design } = apply(
       chain(),
       { op: "setParam", nodeId: "db", key: "shards", value: 4 },
       { op: "setParam", nodeId: "db", key: "keySkew", value: 0.2 },
     );
 
-    expect(scene.nodes.find((each) => each.id === "db")?.params).toEqual({
+    expect(design.nodes.find((each) => each.id === "db")?.params).toEqual({
       shards: 4,
       keySkew: 0.2,
     });
@@ -159,8 +159,8 @@ describe("setParam", () => {
 
 describe("setReplicas", () => {
   it("allows zero, which is a design decision rather than missing data", () => {
-    const { scene } = apply(chain(), { op: "setReplicas", nodeId: "api", replicas: 0 });
-    expect(scene.nodes.find((each) => each.id === "api")?.replicas).toBe(0);
+    const { design } = apply(chain(), { op: "setReplicas", nodeId: "api", replicas: 0 });
+    expect(design.nodes.find((each) => each.id === "api")?.replicas).toBe(0);
   });
 
   it("refuses a fraction of an instance", () => {
@@ -187,7 +187,7 @@ describe("addEdge", () => {
     expect([...dirty.nodes].sort()).toEqual(["client", "db"]);
   });
 
-  it("refuses an endpoint that is not in the scene", () => {
+  it("refuses an endpoint that is not in the design", () => {
     expect(() => apply(chain(), { op: "addEdge", edge: edge("dangling", "api", "ghost") })).toThrow(
       /no node `ghost`/,
     );
@@ -200,15 +200,15 @@ describe("patchEdge", () => {
       op: "patchEdge",
       edgeId: "api-db",
       patch: { timeoutMs: { byClass: { default: 250 } } },
-    }).scene;
+    }).design;
 
   it("leaves untouched fields alone", () => {
-    const { scene } = apply(withTimeout(), {
+    const { design } = apply(withTimeout(), {
       op: "patchEdge",
       edgeId: "api-db",
       patch: { mode: "async" },
     });
-    const patchedEdge = scene.edges.find((each) => each.id === "api-db");
+    const patchedEdge = design.edges.find((each) => each.id === "api-db");
 
     expect(patchedEdge?.mode).toBe("async");
     expect(patchedEdge?.timeoutMs).toEqual({ byClass: { default: 250 } });
@@ -219,13 +219,13 @@ describe("patchEdge", () => {
     // `{}` are the same object to `...`, so a cleared timeout would silently
     // keep its old value — and a wrong number is worse than a missing one,
     // because the solver will use it.
-    const { scene } = apply(withTimeout(), {
+    const { design } = apply(withTimeout(), {
       op: "patchEdge",
       edgeId: "api-db",
       patch: { timeoutMs: undefined },
     });
 
-    expect("timeoutMs" in (scene.edges.find((each) => each.id === "api-db") ?? {})).toBe(false);
+    expect("timeoutMs" in (design.edges.find((each) => each.id === "api-db") ?? {})).toBe(false);
   });
 
   it("refuses to clear a field an edge cannot do without, and names it", () => {
@@ -273,17 +273,17 @@ describe("setContainer", () => {
   });
 
   it("dirties the members that left when the same box is rewritten", () => {
-    const { scene, dirty } = apply(
+    const { design, dirty } = apply(
       chain(),
       { op: "setContainer", container: zone },
       { op: "setContainer", container: { ...zone, children: ["api"] } },
     );
 
-    expect(scene.containers).toHaveLength(1);
+    expect(design.containers).toHaveLength(1);
     expect([...dirty.nodes].sort()).toEqual(["api", "db"]);
   });
 
-  it("refuses a child that is not in the scene", () => {
+  it("refuses a child that is not in the design", () => {
     expect(() =>
       apply(chain(), { op: "setContainer", container: { ...zone, children: ["ghost"] } }),
     ).toThrow(/child `ghost`/);
@@ -296,16 +296,16 @@ describe("move", () => {
     // where they disagree: `layout` is outside the content hash and inside the
     // dirty set.
     const before = chain();
-    const { scene, dirty } = apply(before, { op: "move", nodeId: "api", to: { x: 12, y: 34 } });
+    const { design, dirty } = apply(before, { op: "move", nodeId: "api", to: { x: 12, y: 34 } });
 
-    expect(canonicalSceneForm(scene)).toBe(canonicalSceneForm(before));
+    expect(canonicalDesignForm(design)).toBe(canonicalDesignForm(before));
     expect([...dirty.nodes]).toEqual(["api"]);
   });
 });
 
 describe("batch", () => {
   it("folds its commands and unions what they dirtied", () => {
-    const { scene, dirty } = apply(chain(), {
+    const { design, dirty } = apply(chain(), {
       op: "batch",
       label: "insert a cache",
       commands: [
@@ -314,14 +314,14 @@ describe("batch", () => {
       ],
     });
 
-    expect(scene.nodes).toHaveLength(4);
+    expect(design.nodes).toHaveLength(4);
     expect([...dirty.nodes].sort()).toEqual(["api", "cache"]);
     expect([...dirty.edges]).toEqual(["api-cache"]);
   });
 
   it("is all-or-nothing, because nothing was ever mutated to roll back", () => {
     const before = chain();
-    const snapshot = canonicalSceneForm(before);
+    const snapshot = canonicalDesignForm(before);
 
     expect(() =>
       apply(before, {
@@ -334,11 +334,11 @@ describe("batch", () => {
       }),
     ).toThrow(CommandError);
 
-    expect(canonicalSceneForm(before)).toBe(snapshot);
+    expect(canonicalDesignForm(before)).toBe(snapshot);
   });
 
   it("nests, since a batch is a command like any other", () => {
-    const { scene } = apply(chain(), {
+    const { design } = apply(chain(), {
       op: "batch",
       label: "outer",
       commands: [
@@ -350,15 +350,15 @@ describe("batch", () => {
       ],
     });
 
-    expect(scene.nodes.find((each) => each.id === "api")?.replicas).toBe(3);
+    expect(design.nodes.find((each) => each.id === "api")?.replicas).toBe(3);
   });
 });
 
 describe("removeEdge", () => {
   it("takes the edge and repaints both ends", () => {
-    const { scene, dirty } = apply(chain(), { op: "removeEdge", edgeId: "api-db" });
+    const { design, dirty } = apply(chain(), { op: "removeEdge", edgeId: "api-db" });
 
-    expect(scene.edges.map((each) => each.id)).toEqual(["client-api"]);
+    expect(design.edges.map((each) => each.id)).toEqual(["client-api"]);
     expect([...dirty.nodes].sort()).toEqual(["api", "db"]);
   });
 

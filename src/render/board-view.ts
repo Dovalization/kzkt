@@ -31,7 +31,7 @@ import {
 } from "./type-icons";
 
 import type { EdgeMarkKind } from "@/engine/edge-marks";
-import type { ComponentDef, Finding, Scene, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Design, Finding, SolveResult } from "@/engine/schema";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -41,8 +41,8 @@ import type { ComponentDef, Finding, Scene, SolveResult } from "@/engine/schema"
  * drives it through. Nothing here reads a store — the seam is one-way, which is
  * what keeps `render/` drivable from a fixture.
  *
- * Named for the board rather than the scene because `Scene` already means the
- * document, everywhere. When this interface was also called `Scene` every
+ * Named for the board rather than the design because `Design` already means the
+ * document, everywhere. When this interface was also called `Design` every
  * importer had to alias one of the two, which is a naming problem wearing an
  * import alias.
  */
@@ -63,7 +63,7 @@ export { type PendingConnection } from "./graph-layer";
 export interface BoardViewState {
   camera: Camera;
   /** The document to draw. Absent until the first push. */
-  scene: Scene | undefined;
+  design: Design | undefined;
   /**
    * The solver's answer, for status colour, the utilisation bars and the flow
    * rate on each edge. Absent before the first solve — the renderer never
@@ -212,7 +212,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     frame: 0,
     destroyed: false,
     camera: DEFAULT_CAMERA,
-    scene: undefined,
+    design: undefined,
     solution: undefined,
     components: new Map(),
     pending: undefined,
@@ -259,16 +259,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const projector = createProjector(loop.camera, screen);
     drawBoard(board, projector, loop.camera, screen);
 
-    const drawables = loop.scene
-      ? drawableNodes(loop.scene, loop.components, projector, loop.solution)
+    const drawables = loop.design
+      ? drawableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
     const byId = new Map(drawables.map((drawable) => [drawable.id, drawable]));
 
-    if (loop.scene) {
+    if (loop.design) {
       drawEdges(
         edges,
         projector,
-        loop.scene,
+        loop.design,
         byId,
         loop.selectedEdges,
         loop.writeClasses,
@@ -357,7 +357,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     drawIcons(
       icons,
       edgeBadgePool,
-      loop.scene ? edgeBadges(loop.scene, byId, loop.edgeMarks, loop.edgeFindings) : [],
+      loop.design ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings) : [],
       (badge) => [
         {
           slot: badge.kind,

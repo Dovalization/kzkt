@@ -57,7 +57,7 @@ export const loadRuleRegistry = (): Rule[] => {
 
 /**
  * Keyed by id like components, unlike rules — a scenario is looked up by the
- * one a scene names in `scenarioId`, not walked in full the way the matcher
+ * one a design names in `scenarioId`, not walked in full the way the matcher
  * walks every rule.
  */
 export const loadScenarioRegistry = (): Map<string, Scenario> =>
@@ -86,7 +86,7 @@ export const CLIENT_RULES: Rule[] = loadRuleRegistry();
  * `solution-provider.tsx` — colocated with the one place either is called
  * from in production — once step 2's later cleanup left that the only
  * caller. This module still owns loading and holding the registry; resolving
- * one of its documents against a specific scene is a different question,
+ * one of its documents against a specific design is a different question,
  * and now has a different home.
  */
 export const CLIENT_SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
@@ -104,7 +104,7 @@ export const CLIENT_SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
  * this one.
  *
  * FNV-1a over the generated documents rather than `engine/content-hash.ts`'s
- * `crypto.subtle.digest`: that hash is Scene-shaped and async, and this needs
+ * `crypto.subtle.digest`: that hash is Design-shaped and async, and this needs
  * to be a plain synchronous value computable at module scope. Not
  * cryptographic and does not need to be — the only property that matters is
  * that it changes when the registry does, which a 32-bit hash gives cheaply.

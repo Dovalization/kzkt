@@ -72,7 +72,7 @@ const matchesAny = <T>(expected: T | T[], actual: T | undefined): boolean =>
 /**
  * What this param is actually worth on this node, registry default included.
  *
- * Scene params are sparse (invariant 3) — absence means the default is in
+ * Design params are sparse (invariant 3) — absence means the default is in
  * force, not that the param has no value. Reading `node.params` raw would make
  * a rule disagree with both the solver, which resolves defaults through
  * `affects`, and the inspector, which falls back to `spec.default` for display.
@@ -116,7 +116,7 @@ const matchesParams = (
  * or assigns a child, so no shipped rule declares `inContainer`, and a
  * transitive walk here would be untested machinery answering a question nobody
  * can ask yet. When container authoring lands, decide nesting then — with a
- * scene that has nesting in it to decide against.
+ * design that has nesting in it to decide against.
  */
 const containerOf = (
   nodeId: string,
@@ -154,7 +154,7 @@ export const matchesNode = (
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
       where.inContainer,
-      (want) => containerOf(node.id, want.kind, context.scene.containers ?? []) !== undefined,
+      (want) => containerOf(node.id, want.kind, context.design.containers ?? []) !== undefined,
     )
   );
 };
@@ -220,7 +220,7 @@ export const matchesEdge = (
   context: RuleContext,
 ): boolean => {
   const where = predicate.edge;
-  const containers = context.scene.containers ?? [];
+  const containers = context.design.containers ?? [];
   // Absent for an edge the solver did not reach. `matchesPredicate` never matches
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.

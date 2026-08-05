@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { Container, Edge, EdgePatch, LayoutHint, NodeInstance, Scene } from "./scene";
+import { Container, Design, Edge, EdgePatch, LayoutHint, NodeInstance } from "./design";
 
 /**
  * Every mutation is a serialisable command. This is the decision that makes
  * three separately-scoped features fall out of one implementation:
  *
  *   undo/redo   walk the log
- *   diff        compare the scene at any two points in the log
+ *   diff        compare the design at any two points in the log
  *   run history re-solve an earlier snapshot (solve is pure, so this is exact)
  *
  * Built the usual way — an ad-hoc stack of inverse operations — you get undo,
@@ -55,7 +55,7 @@ export const HistoryEntry = z.object({
   command: Command,
   /** Human label for the history timeline: "added cache", "scaled DB to 9". */
   label: z.string(),
-  /** Full scene every N commands, so replay stays cheap on long sessions. */
-  snapshot: Scene.optional(),
+  /** Full design every N commands, so replay stays cheap on long sessions. */
+  snapshot: Design.optional(),
 });
 export type HistoryEntry = z.infer<typeof HistoryEntry>;

@@ -5,7 +5,7 @@ archetype: client
 category: Traffic & Edge
 summary: >-
   Where traffic enters the graph. Every traffic class names a source node, and
-  a new scene is seeded with one of these because contextual insertion cannot
+  a new design is seeded with one of these because contextual insertion cannot
   place the first node.
 
 doesNot:

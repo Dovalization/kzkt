@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  * left it without that work being what `/draft` shows.
  *
  * Only the id crosses to the client — the registry is bundled there too
- * (invariant 12), so `SceneProvider` looks the scenario up rather than having
+ * (invariant 12), so `DesignProvider` looks the scenario up rather than having
  * it serialised into the payload on every navigation. The lookup here is the
  * 404, not the seeding.
  */

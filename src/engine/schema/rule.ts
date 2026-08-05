@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Archetype } from "./component";
-import { Container, Edge } from "./scene";
+import { Container, Edge } from "./design";
 import { NodeStatus, SchemaFileBase } from "./shared";
 import { TrafficClass } from "./workload";
 

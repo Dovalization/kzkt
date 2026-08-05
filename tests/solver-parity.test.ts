@@ -4,12 +4,12 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { ComponentDef, Edge, NodeState, Scene, SolveInput } from "@/engine/schema";
+import type { ComponentDef, Design, Edge, NodeState, SolveInput } from "@/engine/schema";
 
 /**
  * Pins today's solver output before Milestone 2 step 2 restructures the
  * iteration. `docs/MILESTONE-2.md` step 1b: the only mechanical enforcement
- * the identity constraint (a scene with no `retry`/`timeoutMs` produces
+ * the identity constraint (a design with no `retry`/`timeoutMs` produces
  * identical numbers) can have, and the only way to find out whether the
  * relative convergence predicate lands safely rather than merely argued.
  *
@@ -108,9 +108,9 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
   fanout,
 });
 
-const chain = (replicas = { api: 6, db: 1 }): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const chain = (replicas = { api: 6, db: 1 }): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -120,8 +120,8 @@ const chain = (replicas = { api: 6, db: 1 }): Scene => ({
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
 });
 
-const at = (trafficFactor: number, scene: Scene = chain()): SolveInput => ({
-  scene,
+const at = (trafficFactor: number, design: Design = chain()): SolveInput => ({
+  design,
   workload: createDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
@@ -337,7 +337,7 @@ describe("solver parity — a cache in front of the store", () => {
   };
 
   it("1×", () => {
-    const withCache: Scene = {
+    const withCache: Design = {
       ...chain(),
       nodes: [...chain().nodes, { id: "cache", component: "cache.test", replicas: 1 }],
       edges: [
@@ -348,7 +348,7 @@ describe("solver parity — a cache in front of the store", () => {
     };
 
     const result = solve(
-      { ...at(1), scene: withCache },
+      { ...at(1), design: withCache },
       { components: new Map([...REGISTRY, [cache.id, cache]]) },
     );
 
@@ -399,7 +399,7 @@ describe("solver parity — a cache in front of the store", () => {
 
 describe("solver parity — the capped cycle", () => {
   it("settles into mutual saturation", () => {
-    const loop: Scene = {
+    const loop: Design = {
       ...chain(),
       edges: [
         edge("client-api", "client", "api"),

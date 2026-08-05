@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { applyCommand } from "@/engine/commands";
-import { canonicalSceneForm } from "@/engine/content-hash";
-import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
+import { canonicalDesignForm } from "@/engine/content-hash";
+import { diffDesigns, isEmptyDiff } from "@/engine/design-diff";
 
-import type { Command, Edge, Scene } from "@/engine/schema";
+import type { Command, Design, Edge } from "@/engine/schema";
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
@@ -15,9 +15,9 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   ...rest,
 });
 
-const CHAIN: Scene = {
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const CHAIN: Design = {
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -27,12 +27,12 @@ const CHAIN: Scene = {
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };
 
-const after = (...commands: Command[]): Scene =>
-  commands.reduce((scene, command) => applyCommand(scene, command).scene, CHAIN);
+const after = (...commands: Command[]): Design =>
+  commands.reduce((design, command) => applyCommand(design, command).design, CHAIN);
 
-describe("diffScenes", () => {
-  it("says nothing about a scene compared with itself", () => {
-    expect(isEmptyDiff(diffScenes(CHAIN, CHAIN))).toBe(true);
+describe("diffDesigns", () => {
+  it("says nothing about a design compared with itself", () => {
+    expect(isEmptyDiff(diffDesigns(CHAIN, CHAIN))).toBe(true);
   });
 
   it("reports a node added and a node removed, not one of each as a change", () => {
@@ -41,14 +41,14 @@ describe("diffScenes", () => {
       node: { id: "cache", component: "cache.redis", replicas: 1 },
     });
 
-    expect(diffScenes(CHAIN, grown).nodesAdded).toEqual(["cache"]);
-    expect(diffScenes(grown, CHAIN).nodesRemoved).toEqual(["cache"]);
+    expect(diffDesigns(CHAIN, grown).nodesAdded).toEqual(["cache"]);
+    expect(diffDesigns(grown, CHAIN).nodesRemoved).toEqual(["cache"]);
   });
 
   it("reports a replica count moving, with both sides", () => {
     const scaled = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
 
-    expect(diffScenes(CHAIN, scaled).replicasChanged).toEqual([{ nodeId: "db", from: 1, to: 4 }]);
+    expect(diffDesigns(CHAIN, scaled).replicasChanged).toEqual([{ nodeId: "db", from: 1, to: 4 }]);
   });
 
   it("reports a param set, and a param cleared back to its default", () => {
@@ -57,10 +57,10 @@ describe("diffScenes", () => {
     // and stay silent on the second.
     const skewed = after({ op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 });
 
-    expect(diffScenes(CHAIN, skewed).paramsChanged).toEqual([
+    expect(diffDesigns(CHAIN, skewed).paramsChanged).toEqual([
       { nodeId: "db", key: "keySkew", from: undefined, to: 0.6 },
     ]);
-    expect(diffScenes(skewed, CHAIN).paramsChanged).toEqual([
+    expect(diffDesigns(skewed, CHAIN).paramsChanged).toEqual([
       { nodeId: "db", key: "keySkew", from: 0.6, to: undefined },
     ]);
   });
@@ -71,7 +71,7 @@ describe("diffScenes", () => {
       edgeId: "api-db",
       patch: { timeoutMs: 50, retry: { attempts: 3 } },
     });
-    const [change] = diffScenes(CHAIN, retried).edgesChanged;
+    const [change] = diffDesigns(CHAIN, retried).edgesChanged;
 
     expect(change?.edgeId).toBe("api-db");
     expect(change?.patch).toEqual({ timeoutMs: 50, retry: { attempts: 3 } });
@@ -83,19 +83,19 @@ describe("diffScenes", () => {
     // would describe an edit that cannot be replayed — removing a timeout would
     // read as changing nothing at all.
     const withTimeout = after({ op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 50 } });
-    const [change] = diffScenes(withTimeout, CHAIN).edgesChanged;
+    const [change] = diffDesigns(withTimeout, CHAIN).edgesChanged;
 
     expect(change?.patch).toHaveProperty("timeoutMs");
     expect(change?.patch.timeoutMs).toBeUndefined();
   });
 
   it("ignores a node that only moved", () => {
-    // Invariant 11: layout is not the design. `canonicalSceneForm` drops it and
+    // Invariant 11: layout is not the design. `canonicalDesignForm` drops it and
     // so does this, or every drag would show up as an edit.
     const nudged = after({ op: "move", nodeId: "api", to: { x: 400, y: 120 } });
 
-    expect(canonicalSceneForm(nudged)).toBe(canonicalSceneForm(CHAIN));
-    expect(isEmptyDiff(diffScenes(CHAIN, nudged))).toBe(true);
+    expect(canonicalDesignForm(nudged)).toBe(canonicalDesignForm(CHAIN));
+    expect(isEmptyDiff(diffDesigns(CHAIN, nudged))).toBe(true);
   });
 
   it("reports a container, which no UI can create and the reducer can", () => {
@@ -104,9 +104,9 @@ describe("diffScenes", () => {
       container: { id: "zone", label: "Trust zone", kind: "trust_zone", children: ["db"] },
     });
 
-    expect(diffScenes(CHAIN, grouped).containersAdded).toEqual(["zone"]);
+    expect(diffDesigns(CHAIN, grouped).containersAdded).toEqual(["zone"]);
     expect(
-      diffScenes(
+      diffDesigns(
         grouped,
         after(
           {
@@ -131,8 +131,8 @@ describe("diffScenes", () => {
 /**
  * The property the field-by-field cases cannot give on their own.
  *
- * `canonicalSceneForm` is what the storage layer calls "a different design", so
- * a diff reporting nothing about two scenes that hash differently is a diff
+ * `canonicalDesignForm` is what the storage layer calls "a different design", so
+ * a diff reporting nothing about two designs that hash differently is a diff
  * that contradicts the thing deciding identity. This is also what caught the
  * missing container coverage — `setContainer` is a working command with no UI,
  * so nobody would have remembered it.
@@ -174,8 +174,8 @@ describe("completeness against the canonical form", () => {
 
       // The premise. If a command does not move the canonical form it belongs
       // in the `move` case above, not here.
-      expect(canonicalSceneForm(changed)).not.toBe(canonicalSceneForm(CHAIN));
-      expect(isEmptyDiff(diffScenes(CHAIN, changed))).toBe(false);
+      expect(canonicalDesignForm(changed)).not.toBe(canonicalDesignForm(CHAIN));
+      expect(isEmptyDiff(diffDesigns(CHAIN, changed))).toBe(false);
     },
   );
 

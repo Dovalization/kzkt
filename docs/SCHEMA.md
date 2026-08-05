@@ -2,11 +2,15 @@
 
 Four schema files — one header, two very different lives. `ComponentDef`, `Rule` and
 `Scenario` are **registry entries**: contributors write them, the build validates them,
-and nothing mutates them at runtime. `Scene` is **the design**: the user authors it in
-the app, commands mutate it, and it alone has undo, a content hash and a save. What they
-share is `SchemaFileBase` — `schema:`, `id:`, `meta:` — and not much else, which is why
-"document" is reserved here for the Scene, the thing `documentSlot` and `StoredDocument`
-are about.
+and nothing mutates them at runtime. `Design` is **what the user drew**: authored in the
+app, mutated by commands, and the only one of the four with undo, a content hash and a
+save. What they share is `SchemaFileBase` — `schema:`, `id:`, `meta:` — and not much
+else, which is why "document" means the `Design` here and nothing else: it is what
+`documentSlot` and `StoredDocument` are about.
+
+It was called `Scene` until 2026-08-05. A scene is a screen you are on — the menu, a
+draft, a scenario — which is what the word means everywhere else in this app, so the
+thing the user authors could not keep it.
 
 All plain data, all diffable, none containing renderer state.
 
@@ -15,7 +19,7 @@ All plain data, all diffable, none containing renderer state.
 | `ComponentDef` | what a block _is_           | contributors         |
 | `Rule`         | a static check              | contributors         |
 | `Scenario`     | a problem + workload + SLOs | contributors         |
-| `Scene`        | the design                  | the user, in the app |
+| `Design`       | the system being designed   | the user, in the app |
 
 The engine hardcodes none of them. Adding Elasticsearch, or "Design Dropbox", or a
 check for unbounded queues, is a pull request against a folder.
@@ -152,15 +156,15 @@ optional field now; costs a migration later.
 
 **Layout is a sidecar.** Positions live apart from semantics, so a second renderer
 keeps its own hints without forking the document. Test: deleting `layout` entirely
-must leave a valid, simulable scene.
+must leave a valid, simulable design.
 
-**Params are sparse.** A scene stores only what the user touched; registry defaults
+**Params are sparse.** A design stores only what the user touched; registry defaults
 resolve at solve time. Three consequences: defaults improve retroactively instead of
-freezing at whatever they were the day a scene was drawn; diffs stay readable rather
+freezing at whatever they were the day a design was drawn; diffs stay readable rather
 than noisy with untouched values; and `default` vs `stated` provenance is free as
-absence vs presence. The cost is that a scene isn't self-contained — it needs the
+absence vs presence. The cost is that a design isn't self-contained — it needs the
 registry to be interpretable, which is why `SolveInput` pins `registryVersion`. A
-self-contained scene is an _export_ format, not the storage format.
+self-contained design is an _export_ format, not the storage format.
 
 **Provenance is deferred, not rejected.** Only `measured` and `derived` need storing
 (the other two are encoded by absence/presence), and import is post-v1. Shape is
@@ -184,13 +188,13 @@ than a bare citation — five years of running Redis justifies `rule_of_thumb` t
 and that beats a stale benchmark URL presented authoritatively. Surfaces on request in
 the derivation panel; hedging findings by tier can come later.
 
-**A new scene is seeded with a `client` node.** Contextual insertion can't place the
-first node, and `TrafficClass.source` must name one — so an empty scene can't carry a
+**A new design is seeded with a `client` node.** Contextual insertion can't place the
+first node, and `TrafficClass.source` must name one — so an empty design can't carry a
 workload at all. Seeding is schema-implied, not a UI convenience.
 
-**Both modes read the same Scene.** Practice mode takes `workload` and `slos` from
+**Both modes read the same Design.** Practice mode takes `workload` and `slos` from
 the Scenario and withholds findings until submission. Team mode takes them from the
-Scene itself and streams findings live. Mode is a session concern, not a schema one —
+Design itself and streams findings live. Mode is a session concern, not a schema one —
 if it ever leaks into the document format, something has gone wrong.
 
 ---
@@ -214,7 +218,7 @@ That one canonicalisation pays for four things:
 - `solve` is pure, so the hash is its cache key — and semantically identical history
   entries collapse without special handling
 - share links become integrity-checked: a URL mangled by a mail client reports as
-  damaged rather than rendering a subtly wrong scene
+  damaged rather than rendering a subtly wrong design
 - a short prefix is quotable — "design `a3f9c2`" in a PR or an ADR
 
 Two accepted limits. Node ids are in the hash, so regenerating ids changes it even when

@@ -6,7 +6,7 @@ import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry, loadRuleRegistry } from "@/lib/registry";
 
-import type { Edge, Scene, WorkloadSpec } from "@/engine/schema";
+import type { Design, Edge, WorkloadSpec } from "@/engine/schema";
 
 /**
  * The shipped rules, against designs built to trip them and the same designs
@@ -17,7 +17,7 @@ import type { Edge, Scene, WorkloadSpec } from "@/engine/schema";
  * takes the corpus's credibility with it, and the tell is that the fixed
  * version trips it as loudly as the broken one. So every rule is asserted twice,
  * and the repair is a real fix — scale the store, set a timeout, remove the
- * fan-out — rather than a differently-shaped scene that happens not to match.
+ * fan-out — rather than a differently-shaped design that happens not to match.
  *
  * **The coverage is enforced rather than assumed.** `CASES` is checked against
  * `loadRuleRegistry()`, so a seventh rule added without a case fails here
@@ -38,16 +38,16 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   ...rest,
 });
 
-const scene = (nodes: Scene["nodes"], edges: Edge[]): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Corpus",
   nodes,
   edges,
 });
 
 /** Which rules fire on this design at this traffic level. */
-const firedOn = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec): string[] => {
+const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadSpec): string[] => {
   const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return evaluateRules(
@@ -55,7 +55,7 @@ const firedOn = (subject: Scene, trafficFactor = 1, workload?: WorkloadSpec): st
     ruleContext(
       subject,
       solve(
-        { scene: subject, workload: pinned, registryVersion: "test", trafficFactor },
+        { design: subject, workload: pinned, registryVersion: "test", trafficFactor },
         { components: COMPONENTS },
       ),
       COMPONENTS,
@@ -79,7 +79,7 @@ const chain = (
   apiToDb: Partial<Edge> = {},
   dbParams?: Record<string, number>,
 ) =>
-  scene(
+  design(
     [CLIENT, api(apiReplicas), store(dbReplicas, dbParams)],
     [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3, ...apiToDb })],
   );
@@ -98,8 +98,8 @@ interface RuleCase {
   ruleId: string;
   /** What the repair actually is, so a reader can check it is a real fix. */
   repair: string;
-  trips: { scene: Scene; trafficFactor: number; workload?: WorkloadSpec };
-  repaired: { scene: Scene; trafficFactor: number; workload?: WorkloadSpec };
+  trips: { design: Design; trafficFactor: number; workload?: WorkloadSpec };
+  repaired: { design: Design; trafficFactor: number; workload?: WorkloadSpec };
 }
 
 const cache = { id: "cache", component: "cache.redis", replicas: 1 };
@@ -134,11 +134,11 @@ const CASES: RuleCase[] = [
     ruleId: "breaker.would-be-tripping",
     repair: "give the callee room, so the calls stop timing out",
     trips: {
-      scene: chain(6, 1, { timeoutMs: 40, circuitBreaker: BREAKER }),
+      design: chain(6, 1, { timeoutMs: 40, circuitBreaker: BREAKER }),
       trafficFactor: 8,
     },
     repaired: {
-      scene: chain(
+      design: chain(
         6,
         ROOMY_STORE.replicas,
         { timeoutMs: 40, circuitBreaker: BREAKER },
@@ -151,26 +151,26 @@ const CASES: RuleCase[] = [
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
-      scene: scene([CLIENT, store(1)], [edge("client-db", "client", "db")]),
+      design: design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
       trafficFactor: 0,
     },
     repaired: {
-      scene: scene([CLIENT, store(3)], [edge("client-db", "client", "db")]),
+      design: design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
       trafficFactor: 0,
     },
   },
   {
     ruleId: "retry.without-timeout",
     repair: "bound the wait with a timeout",
-    trips: { scene: chain(6, 4, { retry: { attempts: 3 } }), trafficFactor: 1 },
-    repaired: { scene: chain(6, 4, { retry: { attempts: 3 }, timeoutMs: 50 }), trafficFactor: 1 },
+    trips: { design: chain(6, 4, { retry: { attempts: 3 } }), trafficFactor: 1 },
+    repaired: { design: chain(6, 4, { retry: { attempts: 3 }, timeoutMs: 50 }), trafficFactor: 1 },
   },
   {
     ruleId: "sync.no-timeout-into-saturated",
     repair: "give the callee room",
-    trips: { scene: chain(6, 1), trafficFactor: 8 },
+    trips: { design: chain(6, 1), trafficFactor: 8 },
     repaired: {
-      scene: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
+      design: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
       trafficFactor: 8,
     },
   },
@@ -182,14 +182,14 @@ const CASES: RuleCase[] = [
     // store's honest latency at any replica count.
     repair: "give the dependency room",
     trips: {
-      scene: scene(
+      design: design(
         [CLIENT, { ...api(20), params: { concurrency: 32 } }, store(1)],
         [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
       ),
       trafficFactor: 8,
     },
     repaired: {
-      scene: scene(
+      design: design(
         [
           CLIENT,
           { ...api(20), params: { concurrency: 32 } },
@@ -208,28 +208,28 @@ const CASES: RuleCase[] = [
     // the component's own `doesNot` makes.
     repair: "scale the store, which relieves skew until the leader bound",
     trips: {
-      scene: scene([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
+      design: design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
       trafficFactor: 4,
     },
     repaired: {
-      scene: scene([CLIENT, store(6, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
+      design: design([CLIENT, store(6, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
       trafficFactor: 4,
     },
   },
   {
     ruleId: "fanout.into-loaded-dependency",
     repair: "batch the calls away",
-    trips: { scene: chain(6, 1), trafficFactor: 8 },
-    repaired: { scene: chain(6, 1, { fanout: 1 }), trafficFactor: 8 },
+    trips: { design: chain(6, 1), trafficFactor: 8 },
+    repaired: { design: chain(6, 1, { fanout: 1 }), trafficFactor: 8 },
   },
   {
     ruleId: "cache.on-write-path",
-    // A real repair and not a differently-shaped scene: the cache is still
+    // A real repair and not a differently-shaped design: the cache is still
     // there, still fronting the store, still taking every read. Only the
     // writes stop going through it.
     repair: "route the writes past the cache",
     trips: {
-      scene: scene(
+      design: design(
         [CLIENT, cache, store(3)],
         [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
       ),
@@ -237,7 +237,7 @@ const CASES: RuleCase[] = [
       workload: READ_WRITE,
     },
     repaired: {
-      scene: scene(
+      design: design(
         [CLIENT, cache, store(3)],
         [
           edge("client-cache", "client", "cache", { carries: ["reads"] }),
@@ -254,9 +254,9 @@ const CASES: RuleCase[] = [
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
     repair: "give the callee room so the retries stop landing on a full node",
-    trips: { scene: chain(6, 1, { retry: { attempts: 3 } }), trafficFactor: 8 },
+    trips: { design: chain(6, 1, { retry: { attempts: 3 } }), trafficFactor: 8 },
     repaired: {
-      scene: chain(6, ROOMY_STORE.replicas, { retry: { attempts: 3 } }, ROOMY_STORE.params),
+      design: chain(6, ROOMY_STORE.replicas, { retry: { attempts: 3 } }, ROOMY_STORE.params),
       trafficFactor: 8,
     },
   },
@@ -284,20 +284,20 @@ describe("the shipped corpus", () => {
     });
   });
 
-  it("leaves a freshly seeded scene alone", () => {
+  it("leaves a freshly seeded design alone", () => {
     // The first thing anyone sees. A tool that greets an empty canvas with
     // findings is a tool whose findings get ignored.
-    expect(firedOn(scene([CLIENT], []))).toEqual([]);
+    expect(firedOn(design([CLIENT], []))).toEqual([]);
   });
 });
 
 describe.each(CASES)("$ruleId", ({ ruleId, repair, trips, repaired }) => {
   it("fires on a design that has the problem", () => {
-    expect(firedOn(trips.scene, trips.trafficFactor, trips.workload)).toContain(ruleId);
+    expect(firedOn(trips.design, trips.trafficFactor, trips.workload)).toContain(ruleId);
   });
 
   it(`goes quiet once you ${repair}`, () => {
-    expect(firedOn(repaired.scene, repaired.trafficFactor, repaired.workload)).not.toContain(
+    expect(firedOn(repaired.design, repaired.trafficFactor, repaired.workload)).not.toContain(
       ruleId,
     );
   });
@@ -315,7 +315,7 @@ describe("what the rules deliberately do not say", () => {
   it("spof: nothing about a single-replica stateless service", () => {
     // One app server is a number you change on the node face, and often the
     // right call. One datastore is a different kind of decision.
-    const stateless = scene([CLIENT, api(1)], [edge("client-api", "client", "api")]);
+    const stateless = design([CLIENT, api(1)], [edge("client-api", "client", "api")]);
 
     expect(firedOn(stateless, 0)).not.toContain("spof.single-instance-store");
   });
@@ -327,7 +327,7 @@ describe("what the rules deliberately do not say", () => {
   it("cache.on-write-path: nothing about a cache in front of reads", () => {
     // The whole point of a cache. Same topology as the tripping case, one
     // class, and it is a good design rather than a repaired bad one.
-    const readsOnly = scene(
+    const readsOnly = design(
       [CLIENT, cache, store(3)],
       [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     );
@@ -339,7 +339,7 @@ describe("what the rules deliberately do not say", () => {
     // Writes reaching a datastore is where writes are supposed to go. The rule
     // is about what receives them, not about their existence — without this it
     // would be a rule that fires on every design that writes anything.
-    const direct = scene([CLIENT, store(3)], [edge("client-db", "client", "db")]);
+    const direct = design([CLIENT, store(3)], [edge("client-db", "client", "db")]);
 
     expect(firedOn(direct, 1, READ_WRITE)).not.toContain("cache.on-write-path");
   });
@@ -348,7 +348,7 @@ describe("what the rules deliberately do not say", () => {
     // `carriesKind` reads an absent `carries` as every declared class, so an
     // unrestricted edge into a cache would match a write if one existed. None
     // does here, and "no writes to misroute" is the honest silence.
-    const unrestricted = scene(
+    const unrestricted = design(
       [CLIENT, cache, store(3)],
       [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     );
@@ -380,13 +380,13 @@ describe("what the rules deliberately do not say", () => {
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {
     // The discriminator. Without it this is another way of saying "busy".
-    const even = scene([CLIENT, store(1, { keySkew: 0 })], [edge("client-db", "client", "db")]);
+    const even = design([CLIENT, store(1, { keySkew: 0 })], [edge("client-db", "client", "db")]);
 
     expect(firedOn(even, 4)).not.toContain("datastore.hot-partition");
   });
 
   it("hot-partition: nothing about a skewed store nobody is using", () => {
-    const idle = scene([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]);
+    const idle = design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]);
 
     expect(firedOn(idle, 0)).not.toContain("datastore.hot-partition");
   });
@@ -397,7 +397,7 @@ describe("what the rules deliberately do not say", () => {
     // `evenlyDistributedUtilisation: { lt: 1 }` stopped matching at exactly
     // the loads where the skew does the most damage. The penalty RATIO does
     // not care how overloaded the baseline is.
-    const compounded = scene(
+    const compounded = design(
       [CLIENT, store(1, { keySkew: 0.6 })],
       [edge("client-db", "client", "db")],
     );
@@ -409,7 +409,7 @@ describe("what the rules deliberately do not say", () => {
     // Replicas past the shard count cap the even-key counterfactual too, so
     // the penalty stays 1 with an even key no matter how overloaded the
     // store is — being leader-bound is a different finding, not this one.
-    const leaderBound = scene(
+    const leaderBound = design(
       [CLIENT, store(12, { keySkew: 0 })],
       [edge("client-db", "client", "db")],
     );

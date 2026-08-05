@@ -47,7 +47,7 @@ export function TrafficBar() {
   // The RESOLVED workload — `useSolveInput().workload`, not the store's raw
   // `state.workload` — so this breakdown is provably the same claim `solve()`
   // answered rather than a second reading that can disagree with it. A
-  // scenario-seeded scene is the case that split the two: the store still
+  // scenario-seeded design is the case that split the two: the store still
   // carries its own workload underneath, but solve() and this bar both have
   // to show the scenario's.
   const { workload } = useSolveInput();

@@ -155,7 +155,7 @@ functions. Re-ask if the vocabulary is still moving when there are twenty rules.
 Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/engine/schema.ts`](../src/engine/schema.ts).
 
 Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
-`Scenario`) and one design the user authors (`Scene`). All plain data, all diffable, none
+`Scenario`) and one design the user authors (`Design`). All plain data, all diffable, none
 containing renderer state. The engine hardcodes none of them.
 
 **The one constraint that makes it work:** the solver simulates **seven archetypes**
@@ -250,7 +250,7 @@ Notable decisions:
 - **`owners`** on nodes — unused by the solver, carried anyway. Bus factor, unowned
   services, boundaries that cut across teams. One optional field now; a migration later.
 - **Layout is a sidecar.** Test: deleting `layout` entirely must leave a valid, simulable
-  scene.
+  design.
 - **Capacity numbers carry a confidence tier** (`benchmarked | vendor_claim |
 rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Motivated
   by contribution review more than user trust: `rpsPerReplica: 40000` in a PR is
@@ -265,11 +265,11 @@ rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Moti
 - **Traffic is a per-class vector**, not a scalar. Open set of classes declared in the
   workload, each naming its own source node so batch and analytics can enter mid-graph.
   `ByClass<T>` carries per-class fanout, share, timeout and retry.
-- **Params are sparse.** _(RESOLVED 30 Jul.)_ A scene stores only what the user touched;
+- **Params are sparse.** _(RESOLVED 30 Jul.)_ A design stores only what the user touched;
   registry defaults resolve at solve time. Defaults then improve retroactively, diffs
   stay readable, and `default` vs `stated` provenance is free as absence vs presence.
-  Cost: scenes aren't self-contained, hence `registryVersion` pinned in `SolveInput`.
-  A self-contained scene is an export format, not the storage format.
+  Cost: designs aren't self-contained, hence `registryVersion` pinned in `SolveInput`.
+  A self-contained design is an export format, not the storage format.
 - **Provenance is deferred, not rejected.** Only `measured` and `derived` need storing,
   and import is post-v1. Shape agreed — a sparse sidecar map on `NodeInstance` and
   `Edge`, with timestamps so stale imports can be greyed out rather than presented with
@@ -329,7 +329,7 @@ Structure borrowed from another project, which got it right:
 
 ```
 state/        types, store, mutation actions      ← the document
-render/       scene, view builders, geometry      ← swappable
+render/       design, view builders, geometry      ← swappable
 interaction/  pointer/keyboard state machine, camera
 persistence/  local store, autosave, share encode
 ui/           frame (React)
@@ -353,7 +353,7 @@ document is headlessly mutable, and the solver is fenced away from both._
 - **Deterministic engine runs entirely client-side.** Only LLM narration needs a server.
   The tool works fully offline; AI is an enhancement, not a dependency.
 - **No-backend v1** (IndexedDB + compressed-URL sharing) is right for practice mode: zero
-  infra, instant load, shareable designs. Note the URL-share trick may not survive scenes
+  infra, instant load, shareable designs. Note the URL-share trick may not survive designs
   carrying full parameter sets.
 
 ---
@@ -389,8 +389,8 @@ the DB drops 169% → 92%. You cannot occlude the system while the user pokes it
   - **`accepts` ranks, never forbids.** Valid targets sort to the top, `show all` sits
     below. Blocking a connection is a gate, and gates contradict always-simulable. Let
     someone wire a cache to a load balancer, then have a Rule say it's odd.
-  - **New scenes are seeded with a `client` node.** Contextual insertion can't place the
-    first one, and `TrafficClass.source` must name a node — an empty scene can't carry a
+  - **New designs are seeded with a `client` node.** Contextual insertion can't place the
+    first one, and `TrafficClass.source` must name a node — an empty design can't carry a
     workload at all. Schema-implied, not convenience.
 
 - **Pan on selection** so the selected node clears the panel — otherwise occlusion is
@@ -423,16 +423,16 @@ Committed:
 ### Undo, diff and history are one mechanism
 
 (3), (4) and real undo need the same thing: an append-only log of serialisable commands
-over a snapshottable scene. Built the usual way — an ad-hoc stack of inverse operations —
+over a snapshottable design. Built the usual way — an ad-hoc stack of inverse operations —
 you get undo, then rebuild the machinery twice more.
 
 This forces two structural decisions:
 
-- **`solve` must be pure.** `solve(scene, workload, registryVersion, trafficFactor)` with
+- **`solve` must be pure.** `solve(design, workload, registryVersion, trafficFactor)` with
   no ambient state, no clock, no unseeded RNG. Then results are never stored, only
   re-derived, so history stays small and diffs are exactly attributable. Pin the registry
   version or a contributor editing `cache.yaml` silently rewrites recorded history.
-- **Workload is not part of the Scene.** Corrected from the first schema draft. "Same
+- **Workload is not part of the Design.** Corrected from the first schema draft. "Same
   workload, different topology" and "same topology, different workload" are both
   first-class; embedding the workload makes each require surgery. It's a pinned input to
   `solve`.

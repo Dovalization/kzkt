@@ -11,7 +11,7 @@ requirements:
   - Keep the read path fast as traffic grows
   - Don't lose more than 1 in 100 requests
 
-# `source: client` names the entry point a scenario-seeded scene is expected
+# `source: client` names the entry point a scenario-seeded design is expected
 # to have — a fixed id, not the random one `createSeedScene` mints for an
 # ordinary new design. Milestone 4 step 2 owns making that true.
 workload:

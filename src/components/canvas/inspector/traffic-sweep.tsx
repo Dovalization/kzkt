@@ -33,7 +33,7 @@ export function TrafficSweep() {
   const input = useSolveInput();
   const [hasAsked, setHasAsked] = useState(false);
 
-  const { scene, workload, registryVersion } = input;
+  const { design, workload, registryVersion } = input;
 
   /*
    * `trafficFactor` is deliberately NOT a dependency. The sweep supplies its
@@ -52,12 +52,12 @@ export function TrafficSweep() {
       TRAFFIC_LADDER.map((trafficFactor) => ({
         trafficFactor,
         solution: solve(
-          { scene, workload, registryVersion, trafficFactor },
+          { design, workload, registryVersion, trafficFactor },
           { components: REGISTRY },
         ),
       })),
     );
-  }, [hasAsked, scene, workload, registryVersion]);
+  }, [hasAsked, design, workload, registryVersion]);
 
   return (
     <section className="flex flex-col gap-2 p-4">
@@ -81,7 +81,7 @@ export function TrafficSweep() {
               {points.map((point) => (
                 <BreakingPointRow
                   key={point.nodeId}
-                  label={nodeLabel(point.nodeId, scene, REGISTRY)}
+                  label={nodeLabel(point.nodeId, design, REGISTRY)}
                   point={point}
                 />
               ))}

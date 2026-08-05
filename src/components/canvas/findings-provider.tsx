@@ -6,7 +6,7 @@ import { ruleContext } from "@/engine/rules/context";
 import { collectFindings } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/lib/registry";
 
-import { useSolution, useSolvedScene, useSolveInput } from "./solution-provider";
+import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
 import type { Finding } from "@/engine/schema";
 import type { ReactNode } from "react";
@@ -25,9 +25,9 @@ import type { ReactNode } from "react";
  * direction is the whole boundary: a rule can observe that a store is at 320%
  * and it cannot make it 321%.
  *
- * Memoised on `(scene, solution)`. Both are needed — the solution for solved
- * state, the scene for topology and params — and the solution already changes
- * whenever the scene does, so this recomputes exactly as often as it must.
+ * Memoised on `(design, solution)`. Both are needed — the solution for solved
+ * state, the design for topology and params — and the solution already changes
+ * whenever the design does, so this recomputes exactly as often as it must.
  */
 const FindingsContext = createContext<Finding[] | null>(null);
 
@@ -36,18 +36,18 @@ interface FindingsProviderProps {
 }
 
 export function FindingsProvider({ children }: FindingsProviderProps) {
-  const scene = useSolvedScene();
+  const design = useSolvedDesign();
   const solution = useSolution();
   // For `carriesKind` — which classes are writes. The RESOLVED workload —
-  // `useSolveInput().workload` — so a scenario-seeded scene's rules key off
+  // `useSolveInput().workload` — so a scenario-seeded design's rules key off
   // the same classes solve() actually ran, not whatever the store's own
   // workload happens to hold underneath it. The solution already moves when
   // the resolved workload does, so this adds no recompute the memo did not do.
   const { workload } = useSolveInput();
 
   const findings = useMemo(
-    () => collectFindings(RULES, ruleContext(scene, solution, REGISTRY, workload)),
-    [scene, solution, workload],
+    () => collectFindings(RULES, ruleContext(design, solution, REGISTRY, workload)),
+    [design, solution, workload],
   );
 
   return <FindingsContext value={findings}>{children}</FindingsContext>;

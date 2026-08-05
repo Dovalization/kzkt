@@ -86,9 +86,9 @@ src/
   app/           routes, layouts, server actions    <- global CSS lives here
   components/    ui/ (shadcn), canvas/, auth/, designs/
   engine/        schema, projection, solver, hash   <- PURE, fenced
-  render/        Pixi scene, layers, flow dashes    <- client-only, swappable
+  render/        Pixi design, layers, flow dashes    <- client-only, swappable
   lib/           prisma, env, registry, designs     <- infrastructure, not pure
-  store/         scene + interaction stores         <- headless, no renderer
+  store/         design + interaction stores         <- headless, no renderer
 registry/
   components/    *.yaml   <- the test corpus; keep it valid
   rules/         *.yaml

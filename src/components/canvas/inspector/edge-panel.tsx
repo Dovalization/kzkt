@@ -7,9 +7,9 @@ import { formatRps } from "@/engine/format";
 import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
-import { useScene, useSceneStore } from "../scene-provider";
-import { useSolvedScene } from "../solution-provider";
+import { useSolvedDesign } from "../solution-provider";
 import { FieldSelect } from "./field-select";
 import { Readout } from "./readout";
 
@@ -60,13 +60,13 @@ const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefi
  * on the same object and land here as they get modelled.
  */
 export function EdgePanel({ edge, state }: EdgePanelProps) {
-  const store = useSceneStore();
-  const workload = useScene((storeState) => storeState.workload);
-  // The solved scene, not a fresh subscription: naming the endpoints needs the
+  const store = useDesignStore();
+  const workload = useDesign((storeState) => storeState.workload);
+  // The solved design, not a fresh subscription: naming the endpoints needs the
   // whole document, and subscribing to it here would re-render the inspector on
-  // every command. `SolutionProvider` already holds one, and it is the scene the
-  // numbers below came from — see `useSolvedScene`.
-  const scene = useSolvedScene();
+  // every command. `SolutionProvider` already holds one, and it is the design the
+  // numbers below came from — see `useSolvedDesign`.
+  const design = useSolvedDesign();
 
   /**
    * Every edit on this panel is a `patchEdge` on the same edge, so only the
@@ -223,7 +223,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <h2 className="text-base">{edge.label ?? "Edge"}</h2>
         {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
         <p className="text-sm text-muted-foreground">
-          {nodeLabel(edge.from.node, scene, REGISTRY)} → {nodeLabel(edge.to.node, scene, REGISTRY)}
+          {nodeLabel(edge.from.node, design, REGISTRY)} →{" "}
+          {nodeLabel(edge.to.node, design, REGISTRY)}
         </p>
       </header>
 
@@ -321,7 +322,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <Separator />
           <section className="p-4">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This is the call {nodeLabel(edge.from.node, scene, REGISTRY)} is waiting on. Of
+              This is the call {nodeLabel(edge.from.node, design, REGISTRY)} is waiting on. Of
               everything it calls synchronously, this one sets its p99.
             </p>
           </section>

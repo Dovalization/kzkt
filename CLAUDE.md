@@ -47,13 +47,13 @@ disagreement, it's rework.
    unseeded RNG. Run history, diff and the solve cache all depend on this.
 2. **Load propagates as a per-class vector**, never a scalar — from the very first
    commit. Scalar→vector is the one retrofit that touches every line of the solver.
-3. **Scene params are sparse.** Only what the user touched. Never write a resolved
-   default into a scene.
-4. **Workload is not part of the Scene.** It's a pinned input to `solve()`.
-5. **Layout is a sidecar.** Deleting `scene.layout` entirely must leave a valid,
-   simulable scene. No renderer state in the semantic model — no sprite coords, no
+3. **Design params are sparse.** Only what the user touched. Never write a resolved
+   default into a design.
+4. **Workload is not part of the Design.** It's a pinned input to `solve()`.
+5. **Layout is a sidecar.** Deleting `design.layout` entirely must leave a valid,
+   simulable design. No renderer state in the semantic model — no sprite coords, no
    pixel offsets, no z-order.
-6. **Every scene is always simulable.** No required fields, no validation gates, no
+6. **Every design is always simulable.** No required fields, no validation gates, no
    "configure this node before continuing." Incompleteness lowers confidence, never
    availability.
 7. **`accepts` ranks, never forbids.** It sorts the insertion menu. It must not block a
@@ -91,7 +91,7 @@ disagreement, it's rework.
   subtrees per `pointermove` while the board itself was only redrawing a dirty set. A
   control on a node is drawn in Pixi and hit-tested in world space like everything else.
   `lucide-react` icon _paths_ are still worth taking — see `type-icons.ts` — just
-  rasterised into the scene rather than mounted as DOM.
+  rasterised into the design rather than mounted as DOM.
 
   **One exception, and the test it has to pass.** A hover panel naming a Pixi-drawn mark is
   HTML over the canvas — `status-badge-tooltip.tsx` for a node's status badge,
@@ -150,10 +150,10 @@ src/
     canvas/      workspace, board, inspector       ← the client boundary
     auth/  designs/
   engine/        schema, projection, content hash, solver/ ← PURE, fenced
-  render/        Pixi scene, view builders         ← client-only, swappable
+  render/        Pixi design, view builders         ← client-only, swappable
   interaction/   viewport controls — gesture and pointer state → command
   lib/           prisma, env, registry, designs, result  ← infrastructure, not pure
-  store/         scene store + command reducer     ← arrives in Phase 1 step 2
+  store/         design store + command reducer     ← arrives in Phase 1 step 2
   auth.ts  auth.config.ts  proxy.ts
 registry/        components/ rules/ scenarios/ — *.yaml, compiled at build time
 prisma/          schema.prisma + migrations
@@ -250,7 +250,7 @@ Don't resolve these silently — flag them.
   entirely, which is wrong for request/reply-over-a-queue
 - ~~Whether scenarios survive as onboarding material~~ — **resolved (2026-08-04): yes,
   scoped narrower than "onboarding" implies.** Phase 4 ships `Scenario` as a loadable
-  problem — a picker seeds a scene, SLOs grade live — without the withhold-until-submit
+  problem — a picker seeds a design, SLOs grade live — without the withhold-until-submit
   gate or `beats` the original phase name promised; those move to Phase 4.5.
   `docs/MILESTONE-4.md`
 - Whether cost modelling lands day one or after the solver settles
@@ -290,7 +290,7 @@ Don't resolve these silently — flag them.
   figures on that edge are the never-trips case.
 
   The static half went to `modelLimitsOf` rather than to the findings list: declaring a
-  breaker at all is a thing the solver ignores entirely, on every scene, forever, and a
+  breaker at all is a thing the solver ignores entirely, on every design, forever, and a
   permanent entry in an advisory list is the nagging `docs/DESIGN.md` rules out. The
   inspector prints it on the edge it is about.
 

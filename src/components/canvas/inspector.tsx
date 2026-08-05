@@ -2,13 +2,13 @@
 
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 
+import { useDesign } from "./design-provider";
 import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction } from "./interaction-provider";
-import { useScene } from "./scene-provider";
 import { useSolution } from "./solution-provider";
 
 /**
@@ -25,18 +25,18 @@ export function Inspector() {
   const selection = useInteraction((state) => state.selection);
   const solution = useSolution();
 
-  // Narrower than the whole scene: each only re-renders when the selected
+  // Narrower than the whole design: each only re-renders when the selected
   // node or edge itself changes, not on every edit anywhere in the document.
   // Both selectors run unconditionally, ahead of the early returns below —
   // hooks cannot be called conditionally.
   const [edgeId] = [...selection.edges];
-  const edge = useScene((state) =>
-    edgeId ? state.scene.edges.find((each) => each.id === edgeId) : undefined,
+  const edge = useDesign((state) =>
+    edgeId ? state.design.edges.find((each) => each.id === edgeId) : undefined,
   );
 
   const [nodeId] = [...selection.nodes];
-  const node = useScene((state) =>
-    nodeId ? state.scene.nodes.find((each) => each.id === nodeId) : undefined,
+  const node = useDesign((state) =>
+    nodeId ? state.design.nodes.find((each) => each.id === nodeId) : undefined,
   );
 
   if (edge) return <EdgePanel edge={edge} state={solution.edges[edge.id]} />;

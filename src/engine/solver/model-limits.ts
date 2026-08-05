@@ -6,7 +6,7 @@ import type { Edge, RetryPolicy } from "../schema";
  * What the solver does not model about a given edge.
  *
  * These were findings once, ranked alongside real problems. They should not
- * have been: they fire on every scene that has an async edge, forever, and no
+ * have been: they fire on every design that has an async edge, forever, and no
  * edit clears them — a permanent entry in an advisory list is the nagging
  * `docs/DESIGN.md` rules out, and it inflates the one count the collapsed
  * surface shows. "3 findings" reads as three things wrong with your design, and

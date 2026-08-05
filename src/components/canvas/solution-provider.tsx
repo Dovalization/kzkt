@@ -5,19 +5,19 @@ import { createContext, useContext, useMemo } from "react";
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/lib/registry";
 
+import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
-import { useScene } from "./scene-provider";
 
-import type { Scenario, Scene, SolveInput, SolveResult, WorkloadSpec } from "@/engine/schema";
+import type { Design, Scenario, SolveInput, SolveResult, WorkloadSpec } from "@/engine/schema";
 import type { ReactNode } from "react";
 
 /**
- * The scenario a scene names, if it names one the registry still has.
+ * The scenario a design names, if it names one the registry still has.
  *
  * Exported for `tests/solution-provider.test.ts` only — `SolutionProvider`
  * below is the one production caller, which is exactly why this lives here
  * now rather than in `lib/registry.ts` beside `CLIENT_SCENARIOS`: resolving
- * one of the registry's documents against a specific scene is this file's
+ * one of the registry's documents against a specific design is this file's
  * question, not the registry-loading module's.
  */
 export const scenarioFor = (scenarioId: string | undefined): Scenario | undefined =>
@@ -27,17 +27,17 @@ export const scenarioFor = (scenarioId: string | undefined): Scenario | undefine
  * The workload `solve()` should actually use, given whichever scenario (if
  * any) is already resolved.
  *
- * Takes `scenario` rather than a `Scene`, so `SolutionProvider` — which
+ * Takes `scenario` rather than a `Design`, so `SolutionProvider` — which
  * needs one resolved for `useScenario()` anyway — is not paying for a
  * second `scenarioFor` lookup just to ask this question too. Live, not
  * baked in — the same reference-by-id `ComponentDef` and `Rule` already
- * get, resolved fresh every time rather than copied once into the scene. A
- * scenario that gets a number corrected reaches every scene that ever
+ * get, resolved fresh every time rather than copied once into the design. A
+ * scenario that gets a number corrected reaches every design that ever
  * answered it, the same way fixing a component's `rpsPerReplica` does.
  *
  * Falls back to `storeWorkload` when there is no scenario — invariant 6, a
  * stale reference lowers confidence, never availability. For a
- * scenario-seeded scene that fallback is a snapshot of `scenario.workload`
+ * scenario-seeded design that fallback is a snapshot of `scenario.workload`
  * taken at pick time, not the generic default, so losing the live link
  * degrades to "the numbers stop updating" rather than "the traffic shape
  * silently resets."
@@ -51,7 +51,7 @@ export const workloadForSolve = (
  * The current answer, computed once and shared.
  *
  * `solve` is pure, which is what makes `useMemo` sound here rather than a
- * gamble: same scene, same workload, same traffic, same result — so the only
+ * gamble: same design, same workload, same traffic, same result — so the only
  * thing memoisation can get wrong is running more often than it needs to.
  *
  * A context rather than a hook each consumer calls, because purity makes a
@@ -59,24 +59,24 @@ export const workloadForSolve = (
  * answer, and dragging the traffic slider changes it on every pointer move —
  * two full graph walks per frame, for two views of one number.
  *
- * Subscribes to the whole scene on purpose. Every command can change the
+ * Subscribes to the whole design on purpose. Every command can change the
  * numbers, so there is no narrower slice to select; this is the one consumer
  * for which "the document changed" is exactly the question.
  */
 /**
- * The scene is carried alongside the answer, not just consumed to produce it.
+ * The design is carried alongside the answer, not just consumed to produce it.
  *
- * Anything reading a solution has to reason about the scene it came from —
+ * Anything reading a solution has to reason about the design it came from —
  * `Derivation.contributors` names edge ids, `Finding.subjects` names node and
  * edge ids, and a rule matches on topology and solved state together. Handing
- * both out from one place means those readers cannot pair a fresh scene with a
- * stale answer, and it keeps this the only whole-scene subscriber in the
+ * both out from one place means those readers cannot pair a fresh design with a
+ * stale answer, and it keeps this the only whole-design subscriber in the
  * frame: a second one would be a second entry on `check-code-style.ts`'s
- * `WHOLE_SCENE_SUBSCRIBERS`, and an exemption list is exactly where a rule
+ * `WHOLE_DESIGN_SUBSCRIBERS`, and an exemption list is exactly where a rule
  * quietly stops meaning what it says.
  */
 interface Solved {
-  /** The whole pinned input, not just the scene — see `useSolveInput`. */
+  /** The whole pinned input, not just the design — see `useSolveInput`. */
   input: SolveInput;
   solution: SolveResult;
   /** The scenario `input.workload` came from, if it came from one — see `useScenario`. */
@@ -90,10 +90,10 @@ interface SolutionProviderProps {
 }
 
 export function SolutionProvider({ children }: SolutionProviderProps) {
-  const scene = useScene((state) => state.scene);
-  const storeWorkload = useScene((state) => state.workload);
+  const design = useDesign((state) => state.design);
+  const storeWorkload = useDesign((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
-  // A scenario's own workload wins over the store's when the scene names one.
+  // A scenario's own workload wins over the store's when the design names one.
   // The traffic slider still multiplies whichever is in effect; a scenario
   // pins the SHAPE of the load, not the slider.
   //
@@ -101,22 +101,22 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   // whether a scenario is active — `scenarioFor` is a single `Map.get`, but
   // "ask the provider" (`useScenario`, below) is the one path, not one of
   // several a reader has to choose correctly between. Even `history-timeline.tsx`,
-  // which solves N *historical* scenes rather than this one: `scenarioId` is
+  // which solves N *historical* designs rather than this one: `scenarioId` is
   // invariant across a document's history (no command touches it), so this
-  // scene's resolved workload is already correct for every one of them — see
+  // design's resolved workload is already correct for every one of them — see
   // the comment there.
-  const scenario = scenarioFor(scene.scenarioId);
+  const scenario = scenarioFor(design.scenarioId);
   const workload = workloadForSolve(scenario, storeWorkload);
 
   const solved = useMemo(() => {
     const input: SolveInput = {
-      scene,
+      design,
       workload,
       registryVersion: REGISTRY_VERSION,
       trafficFactor,
     };
     return { input, solution: solve(input, { components: REGISTRY }), scenario };
-  }, [scene, workload, trafficFactor, scenario]);
+  }, [design, workload, trafficFactor, scenario]);
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }
@@ -129,14 +129,14 @@ const useSolved = (): Solved => {
 
 export const useSolution = (): SolveResult => useSolved().solution;
 
-/** The scene this answer was computed from — see `Solved` above. */
-export const useSolvedScene = (): Scene => useSolved().input.scene;
+/** The design this answer was computed from — see `Solved` above. */
+export const useSolvedDesign = (): Design => useSolved().input.design;
 
 /**
- * The scenario the current scene answers, if it answers one.
+ * The scenario the current design answers, if it answers one.
  *
  * The one path to this fact, rather than each reader calling `scenarioFor`
- * on `scene.scenarioId` itself — that read is cheap enough that duplicating
+ * on `design.scenarioId` itself — that read is cheap enough that duplicating
  * it costs nothing at runtime, but it is a second place that has to agree
  * with `useSolveInput().workload` about whether a scenario is active, and
  * "two places agreeing" is exactly the shape of bug this session already hit

@@ -2,37 +2,37 @@ import { type Capacity, capacityOf } from "./capacity";
 import { type ClassRates, totalOf } from "./class-rates";
 import { resolveCapacity, type ResolvedCapacity } from "./resolve-capacity";
 
-import type { ComponentDef, Edge, NodeInstance, Scene } from "../schema";
+import type { ComponentDef, Design, Edge, NodeInstance } from "../schema";
 
 /**
- * The scene, resolved once per `solve()` call, and admission control — what
+ * The design, resolved once per `solve()` call, and admission control — what
  * each node will actually accept of what it is offered. Everything downstream
- * of a round (`resolve.ts`) walks this index rather than the scene.
+ * of a round (`resolve.ts`) walks this index rather than the design.
  */
 
 /**
  * One node, resolved once per `solve()` call rather than once per round.
  *
  * Before this, `propagate`'s `componentFor`/`resolvedFor`/`capacityFor`
- * closures each did `scene.nodes.find(...)` — O(V) — and `resolvedFor` ran
+ * closures each did `design.nodes.find(...)` — O(V) — and `resolvedFor` ran
  * `resolveCapacity` fresh every call, even though a node's resolved capacity
  * never changes mid-solve. Called from inside a round that itself runs once
  * per node per edge, that was O(V²) per round before the per-round multiplier.
  */
-export interface SceneIndexEntry {
+export interface DesignIndexEntry {
   node: NodeInstance;
   component: ComponentDef | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
 }
 
-export interface SceneIndex {
-  nodes: ReadonlyMap<string, SceneIndexEntry>;
+export interface DesignIndex {
+  nodes: ReadonlyMap<string, DesignIndexEntry>;
   edges: readonly Edge[];
   /** Sync out-edges, grouped by source — the post-order walk's recursion set. */
   syncOutEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
-   * The one thing here that comes from the workload rather than the scene.
+   * The one thing here that comes from the workload rather than the design.
    *
    * It rides along because every consumer of it already holds this index and
    * would otherwise need the workload threaded beside it — a second parameter
@@ -43,13 +43,13 @@ export interface SceneIndex {
   writeClassIds: ReadonlySet<string>;
 }
 
-export function buildSceneIndex(
-  scene: Scene,
+export function buildDesignIndex(
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   writeClassIds: ReadonlySet<string>,
-): SceneIndex {
-  const nodes = new Map<string, SceneIndexEntry>(
-    scene.nodes.map((node) => {
+): DesignIndex {
+  const nodes = new Map<string, DesignIndexEntry>(
+    design.nodes.map((node) => {
       const component = components.get(node.component);
       const resolved = resolveCapacity(node, component);
       const capacity = capacityOf(node, resolved);
@@ -57,14 +57,14 @@ export function buildSceneIndex(
     }),
   );
 
-  const syncOutEdges = scene.edges
+  const syncOutEdges = design.edges
     .filter((edge) => edge.mode === "sync")
     .reduce((byNode, edge) => {
       byNode.set(edge.from.node, [...(byNode.get(edge.from.node) ?? []), edge]);
       return byNode;
     }, new Map<string, Edge[]>());
 
-  return { nodes, edges: scene.edges, syncOutEdges, writeClassIds };
+  return { nodes, edges: design.edges, syncOutEdges, writeClassIds };
 }
 
 /**
@@ -87,7 +87,7 @@ export function buildSceneIndex(
  * `statusFor` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
-const servedFraction = (entry: SceneIndexEntry | undefined, offeredTotal: number): number => {
+const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
   if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
   const effectiveRps = entry.capacity.effectiveRps;
@@ -114,11 +114,11 @@ const servedFraction = (entry: SceneIndexEntry | undefined, offeredTotal: number
 
 export const servedFrom = (
   offered: ReadonlyMap<string, ClassRates>,
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
 ): Map<string, ClassRates> =>
   new Map(
     [...offered.entries()].map(([nodeId, rates]) => {
-      const fraction = servedFraction(sceneIndex.nodes.get(nodeId), totalOf(rates));
+      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalOf(rates));
 
       return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
     }),

@@ -4,13 +4,13 @@ import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 import { createSolveCache } from "@/lib/solve-cache";
 
-import type { Scene, SolveInput } from "@/engine/schema";
+import type { Design, SolveInput } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 
-const CHAIN: Scene = {
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const CHAIN: Design = {
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -21,14 +21,14 @@ const CHAIN: Scene = {
   ],
 };
 
-const at = (trafficFactor: number, scene: Scene = CHAIN): SolveInput => ({
-  scene,
+const at = (trafficFactor: number, design: Design = CHAIN): SolveInput => ({
+  design,
   workload: createDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });
 
-const scaled = (replicas: number): Scene => ({
+const scaled = (replicas: number): Design => ({
   ...CHAIN,
   nodes: CHAIN.nodes.map((node) => (node.id === "api" ? { ...node, replicas } : node)),
 });
@@ -57,7 +57,7 @@ describe("createSolveCache", () => {
     expect(cache.stats()).toMatchObject({ hits: 0, misses: 2 });
   });
 
-  it("treats a changed scene as a different question", () => {
+  it("treats a changed design as a different question", () => {
     const cache = createSolveCache(REGISTRY);
 
     cache.solve(at(1));
@@ -71,9 +71,9 @@ describe("createSolveCache", () => {
     const cache = createSolveCache(REGISTRY);
     const history = [scaled(2), scaled(4), scaled(6)];
 
-    history.forEach((scene) => cache.solve(at(1, scene)));
+    history.forEach((design) => cache.solve(at(1, design)));
     cache.solve(at(1, scaled(8)));
-    history.forEach((scene) => cache.solve(at(1, scene)));
+    history.forEach((design) => cache.solve(at(1, design)));
 
     expect(cache.stats()).toMatchObject({ hits: 3, misses: 4 });
   });

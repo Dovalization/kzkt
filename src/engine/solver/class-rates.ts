@@ -16,7 +16,7 @@ export const totalOf = (rates: ClassRates): number =>
 /**
  * One node's per-class rates, empty when the map does not mention it.
  *
- * These maps are keyed by node and total over the scene in practice, but
+ * These maps are keyed by node and total over the design in practice, but
  * `Map.get` cannot say so, so call sites were spelling `x.get(id) ?? new Map()`
  * — naming the absent case at every read of a value that is always there. A
  * node nothing reaches carries nothing, which is the same answer.

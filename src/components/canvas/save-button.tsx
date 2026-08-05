@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from "react";
 
-import { saveScene } from "@/app/designs/actions";
+import { saveDesign } from "@/app/designs/actions";
 import { Button } from "@/components/ui/button";
 import { shortHash } from "@/engine/content-hash";
 
-import { useSceneStore } from "./scene-provider";
+import { useDesignStore } from "./design-provider";
 
 interface SaveButtonProps {
   designId: string;
@@ -18,17 +18,17 @@ interface SaveButtonProps {
  * across devices, not for not losing it.
  */
 export function SaveButton({ designId }: SaveButtonProps) {
-  const store = useSceneStore();
+  const store = useDesignStore();
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState("");
 
   const handleClick = () => {
     startTransition(async () => {
-      // Read at click time rather than subscribing. `useScene(s => s.scene)`
+      // Read at click time rather than subscribing. `useDesign(s => s.design)`
       // would re-render this button on every command in the document, to
       // display something that only changes when it is pressed.
-      const { scene, workload } = store.getState();
-      const result = await saveScene(designId, scene, workload);
+      const { design, workload } = store.getState();
+      const result = await saveDesign(designId, design, workload);
       setStatus(result.success ? `Saved ${shortHash(result.data.hash)}` : result.message);
     });
   };

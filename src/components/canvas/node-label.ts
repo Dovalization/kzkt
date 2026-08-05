@@ -1,4 +1,4 @@
-import type { ComponentDef, Scene } from "@/engine/schema";
+import type { ComponentDef, Design } from "@/engine/schema";
 
 /**
  * What to call a node on screen: its own label, then what the registry calls
@@ -14,14 +14,14 @@ import type { ComponentDef, Scene } from "@/engine/schema";
  */
 export const nodeLabel = (
   nodeId: string,
-  // `nodes` rather than the whole `Scene`, because that is all this reads and
+  // `nodes` rather than the whole `Design`, because that is all this reads and
   // the wider type forced callers to subscribe to the whole document to name
   // one node — a re-render of the frame on every drag, for a string that
   // changes only when a node is added, removed or renamed.
-  scene: Pick<Scene, "nodes">,
+  design: Pick<Design, "nodes">,
   components: ReadonlyMap<string, ComponentDef>,
 ): string => {
-  const node = scene.nodes.find((each) => each.id === nodeId);
+  const node = design.nodes.find((each) => each.id === nodeId);
   if (node?.label) return node.label;
 
   return components.get(node?.component ?? "")?.name ?? nodeId.slice(0, 8);

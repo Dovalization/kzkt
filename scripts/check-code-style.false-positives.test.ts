@@ -138,7 +138,7 @@ export async function readThing(response: Response) {
 describe("ST001 — store subscriptions", () => {
   it("leaves the handle accessor alone, which does not subscribe at all", () => {
     // The gap this rule shipped with: it was written against a guessed API and
-    // flagged every argument-less `useSceneStore()`. That name belongs to the
+    // flagged every argument-less `useDesignStore()`. That name belongs to the
     // non-subscribing handle, so the rule fired on the pattern it wants.
     const repoRoot = createRepo();
     writeRepoFile(
@@ -148,8 +148,8 @@ describe("ST001 — store subscriptions", () => {
 "use client";
 
 export function Save() {
-  const store = useSceneStore();
-  const handleClick = () => persist(store.getState().scene);
+  const store = useDesignStore();
+  const handleClick = () => persist(store.getState().design);
   return <button onClick={handleClick}>Save</button>;
 }
 `.trim(),
@@ -167,7 +167,7 @@ export function Save() {
 "use client";
 
 export function Count() {
-  const total = useScene((state) => state.scene.nodes.length);
+  const total = useDesign((state) => state.design.nodes.length);
   return <span>{total}</span>;
 }
 `.trim(),
@@ -185,8 +185,8 @@ export function Count() {
 "use client";
 
 export function Whole() {
-  const scene = useScene((state) => state.scene);
-  return <span>{scene.title}</span>;
+  const design = useDesign((state) => state.design);
+  return <span>{design.title}</span>;
 }
 `.trim(),
     );
@@ -205,8 +205,8 @@ export function Whole() {
 "use client";
 
 export function All() {
-  const state = useStore(sceneStore);
-  return <span>{state.scene.title}</span>;
+  const state = useStore(designStore);
+  return <span>{state.design.title}</span>;
 }
 `.trim(),
     );

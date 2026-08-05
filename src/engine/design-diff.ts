@@ -1,19 +1,19 @@
 import { canonicalJson } from "./content-hash";
 
-import type { Container, Edge, EdgePatch, NodeInstance, Scene, SceneDiff } from "./schema";
+import type { Container, Design, DesignDiff, Edge, EdgePatch, NodeInstance } from "./schema";
 
 /**
  * What changed between two designs.
  *
- * Semantic rather than textual, and computed from the two scenes rather than
+ * Semantic rather than textual, and computed from the two designs rather than
  * from the commands between them. Replaying commands would give a narrative —
  * "added a cache, then removed it" — and the question this answers is the other
  * one: is the design different now, and how. Six edits that cancel out are no
  * diff, which is what someone comparing two points actually wants to know.
  *
- * Pure and headless, so a diff can be taken between any two scenes: two points
+ * Pure and headless, so a diff can be taken between any two designs: two points
  * in one session's history, a design and its last save, or two saved designs.
- * The store supplies the scenes; nothing here knows a cursor exists.
+ * The store supplies the designs; nothing here knows a cursor exists.
  *
  * The solved `impact` block is deliberately not computed here. `solve()` needs
  * the registry, which the engine never loads — the caller pins one workload,
@@ -43,7 +43,10 @@ const removedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<str
  * only `after`'s keys would report setting a param and stay silent on clearing
  * one.
  */
-const paramChangesFor = (before: NodeInstance, after: NodeInstance): SceneDiff["paramsChanged"] => {
+const paramChangesFor = (
+  before: NodeInstance,
+  after: NodeInstance,
+): DesignDiff["paramsChanged"] => {
   const keys = new Set([...Object.keys(before.params ?? {}), ...Object.keys(after.params ?? {})]);
 
   return [...keys]
@@ -99,7 +102,7 @@ const changedPairs = <T extends { id: string }>(
 ): { previous: T; current: T }[] =>
   commonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
 
-export function diffScenes(before: Scene, after: Scene): SceneDiff {
+export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = byId(before.nodes);
   const afterNodes = byId(after.nodes);
   const beforeEdges = byId(before.edges);
@@ -151,7 +154,7 @@ export function diffScenes(before: Scene, after: Scene): SceneDiff {
  * `impact` is not consulted. Two identical designs solve identically, so an
  * impact block on an empty diff says nothing changed in a longer form.
  */
-export const isEmptyDiff = (diff: SceneDiff): boolean =>
+export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.nodesAdded.length === 0 &&
   diff.nodesRemoved.length === 0 &&
   diff.paramsChanged.length === 0 &&

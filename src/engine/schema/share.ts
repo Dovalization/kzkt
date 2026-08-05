@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { componentDefBase } from "./component";
-import { Scene } from "./scene";
+import { Design } from "./design";
 import { WorkloadSpec } from "./workload";
 
-/** Only the components a scene actually uses. Hundreds of bytes. */
+/** Only the components a design actually uses. Hundreds of bytes. */
 export const RegistrySnapshot = z.record(
   z.string(),
   componentDefBase.pick({ id: true, name: true, archetype: true, capacity: true, params: true }),
@@ -20,13 +20,13 @@ export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
  * operational burden for a benefit recipients don't want. If I open your link,
  * I want to see what you saw.
  *
- * `contentHash` identifies the SCENE (see `content-hash.ts`), so it catches a
- * link mangled in the scene and not one mangled in the workload. Whole-bundle
+ * `contentHash` identifies the DESIGN (see `content-hash.ts`), so it catches a
+ * link mangled in the design and not one mangled in the workload. Whole-bundle
  * integrity would be a third hash, and is open.
  */
 export const ShareBundle = z.object({
   schema: z.literal("sdc/share@1"),
-  scene: Scene,
+  design: Design,
   workload: WorkloadSpec,
   registrySnapshot: RegistrySnapshot,
   contentHash: z.string(),

@@ -1,10 +1,10 @@
 import {
   type Command,
+  type Design,
   Edge,
   type EdgePatch,
   type LayoutHint,
   type NodeInstance,
-  type Scene,
 } from "./schema";
 
 /**
@@ -12,7 +12,7 @@ import {
  *
  * Derived here rather than diffed afterwards because the reducer already knows
  * — it just touched them — whereas a diff would rediscover it by walking two
- * whole scenes and comparing.
+ * whole designs and comparing.
  *
  * Read it as a lower bound on what changed, never an exact account. Repainting
  * something clean costs a frame; missing something dirty leaves a wrong pixel
@@ -35,7 +35,7 @@ export interface DirtySet {
  * renderer bug rather than a reducer one.
  */
 export interface CommandResult {
-  scene: Scene;
+  design: Design;
   dirty: DirtySet;
 }
 
@@ -56,12 +56,12 @@ const dirtySet = (parts: Partial<DirtySet>): DirtySet => ({
 
 export const emptyDirty = (): DirtySet => dirtySet({});
 
-/** Everything in a scene, for when a whole document arrives at once. */
-export const wholeSceneDirty = (scene: Scene): DirtySet =>
+/** Everything in a design, for when a whole document arrives at once. */
+export const wholeDesignDirty = (design: Design): DirtySet =>
   dirtySet({
-    nodes: new Set(scene.nodes.map((node) => node.id)),
-    edges: new Set(scene.edges.map((edge) => edge.id)),
-    containers: new Set((scene.containers ?? []).map((container) => container.id)),
+    nodes: new Set(design.nodes.map((node) => node.id)),
+    edges: new Set(design.edges.map((edge) => edge.id)),
+    containers: new Set((design.containers ?? []).map((container) => container.id)),
   });
 
 export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
@@ -70,57 +70,57 @@ export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
   containers: new Set([...left.containers, ...right.containers]),
 });
 
-const requireNode = (scene: Scene, op: Command["op"], nodeId: string): NodeInstance => {
-  const node = scene.nodes.find((candidate) => candidate.id === nodeId);
-  if (!node) throw new CommandError(op, `this scene has no node \`${nodeId}\``);
+const requireNode = (design: Design, op: Command["op"], nodeId: string): NodeInstance => {
+  const node = design.nodes.find((candidate) => candidate.id === nodeId);
+  if (!node) throw new CommandError(op, `this design has no node \`${nodeId}\``);
   return node;
 };
 
-const requireEdge = (scene: Scene, op: Command["op"], edgeId: string): Edge => {
-  const edge = scene.edges.find((candidate) => candidate.id === edgeId);
-  if (!edge) throw new CommandError(op, `this scene has no edge \`${edgeId}\``);
+const requireEdge = (design: Design, op: Command["op"], edgeId: string): Edge => {
+  const edge = design.edges.find((candidate) => candidate.id === edgeId);
+  if (!edge) throw new CommandError(op, `this design has no edge \`${edgeId}\``);
   return edge;
 };
 
 const mapNode = (
-  scene: Scene,
+  design: Design,
   nodeId: string,
   update: (node: NodeInstance) => NodeInstance,
-): Scene => ({
-  ...scene,
-  nodes: scene.nodes.map((node) => (node.id === nodeId ? update(node) : node)),
+): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => (node.id === nodeId ? update(node) : node)),
 });
 
 /**
- * An empty `layout` record and an absent one describe the same scene, and only
+ * An empty `layout` record and an absent one describe the same design, and only
  * one of them is tidy: deleting the last positioned node should hand back the
- * scene you started with, not one carrying an empty husk.
+ * design you started with, not one carrying an empty husk.
  */
-const withLayout = (scene: Scene, layout: Record<string, LayoutHint>): Scene => {
-  if (Object.keys(layout).length > 0) return { ...scene, layout };
-  const withoutLayout = { ...scene };
+const withLayout = (design: Design, layout: Record<string, LayoutHint>): Design => {
+  if (Object.keys(layout).length > 0) return { ...design, layout };
+  const withoutLayout = { ...design };
   delete withoutLayout.layout;
   return withoutLayout;
 };
 
-const writeLayout = (scene: Scene, nodeId: string, hint: LayoutHint): Scene =>
-  withLayout(scene, { ...scene.layout, [nodeId]: hint });
+const writeLayout = (design: Design, nodeId: string, hint: LayoutHint): Design =>
+  withLayout(design, { ...design.layout, [nodeId]: hint });
 
-const eraseLayout = (scene: Scene, nodeId: string): Scene =>
+const eraseLayout = (design: Design, nodeId: string): Design =>
   withLayout(
-    scene,
-    Object.fromEntries(Object.entries(scene.layout ?? {}).filter(([key]) => key !== nodeId)),
+    design,
+    Object.fromEntries(Object.entries(design.layout ?? {}).filter(([key]) => key !== nodeId)),
   );
 
-const addNode = (scene: Scene, command: CommandOf<"addNode">): CommandResult => {
-  if (scene.nodes.some((node) => node.id === command.node.id)) {
-    throw new CommandError("addNode", `node \`${command.node.id}\` is already in this scene`);
+const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult => {
+  if (design.nodes.some((node) => node.id === command.node.id)) {
+    throw new CommandError("addNode", `node \`${command.node.id}\` is already in this design`);
   }
 
-  const withNode: Scene = { ...scene, nodes: [...scene.nodes, command.node] };
+  const withNode: Design = { ...design, nodes: [...design.nodes, command.node] };
 
   return {
-    scene: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
+    design: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
     dirty: dirtySet({ nodes: new Set([command.node.id]) }),
   };
 };
@@ -128,7 +128,7 @@ const addNode = (scene: Scene, command: CommandOf<"addNode">): CommandResult => 
 /**
  * Deleting a node deletes its edges with it.
  *
- * An edge whose endpoint is gone does not make a lesser scene, it makes an
+ * An edge whose endpoint is gone does not make a lesser design, it makes an
  * invalid one — `findIntegrityProblems` rejects it — so the alternative to
  * cascading is not "keep the edges", it is "refuse the delete".
  *
@@ -137,21 +137,21 @@ const addNode = (scene: Scene, command: CommandOf<"addNode">): CommandResult => 
  * Under inverse-op undo this command would have to carry the edges it
  * swallowed, which is exactly the bookkeeping replay avoids.
  */
-const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResult => {
-  requireNode(scene, "removeNode", command.nodeId);
+const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandResult => {
+  requireNode(design, "removeNode", command.nodeId);
 
-  const orphaned = scene.edges.filter(
+  const orphaned = design.edges.filter(
     (edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId,
   );
   const orphanedIds = new Set(orphaned.map((edge) => edge.id));
-  const containers = scene.containers ?? [];
+  const containers = design.containers ?? [];
   const evicted = containers.filter((container) => container.children.includes(command.nodeId));
 
-  const withoutNode: Scene = {
-    ...scene,
-    nodes: scene.nodes.filter((node) => node.id !== command.nodeId),
-    edges: scene.edges.filter((edge) => !orphanedIds.has(edge.id)),
-    ...(scene.containers
+  const withoutNode: Design = {
+    ...design,
+    nodes: design.nodes.filter((node) => node.id !== command.nodeId),
+    edges: design.edges.filter((edge) => !orphanedIds.has(edge.id)),
+    ...(design.containers
       ? {
           containers: containers.map((container) => ({
             ...container,
@@ -162,7 +162,7 @@ const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResu
   };
 
   return {
-    scene: eraseLayout(withoutNode, command.nodeId),
+    design: eraseLayout(withoutNode, command.nodeId),
     dirty: dirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
       // ports are free now. `removeEdge` has always marked both ends; the
@@ -185,11 +185,11 @@ const removeNode = (scene: Scene, command: CommandOf<"removeNode">): CommandResu
  * difference regardless, since deciding that would need the registry it is not
  * allowed to load.
  */
-const setParam = (scene: Scene, command: CommandOf<"setParam">): CommandResult => {
-  requireNode(scene, "setParam", command.nodeId);
+const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult => {
+  requireNode(design, "setParam", command.nodeId);
 
   return {
-    scene: mapNode(scene, command.nodeId, (node) => ({
+    design: mapNode(design, command.nodeId, (node) => ({
       ...node,
       params: { ...node.params, [command.key]: command.value },
     })),
@@ -197,8 +197,8 @@ const setParam = (scene: Scene, command: CommandOf<"setParam">): CommandResult =
   };
 };
 
-const setReplicas = (scene: Scene, command: CommandOf<"setReplicas">): CommandResult => {
-  requireNode(scene, "setReplicas", command.nodeId);
+const setReplicas = (design: Design, command: CommandOf<"setReplicas">): CommandResult => {
+  requireNode(design, "setReplicas", command.nodeId);
 
   // Zero is allowed and one-and-a-half is not. A scaled-to-zero service is
   // something you model on purpose, and the solver reads it as no capacity;
@@ -212,7 +212,7 @@ const setReplicas = (scene: Scene, command: CommandOf<"setReplicas">): CommandRe
   }
 
   return {
-    scene: mapNode(scene, command.nodeId, (node) => ({ ...node, replicas: command.replicas })),
+    design: mapNode(design, command.nodeId, (node) => ({ ...node, replicas: command.replicas })),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
@@ -226,25 +226,28 @@ const edgeDirty = (...edges: Edge[]): DirtySet =>
     nodes: new Set(edges.flatMap((edge) => [edge.from.node, edge.to.node])),
   });
 
-const addEdge = (scene: Scene, command: CommandOf<"addEdge">): CommandResult => {
-  if (scene.edges.some((edge) => edge.id === command.edge.id)) {
-    throw new CommandError("addEdge", `edge \`${command.edge.id}\` is already in this scene`);
+const addEdge = (design: Design, command: CommandOf<"addEdge">): CommandResult => {
+  if (design.edges.some((edge) => edge.id === command.edge.id)) {
+    throw new CommandError("addEdge", `edge \`${command.edge.id}\` is already in this design`);
   }
 
-  requireNode(scene, "addEdge", command.edge.from.node);
-  requireNode(scene, "addEdge", command.edge.to.node);
+  requireNode(design, "addEdge", command.edge.from.node);
+  requireNode(design, "addEdge", command.edge.to.node);
 
   return {
-    scene: { ...scene, edges: [...scene.edges, command.edge] },
+    design: { ...design, edges: [...design.edges, command.edge] },
     dirty: edgeDirty(command.edge),
   };
 };
 
-const removeEdge = (scene: Scene, command: CommandOf<"removeEdge">): CommandResult => {
-  const edge = requireEdge(scene, "removeEdge", command.edgeId);
+const removeEdge = (design: Design, command: CommandOf<"removeEdge">): CommandResult => {
+  const edge = requireEdge(design, "removeEdge", command.edgeId);
 
   return {
-    scene: { ...scene, edges: scene.edges.filter((candidate) => candidate.id !== command.edgeId) },
+    design: {
+      ...design,
+      edges: design.edges.filter((candidate) => candidate.id !== command.edgeId),
+    },
     dirty: edgeDirty(edge),
   };
 };
@@ -293,8 +296,8 @@ const patched = (edge: Edge, patch: EdgePatch): Edge => {
   return result.data;
 };
 
-const patchEdge = (scene: Scene, command: CommandOf<"patchEdge">): CommandResult => {
-  const edge = requireEdge(scene, "patchEdge", command.edgeId);
+const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResult => {
+  const edge = requireEdge(design, "patchEdge", command.edgeId);
 
   // An id is the edge's identity in the history log. Rewriting it here would
   // leave every earlier entry pointing at nothing.
@@ -303,13 +306,13 @@ const patchEdge = (scene: Scene, command: CommandOf<"patchEdge">): CommandResult
   }
 
   const next = patched(edge, command.patch);
-  requireNode(scene, "patchEdge", next.from.node);
-  requireNode(scene, "patchEdge", next.to.node);
+  requireNode(design, "patchEdge", next.from.node);
+  requireNode(design, "patchEdge", next.to.node);
 
   return {
-    scene: {
-      ...scene,
-      edges: scene.edges.map((candidate) => (candidate.id === command.edgeId ? next : candidate)),
+    design: {
+      ...design,
+      edges: design.edges.map((candidate) => (candidate.id === command.edgeId ? next : candidate)),
     },
     // Rewiring dirties four nodes, not two: the ends it left as well as the
     // ends it arrived at.
@@ -317,23 +320,23 @@ const patchEdge = (scene: Scene, command: CommandOf<"patchEdge">): CommandResult
   };
 };
 
-const setContainer = (scene: Scene, command: CommandOf<"setContainer">): CommandResult => {
+const setContainer = (design: Design, command: CommandOf<"setContainer">): CommandResult => {
   const { container } = command;
-  const containers = scene.containers ?? [];
-  const isNode = (id: string) => scene.nodes.some((node) => node.id === id);
+  const containers = design.containers ?? [];
+  const isNode = (id: string) => design.nodes.some((node) => node.id === id);
 
   container.children.forEach((child) => {
     if (isNode(child) || containers.some((candidate) => candidate.id === child)) return;
     throw new CommandError(
       "setContainer",
-      `\`${container.id}\` claims a child \`${child}\` that is not in this scene`,
+      `\`${container.id}\` claims a child \`${child}\` that is not in this design`,
     );
   });
 
   if (container.parent && !containers.some((candidate) => candidate.id === container.parent)) {
     throw new CommandError(
       "setContainer",
-      `\`${container.id}\` names a parent \`${container.parent}\` that is not in this scene`,
+      `\`${container.id}\` names a parent \`${container.parent}\` that is not in this design`,
     );
   }
 
@@ -347,8 +350,8 @@ const setContainer = (scene: Scene, command: CommandOf<"setContainer">): Command
   ];
 
   return {
-    scene: {
-      ...scene,
+    design: {
+      ...design,
       containers: existing
         ? containers.map((candidate) => (candidate.id === container.id ? container : candidate))
         : [...containers, container],
@@ -366,17 +369,17 @@ const setContainer = (scene: Scene, command: CommandOf<"setContainer">): Command
  * pixels changes what is on screen without changing what was designed — and
  * `move` is where the two answers disagree.
  */
-const move = (scene: Scene, command: CommandOf<"move">): CommandResult => {
-  requireNode(scene, "move", command.nodeId);
+const move = (design: Design, command: CommandOf<"move">): CommandResult => {
+  requireNode(design, "move", command.nodeId);
 
   return {
-    scene: writeLayout(scene, command.nodeId, command.to),
+    design: writeLayout(design, command.nodeId, command.to),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
 /**
- * Apply one command to a scene and hand back a new one.
+ * Apply one command to a design and hand back a new one.
  *
  * Pure and deterministic: no clock, no id generation, no ambient state. Ids
  * arrive on the command — `addNode` carries a whole `NodeInstance` — because a
@@ -389,43 +392,43 @@ const move = (scene: Scene, command: CommandOf<"move">): CommandResult => {
  * and acts backward corrupts the document. Failing at the point of application
  * is the only version of this that stays debuggable.
  */
-export function applyCommand(scene: Scene, command: Command): CommandResult {
+export function applyCommand(design: Design, command: Command): CommandResult {
   switch (command.op) {
     case "addNode":
-      return addNode(scene, command);
+      return addNode(design, command);
     case "removeNode":
-      return removeNode(scene, command);
+      return removeNode(design, command);
     case "setParam":
-      return setParam(scene, command);
+      return setParam(design, command);
     case "setReplicas":
-      return setReplicas(scene, command);
+      return setReplicas(design, command);
     case "addEdge":
-      return addEdge(scene, command);
+      return addEdge(design, command);
     case "removeEdge":
-      return removeEdge(scene, command);
+      return removeEdge(design, command);
     case "patchEdge":
-      return patchEdge(scene, command);
+      return patchEdge(design, command);
     case "setContainer":
-      return setContainer(scene, command);
+      return setContainer(design, command);
     case "move":
-      return move(scene, command);
+      return move(design, command);
     // A batch is a fold, which is what `applyCommands` already is. It is also
     // all-or-nothing for free, from purity: a command that throws halfway
-    // leaves the caller holding the scene it passed in, because nothing was
+    // leaves the caller holding the design it passed in, because nothing was
     // ever mutated. The same guarantee costs a rollback path in a design that
     // edits in place.
     case "batch":
-      return applyCommands(scene, command.commands);
+      return applyCommands(design, command.commands);
   }
 }
 
-/** Fold a sequence onto a scene. Replay, and therefore undo, is this call. */
-export function applyCommands(scene: Scene, commands: readonly Command[]): CommandResult {
+/** Fold a sequence onto a design. Replay, and therefore undo, is this call. */
+export function applyCommands(design: Design, commands: readonly Command[]): CommandResult {
   return commands.reduce<CommandResult>(
     (accumulated, command) => {
-      const result = applyCommand(accumulated.scene, command);
-      return { scene: result.scene, dirty: mergeDirty(accumulated.dirty, result.dirty) };
+      const result = applyCommand(accumulated.design, command);
+      return { design: result.design, dirty: mergeDirty(accumulated.dirty, result.dirty) };
     },
-    { scene, dirty: dirtySet({}) },
+    { design, dirty: dirtySet({}) },
   );
 }

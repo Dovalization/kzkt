@@ -12,7 +12,7 @@ import { trackLevel } from "@/render/edge-layer";
 import { toCssColour, TRACK_COLOUR } from "@/render/palette";
 
 import { useInteraction } from "./interaction-provider";
-import { useSolution, useSolvedScene, useSolveInput } from "./solution-provider";
+import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
 interface EdgeHoverTooltipProps {
   /** The board's host, for turning a host-relative rect into a client one. */
@@ -55,17 +55,17 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
  */
 export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
-  const scene = useSolvedScene();
+  const design = useSolvedDesign();
   const solution = useSolution();
   // The workload paired with `solution`, not a fresh subscription — the same
-  // reason `useSolvedScene` exists rather than reading the live store: a track
+  // reason `useSolvedDesign` exists rather than reading the live store: a track
   // computed from one and coloured by the other could disagree mid-edit.
   const { workload } = useSolveInput();
 
   if (hovered?.kind !== "edge") return null;
 
   // Gone between the hover and this render — a delete, most often.
-  const edge = scene.edges.find((each) => each.id === hovered.id);
+  const edge = design.edges.find((each) => each.id === hovered.id);
   const state = solution.edges[hovered.id];
   if (!edge || !state) return null;
 

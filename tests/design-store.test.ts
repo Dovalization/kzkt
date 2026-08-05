@@ -1,0 +1,400 @@
+import { describe, expect, it } from "vitest";
+
+import { canonicalDesignForm } from "@/engine/content-hash";
+import { createDefaultWorkload } from "@/engine/workload";
+import { canRedo, canUndo, createDesignStore, designAt } from "@/store/design-store";
+
+import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";
+
+/**
+ * The store drives headlessly — no React, no canvas. That is the point of
+ * building on `zustand/vanilla` rather than `create`, and this suite is the
+ * evidence it holds.
+ */
+
+const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
+
+const edge = (id: string, from: string, to: string): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: { byClass: { default: 1 } },
+});
+
+const chain = (): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
+  title: "Chain",
+  nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node("api")],
+  edges: [edge("client-api", "client", "api")],
+});
+
+/** A pinned clock: `HistoryEntry.at` is the only non-determinism in here. */
+const store = (design: Design = chain()) =>
+  createDesignStore(design, createDefaultWorkload("client"), {
+    now: () => "2026-01-01T00:00:00.000Z",
+  });
+
+const scale = (replicas: number): Command => ({ op: "setReplicas", nodeId: "api", replicas });
+
+describe("dispatch", () => {
+  it("applies the command and records what it was for", () => {
+    const design = store();
+    design.getState().dispatch(scale(4), "scaled api to 4");
+
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(4);
+    expect(design.getState().history).toHaveLength(1);
+    expect(design.getState().history[0]?.label).toBe("scaled api to 4");
+    expect(design.getState().history[0]?.seq).toBe(1);
+  });
+
+  it("notifies subscribers, which is how the renderer hears about edits", () => {
+    const design = store();
+    const seen: number[] = [];
+    design.subscribe((state) => seen.push(state.design.nodes.length));
+
+    design.getState().dispatch({ op: "addNode", node: node("cache") }, "added cache");
+
+    expect(seen).toEqual([3]);
+  });
+});
+
+describe("coalescing", () => {
+  const drag = (target: ReturnType<typeof store>, key: string, to: number) => {
+    target.getState().dispatch({ op: "move", nodeId: "api", to: { x: to, y: 0 } }, "moved node", {
+      coalesceKey: key,
+    });
+  };
+
+  it("folds a whole drag into one history entry", () => {
+    // Found in the browser: a single drag left an entry per frame, so undoing
+    // one drag took five presses. A drag is one edit.
+    const design = store();
+    [10, 20, 30, 40].forEach((x) => {
+      drag(design, "drag-1", x);
+    });
+
+    expect(design.getState().history).toHaveLength(1);
+    expect(design.getState().design.layout?.api).toEqual({ x: 40, y: 0 });
+  });
+
+  it("undoes the whole drag at once, back to where it started", () => {
+    const design = store();
+    design.getState().dispatch({ op: "move", nodeId: "api", to: { x: 5, y: 5 } }, "placed");
+    [10, 20, 30].forEach((x) => {
+      drag(design, "drag-1", x);
+    });
+
+    design.getState().undo();
+
+    expect(design.getState().design.layout?.api).toEqual({ x: 5, y: 5 });
+  });
+
+  it("keeps two drags of the same node apart", () => {
+    const design = store();
+    drag(design, "drag-1", 10);
+    drag(design, "drag-2", 20);
+
+    expect(design.getState().history).toHaveLength(2);
+  });
+
+  it("does not fold across an unkeyed command in between", () => {
+    const design = store();
+    drag(design, "drag-1", 10);
+    design.getState().dispatch(scale(4), "scaled");
+    drag(design, "drag-1", 20);
+
+    expect(design.getState().history).toHaveLength(3);
+  });
+});
+
+describe("load", () => {
+  it("re-points a workload whose source is not in the incoming design", () => {
+    // Found in the browser: the store is built with a workload aimed at the
+    // seed design's node, then a restored draft replaces the design underneath
+    // it. The dangling source injected no traffic at all, which reads as a
+    // broken solver rather than a broken reference.
+    const design = store();
+    const other: Design = {
+      schema: "sdc/design@1",
+      id: "design-2",
+      title: "Other",
+      nodes: [{ id: "elsewhere", component: "traffic.client", replicas: 1 }],
+      edges: [],
+    };
+
+    design.getState().load(other);
+
+    expect(design.getState().workload.classes[0]?.source).toBe("elsewhere");
+  });
+
+  it("leaves a workload alone when its source still resolves", () => {
+    const design = store();
+    const before = design.getState().workload;
+
+    design.getState().load(chain());
+
+    expect(design.getState().workload).toBe(before);
+  });
+
+  it("takes an incoming workload over the one already here", () => {
+    const design = store();
+
+    design.getState().load(chain(), { rps: 7500, classes: [] });
+
+    expect(design.getState().workload.rps).toBe(7500);
+  });
+
+  it("re-points an INCOMING workload too, not just the resident one", () => {
+    // An incoming workload used to be taken verbatim, which was safe only
+    // while no storage path carried one. Both do now, so a design saved
+    // before a node was deleted arrives naming it — and a dangling source
+    // injects no traffic, the same silent failure the resident case fixes.
+    const design = store();
+
+    design.getState().load(chain(), {
+      rps: 2000,
+      classes: [{ id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } }],
+    });
+
+    expect(design.getState().workload.classes[0]?.source).toBe(chain().nodes[0]?.id);
+  });
+});
+
+describe("designAt", () => {
+  /**
+   * Undo was its only caller since Phase 1, so what it does at an arbitrary
+   * cursor was implied by one walk backwards and never asserted. The history
+   * rail reads it at every point at once.
+   */
+  it("reconstructs the design at any point in the log", () => {
+    const design = store();
+    [2, 5, 9].forEach((replicas, index) => {
+      design.getState().dispatch(scale(replicas), `scaled to ${replicas.toString()}`, {
+        // Distinct keys, or the three fold into one entry.
+        coalesceKey: `step-${index.toString()}`,
+      });
+    });
+
+    const state = design.getState();
+
+    expect(designAt(state, -1).nodes[1]?.replicas).toBe(1);
+    expect(designAt(state, 0).nodes[1]?.replicas).toBe(2);
+    expect(designAt(state, 1).nodes[1]?.replicas).toBe(5);
+    expect(designAt(state, 2).nodes[1]?.replicas).toBe(9);
+  });
+
+  it("agrees with the live design at the tip", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled");
+
+    const state = design.getState();
+
+    // The property the rail depends on: replaying to the cursor and holding the
+    // design are the same answer, or "now" would render differently from the
+    // last entry beside it.
+    expect(canonicalDesignForm(designAt(state, state.cursor))).toBe(
+      canonicalDesignForm(state.design),
+    );
+  });
+
+  it("replays from the nearest snapshot rather than from the base", () => {
+    // Snapshots land every 50 entries and exist to bound replay. Crossing one
+    // is the case where an off-by-one in which side `snapshot` falls on would
+    // show up — every design after it would be one command behind.
+    const design = store();
+    Array.from({ length: 60 }, (_, index) => index).forEach((index) => {
+      design
+        .getState()
+        .dispatch(scale(index + 1), "scaled", { coalesceKey: `s${index.toString()}` });
+    });
+
+    const state = design.getState();
+    const snapshotAt = state.history.findIndex((entry) => entry.snapshot !== undefined);
+
+    expect(snapshotAt).toBeGreaterThanOrEqual(0);
+    expect(designAt(state, snapshotAt).nodes[1]?.replicas).toBe(snapshotAt + 1);
+    expect(designAt(state, snapshotAt + 1).nodes[1]?.replicas).toBe(snapshotAt + 2);
+  });
+});
+
+describe("undo", () => {
+  it("puts the design back exactly", () => {
+    const design = store();
+    const before = canonicalDesignForm(design.getState().design);
+
+    design.getState().dispatch(scale(9), "scaled api");
+    design.getState().undo();
+
+    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+  });
+
+  it("restores what a cascading delete took with it", () => {
+    // The case an inverse-op undo has to carry state for: removing a node
+    // deletes its edges, and replay brings them back without the command
+    // having recorded them.
+    const design = store();
+    const before = canonicalDesignForm(design.getState().design);
+
+    design.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    expect(design.getState().design.edges).toEqual([]);
+
+    design.getState().undo();
+
+    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+  });
+
+  it("walks back through several commands one at a time", () => {
+    const design = store();
+    [1, 2, 3].forEach((replicas) => design.getState().dispatch(scale(replicas), `scaled`));
+
+    design.getState().undo();
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(2);
+
+    design.getState().undo();
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+  });
+
+  it("does nothing at the start of history", () => {
+    const design = store();
+    const before = canonicalDesignForm(design.getState().design);
+
+    design.getState().undo();
+    design.getState().undo();
+
+    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+    expect(design.getState().cursor).toBe(-1);
+    expect(canUndo(design.getState())).toBe(false);
+  });
+});
+
+describe("redo", () => {
+  it("returns the design it undid", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled api");
+    const after = canonicalDesignForm(design.getState().design);
+
+    design.getState().undo();
+    design.getState().redo();
+
+    expect(canonicalDesignForm(design.getState().design)).toBe(after);
+    expect(canRedo(design.getState())).toBe(false);
+  });
+
+  it("does nothing at the end of history", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled api");
+    design.getState().redo();
+
+    expect(design.getState().cursor).toBe(0);
+  });
+
+  it("is discarded by an edit made after an undo", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().dispatch(scale(3), "scaled to 3");
+    design.getState().undo();
+    design.getState().dispatch(scale(8), "scaled to 8");
+
+    expect(canRedo(design.getState())).toBe(false);
+    expect(design.getState().history.map((entry) => entry.label)).toEqual([
+      "scaled to 2",
+      "scaled to 8",
+    ]);
+  });
+});
+
+describe("snapshots", () => {
+  const longSession = () => {
+    const design = store();
+    Array.from({ length: 120 }, (_, index) =>
+      design.getState().dispatch(scale(index + 1), `scaled to ${index + 1}`),
+    );
+    return design;
+  };
+
+  it("lands every fiftieth entry, so replay does not restart from the base", () => {
+    const withSnapshot = longSession()
+      .getState()
+      .history.filter((entry) => entry.snapshot !== undefined)
+      .map((entry) => entry.seq);
+
+    expect(withSnapshot).toEqual([50, 100]);
+  });
+
+  it("replays correctly across one", () => {
+    // The off-by-one this design invites: `snapshot` holds the design AFTER its
+    // own command, so replay must apply everything strictly after it. Read the
+    // other way, every design past entry 50 comes back one command stale.
+    const design = longSession();
+    design.getState().undo();
+
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(119);
+  });
+
+  it("replays correctly back to before the first one", () => {
+    const design = longSession();
+    Array.from({ length: 100 }, () => design.getState().undo());
+
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(20);
+  });
+});
+
+describe("the dirty set", () => {
+  it("accumulates until it is taken", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled api");
+    design.getState().dispatch({ op: "addNode", node: node("cache") }, "added cache");
+
+    expect([...design.getState().dirty.nodes].sort()).toEqual(["api", "cache"]);
+  });
+
+  it("empties when taken, so the next frame starts clean", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled api");
+
+    expect([...design.getState().takeDirty().nodes]).toEqual(["api"]);
+    expect([...design.getState().dirty.nodes]).toEqual([]);
+  });
+
+  it("marks what an undo brings back, not just what it removes", () => {
+    const design = store();
+    design.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    design.getState().takeDirty();
+
+    design.getState().undo();
+
+    const dirty = design.getState().takeDirty();
+    expect([...dirty.nodes].sort()).toEqual(["api", "client"]);
+    expect([...dirty.edges]).toEqual(["client-api"]);
+  });
+});
+
+describe("load", () => {
+  const other = (): Design => ({
+    schema: "sdc/design@1",
+    id: "design-2",
+    title: "Other",
+    nodes: [node("worker")],
+    edges: [],
+  });
+
+  it("drops a history that would no longer apply", () => {
+    const design = store();
+    design.getState().dispatch(scale(3), "scaled api");
+    design.getState().load(other());
+
+    expect(design.getState().history).toEqual([]);
+    expect(design.getState().cursor).toBe(-1);
+    expect(canUndo(design.getState())).toBe(false);
+  });
+
+  it("dirties the outgoing design as well as the incoming one", () => {
+    const design = store();
+    design.getState().takeDirty();
+    design.getState().load(other());
+
+    expect([...design.getState().dirty.nodes].sort()).toEqual(["api", "client", "worker"]);
+  });
+});

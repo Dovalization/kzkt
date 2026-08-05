@@ -8,20 +8,20 @@ import { PORT_RADIUS } from "@/engine/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Scene } from "@/engine/schema";
+import type { Design } from "@/engine/schema";
 
 const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
 
 /** The node under a point, ignoring edge hits — what these assertions are about. */
-const pickNodeAt = (scene: Scene, projector: Projector, point: { x: number; y: number }) =>
-  hitNodeId(pickAt(scene, REGISTRY, projector, point));
+const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y: number }) =>
+  hitNodeId(pickAt(design, REGISTRY, projector, point));
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 
-const board = (): Scene => ({
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const board = (): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Board",
   nodes: [node("left"), node("middle"), node("right")],
   edges: [],
@@ -52,18 +52,18 @@ describe("pickNodeAt", () => {
     // The round trip that matters: project a node's world centre to a pixel,
     // then ask what is under that pixel. Anything that quietly mixes screen and
     // world space passes at the default camera and fails at a shallow one.
-    const scene = board();
-    const positions = resolvePositions(scene);
+    const design = board();
+    const positions = resolvePositions(design);
 
     CAMERAS.forEach(({ name, camera }) => {
       const projector = createProjector(camera, SCREEN);
 
-      scene.nodes.forEach((each) => {
+      design.nodes.forEach((each) => {
         const position = positions.get(each.id);
         if (!position) throw new Error(`no position for ${each.id}`);
 
         const screenPoint = projector.project(position);
-        expect(pickNodeAt(scene, projector, screenPoint), `${each.id} from ${name}`).toBe(each.id);
+        expect(pickNodeAt(design, projector, screenPoint), `${each.id} from ${name}`).toBe(each.id);
       });
     });
   });
@@ -74,7 +74,7 @@ describe("pickNodeAt", () => {
     // default camera both answer correctly; zoom out or flatten the pitch and
     // the pixel version starts claiming the gap, since the same radius now
     // covers far more board.
-    const scene = board();
+    const design = board();
     // Halfway between `left` and `middle`, which are 320 apart with 168-wide
     // footprints — so the gap is real rather than assumed.
     const gapPosition = { x: -160, y: 0 };
@@ -82,7 +82,7 @@ describe("pickNodeAt", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const projector = createProjector(camera, SCREEN);
 
-      expect(pickNodeAt(scene, projector, projector.project(gapPosition)), name).toBeUndefined();
+      expect(pickNodeAt(design, projector, projector.project(gapPosition)), name).toBeUndefined();
     });
   });
 
@@ -95,7 +95,7 @@ describe("pickNodeAt", () => {
     // and the status badge below both belong to the node — so a point just past
     // `maxY` or `minY` is legitimately a hit and says nothing about the footprint.
     // Written vertically, this test broke twice for reasons that were not bugs.
-    const scene = board();
+    const design = board();
     const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
     const projector = createProjector(camera, SCREEN);
     const halfWidth = NODE_FOOTPRINT.width / 2;
@@ -106,8 +106,8 @@ describe("pickNodeAt", () => {
     const justOutside = projector.project({ x: halfWidth + PORT_RADIUS * 2, y: 0 });
     const justInside = projector.project({ x: halfWidth - 4, y: 0 });
 
-    expect(pickNodeAt(scene, projector, justOutside)).toBeUndefined();
-    expect(pickNodeAt(scene, projector, justInside)).toBe("middle");
+    expect(pickNodeAt(design, projector, justOutside)).toBeUndefined();
+    expect(pickNodeAt(design, projector, justInside)).toBe("middle");
   });
 
   it("finds nothing on empty board, however far off screen", () => {
@@ -124,7 +124,7 @@ describe("pickNodeAt", () => {
     // whole rule: `drawNodes` paints in document order, so the LAST node lands
     // on top and the pointer must agree. This caught the change to a uniform
     // depth silently flipping picking to the first node.
-    const scene: Scene = {
+    const design: Design = {
       ...board(),
       nodes: [node("far"), node("near")],
       layout: { far: { x: 0, y: 300 }, near: { x: 0, y: 280 } },
@@ -132,27 +132,27 @@ describe("pickNodeAt", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const overlap = projector.project({ x: 0, y: 290 });
 
-    expect(pickNodeAt(scene, projector, overlap)).toBe("near");
+    expect(pickNodeAt(design, projector, overlap)).toBe("near");
   });
 
   it("still places a node with no layout entry", () => {
-    // `scene.layout` is sparse, so an unpositioned node has to be pickable
+    // `design.layout` is sparse, so an unpositioned node has to be pickable
     // wherever the renderer puts it — the two share `resolvePositions` exactly
     // so they cannot disagree.
-    const scene: Scene = { ...board(), layout: { left: { x: -320, y: 0 } } };
+    const design: Design = { ...board(), layout: { left: { x: -320, y: 0 } } };
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    const position = resolvePositions(scene).get("middle");
+    const position = resolvePositions(design).get("middle");
     if (!position) throw new Error("every node should resolve to a position");
 
-    expect(pickNodeAt(scene, projector, projector.project(position))).toBe("middle");
+    expect(pickNodeAt(design, projector, projector.project(position))).toBe("middle");
   });
 });
 
 describe("nodesInScreenRect", () => {
   const rectAround = (camera: Camera, ids: string[], padding: number) => {
-    const scene = board();
+    const design = board();
     const projector = createProjector(camera, SCREEN);
-    const positions = resolvePositions(scene);
+    const positions = resolvePositions(design);
     const points = ids.map((id) => {
       const position = positions.get(id);
       if (!position) throw new Error(`no position for ${id}`);
@@ -238,7 +238,7 @@ describe("the finding disc on an edge", () => {
    * the pointer over anything on an edge, correctly. The disc would have been
    * unreachable for a reason that has nothing to do with what is under test.
    */
-  const flagged = (): Scene => ({
+  const flagged = (): Design => ({
     ...board(),
     nodes: [node("left"), node("right")],
     edges: [
@@ -253,9 +253,9 @@ describe("the finding disc on an edge", () => {
   });
 
   /** The disc's own centre, projected — the pixel a pointer would be on. */
-  const discPixel = (scene: Scene, projector: Projector) => {
-    const positions = resolvePositions(scene);
-    const edge = scene.edges[0];
+  const discPixel = (design: Design, projector: Projector) => {
+    const positions = resolvePositions(design);
+    const edge = design.edges[0];
     const from = positions.get(edge?.from.node ?? "");
     const to = positions.get(edge?.to.node ?? "");
     if (!from || !to) throw new Error("the fixture lost an endpoint");
@@ -271,11 +271,11 @@ describe("the finding disc on an edge", () => {
   };
 
   it("takes the pointer from the line it sits on, at every camera", () => {
-    const scene = flagged();
+    const design = flagged();
 
     CAMERAS.forEach(({ name, camera }) => {
       const projector = createProjector(camera, SCREEN);
-      const hit = pickAt(scene, REGISTRY, projector, discPixel(scene, projector), {
+      const hit = pickAt(design, REGISTRY, projector, discPixel(design, projector), {
         edgeMarks: new Map([["left-right", ["finding"] as const]]),
       });
 
@@ -284,12 +284,12 @@ describe("the finding disc on an edge", () => {
   });
 
   it("is not there when the edge carries no finding", () => {
-    const scene = flagged();
+    const design = flagged();
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
     // Same pixel, no flag: the line underneath answers instead. Nothing is
     // drawn there, so nothing may be hit there.
-    expect(pickAt(scene, REGISTRY, projector, discPixel(scene, projector))).toEqual({
+    expect(pickAt(design, REGISTRY, projector, discPixel(design, projector))).toEqual({
       kind: "edge",
       edgeId: "left-right",
     });
@@ -308,19 +308,19 @@ describe("the finding disc on an edge", () => {
  * The MODE disc, which sits a quarter along rather than at the apex.
  *
  * Its gate is different from the finding disc's and that is the point: whether a
- * rule fired is not knowable from the scene, so `flaggedEdges` has to say — but
+ * rule fired is not knowable from the design, so `flaggedEdges` has to say — but
  * `edge.mode` is right there, so the pointer reads the same field the renderer
  * drew from and needs telling nothing.
  */
 describe("the mode disc on an edge", () => {
-  const twoNodes = (mode: "sync" | "async"): Scene => ({
+  const twoNodes = (mode: "sync" | "async"): Design => ({
     ...board(),
     nodes: [node("left"), node("right")],
     edges: [{ id: "left-right", from: { node: "left" }, to: { node: "right" }, mode, fanout: 1 }],
   });
 
-  const markPixel = (scene: Scene, projector: Projector, slot: number) => {
-    const positions = resolvePositions(scene);
+  const markPixel = (design: Design, projector: Projector, slot: number) => {
+    const positions = resolvePositions(design);
     const from = positions.get("left");
     const to = positions.get("right");
     if (!from || !to) throw new Error("the fixture lost an endpoint");
@@ -337,12 +337,12 @@ describe("the mode disc on an edge", () => {
   };
 
   it("is there on an async edge, with nothing else told to the pointer", () => {
-    const scene = twoNodes("async");
+    const design = twoNodes("async");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
     const showing = { edgeMarks: new Map([["left-right", ["async"] as const]]) };
 
-    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0), showing)).toEqual({
+    expect(pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing)).toEqual({
       kind: "edgeBadge",
       edgeId: "left-right",
       mark: "async",
@@ -350,10 +350,10 @@ describe("the mode disc on an edge", () => {
   });
 
   it("is absent on a sync edge, where the line answers instead", () => {
-    const scene = twoNodes("sync");
+    const design = twoNodes("sync");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
-    expect(pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0))).toEqual({
+    expect(pickAt(design, REGISTRY, projector, markPixel(design, projector, 0))).toEqual({
       kind: "edge",
       edgeId: "left-right",
     });
@@ -362,16 +362,16 @@ describe("the mode disc on an edge", () => {
   it("does not collide with the finding disc", () => {
     // Both marks at once, each answering at its own point. If these ever
     // resolved to one another the two tooltips would swap.
-    const scene = twoNodes("async");
+    const design = twoNodes("async");
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     // Packed: finding takes slot 0, async appends at slot 1.
     const showing = { edgeMarks: new Map([["left-right", ["finding", "async"] as const]]) };
 
     expect(
-      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 0), showing),
+      pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing),
     ).toMatchObject({ mark: "finding" });
     expect(
-      pickAt(scene, REGISTRY, projector, markPixel(scene, projector, 1), showing),
+      pickAt(design, REGISTRY, projector, markPixel(design, projector, 1), showing),
     ).toMatchObject({ mark: "async" });
   });
 });

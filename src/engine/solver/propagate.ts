@@ -1,6 +1,6 @@
 import { type ClassRates, ratesAt, totalAt, totalOf } from "./class-rates";
+import { type DesignIndex, servedFrom } from "./design-index";
 import { advanceRound, resolveRoundFacts } from "./resolve";
-import { type SceneIndex, servedFrom } from "./scene-index";
 
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveOutcome } from "../schema";
 
@@ -64,7 +64,7 @@ const hasConverged = (
  *
  * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
  * feedback signal in this model is a function of node totals and every stage
- * is non-decreasing, so started from the minimum state a scene that never
+ * is non-decreasing, so started from the minimum state a design that never
  * oscillates reaches a non-decreasing, convergent sequence on its own —
  * damping exists only for the one non-monotonicity this model has: per-class
  * `fanout`/`share`/`carries` combined with proportional shedding, where one
@@ -138,7 +138,7 @@ const undampedDeltaOf = (
  * The `α === 1` fast path in `settle` below — using `undamped` directly rather
  * than routing it through this arithmetic — is load-bearing, not a style
  * choice: `before + 1×(after−before)` is not always bit-identical to `after`
- * in floating point, so without that branch a scene that never oscillates
+ * in floating point, so without that branch a design that never oscillates
  * could still drift in its last digit from the damping algebra alone,
  * breaking parity silently.
  */
@@ -179,7 +179,7 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
  * it also happens to be trending in one direction. Otherwise, compare the
  * final round's movement against the current total — still growing by more
  * than `GROWTH_THRESHOLD_RATIO` is `growing`; anything smaller is `unfinished`,
- * a scene that is basically flat but has not yet crossed the (deliberately
+ * a design that is basically flat but has not yet crossed the (deliberately
  * strict) relative-epsilon threshold.
  */
 export const classifyStalledOutcome = (
@@ -224,23 +224,23 @@ const highestScoring = (
  *
  * Furthest past its own ceiling, when any node has one. That measure reads `0`
  * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
- * the scene that most often reaches this function — scores zero everywhere and
+ * the design that most often reaches this function — scores zero everywhere and
  * picks nobody; the finding used to ship naming no node at all. The fallback
- * closes that with the only signal such a scene has: the node carrying the most
+ * closes that with the only signal such a design has: the node carrying the most
  * load, and how fast that load is still moving.
  *
  * The two answers are different quantities, so `Divergence` is a union and each
  * arm names its own. See the note there.
  */
 export const divergenceAt = (
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
   offered: ReadonlyMap<string, ClassRates>,
   previousDelta: ReadonlyMap<string, ClassRates> | undefined,
 ): Divergence | undefined => {
-  const nodeIds = [...sceneIndex.nodes.keys()];
+  const nodeIds = [...designIndex.nodes.keys()];
 
   const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
-    const capacity = sceneIndex.nodes.get(nodeId)?.capacity;
+    const capacity = designIndex.nodes.get(nodeId)?.capacity;
     if (!capacity || capacity.effectiveRps <= 0) return 0;
     return totalAt(offered, nodeId) / capacity.effectiveRps;
   });
@@ -293,18 +293,18 @@ export interface Flow extends Settled {
 }
 
 const settle = (
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
   entries: Map<string, ClassRates>,
   classIds: readonly string[],
   offered: Map<string, ClassRates>,
   iteration: number,
   state: SettleState,
 ): Settled => {
-  const nodeIds = [...sceneIndex.nodes.keys()];
+  const nodeIds = [...designIndex.nodes.keys()];
 
   if (iteration >= MAX_ITERATIONS) {
     const outcome = classifyStalledOutcome(state.alpha, offered, state.previousDelta, nodeIds);
-    const divergence = divergenceAt(sceneIndex, offered, state.previousDelta);
+    const divergence = divergenceAt(designIndex, offered, state.previousDelta);
 
     return {
       offered,
@@ -315,7 +315,7 @@ const settle = (
     };
   }
 
-  const undamped = advanceRound(offered, sceneIndex, entries, classIds);
+  const undamped = advanceRound(offered, designIndex, entries, classIds);
   const undampedDelta = undampedDeltaOf(offered, undamped, nodeIds);
   const oscillating = detectOscillation(state.previousDelta, undampedDelta);
   const alpha = nextAlpha(state.alpha, oscillating);
@@ -325,23 +325,23 @@ const settle = (
   // against the damped step. See the note on the epsilon above.
   return hasConverged(offered, undamped, nodeIds)
     ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
-    : settle(sceneIndex, entries, classIds, next, iteration + 1, {
+    : settle(designIndex, entries, classIds, next, iteration + 1, {
         alpha,
         previousDelta: undampedDelta,
       });
 };
 
 export function propagate(
-  sceneIndex: SceneIndex,
+  designIndex: DesignIndex,
   entries: Map<string, ClassRates>,
   classIds: readonly string[],
 ): Flow {
   const start = new Map<string, ClassRates>(
-    [...sceneIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+    [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
   );
 
-  const result = settle(sceneIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
-  const served = servedFrom(result.offered, sceneIndex);
+  const result = settle(designIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
+  const served = servedFrom(result.offered, designIndex);
   const {
     latencyByNodeClass,
     latencySplitByNodeClass,
@@ -349,7 +349,7 @@ export function propagate(
     failureByNodeClass,
     failureBreakdownByNodeClass,
     truncatedCycleNodeIds,
-  } = resolveRoundFacts(sceneIndex, result.offered, served, classIds);
+  } = resolveRoundFacts(designIndex, result.offered, served, classIds);
 
   return {
     ...result,

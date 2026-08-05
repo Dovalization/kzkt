@@ -1,12 +1,12 @@
 import { del, get, set } from "idb-keyval";
 import { z } from "zod";
 
-import { findIntegrityProblems } from "@/engine/scene-integrity";
-import { Scene, WorkloadSpec } from "@/engine/schema";
+import { findIntegrityProblems } from "@/engine/design-integrity";
+import { Design, WorkloadSpec } from "@/engine/schema";
 
 import type { ComponentDef } from "@/engine/schema";
 import type { CanvasMode } from "@/lib/canvas-mode";
-import type { SceneStore } from "@/store/scene-store";
+import type { DesignStore } from "@/store/design-store";
 
 /**
  * Local-first persistence.
@@ -17,38 +17,38 @@ import type { SceneStore } from "@/store/scene-store";
  * round is how "local-first" quietly becomes "local fallback".
  */
 
-const DRAFT_SLOT = "sdc:scene";
+const DRAFT_SLOT = "sdc:design";
 
 /**
- * What a slot holds: the document, which is the scene AND the workload.
+ * What a slot holds: the document, which is the design AND the workload.
  *
- * The workload is deliberately not part of the Scene (invariant 4) and is not
+ * The workload is deliberately not part of the Design (invariant 4) and is not
  * derivable from one either, so storage has to carry both or lose one. It lost
- * one — this path persisted `state.scene` alone. Invisible while the workload
+ * one — this path persisted `state.design` alone. Invisible while the workload
  * was always `createDefaultWorkload`, and silent data loss the moment a traffic
  * class is something anyone can author.
  */
 const StoredDocument = z.object({
-  scene: Scene,
+  design: Design,
   workload: WorkloadSpec.optional(),
 });
 export type StoredDocument = z.infer<typeof StoredDocument>;
 
 /**
- * Slots written before the workload was stored hold a bare `Scene`.
+ * Slots written before the workload was stored hold a bare `Design`.
  *
  * A union rather than a version field, because the two shapes are already
- * self-describing: a scene has `schema: "sdc/scene@1"` at its root and the
+ * self-describing: a design has `schema: "sdc/design@1"` at its root and the
  * wrapper does not. Adding a version to distinguish them would be storing an
  * answer the data already gives.
  */
 const StoredPayload = z.union([
   StoredDocument,
-  Scene.transform((scene): StoredDocument => ({ scene })),
+  Design.transform((design): StoredDocument => ({ design })),
 ]);
 
 /**
- * One slot per document, not one slot for "the scene".
+ * One slot per document, not one slot for "the design".
  *
  * They shared a key until the browser caught it: opening a cloud design wrote
  * over the anonymous draft, and going back to `/` then showed the cloud design
@@ -72,7 +72,7 @@ export function documentSlot(canvas: CanvasMode): string {
 }
 
 /**
- * Where a stored scene goes when it cannot be opened. Refusing to load is
+ * Where a stored design goes when it cannot be opened. Refusing to load is
  * right; deleting someone's work because the registry moved underneath it is
  * not, and the two are easy to conflate.
  */
@@ -97,7 +97,7 @@ export interface AutosaveOptions {
  * the only copy.
  */
 export function startAutosave(
-  store: SceneStore,
+  store: DesignStore,
   slot: string,
   options: AutosaveOptions = {},
 ): () => void {
@@ -122,16 +122,16 @@ export function startAutosave(
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
-    // Undo, redo and dispatch all replace the scene object, and `setWorkload`
+    // Undo, redo and dispatch all replace the design object, and `setWorkload`
     // replaces the workload — nothing else in the store is persisted, so
     // identity on those two is the whole test.
     //
     // The workload belongs here even though it is not undoable: not losing it
     // and being able to reverse it are different guarantees, and the traffic
     // slider is the precedent for having the first without the second.
-    if (state.scene === previous.scene && state.workload === previous.workload) return;
+    if (state.design === previous.design && state.workload === previous.workload) return;
 
-    pending.document = { scene: state.scene, workload: state.workload };
+    pending.document = { design: state.design, workload: state.workload };
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = setTimeout(flush, debounceMs);
   });
@@ -144,7 +144,7 @@ export function startAutosave(
 
 const quarantine = async (slot: string, stored: unknown, reason: string): Promise<null> => {
   const rejected = quarantineSlot(slot);
-  console.warn(`Refused the scene in \`${slot}\` and moved it to \`${rejected}\` — ${reason}`);
+  console.warn(`Refused the design in \`${slot}\` and moved it to \`${rejected}\` — ${reason}`);
   await set(rejected, stored);
   await del(slot);
   return null;
@@ -175,9 +175,9 @@ export async function restoreDocument(
   if (stored === undefined) return null;
 
   const parsed = StoredPayload.safeParse(stored);
-  if (!parsed.success) return quarantine(slot, stored, "it no longer matches the scene schema");
+  if (!parsed.success) return quarantine(slot, stored, "it no longer matches the design schema");
 
-  const problems = findIntegrityProblems(parsed.data.scene, components);
+  const problems = findIntegrityProblems(parsed.data.design, components);
   if (problems.length > 0) {
     const detail = problems.map((problem) => `${problem.subject}: ${problem.detail}`).join("; ");
     return quarantine(slot, stored, detail);

@@ -9,7 +9,7 @@ import {
 } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Scene, WorkloadSpec } from "@/engine/schema";
+import type { Design, WorkloadSpec } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 
@@ -25,9 +25,9 @@ const mixed: WorkloadSpec = {
   ],
 };
 
-const scene: Scene = {
-  schema: "sdc/scene@1",
-  id: "scene-1",
+const design: Design = {
+  schema: "sdc/design@1",
+  id: "design-1",
   title: "Two sources",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -72,7 +72,7 @@ describe("class entry rates", () => {
    */
   it("agrees with what the solver actually injects, per class and per source", () => {
     const result = solve(
-      { scene, workload: mixed, registryVersion: "test", trafficFactor: 3 },
+      { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
     );
     const entries = classEntryRates(mixed, 3);

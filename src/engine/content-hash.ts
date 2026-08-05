@@ -1,7 +1,7 @@
-import type { Scene } from "./schema";
+import type { Design } from "./schema";
 
 /**
- * A content hash over the canonical semantic form of a scene — the answer to
+ * A content hash over the canonical semantic form of a design — the answer to
  * *which design is this*. `docs/SCHEMA.md` covers what the canonicalisation
  * buys and why the workload is excluded; `solveKey` answers the other question,
  * *have I computed this already*.
@@ -19,7 +19,7 @@ import type { Scene } from "./schema";
  */
 
 /**
- * Recursively sorts object keys so two structurally equal scenes serialise
+ * Recursively sorts object keys so two structurally equal designs serialise
  * identically regardless of the order their properties were built in.
  *
  * Arrays keep their order — element order in `nodes` and `edges` is not
@@ -35,7 +35,7 @@ const canonicalise = (value: unknown): unknown => {
     // but a hash that silently differs is worse than one that refuses.
     if (typeof value === "number") {
       if (!Number.isFinite(value)) {
-        throw new Error(`Cannot hash a scene containing a non-finite number: ${String(value)}`);
+        throw new Error(`Cannot hash a design containing a non-finite number: ${String(value)}`);
       }
       return value === 0 ? 0 : value;
     }
@@ -54,19 +54,19 @@ const canonicalise = (value: unknown): unknown => {
  * Any value in canonical form, as a string that can be compared.
  *
  * Exported so that "these two are different" means one thing across the engine.
- * `scene-diff` decides whether an edge changed, and this file decides whether a
+ * `design-diff` decides whether an edge changed, and this file decides whether a
  * design's identity moved; two notions of equality would let a diff report no
- * change to a scene whose hash had moved, which is the one contradiction that
- * makes a diff untrustworthy. `diffScenes` is tested against exactly that.
+ * change to a design whose hash had moved, which is the one contradiction that
+ * makes a diff untrustworthy. `diffDesigns` is tested against exactly that.
  */
 export const canonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
 
 /**
  * The exact bytes that get hashed. Exported because a hash you cannot inspect
- * is a hash you cannot debug — when two scenes disagree, this is what you diff.
+ * is a hash you cannot debug — when two designs disagree, this is what you diff.
  */
-export function canonicalSceneForm(scene: Scene): string {
-  const semantic = Object.fromEntries(Object.entries(scene).filter(([key]) => key !== "layout"));
+export function canonicalDesignForm(design: Design): string {
+  const semantic = Object.fromEntries(Object.entries(design).filter(([key]) => key !== "layout"));
   return JSON.stringify(canonicalise(semantic));
 }
 
@@ -75,8 +75,8 @@ export function canonicalSceneForm(scene: Scene): string {
  * server. A Node-only `crypto` import would put this behind a boundary the
  * engine is not allowed to cross.
  */
-export async function hashScene(scene: Scene): Promise<string> {
-  const bytes = new TextEncoder().encode(canonicalSceneForm(scene));
+export async function hashDesign(design: Design): Promise<string> {
+  const bytes = new TextEncoder().encode(canonicalDesignForm(design));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
 
   return Array.from(new Uint8Array(digest))

@@ -150,7 +150,7 @@ const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * see the file's own header comment. Named here, in the open, rather than an
  * inline disable ST001 has no mechanism for.
  */
-const WHOLE_SCENE_SUBSCRIBERS = new Set<string>(["src/components/canvas/solution-provider.tsx"]);
+const WHOLE_DESIGN_SUBSCRIBERS = new Set<string>(["src/components/canvas/solution-provider.tsx"]);
 
 function toPosixPath(filePath: string): string {
   return filePath.split(path.sep).join("/");
@@ -1727,9 +1727,9 @@ const storeRules: Rule[] = [
     description: "Zustand components select explicit slices.",
     /**
      * Written before the store existed, against a guessed API: it flagged any
-     * argument-less `useSceneStore()`. The store that shipped uses that name for
+     * argument-less `useDesignStore()`. The store that shipped uses that name for
      * the *handle* — no subscription at all, which is how `save-button.tsx`
-     * reads the scene at click time without re-rendering on every command — so
+     * reads the design at click time without re-rendering on every command — so
      * the rule fired on the exact pattern it wants.
      *
      * The fourth rule in this file to test a proxy for what it meant. The tell
@@ -1739,19 +1739,19 @@ const storeRules: Rule[] = [
      */
     run: ({ sourceFiles }) =>
       sourceFiles
-        .filter((file) => !WHOLE_SCENE_SUBSCRIBERS.has(file.path))
+        .filter((file) => !WHOLE_DESIGN_SUBSCRIBERS.has(file.path))
         .flatMap((file) =>
           lineFindings(
             file,
             "ST001",
             "error",
             (line) =>
-              // `useScene(s => s)` or `useScene(s => s.scene)` — the whole state
+              // `useDesign(s => s)` or `useDesign(s => s.design)` — the whole state
               // or the whole document, either of which re-renders on every edit.
-              /\buseScene\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1(\.scene)?\s*\)/.test(line) ||
+              /\buseDesign\s*\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1(\.design)?\s*\)/.test(line) ||
               // `useStore(store)` with no selector at all.
               /\buseStore\s*\(\s*[\w.]+\s*\)/.test(line),
-            "Use a selector for the exact store slice needed by the component. Subscribing to the whole scene re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
+            "Use a selector for the exact store slice needed by the component. Subscribing to the whole design re-renders the chrome on every command, which is the thing the dirty-set design exists to avoid.",
           ),
         ),
   },
@@ -1942,7 +1942,7 @@ const boundaryRules: Rule[] = [
 
 /**
  * `no-restricted-imports` in `eslint.config.ts` fences `engine/` at the
- * import level — it cannot see a call. `new-scene.ts` shipped `crypto
+ * import level — it cannot see a call. `new-design.ts` shipped `crypto
  * .randomUUID()` inside `engine/` for exactly that reason: invariant 1 says
  * no unseeded RNG anywhere in `engine/`, and nothing mechanical was watching
  * for it. This is the line-level check that would have caught it.

@@ -1,22 +1,22 @@
 import { writeClassIdsOf } from "../workload";
 import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
 import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./class-rates";
+import { buildDesignIndex, type DesignIndex } from "./design-index";
 import { edgeStates } from "./edge-states";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
 import { meanOf } from "./quantiles";
-import { buildSceneIndex, type SceneIndex } from "./scene-index";
 import { systemMetrics } from "./system-metrics";
 
 import type {
   Archetype,
   ComponentDef,
   Derivation,
+  Design,
   ErrorBreakdown,
   LatencySplit,
   NodeInstance,
   NodeState,
-  Scene,
   SolveInput,
   SolveResult,
 } from "../schema";
@@ -33,13 +33,13 @@ import type { ResolvedCapacity } from "./resolve-capacity";
  * where "at 320%" points at a shrug.
  *
  * Pure: same input, same output, no clock, no ambient state, no registry
- * lookup of its own. That is what makes run history cheap (store scenes,
+ * lookup of its own. That is what makes run history cheap (store designs,
  * re-derive results) and what makes a diff meaningful (any difference in the
  * output is attributable to a difference in the input).
  *
  * The fixed point itself — `propagate` — and the per-round walk that derives
  * latency, failure and timeout rates from it — `resolve` — live in their own
- * files. This one builds the `SceneIndex` once, calls `propagate`, and shapes
+ * files. This one builds the `DesignIndex` once, calls `propagate`, and shapes
  * the result into `SolveResult`.
  */
 
@@ -75,14 +75,14 @@ const statusFor = (
  */
 const contributorsTo = (
   nodeId: string,
-  scene: Scene,
-  sceneIndex: SceneIndex,
+  design: Design,
+  designIndex: DesignIndex,
   flow: Flow,
 ): NonNullable<Derivation["contributors"]> => {
-  const contributions = scene.edges
+  const contributions = design.edges
     .filter((edge) => edge.to.node === nodeId)
     .flatMap((edge) => {
-      const sourceEntry = sceneIndex.nodes.get(edge.from.node);
+      const sourceEntry = designIndex.nodes.get(edge.from.node);
 
       return [...ratesAt(flow.served, edge.from.node)]
         .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
@@ -95,7 +95,7 @@ const contributorsTo = (
             rate,
             sourceEntry?.component,
             sourceEntry?.resolved,
-            sceneIndex.writeClassIds.has(classId),
+            designIndex.writeClassIds.has(classId),
           ),
         }));
     })
@@ -143,17 +143,17 @@ interface SettledNode {
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
-  const sceneIndex = buildSceneIndex(input.scene, components, writeClassIdsOf(input.workload));
+  const designIndex = buildDesignIndex(input.design, components, writeClassIdsOf(input.workload));
   const entries = entryRates(input);
   const classIds = classIdsOf(input);
-  const flow = propagate(sceneIndex, entries, classIds);
+  const flow = propagate(designIndex, entries, classIds);
 
   // Latency has to resolve across the whole graph before any node's status can
   // be decided, because a caller's occupancy depends on how long its callees
   // keep it waiting — `propagate` already did that, per round, so this reads
   // the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(
-    [...sceneIndex.nodes.entries()].map(([nodeId, entry]) => {
+    [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredByClass = ratesAt(flow.offered, nodeId);
       const servedByClass = ratesAt(flow.served, nodeId);
       const offeredRps = totalOf(offeredByClass);
@@ -222,12 +222,12 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         failureBreakdownByClass: flow.failureBreakdownByNodeClass.get(nodeId) ?? new Map(),
         latencyByClass: ratesAt(flow.latencyByNodeClass, nodeId),
         latencyP50ByClass: ratesAt(flow.latencyP50ByNodeClass, nodeId),
-        contributors: contributorsTo(nodeId, input.scene, sceneIndex, flow),
+        contributors: contributorsTo(nodeId, input.design, designIndex, flow),
       }),
     ]),
   );
 
-  const edges = edgeStates(input.scene.edges, sceneIndex, flow);
+  const edges = edgeStates(input.design.edges, designIndex, flow);
 
   return {
     converged: flow.converged,

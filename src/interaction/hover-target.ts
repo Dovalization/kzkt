@@ -5,7 +5,7 @@ import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/pi
 import { type Point, type Projector } from "@/engine/projection";
 
 import type { WorldRect } from "@/engine/node-geometry";
-import type { ComponentDef, Scene } from "@/engine/schema";
+import type { ComponentDef, Design } from "@/engine/schema";
 import type { Hovered } from "@/store/interaction-store";
 
 /**
@@ -36,20 +36,20 @@ import type { Hovered } from "@/store/interaction-store";
 
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
 const spanOf = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   edgeId: string,
 ): [Point, Point] | undefined => {
-  const edge = scene.edges.find((each) => each.id === edgeId);
+  const edge = design.edges.find((each) => each.id === edgeId);
   if (!edge) return undefined;
 
-  const positions = resolvePositions(scene);
+  const positions = resolvePositions(design);
 
   return edgeAnchors(edge, (nodeId) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
-    const node = scene.nodes.find((each) => each.id === nodeId);
+    const node = design.nodes.find((each) => each.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   });
 };
@@ -79,28 +79,28 @@ const projectedRect = (projector: Projector, world: WorldRect | undefined, point
  * of its own to say.
  */
 export const hoveredAt = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   point: Point,
   showing: BoardShowing,
 ): Hovered | undefined => {
-  const hit = pickAt(scene, components, projector, point, showing);
+  const hit = pickAt(design, components, projector, point, showing);
   if (!hit) return undefined;
 
-  return resolve(hit, scene, components, projector, point, showing);
+  return resolve(hit, design, components, projector, point, showing);
 };
 
 const resolve = (
   hit: Hit,
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   point: Point,
   showing: BoardShowing,
 ): Hovered => {
   if (hit.kind === "edge") {
-    const span = spanOf(scene, components, hit.edgeId);
+    const span = spanOf(design, components, hit.edgeId);
     // The apex, projected — a POINT rather than a box, matching the fallback
     // `projectedRect` takes for a vanished subject. There is no drawn box to
     // measure here the way a badge or a disc has one; the apex is the point on
@@ -112,7 +112,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const span = spanOf(scene, components, hit.edgeId);
+    const span = spanOf(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot = (showing.edgeMarks?.get(hit.edgeId) ?? []).indexOf(hit.mark);
@@ -126,7 +126,7 @@ const resolve = (
   }
 
   if (hit.kind === "badge") {
-    const at = resolvePositions(scene).get(hit.nodeId);
+    const at = resolvePositions(design).get(hit.nodeId);
     // The whole run's box, so the tooltip sits under the group it names rather
     // than under whichever disc the pointer happened to enter.
     const sizes = showing.marks?.get(hit.nodeId) ?? [];

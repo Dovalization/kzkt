@@ -1,4 +1,4 @@
-import type { EdgeState, Scene } from "./schema";
+import type { Design, EdgeState } from "./schema";
 
 /**
  * The chain of calls the system's p99 is actually waiting on.
@@ -34,14 +34,14 @@ import type { EdgeState, Scene } from "./schema";
  * following a decision the solver already made at each node.
  */
 export const criticalPathEdges = (
-  scene: Scene,
+  design: Design,
   edges: Readonly<Record<string, EdgeState>>,
   sourceNodeIds: ReadonlySet<string>,
 ): ReadonlySet<string> => {
   const onPath = new Set<string>();
   const visited = new Set<string>();
-  // A cyclic scene can send the walk round for ever — the flagged set is a
-  // subgraph of the scene, so it inherits its cycles. The guard is on NODES
+  // A cyclic design can send the walk round for ever — the flagged set is a
+  // subgraph of the design, so it inherits its cycles. The guard is on NODES
   // rather than edges because arriving at a node twice can only repeat the same
   // choice: `setsCallerWait` does not depend on how the walk got there.
   const frontier = [...sourceNodeIds];
@@ -51,7 +51,7 @@ export const criticalPathEdges = (
     if (nodeId === undefined || visited.has(nodeId)) continue;
     visited.add(nodeId);
 
-    scene.edges
+    design.edges
       .filter((edge) => edge.from.node === nodeId && edges[edge.id]?.setsCallerWait?.p99 === true)
       .forEach((edge) => {
         onPath.add(edge.id);

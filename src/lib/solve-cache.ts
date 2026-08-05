@@ -23,7 +23,7 @@ import type { ComponentDef, SolveInput, SolveResult } from "@/engine/schema";
  * 13 and ~1.7 ms at 31.
  *
  * It buys the EDIT path. Change the design and every point behind you has an
- * unchanged scene, workload and traffic factor, so an eight-point timeline is
+ * unchanged design, workload and traffic factor, so an eight-point timeline is
  * eight hits and one real solve.
  *
  * It does NOT buy the traffic slider. `trafficFactor` is part of the key — it

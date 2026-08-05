@@ -92,14 +92,14 @@ model VerificationToken {
 /**
  * A saved design.
  *
- * `scene` and `workload` are separate columns rather than one document because
+ * `design` and `workload` are separate columns rather than one document because
  * invariant 4 makes "same topology, two workloads" a first-class operation —
- * embedding the workload inside the scene would make that surgery. `workload`
+ * embedding the workload inside the design would make that surgery. `workload`
  * is nullable: a design can be drawn before anyone decides what traffic to
  * push through it, and that is the normal order.
  *
- * `title` is denormalised out of `scene.title` so the list query never parses
- * JSON. Writes derive it from the scene, so the two cannot drift.
+ * `title` is denormalised out of `design.title` so the list query never parses
+ * JSON. Writes derive it from the design, so the two cannot drift.
  *
  * The index is `[userId, updatedAt]` rather than `[userId]` because every read
  * of this table is "my designs, most recent first" — a plain userId index would
@@ -109,7 +109,7 @@ model Design {
   id          String   @id @default(uuid())
   userId      String   @map("user_id")
   title       String
-  scene       Json
+  design      Json
   workload    Json?
   contentHash String   @map("content_hash")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

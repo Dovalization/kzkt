@@ -1,4 +1,4 @@
-import { type ComponentDef, type Scene } from "./schema";
+import { type ComponentDef, type Design } from "./schema";
 
 /**
  * The invariants `applyCommand` maintains, written down once so they can be
@@ -11,13 +11,13 @@ import { type ComponentDef, type Scene } from "./schema";
  * registry, which `engine/` may not load; it arrives as an argument, and a
  * schema has nowhere to put one.
  *
- * The failure this exists to prevent is the one the seed scene shipped with:
+ * The failure this exists to prevent is the one the seed design shipped with:
  * it named `client` where the registry id is `traffic.client`, and because
  * nothing resolved component ids yet, every test passed. It would have
  * surfaced in the solver as a node with no capacity — a `NaN` three layers from
  * its cause.
  *
- * Run it where a scene enters the system: load, import, paste. Not after every
+ * Run it where a design enters the system: load, import, paste. Not after every
  * command — the reducer is what keeps these true, and this is what proves it.
  */
 export interface IntegrityProblem {
@@ -26,12 +26,12 @@ export interface IntegrityProblem {
   detail: string;
 }
 
-export class SceneIntegrityError extends Error {
+export class DesignIntegrityError extends Error {
   readonly problems: IntegrityProblem[];
 
   constructor(problems: IntegrityProblem[]) {
     super(problems.map((problem) => `${problem.subject}: ${problem.detail}`).join("\n"));
-    this.name = "SceneIntegrityError";
+    this.name = "DesignIntegrityError";
     this.problems = problems;
   }
 }
@@ -40,11 +40,11 @@ const duplicates = (ids: string[]): string[] => [
   ...new Set(ids.filter((id, index) => ids.indexOf(id) !== index)),
 ];
 
-const duplicateProblems = (scene: Scene): IntegrityProblem[] =>
+const duplicateProblems = (design: Design): IntegrityProblem[] =>
   [
-    ...duplicates(scene.nodes.map((node) => node.id)).map((id) => ["node", id] as const),
-    ...duplicates(scene.edges.map((edge) => edge.id)).map((id) => ["edge", id] as const),
-    ...duplicates((scene.containers ?? []).map((container) => container.id)).map(
+    ...duplicates(design.nodes.map((node) => node.id)).map((id) => ["node", id] as const),
+    ...duplicates(design.edges.map((edge) => edge.id)).map((id) => ["edge", id] as const),
+    ...duplicates((design.containers ?? []).map((container) => container.id)).map(
       (id) => ["container", id] as const,
     ),
   ].map(([kind, id]) => ({
@@ -53,10 +53,10 @@ const duplicateProblems = (scene: Scene): IntegrityProblem[] =>
   }));
 
 const nodeProblems = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): IntegrityProblem[] =>
-  scene.nodes.flatMap((node) =>
+  design.nodes.flatMap((node) =>
     components.has(node.component)
       ? []
       : [
@@ -74,16 +74,16 @@ const nodeProblems = (
  * review.
  */
 const portProblems = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): IntegrityProblem[] => {
   const portsOf = (nodeId: string, side: "in" | "out"): string[] | undefined => {
-    const node = scene.nodes.find((candidate) => candidate.id === nodeId);
+    const node = design.nodes.find((candidate) => candidate.id === nodeId);
     const ports = node && components.get(node.component)?.ports[side];
     return ports?.map((port) => port.key);
   };
 
-  return scene.edges.flatMap((edge) =>
+  return design.edges.flatMap((edge) =>
     (
       [
         ["out", edge.from.node, edge.from.port],
@@ -103,23 +103,23 @@ const portProblems = (
   );
 };
 
-const edgeProblems = (scene: Scene): IntegrityProblem[] => {
-  const nodeIds = new Set(scene.nodes.map((node) => node.id));
+const edgeProblems = (design: Design): IntegrityProblem[] => {
+  const nodeIds = new Set(design.nodes.map((node) => node.id));
 
-  return scene.edges.flatMap((edge) =>
+  return design.edges.flatMap((edge) =>
     [edge.from.node, edge.to.node]
       .filter((nodeId) => !nodeIds.has(nodeId))
       .map((nodeId) => ({
         subject: edge.id,
-        detail: `points at node \`${nodeId}\`, which is not in this scene`,
+        detail: `points at node \`${nodeId}\`, which is not in this design`,
       })),
   );
 };
 
-const containerProblems = (scene: Scene): IntegrityProblem[] => {
-  const containers = scene.containers ?? [];
+const containerProblems = (design: Design): IntegrityProblem[] => {
+  const containers = design.containers ?? [];
   const known = new Set([
-    ...scene.nodes.map((node) => node.id),
+    ...design.nodes.map((node) => node.id),
     ...containers.map((container) => container.id),
   ]);
 
@@ -128,13 +128,13 @@ const containerProblems = (scene: Scene): IntegrityProblem[] => {
       .filter((child) => !known.has(child))
       .map((child) => ({
         subject: container.id,
-        detail: `claims a child \`${child}\` that is not in this scene`,
+        detail: `claims a child \`${child}\` that is not in this design`,
       })),
     ...(container.parent && !known.has(container.parent)
       ? [
           {
             subject: container.id,
-            detail: `names a parent \`${container.parent}\` that is not in this scene`,
+            detail: `names a parent \`${container.parent}\` that is not in this design`,
           },
         ]
       : []),
@@ -144,29 +144,29 @@ const containerProblems = (scene: Scene): IntegrityProblem[] => {
 /**
  * Every problem at once, rather than the first.
  *
- * A scene that fails one of these usually fails several — a mistyped component
+ * A design that fails one of these usually fails several — a mistyped component
  * id is rarely alone — and reporting them one reload at a time turns a single
  * fix into a queue.
  */
 export function findIntegrityProblems(
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): IntegrityProblem[] {
   return [
-    ...duplicateProblems(scene),
-    ...nodeProblems(scene, components),
-    ...edgeProblems(scene),
-    ...portProblems(scene, components),
-    ...containerProblems(scene),
+    ...duplicateProblems(design),
+    ...nodeProblems(design, components),
+    ...edgeProblems(design),
+    ...portProblems(design, components),
+    ...containerProblems(design),
   ];
 }
 
 /** The same check where the caller has nothing useful to do but refuse. */
-export function assertSceneIntegrity(
-  scene: Scene,
+export function assertDesignIntegrity(
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): void {
-  const problems = findIntegrityProblems(scene, components);
+  const problems = findIntegrityProblems(design, components);
   if (problems.length === 0) return;
-  throw new SceneIntegrityError(problems);
+  throw new DesignIntegrityError(problems);
 }

@@ -1,4 +1,4 @@
-import type { Scene, WorkloadSpec } from "@/engine/schema";
+import type { Design, WorkloadSpec } from "@/engine/schema";
 
 /**
  * A design opened from the cloud: the row's id, and the document to start from.
@@ -9,7 +9,7 @@ import type { Scene, WorkloadSpec } from "@/engine/schema";
  */
 export interface OpenDesign {
   id: string;
-  scene: Scene;
+  design: Design;
   workload?: WorkloadSpec | undefined;
 }
 

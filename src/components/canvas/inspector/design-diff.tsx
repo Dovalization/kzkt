@@ -5,29 +5,29 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { compareSolves } from "@/engine/counterfactual";
+import { diffDesigns, isEmptyDiff } from "@/engine/design-diff";
 import { formatErrorRate, formatLatency } from "@/engine/format";
-import { diffScenes, isEmptyDiff } from "@/engine/scene-diff";
 import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
-import { sceneAt } from "@/store/scene-store";
+import { designAt } from "@/store/design-store";
 
+import { useDesign } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { nodeLabel } from "../node-label";
-import { useScene } from "../scene-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
 
-import type { Scene, SceneDiff } from "@/engine/schema";
+import type { Design, DesignDiff } from "@/engine/schema";
 
 /**
  * Two points in the log, one pinned workload, side by side.
  *
  * `docs/DESIGN.md` item 3. The pinned point comes from the timeline, and the
- * comparison runs `solve` a second time on the reconstructed scene — which is
+ * comparison runs `solve` a second time on the reconstructed design — which is
  * exact rather than approximate, because `solve()` is pure and the log can
  * rebuild any point it has.
  *
- * **The before side is solved from `useSolveInput()` with only `scene`
+ * **The before side is solved from `useSolveInput()` with only `design`
  * replaced.** That is the attributable property made structural rather than
  * remembered: the workload, the traffic factor and the registry version cannot
  * drift between the two sides, because there is only one of each. A difference
@@ -48,7 +48,7 @@ interface DeltaRowProps {
 }
 
 interface ChangeListProps {
-  diff: SceneDiff;
+  diff: DesignDiff;
   lines: string[];
 }
 
@@ -60,16 +60,16 @@ const MATERIAL = { p99Ms: 0.5, errorRate: 0.0005 };
  *
  * Node ids are useless on their own — "4badaa52 ×3 → ×8" names nothing — so
  * every line resolves through `nodeLabel`, and against the side the node
- * actually exists on: a removed node is not in the current scene, and looking
+ * actually exists on: a removed node is not in the current design, and looking
  * it up there would print a truncated id for the one case the line is about.
  */
-const changeLines = (diff: SceneDiff, before: Scene, after: Scene): string[] => {
-  const nameIn = (scene: Scene) => (id: string) => nodeLabel(id, scene, REGISTRY);
+const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] => {
+  const nameIn = (design: Design) => (id: string) => nodeLabel(id, design, REGISTRY);
   const was = nameIn(before);
   const now = nameIn(after);
 
-  const edgeIn = (scene: Scene, name: (id: string) => string) => (edgeId: string) => {
-    const edge = scene.edges.find((each) => each.id === edgeId);
+  const edgeIn = (design: Design, name: (id: string) => string) => (edgeId: string) => {
+    const edge = design.edges.find((each) => each.id === edgeId);
     return edge ? `${name(edge.from.node)} → ${name(edge.to.node)}` : edgeId.slice(0, 8);
   };
 
@@ -100,8 +100,8 @@ export function DesignDiff() {
   const comparisonCursor = useInteraction((state) => state.comparisonCursor);
   const interaction = useInteractionStore();
 
-  const base = useScene((state) => state.base);
-  const history = useScene((state) => state.history);
+  const base = useDesign((state) => state.base);
+  const history = useDesign((state) => state.history);
 
   const input = useSolveInput();
   const solution = useSolution();
@@ -109,14 +109,14 @@ export function DesignDiff() {
   const comparison = useMemo(() => {
     if (comparisonCursor === undefined) return undefined;
 
-    const before = sceneAt({ base, history }, comparisonCursor);
-    // Only `scene` differs. See the note above — this is what makes the answer
+    const before = designAt({ base, history }, comparisonCursor);
+    // Only `design` differs. See the note above — this is what makes the answer
     // attributable rather than a comparison of two different questions.
-    const beforeSolution = solve({ ...input, scene: before }, { components: REGISTRY });
+    const beforeSolution = solve({ ...input, design: before }, { components: REGISTRY });
 
     return {
       before,
-      diff: diffScenes(before, input.scene),
+      diff: diffDesigns(before, input.design),
       moved: compareSolves(beforeSolution, solution),
       system: beforeSolution.system,
       label:
@@ -129,7 +129,7 @@ export function DesignDiff() {
   if (!comparison) return null;
 
   const { diff, moved, system, label, before } = comparison;
-  const lines = changeLines(diff, before, input.scene);
+  const lines = changeLines(diff, before, input.design);
 
   return (
     <>
@@ -176,7 +176,7 @@ export function DesignDiff() {
               .filter((impact) => impact.status)
               .map((impact) => (
                 <p key={impact.nodeId} className="text-sm text-muted-foreground">
-                  {`${nodeLabel(impact.nodeId, input.scene, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
+                  {`${nodeLabel(impact.nodeId, input.design, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
                 </p>
               ))}
           </div>
@@ -196,10 +196,10 @@ export function DesignDiff() {
  * describe it.
  *
  * Deliberately not `lines.length === 0`, which agrees today and would stop
- * agreeing the moment a field is added to `SceneDiff` without a line for it —
+ * agreeing the moment a field is added to `DesignDiff` without a line for it —
  * and it would stop agreeing by claiming nothing changed, which is the one
- * answer this panel must never get wrong. `diffScenes` is tested for
- * completeness against `canonicalSceneForm`, so the diff itself is the
+ * answer this panel must never get wrong. `diffDesigns` is tested for
+ * completeness against `canonicalDesignForm`, so the diff itself is the
  * authority; the third branch is what happens when this file falls behind it.
  */
 function ChangeList({ diff, lines }: ChangeListProps) {

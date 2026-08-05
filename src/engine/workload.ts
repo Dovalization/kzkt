@@ -3,7 +3,7 @@ import type { TrafficClass, TrafficClassKind, WorkloadSpec } from "./schema";
 /**
  * The workload a new design starts with.
  *
- * Deliberately not part of the scene. Diffing two topologies under one
+ * Deliberately not part of the design. Diffing two topologies under one
  * workload, and one topology under two workloads, are both first-class
  * operations, and embedding it would make each of them surgery — so it is a
  * separate pinned input to `solve()`.

@@ -10,7 +10,7 @@ import type { RuleContext } from "./context";
  * replica clause under one `all` — and it is what gives a finding something to
  * name. `all` intersects, `any` unions, `none` complements.
  *
- * Every operation is written as a filter over the scene in document order
+ * Every operation is written as a filter over the design in document order
  * rather than as a set operation over the operands' results. Same answers, but the
  * ordering is then a property of the document instead of an accident of which
  * operand ran first — and `Finding.subjects` inherits it. Findings ride the same
@@ -32,7 +32,7 @@ const EMPTY: MatchSet = { nodes: new Set(), edges: new Set() };
  *
  * Only `none` needs this, and it needs it badly. Complementing both kinds
  * unconditionally would make `none: { of: <a node matcher> }` match every edge
- * in the scene, because a node matcher's edge set is empty and the complement
+ * in the design, because a node matcher's edge set is empty and the complement
  * of empty is everything. "No datastore with one replica" would then quietly
  * also mean "every edge", which is not a mistake anyone would find by reading
  * the rule.
@@ -66,16 +66,16 @@ const domainOf = (matcher: Matcher): Domain => {
 
 export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet => {
   const nodesWhere = (keep: (id: string) => boolean): ReadonlySet<string> =>
-    new Set(context.scene.nodes.filter((node) => keep(node.id)).map((node) => node.id));
+    new Set(context.design.nodes.filter((node) => keep(node.id)).map((node) => node.id));
 
   const edgesWhere = (keep: (id: string) => boolean): ReadonlySet<string> =>
-    new Set(context.scene.edges.filter((edge) => keep(edge.id)).map((edge) => edge.id));
+    new Set(context.design.edges.filter((edge) => keep(edge.id)).map((edge) => edge.id));
 
   switch (matcher.kind) {
     case "node":
       return {
         nodes: new Set(
-          context.scene.nodes
+          context.design.nodes
             .filter((node) => matchesNode(node, matcher.where, context))
             .map((node) => node.id),
         ),
@@ -86,7 +86,7 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
       return {
         nodes: EMPTY.nodes,
         edges: new Set(
-          context.scene.edges
+          context.design.edges
             .filter((edge) => matchesEdge(edge, matcher.where, context))
             .map((edge) => edge.id),
         ),

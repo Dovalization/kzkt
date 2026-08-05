@@ -1,6 +1,6 @@
 # Milestone 4 — a scenario becomes a loadable problem
 
-**Goal:** ship the `Scenario` document kind end to end — a picker seeds a fresh scene from
+**Goal:** ship the `Scenario` document kind end to end — a picker seeds a fresh design from
 a scenario's workload, its SLOs grade live against `solve()` output, and one real scenario
 exists in `registry/scenarios/` to prove the pipeline against something that isn't a
 fixture.
@@ -12,9 +12,9 @@ are decided out at the gate below and move to **Phase 4.5** — named rather tha
 silently, the same way Phase 3 split off 3.5 when design diff and run history turned out to
 be a different machine than the rest of interrogation.
 
-Read `CLAUDE.md` first. Invariant 3 (scene params are sparse) and invariant 4 (workload is
-not part of the Scene) are the two this phase leans on hardest: a scenario-seeded scene is
-still just a `Scene`, and its workload is still a pinned input to `solve()` — only now that
+Read `CLAUDE.md` first. Invariant 3 (design params are sparse) and invariant 4 (workload is
+not part of the Design) are the two this phase leans on hardest: a scenario-seeded design is
+still just a `Design`, and its workload is still a pinned input to `solve()` — only now that
 input can come from a document instead of from the panel.
 
 **Entry gate: passed.** Phase 3.5 closed 2026-08-02 and nothing in it blocks this — `Scenario`
@@ -40,11 +40,11 @@ has been a complete, unimported schema since Phase 0.
 
 | Question                                                     | Decision                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does the full withhold-until-submit practice loop ship here? | **No.** A scenario-seeded scene streams findings live, same as any other scene. Submission, grading gates and the graded-result view move to **Phase 4.5**.                                                                                     |
+| Does the full withhold-until-submit practice loop ship here? | **No.** A scenario-seeded design streams findings live, same as any other design. Submission, grading gates and the graded-result view move to **Phase 4.5**.                                                                                   |
 | Do `beats` ship here?                                        | **No.** `TeachingBeat` stays declared and unused this phase — the same treatment `owners` already gets on nodes. Beats are what the submission gate exists to grade against, so they move to 4.5 with it rather than shipping half-connected.   |
 | Does `rubric` get graded?                                    | **No.** Its own doc comment scopes it to "the language layer," and `ROADMAP.md`'s "Not scheduled" list defers LLM narration and grading outright. `slos` — mechanical, numeric, checkable against `solve()` output — is what this phase grades. |
 | How many scenarios ship in the corpus?                       | **One.** Proves validation, seeding and grading end to end. A second is cheap once the first works; six rules taught the same lesson in Milestone 3.                                                                                            |
-| Is the workload panel editable while a scenario is active?   | **No.** `WorkloadPanel` goes read-only when `scene.scenarioId` is set — the workload is the scenario's claim about the problem, not the reader's to relitigate mid-exercise. Team mode is unaffected.                                           |
+| Is the workload panel editable while a scenario is active?   | **No.** `WorkloadPanel` goes read-only when `design.scenarioId` is set — the workload is the scenario's claim about the problem, not the reader's to relitigate mid-exercise. Team mode is unaffected.                                          |
 | Where do SLOs render?                                        | **In `TrafficBar`**, beside the system stats they're a claim about — `p99`, `errorRate` and friends already live there.                                                                                                                         |
 | Where do the brief and requirements render?                  | **In the inspector**, above the account block — the one region visible regardless of what's selected on the board.                                                                                                                              |
 | Where does the picker live?                                  | **Beside "new design."** Not a separate page or route; starting from a scenario is a variant of starting a design, not a different product surface.                                                                                             |
@@ -62,7 +62,7 @@ or a schema change.
 - **`TeachingBeat` and `Slo` are complete too** (`workload.ts:78-100`). `beats` stays
   optional and unused this phase, the same way `Matcher.path` sat unused before Milestone 3
   gave it a reason not to exist
-- **`Scene.scenarioId` already exists** (`scene.ts:213`), optional, read by nothing
+- **`Design.scenarioId` already exists** (`design.ts:213`), optional, read by nothing
 - **`SolveResult.system` already reports four of `Slo.metric`'s five values** —
   `p95`, `p99`, `errorRate`, `availability` (`solver/system-metrics.ts:75-78`). Grading an
   SLO is `solution.system[slo.metric] <slo.op> slo.value`, not new solver work. Only
@@ -165,11 +165,11 @@ and the rest of the rule corpus already use — the id in the doc above was corr
 once it came time to actually write the file). — **Met.** `registry: 4 components, 9 rules,
 1 scenarios`, 655 tests.
 
-One finding from doing it, load-bearing for step 2: `scene-provider.tsx` seeds every new
+One finding from doing it, load-bearing for step 2: `design-provider.tsx` seeds every new
 design with `createSeedScene(() => crypto.randomUUID())` — the client node's id is random,
 not the literal `client` a scenario's `workload.classes[].source` names. A scenario-seeded
-scene cannot reuse that call unchanged; step 2 (or step 5, wherever the picker actually
-constructs the scene) has to mint the entry node with a fixed, known id instead. Flagged in
+design cannot reuse that call unchanged; step 2 (or step 5, wherever the picker actually
+constructs the design) has to mint the entry node with a fixed, known id instead. Flagged in
 a comment on the shipped YAML rather than worked around here, since fixing it means deciding
 where that fixed id lives — a constant both the picker and every future scenario's `source`
 agree on — which is squarely step 2's problem, not step 1's.
@@ -178,44 +178,44 @@ agree on — which is squarely step 2's problem, not step 1's.
 
 ## 2. Solve input — scenario overrides workload
 
-Where a scene's workload currently comes from `createDefaultWorkload` or whatever the panel
-has since written, branch on `scene.scenarioId`: when set, `workload` for `solve()` comes
+Where a design's workload currently comes from `createDefaultWorkload` or whatever the panel
+has since written, branch on `design.scenarioId`: when set, `workload` for `solve()` comes
 from the referenced `Scenario` instead. The traffic slider still multiplies it — a scenario
 pins the shape of the load, not the position of the slider.
 
-`WorkloadPanel` reads `scene.scenarioId` and renders read-only when it is set — the "Enters
+`WorkloadPanel` reads `design.scenarioId` and renders read-only when it is set — the "Enters
 at" select, the ratio slider and the advanced editor all become display rather than input,
 with a line naming the scenario the workload came from.
 
-**Done when:** dropping a component onto a scenario-seeded scene changes `solution.nodes`
+**Done when:** dropping a component onto a scenario-seeded design changes `solution.nodes`
 as it would anywhere else, but editing the workload panel does nothing — no `setWorkload`
-call fires — and a test pins that `solve()` on a scenario-seeded scene uses
-`scenario.workload`, not the scene's own default. — **Met.** 666 tests, `pnpm check` green.
+call fires — and a test pins that `solve()` on a scenario-seeded design uses
+`scenario.workload`, not the design's own default. — **Met.** 666 tests, `pnpm check` green.
 
 **The fixed entry-node id, decided at the start of this step:** `createSeedScene`'s node id
 is minted by `crypto.randomUUID()`, but a `Scenario`'s `workload.classes[].source` is
-written once, ahead of any scene that will answer it. `SCENARIO_ENTRY_NODE_ID = "client"`
-(`engine/new-scene.ts`) and a new `createScenarioSeedScene(idFactory, scenario)` give every
-scenario-seeded scene's entry node that fixed id, so every scenario's `source: client` is
+written once, ahead of any design that will answer it. `SCENARIO_ENTRY_NODE_ID = "client"`
+(`engine/new-design.ts`) and a new `createScenarioSeedScene(idFactory, scenario)` give every
+scenario-seeded design's entry node that fixed id, so every scenario's `source: client` is
 true by construction rather than by convention nobody enforces.
 
 **One finding that widened this step's blast radius.** `workloadForSolve` fixed what
 `solve()` itself uses, but four OTHER consumers read `state.workload` straight from the
-scene store, independently of `solution-provider.tsx`: `TrafficBar`'s per-class breakdown,
+design store, independently of `solution-provider.tsx`: `TrafficBar`'s per-class breakdown,
 `FindingsProvider`'s `carriesKind` lookup, `board.tsx`'s critical-path walk and its
 imperative write-class subscription for the renderer, and `HistoryTimeline`'s per-point
 re-solve. Caught live, not in a test: the workload panel read 95% reads / 5% writes for the
 one scenario in the corpus while the traffic bar's own footer read 5% / 95% for the same
-scene — the exact "two readers of one number disagree" failure `classEntryRates`'s own doc
+design — the exact "two readers of one number disagree" failure `classEntryRates`'s own doc
 comment already names as the thing to avoid. No test in this repo exercises a whole React
-tree, so this was caught by loading a scenario-seeded scene live in the browser rather than
+tree, so this was caught by loading a scenario-seeded design live in the browser rather than
 by `pnpm check` — worth remembering for step 3 and step 4, which add more surfaces reading
 solved state.
 
 **A second pass, after the fix, on the fix itself.** Four call sites patched independently
 is its own smell, so the shape got a second look rather than stopping at green. Two of the
 five direct readers were forced — `board.tsx`'s Zustand subscription and (originally)
-`history-timeline.tsx`'s per-point loop run where a scoped-to-the-current-scene hook cannot
+`history-timeline.tsx`'s per-point loop run where a scoped-to-the-current-design hook cannot
 reach — but the other three were only "direct" because nothing offered an alternative:
 
 - `board.tsx`'s imperative `writeClasses` update collapsed into a `useEffect` off
@@ -229,13 +229,13 @@ reach — but the other three were only "direct" because nothing offered an alte
 - `history-timeline.tsx` turned out not to need per-point resolution at all: no command
   reads or writes `scenarioId`, and `sceneAt` always starts from `base` or a snapshot, both
   carrying the same one `base` does — so `scenarioId` is invariant across a document's whole
-  history, and the current scene's resolved workload is already correct for every historical
+  history, and the current design's resolved workload is already correct for every historical
   point. Reused `useSolveInput().workload` rather than resolving fresh per point.
 
 That left `scenarioFor`/`workloadForSolve` called from exactly one place outside their own
 definitions — `SolutionProvider`. Moved there from `lib/registry.ts` on that basis:
 `lib/registry.ts` still owns loading and holding the registry (`CLIENT_SCENARIOS` stays),
-but resolving one of its documents against a specific scene is `solution-provider.tsx`'s
+but resolving one of its documents against a specific design is `solution-provider.tsx`'s
 question now, colocated with its one caller. `tests/registry.test.ts` moved with it, renamed
 `tests/solution-provider.test.ts` — the first test file in the repo importing directly from
 `components/`, though only for plain exported functions, not anything rendered.
@@ -249,7 +249,7 @@ Each of `scenario.slos` rendered live in `TrafficBar`, beside `totalRps`, `p99` 
 `healthy` colour; fail is the `error` colour; both are computed fresh every solve, the same
 way the existing system stats are.
 
-**Done when:** an SLO on a scenario-seeded scene changes colour the instant a design change
+**Done when:** an SLO on a scenario-seeded design changes colour the instant a design change
 crosses its threshold — no separate "check SLOs" action — and a unit test covers the
 comparison function directly: five metrics, both operators, one pass and one fail each.
 — **Met.** 676 tests, `pnpm check` green.
@@ -281,7 +281,7 @@ and the solver does not report until Phase 5, and a green tick for a number neve
 the overclaim `CLAUDE.md` calls unrecoverable. Three states, not a boolean.
 
 **Verified live, because no test in this repo exercises a React tree** — the same gap step 2
-recorded. With the picker still unbuilt (step 5), the scene was seeded through
+recorded. With the picker still unbuilt (step 5), the design was seeded through
 `window.sceneStore`, which is what those dev globals are for: one `compute.app_server` behind
 the client, then the traffic slider walked up. p99 crossed at 1.25x (135ms → 216ms against
 200ms) and the error budget at 1.5x (0.0% → 5.0% against 1%), each flipping independently and
@@ -298,7 +298,7 @@ through `toCssColour` the way `legend-popover` and both canvas tooltips already 
 block — visible with nothing selected, so a reader always has the problem statement in
 view, not just the numbers grading it.
 
-**Done when:** opening a scenario-seeded scene with nothing selected shows the brief and
+**Done when:** opening a scenario-seeded design with nothing selected shows the brief and
 every requirement, and deselecting after picking a node returns to it rather than leaving
 the inspector empty.
 
@@ -307,10 +307,10 @@ the inspector empty.
 ## 5. Entry point — the picker
 
 The smallest defensible version: an item beside "new design" that lists `CLIENT_SCENARIOS`
-by title and difficulty, and creates a scene seeded the way any new scene is (a lone
+by title and difficulty, and creates a design seeded the way any new design is (a lone
 `client` node, invariant per `SCHEMA.md`) with `scenarioId` set to the one picked.
 
-**Done when:** picking a scenario from a cold start lands on a scene with one node, the
+**Done when:** picking a scenario from a cold start lands on a design with one node, the
 scenario's brief showing, and the workload panel already read-only and already showing the
 scenario's split.
 
@@ -325,7 +325,7 @@ scenario's split.
   applies to scenarios as much as to anything else in the registry.
 - **Unit tests on the SLO comparison** — the function step 3 introduces, tested directly
   rather than only through a rendered readout.
-- **A test that a scenario-seeded scene's `solve()` output matches hand-computed numbers**
+- **A test that a scenario-seeded design's `solve()` output matches hand-computed numbers**
   for `feed-read-path` at `trafficFactor: 1` — the same kind of parity anchor
   `solver-parity.test.ts` gives the engine generally, scoped to this one scenario.
 

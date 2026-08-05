@@ -72,7 +72,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
     // Same pinned inputs, one field changed. Anything else and the delta
     // reports the difference between two questions.
     const after = solve(
-      { ...input, scene: withNodeDown(input.scene, node.id) },
+      { ...input, design: withNodeDown(input.design, node.id) },
       { components: REGISTRY },
     );
     setComparison(compareSolves(solution, after));
@@ -130,7 +130,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
                 {elsewhere.map((impact) => (
                   <ImpactRow
                     key={impact.nodeId}
-                    label={nodeLabel(impact.nodeId, input.scene, REGISTRY)}
+                    label={nodeLabel(impact.nodeId, input.design, REGISTRY)}
                     impact={impact}
                   />
                 ))}

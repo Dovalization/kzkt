@@ -21,15 +21,15 @@ import { type Point, type Projector } from "@/engine/projection";
 
 import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "./palette";
 
-import type { ComponentDef, Finding, NodeState, Scene, SolveResult } from "@/engine/schema";
+import type { ComponentDef, Design, Finding, NodeState, SolveResult } from "@/engine/schema";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges
  * between them, and the two screen-space overlays.
  *
- * Split out of `scene.ts` when that file passed its line budget. The seam is a
+ * Split out of `design.ts` when that file passed its line budget. The seam is a
  * real one — this module is pure drawing given a projector and a document,
- * while `scene.ts` owns the Pixi application and the frame loop.
+ * while `design.ts` owns the Pixi application and the frame loop.
  */
 
 export interface PendingConnection {
@@ -76,13 +76,13 @@ export interface DrawableNode {
  * can see would hit the one hidden behind it.
  */
 export const drawableNodes = (
-  scene: Scene,
+  design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   solution?: SolveResult,
 ): DrawableNode[] => {
   return (
-    placedNodes(scene)
+    placedNodes(design)
       .map(({ node, position }) => ({
         id: node.id,
         position,

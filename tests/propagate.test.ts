@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import { buildDesignIndex } from "@/engine/solver/design-index";
 import { classifyStalledOutcome, detectOscillation, divergenceAt } from "@/engine/solver/propagate";
-import { buildSceneIndex } from "@/engine/solver/scene-index";
 import { loadComponentRegistry } from "@/lib/registry";
 
-import type { Scene } from "@/engine/schema";
+import type { Design } from "@/engine/schema";
 
 const REGISTRY = loadComponentRegistry();
 
-/** No class here is a write, and none of these scenes has a cache to care. */
+/** No class here is a write, and none of these designs has a cache to care. */
 const NO_WRITE_CLASSES: ReadonlySet<string> = new Set();
 
 /**
  * Direct tests of the classification helpers, in the tradition of
- * `tests/failure.test.ts` — the end-to-end scenes that would exercise
+ * `tests/failure.test.ts` — the end-to-end designs that would exercise
  * `oscillating` specifically are hard to construct (the model's one
  * oscillation source is a narrow per-class shedding interaction), so the
  * classifier is proven against synthetic input instead of a full solve.
@@ -111,9 +111,9 @@ describe("detectOscillation", () => {
 });
 
 describe("divergenceAt", () => {
-  const scene: Scene = {
-    schema: "sdc/scene@1",
-    id: "scene-1",
+  const design: Design = {
+    schema: "sdc/design@1",
+    id: "design-1",
     title: "Two clients",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -123,7 +123,7 @@ describe("divergenceAt", () => {
   };
 
   it("picks the node offering the most relative to its own ceiling when one exists", () => {
-    const sceneIndex = buildSceneIndex(scene, REGISTRY, NO_WRITE_CLASSES);
+    const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 100]])],
       // api's rpsPerReplica × 6 replicas is well above this, so this alone
@@ -131,7 +131,7 @@ describe("divergenceAt", () => {
       ["api", new Map([["default", 1_000_000]])],
     ]);
 
-    const result = divergenceAt(sceneIndex, offered, undefined);
+    const result = divergenceAt(designIndex, offered, undefined);
 
     expect(result?.nodeId).toBe("api");
     // Named for what it is. `utilisation` here is the same quantity
@@ -143,14 +143,14 @@ describe("divergenceAt", () => {
 
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {
     // Both nodes are `traffic.client` — no `rpsPerReplica` anywhere.
-    const uncapped: Scene = {
-      ...scene,
+    const uncapped: Design = {
+      ...design,
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "echo", component: "traffic.client", replicas: 1 },
       ],
     };
-    const sceneIndex = buildSceneIndex(uncapped, REGISTRY, NO_WRITE_CLASSES);
+    const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 500]])],
       ["echo", new Map([["default", 2000]])],
@@ -160,10 +160,10 @@ describe("divergenceAt", () => {
       ["echo", new Map([["default", 400]])],
     ]);
 
-    const result = divergenceAt(sceneIndex, offered, previousDelta);
+    const result = divergenceAt(designIndex, offered, previousDelta);
 
     // Old bug: this reducer scored 0 everywhere and named no node at all when
-    // nothing in the scene had a capacity ceiling.
+    // nothing in the design had a capacity ceiling.
     expect(result?.nodeId).toBe("echo");
     // And a different quantity from the branch above — 20% growth per round,
     // not 20% of a ceiling. Reporting both under one name was the defect this

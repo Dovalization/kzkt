@@ -57,7 +57,7 @@ const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
  *
  * Empty is a real answer rather than a failure: a cycle in which nothing
  * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
- * fallback still comes up empty on a scene carrying no load at all.
+ * fallback still comes up empty on a design carrying no load at all.
  */
 const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
   nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);

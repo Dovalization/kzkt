@@ -7,8 +7,8 @@
  * than stylistic — and they keep exact optionals, which `z.infer` would widen.
  */
 
+import type { Design, EdgePatch } from "./design";
 import type { Severity } from "./rule";
-import type { EdgePatch, Scene } from "./scene";
 import type { NodeStatus, Unit } from "./shared";
 import type { WorkloadSpec } from "./workload";
 
@@ -16,7 +16,7 @@ import type { WorkloadSpec } from "./workload";
  * `solve` MUST be pure: same input, same output, no ambient state, no clock,
  * no RNG (seed it if you need jitter).
  *
- * Purity is what makes run history cheap — you store scenes, never results,
+ * Purity is what makes run history cheap — you store designs, never results,
  * and re-derive on demand. It's also what makes diff meaningful: any
  * difference in output is attributable to a difference in input.
  *
@@ -24,7 +24,7 @@ import type { WorkloadSpec } from "./workload";
  * otherwise silently rewrite your recorded past.
  */
 export interface SolveInput {
-  scene: Scene;
+  design: Design;
   workload: WorkloadSpec;
   registryVersion: string;
   /** Traffic slider. Multiplies workload.rps. */
@@ -49,7 +49,7 @@ export type SolveOutcome = "settled" | "growing" | "oscillating" | "unfinished";
  *
  * A union rather than one number, because the two cases measure genuinely
  * different things and there is no honest name for both. Normally the worst
- * node is the one furthest past its own ceiling. But the scene that most often
+ * node is the one furthest past its own ceiling. But the design that most often
  * fails to settle is a cycle in which NOTHING declares a ceiling — and there
  * the only available signal is how fast load is still moving. Reporting a
  * growth rate under a name that means a capacity ratio is how a number gets
@@ -347,7 +347,7 @@ export interface EdgeState {
  * A bare id cannot say. `solve.retry-storm` names edges and
  * `solve.did-not-converge` names nodes, and with both flattened into one
  * `string[]` nothing downstream could tell them apart — so "click a finding to
- * select what it names" had to either guess or scan the scene for each id.
+ * select what it names" had to either guess or scan the design for each id.
  * `Selection` is already split by kind for the same reason.
  */
 export interface FindingSubject {
@@ -377,8 +377,8 @@ export interface Finding {
 /**
  * Semantic, not textual — a YAML diff is useless for comparing topologies.
  *
- * Complete with respect to `canonicalSceneForm`, and tested that way rather
- * than field by field: if two scenes hash differently, this reports something.
+ * Complete with respect to `canonicalDesignForm`, and tested that way rather
+ * than field by field: if two designs hash differently, this reports something.
  * A diff that can say "no changes" about two designs the storage layer calls
  * different is worse than no diff, because the whole point is deciding whether
  * an edit did anything.
@@ -389,9 +389,9 @@ export interface Finding {
  * it rather than someone remembering.
  *
  * `layout` is excluded, per invariant 11: moving a node is not a change to the
- * design, and `canonicalSceneForm` drops it for the same reason.
+ * design, and `canonicalDesignForm` drops it for the same reason.
  */
-export interface SceneDiff {
+export interface DesignDiff {
   nodesAdded: string[];
   nodesRemoved: string[];
   paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];

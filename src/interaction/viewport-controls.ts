@@ -3,6 +3,7 @@ import { resolvePositions } from "@/engine/layout";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
+import { type DesignStore } from "@/store/design-store";
 import {
   EMPTY_SELECTION,
   hoveredNodeId,
@@ -12,7 +13,6 @@ import {
   selectNodes,
   toggledNode,
 } from "@/store/interaction-store";
-import { type SceneStore } from "@/store/scene-store";
 
 import { hoveredAt } from "./hover-target";
 
@@ -46,7 +46,7 @@ export interface InsertionRequest {
 export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
-  scene: SceneStore;
+  design: DesignStore;
   components: ReadonlyMap<string, ComponentDef>;
   /**
    * The latest solve result, read lazily.
@@ -86,7 +86,7 @@ export interface ViewportControlsOptions {
 export function attachViewportControls({
   host,
   interaction,
-  scene,
+  design,
   components,
   solution,
   edgeMarks,
@@ -138,13 +138,13 @@ export function attachViewportControls({
    * so the command belongs with the other gestures rather than in a component.
    */
   const stepReplicas = (nodeId: string, delta: -1 | 1) => {
-    const node = scene.getState().scene.nodes.find((each) => each.id === nodeId);
+    const node = design.getState().design.nodes.find((each) => each.id === nodeId);
     if (!node) return;
 
     const replicas = Math.max(0, node.replicas + delta);
     if (replicas === node.replicas) return;
 
-    scene
+    design
       .getState()
       .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
   };
@@ -155,7 +155,7 @@ export function attachViewportControls({
     toNode: string,
     toPort: string | undefined,
   ) => {
-    scene.getState().dispatch(
+    design.getState().dispatch(
       {
         op: "addEdge",
         edge: {
@@ -207,7 +207,7 @@ export function attachViewportControls({
 
     if (event.button !== 0) return;
 
-    const hit = pickAt(scene.getState().scene, components, projector(), point, showing());
+    const hit = pickAt(design.getState().design, components, projector(), point, showing());
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -267,10 +267,10 @@ export function attachViewportControls({
     const world = projector().unprojectGround(point);
     if (!world) return;
 
-    const position = resolvePositions(scene.getState().scene).get(gesture.nodeId);
+    const position = resolvePositions(design.getState().design).get(gesture.nodeId);
     if (!position) return;
 
-    scene.getState().dispatch(
+    design.getState().dispatch(
       {
         op: "move",
         nodeId: gesture.nodeId,
@@ -297,7 +297,7 @@ export function attachViewportControls({
       // would move the target out from under the hand holding it.
       const point = onBoardSurface(event) ? localPoint(event) : undefined;
       const next = point
-        ? hoveredAt(scene.getState().scene, components, projector(), point, showing())
+        ? hoveredAt(design.getState().design, components, projector(), point, showing())
         : undefined;
       // Compared rather than written every move: this fires at pointer rate, and
       // an unconditional `set` would re-render the React tree a hundred times a
@@ -332,7 +332,7 @@ export function attachViewportControls({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "connect" }>,
     point: Point,
   ) => {
-    const target = pickAt(scene.getState().scene, components, projector(), point, showing());
+    const target = pickAt(design.getState().design, components, projector(), point, showing());
 
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed
@@ -383,7 +383,7 @@ export function attachViewportControls({
     const inside =
       travelled > MOVE_THRESHOLD
         ? nodesInScreenRect(
-            scene.getState().scene,
+            design.getState().design,
             projector(),
             screenRectFrom(gesture.fromScreen, gesture.toScreen),
           )

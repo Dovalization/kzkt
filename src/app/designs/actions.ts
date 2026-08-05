@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { currentUser } from "@/auth";
-import { createSeedScene } from "@/engine/new-scene";
-import { Scene, WorkloadSpec } from "@/engine/schema";
+import { createSeedDesign } from "@/engine/new-design";
+import { Design, WorkloadSpec } from "@/engine/schema";
 import { createDefaultWorkload } from "@/engine/workload";
 import * as designs from "@/lib/designs";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
@@ -41,11 +41,11 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
   // Created with a workload rather than leaving the column null and letting the
   // canvas synthesise the same one on open. Both give a design one class at the
   // seed node; only one of them is a complete row.
-  const scene = createSeedScene(() => crypto.randomUUID());
+  const design = createSeedDesign(() => crypto.randomUUID());
   const created = await designs.saveDesign({
     userId,
-    scene,
-    workload: createDefaultWorkload(scene.nodes[0]?.id ?? ""),
+    design,
+    workload: createDefaultWorkload(design.nodes[0]?.id ?? ""),
   });
   if (created === null) return fail("Could not create the design.", 500);
 
@@ -61,13 +61,13 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
  * merging graph edits is a project, and the local autosave already covers the
  * case this would mostly be protecting against.
  *
- * `scene` is `unknown` because it arrives from a client, and typing a parameter
- * `Scene` at a trust boundary asserts exactly what has not been checked. `id`
+ * `design` is `unknown` because it arrives from a client, and typing a parameter
+ * `Design` at a trust boundary asserts exactly what has not been checked. `id`
  * is `unknown` for the same reason — a TypeScript annotation is not a check.
  */
-export async function saveScene(
+export async function saveDesign(
   id: unknown,
-  scene: unknown,
+  design: unknown,
   workload: unknown,
 ): Promise<Result<{ hash: string }>> {
   const userId = await requireUserId();
@@ -76,13 +76,13 @@ export async function saveScene(
   const parsedId = DesignId.safeParse(id);
   if (!parsedId.success) return fail("That does not look like a design id.", 400);
 
-  const parsed = Scene.safeParse(scene);
-  if (!parsed.success) return fail("That does not look like a scene.", 400);
+  const parsed = Design.safeParse(design);
+  if (!parsed.success) return fail("That does not look like a design.", 400);
 
   const parsedWorkload = WorkloadSpec.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
-  // Still read first. The workload now arrives with the scene, so this is no
+  // Still read first. The workload now arrives with the design, so this is no
   // longer what keeps it from being wiped — it is the ownership check, and
   // `saveDesign` returning null on a foreign row is the one that enforces it.
   const existing = await designs.getDesign(userId, parsedId.data);
@@ -91,7 +91,7 @@ export async function saveScene(
   const saved = await designs.saveDesign({
     userId,
     id: parsedId.data,
-    scene: parsed.data,
+    design: parsed.data,
     workload: parsedWorkload.data,
   });
   if (saved === null) return notFound();
