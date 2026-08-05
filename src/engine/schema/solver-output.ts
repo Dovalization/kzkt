@@ -115,6 +115,21 @@ export interface LatencySplit {
   downstreamMs: number;
 }
 
+/**
+ * `errorRate` attributed to where the failure came from.
+ *
+ * Unlike `LatencySplit`, this does not SUM to `errorRate` — failure combines as
+ * `1 - (1-a)(1-b)`, not by addition, because two independent chances to fail are
+ * not additive. `combineFailures(ownRate, inheritedRate)` reconstructs the total
+ * instead, the same function that produced it.
+ */
+export interface ErrorBreakdown {
+  /** This node's own failures: its declared baseline, plus whatever it sheds at the door. */
+  ownRate: number;
+  /** Inherited from what it calls synchronously — reach-weighted, retry- and fan-out-amplified. */
+  inheritedRate: number;
+}
+
 export interface NodeState {
   /** Totals across all classes. */
   offeredRps: number;
@@ -142,6 +157,16 @@ export interface NodeState {
    */
   latencyBreakdownMs?: LatencySplit;
   errorRate: number;
+  /**
+   * Where `errorRate` came from — this node's own failures against whatever it
+   * inherited from what it calls. Absent only before the first solve.
+   *
+   * Saturation drives failure via shedding, so the two correlate, but not
+   * one-to-one: a generous `shedAbove` keeps `ownRate` low even while saturated,
+   * and a struggling dependency can push `inheritedRate` up while this node's own
+   * capacity is fine. Reading `errorRate` alone cannot tell those apart.
+   */
+  errorBreakdown?: ErrorBreakdown;
   status: NodeStatus;
 
   /**
@@ -301,7 +326,7 @@ export interface EdgeState {
  *
  * What was true: this field was hardcoded `false`, no logic computed it, and no rule or panel
  * read it. A field on the output shape that cannot vary reads as implemented when you grep
- * for it — which is how it misled a reader of `node-chrome`, where a note listed it as
+ * for it — which is how it misled a reader of `node-frame`, where a note listed it as
  * something merely awaiting a surface.
  *
  * And it cannot vary, which is the substantive point. `openMs` is a DURATION: a breaker trips

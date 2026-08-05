@@ -5,7 +5,7 @@ import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
 import { exceedance, maxOfN } from "./quantiles";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
-import type { Edge, LatencySplit, RetryPolicy } from "../schema";
+import type { Edge, ErrorBreakdown, LatencySplit, RetryPolicy } from "../schema";
 
 /**
  * One round of the fixed point: the post-order walk that derives latency,
@@ -80,6 +80,8 @@ interface WalkResult {
    */
   latencyP50Ms: number;
   failureRate: number;
+  /** Where `failureRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
+  failureBreakdown: ErrorBreakdown;
   /** True if this result (or any child's) was truncated by the cycle guard. */
   wasTruncatedByCycleGuard: boolean;
 }
@@ -145,15 +147,12 @@ export const fanoutAmplifiedFailure = (residual: number, fanout: number): number
  * as two separate walks would need a second pass with a circular dependency
  * between them.
  *
- * Latency is per-class in exactly the ways the schema already is: `carries`
- * decides whether a class goes down an edge at all (its reach is zero, so
- * neither track waits on that child), and `timeoutMs`/`retry`/`fanout` are all
- * `ByClass`, so two classes can walk genuinely different waits through the
- * same node. `NodeState.latencyMs` still has one number to show for it — the
- * worst class's, taken in `solve.ts` — because a face on the board has one
- * line, not because the walk is class-blind. Latency and failure live in one
- * recursive call and one memo table because they are computed from the same
- * walk of the same children.
+ * Latency is per-class, matching the schema: `carries` zeroes an edge's reach
+ * when a class does not use it, and `timeoutMs`/`retry`/`fanout` are all
+ * `ByClass`, so two classes can walk different waits through the same node.
+ * `NodeState.latencyMs` still shows one number — the worst class's, taken in
+ * `solve.ts` — because the board has one line, not because the walk is
+ * class-blind.
  *
  * Memoized on `(nodeId, classId)`, but only when the walk did not hit its own
  * cycle guard — caching a truncated result would make a cyclic scene's answer
@@ -235,6 +234,7 @@ function walkNode(
       breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
       latencyP50Ms: ownP50,
       failureRate: ownFailureRate,
+      failureBreakdown: { ownRate: ownFailureRate, inheritedRate: 0 },
       wasTruncatedByCycleGuard: true,
     };
   }
@@ -321,7 +321,9 @@ function walkNode(
     return reach * fanoutAmplifiedFailure(residual, fanout);
   });
 
-  const failureRate = combineFailures(ownFailureRate, ...residuals);
+  // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
+  const inheritedFailureRate = combineFailures(...residuals);
+  const failureRate = combineFailures(ownFailureRate, inheritedFailureRate);
   const wasTruncatedByCycleGuard = children.some(({ result }) => result.wasTruncatedByCycleGuard);
 
   const walkResult: WalkResult = {
@@ -329,6 +331,7 @@ function walkNode(
     breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs },
     latencyP50Ms,
     failureRate,
+    failureBreakdown: { ownRate: ownFailureRate, inheritedRate: inheritedFailureRate },
     wasTruncatedByCycleGuard,
   };
   if (!wasTruncatedByCycleGuard) memo.set(memoKey, walkResult);
@@ -347,15 +350,14 @@ export interface RoundFacts {
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
   latencyP50ByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
+  /** Per node per class, same reasoning as `latencySplitByNodeClass`. */
+  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
   /**
-   * Nodes whose walk, this round, was cut short by the cycle guard on the
-   * way in — the signature of a genuine synchronous cycle. For each, every
-   * `latencyMs` and `failureRate` the walk produced is a floor, not a
-   * settled figure: the guard returns a node's own latency on re-entry
-   * rather than walking its callees again, which under-reports latency,
-   * therefore timeout rate, therefore retries — in exactly the topology
-   * most likely to have a storm. Empty when the scene has no synchronous
-   * cycle at all.
+   * Nodes whose walk, this round, was cut short by the cycle guard — the
+   * signature of a genuine synchronous cycle. `latencyMs`/`failureRate` for
+   * these are a floor, not settled: the guard skips re-walking callees on
+   * re-entry, under-reporting latency and therefore retries — in exactly the
+   * topology most likely to have a storm.
    */
   truncatedCycleNodeIds: readonly string[];
 }
@@ -384,6 +386,7 @@ export function resolveRoundFacts(
   const latencySplitByNodeClass = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
   const failureByNodeClass = new Map<string, Map<string, number>>();
+  const failureBreakdownByNodeClass = new Map<string, Map<string, ErrorBreakdown>>();
   const truncatedCycleNodeIds = new Set<string>();
 
   sceneIndex.nodes.forEach((_entry, nodeId) => {
@@ -395,6 +398,7 @@ export function resolveRoundFacts(
       record(latencySplitByNodeClass, nodeId, classId, result.breakdown);
       record(latencyP50ByNodeClass, nodeId, classId, result.latencyP50Ms);
       record(failureByNodeClass, nodeId, classId, result.failureRate);
+      record(failureBreakdownByNodeClass, nodeId, classId, result.failureBreakdown);
     });
   });
 
@@ -403,6 +407,7 @@ export function resolveRoundFacts(
     latencySplitByNodeClass,
     latencyP50ByNodeClass,
     failureByNodeClass,
+    failureBreakdownByNodeClass,
     truncatedCycleNodeIds: [...truncatedCycleNodeIds],
   };
 }

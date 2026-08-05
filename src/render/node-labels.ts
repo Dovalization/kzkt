@@ -1,12 +1,12 @@
 import { Text } from "pixi.js";
 
 import { capitaliseLabel, formatRps } from "@/engine/format";
-import { nameAnchor } from "@/engine/node-chrome";
 import { bodyRowsFor, ROWS } from "@/engine/node-figures";
+import { nameAnchor } from "@/engine/node-frame";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/engine/node-geometry";
 import { type Point, type Projector } from "@/engine/projection";
 
-import { PALETTE } from "./palette";
+import { PALETTE, STATUS_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
@@ -182,7 +182,7 @@ export const drawLabels = (
      * Packed rather than slotted, because the set is not fixed: a client has two rows
      * and a saturated store has five, and a figure absent from the middle of the list
      * must not leave a gap where it would have been. Two earlier layouts slotted by
-     * index and both left holes — a client's suppressed `headroom` stranded `p99` in
+     * index and both left holes — a client's suppressed `usage` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
     const rows = bodyRowsFor(state, drawable.component?.archetype);
@@ -195,6 +195,12 @@ export const drawLabels = (
       // recovering from saturation would otherwise do with its vacated fault rows.
       place(label, slot?.label ?? position, row ? capitaliseLabel(row.label) : "");
       place(value, slot?.value ?? position, row?.value ?? "");
+
+      // `usage` is `state.status` in numeric form, so it wears the same colour rather
+      // than asking a reader to decode the percentage against a threshold they cannot
+      // see. Every other row stays neutral — this is the one figure that IS the status.
+      value.style.fill =
+        row?.label === "usage" && state ? STATUS_COLOUR[state.status] : PALETTE.label;
     });
   });
 };

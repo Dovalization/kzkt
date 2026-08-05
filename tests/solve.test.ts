@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/engine/solver";
+import { combineFailures } from "@/engine/solver/failure";
 import { solveKey } from "@/engine/solver/solve-key";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -1206,5 +1207,53 @@ describe("the latency breakdown", () => {
     // never be less than what the callee reported — the fan-out widening can push
     // it above, never below.
     expect(api.downstream).toBeGreaterThanOrEqual(db - 1e-9);
+  });
+});
+
+describe("the error breakdown", () => {
+  // `createDefaultWorkload` puts every request in one class, so the offered
+  // weighting `errorBreakdown` combines across classes with is a no-op here —
+  // there is only one class to weight. `combineFailures(own, inherited)` can
+  // therefore reconstruct `errorRate` exactly, which is not true in general
+  // once a second class is declared; see `offeredWeightedBreakdown`.
+  it("reconstructs the error rate it explains, at every node and every load", () => {
+    [1, 4, 8, 16].forEach((factor) => {
+      const result = solve(at(factor), components);
+
+      Object.entries(result.nodes).forEach(([nodeId, state]) => {
+        const breakdown = state.errorBreakdown;
+        if (!breakdown) return;
+
+        const reconstructed = combineFailures(breakdown.ownRate, breakdown.inheritedRate);
+        expect(reconstructed, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.errorRate, 9);
+      });
+    });
+  });
+
+  it("charges a leaf's whole failure to its own term, because it calls nothing", () => {
+    const db = solve(at(1), components).nodes.db?.errorBreakdown;
+
+    expect(db?.inheritedRate).toBe(0);
+  });
+
+  it("gives a caller a nonzero inherited term when its callee is struggling", () => {
+    const api = solve(at(8), components).nodes.api?.errorBreakdown;
+
+    expect(api?.inheritedRate).toBeGreaterThan(0);
+  });
+
+  it("holds a node's own rate steady while its dependency's failure grows", () => {
+    // The property the whole breakdown exists for: a struggling dependency should
+    // not make THIS node look less reliable than it is. Traffic factor and api's
+    // own replicas are held fixed across both — only `db`'s capacity moves, from
+    // comfortable to genuinely shedding at 8x — so api's own offered load and
+    // utilisation are identical in both scenes, and only what it inherits from
+    // `db` should change.
+    const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api
+      ?.errorBreakdown;
+    const strained = solve(at(8, chain({ api: 6, db: 1 })), components).nodes.api?.errorBreakdown;
+
+    expect(strained?.ownRate).toBeCloseTo(comfortable?.ownRate ?? -1, 6);
+    expect(strained?.inheritedRate ?? 0).toBeGreaterThan(comfortable?.inheritedRate ?? 0);
   });
 });

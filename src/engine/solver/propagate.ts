@@ -2,7 +2,7 @@ import { type ClassRates, ratesAt, totalAt, totalOf } from "./class-rates";
 import { advanceRound, resolveRoundFacts } from "./resolve";
 import { type SceneIndex, servedFrom } from "./scene-index";
 
-import type { Divergence, LatencySplit, SolveOutcome } from "../schema";
+import type { Divergence, ErrorBreakdown, LatencySplit, SolveOutcome } from "../schema";
 
 /**
  * Load propagates until it stops changing, rather than in one topological
@@ -288,6 +288,7 @@ export interface Flow extends Settled {
   latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
   latencyP50ByNodeClass: Map<string, Map<string, number>>;
   failureByNodeClass: Map<string, Map<string, number>>;
+  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
   truncatedCycleNodeIds: readonly string[];
 }
 
@@ -346,6 +347,7 @@ export function propagate(
     latencySplitByNodeClass,
     latencyP50ByNodeClass,
     failureByNodeClass,
+    failureBreakdownByNodeClass,
     truncatedCycleNodeIds,
   } = resolveRoundFacts(sceneIndex, result.offered, served, classIds);
 
@@ -356,6 +358,7 @@ export function propagate(
     latencySplitByNodeClass,
     latencyP50ByNodeClass,
     failureByNodeClass,
+    failureBreakdownByNodeClass,
     truncatedCycleNodeIds,
   };
 }

@@ -136,36 +136,6 @@ export const formatRps = (rps: number): string => {
 };
 
 /**
- * How much more this node could take, as a multiple of what it is taking.
- *
- * The number the tool's premise is about. You assemble a system, turn traffic up,
- * and find what saturates first — and what saturates first is the SMALLEST
- * headroom on the board. `utilisation` is the same fact inverted, but a percentage
- * answers "how full" where a reader is asking "how much more", and the two rank
- * nodes in opposite directions.
- *
- * It replaced `util` on the card, which was not a trade: the meter above it reads
- * `2.0k / 18k rps`, and `utilisation = offered / (replicas × rpsPerReplica)` is
- * that same division. The card was stating one fact twice, twenty units apart.
- *
- * One expression across both regimes rather than a phrase per side. Past capacity
- * this reads `×0.8`, which is true in the same sense — the node can serve eight
- * tenths of what it is being handed. A second wording at the boundary would put a
- * step change in a figure people are meant to compare across nodes.
- *
- * Absent for a node with no ceiling. A source has nothing to be a multiple of, and
- * `×∞` is a claim rather than a reading.
- */
-export const formatHeadroom = (utilisation: number, hasCeiling: boolean): string | undefined => {
-  if (!hasCeiling || utilisation <= 0) return undefined;
-
-  const multiple = 1 / utilisation;
-  // Two significant figures below ten, none above: the difference between ×9.1
-  // and ×9.2 is worth reading and the difference between ×47 and ×47.3 is not.
-  return multiple >= 10 ? `×${Math.round(multiple).toString()}` : `×${multiple.toFixed(1)}`;
-};
-
-/**
  * A label as it is shown, which is sentence case.
  *
  * Applied at DISPLAY rather than stored capitalised, because these strings are also keys:

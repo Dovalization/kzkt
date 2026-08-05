@@ -1,13 +1,13 @@
-import { isFailing } from "./format";
-import { type CardRow, FAULT_MARKS } from "./node-figures";
+import { ERROR_FLOOR, formatErrorRate, formatRps, isFailing, shedFractionOf } from "./format";
+import { above, type CardRow, FAULT_MARKS } from "./node-figures";
 
-import type { Archetype, Finding, NodeState, NodeStatus, Severity } from "./schema";
+import type { Finding, NodeState, NodeStatus, Severity } from "./schema";
 
 /**
  * The marks UNDER a card, and how bad each one is.
  *
  * Split from `node-figures` at the 500-line budget, along the seam the geometry
- * already uses: `node-geometry` is what is inside the card and `node-chrome` is
+ * already uses: `node-geometry` is what is inside the card and `node-frame` is
  * the bands that frame it. Same division here — `node-figures` decides what the
  * card's BODY says, and this decides what the row below it says.
  *
@@ -16,6 +16,29 @@ import type { Archetype, Finding, NodeState, NodeStatus, Severity } from "./sche
  * vocabulary now has one home rather than being a thing the renderer inferred
  * from a label.
  */
+
+/**
+ * The figure that used to be a separate `shed`/`queued` mark, now carried on the
+ * status badge itself.
+ *
+ * Both were dropped as marks of their own because neither was a second fact: `shed` is
+ * already folded into `errorRate` — `combineFailures(baseErrorRate, shedRate)` in
+ * `resolve.ts` — and `queued` overlapped `queueing`'s own `inFlightRatio >= 1` trigger,
+ * the exact point `queueDepth` turns positive. The number was real, just doubling a
+ * word that already said it; putting it ON that word rather than beside it keeps the
+ * number without the second badge.
+ *
+ * A source never reaches either status — `statusFor` returns `healthy` for any node
+ * with no capacity before it can check `queueing` or `shedding` — so this needs no
+ * archetype guard against `queueDepthOf`'s in-flight-count wart; the status it would
+ * attach to cannot occur.
+ */
+const statusValueFor = (state: NodeState): string | undefined => {
+  if (state.status === "shedding")
+    return above(shedFractionOf(state), ERROR_FLOOR, formatErrorRate);
+  if (state.status === "queueing") return above(state.queueDepth, 1, formatRps);
+  return undefined;
+};
 
 /**
  * The status, for the status badge row. It is no longer a body ROW.
@@ -43,11 +66,13 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
+  const value = statusValueFor(state);
 
   return [
     {
       label: statusWordFor(state),
       status: state.status,
+      ...(value !== undefined ? { value } : {}),
       ...(isNodeFailing && isStatusMisleading ? { failing: true } : {}),
     },
   ];
@@ -60,7 +85,6 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
  */
 export const statusBadgesFor = (
   state: NodeState | undefined,
-  archetype?: Archetype,
   /** The worst finding naming this node, if a rule fired on it. */
   finding?: Finding,
 ): StatusBadge[] => {
@@ -82,26 +106,11 @@ export const statusBadgesFor = (
       : STATUS_MEANING[state.status],
   }));
 
-  /*
-   * A SOURCE has no queue, so it gets no `queued` mark.
-   *
-   * Excluding it from the body figures was not enough — the fault moved to the band and
-   * brought the wart with it. `queueDepthOf` is `inFlight − concurrencyLimit`, and a
-   * component declaring `capacity: {}` has no concurrency to subtract, so a client's
-   * figure is its in-flight count wearing the word "queued". `client.yaml` says as much:
-   * no capacity ceiling, and not a hop in the latency budget.
-   *
-   * Gated here rather than in the solver because the number itself is not wrong — it is
-   * in-flight work, which is real — it is only wrong to CALL it a queue. Changing what
-   * the solver emits needs sign-off; declining to show it does not.
-   */
   const faults = FAULT_MARKS.flatMap<StatusBadge>((fault) => {
-    if (fault.label === "queued" && archetype === "client") return [];
-
     const value = fault.of(state);
     return value === undefined
       ? []
-      : [{ label: fault.label, value, description: fault.description }];
+      : [{ label: fault.label, value, description: fault.description(state) }];
   });
 
   /*
@@ -159,8 +168,6 @@ const LEVEL_BY_SEVERITY: Record<Severity, BadgeLevel> = {
 /** Faults, by the label each one is emitted under. */
 const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
   errors: "lost",
-  shed: "refused",
-  queued: "waiting",
 };
 
 /**
@@ -201,10 +208,9 @@ export interface StatusBadgeGroup {
  */
 export const statusBadgeGroupsFor = (
   state: NodeState | undefined,
-  archetype?: Archetype,
   finding?: Finding,
 ): StatusBadgeGroup[] => {
-  const badges = statusBadgesFor(state, archetype, finding);
+  const badges = statusBadgesFor(state, finding);
 
   return LEVEL_ORDER.flatMap((level) => {
     const inLevel = badges.filter((badge) => badgeLevelOf(badge) === level);
@@ -227,7 +233,18 @@ export interface StatusBadge extends CardRow {
   severity?: Severity;
 }
 
-const STATUS_MEANING: Record<NodeStatus, string> = {
+/**
+ * One sentence per status, in the reader's own terms — a component's
+ * `shedAbove`, its concurrency, its replica count — rather than a paraphrase.
+ *
+ * Exported for `LegendPopover`, which needs the same answer `statusWordFor`
+ * already has for the card: writing a second, looser explanation for the
+ * legend would drift from this one the first time either changed, and this
+ * one is the authoritative reading of `NodeStatus` — the ramp it is drawn
+ * from originates here, and a track's or a finding's borrowing of the same
+ * colour does not get its own meaning.
+ */
+export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
   healthy: "Inside every limit it declares.",
   queueing:
@@ -244,7 +261,7 @@ const STATUS_MEANING: Record<NodeStatus, string> = {
  * capacity and in-flight work, and neither moves when a hard-down dependency starts
  * rejecting everything. The failure wins the row, because it is the more urgent fact
  * and because the card must not contradict itself. The capacity status is still
- * recoverable from the meter and from `headroom`.
+ * recoverable from the meter and from `usage`.
  */
 const statusWordFor = (state: NodeState): string =>
   (state.status === "idle" || state.status === "healthy") && isFailing(state)
@@ -259,7 +276,7 @@ const statusWordFor = (state: NodeState): string =>
  * the four overflowed the row, which is 150 units after the glyph and its gap —
  * `shedding — dropping requests` needs 185. And every clause now DUPLICATES the figure
  * directly beneath it: `failing — 84% of requests` sat above `errors 84%`, the same
- * number twice, and `saturated — past capacity` above `headroom ×0.7`.
+ * number twice, and `saturated — past capacity` above `usage 143%`.
  *
  * The clauses earned their place when the card had no other explanation. It has four
  * rows of figures now, so the word is a heading and the rows are the detail.

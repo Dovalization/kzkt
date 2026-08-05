@@ -12,6 +12,7 @@ import type {
   Archetype,
   ComponentDef,
   Derivation,
+  ErrorBreakdown,
   LatencySplit,
   NodeInstance,
   NodeState,
@@ -218,6 +219,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         latencyMs: latencyOf(nodeId),
         latencySplit: latencySplitOf(nodeId),
         failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
+        failureBreakdownByClass: flow.failureBreakdownByNodeClass.get(nodeId) ?? new Map(),
         latencyByClass: ratesAt(flow.latencyByNodeClass, nodeId),
         latencyP50ByClass: ratesAt(flow.latencyP50ByNodeClass, nodeId),
         contributors: contributorsTo(nodeId, input.scene, sceneIndex, flow),
@@ -273,6 +275,41 @@ const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates
   );
 
   return weighted / settled.offeredRps;
+};
+
+/**
+ * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
+ *
+ * Weighting `ownRate` and `inheritedRate` separately and combining the two
+ * results afterward is not the same number `combineFailures` on each class's
+ * total would give — that product does not distribute over an average — so
+ * `errorBreakdown` on the card is an approximation of `errorRate`'s own
+ * class mix, not a reconstruction of it. Each half is still an honest
+ * offered-weighted reading of what it names.
+ */
+const offeredWeightedBreakdown = (
+  settled: SettledNode,
+  breakdownByClass: ReadonlyMap<string, ErrorBreakdown>,
+): ErrorBreakdown => {
+  if (settled.offeredRps <= 0) return { ownRate: 0, inheritedRate: 0 };
+
+  const weighted = [...settled.offeredByClass].reduce(
+    (sum, [classId, rate]) => {
+      const breakdown = breakdownByClass.get(classId);
+      return breakdown
+        ? {
+            ownRate: sum.ownRate + breakdown.ownRate * rate,
+            inheritedRate: sum.inheritedRate + breakdown.inheritedRate * rate,
+          }
+        : sum;
+    },
+    { ownRate: 0, inheritedRate: 0 },
+  );
+
+  return {
+    ownRate: weighted.ownRate / settled.offeredRps,
+    inheritedRate: weighted.inheritedRate / settled.offeredRps,
+  };
 };
 
 const perClassStates = (
@@ -339,6 +376,8 @@ interface WalkedFacts {
    * That is the line that makes cascading failure emergent.
    */
   failureByClass: ClassRates;
+  /** Per class, `failureByClass` split into own and inherited — see `ErrorBreakdown`. */
+  failureBreakdownByClass: ReadonlyMap<string, ErrorBreakdown>;
   /**
    * Both tracks per class, uncollapsed. Occupancy sums over classes and needs
    * each one's own pair; collapsing to the worst first is what made a slow
@@ -377,6 +416,7 @@ const nodeStateFrom = (
     latencyMs,
     latencySplit,
     failureByClass,
+    failureBreakdownByClass,
     latencyByClass,
     latencyP50ByClass,
     contributors,
@@ -414,6 +454,7 @@ const nodeStateFrom = (
     latencyMs,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureByClass),
+    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownByClass),
     status: statusFor(
       settled.offeredRps,
       settled.utilisation,

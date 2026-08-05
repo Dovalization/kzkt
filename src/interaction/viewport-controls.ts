@@ -114,7 +114,7 @@ export function attachViewportControls({
     const marks = new Map(
       Object.entries(nodes).map(([id, state]) => [
         id,
-        statusBadgeGroupsFor(state, undefined, flagged.get(id)).map((group) => group.badges.length),
+        statusBadgeGroupsFor(state, flagged.get(id)).map((group) => group.badges.length),
       ]),
     );
     const addressed = new Set(selection.nodes);

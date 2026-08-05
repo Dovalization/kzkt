@@ -1,11 +1,9 @@
 import {
   ERROR_FLOOR,
   formatErrorRate,
-  formatHeadroom,
   formatLatency,
   formatRps,
   formatUtilisation,
-  shedFractionOf,
 } from "./format";
 
 import type { Archetype, NodeState, NodeStatus } from "./schema";
@@ -44,20 +42,19 @@ interface Figure {
  * `isFailing` already uses, so a card cannot read `errors 0.4%` beside a status of
  * `healthy` — two surfaces disagreeing about one number.
  */
-const above = (
+export const above = (
   value: number,
   floor: number,
   format: (value: number) => string,
 ): string | undefined => (value >= floor ? format(value) : undefined);
 
-const HEADROOM: Figure = {
-  /**
-   * How much more this node can take. It replaced `util`, which was not a trade: the
-   * meter above reads `2.0k / 18k rps` and `utilisation = offered / (replicas ×
-   * rpsPerReplica)` is that same division, so the card stated one fact twice.
-   */
-  label: "headroom",
-  of: (state) => formatHeadroom(state.utilisation, state.utilisation > 0),
+const USAGE: Figure = {
+  // The same division the meter above already draws — `2.0k / 18k rps` is
+  // `utilisation = offered / (replicas × rpsPerReplica)` — read as a percentage
+  // instead of a multiple. `1` is exactly at capacity, so this reads past 100%
+  // routinely, which is the point: that is what saturated actually looks like.
+  label: "usage",
+  of: (state) => (state.utilisation > 0 ? formatUtilisation(state.utilisation) : undefined),
 };
 
 const P99: Figure = { label: "p99", of: (state) => formatLatency(state.latencyMs) };
@@ -86,32 +83,49 @@ const WAITING: Figure = {
  * fact stated three ways on a card 192 units wide. A mark says it once, and hovering
  * gives the name, the figure and what it means.
  *
- * Every one is silent on a healthy design — `shed` by construction, since shedding only
- * starts past `shedAbove` — so the band is empty until something is wrong, and a card
+ * `shed` and `queued` used to be marks of their own and came out for the same reason:
+ * `shed` was never a second fact, it is already folded into `errorRate` —
+ * `combineFailures(baseErrorRate, shedRate)` in `resolve.ts` — so showing both was the
+ * whole and a piece of the whole side by side, and the `shedding` status word already
+ * says a rule is refusing early. `queued` overlapped the same way with `queueing`: one
+ * of that status's two triggers, `inFlightRatio >= 1`, is the exact point `queueDepth`
+ * turns positive, so the badge and the status were reading the same buildup twice.
+ *
+ * Silent on a healthy design, so the band is empty until something is wrong, and a card
  * that grows marks is legible at a zoom where no digit is.
  *
  * Ordered by what you would act on first. The status leads because it says WHY, where a
  * rate only says how much.
  */
-export const FAULT_MARKS: readonly (Figure & { description: string })[] = [
+
+/**
+ * `errors`' own description, own failures against inherited ones.
+ *
+ * Silent about the split when there is nothing to say about it — a node with no
+ * meaningful inherited share reads the same generic line it always did, so a
+ * design with no downstream calls at all is not made to sound like one. Past
+ * `ERROR_FLOOR`, the breakdown IS the actionable fact: an own rate near zero
+ * beside a real inherited one says the fix is not on this node.
+ *
+ * Names fan-out unconditionally once the split is shown: `fanoutAmplifiedFailure`
+ * is `1 − (1 − r)^fanout`, the identity at `fanout: 1`, so the mention costs a
+ * node with no fan-out nothing and is the whole reason an inherited share can
+ * run past what the dependency itself reports.
+ */
+const errorsDescription = (state: NodeState): string => {
+  const breakdown = state.errorBreakdown;
+  if (!breakdown || breakdown.inheritedRate < ERROR_FLOOR) {
+    return "Requests that did not get an answer — this node's own failures plus whatever it inherited from what it calls.";
+  }
+
+  return `Requests that did not get an answer — ${formatErrorRate(breakdown.ownRate)} this node's own, ${formatErrorRate(breakdown.inheritedRate)} inherited from what it calls, amplified by fan-out.`;
+};
+
+export const FAULT_MARKS: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
     of: (state) => above(state.errorRate, ERROR_FLOOR, formatErrorRate),
-    description:
-      "Requests that did not get an answer — this node's own failures plus whatever it inherited from what it calls.",
-  },
-  {
-    label: "shed",
-    of: (state) => above(shedFractionOf(state), ERROR_FLOOR, formatErrorRate),
-    description:
-      "Requests refused at the door rather than queued. Shedding starts past the component's own shedAbove, and is how it protects itself.",
-  },
-  {
-    // A count, so its floor is one request rather than a rate.
-    label: "queued",
-    of: (state) => above(state.queueDepth, 1, formatRps),
-    description:
-      "Requests waiting for a worker — in-flight work beyond this node's concurrency, bounded by its declared queue depth.",
+    description: errorsDescription,
   },
 ];
 
@@ -121,7 +135,7 @@ export const FAULT_MARKS: readonly (Figure & { description: string })[] = [
  * Every archetype used to get the same five, and it showed. Three were meaningless on
  * a client — `client.yaml` says in its own words that it has no capacity ceiling and
  * does not appear in the latency budget as a hop, and the card still printed it a
- * headroom and a queue depth. Meanwhile the one figure a cache exists for was on no
+ * usage figure and a queue depth. Meanwhile the one figure a cache exists for was on no
  * surface at all: a cache was a service with a different name and a different icon.
  *
  * `NodeState` already worked this way before the card did — `skewPenalty` and
@@ -135,7 +149,7 @@ export const FAULT_MARKS: readonly (Figure & { description: string })[] = [
  */
 const FIGURES: Record<Archetype, readonly Figure[]> = {
   /**
-   * A source. No ceiling, so no headroom; no work of its own, so its `p99` IS the
+   * A source. No ceiling, so no usage figure; no work of its own, so its `p99` IS the
    * chain below it and a `waiting` row would repeat the same number.
    *
    * `queued` is deliberately absent, and dropping it fixes a wart rather than hiding
@@ -144,19 +158,19 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * was its in-flight count wearing the word "queued".
    */
   client: [P99],
-  service: [HEADROOM, P99, WAITING],
-  proxy: [HEADROOM, P99, WAITING],
+  service: [USAGE, P99, WAITING],
+  proxy: [USAGE, P99, WAITING],
   /**
-   * `skew` leads when it is there at all, ahead of `headroom`.
+   * `skew` leads when it is there at all, ahead of `usage`.
    *
-   * Because the two say opposite things about what to do. Headroom invites you to add
+   * Because the two say opposite things about what to do. Low usage invites you to add
    * replicas; a hot partition is precisely the failure adding replicas cannot fix, and
    * the store's own `doesNot` summary says so — "Does NOT get faster by adding replicas
    * when one partition is hot". Putting the invitation above the contradiction would
    * have the card recommend the wrong fix first.
    *
    * Usually absent, since an even key gives `skewPenalty` of 1 and `×1.0` is not a
-   * finding — so a store normally leads with `headroom` anyway, and this ordering only
+   * finding — so a store normally leads with `usage` anyway, and this ordering only
    * bites when it matters.
    */
   datastore: [
@@ -164,7 +178,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
       label: "skew",
       of: (state) => above(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
-    HEADROOM,
+    USAGE,
     P99,
   ],
   /**
@@ -173,21 +187,9 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * is keyed on the archetype rather than on being non-zero: a cache missing
    * everything is the most interesting reading it has.
    */
-  cache: [
-    { label: "hit rate", of: (state) => formatUtilisation(state.hitRate ?? 0) },
-    HEADROOM,
-    P99,
-  ],
-  queue: [
-    HEADROOM,
-    { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) },
-    P99,
-  ],
-  stream: [
-    HEADROOM,
-    { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) },
-    P99,
-  ],
+  cache: [{ label: "hit rate", of: (state) => formatUtilisation(state.hitRate ?? 0) }, USAGE, P99],
+  queue: [USAGE, { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) }, P99],
+  stream: [USAGE, { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) }, P99],
 };
 
 export interface CardRow {

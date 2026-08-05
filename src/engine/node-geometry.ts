@@ -16,7 +16,7 @@ import type { Point } from "./projection";
  *  +55      │ ⧉ replicas         − +   (×6)     │││  the one editable row
  *  +39      │ ─────────────────────────────────│││  and the rule that says so
  *  +24      │ ⚠ saturated                      │││  status, when worth saying
- *   +4      │ ◠ headroom                  ×0.7 │││  ↑ five rows, packed
+ *   +4      │ ◠ usage                  143% │││  ↑ five rows, packed
  *  -16      │ ⏱ p99                     343ms  │││
  *  -36      │ ↳ waiting                 127ms  │││
  *  -62      │▓▓▓▓▓░░░  27k / 18k rps  ░░┊░░░░░░│││  the meter, at the FOOT
@@ -75,7 +75,7 @@ import type { Point } from "./projection";
  */
 
 /**
- * How tall a line of label text is, shared with `node-chrome`.
+ * How tall a line of label text is, shared with `node-frame`.
  *
  * Here rather than there because the body's rows use the same figure — one text line is
  * one text line whether it is a name above the card or a figure inside it, and two
@@ -283,11 +283,11 @@ export const stepperLayout = (position: Point): StepperLayout => {
  * ── Why one column ───────────────────────────────────────────
  *
  * Because two never fitted, and the widths say so rather than the eye. Measured at
- * 13px in the board's font: `headroom` is 61.1 units, `queued` 45.5, `p99` 24.3, and
- * a value like `79.7ms` is 43.5. Two label/value pairs on one 168-unit row came to
- * 156.1 — under twelve units for every gap on the row — so the label ran into its own
- * value. Two attempts at fixing that by moving the divide both failed, because the
- * row was over budget at any divide.
+ * 13px in the board's font: `headroom` (since renamed to the shorter `usage`) was
+ * 61.1 units, `queued` is 45.5, `p99` 24.3, and a value like `79.7ms` is 43.5. Two
+ * label/value pairs on one 168-unit row came to 156.1 — under twelve units for every
+ * gap on the row — so the label ran into its own value. Two attempts at fixing that
+ * by moving the divide both failed, because the row was over budget at any divide.
  *
  * One column gives every figure the whole width, so no label can collide with
  * anything, ever, and the constraint stops being a constraint. It also right-aligns
