@@ -152,15 +152,28 @@ export function HistoryTimeline() {
             >
               {`${formatErrorRate(reading.errorRate)} errors`}
             </span>
+            {/* Right beside the reading it qualifies, not pinned to the far
+                edge — "5.1% errors @ 1.5×" is one sentence about one point,
+                and the gap that used to separate them read as if the traffic
+                factor were a fact about the whole strip rather than about
+                this number. Says what the numbers are answers to, because
+                they are not the numbers the board showed at the time. */}
+            <span className="ml-2 font-mono text-muted-foreground/70">
+              {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+              {isCatchingUp && " …"}
+            </span>
           </span>
         )}
 
-        <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
-          {/* Says what the numbers are answers to, because they are not the
-              numbers the board showed at the time. */}
-          {`at ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
-          {isCatchingUp && " …"}
-        </span>
+        {/* The same reading, unpinned from a point — reachable only when
+            `reading` itself is not: the cursor sits behind the `MAX_POINTS`
+            window this strip can show, so there is no label to be beside. */}
+        {!reading && (
+          <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
+            {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+            {isCatchingUp && " …"}
+          </span>
+        )}
       </header>
 
       {history.length === 0 ? (
