@@ -149,12 +149,10 @@ export function LegendPopover() {
  * The ramp, named — the six colours `STATUS_COLOUR` declares, in the order it
  * declares them, which is already worst-to-best-to-off-ramp.
  *
- * A parallel structure to `TrackHealthKey`'s `TRACK_KEY` rather than a shared
- * one: that key's words are a TRACK's — "retrying" names an attempt count that
- * only exists on an edge — where these are a NODE's, and forcing one wording
- * to cover both would blur a distinction the engine itself keeps apart
- * (`node-badges.ts` and `edge-marks.ts` are two modules for exactly that
- * reason).
+ * A node's words, not an edge's. "retrying" names an attempt count that only
+ * exists on a track, and forcing one wording to cover both would blur a
+ * distinction the engine itself keeps apart — `node-badges.ts` and
+ * `edge-marks.ts` are two modules for exactly that reason.
  */
 const STATUS_KEY: { level: keyof typeof STATUS_COLOUR; meaning: string }[] = [
   { level: "healthy", meaning: "Keeping up" },

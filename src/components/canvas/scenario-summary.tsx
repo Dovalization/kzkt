@@ -108,7 +108,7 @@ export function ScenarioSummary() {
       </PopoverTrigger>
 
       <PopoverContent
-        side="top"
+        side="bottom"
         align="end"
         sideOffset={8}
         className="w-96 max-w-none flex-col gap-0 p-0"

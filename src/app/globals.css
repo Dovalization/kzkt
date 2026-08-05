@@ -139,14 +139,14 @@ body {
      Placement is explicit on every one of the four children rather than left
      to auto-flow: with four children and two columns, auto-placement would
      put the inspector where the traffic bar or the timeline belongs. */
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
 }
 
 .board {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 2;
   position: relative;
   overflow: hidden;
   background: var(--canvas-field);
@@ -160,20 +160,23 @@ body {
   display: block;
 }
 
-/* Below the timeline rather than above it — the timeline reads as part of the
-   board (a history of the same design), where the controls are an input
-   surface, and the input surface sits at the bottom edge the way a player's
-   scrubber sits above its own transport controls, not the other way round.
+/* Above the board. The controls and the readout are the frame you read the
+   canvas THROUGH — what the traffic is, what the system is doing about it —
+   and putting them first means the numbers are in view before the picture they
+   describe rather than after it.
+
    Column 1 only, so it reads as part of the board's own column rather than
-   spanning the header the way it used to. */
+   spanning the inspector the way a page header would. */
 .traffic-bar {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 1;
 }
 
+/* Still under the board: the timeline reads as part of it — a history of the
+   same design — rather than as another control surface. */
 .history-timeline {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 /* Spans all three rows beside the board, so the timeline and the traffic bar

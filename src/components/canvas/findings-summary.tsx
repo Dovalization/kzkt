@@ -36,9 +36,10 @@ import type { Finding, FindingSubject, Severity } from "@/engine/schema";
  * asked, one line normally, everything else a click away — without needing
  * the bar to grow underneath it.
  *
- * `side="top"`, unlike `LegendPopover`'s default: that one opens from the
- * canvas's top-right corner, and this bar now sits at the very bottom of the
- * page, so "bottom" would push the panel off the viewport entirely.
+ * `side="bottom"`, which it was not while the bar sat under the board: opening
+ * upward from the page's bottom edge was the only direction with room. The bar
+ * is above the canvas now, so the panel hangs down over the board — which is
+ * also where a reader is already looking.
  */
 
 const SEVERITY_DOT: Record<Severity, string> = {
@@ -178,7 +179,7 @@ export function FindingsSummary() {
       </PopoverTrigger>
 
       <PopoverContent
-        side="top"
+        side="bottom"
         align="end"
         sideOffset={8}
         className="w-96 max-w-none flex-col gap-0 p-0"

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { ReadWriteField } from "./read-write-field";
 import { ScenarioSummary } from "./scenario-summary";
 import { useSolution, useSolveInput } from "./solution-provider";
 
@@ -60,7 +61,7 @@ export function TrafficBar() {
   const entries = classEntryRates(workload, trafficFactor);
 
   return (
-    <header className="traffic-bar flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border bg-card px-4 py-2">
+    <header className="traffic-bar flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border bg-card px-4 py-2">
       <Button
         // Flow, not traffic — the numbers do not change when this is off, and a
         // label saying "stop" over a board still showing 320% would be a lie.
@@ -82,6 +83,8 @@ export function TrafficBar() {
         format={(value) => `${value.toFixed(2).replace(/\.?0+$/, "")}x`}
         onValueChange={setTrafficFactor}
       />
+
+      <ReadWriteField />
 
       <div className="flex items-center gap-4 text-sm">
         {entries.map((entry) => (

@@ -6,7 +6,6 @@ import { Separator } from "@/components/ui/separator";
 import { simpleWorkloadOf } from "@/engine/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
-import { TrackHealthKey } from "./track-health-key";
 
 import type { Scenario } from "@/engine/schema";
 
@@ -30,9 +29,7 @@ interface ScenarioWorkloadPanelProps {
  *
  * Split out of `workload-panel.tsx` at the 500-line budget, along a real
  * seam: that file decides what a reader can CHANGE, this decides what a
- * reader is TOLD when there is nothing to change. `TrackHealthKey` moved to
- * its own file rather than either one importing it from the other, since
- * `workload-panel.tsx` renders this component and the reverse would cycle.
+ * reader is TOLD when there is nothing to change.
  */
 export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkloadPanelProps) {
   const { workload } = scenario;
@@ -96,8 +93,6 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             </div>
           ))
         )}
-
-        {workload.classes.length > 0 && <TrackHealthKey />}
       </section>
     </>
   );

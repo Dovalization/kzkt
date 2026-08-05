@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-import { Eye, Pencil } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -16,7 +14,6 @@ import { useScenario } from "../solution-provider";
 import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
-import { TrackHealthKey } from "./track-health-key";
 
 import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
 import type { SimpleWorkload } from "@/engine/workload";
@@ -53,7 +50,6 @@ interface SimpleWorkloadFieldsProps {
   simple: SimpleWorkload;
   sourceOptions: readonly { id: string; label: string }[];
   onSourceChange: (source: string) => void;
-  onWriteShareChange: (writeShare: number) => void;
   onCustomize: () => void;
 }
 
@@ -120,11 +116,6 @@ export function WorkloadPanel() {
   const setSimpleSource = (source: string) => {
     if (!simple) return;
     commit({ ...workload, classes: classesForRatio(source, simple.writeShare) });
-  };
-
-  const setWriteShare = (writeShare: number) => {
-    if (!simple) return;
-    commit({ ...workload, classes: classesForRatio(simple.source, writeShare) });
   };
 
   const setClassAt = (index: number, next: TrafficClass) => {
@@ -230,7 +221,6 @@ export function WorkloadPanel() {
             simple={simple}
             sourceOptions={sourceOptions}
             onSourceChange={setSimpleSource}
-            onWriteShareChange={setWriteShare}
             onCustomize={() => {
               setUserWantsAdvanced(true);
             }}
@@ -248,27 +238,23 @@ export function WorkloadPanel() {
         drawing a track, and a key for marks that are not on screen is the kind
         of permanent reassurance the findings panel refuses to print.
       */}
-        {workload.classes.length > 0 && <TrackHealthKey />}
       </section>
     </>
   );
 }
 
 /**
- * The common case: one entry point, one number, one slider between reads and
- * writes. What most designs actually needed from the full class editor below —
- * a third class or a second source is now the exception that opens it, rather
- * than the tax every workload paid to reach a split at all.
+ * The common case: one entry point, one number, and a read/write split that
+ * lives in the traffic bar now — beside the slider that scales the same load,
+ * rather than behind a selection you have to clear first. What is left here is
+ * what the bar has no room for and no reason to hold.
  */
 function SimpleWorkloadFields({
   simple,
   sourceOptions,
   onSourceChange,
-  onWriteShareChange,
   onCustomize,
 }: SimpleWorkloadFieldsProps) {
-  const writePercent = Math.round(simple.writeShare * 100);
-
   return (
     <>
       <label className="flex flex-col gap-1">
@@ -279,28 +265,6 @@ function SimpleWorkloadFields({
           onValueChange={onSourceChange}
         />
       </label>
-
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-muted-foreground">Read / write split</span>
-        <div className="flex items-center gap-2">
-          <Eye aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={writePercent}
-            onChange={(event) => {
-              onWriteShareChange(event.target.valueAsNumber / 100);
-            }}
-            className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary"
-          />
-          <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        </div>
-        <span className="font-mono text-sm text-muted-foreground/70 tabular-nums">
-          {100 - writePercent}% reads · {writePercent}% writes
-        </span>
-      </div>
 
       <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
         Customize traffic classes
