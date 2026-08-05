@@ -1,8 +1,8 @@
 import Link from "next/link";
 
+import { sceneHref } from "@/app/scenes";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { loadScenarioRegistry } from "@/lib/registry";
-import { sceneHref } from "@/lib/scenes";
 
 import type { Metadata } from "next";
 

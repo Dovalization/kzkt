@@ -4,9 +4,9 @@ import { useTransition } from "react";
 import Link from "next/link";
 
 import { removeDesign } from "@/app/designs/actions";
+import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { shortHash } from "@/engine/content-hash";
-import { sceneHref } from "@/lib/scenes";
 
 import type { DesignSummary } from "@/lib/designs";
 

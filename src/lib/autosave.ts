@@ -5,7 +5,6 @@ import { findIntegrityProblems } from "@/engine/design-integrity";
 import { Design, WorkloadSpec } from "@/engine/schema";
 
 import type { ComponentDef } from "@/engine/schema";
-import type { CanvasScene } from "@/lib/scenes";
 import type { DesignStore } from "@/store/design-store";
 
 /**
@@ -16,8 +15,6 @@ import type { DesignStore } from "@/store/design-store";
  * registered — the cloud is the enhancement, and building it the other way
  * round is how "local-first" quietly becomes "local fallback".
  */
-
-const DRAFT_SLOT = "sdc:design";
 
 /**
  * What a slot holds: the document, which is the design AND the workload.
@@ -46,30 +43,6 @@ const StoredPayload = z.union([
   StoredDocument,
   Design.transform((design): StoredDocument => ({ design })),
 ]);
-
-/**
- * One slot per document, not one slot for "the design".
- *
- * They shared a key until the browser caught it: opening a cloud design wrote
- * over the anonymous draft, and going back to `/` then showed the cloud design
- * *as* your draft. Two documents, one key, and the second one silently ate the
- * first — which is the failure the two paths were meant to be distinct to
- * avoid, so a green build and a passing suite proved nothing here.
- *
- * A scenario gets its own namespace for the same reason and one of its own: it
- * is neither the draft nor a saved design, and the work you do inside one has
- * to survive leaving and coming back without being the thing `/draft` shows.
- */
-export function documentSlot(scene: CanvasScene): string {
-  switch (scene.name) {
-    case "draft":
-      return DRAFT_SLOT;
-    case "design":
-      return `sdc:design:${scene.design.id}`;
-    case "scenario":
-      return `sdc:scenario:${scene.scenarioId}`;
-  }
-}
 
 /**
  * Where a stored design goes when it cannot be opened. Refusing to load is

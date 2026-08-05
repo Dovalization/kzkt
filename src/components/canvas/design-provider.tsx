@@ -4,14 +4,15 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
+import { autosaveSlot } from "@/app/scenes";
 import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
 import { createDefaultWorkload } from "@/engine/workload";
-import { documentSlot, restoreDocument, startAutosave } from "@/lib/autosave";
+import { restoreDocument, startAutosave } from "@/lib/autosave";
 import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/lib/registry";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/store/design-store";
 
-import type { CanvasScene } from "@/lib/scenes";
+import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";
 
 /**
@@ -79,8 +80,8 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
-  // overwrote the anonymous draft; see `documentSlot`.
-  const slot = documentSlot(scene);
+  // overwrote the anonymous draft; see `autosaveSlot`.
+  const slot = autosaveSlot(scene);
 
   useEffect(() => {
     // A cloud design loads what the server sent, because that is what was asked

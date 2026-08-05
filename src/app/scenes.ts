@@ -11,6 +11,13 @@ import type { Design, WorkloadSpec } from "@/engine/schema";
  * `Scene` used to be the name of the document the user draws. That is a
  * `Design` now, for the reason this file exists: a scene is where you are, not
  * what you made. `docs/SCHEMA.md` records the swap.
+ *
+ * In `app/` rather than `lib/` because a scene IS a route, and routes are what
+ * `app/` is. It sat in `lib/` only so `autosave` could import `CanvasScene` for
+ * `autosaveSlot` — and that dependency ran the wrong way: `lib/` is
+ * infrastructure, and infrastructure should not know the app's screens.
+ * `autosaveSlot` came here with the type, and `autosave` now takes a slot
+ * string like everything else in it already did.
  */
 
 /**
@@ -62,3 +69,28 @@ export const sceneHref = {
   designs: () => "/designs",
   design: (designId: string) => `/designs/${designId}`,
 } as const;
+
+/** The draft's slot. Every other scene keys off an id; this one is the singleton. */
+const DRAFT_SLOT = "sdc:design";
+
+/**
+ * One slot per document, not one slot for "the canvas".
+ *
+ * They shared a key until the browser caught it: opening a cloud design wrote
+ * over the anonymous draft, and going back then showed the cloud design *as*
+ * your draft. Two documents, one key, and the second silently ate the first.
+ *
+ * A scenario namespaces apart from both for that reason and one of its own: the
+ * work you do inside a problem has to survive leaving and coming back without
+ * being what `/draft` shows.
+ */
+export function autosaveSlot(scene: CanvasScene): string {
+  switch (scene.name) {
+    case "draft":
+      return DRAFT_SLOT;
+    case "design":
+      return `sdc:design:${scene.design.id}`;
+    case "scenario":
+      return `sdc:scenario:${scene.scenarioId}`;
+  }
+}

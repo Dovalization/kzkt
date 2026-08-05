@@ -13,7 +13,7 @@ import { SaveButton } from "./save-button";
 import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
-import type { CanvasScene } from "@/lib/scenes";
+import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";
 
 /**
