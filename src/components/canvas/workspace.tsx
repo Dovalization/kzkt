@@ -13,7 +13,7 @@ import { SaveButton } from "./save-button";
 import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
-import type { CanvasMode } from "@/lib/canvas-mode";
+import type { CanvasScene } from "@/lib/scenes";
 import type { ReactNode } from "react";
 
 /**
@@ -35,13 +35,13 @@ interface WorkspaceProps {
    * keeps session reads off the client entirely.
    */
   account: ReactNode;
-  /** Which of the three canvases this is — see `CanvasMode`. */
-  canvas: CanvasMode;
+  /** Which of the three canvases this is — see `CanvasScene`. */
+  scene: CanvasScene;
 }
 
-export function Workspace({ account, canvas }: WorkspaceProps) {
+export function Workspace({ account, scene }: WorkspaceProps) {
   return (
-    <DesignProvider canvas={canvas}>
+    <DesignProvider scene={scene}>
       <InteractionProvider>
         <SolutionProvider>
           <FindingsProvider>
@@ -64,10 +64,10 @@ export function Workspace({ account, canvas }: WorkspaceProps) {
                   anything" this file can ask before committing to render a divider.
                 */}
                 <div className="border-b border-border p-4 empty:hidden">{account}</div>
-                {canvas.mode === "design" && (
+                {scene.name === "design" && (
                   <>
                     <div className="p-4">
-                      <SaveButton designId={canvas.design.id} />
+                      <SaveButton designId={scene.design.id} />
                     </div>
                     <Separator />
                   </>

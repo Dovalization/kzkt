@@ -53,8 +53,8 @@ export default async function DesignPage({ params }: DesignPageProps) {
   return (
     <Workspace
       account={<AccountPanel />}
-      canvas={{
-        mode: "design",
+      scene={{
+        name: "design",
         // `?? undefined` rather than passing the null through: the column is
         // nullable because a design predating it has no workload, and "absent"
         // is what the provider already answers with a default.

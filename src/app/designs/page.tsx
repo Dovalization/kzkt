@@ -5,6 +5,7 @@ import { sessionStatus } from "@/auth";
 import { DesignList } from "@/components/designs/design-list";
 import { NewDesignButton } from "@/components/designs/new-design-button";
 import { listDesigns } from "@/lib/designs";
+import { sceneHref } from "@/lib/scenes";
 
 import type { Metadata } from "next";
 
@@ -34,7 +35,10 @@ export default async function DesignsPage() {
 
       <DesignList designs={designs} />
 
-      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
+      <Link
+        href={sceneHref.menu()}
+        className="text-base text-muted-foreground underline-offset-4 hover:underline"
+      >
         Back to the canvas
       </Link>
     </main>

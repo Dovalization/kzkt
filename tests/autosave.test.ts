@@ -7,7 +7,7 @@ import { loadComponentRegistry } from "@/lib/registry";
 import { createDesignStore } from "@/store/design-store";
 
 import type { Design, WorkloadSpec } from "@/engine/schema";
-import type { CanvasMode } from "@/lib/canvas-mode";
+import type { CanvasScene } from "@/lib/scenes";
 
 /**
  * IndexedDB in memory. Mocking the storage rather than the module under test
@@ -32,15 +32,15 @@ const REGISTRY = loadComponentRegistry();
 const DESIGN_KEY = "sdc:design";
 const QUARANTINE_KEY = "sdc:design:rejected";
 
-const DRAFT: CanvasMode = { mode: "draft" };
+const DRAFT: CanvasScene = { name: "draft" };
 
 /** Only the id reaches `documentSlot`; the design is what the type needs, not what it reads. */
-const design = (id: string): CanvasMode => ({
-  mode: "design",
+const design = (id: string): CanvasScene => ({
+  name: "design",
   design: { id, design: createSeedDesign(() => crypto.randomUUID()) },
 });
 
-const scenario = (scenarioId: string): CanvasMode => ({ mode: "scenario", scenarioId });
+const scenario = (scenarioId: string): CanvasScene => ({ name: "scenario", scenarioId });
 
 const store = () =>
   createDesignStore(

@@ -11,7 +11,7 @@ import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/lib/registry";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/store/design-store";
 
-import type { CanvasMode } from "@/lib/canvas-mode";
+import type { CanvasScene } from "@/lib/scenes";
 import type { ReactNode } from "react";
 
 /**
@@ -35,7 +35,7 @@ declare global {
 
 interface DesignProviderProps {
   children: ReactNode;
-  canvas: CanvasMode;
+  scene: CanvasScene;
 }
 
 /**
@@ -46,17 +46,17 @@ interface DesignProviderProps {
  * scenario's workload rather than a default — that is what makes the traffic
  * panel read the problem's split from the first frame.
  */
-const initialDocument = (canvas: CanvasMode) => {
-  if (canvas.mode === "design") {
-    const { design, workload } = canvas.design;
+const initialDocument = (scene: CanvasScene) => {
+  if (scene.name === "design") {
+    const { design, workload } = scene.design;
     // The workload names its source node, so it cannot be built before there is
     // a design to point at. A design that saved one brings it; a default is what
     // a design predating the column gets.
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  if (canvas.mode === "scenario") {
-    const scenario = SCENARIOS.get(canvas.scenarioId);
+  if (scene.name === "scenario") {
+    const scenario = SCENARIOS.get(scene.scenarioId);
     if (scenario) {
       return {
         design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
@@ -69,18 +69,18 @@ const initialDocument = (canvas: CanvasMode) => {
   return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
-export function DesignProvider({ children, canvas }: DesignProviderProps) {
+export function DesignProvider({ children, scene }: DesignProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   const [store] = useState(() => {
-    const { design, workload } = initialDocument(canvas);
+    const { design, workload } = initialDocument(scene);
     return createDesignStore(design, workload);
   });
 
   // Each document autosaves to its own slot. Sharing one meant opening a design
   // overwrote the anonymous draft; see `documentSlot`.
-  const slot = documentSlot(canvas);
+  const slot = documentSlot(scene);
 
   useEffect(() => {
     // A cloud design loads what the server sent, because that is what was asked
@@ -91,7 +91,7 @@ export function DesignProvider({ children, canvas }: DesignProviderProps) {
     //
     // A scenario DOES restore: its slot is the only copy there is, so leaving
     // and coming back to a problem has to find the work where you left it.
-    if (canvas.mode === "design") return;
+    if (scene.name === "design") return;
 
     // `restoreDesign` is async and this effect runs twice under Strict Mode, so
     // a resolved restore can land after the component has moved on. Same guard
@@ -107,7 +107,7 @@ export function DesignProvider({ children, canvas }: DesignProviderProps) {
     return () => {
       active.current = false;
     };
-  }, [store, canvas, slot]);
+  }, [store, scene, slot]);
 
   useEffect(() => startAutosave(store, slot), [store, slot]);
 

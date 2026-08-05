@@ -41,5 +41,5 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
-  return <Workspace account={<AccountPanel />} canvas={{ mode: "scenario", scenarioId: id }} />;
+  return <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id }} />;
 }

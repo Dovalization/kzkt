@@ -7,6 +7,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { DesignList } from "@/components/designs/design-list";
 import { listDesigns } from "@/lib/designs";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { sceneHref } from "@/lib/scenes";
 
 // A malformed component definition fails here, during prerender, rather than
 // lazily at the first solve with a NaN three layers from its cause. The build
@@ -55,13 +56,13 @@ export default async function MenuPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <StartCard
-          href="/draft"
+          href={sceneHref.draft()}
           title="Draft"
           blurb="A blank canvas. Build anything; nothing is graded."
           icon={PencilRuler}
         />
         <StartCard
-          href="/scenarios"
+          href={sceneHref.scenarios()}
           title="Scenarios"
           blurb="Start from a real problem, with objectives that grade live."
           icon={Target}

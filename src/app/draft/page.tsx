@@ -23,5 +23,5 @@ export const metadata: Metadata = {
  * whole of its persistence. Invariant 12 in one route.
  */
 export default function DraftPage() {
-  return <Workspace account={<AccountPanel />} canvas={{ mode: "draft" }} />;
+  return <Workspace account={<AccountPanel />} scene={{ name: "draft" }} />;
 }

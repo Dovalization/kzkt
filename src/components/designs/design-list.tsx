@@ -6,6 +6,7 @@ import Link from "next/link";
 import { removeDesign } from "@/app/designs/actions";
 import { Button } from "@/components/ui/button";
 import { shortHash } from "@/engine/content-hash";
+import { sceneHref } from "@/lib/scenes";
 
 import type { DesignSummary } from "@/lib/designs";
 
@@ -47,7 +48,7 @@ function DesignRow({ design }: DesignRowProps) {
 
   return (
     <li className="flex items-center justify-between gap-4 py-3">
-      <Link href={`/designs/${design.id}`} className="flex min-w-0 flex-col">
+      <Link href={sceneHref.design(design.id)} className="flex min-w-0 flex-col">
         <span className="truncate text-base underline-offset-4 hover:underline">
           {design.title}
         </span>

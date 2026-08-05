@@ -5,7 +5,7 @@ import { findIntegrityProblems } from "@/engine/design-integrity";
 import { Design, WorkloadSpec } from "@/engine/schema";
 
 import type { ComponentDef } from "@/engine/schema";
-import type { CanvasMode } from "@/lib/canvas-mode";
+import type { CanvasScene } from "@/lib/scenes";
 import type { DesignStore } from "@/store/design-store";
 
 /**
@@ -60,14 +60,14 @@ const StoredPayload = z.union([
  * is neither the draft nor a saved design, and the work you do inside one has
  * to survive leaving and coming back without being the thing `/draft` shows.
  */
-export function documentSlot(canvas: CanvasMode): string {
-  switch (canvas.mode) {
+export function documentSlot(scene: CanvasScene): string {
+  switch (scene.name) {
     case "draft":
       return DRAFT_SLOT;
     case "design":
-      return `sdc:design:${canvas.design.id}`;
+      return `sdc:design:${scene.design.id}`;
     case "scenario":
-      return `sdc:scenario:${canvas.scenarioId}`;
+      return `sdc:scenario:${scene.scenarioId}`;
   }
 }
 

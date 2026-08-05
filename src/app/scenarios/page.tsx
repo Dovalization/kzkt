@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { loadScenarioRegistry } from "@/lib/registry";
+import { sceneHref } from "@/lib/scenes";
 
 import type { Metadata } from "next";
 
@@ -29,7 +30,7 @@ export default function ScenariosPage() {
         {scenarios.map((scenario) => (
           <li key={scenario.id}>
             <Link
-              href={`/scenarios/${scenario.id}`}
+              href={sceneHref.scenario(scenario.id)}
               className="flex flex-col gap-1 py-3 hover:bg-accent/40"
             >
               <span className="flex items-center gap-2">
@@ -44,7 +45,10 @@ export default function ScenariosPage() {
         ))}
       </ul>
 
-      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
+      <Link
+        href={sceneHref.menu()}
+        className="text-base text-muted-foreground underline-offset-4 hover:underline"
+      >
         Back
       </Link>
     </main>
