@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ruleContext } from "@/engine/rules/context";
-import { matchesEdge, matchesNode, satisfies } from "@/engine/rules/predicates";
+import { matchesEdge, matchesNode, matchesPredicate } from "@/engine/rules/predicates";
 import { solve } from "@/engine/solver";
 import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
@@ -81,29 +81,29 @@ const edgeIn = (subject: Scene, id: string): Edge => {
   return found;
 };
 
-describe("satisfies", () => {
+describe("matchesPredicate", () => {
   it("reads a bare number as equality", () => {
-    expect(satisfies(1, 1)).toBe(true);
-    expect(satisfies(2, 1)).toBe(false);
+    expect(matchesPredicate(1, 1)).toBe(true);
+    expect(matchesPredicate(2, 1)).toBe(false);
   });
 
   it("conjoins every bound present", () => {
-    expect(satisfies(0.9, { gte: 0.8, lt: 1 })).toBe(true);
-    expect(satisfies(1.2, { gte: 0.8, lt: 1 })).toBe(false);
-    expect(satisfies(0.5, { gte: 0.8, lt: 1 })).toBe(false);
+    expect(matchesPredicate(0.9, { gte: 0.8, lt: 1 })).toBe(true);
+    expect(matchesPredicate(1.2, { gte: 0.8, lt: 1 })).toBe(false);
+    expect(matchesPredicate(0.5, { gte: 0.8, lt: 1 })).toBe(false);
   });
 
   it("distinguishes gt from gte at the boundary", () => {
-    expect(satisfies(1, { gte: 1 })).toBe(true);
-    expect(satisfies(1, { gt: 1 })).toBe(false);
+    expect(matchesPredicate(1, { gte: 1 })).toBe(true);
+    expect(matchesPredicate(1, { gt: 1 })).toBe(false);
   });
 
-  it("never satisfies an absent value", () => {
+  it("never matches an absent value", () => {
     // "No number" has to read as "this rule has nothing to say", not as zero.
     // A rule firing on nodes the solver never reached is the worst kind of
     // true finding.
-    expect(satisfies(undefined, { lt: 100 })).toBe(false);
-    expect(satisfies(undefined, { gte: 0 })).toBe(false);
+    expect(matchesPredicate(undefined, { lt: 100 })).toBe(false);
+    expect(matchesPredicate(undefined, { gte: 0 })).toBe(false);
   });
 });
 
@@ -300,7 +300,7 @@ describe("matchesNode", () => {
   });
 
   it("never matches evenlyDistributedUtilisation on an unsharded component", () => {
-    // Absent rather than zero, and `satisfies` refuses `undefined` — so a
+    // Absent rather than zero, and `matchesPredicate` refuses `undefined` — so a
     // rule about shard skew stays silent on things that have no shards.
     expect(match("api", { node: { evenlyDistributedUtilisation: { gte: 0 } } })).toBe(false);
     expect(match("api", { node: { skewPenalty: { gte: 0 } } })).toBe(false);

@@ -438,7 +438,7 @@ const badgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
 export const statusBadgeIconFor = (badge: {
   label: string;
   status?: NodeStatus;
-  failing?: boolean;
+  isFailing?: boolean;
   severity?: Severity;
 }): ResolvedIcon | undefined => {
   // The SAME icon an edge's finding disc wears for this severity — see `findingIcon`.
@@ -450,7 +450,7 @@ export const statusBadgeIconFor = (badge: {
 
     // The same icon `findingIcon` draws for `"warn"`: not a rule's graded claim, but still
     // "something is flagged, no more specific shape for it" — see `findingIcon`.
-    return badge.failing ? badgeIcon("x", X as IconNode) : undefined;
+    return badge.isFailing ? badgeIcon("x", X as IconNode) : undefined;
   }
 
   const node = FIGURE_ICON[badge.label];

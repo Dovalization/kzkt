@@ -182,13 +182,13 @@ export const drawBoard = (
   ];
 
   lines.forEach((line) => {
-    const from = projector.project(line.from);
-    const to = projector.project(line.to);
+    const fromScreen = projector.project(line.from);
+    const toScreen = projector.project(line.to);
     const alpha = line.falloff * (line.major ? GRID_ALPHA.major : GRID_ALPHA.minor * minorStrength);
 
     board
-      .moveTo(from.x, from.y)
-      .lineTo(to.x, to.y)
+      .moveTo(fromScreen.x, fromScreen.y)
+      .lineTo(toScreen.x, toScreen.y)
       .stroke({
         color: line.major ? PALETTE.gridMajor : PALETTE.gridMinor,
         width: Math.max(line.major ? 0.6 : 0.4, (line.major ? 1.4 : 0.9) * scale),

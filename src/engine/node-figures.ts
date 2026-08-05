@@ -42,7 +42,7 @@ interface Figure {
  * `isFailing` already uses, so a card cannot read `errors 0.4%` beside a status of
  * `healthy` — two surfaces disagreeing about one number.
  */
-export const above = (
+export const formatIfAbove = (
   value: number,
   floor: number,
   format: (value: number) => string,
@@ -72,7 +72,7 @@ const P99: Figure = { label: "p99", of: (state) => formatLatency(state.latencyMs
  */
 const WAITING: Figure = {
   label: "waiting",
-  of: (state) => above(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
+  of: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
 };
 
 /**
@@ -124,7 +124,7 @@ const errorsDescription = (state: NodeState): string => {
 export const FAULT_MARKS: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
-    of: (state) => above(state.errorRate, ERROR_FLOOR, formatErrorRate),
+    of: (state) => formatIfAbove(state.errorRate, ERROR_FLOOR, formatErrorRate),
     description: errorsDescription,
   },
 ];
@@ -176,7 +176,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   datastore: [
     {
       label: "skew",
-      of: (state) => above(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
+      of: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
     USAGE,
     P99,
@@ -188,8 +188,16 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * everything is the most interesting reading it has.
    */
   cache: [{ label: "hit rate", of: (state) => formatUtilisation(state.hitRate ?? 0) }, USAGE, P99],
-  queue: [USAGE, { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) }, P99],
-  stream: [USAGE, { label: "backlog", of: (state) => above(state.queueDepth, 1, formatRps) }, P99],
+  queue: [
+    USAGE,
+    { label: "backlog", of: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    P99,
+  ],
+  stream: [
+    USAGE,
+    { label: "backlog", of: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    P99,
+  ],
 };
 
 export interface CardRow {
@@ -206,7 +214,7 @@ export interface CardRow {
    * everything. `BY_STATUS` has no mark for `healthy`, so without this the status row
    * of a failing client had no glyph while the badge below the same card had one.
    */
-  failing?: boolean;
+  isFailing?: boolean;
 }
 
 /**

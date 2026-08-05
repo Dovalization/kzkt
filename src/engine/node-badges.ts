@@ -1,5 +1,5 @@
 import { ERROR_FLOOR, formatErrorRate, formatRps, isFailing, shedFractionOf } from "./format";
-import { above, type CardRow, FAULT_MARKS } from "./node-figures";
+import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
 
 import type { Finding, NodeState, NodeStatus, Severity } from "./schema";
 
@@ -35,8 +35,8 @@ import type { Finding, NodeState, NodeStatus, Severity } from "./schema";
  */
 const statusValueFor = (state: NodeState): string | undefined => {
   if (state.status === "shedding")
-    return above(shedFractionOf(state), ERROR_FLOOR, formatErrorRate);
-  if (state.status === "queueing") return above(state.queueDepth, 1, formatRps);
+    return formatIfAbove(shedFractionOf(state), ERROR_FLOOR, formatErrorRate);
+  if (state.status === "queueing") return formatIfAbove(state.queueDepth, 1, formatRps);
   return undefined;
 };
 
@@ -55,7 +55,7 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
   if (state.status === "healthy" && !isNodeFailing) return [];
 
   /*
-   * `failing` marks the case where the STATUS would otherwise lie, and only that case.
+   * `isFailing` marks the case where the STATUS would otherwise lie, and only that case.
    *
    * It was set whenever `isFailing`, on any status, and that mis-coloured the badge: a node
    * with no replicas is `down` AND failing, so it took the failure's red instead of the
@@ -73,7 +73,7 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
       label: statusWordFor(state),
       status: state.status,
       ...(value !== undefined ? { value } : {}),
-      ...(isNodeFailing && isStatusMisleading ? { failing: true } : {}),
+      ...(isNodeFailing && isStatusMisleading ? { isFailing: true } : {}),
     },
   ];
 };
@@ -93,7 +93,7 @@ export const statusBadgesFor = (
   const status: StatusBadge[] = statusRowFor(state, isFailing(state)).map((row) => ({
     ...row,
     /*
-     * Keyed on `row.failing`, not on `isFailing(state)`.
+     * Keyed on `row.isFailing`, not on `isFailing(state)`.
      *
      * The same slip as the colour, one line further on: a node with no replicas is `down`
      * AND failing, so keying on the raw predicate gave it the failure's description —
@@ -101,7 +101,7 @@ export const statusBadgesFor = (
      * `statusRowFor` already resolved when the status would mislead; this reads its answer
      * rather than recomputing a different one.
      */
-    description: row.failing
+    description: row.isFailing
       ? "Requests through this node are not getting an answer. Its own capacity may be fine; a dependency's is not."
       : STATUS_MEANING[state.status],
   }));
@@ -180,7 +180,7 @@ const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
  */
 export const badgeLevelOf = (mark: StatusBadge): BadgeLevel => {
   if (mark.severity) return LEVEL_BY_SEVERITY[mark.severity];
-  if (mark.status) return mark.failing ? "lost" : LEVEL_BY_STATUS[mark.status];
+  if (mark.status) return mark.isFailing ? "lost" : LEVEL_BY_STATUS[mark.status];
 
   return LEVEL_BY_FAULT[mark.label] ?? "lost";
 };

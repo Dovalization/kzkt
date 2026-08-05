@@ -38,18 +38,18 @@ const EMPTY: MatchSet = { nodes: new Set(), edges: new Set() };
  * the rule.
  */
 interface Domain {
-  nodes: boolean;
-  edges: boolean;
+  hasNodes: boolean;
+  hasEdges: boolean;
 }
 
-const NEITHER: Domain = { nodes: false, edges: false };
+const NEITHER: Domain = { hasNodes: false, hasEdges: false };
 
 const domainOf = (matcher: Matcher): Domain => {
   switch (matcher.kind) {
     case "node":
-      return { nodes: true, edges: false };
+      return { hasNodes: true, hasEdges: false };
     case "edge":
-      return { nodes: false, edges: true };
+      return { hasNodes: false, hasEdges: true };
     case "none":
       return domainOf(matcher.of);
     case "all":
@@ -57,8 +57,8 @@ const domainOf = (matcher: Matcher): Domain => {
       return matcher.of.reduce<Domain>((domain, operand) => {
         const operandDomain = domainOf(operand);
         return {
-          nodes: domain.nodes || operandDomain.nodes,
-          edges: domain.edges || operandDomain.edges,
+          hasNodes: domain.hasNodes || operandDomain.hasNodes,
+          hasEdges: domain.hasEdges || operandDomain.hasEdges,
         };
       }, NEITHER);
   }
@@ -115,8 +115,8 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
       const domain = domainOf(matcher.of);
 
       return {
-        nodes: domain.nodes ? nodesWhere((id) => !inner.nodes.has(id)) : EMPTY.nodes,
-        edges: domain.edges ? edgesWhere((id) => !inner.edges.has(id)) : EMPTY.edges,
+        nodes: domain.hasNodes ? nodesWhere((id) => !inner.nodes.has(id)) : EMPTY.nodes,
+        edges: domain.hasEdges ? edgesWhere((id) => !inner.edges.has(id)) : EMPTY.edges,
       };
     }
   }

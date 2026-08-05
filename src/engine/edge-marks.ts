@@ -44,23 +44,23 @@ export type EdgeMarkKind = "finding" | "async";
  * `cache.on-write-path` is keyed on kind and not on a name.
  */
 export interface FlowKinds {
-  reads: boolean;
-  writes: boolean;
+  hasReads: boolean;
+  hasWrites: boolean;
 }
 
 export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowKinds => {
   // No breakdown is the single-class case, which is a read unless told otherwise
   // — the same default `TrafficClass.kind` itself takes.
-  if (!state.byClass) return { reads: true, writes: false };
+  if (!state.byClass) return { hasReads: true, hasWrites: false };
 
   return Object.entries(state.byClass).reduce<FlowKinds>(
     (kinds, [classId, rates]) =>
       rates.attemptedRps <= 0
         ? kinds
         : writeClasses.has(classId)
-          ? { ...kinds, writes: true }
-          : { ...kinds, reads: true },
-    { reads: false, writes: false },
+          ? { ...kinds, hasWrites: true }
+          : { ...kinds, hasReads: true },
+    { hasReads: false, hasWrites: false },
   );
 };
 

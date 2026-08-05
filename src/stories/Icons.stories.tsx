@@ -172,7 +172,7 @@ export const AllIcons: Story = {
     const failingFallback = statusBadgeIconFor({
       label: "failing",
       status: "healthy",
-      failing: true,
+      isFailing: true,
     });
 
     return (

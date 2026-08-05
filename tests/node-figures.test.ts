@@ -145,7 +145,7 @@ describe("what a card says when something is wrong", () => {
 
     expect(badge?.label).toBe("failing");
     expect(badge?.status).toBe("healthy");
-    expect(badge?.failing).toBe(true);
+    expect(badge?.isFailing).toBe(true);
   });
 
   it("carries the shed fraction on the shedding badge itself", () => {

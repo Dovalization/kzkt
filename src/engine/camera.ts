@@ -53,15 +53,15 @@ export function panCamera(
   fromScreen: Point,
   toScreen: Point,
 ): Camera {
-  const from = projector.unprojectGround(fromScreen);
-  const to = projector.unprojectGround(toScreen);
+  const fromGround = projector.unprojectGround(fromScreen);
+  const toGround = projector.unprojectGround(toScreen);
   // Above the vanishing line there is no ground point to hold on to.
-  if (!from || !to) return camera;
+  if (!fromGround || !toGround) return camera;
 
   return {
     ...camera,
-    focusX: camera.focusX + from.x - to.x,
-    focusY: camera.focusY + from.y - to.y,
+    focusX: camera.focusX + fromGround.x - toGround.x,
+    focusY: camera.focusY + fromGround.y - toGround.y,
   };
 }
 

@@ -25,7 +25,7 @@ import type { RuleContext } from "./context";
 /**
  * A bare number is equality; the object form conjoins every bound present.
  *
- * `undefined` never satisfies anything. That matters most for `utilisation`,
+ * `undefined` never matches anything. That matters most for `utilisation`,
  * which is absent for a node the solver did not reach — and "no number" should
  * read as "this rule has nothing to say", not as zero. A rule firing on nodes
  * that were never solved would be the worst kind of true finding.
@@ -35,7 +35,10 @@ import type { RuleContext } from "./context";
  * `utilisation: 0.8` written as a bare number is a rule that will essentially
  * never fire. Bounds are the right tool for anything derived.
  */
-export const satisfies = (value: number | undefined, predicate: NumericPredicate): boolean => {
+export const matchesPredicate = (
+  value: number | undefined,
+  predicate: NumericPredicate,
+): boolean => {
   if (value === undefined) return false;
   if (typeof predicate === "number") return value === predicate;
 
@@ -102,7 +105,7 @@ const matchesParams = (
     const actual = resolvedParam(node, component, key);
 
     if (typeof want === "string" || typeof want === "boolean") return actual === want;
-    return typeof actual === "number" && satisfies(actual, want);
+    return typeof actual === "number" && matchesPredicate(actual, want);
   });
 
 /**
@@ -131,23 +134,23 @@ export const matchesNode = (
   const where = predicate.node;
   const component = context.components.get(node.component);
   // Absent for a node the solver did not reach. Every clause below reads
-  // through `satisfies`, which never matches `undefined`, so an unsolved node
+  // through `matchesPredicate`, which never matches `undefined`, so an unsolved node
   // silently fails a solved-state clause rather than matching it at zero.
   const state = context.solution.nodes[node.id];
 
   return (
     ifStated(where.archetype, (want) => matchesAny(want, component?.archetype)) &&
     ifStated(where.component, (want) => matchesAny(want, node.component)) &&
-    ifStated(where.replicas, (want) => satisfies(node.replicas, want)) &&
-    ifStated(where.utilisation, (want) => satisfies(state?.utilisation, want)) &&
+    ifStated(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
+    ifStated(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
     ifStated(where.status, (want) => matchesAny(want, state?.status)) &&
-    ifStated(where.queueDepth, (want) => satisfies(state?.queueDepth, want)) &&
-    ifStated(where.latencyMs, (want) => satisfies(state?.latencyMs, want)) &&
-    ifStated(where.errorRate, (want) => satisfies(state?.errorRate, want)) &&
+    ifStated(where.queueDepth, (want) => matchesPredicate(state?.queueDepth, want)) &&
+    ifStated(where.latencyMs, (want) => matchesPredicate(state?.latencyMs, want)) &&
+    ifStated(where.errorRate, (want) => matchesPredicate(state?.errorRate, want)) &&
     ifStated(where.evenlyDistributedUtilisation, (want) =>
-      satisfies(state?.evenlyDistributedUtilisation, want),
+      matchesPredicate(state?.evenlyDistributedUtilisation, want),
     ) &&
-    ifStated(where.skewPenalty, (want) => satisfies(state?.skewPenalty, want)) &&
+    ifStated(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
       where.inContainer,
@@ -218,7 +221,7 @@ export const matchesEdge = (
 ): boolean => {
   const where = predicate.edge;
   const containers = context.scene.containers ?? [];
-  // Absent for an edge the solver did not reach. `satisfies` never matches
+  // Absent for an edge the solver did not reach. `matchesPredicate` never matches
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.
   const state = context.solution.edges[edge.id];
@@ -232,13 +235,13 @@ export const matchesEdge = (
     // past one" is the question, and asking it per named class would need a
     // class list the predicate does not carry.
     ifStated(where.fanout, (want) =>
-      declaredValues<number>(edge.fanout).some((value) => satisfies(value, want)),
+      declaredValues<number>(edge.fanout).some((value) => matchesPredicate(value, want)),
     ) &&
     ifStated(where.hasRetry, (want) => declares(edge.retry) === want) &&
     ifStated(where.hasTimeout, (want) => declares(edge.timeoutMs) === want) &&
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
-    ifStated(where.amplification, (want) => satisfies(state?.amplification, want)) &&
-    ifStated(where.timeoutRate, (want) => satisfies(state?.timeoutRate, want)) &&
+    ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
+    ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
     ifStated(
       where.crossesContainer,
       (kind) =>

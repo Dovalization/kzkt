@@ -27,7 +27,7 @@ export interface StatusIconProps extends SVGProps<SVGSVGElement> {
   /** A fault's label, e.g. `"errors"` — unused once `status` or `severity` resolves it. */
   label?: string | undefined;
   status?: NodeStatus | undefined;
-  failing?: boolean | undefined;
+  isFailing?: boolean | undefined;
   severity?: Severity | undefined;
 }
 
@@ -43,14 +43,14 @@ export interface StatusIconProps extends SVGProps<SVGSVGElement> {
  * `FlagTriangleRight` — see `type-icons.ts` for why. The `errors` fault reuses that same
  * `X`; `saturated` keeps its own `ArrowBigDownDash` rather than reusing either.
  */
-export function StatusIcon({ label, status, failing, severity, ...svgProps }: StatusIconProps) {
+export function StatusIcon({ label, status, isFailing, severity, ...svgProps }: StatusIconProps) {
   if (severity === "info") return <FlagTriangleRight {...svgProps} />;
   if (severity) return <X {...svgProps} />;
 
   if (status) {
     const Icon = ICON_BY_KEY[status];
     if (Icon) return <Icon {...svgProps} />;
-    return failing ? <X {...svgProps} /> : null;
+    return isFailing ? <X {...svgProps} /> : null;
   }
 
   const Icon = (label && ICON_BY_KEY[label]) || X;

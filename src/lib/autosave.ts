@@ -102,11 +102,11 @@ export function startAutosave(
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = null;
 
-    const document = pending.document;
+    const storedDocument = pending.document;
     pending.document = null;
-    if (!document) return;
+    if (!storedDocument) return;
 
-    void set(slot, document);
+    void set(slot, storedDocument);
   };
 
   const unsubscribe = store.subscribe((state, previous) => {

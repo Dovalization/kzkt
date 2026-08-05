@@ -46,14 +46,14 @@ describe("the kinds flowing on an edge", () => {
       WRITES,
     );
 
-    expect(kinds).toEqual({ reads: true, writes: true });
+    expect(kinds).toEqual({ hasReads: true, hasWrites: true });
   });
 
   it("reads a write-only edge as writes alone", () => {
     expect(flowKindsOf(stateWith({ writes: { attemptedRps: 600, baseRps: 600 } }), WRITES)).toEqual(
       {
-        reads: false,
-        writes: true,
+        hasReads: false,
+        hasWrites: true,
       },
     );
   });
@@ -70,7 +70,7 @@ describe("the kinds flowing on an edge", () => {
         }),
         WRITES,
       ),
-    ).toEqual({ reads: true, writes: false });
+    ).toEqual({ hasReads: true, hasWrites: false });
   });
 
   it("treats an unnamed class as a read, the default `kind` itself takes", () => {
@@ -79,11 +79,14 @@ describe("the kinds flowing on an edge", () => {
     // train would look like an edge with no traffic.
     expect(
       flowKindsOf(stateWith({ mutations: { attemptedRps: 600, baseRps: 600 } }), WRITES),
-    ).toEqual({ reads: true, writes: false });
+    ).toEqual({ hasReads: true, hasWrites: false });
   });
 
   it("falls back to a read with no breakdown at all", () => {
-    expect(flowKindsOf(stateWith(undefined), WRITES)).toEqual({ reads: true, writes: false });
+    expect(flowKindsOf(stateWith(undefined), WRITES)).toEqual({
+      hasReads: true,
+      hasWrites: false,
+    });
   });
 });
 

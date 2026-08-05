@@ -103,7 +103,7 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
   const scene = Scene.parse(input.scene);
   const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
 
-  const data = {
+  const record = {
     // Denormalised from the scene rather than passed separately, so the column
     // and the document cannot disagree.
     title: scene.title,
@@ -114,14 +114,14 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
 
   if (input.id === undefined) {
     const created = await getPrisma().design.create({
-      data: { ...data, userId: input.userId },
+      data: { ...record, userId: input.userId },
     });
     return parseRow(created);
   }
 
   const { count } = await getPrisma().design.updateMany({
     where: { id: input.id, userId: input.userId },
-    data,
+    data: record,
   });
 
   return count === 0 ? null : getDesign(input.userId, input.id);
