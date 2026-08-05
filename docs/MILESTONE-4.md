@@ -29,7 +29,7 @@ has been a complete, unimported schema since Phase 0.
 | 0. Registry — scenario validation            | done    |
 | 1. Author one scenario                       | done    |
 | 2. Solve input — scenario overrides workload | done    |
-| 3. SLO readout                               | planned |
+| 3. SLO readout                               | done    |
 | 4. Brief and requirements surface            | planned |
 | 5. Entry point — the picker                  | planned |
 | 6. Corpus and tests                          | planned |
@@ -252,6 +252,43 @@ way the existing system stats are.
 **Done when:** an SLO on a scenario-seeded scene changes colour the instant a design change
 crosses its threshold — no separate "check SLOs" action — and a unit test covers the
 comparison function directly: five metrics, both operators, one pass and one fail each.
+— **Met.** 676 tests, `pnpm check` green.
+
+**The factor of a hundred is the whole step.** `solve()` reports `errorRate` and
+`availability` as fractions of one; an SLO writes them as percent. A comparison that skips
+the conversion reads `0.02 <= 1` and calls a two percent failure rate a pass — green through
+exactly the collapse the readout exists to catch. `engine/slo.ts` converts into the SLO's
+own unit, and every test touching those two metrics is really a test of that.
+
+What makes the conversion _total_ rather than hopeful is a new check on `Slo` itself: the
+unit each metric has to be written in (`p95`/`p99` in `ms`, `errorRate`/`availability` in
+`percent`, `costMonthly` in `usd_month`). A schema check rather than a test, per the
+convention in `CLAUDE.md` — a contributor writing `errorRate: 0.01, unit: count` hits it at
+load with the file and field named, instead of shipping a threshold a hundred times too
+large that parses and reads correctly to a human.
+
+**`SolveResult.system.sloResults` is gone**, and its `sloResults: []` stub in
+`system-metrics.ts` with it. It was declared in Phase 0 and filled with an empty array on
+every solve since. Grading turned out to belong outside the solver — a `Scenario` is not an
+input to `solve()`, invariant 4 pins the workload and nothing else — so the field could only
+ever have stayed empty, which is a `SolveResult` claiming to carry something it does not.
+Nothing read it. If Phase 4.5's submission gate wants graded results in the solve output it
+will need the scenario passed in, which is a decision to take then rather than a field kept
+warm for it.
+
+**`costMonthly` reads `not-modelled`, not `pass`.** It is the one metric the schema accepts
+and the solver does not report until Phase 5, and a green tick for a number never computed is
+the overclaim `CLAUDE.md` calls unrecoverable. Three states, not a boolean.
+
+**Verified live, because no test in this repo exercises a React tree** — the same gap step 2
+recorded. With the picker still unbuilt (step 5), the scene was seeded through
+`window.sceneStore`, which is what those dev globals are for: one `compute.app_server` behind
+the client, then the traffic slider walked up. p99 crossed at 1.25x (135ms → 216ms against
+200ms) and the error budget at 1.5x (0.0% → 5.0% against 1%), each flipping independently and
+on the solve rather than on any action. Colours read back as `rgb(52,211,153)` and
+`rgb(248,113,113)` — `STATUS_COLOUR.healthy` and `SEVERITY_COLOUR.error` exactly, reached
+through `toCssColour` the way `legend-popover` and both canvas tooltips already do. Removing
+`scenarioId` removes the readout, which is the other half of the condition.
 
 ---
 

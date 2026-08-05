@@ -10,6 +10,7 @@ import { MAX_SPEED_FACTOR } from "@/render/flow-dashes";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { SloSummary } from "./slo-summary";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { ClassEntryRate } from "@/engine/workload";
@@ -129,6 +130,7 @@ export function TrafficBar() {
           {formatErrorRate(solution.system.errorRate)} errors
         </span>
 
+        <SloSummary />
         <FindingsSummary />
       </div>
     </header>

@@ -76,7 +76,5 @@ export const systemMetrics = (
     p99,
     errorRate,
     availability: 1 - errorRate,
-    // SLOs arrive with scenarios, which are post-Phase-1.
-    sloResults: [],
   };
 };

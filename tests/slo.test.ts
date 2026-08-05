@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+
+import { Slo } from "@/engine/schema";
+import { gradeSlo, gradeSlos } from "@/engine/slo";
+
+import type { SolveResult } from "@/engine/schema";
+
+/**
+ * The risk is a factor of a hundred: `solve()` reports rates as fractions and
+ * an SLO writes them as percent, so every case touching `errorRate` or
+ * `availability` is really a test of that conversion.
+ */
+const system = (overrides: Partial<SolveResult["system"]> = {}): SolveResult["system"] => ({
+  totalRps: 2000,
+  p50: 20,
+  p95: 90,
+  p99: 150,
+  // Fractions, as the solver reports them — 0.4%.
+  errorRate: 0.004,
+  availability: 0.996,
+  ...overrides,
+});
+
+describe("grading one SLO", () => {
+  it("compares a latency budget in milliseconds, both ways", () => {
+    const state = system({ p99: 150, p95: 90 });
+
+    expect(gradeSlo(Slo.parse({ metric: "p99", op: "<=", value: 200, unit: "ms" }), state)).toEqual(
+      {
+        slo: expect.anything(),
+        status: "pass",
+        actual: 150,
+      },
+    );
+    expect(
+      gradeSlo(Slo.parse({ metric: "p99", op: "<=", value: 100, unit: "ms" }), state).status,
+    ).toBe("fail");
+
+    expect(
+      gradeSlo(Slo.parse({ metric: "p95", op: "<=", value: 100, unit: "ms" }), state).status,
+    ).toBe("pass");
+    expect(
+      gradeSlo(Slo.parse({ metric: "p95", op: "<=", value: 50, unit: "ms" }), state).status,
+    ).toBe("fail");
+  });
+
+  it("reads an error budget as percent, not as the fraction the solver reports", () => {
+    const state = system({ errorRate: 0.004 });
+    const budget = Slo.parse({ metric: "errorRate", op: "<=", value: 1, unit: "percent" });
+
+    expect(gradeSlo(budget, state)).toEqual({ slo: budget, status: "pass", actual: 0.4 });
+
+    // 2% against a 1% budget. Ungraded, `0.02 <= 1` would have passed.
+    const failing = gradeSlo(budget, system({ errorRate: 0.02 }));
+    expect(failing).toEqual({ slo: budget, status: "fail", actual: 2 });
+  });
+
+  it("reads availability as percent too, and honours `>=`", () => {
+    const target = Slo.parse({ metric: "availability", op: ">=", value: 99.9, unit: "percent" });
+
+    expect(gradeSlo(target, system({ availability: 0.9995 })).status).toBe("pass");
+    expect(gradeSlo(target, system({ availability: 0.996 }))).toEqual({
+      slo: target,
+      status: "fail",
+      actual: 99.6,
+    });
+  });
+
+  it("grades cost when a solve reports one", () => {
+    const budget = Slo.parse({ metric: "costMonthly", op: "<=", value: 500, unit: "usd_month" });
+
+    expect(gradeSlo(budget, system({ costMonthly: 420 })).status).toBe("pass");
+    expect(gradeSlo(budget, system({ costMonthly: 900 })).status).toBe("fail");
+  });
+
+  it("says a cost SLO is not modelled rather than passing it", () => {
+    // The wrong answer is `pass` — a green tick for a number never computed.
+    const budget = Slo.parse({ metric: "costMonthly", op: "<=", value: 500, unit: "usd_month" });
+
+    expect(gradeSlo(budget, system())).toEqual({ slo: budget, status: "not-modelled" });
+  });
+
+  it("holds at the threshold, because both operators include it", () => {
+    const state = system({ p99: 200, availability: 0.999 });
+
+    expect(
+      gradeSlo(Slo.parse({ metric: "p99", op: "<=", value: 200, unit: "ms" }), state).status,
+    ).toBe("pass");
+    expect(
+      gradeSlo(Slo.parse({ metric: "availability", op: ">=", value: 99.9, unit: "percent" }), state)
+        .status,
+    ).toBe("pass");
+  });
+});
+
+describe("grading a scenario's whole list", () => {
+  it("keeps the declared order, so a readout does not reshuffle between solves", () => {
+    const slos = [
+      Slo.parse({ metric: "p99", op: "<=", value: 200, unit: "ms" }),
+      Slo.parse({ metric: "errorRate", op: "<=", value: 1, unit: "percent" }),
+    ];
+
+    expect(gradeSlos(slos, system()).map((reading) => reading.slo.metric)).toEqual([
+      "p99",
+      "errorRate",
+    ]);
+  });
+});
+
+describe("the unit a metric has to be written in", () => {
+  it("refuses an error rate written as a bare fraction", () => {
+    const parsed = Slo.safeParse({ metric: "errorRate", op: "<=", value: 0.01, unit: "count" });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toContain("percent");
+    expect(parsed.error?.issues[0]?.path).toEqual(["unit"]);
+  });
+
+  it("refuses a latency budget that is not in milliseconds", () => {
+    expect(Slo.safeParse({ metric: "p99", op: "<=", value: 200, unit: "count" }).success).toBe(
+      false,
+    );
+  });
+
+  it("accepts the four spellings the corpus actually uses", () => {
+    expect(Slo.safeParse({ metric: "p95", op: "<=", value: 90, unit: "ms" }).success).toBe(true);
+    expect(Slo.safeParse({ metric: "p99", op: "<=", value: 200, unit: "ms" }).success).toBe(true);
+    expect(
+      Slo.safeParse({ metric: "errorRate", op: "<=", value: 1, unit: "percent" }).success,
+    ).toBe(true);
+    expect(
+      Slo.safeParse({ metric: "availability", op: ">=", value: 99.9, unit: "percent" }).success,
+    ).toBe(true);
+  });
+});

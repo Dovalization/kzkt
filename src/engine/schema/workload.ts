@@ -75,12 +75,38 @@ export const WorkloadSpec = z.object({
 });
 export type WorkloadSpec = z.infer<typeof WorkloadSpec>;
 
-export const Slo = z.object({
-  metric: z.enum(["p95", "p99", "availability", "errorRate", "costMonthly"]),
-  op: z.enum(["<=", ">="]),
-  value: z.number(),
-  unit: Unit,
-});
+/**
+ * The unit each metric has to be written in, which is what makes `engine/slo.ts`
+ * total: it converts fractions to percent, and that is only right if those two
+ * cannot arrive spelled any other way. `errorRate: 0.01, unit: count` is the
+ * failure — it parses, reads as one percent, and grades against a threshold a
+ * hundred times too large.
+ */
+const SLO_UNIT = {
+  p95: "ms",
+  p99: "ms",
+  availability: "percent",
+  errorRate: "percent",
+  costMonthly: "usd_month",
+} as const satisfies Record<string, Unit>;
+
+export const Slo = z
+  .object({
+    metric: z.enum(["p95", "p99", "availability", "errorRate", "costMonthly"]),
+    op: z.enum(["<=", ">="]),
+    value: z.number(),
+    unit: Unit,
+  })
+  .superRefine((value, context) => {
+    const expected = SLO_UNIT[value.metric];
+    if (value.unit === expected) return;
+
+    context.addIssue({
+      code: "custom",
+      path: ["unit"],
+      message: `An SLO on \`${value.metric}\` is written in \`${expected}\`, not \`${value.unit}\`.`,
+    });
+  });
 export type Slo = z.infer<typeof Slo>;
 
 export const TeachingBeat = z.object({

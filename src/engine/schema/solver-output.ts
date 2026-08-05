@@ -10,7 +10,7 @@
 import type { Severity } from "./rule";
 import type { EdgePatch, Scene } from "./scene";
 import type { NodeStatus, Unit } from "./shared";
-import type { Slo, WorkloadSpec } from "./workload";
+import type { WorkloadSpec } from "./workload";
 
 /**
  * `solve` MUST be pure: same input, same output, no ambient state, no clock,
@@ -91,7 +91,6 @@ export interface SolveResult {
     errorRate: number;
     availability: number;
     costMonthly?: number;
-    sloResults: { slo: Slo; pass: boolean; actual: number }[];
   };
   findings: Finding[];
 }
