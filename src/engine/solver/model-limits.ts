@@ -18,7 +18,7 @@ import type { Edge, RetryPolicy } from "../schema";
  * would act on one.
  *
  * Copy lives here beside the predicate for the same reason `Finding.message`
- * does — what the model omits is the engine's claim to make, not the chrome's.
+ * does — what the model omits is the engine's claim to make, not the frame's.
  */
 export interface ModelLimit {
   id: string;

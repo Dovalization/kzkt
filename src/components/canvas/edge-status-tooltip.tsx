@@ -2,7 +2,7 @@
 
 import { type RefObject } from "react";
 
-import { Flag, Forward } from "lucide-react";
+import { RotateCwFadingClock } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { worstFindingBySubject } from "@/engine/rules/evaluate";
@@ -11,8 +11,9 @@ import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/render/palette";
 import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
 import { useSolvedScene } from "./solution-provider";
+import { StatusIcon } from "./status-icon";
 
-interface EdgeMarkTooltipProps {
+interface EdgeStatusTooltipProps {
   /** The board's host, for turning a host-relative rect into a client one. */
   hostRef: RefObject<HTMLElement | null>;
 }
@@ -20,12 +21,12 @@ interface EdgeMarkTooltipProps {
 /**
  * What the disc on an edge means, on hover.
  *
- * The board carries the mark and this carries the sentence, which is the whole
- * reason the mark can be a disc. Printing the title on the board was built
- * first and measured out: at the middle of a curve the longest shipped title is
- * wider than the gap between the nodes it runs between, so both cards overlapped
- * it — and even bounded by a wrap, a paragraph per flagged edge is a board that
- * nags. `edge-layer` records that in full.
+ * The board carries the disc and this carries the sentence — the whole reason
+ * the disc needs no label of its own. Printing the title on the board was
+ * built first and measured out: at the middle of a curve the longest shipped
+ * title is wider than the gap between the nodes it runs between, so both
+ * cards overlapped it — and even bounded by a wrap, a paragraph per flagged
+ * edge is a board that nags. `edge-layer` records that in full.
  *
  * ── Why this is a second component and not a prop ────────────
  *
@@ -40,7 +41,7 @@ interface EdgeMarkTooltipProps {
  * while hovering — which is never while the camera moves, since
  * `viewport-controls` clears hover the moment a gesture starts.
  */
-export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
+export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
   const findings = useFindings();
   // The solved scene, which is the one the disc was drawn from.
@@ -49,14 +50,14 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
   if (hovered?.kind !== "edgeBadge") return null;
 
   // The same reduction the disc was drawn from, so the panel cannot name a
-  // different finding from the mark that raised it.
+  // different finding from the disc that raised it.
   const finding =
     hovered.mark === "finding"
       ? worstFindingBySubject(findings, "edge").get(hovered.id)
       : undefined;
 
   /*
-   * A mark that stopped existing between the hover and this render.
+   * A disc that stopped existing between the hover and this render.
    *
    * BOTH kinds need this and only the finding had it, which showed up the first
    * time the mode disc was undone out from under a stationary pointer: the edge
@@ -96,7 +97,6 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
     finding !== undefined
       ? {
           colour: toCssColour(SEVERITY_COLOUR[finding.severity]),
-          Icon: Flag,
           title: finding.title,
           // `message` and not `explain`. The claim about THIS design is what a
           // hover is for; the paragraph that teaches is four lines long and the
@@ -105,7 +105,6 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
         }
       : {
           colour: toCssColour(MODE_COLOUR),
-          Icon: Forward,
           title: "Asynchronous",
           body: "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path.",
         };
@@ -119,7 +118,7 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
           // Above, because both discs sit on a bow that hangs BELOW the chord —
           // so below would put the panel over the gap between the two nodes the
           // edge connects, which is the one part of the board the reader is
-          // using to see what the mark is about.
+          // using to see what the disc is about.
           side="top"
           sideOffset={6}
           align="center"
@@ -129,11 +128,21 @@ export function EdgeMarkTooltip({ hostRef }: EdgeMarkTooltipProps) {
           style={{ borderColor: panel.colour }}
         >
           <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
-            <panel.Icon
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0"
-              style={{ color: panel.colour }}
-            />
+            {finding !== undefined ? (
+              <StatusIcon
+                severity={finding.severity}
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0"
+                style={{ color: panel.colour }}
+              />
+            ) : (
+              // The same icon `asyncIcon` draws in `type-icons.ts` — see there for why.
+              <RotateCwFadingClock
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0"
+                style={{ color: panel.colour }}
+              />
+            )}
             <span className="font-semibold">{panel.title}</span>
           </span>
           <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">

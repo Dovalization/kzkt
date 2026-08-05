@@ -13,7 +13,7 @@ import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./
 import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
-import type { EdgeState, Finding, Scene, SolveResult } from "@/engine/schema";
+import type { EdgeState, Finding, Scene, Severity, SolveResult } from "@/engine/schema";
 
 /**
  * Edges, their flow and their arrowheads.
@@ -110,12 +110,22 @@ const edgeAlpha = (state: EdgeState | undefined, ramp: number): number =>
  */
 const TRACK = { losing: 0.01, amplifying: AMPLIFICATION.floor };
 
-const trackColour = (track: FlowTrack): number => {
-  if (track.losing >= TRACK.losing) return TRACK_COLOUR.failing;
-  if (track.amplifying >= TRACK.amplifying) return TRACK_COLOUR.degraded;
+/**
+ * Where a track sits on the health ramp, as the key rather than the colour.
+ *
+ * Split from `trackColour` so the edge hover panel can say the same thing in
+ * words — "retrying", "losing requests" — without re-deriving the thresholds
+ * this decides against. Two readers of one number is exactly the
+ * `callerWaitMs` situation; the thresholds live here once.
+ */
+export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
+  if (track.losing >= TRACK.losing) return "failing";
+  if (track.amplifying >= TRACK.amplifying) return "degraded";
 
-  return TRACK_COLOUR.healthy;
+  return "healthy";
 };
+
+const trackColour = (track: FlowTrack): number => TRACK_COLOUR[trackLevel(track)];
 
 /**
  * How far a track sits off the curve, in world units.
@@ -223,24 +233,29 @@ export const drawEdges = (
   graphics.clear();
 
   scene.edges.forEach((edge) => {
-    const from = byId.get(edge.from.node);
-    const to = byId.get(edge.to.node);
-    if (!from || !to) return;
+    const fromNode = byId.get(edge.from.node);
+    const toNode = byId.get(edge.to.node);
+    if (!fromNode || !toNode) return;
 
-    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
-    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
-    const bow = edgeControlPoint(start, end);
+    const startAnchor = edgeAnchorPoint(
+      fromNode.position,
+      fromNode.component,
+      "out",
+      edge.from.port,
+    );
+    const endAnchor = edgeAnchorPoint(toNode.position, toNode.component, "in", edge.to.port);
+    const bowPoint = edgeControlPoint(startAnchor, endAnchor);
 
-    const startScreen = projector.project(start);
-    const control = projector.project(bow);
-    const endScreen = projector.project(end);
+    const startScreen = projector.project(startAnchor);
+    const control = projector.project(bowPoint);
+    const endScreen = projector.project(endAnchor);
     const isSelected = selected.has(edge.id);
     const weight = isSelected
       ? EDGE_WIDTH.selected
       : criticalEdges.has(edge.id)
         ? EDGE_WIDTH.critical
         : EDGE_WIDTH.base;
-    const width = Math.max(1, weight * projector.scaleAt(bow));
+    const width = Math.max(1, weight * projector.scaleAt(bowPoint));
     const state = solution?.edges[edge.id];
     const ramp = amplificationRamp(state);
     const colour = edgeColour(isSelected, ramp);
@@ -264,7 +279,7 @@ export const drawEdges = (
      *
      * The damning part was the direction of the failure: async was legible on a
      * DEAD edge, where no flow train covers it, and invisible on a live one.
-     * `mode` is a boolean, and it is now a disc — see `edgeBadgeMarks`.
+     * `mode` is a boolean, and it is now a disc — see `edgeBadges`.
      */
     graphics
       .moveTo(startScreen.x, startScreen.y)
@@ -284,7 +299,7 @@ export const drawEdges = (
       flowTracks(isSelected, flowTracksOf(state, writeClasses)).forEach((track) => {
         strokeFlowDashes(
           graphics,
-          offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bow)),
+          offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bowPoint)),
           {
             phase: elapsedSeconds * FLOW_SPEED * track.speed,
             color: track.colour,
@@ -299,25 +314,27 @@ export const drawEdges = (
       tip: endScreen,
       // The curve's final tangent, which for a quadratic is control-to-end.
       towards: control,
-      size: Math.max(6, ARROWHEAD_SIZE * projector.scaleAt(end)),
+      size: Math.max(6, ARROWHEAD_SIZE * projector.scaleAt(endAnchor)),
       colour,
     });
   });
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  edgeBadgeMarks(scene, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
+  edgeBadges(scene, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
     drawEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 };
 
-/** One disc on an edge: which edge, which mark, what colour, and where. */
-export interface EdgeBadgeMark {
-  /** The EDGE's id. Half the pool key for the glyph, and what a hover reports. */
+/** One disc on an edge: which edge, which kind, what colour, and where. */
+export interface EdgeBadge {
+  /** The EDGE's id. Half the pool key for the icon, and what a hover reports. */
   id: string;
   kind: EdgeMarkKind;
-  /** The disc's fill. The glyph knocked out of it is always `errorGlyph`. */
+  /** The disc's fill. The icon knocked out of it is always `errorGlyph`. */
   colour: number;
+  /** Set only for a `"finding"` entry — `findingIcon` needs it to pick a shape. */
+  severity?: Severity;
   /** World space, on the curve. */
   anchor: Point;
 }
@@ -326,7 +343,7 @@ export interface EdgeBadgeMark {
  * Every disc an edge is carrying, as data.
  *
  * Three readers need this and they must agree to the world unit: the discs drawn
- * here, the glyphs `board-view` knocks out of them, and the rectangle
+ * here, the icons `board-view` knocks out of them, and the rectangle
  * `hover-target` hands a tooltip. A function they all call is what makes that
  * structural rather than three files staying in step by hand — and the POINTS
  * come from `edgeMarkPoint`, which `picking` uses too, so painter and pointer
@@ -337,41 +354,51 @@ export interface EdgeBadgeMark {
  * know about the other.
  *
  * `byId` rather than the scene's positions, because a node behind the camera is
- * absent from it: an edge with no visible end draws nothing, so it can carry no
- * mark either.
+ * absent from it: an edge with no visible end draws nothing, so it carries no
+ * badge either.
  */
-export const edgeBadgeMarks = (
+export const edgeBadges = (
   scene: Scene,
   byId: Map<string, DrawableNode>,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
-): EdgeBadgeMark[] =>
+): EdgeBadge[] =>
   scene.edges.flatMap((edge) => {
-    const kinds = edgeMarks.get(edge.id) ?? [];
-    const from = byId.get(edge.from.node);
-    const to = byId.get(edge.to.node);
-    if (kinds.length === 0 || !from || !to) return [];
+    const badgeKinds = edgeMarks.get(edge.id) ?? [];
+    const fromNode = byId.get(edge.from.node);
+    const toNode = byId.get(edge.to.node);
+    if (badgeKinds.length === 0 || !fromNode || !toNode) return [];
 
-    const start = edgeAnchorPoint(from.position, from.component, "out", edge.from.port);
-    const end = edgeAnchorPoint(to.position, to.component, "in", edge.to.port);
-    const severity = findingByEdge.get(edge.id)?.severity;
+    const startAnchor = edgeAnchorPoint(
+      fromNode.position,
+      fromNode.component,
+      "out",
+      edge.from.port,
+    );
+    const endAnchor = edgeAnchorPoint(toNode.position, toNode.component, "in", edge.to.port);
+    const findingSeverity = findingByEdge.get(edge.id)?.severity;
 
     // The INDEX is the slot, and it comes from the position in this list rather
     // than from the kind — which is what makes the row packed and what the hit
     // test indexes the same way.
-    return kinds.map((kind, index) => ({
+    return badgeKinds.map((kind, index) => ({
       id: edge.id,
       kind,
       colour:
-        kind === "finding" && severity !== undefined ? SEVERITY_COLOUR[severity] : MODE_COLOUR,
-      anchor: edgeMarkCentre(start, end, index),
+        kind === "finding" && findingSeverity !== undefined
+          ? SEVERITY_COLOUR[findingSeverity]
+          : MODE_COLOUR,
+      // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
+      // set when this is not a finding badge, or the finding somehow carries no severity.
+      ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
+      anchor: edgeMarkCentre(startAnchor, endAnchor, index),
     }));
   });
 
 /**
  * The disc that says a rule fired on this edge.
  *
- * ── Why a mark and not the sentence ──────────────────────────
+ * ── Why a disc and not the sentence ──────────────────────────
  *
  * The title was drawn on the board first, as a chip at this same point, and it
  * was measured out rather than argued out: "Waiting indefinitely on something

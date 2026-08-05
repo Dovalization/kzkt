@@ -14,7 +14,7 @@ export const PALETTE = {
    * The header band, a step lighter than the face it sits on.
    *
    * Lighter rather than darker because the band is the one part of a node that
-   * never changes — a raised strip reads as the card's own chrome, where a
+   * never changes — a raised strip reads as the card's own frame, where a
    * recessed one reads as a well that something is displayed in, which is what
    * the utilisation track below it actually is.
    */
@@ -59,14 +59,14 @@ export const PALETTE = {
    * The failing badge, and the glyph knocked out of it.
    *
    * `--destructive` and `--destructive-foreground` to the digit. The board and
-   * the chrome are two views of one number, and disagreeing about what red
+   * the frame are two views of one number, and disagreeing about what red
    * means would make a reader check which surface they were looking at.
    */
   error: 0xe07070,
   errorGlyph: 0x0c0e1a,
 } as const;
 
-/** A packed colour as CSS, for the chrome that has to agree with the canvas. */
+/** A packed colour as CSS, for the frame that has to agree with the canvas. */
 export const toCssColour = (value: number): string => `#${value.toString(16).padStart(6, "0")}`;
 
 /**
@@ -167,7 +167,7 @@ export const TRACK_COLOUR = {
  * finding and a fault of equal level sit in one run, under one colour, "two
  * meanings" becomes two nearly-identical reds adjacent on one node — 0xe07070
  * beside 0xf87171 — which is the exact defect `statusBadgeColourFor` was
- * written to remove. Inside the board there is now ONE ramp, and the chrome
+ * written to remove. Inside the board there is now ONE ramp, and the frame
  * keeps its own tokens: they are different surfaces, and the panel's dot never
  * sits next to a badge.
  */

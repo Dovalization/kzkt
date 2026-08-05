@@ -6,7 +6,7 @@ import {
 } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { placedNodes, resolvePositions } from "./layout";
-import { nodeHitBounds, statusBadgeGroupBounds } from "./node-chrome";
+import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 

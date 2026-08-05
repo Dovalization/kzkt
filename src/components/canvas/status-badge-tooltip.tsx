@@ -2,27 +2,16 @@
 
 import { type RefObject } from "react";
 
-import {
-  CircleAlert,
-  CircleDashed,
-  Flag,
-  Hourglass,
-  Layers,
-  PowerOff,
-  TrendingDown,
-  TriangleAlert,
-} from "lucide-react";
-
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { capitaliseLabel } from "@/engine/format";
 import { type StatusBadge, statusBadgeGroupsFor } from "@/engine/node-badges";
 import { worstFindingBySubject } from "@/engine/rules/evaluate";
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { badgeLevelColour, toCssColour } from "@/render/palette";
 
 import { useFindings } from "./findings-provider";
 import { useInteraction } from "./interaction-provider";
-import { useSolution, useSolvedScene } from "./solution-provider";
+import { useSolution } from "./solution-provider";
+import { StatusIcon } from "./status-icon";
 
 interface StackedBadgeProps {
   badge: StatusBadge;
@@ -52,7 +41,7 @@ interface StatusBadgeTooltipProps {
  *
  * ── Why HTML is allowed here ─────────────────────────────────
  *
- * `CLAUDE.md` says shadcn chrome is "not over the canvas", and an HTML overlay of per-node
+ * `CLAUDE.md` says the shadcn frame is "not over the canvas", and an HTML overlay of per-node
  * controls was built and deleted for a measured reason: anything anchored to a WORLD
  * position has to re-render on every camera change, so panning re-rendered N React subtrees
  * per `pointermove` while the board itself was only redrawing a dirty set.
@@ -80,18 +69,15 @@ interface StatusBadgeTooltipProps {
 export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);
   const solution = useSolution();
-  const scene = useSolvedScene();
   const findings = useFindings();
 
   if (hovered?.kind !== "badge") return null;
 
-  const node = scene.nodes.find((each) => each.id === hovered.id);
   const state = solution.nodes[hovered.id];
-  const archetype = node ? REGISTRY.get(node.component)?.archetype : undefined;
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
   const finding = worstFindingBySubject(findings, "node").get(hovered.id);
-  const group = statusBadgeGroupsFor(state, archetype, finding)[hovered.index];
+  const group = statusBadgeGroupsFor(state, finding)[hovered.index];
 
   // The row is packed, so an index that resolved a moment ago can resolve to nothing
   // now — a node recovering between the hover and this render drops a whole group out
@@ -122,7 +108,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   };
 
   // ONE colour for the panel, from the group's level — the same value the run of
-  // discs was filled with, so the border and the marks that raised it agree.
+  // discs was filled with, so the border and the badges that raised it agree.
   const colour = toCssColour(badgeLevelColour(group.level));
 
   return (
@@ -140,7 +126,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
           /*
            * The board's own dark surface, not the inverted light chip the primitive defaults
            * to. A tooltip explaining a badge ON the canvas should look like it belongs to the
-           * canvas — the light chip read as chrome that had landed in the wrong place.
+           * canvas — the light chip read as frame that had landed in the wrong place.
            *
            * The border takes the badge's colour, so the panel is keyed to the disc that
            * raised it. That is the whole reason the colour lives in one function: the disc
@@ -167,11 +153,11 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
           style={{ borderColor: colour }}
         >
           {/*
-            Every mark in the run, stacked, because the group is what was hovered.
+            Every badge in the run, stacked, because the group is what was hovered.
             Three reds are one claim about the node and reading them meant pointing
             at each disc in turn; this is the whole answer in one panel.
 
-            Divided rather than spaced: they are separate marks, and a rule and a
+            Divided rather than spaced: they are separate badges, and a rule and a
             fault can sit together in here.
           */}
           {group.badges.map((badge) => (
@@ -184,45 +170,27 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
 }
 
 /**
- * The badge's own glyph, as a React component.
+ * One badge inside a group's panel.
  *
- * Keyed on the same strings `type-glyphs.ts` uses for the Pixi side, and it has to STAY in
- * step with them — the panel showing a different shape from the disc that raised it would be
- * worse than showing none. Two maps rather than one because the board needs lucide's raw
- * `IconNode` geometry to rasterise, and React needs a component; there is no single form
- * that serves both.
- *
- * The colour is NOT duplicated. It comes from `statusBadgeColourFor`, which the disc reads
- * too, so the one channel a reader has to learn cannot disagree with itself.
- */
-const BADGE_ICON: Record<string, typeof CircleAlert> = {
-  idle: CircleDashed,
-  queueing: Hourglass,
-  shedding: TrendingDown,
-  saturated: TriangleAlert,
-  down: PowerOff,
-  errors: TriangleAlert,
-  shed: TrendingDown,
-  queued: Layers,
-};
-
-/**
- * One mark inside a group's panel.
- *
- * The GLYPH is per mark even though the colour is per group, matching the discs:
- * the run says how bad, and the shapes inside it say which things. A finding
- * takes the flag it wears on the board and on an edge — one shape for "a rule
- * fired", learnt once.
+ * The ICON is per badge even though the colour is per group, matching the discs: the run
+ * says how bad, and the shapes inside it say which things. `badge`'s own fields — label,
+ * status, failing, severity — are exactly what `StatusIcon` resolves a shape from, the same
+ * fields `statusBadgeIconFor` reads on the Pixi side; passed straight through rather than
+ * re-derived, so the panel cannot show a different shape from the disc that raised it.
  */
 function StackedBadge({ badge, colour }: StackedBadgeProps) {
-  const Icon = badge.severity
-    ? Flag
-    : (BADGE_ICON[badge.status && !badge.failing ? badge.status : badge.label] ?? CircleAlert);
-
   return (
     <span className="flex flex-col border-b border-border/60 last:border-b-0">
       <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
-        <Icon aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: colour }} />
+        <StatusIcon
+          label={badge.label}
+          status={badge.status}
+          failing={badge.failing}
+          severity={badge.severity}
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0"
+          style={{ color: colour }}
+        />
         <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
         {badge.value !== undefined && (
           <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>

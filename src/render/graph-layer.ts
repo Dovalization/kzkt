@@ -3,7 +3,7 @@ import { type Graphics } from "pixi.js";
 import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
-import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-chrome";
+import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-frame";
 import {
   cardBodyLayout,
   nodeBounds,
@@ -163,15 +163,7 @@ export const drawNodes = (
 
     if (state) {
       drawUtilisationBar(graphics, projector, position, state, component, scale);
-      drawStatusBadges(
-        graphics,
-        projector,
-        position,
-        state,
-        component,
-        scale,
-        nodeFindings.get(id),
-      );
+      drawStatusBadges(graphics, projector, position, state, scale, nodeFindings.get(id));
     }
 
     // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -315,42 +307,41 @@ const drawStepper = (
 /**
  * The row of badges under the card: one disc per thing gone wrong.
  *
- * A disc with its glyph knocked out, the treatment the single status badge already had —
- * which is what makes a mark read as a chip rather than as an icon floating on the board.
- * The glyphs are drawn by `board-view` from its own pool, because geometry cannot
+ * A disc with its icon knocked out, the treatment the single status badge already had —
+ * which is what makes a badge read as a chip rather than as an icon floating on the board.
+ * The icons are drawn by `board-view` from its own pool, because geometry cannot
  * rasterise an SVG; this draws the discs beneath them.
  *
  * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
- * working design marks none of them.
+ * working design flags none of them.
  */
 const drawStatusBadges = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
   state: NodeState,
-  component: ComponentDef | undefined,
   scale: number,
   finding: Finding | undefined,
 ): void => {
-  const groups = statusBadgeGroupsFor(state, component?.archetype, finding);
+  const groups = statusBadgeGroupsFor(state, finding);
   const sizes = groups.map((group) => group.badges.length);
 
   groups.forEach((group, groupIndex) => {
-    // ONE colour for the run, from the level rather than from each mark — that is
+    // ONE colour for the run, from the level rather than from each badge — that is
     // what makes three reds read as one claim about the node instead of three
-    // marks that happen to match.
+    // badges that happen to match.
     const colour = badgeLevelColour(group.level);
 
     /*
      * Drawn RIGHT to left, so the leftmost disc ends up on top.
      *
      * Order is z-order in a single `Graphics`, and the natural loop put the last
-     * mark over the first — which reads as the run being stacked backwards, away
+     * badge over the first — which reads as the run being stacked backwards, away
      * from where the eye enters it. Reversed, the group fans out to the right
-     * from the mark that leads it, and the leading mark is the one whose glyph is
+     * from the badge that leads it, and the leading badge is the one whose icon is
      * never clipped.
      *
-     * The glyphs need no equivalent: the overlap is bounded so their shapes never
+     * The icons need no equivalent: the overlap is bounded so their shapes never
      * touch, which is what `STATUS_BADGE_GLYPH_RATIO` is doing beside the spacing.
      */
     group.badges.forEach((_, offset) => {
@@ -376,9 +367,9 @@ const drawStatusBadges = (
  * registry drew and the other is not.
  *
  * The fill is NEUTRAL now, not the status colour. Status was on three channels —
- * outline, fill and now a header glyph — and the gauge was the one paying for it:
+ * outline, fill and now a header icon — and the gauge was the one paying for it:
  * it meant "how full" and "how bad" at once, so a reader had to decide which
- * question a colour was answering. Length says how full. The glyph says how bad.
+ * question a colour was answering. Length says how full. The icon says how bad.
  *
  * Not drawn at all for a node with no throughput ceiling. A client cannot
  * saturate, so an empty track on one is not a meter reading zero — it is a claim

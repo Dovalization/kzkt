@@ -331,7 +331,7 @@ state/        types, store, mutation actions      ← the document
 render/       scene, view builders, geometry      ← swappable
 interaction/  pointer/keyboard state machine, camera
 persistence/  local store, autosave, share encode
-ui/           chrome (React)
+ui/           frame (React)
 solve/        propagation, fixed point, rules     ← the differentiated part
 ```
 
@@ -342,8 +342,8 @@ document is headlessly mutable, and the solver is fenced away from both._
 
 - **Renderer-agnostic by discipline.** No sprite coordinates in the model. Keeps the
   pixel-art-vs-vector decision reversible.
-- **PixiJS for the canvas, React for the chrome.** another project avoids React deliberately
-  for perf, but their chrome is trivial and ours isn't (scenario picker, inspector,
+- **PixiJS for the canvas, React for the frame.** another project avoids React deliberately
+  for perf, but their frame is trivial and ours isn't (scenario picker, inspector,
   advisory panel, grading view). React shell + Pixi canvas is the right split here.
 - **Diverge on the ticker.** another project stops the Pixi ticker and renders on demand from
   a dirty set. Correct for a static editor, wrong the moment simulation runs. Need both:
@@ -443,7 +443,7 @@ instrumented, and by then trace and computation have drifted.
 ### Art direction — DECIDED: dark spatial vector, pitched camera
 
 _(30 Jul.)_ another project's direction: dark, spatial, grid-backed, tilted group planes,
-chrome that collapses to a contextual bar. Isometric and pixel-art both dropped.
+a frame that collapses to a contextual bar. Isometric and pixel-art both dropped.
 
 **Camera — DECIDED: pitched, not flat top-down.** _(30 Jul, after reading the
 reference.)_ This section ruled out isometric and pixel art but never actually settled

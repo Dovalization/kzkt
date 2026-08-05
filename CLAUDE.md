@@ -79,22 +79,22 @@ disagreement, it's rework.
 ## Stack
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
-- **PixiJS v8** for the canvas, **React 19** for the chrome (inspector, panels, findings)
+- **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
 - **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — for accounts and cloud
   save only. See invariant 12: the engine never touches either
 - IndexedDB for local persistence, compressed URL for sharing
-- **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for chrome — the
+- **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML
   overlay of per-node controls was built and removed: anything anchored to a world
   position has to re-render on every camera change, so panning re-rendered N React
   subtrees per `pointermove` while the board itself was only redrawing a dirty set. A
   control on a node is drawn in Pixi and hit-tested in world space like everything else.
-  `lucide-react` glyph _paths_ are still worth taking — see `type-glyphs.ts` — just
+  `lucide-react` icon _paths_ are still worth taking — see `type-icons.ts` — just
   rasterised into the scene rather than mounted as DOM.
 
   **One exception, and the test it has to pass.** A hover panel naming a Pixi-drawn mark is
   HTML over the canvas — `status-badge-tooltip.tsx` for a node's status badge,
-  `edge-mark-tooltip.tsx` for the discs on an edge. They qualify because they
+  `edge-status-tooltip.tsx` for the discs on an edge. They qualify because they
   break none of the three things that killed the overlay: each is **one** element rather
   than N, anchored to a **screen** point captured on hover rather than to a world position,
   and it exists only while hovering — which is never while the camera moves, since
@@ -110,7 +110,7 @@ disagreement, it's rework.
 
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`
-- Dark spatial vector aesthetic — grid background, tilted group planes, chrome that
+- Dark spatial vector aesthetic — grid background, tilted group planes, a frame that
   collapses to a contextual bar. Not isometric, not pixel art.
 - **Square-on camera. Pan and zoom, never rotate or tilt.** _(DECIDED 2026-08-03,
   reversing the pitched camera — see `ROADMAP.md`, "Reopened once, on the record".)_ The

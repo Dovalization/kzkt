@@ -2,33 +2,33 @@ import { Application, Container, Graphics } from "pixi.js";
 
 import { EDGE_BADGE_RADIUS } from "@/engine/edge-geometry";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
+import { bodyRowsFor } from "@/engine/node-figures";
 import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
-} from "@/engine/node-chrome";
-import { bodyRowsFor } from "@/engine/node-figures";
+} from "@/engine/node-frame";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
 import { type Hovered, hoveredNodeId } from "@/store/interaction-store";
 
 import { drawBoard } from "./board-layer";
-import { drawEdges, edgeBadgeMarks } from "./edge-layer";
+import { drawEdges, edgeBadges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import { PALETTE } from "./palette";
 import {
-  asyncGlyph,
-  drawGlyphs,
-  findingGlyph,
+  asyncIcon,
+  drawIcons,
+  findingIcon,
   type PooledIcon,
-  rowGlyphFor,
-  statusBadgeGlyphFor,
-  typeGlyphFor,
-} from "./type-glyphs";
+  rowIconFor,
+  statusBadgeIconFor,
+  typeIconFor,
+} from "./type-icons";
 
 import type { EdgeMarkKind } from "@/engine/edge-marks";
 import type { ComponentDef, Finding, Scene, SolveResult } from "@/engine/schema";
@@ -198,9 +198,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const overlay = new Graphics();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
-  // Its own pool: a node draws two marks, and this one changes with state.
+  // Its own pool: a node draws two badges, and this one changes with state.
   const badgePool = new Map<string, PooledIcon>();
-  const rowGlyphPool = new Map<string, PooledIcon>();
+  const rowIconPool = new Map<string, PooledIcon>();
   /**
    * The flag knocked out of an edge's finding disc.
    *
@@ -294,14 +294,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.pending !== undefined,
       loop.nodeFindings,
     );
-    const typeGlyph = typeGlyphFor(PALETTE.labelDim);
-    drawGlyphs(icons, iconPool, drawables, (drawable) => {
-      const glyph = typeGlyph(drawable);
-      return glyph
+    const typeIcon = typeIconFor(PALETTE.labelDim);
+    drawIcons(icons, iconPool, drawables, (drawable) => {
+      const icon = typeIcon(drawable);
+      return icon
         ? [
             {
               slot: "type",
-              glyph,
+              icon,
               centre: projector.project(typeIconCentre(drawable.position)),
               radius: Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
             },
@@ -311,35 +311,31 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     /*
      * The badges, knocked out of the discs `graph-layer` drew.
      *
-     * One pool for the whole row rather than one per mark, keyed by index — a node with
+     * One pool for the whole row rather than one per badge, keyed by index — a node with
      * four badges and one with one share the pool and the eviction pass drops whichever
      * slots stopped being wanted. `statusBadgesFor` is the same function the discs
-     * were placed from, so a glyph cannot land on the wrong disc.
+     * were placed from, so an icon cannot land on the wrong disc.
      */
-    drawGlyphs(icons, badgePool, drawables, (drawable) => {
+    drawIcons(icons, badgePool, drawables, (drawable) => {
       const radius = Math.max(
         2.5,
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(drawable.position),
       );
 
-      const groups = statusBadgeGroupsFor(
-        drawable.state,
-        drawable.component?.archetype,
-        loop.nodeFindings.get(drawable.id),
-      );
+      const groups = statusBadgeGroupsFor(drawable.state, loop.nodeFindings.get(drawable.id));
       const sizes = groups.map((group) => group.badges.length);
 
-      // The glyph stays PER MARK even though the colour is per group: the run
+      // The icon stays PER BADGE even though the colour is per group: the run
       // says how bad, and the shapes inside it say which three things.
       return groups.flatMap((group, groupIndex) =>
-        group.badges.flatMap((mark, indexInGroup) => {
-          const glyph = statusBadgeGlyphFor(mark);
-          if (!glyph) return [];
+        group.badges.flatMap((badge, indexInGroup) => {
+          const icon = statusBadgeIconFor(badge);
+          if (!icon) return [];
 
           return [
             {
               slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
-              glyph,
+              icon,
               centre: projector.project(
                 statusBadgeCentre(drawable.position, sizes, groupIndex, indexInGroup),
               ),
@@ -351,50 +347,52 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     });
 
     /*
-     * The flag knocked out of each edge's finding disc.
+     * The icon knocked out of each edge's finding or async disc.
      *
-     * `edgeBadgeMarks` is the same function `drawEdges` placed the discs from, so a
-     * flag cannot land beside a disc instead of inside it — the same guarantee
-     * `statusBadgesFor` gives the badge row above.
+     * `edgeBadges` is the same function `drawEdges` placed the discs from, so an
+     * icon cannot land beside a disc instead of inside it — the same guarantee
+     * `statusBadgesFor` gives the badge row above. `badge.severity ?? "info"` is a
+     * defensive fallback, not a real case: `edgeBadges` only ever sets it
+     * alongside `kind === "finding"`, and this branch never runs otherwise.
      *
-     * The slot IS the mark kind, which is what makes an edge carrying both keep
-     * two pooled `Graphics` instead of evicting one each frame. `edgeBadgeMarks`
-     * emits one entry per mark, so the same edge id appears twice and the slot is
+     * The slot IS the badge kind, which is what makes an edge carrying both keep
+     * two pooled `Graphics` instead of evicting one each frame. `edgeBadges`
+     * emits one entry per badge, so the same edge id appears twice and the slot is
      * the half of the key that separates them.
      */
-    drawGlyphs(
+    drawIcons(
       icons,
       edgeBadgePool,
-      loop.scene ? edgeBadgeMarks(loop.scene, byId, loop.edgeMarks, loop.edgeFindings) : [],
-      (mark) => [
+      loop.scene ? edgeBadges(loop.scene, byId, loop.edgeMarks, loop.edgeFindings) : [],
+      (badge) => [
         {
-          slot: mark.kind,
-          glyph: mark.kind === "finding" ? findingGlyph() : asyncGlyph(),
-          centre: projector.project(mark.anchor),
-          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(mark.anchor)),
+          slot: badge.kind,
+          icon: badge.kind === "finding" ? findingIcon(badge.severity ?? "info") : asyncIcon(),
+          centre: projector.project(badge.anchor),
+          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(badge.anchor)),
         },
       ],
     );
 
     /*
-     * The mark beside each figure in a card's body.
+     * The icon beside each figure in a card's body.
      *
      * Its own pool, because a node draws up to five of these and the two pools above
-     * draw one each — a shared pool would evict a body mark whenever the type mark for
+     * draw one each — a shared pool would evict a body icon whenever the type icon for
      * the same node changed. The rows come from `bodyRowsFor`, the same function the
-     * text is placed from, so a mark cannot end up beside the wrong word.
+     * text is placed from, so an icon cannot end up beside the wrong word.
      */
-    drawGlyphs(icons, rowGlyphPool, drawables, (drawable) => {
+    drawIcons(icons, rowIconPool, drawables, (drawable) => {
       const layout = cardBodyLayout(drawable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(drawable.position));
 
       return bodyRowsFor(drawable.state, drawable.component?.archetype).flatMap((row, index) => {
         const slot = layout.rows[index];
-        const glyph = rowGlyphFor(row);
-        if (!slot || !glyph) return [];
+        const icon = rowIconFor(row);
+        if (!slot || !icon) return [];
 
         return [
-          { slot: `row${index.toString()}`, glyph, centre: projector.project(slot.glyph), radius },
+          { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
         ];
       });
     });

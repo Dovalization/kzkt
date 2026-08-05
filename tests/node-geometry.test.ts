@@ -9,7 +9,7 @@ import {
   statusBadgeGroupBounds,
   TYPE_ICON_RADIUS,
   typeIconCentre,
-} from "@/engine/node-chrome";
+} from "@/engine/node-frame";
 import {
   BODY_GLYPH_RADIUS,
   cardBodyLayout,

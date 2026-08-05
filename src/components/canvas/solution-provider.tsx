@@ -35,7 +35,7 @@ import type { ReactNode } from "react";
  * edge ids, and a rule matches on topology and solved state together. Handing
  * both out from one place means those readers cannot pair a fresh scene with a
  * stale answer, and it keeps this the only whole-scene subscriber in the
- * chrome: a second one would be a second entry on `check-code-style.ts`'s
+ * frame: a second one would be a second entry on `check-code-style.ts`'s
  * `WHOLE_SCENE_SUBSCRIBERS`, and an exemption list is exactly where a rule
  * quietly stops meaning what it says.
  */

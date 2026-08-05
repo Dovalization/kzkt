@@ -11,7 +11,7 @@ import type { Point } from "./projection";
  * That is also the reading order the whole layout is built on: identity above, mechanism
  * inside, consequences below.
  *
- * `nodeHitBounds` lives here because it is the union of all three, and it is the chrome
+ * `nodeHitBounds` lives here because it is the union of all three, and it is the frame
  * that decides how far past the card the pointer reaches.
  *
  * Derived from `nodeBounds`, which is the whole of the dependency and runs one way.
@@ -107,40 +107,27 @@ export const nameAnchor = (position: Point): Point => ({
  * it a place a row of marks can go.
  */
 const BAND = {
-  radius: 9,
+  radius: 11,
   gap: 7,
   /**
    * Between two discs' edges INSIDE a group, and negative: they overlap.
    *
-   * It was 3, which read as three marks that happened to line up. Overlapping
-   * makes the run one object — stacked coins rather than a queue — which is what
-   * the group is: three reds are one claim about the node, and the hover answers
-   * for all of them at once.
+   * Overlapping makes the run one object — stacked coins rather than a queue —
+   * which is what the group is: three reds are one claim about the node, and
+   * the hover answers for all of them at once.
    *
    * The overlap is legible rather than muddy because every disc is stroked in the
    * FIELD colour, so each one cuts a clean edge out of the one behind it. Drawn
    * right to left, so the LEFTMOST sits on top and the run fans out away from the
    * mark that leads it — `graph-layer` says why that direction.
    *
-   * Five of eighteen, and the ceiling is not a matter of taste — it is derived
-   * just below. A glyph sits at its disc's CENTRE, and with the leftmost mark on
-   * top each disc is covered from its left edge inward by exactly the overlap.
-   * So a glyph stays inside its own disc only while `overlap ≤ step − radius`,
-   * and past that it spills onto the neighbour, which is what "overlapping with
-   * the icons" looks like.
-   *
-   * The whole trade, measured:
-   *
-   *     overlap   3 (17%)   glyph 12px
-   *     overlap   4 (22%)   glyph 10px
-   *     overlap   5 (28%)   glyph  8px   ← here
-   *     overlap   6 (33%)   glyph  6px
-   *     overlap   7 (39%)   glyph  4px   unreadable
-   *
-   * Tightening this past 5 does not fail loudly; it just shrinks the shapes that
-   * carry which fault a mark is, until the run is a colour and nothing else.
+   * Radius went from 9 to 11 and this from -5 to -4 together — real icons
+   * (`ArrowBigDownDash`, `FlagTriangleRight`) need more room than a bare mark did, and
+   * tightening the overlap alone hits `STATUS_BADGE_GLYPH_RATIO`'s 0.55 cap without buying
+   * anything further. Past about -6 here the icon starts spilling onto the
+   * neighbouring disc — see the ratio's own derivation just below.
    */
-  spacing: -5,
+  spacing: -4,
   /**
    * Between two GROUPS, against 3 within one.
    *
