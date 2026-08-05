@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Doc, NumericValue, Unit } from "./shared";
+import { NumericValue, SchemaFileBase, Unit } from "./shared";
 
 export const TrafficClass = z.object({
   id: z.string(),
@@ -99,7 +99,7 @@ export const TeachingBeat = z.object({
 });
 export type TeachingBeat = z.infer<typeof TeachingBeat>;
 
-export const Scenario = Doc.extend({
+export const Scenario = SchemaFileBase.extend({
   schema: z.literal("sdc/scenario@1"),
   title: z.string(),
   difficulty: z.enum(["easy", "medium", "hard"]),

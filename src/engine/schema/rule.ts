@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { Archetype } from "./component";
 import { Container, Edge } from "./scene";
-import { Doc, NodeStatus } from "./shared";
+import { NodeStatus, SchemaFileBase } from "./shared";
 import { TrafficClass } from "./workload";
 
 /**
@@ -211,7 +211,7 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
 export const Severity = z.enum(["info", "warn", "error"]);
 export type Severity = z.infer<typeof Severity>;
 
-export const Rule = Doc.extend({
+export const Rule = SchemaFileBase.extend({
   schema: z.literal("sdc/rule@1"),
   severity: Severity,
   title: z.string(),

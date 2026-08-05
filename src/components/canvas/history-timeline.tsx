@@ -11,6 +11,7 @@ import { sceneAt } from "@/store/scene-store";
 
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScene } from "./scene-provider";
+import { useSolveInput } from "./solution-provider";
 
 /**
  * How a number moved while you were editing.
@@ -63,7 +64,15 @@ export function HistoryTimeline() {
   const base = useScene((state) => state.base);
   const history = useScene((state) => state.history);
   const cursor = useScene((state) => state.cursor);
-  const workload = useScene((state) => state.workload);
+  // The CURRENT scene's resolved workload, reused for every historical point
+  // rather than re-resolved per point. Sound only because `scenarioId` is
+  // invariant across a document's whole history — no command reads or writes
+  // it, and `sceneAt` always starts from `base` or a snapshot, both scenes
+  // carrying the same one `base` does. If a future command ever changes
+  // `scenarioId`, this stops being true and each point needs its own
+  // resolution again — `workloadForSolve(scenarioFor(scene.scenarioId),
+  // storeWorkload)` per point, the way this used to work.
+  const { workload } = useSolveInput();
 
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);

@@ -41,7 +41,7 @@
  * most, and it is now visible in four lines at the top of that file rather than
  * implied by a comment 900 lines up.
  *
- * Three names that were module-private are now visible here — `Doc`, `byClass`
+ * Three names that were module-private are now visible here — `SchemaFileBase`, `byClass`
  * and `componentDefBase` — because a sibling module needs each and `export *`
  * does not discriminate. They are construction material rather than document
  * vocabulary: nothing outside this folder should reach for them, and an

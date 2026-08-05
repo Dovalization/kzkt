@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { byClass, Doc, NumericValue } from "./shared";
+import { byClass, NumericValue, SchemaFileBase } from "./shared";
 
 export const LayoutHint = z.looseObject({
   x: z.number(),
@@ -198,7 +198,7 @@ export type Container = z.infer<typeof Container>;
  * in the scene, each requires surgery. It's a separate pinned input to
  * `solve()` instead — see SolveInput.
  */
-export const Scene = Doc.extend({
+export const Scene = SchemaFileBase.extend({
   schema: z.literal("sdc/scene@1"),
   title: z.string(),
   nodes: z.array(NodeInstance),

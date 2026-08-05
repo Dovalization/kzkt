@@ -278,11 +278,42 @@ on the record: `sceneAt` existed but was module-private with one caller, and
 sense that matters — the edit history stays session-only, as a decision with its
 reasoning in `CLAUDE.md` rather than as a gap.
 
-### Phase 4 — Scenarios, beats, and grading
+### Phase 4 — A scenario becomes a loadable problem
 
-The cold-start demo and onboarding path, plus solver test fixtures. Practice
-mode takes workload and SLOs from the Scenario; team mode takes them from the
-Scene. Mode is a session concern and must never leak into the document format.
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-4.md`.
+
+Narrower than this phase's name once promised. A picker seeds a fresh scene from a
+`Scenario`'s workload; its SLOs grade live against `solve()` output, the same way team
+mode's findings already stream live; one real scenario ships in `registry/scenarios/` to
+prove the pipeline against something that isn't a fixture. `Scenario` has been a complete,
+unimported schema since Phase 0 — this phase is almost entirely wiring, not invention.
+
+| Step                                         | State   |
+| -------------------------------------------- | ------- |
+| 0. Registry — scenario validation            | done    |
+| 1. Author one scenario                       | done    |
+| 2. Solve input — scenario overrides workload | done    |
+| 3. SLO readout                               | planned |
+| 4. Brief and requirements surface            | planned |
+| 5. Entry point — the picker                  | planned |
+| 6. Corpus and tests                          | planned |
+
+The withhold-until-submit practice-mode gate and the guided `beats` sequence — what the
+phase's original one-liner actually described — are decided out at the gate and split into
+**Phase 4.5**, the same way Phase 3 split off 3.5 rather than let a phase's closing date
+quietly redefine what it shipped.
+
+### Phase 4.5 — The practice-mode gate, and beats
+
+**Split out of Phase 4**, for the reason `docs/MILESTONE-4.md`'s own decisions table gives:
+withholding findings until submission and walking a scenario through its `beats` are a
+different mechanic from seeding a scene and grading it live, and neither has anywhere to
+attach without Phase 4's plumbing landing first. `TeachingBeat` stays declared and unused
+until this phase, the same way `owners` sits on nodes today.
+
+Not yet broken into steps — that waits until Phase 4 is closed and the shape of what it
+actually shipped is known, rather than guessed at from here.
 
 ### Phase 5 — Circuit breakers, fallbacks, cost
 

@@ -28,6 +28,7 @@ a number against reality.
 | `docs/MILESTONE-1.md` | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
 | `docs/MILESTONE-2.md` | Phase 2 in detail — retries and the fixed point. Closed.           |
 | `docs/MILESTONE-3.md` | Phase 3 in detail — rules, the matcher, interrogation. Closed.     |
+| `docs/MILESTONE-4.md` | Phase 4 in detail — a scenario as a loadable problem. Scoped.      |
 | `registry/`           | Real files that parse. Keep them valid — they're the test corpus.  |
 | `code-style.md`       | TypeScript, React and Next conventions. Binding, not aspirational. |
 | `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.   |
@@ -247,7 +248,11 @@ Don't resolve these silently — flag them.
   file and field, rather than in review
 - Async latency semantics — async edges currently sit outside the caller's budget
   entirely, which is wrong for request/reply-over-a-queue
-- Whether scenarios survive as onboarding material
+- ~~Whether scenarios survive as onboarding material~~ — **resolved (2026-08-04): yes,
+  scoped narrower than "onboarding" implies.** Phase 4 ships `Scenario` as a loadable
+  problem — a picker seeds a scene, SLOs grade live — without the withhold-until-submit
+  gate or `beats` the original phase name promised; those move to Phase 4.5.
+  `docs/MILESTONE-4.md`
 - Whether cost modelling lands day one or after the solver settles
 - **Container authoring.** Containers are visual grouping only — nothing in the UI
   creates one or assigns a child. `NodePredicate.inContainer` and

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Doc, NumericValue, Unit } from "./shared";
+import { NumericValue, SchemaFileBase, Unit } from "./shared";
 
 /**
  * Archetypes are the trick that keeps contributions data-only.
@@ -187,7 +187,7 @@ export type CapacitySpec = z.infer<typeof CapacitySpec>;
  */
 const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate"] as const;
 
-export const componentDefBase = Doc.extend({
+export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("sdc/component@1"),
   /** Stable id used by scenes: "storage.nosql", "cache.redis". */
   id: z.string(),

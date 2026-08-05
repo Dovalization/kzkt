@@ -1,8 +1,13 @@
 import { parse as parseYaml } from "yaml";
 
-import { type ComponentDef, type Rule } from "@/engine/schema";
+import { type ComponentDef, type Rule, type Scenario } from "@/engine/schema";
 
-import { RegistryError, validateComponent, validateRule } from "./registry-validate";
+import {
+  RegistryError,
+  validateComponent,
+  validateRule,
+  validateScenario,
+} from "./registry-validate";
 
 /**
  * YAML text in, validated document out. Build-time only — `scripts/build-registry.ts`
@@ -38,3 +43,6 @@ export const parseComponentFile = (text: string, filename: string): ComponentDef
 
 export const parseRuleFile = (text: string, filename: string): Rule =>
   validateRule(parseYamlDocument(text, filename), filename);
+
+export const parseScenarioFile = (text: string, filename: string): Scenario =>
+  validateScenario(parseYamlDocument(text, filename), filename);

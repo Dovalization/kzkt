@@ -1,6 +1,6 @@
 import { type z } from "zod";
 
-import { ComponentDef, Rule } from "@/engine/schema";
+import { ComponentDef, Rule, Scenario } from "@/engine/schema";
 
 /**
  * The registry trust boundary.
@@ -36,8 +36,8 @@ export class RegistryError extends Error {
   }
 }
 
-const validateAgainst = <T>(schema: z.ZodType<T>, document: unknown, filename: string): T => {
-  const result = schema.safeParse(document);
+const validateAgainst = <T>(schema: z.ZodType<T>, input: unknown, filename: string): T => {
+  const result = schema.safeParse(input);
 
   if (!result.success) {
     throw new RegistryError(filename, result.error.issues.map(formatIssue).join("\n"));
@@ -46,8 +46,8 @@ const validateAgainst = <T>(schema: z.ZodType<T>, document: unknown, filename: s
   return result.data;
 };
 
-export const validateComponent = (document: unknown, filename: string): ComponentDef =>
-  validateAgainst(ComponentDef, document, filename);
+export const validateComponent = (input: unknown, filename: string): ComponentDef =>
+  validateAgainst(ComponentDef, input, filename);
 
 /**
  * Same gate, same failure shape. A rule is data too, and the reason it matters
@@ -55,8 +55,17 @@ export const validateComponent = (document: unknown, filename: string): Componen
  * match — an empty comparison, a matcher arm that no longer exists — produces a
  * rule that validates and then quietly never fires, which reads as coverage.
  */
-export const validateRule = (document: unknown, filename: string): Rule =>
-  validateAgainst(Rule, document, filename);
+export const validateRule = (input: unknown, filename: string): Rule =>
+  validateAgainst(Rule, input, filename);
+
+/**
+ * Same gate again. A scenario is data too — a `Slo.metric` outside the closed
+ * five-value set, or a `difficulty` outside its three, would otherwise fail
+ * silently wherever it is first read rather than at the boundary everything
+ * else already fails at.
+ */
+export const validateScenario = (input: unknown, filename: string): Scenario =>
+  validateAgainst(Scenario, input, filename);
 
 /**
  * Ids are how documents get named from elsewhere, so a collision is not a merge
@@ -66,18 +75,15 @@ export const validateRule = (document: unknown, filename: string): Rule =>
  * `source` rather than a hardcoded directory, because the message is the whole
  * value here and pointing a contributor at the wrong folder wastes the message.
  */
-export const indexById = <T extends { id: string }>(
-  documents: T[],
-  source: string,
-): Map<string, T> =>
-  documents.reduce((registry, document) => {
-    if (registry.has(document.id)) {
+export const indexById = <T extends { id: string }>(items: T[], source: string): Map<string, T> =>
+  items.reduce((registry, item) => {
+    if (registry.has(item.id)) {
       throw new Error(
-        `${source}: duplicate id "${document.id}" — ids are how these get referenced, so they have to be unique`,
+        `${source}: duplicate id "${item.id}" — ids are how these get referenced, so they have to be unique`,
       );
     }
 
-    return registry.set(document.id, document);
+    return registry.set(item.id, item);
   }, new Map<string, T>());
 
 /**

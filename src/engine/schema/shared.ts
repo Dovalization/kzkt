@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * The vocabulary the other schema modules are built from.
  *
- * `Doc` and `byClass` are exported for them rather than for consumers — they
+ * `SchemaFileBase` and `byClass` are exported for them rather than for consumers — they
  * are construction material, not part of the document format, and `index.ts`
  * is what the format is read from.
  */
@@ -52,7 +52,7 @@ export const byClass = <T extends z.ZodType>(inner: T) =>
     }),
   ]);
 
-export const Doc = z.object({
+export const SchemaFileBase = z.object({
   /** e.g. "sdc/component@1" — every file self-identifies for migration. */
   schema: z.string(),
   id: z.string(),

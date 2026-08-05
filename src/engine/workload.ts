@@ -98,3 +98,72 @@ export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
     ],
   };
 }
+
+/** A workload's read/write split, when its classes reduce to exactly that. */
+export interface SimpleWorkload {
+  source: string;
+  /** 0 is all reads, 1 is all writes. */
+  writeShare: number;
+}
+
+export const READ_CLASS_ID = "read";
+export const WRITE_CLASS_ID = "write";
+
+const FLOAT_TOLERANCE = 1e-6;
+
+/** Narrows a class to its share, ruling out the absolute-rate arm of `rate`. */
+const shareOf = (trafficClass: TrafficClass): number | undefined =>
+  "share" in trafficClass.rate ? trafficClass.rate.share : undefined;
+
+/**
+ * Detected from shape rather than carried as its own field on `WorkloadSpec` —
+ * `classes` stays the one source of truth, so a workload authored by hand as
+ * two classes is exactly as "simple" as one the ratio control itself wrote.
+ *
+ * Matches one class at full share (the un-split default `createDefaultWorkload`
+ * still produces) or two — one read, one write, same entry point, sharing the
+ * traffic slider and summing to the whole of it. Anything else — a third class,
+ * an absolute rate, two sources, two classes of the same kind — falls through
+ * to the full editor, same as it always has.
+ */
+export const simpleWorkloadOf = (workload: WorkloadSpec): SimpleWorkload | undefined => {
+  const { classes } = workload;
+  if (classes.length < 1 || classes.length > 2) return undefined;
+
+  const source = classes[0]?.source;
+  if (source === undefined || classes.some((each) => each.source !== source)) return undefined;
+
+  if (classes.length === 1) {
+    const [only] = classes;
+    if (!only) return undefined;
+    const share = shareOf(only);
+    if (share === undefined || Math.abs(share - 1) > FLOAT_TOLERANCE) return undefined;
+    return { source, writeShare: (only.kind ?? "read") === "write" ? 1 : 0 };
+  }
+
+  const [first, second] = classes;
+  if (!first || !second) return undefined;
+  const firstKind = first.kind ?? "read";
+  const secondKind = second.kind ?? "read";
+  if (firstKind === secondKind) return undefined;
+
+  const firstShare = shareOf(first);
+  const secondShare = shareOf(second);
+  if (firstShare === undefined || secondShare === undefined) return undefined;
+  if (Math.abs(firstShare + secondShare - 1) > FLOAT_TOLERANCE) return undefined;
+
+  return { source, writeShare: firstKind === "write" ? firstShare : secondShare };
+};
+
+/**
+ * The two classes a read/write ratio expands into.
+ *
+ * Fixed ids rather than minted ones, so moving the slider back and forth is
+ * idempotent — `simpleWorkloadOf` reads the same pair back out — instead of
+ * accumulating a fresh id on every edit the way `mintClassId` does for the
+ * full editor.
+ */
+export const classesForRatio = (source: string, writeShare: number): TrafficClass[] => [
+  { id: READ_CLASS_ID, label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
+  { id: WRITE_CLASS_ID, label: "Writes", source, kind: "write", rate: { share: writeShare } },
+];

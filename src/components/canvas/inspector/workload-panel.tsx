@@ -1,30 +1,25 @@
 "use client";
 
+import { useState } from "react";
+
+import { Eye, Pencil } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { classesForRatio, simpleWorkloadOf } from "@/engine/workload";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { toCssColour, TRACK_COLOUR } from "@/render/palette";
 
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
+import { useScenario } from "../solution-provider";
 import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
+import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
+import { TrackHealthKey } from "./track-health-key";
 
 import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
-
-/**
- * What the colours on a track mean, in the order they get worse.
- *
- * Drawn from `TRACK_COLOUR` rather than from Tailwind tokens, so the key and the
- * canvas cannot drift — the one failure mode `palette` calls worse than having
- * no legend at all.
- */
-const TRACK_KEY: [keyof typeof TRACK_COLOUR, string][] = [
-  ["healthy", "keeping up"],
-  ["degraded", "retrying"],
-  ["failing", "losing requests"],
-];
+import type { SimpleWorkload } from "@/engine/workload";
 
 /**
  * Where a traffic class comes from.
@@ -52,6 +47,14 @@ interface ClassRowProps {
   sourceOptions: readonly { id: string; label: string }[];
   onChange: (index: number, next: TrafficClass) => void;
   onRemove: (index: number) => void;
+}
+
+interface SimpleWorkloadFieldsProps {
+  simple: SimpleWorkload;
+  sourceOptions: readonly { id: string; label: string }[];
+  onSourceChange: (source: string) => void;
+  onWriteShareChange: (writeShare: number) => void;
+  onCustomize: () => void;
 }
 
 const RATE_OPTIONS = [
@@ -87,14 +90,41 @@ export function WorkloadPanel() {
   // drag, so this panel re-renders when someone adds or renames a node rather
   // than on every frame of a move.
   const nodes = useScene((state) => state.scene.nodes);
+  // Only meaningful once the shape stops being simple — see `useAdvanced` below.
+  const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
     label: nodeLabel(node.id, { nodes }, REGISTRY),
   }));
 
+  // A scenario's workload wins over whatever the store has, the same way it
+  // wins for `solve()` — both read `useScenario()`, the one place that
+  // question gets asked. Editing it here would change nothing solve() reads,
+  // so there is nothing here to edit while it is set.
+  const scenario = useScenario();
+  if (scenario) {
+    return <ScenarioWorkloadPanel scenario={scenario} sourceOptions={sourceOptions} />;
+  }
+
   const commit = (next: WorkloadSpec) => {
     store.getState().setWorkload(next);
+  };
+
+  const simple = simpleWorkloadOf(workload);
+  // The full editor whenever the shape can't be a ratio, or the reader asked
+  // for it — never the reverse: a shape that stops being simple mid-edit (a
+  // third class added) does not snap back on its own.
+  const useAdvanced = userWantsAdvanced || !simple;
+
+  const setSimpleSource = (source: string) => {
+    if (!simple) return;
+    commit({ ...workload, classes: classesForRatio(source, simple.writeShare) });
+  };
+
+  const setWriteShare = (writeShare: number) => {
+    if (!simple) return;
+    commit({ ...workload, classes: classesForRatio(simple.source, writeShare) });
   };
 
   const setClassAt = (index: number, next: TrafficClass) => {
@@ -153,27 +183,59 @@ export function WorkloadPanel() {
           </span>
         </label>
 
-        {workload.classes.map((trafficClass, index) => (
-          <ClassRow
-            key={trafficClass.id}
-            trafficClass={trafficClass}
-            index={index}
+        {useAdvanced ? (
+          <>
+            {workload.classes.map((trafficClass, index) => (
+              <ClassRow
+                key={trafficClass.id}
+                trafficClass={trafficClass}
+                index={index}
+                sourceOptions={sourceOptions}
+                onChange={setClassAt}
+                onRemove={removeClassAt}
+              />
+            ))}
+
+            {workload.classes.length === 0 && (
+              <p className="text-sm leading-relaxed text-muted-foreground/70">
+                No classes, so nothing enters the graph and every node reads idle. Add one to put
+                traffic back on the board.
+              </p>
+            )}
+
+            <Button variant="outline" size="sm" onClick={addClass} className="self-start">
+              Add a class
+            </Button>
+
+            {/*
+              Only when the reader asked their way in — a shape that fell out of
+              "simple" on its own (a third class, a fixed rate) has nowhere to go
+              back to without losing what made it not-simple.
+            */}
+            {simple && userWantsAdvanced && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setUserWantsAdvanced(false);
+                }}
+                className="self-start"
+              >
+                Back to read/write split
+              </Button>
+            )}
+          </>
+        ) : (
+          <SimpleWorkloadFields
+            simple={simple}
             sourceOptions={sourceOptions}
-            onChange={setClassAt}
-            onRemove={removeClassAt}
+            onSourceChange={setSimpleSource}
+            onWriteShareChange={setWriteShare}
+            onCustomize={() => {
+              setUserWantsAdvanced(true);
+            }}
           />
-        ))}
-
-        {workload.classes.length === 0 && (
-          <p className="text-sm leading-relaxed text-muted-foreground/70">
-            No classes, so nothing enters the graph and every node reads idle. Add one to put
-            traffic back on the board.
-          </p>
         )}
-
-        <Button variant="outline" size="sm" onClick={addClass} className="self-start">
-          Add a class
-        </Button>
 
         {/*
         The other half of the key, said ONCE rather than per class.
@@ -188,6 +250,61 @@ export function WorkloadPanel() {
       */}
         {workload.classes.length > 0 && <TrackHealthKey />}
       </section>
+    </>
+  );
+}
+
+/**
+ * The common case: one entry point, one number, one slider between reads and
+ * writes. What most designs actually needed from the full class editor below —
+ * a third class or a second source is now the exception that opens it, rather
+ * than the tax every workload paid to reach a split at all.
+ */
+function SimpleWorkloadFields({
+  simple,
+  sourceOptions,
+  onSourceChange,
+  onWriteShareChange,
+  onCustomize,
+}: SimpleWorkloadFieldsProps) {
+  const writePercent = Math.round(simple.writeShare * 100);
+
+  return (
+    <>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-muted-foreground">Enters at</span>
+        <FieldSelect
+          value={simple.source}
+          options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
+          onValueChange={onSourceChange}
+        />
+      </label>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm text-muted-foreground">Read / write split</span>
+        <div className="flex items-center gap-2">
+          <Eye aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={writePercent}
+            onChange={(event) => {
+              onWriteShareChange(event.target.valueAsNumber / 100);
+            }}
+            className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary"
+          />
+          <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </div>
+        <span className="font-mono text-sm text-muted-foreground/70 tabular-nums">
+          {100 - writePercent}% reads · {writePercent}% writes
+        </span>
+      </div>
+
+      <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
+        Customize traffic classes
+      </Button>
     </>
   );
 }
@@ -302,38 +419,5 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
         />
       </label>
     </div>
-  );
-}
-
-/**
- * The health ramp, as three chips.
- *
- * The board's colours mean how traffic is FARING, not which class it is — the
- * reallocation that made this key necessary. A reader who has learnt the old one
- * has to be told, and a reader who has learnt neither gets it here.
- */
-function TrackHealthKey() {
-  return (
-    <>
-      <Separator className="opacity-60" />
-      <div className="flex flex-col gap-1 pt-3">
-        <span className="text-sm text-muted-foreground">Track colour</span>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {TRACK_KEY.map(([level, meaning]) => (
-            <span
-              key={level}
-              className="flex items-center gap-1.5 text-sm text-muted-foreground/70"
-            >
-              <span
-                aria-hidden
-                className="h-[3px] w-4 shrink-0 rounded-full"
-                style={{ backgroundColor: toCssColour(TRACK_COLOUR[level]) }}
-              />
-              {meaning}
-            </span>
-          ))}
-        </div>
-      </div>
-    </>
   );
 }

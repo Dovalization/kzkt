@@ -1,4 +1,4 @@
-import { type Scene } from "./schema";
+import { type Scenario, type Scene } from "./schema";
 
 /**
  * A new scene, seeded with a single `client` node.
@@ -41,5 +41,42 @@ export function createSeedScene(idFactory: () => string, title = "Untitled desig
       },
     ],
     edges: [],
+  };
+}
+
+/**
+ * The id every scenario-seeded scene's entry node carries.
+ *
+ * `createSeedScene`'s node id is minted by `idFactory` — different every
+ * time, because an ordinary new design has no document naming it in advance.
+ * A `Scenario`'s `workload.classes[].source` is written once, ahead of any
+ * scene that will ever answer it, so it needs a fixed target instead of a
+ * random one. Every scenario in the corpus writes `source: client` on that
+ * assumption; this constant is where that assumption is kept true rather than
+ * repeated as a string literal in each one.
+ */
+export const SCENARIO_ENTRY_NODE_ID = "client";
+
+/**
+ * A new scene seeded from a `Scenario` rather than from nothing.
+ *
+ * Deliberately not `createSeedScene` with an extra argument: the two mint the
+ * entry node's id from opposite sources — random here would be wrong for the
+ * same reason fixed would be wrong there — and a shared function hiding that
+ * behind a parameter reads as one case of the other rather than as the two
+ * different guarantees they are.
+ *
+ * Only `scene.id` still comes from `idFactory`. Invariant 1 forbids unseeded
+ * randomness in `engine/`, and a scene's own id has no fixed convention to
+ * fall back on the way the entry node's does.
+ */
+export function createScenarioSeedScene(idFactory: () => string, scenario: Scenario): Scene {
+  return {
+    schema: "sdc/scene@1",
+    id: idFactory(),
+    title: scenario.title,
+    nodes: [{ id: SCENARIO_ENTRY_NODE_ID, component: "traffic.client", replicas: 1 }],
+    edges: [],
+    scenarioId: scenario.id,
   };
 }

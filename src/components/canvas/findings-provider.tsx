@@ -6,8 +6,7 @@ import { ruleContext } from "@/engine/rules/context";
 import { collectFindings } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/lib/registry";
 
-import { useScene } from "./scene-provider";
-import { useSolution, useSolvedScene } from "./solution-provider";
+import { useSolution, useSolvedScene, useSolveInput } from "./solution-provider";
 
 import type { Finding } from "@/engine/schema";
 import type { ReactNode } from "react";
@@ -39,9 +38,12 @@ interface FindingsProviderProps {
 export function FindingsProvider({ children }: FindingsProviderProps) {
   const scene = useSolvedScene();
   const solution = useSolution();
-  // For `carriesKind` — which classes are writes. The solution already moves
-  // when the workload does, so this adds no recompute the memo did not do.
-  const workload = useScene((state) => state.workload);
+  // For `carriesKind` — which classes are writes. The RESOLVED workload —
+  // `useSolveInput().workload` — so a scenario-seeded scene's rules key off
+  // the same classes solve() actually ran, not whatever the store's own
+  // workload happens to hold underneath it. The solution already moves when
+  // the resolved workload does, so this adds no recompute the memo did not do.
+  const { workload } = useSolveInput();
 
   const findings = useMemo(
     () => collectFindings(RULES, ruleContext(scene, solution, REGISTRY, workload)),

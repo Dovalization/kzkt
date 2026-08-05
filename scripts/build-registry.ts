@@ -28,21 +28,21 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { RegistryError, validateComponent, validateRule } from "../src/lib/registry-validate";
+import {
+  RegistryError,
+  validateComponent,
+  validateRule,
+  validateScenario,
+} from "../src/lib/registry-validate";
 import { parseYamlDocument } from "../src/lib/registry-yaml";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_FILE = join(ROOT, "src", "lib", "registry.generated.ts");
 
-/**
- * `scenarios/` is still unvalidated: `Scenario` is a schema, but nothing loads
- * one yet and no file exists to validate, so wiring it now would be wiring
- * against nothing. It joins the `validate` column in Phase 4.
- */
 const SOURCES = [
   { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: validateComponent },
   { dir: "rules", constant: "RULE_DOCUMENTS", validate: validateRule },
-  { dir: "scenarios", constant: "SCENARIO_DOCUMENTS", validate: null },
+  { dir: "scenarios", constant: "SCENARIO_DOCUMENTS", validate: validateScenario },
 ] as const;
 
 /**
@@ -75,9 +75,7 @@ const readDirectory = (dir: string) => {
 const collect = () =>
   SOURCES.map(({ dir, constant, validate }) => {
     const files = readDirectory(dir);
-
-    if (validate)
-      files.forEach(({ name, document }) => validate(document, `registry/${dir}/${name}`));
+    files.forEach(({ name, document }) => validate(document, `registry/${dir}/${name}`));
 
     return { dir, constant, files };
   });

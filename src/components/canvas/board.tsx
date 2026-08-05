@@ -25,8 +25,8 @@ import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
 import { LegendPopover } from "./legend-popover";
-import { useScene, useSceneStore } from "./scene-provider";
-import { useSolution, useSolvedScene } from "./solution-provider";
+import { useSceneStore } from "./scene-provider";
+import { useSolution, useSolvedScene, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { ComponentDef } from "@/engine/schema";
@@ -118,13 +118,25 @@ export function Board() {
    *
    * `setsCallerWait` alone is a spanning forest — every node's worst call is
    * flagged, on the path or not — so the walk from the workload's sources is
-   * what turns it into the thing the board claims to show.
+   * what turns it into the thing the board claims to show. The RESOLVED
+   * workload — `useSolveInput().workload` — so the walk starts from the same
+   * sources `solution` was actually computed against.
    */
-  const workload = useScene((state) => state.workload);
+  const { workload } = useSolveInput();
   const criticalEdges = useMemo(
     () => criticalPathEdges(solvedScene, solution.edges, sourceNodeIdsOf(workload)),
     [solvedScene, solution, workload],
   );
+
+  /**
+   * Which classes are writes, for the renderer's dash pattern. The same
+   * RESOLVED `workload` `criticalEdges` above reads — not `state.workload`
+   * pulled fresh from an imperative store subscription, which is how a
+   * scenario-seeded scene's dash pattern went stale the first time this was
+   * written: the store's own workload can sit untouched while `scenarioId`
+   * changes what is actually in effect.
+   */
+  const writeClasses = useMemo(() => writeClassIdsOf(workload), [workload]);
 
   /**
    * The live scene handle, and the latest solution for the creation path to
@@ -141,6 +153,7 @@ export function Board() {
   const edgeMarksRef = useRef(edgeMarks);
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
+  const writeClassesRef = useRef(writeClasses);
 
   useEffect(() => {
     solutionRef.current = solution;
@@ -160,6 +173,11 @@ export function Board() {
     criticalEdgesRef.current = criticalEdges;
     viewRef.current?.update({ criticalEdges });
   }, [criticalEdges]);
+
+  useEffect(() => {
+    writeClassesRef.current = writeClasses;
+    viewRef.current?.update({ writeClasses });
+  }, [writeClasses]);
 
   useEffect(() => {
     edgeMarksRef.current = edgeMarks;
@@ -214,7 +232,7 @@ export function Board() {
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        writeClasses: writeClassIdsOf(sceneStore.getState().workload),
+        writeClasses: writeClassesRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingFor(gesture, sceneStore),
         speed: speedFactor,
@@ -227,13 +245,13 @@ export function Board() {
       return created;
     });
 
+    // `writeClasses` used to have its own arm here, resolved straight from
+    // the store. It reads through `useSolveInput()` and its own effect now —
+    // see `writeClassesRef` above — the same path `criticalEdges` and every
+    // other pushed value already took, rather than a second resolution this
+    // subscription had to keep in step with theirs by hand.
     const unsubscribeScene = sceneStore.subscribe((state, previous) => {
       if (state.scene !== previous.scene) update({ scene: state.scene });
-      // Its own arm: the workload is not part of the scene (invariant 4), so
-      // editing a class changes nothing `state.scene` can report.
-      if (state.workload !== previous.workload) {
-        update({ writeClasses: writeClassIdsOf(state.workload) });
-      }
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {

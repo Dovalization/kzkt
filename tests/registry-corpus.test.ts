@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Archetype } from "@/engine/schema";
-import { loadComponentRegistry, loadRuleRegistry } from "@/lib/registry";
-import { parseComponentFile, parseRuleFile } from "@/lib/registry-yaml";
+import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/lib/registry-yaml";
 
 /**
  * The registry files are the test corpus, so they have to stay valid.
@@ -23,6 +23,9 @@ const parseBroken = (file: string) =>
 
 const parseBrokenRule = (file: string) =>
   parseRuleFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
+
+const parseBrokenScenario = (file: string) =>
+  parseScenarioFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
 
 describe("registry/components", () => {
   const registry = loadComponentRegistry();
@@ -127,5 +130,34 @@ describe("a malformed rule", () => {
 
   it("rejects a severity outside the scale the ranking depends on", () => {
     expect(() => parseBrokenRule("rule-unknown-severity.yaml")).toThrow(/severity/);
+  });
+});
+
+describe("registry/scenarios", () => {
+  it("loads exactly the one scenario Milestone 4 step 1 authored", () => {
+    const scenarios = loadScenarioRegistry();
+
+    expect(scenarios.size).toBe(1);
+    expect(scenarios.has("feed.read-path")).toBe(true);
+  });
+
+  it("keys every scenario by its own id", () => {
+    [...loadScenarioRegistry().entries()].forEach(([id, scenario]) => expect(scenario.id).toBe(id));
+  });
+});
+
+describe("a malformed scenario", () => {
+  it("names the file, the same way a component and a rule do", () => {
+    expect(() => parseBrokenScenario("scenario-unknown-metric.yaml")).toThrow(
+      /tests\/fixtures\/broken\/scenario-unknown-metric\.yaml/,
+    );
+  });
+
+  it("rejects an SLO metric outside the five the solver actually reports", () => {
+    // "latency" is the word a contributor reaches for; `p95`/`p99` name which
+    // percentile, and the solver has no field called just that.
+    expect(() => parseBrokenScenario("scenario-unknown-metric.yaml")).toThrow(
+      /slos\.0\.metric[\s\S]*expected one of/,
+    );
   });
 });

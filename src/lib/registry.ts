@@ -1,7 +1,13 @@
-import { type ComponentDef, type Rule } from "@/engine/schema";
+import { type ComponentDef, type Rule, type Scenario } from "@/engine/schema";
 
-import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS } from "./registry.generated";
-import { checkSupersession, indexById, validateComponent, validateRule } from "./registry-validate";
+import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./registry.generated";
+import {
+  checkSupersession,
+  indexById,
+  validateComponent,
+  validateRule,
+  validateScenario,
+} from "./registry-validate";
 
 /**
  * The runtime registry. Reads the documents the build emitted and validates
@@ -50,6 +56,19 @@ export const loadRuleRegistry = (): Rule[] => {
 };
 
 /**
+ * Keyed by id like components, unlike rules — a scenario is looked up by the
+ * one a scene names in `scenarioId`, not walked in full the way the matcher
+ * walks every rule.
+ */
+export const loadScenarioRegistry = (): Map<string, Scenario> =>
+  indexById(
+    Object.entries(SCENARIO_DOCUMENTS).map(([name, document]) =>
+      validateScenario(document, `registry/scenarios/${name}`),
+    ),
+    "registry/scenarios",
+  );
+
+/**
  * One shared instance for the client tree, so every consumer gets the same
  * `Map` identity. Called per module it re-runs Zod over every component and
  * hands back a distinct map, which breaks any memo keyed on the registry. It is
@@ -59,6 +78,18 @@ export const CLIENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry(
 
 /** Same reasoning, same lifetime — static for the life of the bundle. */
 export const CLIENT_RULES: Rule[] = loadRuleRegistry();
+
+/**
+ * Same reasoning, same lifetime — static for the life of the bundle.
+ *
+ * `scenarioFor` and `workloadForSolve` used to live here too. Moved to
+ * `solution-provider.tsx` — colocated with the one place either is called
+ * from in production — once step 2's later cleanup left that the only
+ * caller. This module still owns loading and holding the registry; resolving
+ * one of its documents against a specific scene is a different question,
+ * and now has a different home.
+ */
+export const CLIENT_SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
 
 /**
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into

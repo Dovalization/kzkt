@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { solve } from "@/engine/solver";
-import { classEntryRates, createDefaultWorkload } from "@/engine/workload";
+import {
+  classEntryRates,
+  classesForRatio,
+  createDefaultWorkload,
+  simpleWorkloadOf,
+} from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 
 import type { Scene, WorkloadSpec } from "@/engine/schema";
@@ -92,5 +97,93 @@ describe("the default workload", () => {
     expect(workload.classes).toHaveLength(1);
     expect(only?.source).toBe("seed-node");
     expect(only?.scalesWithTraffic).toBe(true);
+  });
+});
+
+describe("the read/write split", () => {
+  it("reads the un-split default as 0% writes, without touching it", () => {
+    // The point of the whole detection: a workload nobody has split yet stays
+    // exactly the one class `createDefaultWorkload` wrote, and the panel can
+    // still show it as a ratio.
+    const workload = createDefaultWorkload("client");
+
+    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 0 });
+    expect(workload.classes).toHaveLength(1);
+  });
+
+  it("reads a lone write-only class as 100% writes", () => {
+    const workload: WorkloadSpec = {
+      rps: 2000,
+      classes: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
+    };
+
+    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 1 });
+  });
+
+  it("round-trips a ratio through the two classes it expands into", () => {
+    const classes = classesForRatio("client", 0.3);
+    const workload: WorkloadSpec = { rps: 2000, classes };
+
+    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 0.3 });
+  });
+
+  it("mints the same two ids however the ratio moves, so re-splitting is idempotent", () => {
+    const first = classesForRatio("client", 0.1).map((each) => each.id);
+    const second = classesForRatio("client", 0.9).map((each) => each.id);
+
+    expect(first).toEqual(second);
+    expect(first).toEqual(["read", "write"]);
+  });
+
+  it("is not simple past two classes", () => {
+    const workload: WorkloadSpec = {
+      rps: 2000,
+      classes: [
+        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
+        { id: "write", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
+        { id: "batch", label: "Batch", source: "worker", rate: { rps: 500 } },
+      ],
+    };
+
+    expect(simpleWorkloadOf(workload)).toBeUndefined();
+  });
+
+  it("is not simple when both classes are the same kind", () => {
+    const workload: WorkloadSpec = {
+      rps: 2000,
+      classes: [
+        { id: "a", label: "A", source: "client", kind: "read", rate: { share: 0.5 } },
+        { id: "b", label: "B", source: "client", kind: "read", rate: { share: 0.5 } },
+      ],
+    };
+
+    expect(simpleWorkloadOf(workload)).toBeUndefined();
+  });
+
+  it("is not simple when the two classes enter at different nodes", () => {
+    // The exact case the open class array exists for — batch traffic entering
+    // from a scheduler rather than the client — and it has to fall through to
+    // the full editor rather than silently collapsing to one entry point.
+    const workload: WorkloadSpec = {
+      rps: 2000,
+      classes: [
+        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
+        { id: "write", label: "Writes", source: "worker", kind: "write", rate: { share: 0.3 } },
+      ],
+    };
+
+    expect(simpleWorkloadOf(workload)).toBeUndefined();
+  });
+
+  it("is not simple when a class carries a fixed rate instead of a share", () => {
+    const workload: WorkloadSpec = {
+      rps: 2000,
+      classes: [
+        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
+        { id: "write", label: "Writes", source: "client", kind: "write", rate: { rps: 300 } },
+      ],
+    };
+
+    expect(simpleWorkloadOf(workload)).toBeUndefined();
   });
 });

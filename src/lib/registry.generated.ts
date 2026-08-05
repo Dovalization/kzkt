@@ -26,5 +26,5 @@ export const RULE_DOCUMENTS: Record<string, unknown> = {
 };
 
 export const SCENARIO_DOCUMENTS: Record<string, unknown> = {
-
+  "feed-read-path.yaml": {"schema":"sdc/scenario@1","id":"feed.read-path","title":"The feed, under load","difficulty":"easy","brief":"A social feed's read path. Most scrolls hit the same handful of hot posts, and the traffic that matters is the traffic after launch, not before it.","requirements":["Keep the read path fast as traffic grows","Don't lose more than 1 in 100 requests"],"workload":{"rps":2000,"classes":[{"id":"read","label":"Reads","source":"client","kind":"read","rate":{"share":0.95}},{"id":"write","label":"Writes","source":"client","kind":"write","rate":{"share":0.05}}]},"slos":[{"metric":"p99","op":"<=","value":200,"unit":"ms"},{"metric":"errorRate","op":"<=","value":1,"unit":"percent"}]},
 };

@@ -10,8 +10,7 @@ import { MAX_SPEED_FACTOR } from "@/render/flow-dashes";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useScene } from "./scene-provider";
-import { useSolution } from "./solution-provider";
+import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { ClassEntryRate } from "@/engine/workload";
 
@@ -48,7 +47,13 @@ interface ClassReadoutProps {
 }
 
 export function TrafficBar() {
-  const workload = useScene((state) => state.workload);
+  // The RESOLVED workload — `useSolveInput().workload`, not the store's raw
+  // `state.workload` — so this breakdown is provably the same claim `solve()`
+  // answered rather than a second reading that can disagree with it. A
+  // scenario-seeded scene is the case that split the two: the store still
+  // carries its own workload underneath, but solve() and this bar both have
+  // to show the scenario's.
+  const { workload } = useSolveInput();
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   const speedFactor = useInteraction((state) => state.speedFactor);

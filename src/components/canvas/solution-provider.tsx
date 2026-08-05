@@ -3,13 +3,49 @@
 import { createContext, useContext, useMemo } from "react";
 
 import { solve } from "@/engine/solver";
-import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/lib/registry";
 
 import { useInteraction } from "./interaction-provider";
 import { useScene } from "./scene-provider";
 
-import type { Scene, SolveInput, SolveResult } from "@/engine/schema";
+import type { Scenario, Scene, SolveInput, SolveResult, WorkloadSpec } from "@/engine/schema";
 import type { ReactNode } from "react";
+
+/**
+ * The scenario a scene names, if it names one the registry still has.
+ *
+ * Exported for `tests/solution-provider.test.ts` only — `SolutionProvider`
+ * below is the one production caller, which is exactly why this lives here
+ * now rather than in `lib/registry.ts` beside `CLIENT_SCENARIOS`: resolving
+ * one of the registry's documents against a specific scene is this file's
+ * question, not the registry-loading module's.
+ */
+export const scenarioFor = (scenarioId: string | undefined): Scenario | undefined =>
+  scenarioId === undefined ? undefined : CLIENT_SCENARIOS.get(scenarioId);
+
+/**
+ * The workload `solve()` should actually use, given whichever scenario (if
+ * any) is already resolved.
+ *
+ * Takes `scenario` rather than a `Scene`, so `SolutionProvider` — which
+ * needs one resolved for `useScenario()` anyway — is not paying for a
+ * second `scenarioFor` lookup just to ask this question too. Live, not
+ * baked in — the same reference-by-id `ComponentDef` and `Rule` already
+ * get, resolved fresh every time rather than copied once into the scene. A
+ * scenario that gets a number corrected reaches every scene that ever
+ * answered it, the same way fixing a component's `rpsPerReplica` does.
+ *
+ * Falls back to `storeWorkload` when there is no scenario — invariant 6, a
+ * stale reference lowers confidence, never availability. For a
+ * scenario-seeded scene that fallback is a snapshot of `scenario.workload`
+ * taken at pick time, not the generic default, so losing the live link
+ * degrades to "the numbers stop updating" rather than "the traffic shape
+ * silently resets."
+ */
+export const workloadForSolve = (
+  scenario: Scenario | undefined,
+  storeWorkload: WorkloadSpec,
+): WorkloadSpec => scenario?.workload ?? storeWorkload;
 
 /**
  * The current answer, computed once and shared.
@@ -43,6 +79,8 @@ interface Solved {
   /** The whole pinned input, not just the scene — see `useSolveInput`. */
   input: SolveInput;
   solution: SolveResult;
+  /** The scenario `input.workload` came from, if it came from one — see `useScenario`. */
+  scenario: Scenario | undefined;
 }
 
 const SolutionContext = createContext<Solved | null>(null);
@@ -53,8 +91,22 @@ interface SolutionProviderProps {
 
 export function SolutionProvider({ children }: SolutionProviderProps) {
   const scene = useScene((state) => state.scene);
-  const workload = useScene((state) => state.workload);
+  const storeWorkload = useScene((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
+  // A scenario's own workload wins over the store's when the scene names one.
+  // The traffic slider still multiplies whichever is in effect; a scenario
+  // pins the SHAPE of the load, not the slider.
+  //
+  // Resolved once, here, rather than by every reader that wants to know
+  // whether a scenario is active — `scenarioFor` is a single `Map.get`, but
+  // "ask the provider" (`useScenario`, below) is the one path, not one of
+  // several a reader has to choose correctly between. Even `history-timeline.tsx`,
+  // which solves N *historical* scenes rather than this one: `scenarioId` is
+  // invariant across a document's history (no command touches it), so this
+  // scene's resolved workload is already correct for every one of them — see
+  // the comment there.
+  const scenario = scenarioFor(scene.scenarioId);
+  const workload = workloadForSolve(scenario, storeWorkload);
 
   const solved = useMemo(() => {
     const input: SolveInput = {
@@ -63,8 +115,8 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
       registryVersion: REGISTRY_VERSION,
       trafficFactor,
     };
-    return { input, solution: solve(input, { components: REGISTRY }) };
-  }, [scene, workload, trafficFactor]);
+    return { input, solution: solve(input, { components: REGISTRY }), scenario };
+  }, [scene, workload, trafficFactor, scenario]);
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }
@@ -79,6 +131,18 @@ export const useSolution = (): SolveResult => useSolved().solution;
 
 /** The scene this answer was computed from — see `Solved` above. */
 export const useSolvedScene = (): Scene => useSolved().input.scene;
+
+/**
+ * The scenario the current scene answers, if it answers one.
+ *
+ * The one path to this fact, rather than each reader calling `scenarioFor`
+ * on `scene.scenarioId` itself — that read is cheap enough that duplicating
+ * it costs nothing at runtime, but it is a second place that has to agree
+ * with `useSolveInput().workload` about whether a scenario is active, and
+ * "two places agreeing" is exactly the shape of bug this session already hit
+ * once over `workload` specifically.
+ */
+export const useScenario = (): Scenario | undefined => useSolved().scenario;
 
 /**
  * Every pinned input, for asking a second question of the same design.
