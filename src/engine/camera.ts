@@ -106,15 +106,28 @@ export interface WorldBounds {
 }
 
 /**
+ * A tenth of the fitted zoom, kept back so the framing has an edge rather than
+ * ending exactly at one.
+ *
+ * This was `0.5` for as long as the function had no callers. Under the pitched
+ * camera that was not margin at all — perspective compressed depth, so a tight
+ * fit put the far edge on the vanishing line, and halving the zoom was how the
+ * content stayed off it. Square-on there is no vanishing line, and the comment
+ * here already said the looseness was "what it always really was": margin.
+ *
+ * It survived the camera reversal because nothing called it. The first caller
+ * showed what half a zoom actually costs — a four-node chain, which fits a
+ * laptop viewport at 0.8, framed at 0.4 with its own labels unreadable.
+ */
+const FIT_MARGIN = 0.9;
+
+/**
  * Frame a set of world bounds.
  *
- * Centred, and the zoom deliberately loose. Both were different under the
- * pitched camera: the focus was pushed past the centre toward the far edge so
- * content sat in the lower half with the receding grid above it, and the zoom
- * was loose because perspective compressed depth and a tight fit put the far
- * edge on the vanishing line. Square-on there is no far edge and no vanishing
- * line, so the offset would just be a design that looks off-centre. The looseness
- * stays as margin, which is what it always really was.
+ * Centred, which was also different under the pitched camera: the focus was
+ * pushed past the centre toward the far edge so content sat in the lower half
+ * with the receding grid above it. Square-on that offset would just be a design
+ * that looks misaligned.
  */
 export function fitCamera(camera: Camera, bounds: WorldBounds, screen: ScreenSize): Camera {
   const width = Math.max(bounds.maxX - bounds.minX, 1);
@@ -124,6 +137,6 @@ export function fitCamera(camera: Camera, bounds: WorldBounds, screen: ScreenSiz
     ...camera,
     focusX: (bounds.minX + bounds.maxX) / 2,
     focusY: (bounds.minY + bounds.maxY) / 2,
-    zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * 0.5),
+    zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * FIT_MARGIN),
   };
 }

@@ -1,4 +1,6 @@
-import { type Design, type Scenario } from "./schema";
+import { type Design, type Scenario, SCENARIO_ENTRY_NODE_ID } from "./schema";
+
+export { SCENARIO_ENTRY_NODE_ID };
 
 /**
  * A new design, seeded with a single `client` node.
@@ -45,17 +47,17 @@ export function createSeedDesign(idFactory: () => string, title = "Untitled desi
 }
 
 /**
- * The id every scenario-seeded design's entry node carries.
+ * The lone entry node, for a scenario that states a problem and no system.
  *
  * `createSeedDesign`'s node id is minted by `idFactory` — different every
  * time, because an ordinary new design has no document naming it in advance.
  * A `Scenario`'s `workload.classes[].source` is written once, ahead of any
  * design that will ever answer it, so it needs a fixed target instead of a
- * random one. Every scenario in the corpus writes `source: client` on that
- * assumption; this constant is where that assumption is kept true rather than
- * repeated as a string literal in each one.
+ * random one.
  */
-export const SCENARIO_ENTRY_NODE_ID = "client";
+const loneEntryNode = (): Design["nodes"] => [
+  { id: SCENARIO_ENTRY_NODE_ID, component: "traffic.client", replicas: 1 },
+];
 
 /**
  * A new design seeded from a `Scenario` rather than from nothing.
@@ -66,17 +68,30 @@ export const SCENARIO_ENTRY_NODE_ID = "client";
  * behind a parameter reads as one case of the other rather than as the two
  * different guarantees they are.
  *
+ * A scenario may ship a `starter`, and then it is a system that already exists and
+ * already misbehaves rather than an empty board — which is the framing this
+ * tool wants anyway, since a team debugging what they run is the audience and
+ * a blank canvas is the study aid. Without one the board opens on the entry
+ * node alone, exactly as before.
+ *
+ * `layout` rides along when the starter states it, and its absence changes
+ * nothing that matters: invariant 5 holds, and unpositioned nodes fall back to
+ * a row. A branching starter wants the hints; a chain does not need them.
+ *
  * Only `design.id` still comes from `idFactory`. Invariant 1 forbids unseeded
  * randomness in `engine/`, and a design's own id has no fixed convention to
  * fall back on the way the entry node's does.
  */
 export function createScenarioSeedDesign(idFactory: () => string, scenario: Scenario): Design {
+  const { starter } = scenario;
+
   return {
     schema: "sdc/design@1",
     id: idFactory(),
     title: scenario.title,
-    nodes: [{ id: SCENARIO_ENTRY_NODE_ID, component: "traffic.client", replicas: 1 }],
-    edges: [],
+    nodes: starter ? starter.nodes : loneEntryNode(),
+    edges: starter?.edges ?? [],
+    ...(starter?.layout ? { layout: starter.layout } : {}),
     scenarioId: scenario.id,
   };
 }

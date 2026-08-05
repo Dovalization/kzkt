@@ -21,7 +21,7 @@ grades and records already exists and already works live.
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |
 | 3b. The cache arm leaves the SPOF rule      | done    |
-| 3c. Two more scenarios                      | planned |
+| 3c. Two more scenarios                      | done    |
 | 4. Corpus and tests                         | planned |
 
 Scenarios come last of the three deliberately. 3a widened what a design can contain and 3b
@@ -267,6 +267,43 @@ stores, and none of them has a scenario that leads anywhere near it.
 
 **Done when:** three scenarios exist, each fails a different rule at its own traffic
 factor, none is solved by the same fix as another, and no two have the same topology.
+
+**Closed 2026-08-05, with a schema addition that was not in the plan.** A scenario can now
+ship a `starter` — the system as it already stands — so "no two have the same topology"
+became a property of the corpus rather than a hope about what a reader would build.
+
+| scenario            | starter | holds to | gives way                         | repair                                |
+| ------------------- | ------- | -------- | --------------------------------- | ------------------------------------- |
+| `feed.read-path`    | none    | —        | what you build                    | cache, shard                          |
+| `ingest.write-path` | 3 nodes | 1x       | p99 at 1.5x, errors at 4x         | take the write off the caller's clock |
+| `checkout.fan-out`  | 4 nodes | 4x       | everything at 8x, err 0.06% → 57% | timeout, capacity                     |
+
+`feed.read-path` keeps no starter deliberately: one scenario that builds from nothing is
+worth having, and it keeps both branches of the check below exercised by the corpus itself
+rather than only by a fixture.
+
+Three things fell out of it that are worth naming.
+
+**The starter made a real check writable.** `TrafficClass.source` naming a node that does
+not exist injects no traffic, and the solver answers a confident zero with every SLO
+passing — the exact failure `tests/scenario-solve.test.ts` was written to catch for the
+scenarios someone remembered to test. With a starter the reachable ids are known at parse
+time, so it is a check on the shape now, failing at load with the file and field named. The
+starterless branch is checkable too: the design is the lone entry node, so `client` is the
+only id that can resolve.
+
+**Every number here was measured, not chosen.** The first draft of `ingest` failed its own
+p99 at 1x, which makes "it has held for a year" a lie and reads as authored either way.
+The budgets sit where the solver actually put the curve, and both scenarios were solved
+through their intended repair to confirm they are winnable — 77ms at 2x for ingest, 118ms
+and 0.06% at 8x for checkout.
+
+**It found `fitCamera` dead.** Framing a design has existed and been tested since the
+camera reversal with no caller, so a 4-node starter opened with its first and last node off
+opposite edges. Wiring it exposed the second half: the `0.5` zoom margin was a leftover
+from the pitched camera, where it kept content off the vanishing line. Square-on it is just
+halving, and the tests never caught it because none of them asked whether the fit fits.
+They do now.
 
 ---
 

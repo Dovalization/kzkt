@@ -326,7 +326,7 @@ three components and a rule fix before it needs two scenarios.
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |
 | 3b. The cache arm leaves the SPOF rule      | done    |
-| 3c. Two more scenarios                      | planned |
+| 3c. Two more scenarios                      | done    |
 | 4. Corpus and tests                         | planned |
 
 The palette was what limited scenario variety, and it was a data gap rather than an engine

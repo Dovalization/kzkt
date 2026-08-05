@@ -139,6 +139,33 @@ describe("fitCamera", () => {
     expect(fitted.focusY).toBe((bounds.minY + bounds.maxY) / 2);
   });
 
+  it("actually fits the content it is framing", () => {
+    // The property, rather than the constant. `fitCamera` had no callers for
+    // three phases and its margin was a leftover from the pitched camera that
+    // halved the zoom — which passed every test here, because none of them
+    // asked the only question the function exists to answer.
+    const wide = { minX: -482, maxX: 482, minY: -69, maxY: 69 };
+    const fitted = fitCamera(DEFAULT_CAMERA, wide, SCREEN);
+    const projector = projectorFor(fitted);
+
+    const topLeft = projector.project({ x: wide.minX, y: wide.minY });
+    const bottomRight = projector.project({ x: wide.maxX, y: wide.maxY });
+
+    expect(topLeft.x).toBeGreaterThanOrEqual(0);
+    expect(topLeft.y).toBeGreaterThanOrEqual(0);
+    expect(bottomRight.x).toBeLessThanOrEqual(SCREEN.width);
+    expect(bottomRight.y).toBeLessThanOrEqual(SCREEN.height);
+  });
+
+  it("does not give away more room than it has to", () => {
+    // The other half. A fit that satisfies the test above by zooming to the
+    // minimum would be useless, and is exactly what the old margin did.
+    const wide = { minX: -482, maxX: 482, minY: -69, maxY: 69 };
+    const fitted = fitCamera(DEFAULT_CAMERA, wide, SCREEN);
+
+    expect(fitted.zoom).toBeGreaterThan((SCREEN.width / (wide.maxX - wide.minX)) * 0.8);
+  });
+
   it("keeps the zoom inside the allowed range", () => {
     const tiny = fitCamera(DEFAULT_CAMERA, { minX: 0, maxX: 1, minY: 0, maxY: 1 }, SCREEN);
     const huge = fitCamera(

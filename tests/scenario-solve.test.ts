@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-design";
+import { gradeSlos } from "@/engine/slo";
 import { solve } from "@/engine/solver";
 import { classEntryRates } from "@/engine/workload";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
@@ -70,5 +71,98 @@ describe("solving the feed scenario", () => {
     // corpus should not ship one until cost modelling does.
     expect(scenario.slos.length).toBeGreaterThan(0);
     expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
+  });
+});
+
+/**
+ * The two scenarios that hand over a system rather than an empty board.
+ *
+ * What is pinned here is the thing an exercise set has to get right and no
+ * schema can check: that the starter is HEALTHY where its brief says it has
+ * been fine, and gives way where its brief says it is about to. A scenario
+ * failing its own SLOs at 1x is not hard, it is broken — and it reads as
+ * authored either way, which is why the numbers are asserted rather than
+ * eyeballed once.
+ *
+ * The figures come from solving these designs, not from picking round numbers
+ * and hoping. `solve()` is pure, so they stay put until the components move.
+ */
+
+const solveStarter = (id: string, trafficFactor: number) => {
+  const scenario = scenarioOrThrow(id);
+  const design = createScenarioSeedDesign(() => "design-id", scenario);
+  const result = solve(
+    { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
+    { components: COMPONENTS },
+  );
+
+  return { scenario, design, result, slos: gradeSlos(scenario.slos, result.system) };
+};
+
+const statuses = (readings: ReturnType<typeof gradeSlos>) =>
+  Object.fromEntries(readings.map((reading) => [reading.slo.metric, reading.status]));
+
+describe("the ingest scenario's starter", () => {
+  it("hands over a system that is already running", () => {
+    const { design } = solveStarter("ingest.write-path", 1);
+
+    // Not the lone client the other branch produces. The edges matter as much
+    // as the nodes: a starter whose chain did not connect would solve to zero
+    // downstream and look like a design nobody had finished.
+    expect(design.nodes.map((node) => node.id)).toEqual(["client", "ingest", "events"]);
+    expect(design.edges).toHaveLength(2);
+    expect(design.layout?.["ingest"]).toEqual({ x: 0, y: 0 });
+  });
+
+  it("holds at the load it was built for", () => {
+    // "It has held for a year" — so it had better.
+    const { result, slos } = solveStarter("ingest.write-path", 1);
+
+    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(result.system.p99).toBeLessThan(150);
+  });
+
+  it("gives way on the wait first, and on errors much later", () => {
+    // The question the brief asks out loud. Latency goes at 1.5x while errors
+    // are still at the floor; errors follow at 4x. A scenario where both broke
+    // together would have nothing to notice.
+    expect(statuses(solveStarter("ingest.write-path", 1.5).slos)).toEqual({
+      p99: "fail",
+      errorRate: "pass",
+    });
+    expect(statuses(solveStarter("ingest.write-path", 4).slos)).toEqual({
+      p99: "fail",
+      errorRate: "fail",
+    });
+  });
+});
+
+describe("the checkout scenario's starter", () => {
+  it("arrives with the retries already declared", () => {
+    // The premise: somebody added retries after a bad week and it went quiet.
+    // If the starter did not carry them the reader would have to invent the
+    // mistake before they could find it.
+    const { design } = solveStarter("checkout.fan-out", 1);
+    const toRecords = design.edges.find((edge) => edge.to.node === "records");
+
+    expect(toRecords?.retry).toEqual({ attempts: 3 });
+    expect(toRecords?.timeoutMs).toBeUndefined();
+    expect(toRecords?.fanout).toBe(3);
+  });
+
+  it("is quiet at four times its load, which is the trap", () => {
+    expect(statuses(solveStarter("checkout.fan-out", 4).slos)).toEqual({
+      p99: "pass",
+      errorRate: "pass",
+    });
+  });
+
+  it("comes apart at eight", () => {
+    const { result, slos } = solveStarter("checkout.fan-out", 8);
+
+    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    // Not a gentle slope — under half the errors would still be a passing
+    // design at 4x. This is the cliff a retry storm puts in.
+    expect(result.system.errorRate).toBeGreaterThan(0.5);
   });
 });

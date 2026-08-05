@@ -139,11 +139,38 @@ describe("a malformed rule", () => {
 });
 
 describe("registry/scenarios", () => {
-  it("loads exactly the one scenario Milestone 4 step 1 authored", () => {
+  it("ships the exercise set, not just the one that proved the pipeline", () => {
     const scenarios = loadScenarioRegistry();
 
-    expect(scenarios.size).toBe(1);
-    expect(scenarios.has("feed.read-path")).toBe(true);
+    expect([...scenarios.keys()].sort()).toEqual([
+      "checkout.fan-out",
+      "feed.read-path",
+      "ingest.write-path",
+    ]);
+  });
+
+  it("keeps one scenario that starts from nothing, and some that do not", () => {
+    // Both branches of the `starter` check stay exercised by the corpus rather
+    // than only by fixtures. `feed.read-path` opens on the entry node alone —
+    // build it yourself — and the other two hand over a system that already
+    // runs and already misbehaves, which is the framing the tool is for.
+    const starters = [...loadScenarioRegistry().values()].map((each) => each.starter !== undefined);
+
+    expect(starters.filter(Boolean).length).toBeGreaterThan(0);
+    expect(starters.filter((has) => !has).length).toBeGreaterThan(0);
+  });
+
+  it("gives every starter's traffic somewhere to enter", () => {
+    // The schema refuses a scenario that fails this, so it cannot regress
+    // silently — asserted anyway because the failure it guards is a confident
+    // zero rather than an error, and that is the kind worth stating twice.
+    [...loadScenarioRegistry().values()].forEach((scenario) => {
+      const reachable = new Set(scenario.starter?.nodes.map((node) => node.id) ?? ["client"]);
+
+      scenario.workload.classes.forEach((trafficClass) =>
+        expect(reachable.has(trafficClass.source)).toBe(true),
+      );
+    });
   });
 
   it("keys every scenario by its own id", () => {
@@ -155,6 +182,15 @@ describe("a malformed scenario", () => {
   it("names the file, the same way a component and a rule do", () => {
     expect(() => parseBrokenScenario("scenario-unknown-metric.yaml")).toThrow(
       /tests\/fixtures\/broken\/scenario-unknown-metric\.yaml/,
+    );
+  });
+
+  it("rejects traffic entering a node the starter does not contain", () => {
+    // The one that reads as working. Every other malformed file fails to parse
+    // or fails to solve; this one parses, solves, and reports zero traffic and
+    // passing SLOs on a design nothing ever reached.
+    expect(() => parseBrokenScenario("scenario-unreachable-source.yaml")).toThrow(
+      /workload\.classes\.0\.source[\s\S]*enters nowhere/,
     );
   });
 

@@ -1,0 +1,40 @@
+schema: sdc/scenario@1
+id: broken.unreachable-source
+title: Traffic that enters nowhere
+difficulty: easy
+
+brief: >-
+  A starter naming its front door `api`, and a workload still pointing at
+  `client` because that is what every other scenario says.
+
+requirements:
+  - Notice at load, not at a confident zero
+
+starter:
+  nodes:
+    - id: api
+      component: compute.app_server
+      replicas: 2
+    - id: db
+      component: storage.nosql
+      replicas: 3
+  edges:
+    - id: api-db
+      from: { node: api }
+      to: { node: db }
+      mode: sync
+      fanout: 1
+
+workload:
+  rps: 1000
+  classes:
+    - id: reads
+      label: Reads
+      source: client
+      rate: { share: 1 }
+
+slos:
+  - metric: p99
+    op: "<="
+    value: 100
+    unit: ms

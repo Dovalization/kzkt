@@ -1,3 +1,5 @@
+import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
+
 import type { Point } from "./projection";
 import type { Design, NodeInstance } from "./schema";
 
@@ -52,4 +54,38 @@ export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNod
  */
 export function resolvePositions(design: Design): Map<string, Point> {
   return new Map(placedNodes(design).map(({ node, position }) => [node.id, position]));
+}
+
+/** The face plus the label above it, which is what a viewer actually sees. */
+const labelledBounds = (position: Point): WorldRect => {
+  const face = nodeBounds(position);
+  return { ...face, minY: face.minY - LABEL_HEIGHT };
+};
+
+/**
+ * Everything the design occupies, label included.
+ *
+ * For framing a design that arrives already built — a scenario's starter, a
+ * share link, a design opened from an account — where the default camera is a
+ * guess about content nobody has seen yet. A board authored in the app never
+ * needs this: it grows a node at a time under a camera the user put where they
+ * wanted it, and refitting on every insertion would take that away.
+ *
+ * `LABEL_HEIGHT` counts because the label sits ABOVE the face and is the first
+ * thing clipped, which reads as a bug rather than as tight framing.
+ */
+export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
+  const [first, ...rest] = placedNodes(design);
+  if (!first) return null;
+
+  return rest.reduce<WorldRect>((bounds, { position }) => {
+    const node = labelledBounds(position);
+
+    return {
+      minX: Math.min(bounds.minX, node.minX),
+      maxX: Math.max(bounds.maxX, node.maxX),
+      minY: Math.min(bounds.minY, node.minY),
+      maxY: Math.max(bounds.maxY, node.maxY),
+    };
+  }, labelledBounds(first.position));
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { NumericValue, SchemaFileBase, Unit } from "./shared";
+import { Edge, LayoutHint, NodeInstance } from "./design";
+import { NumericValue, SCENARIO_ENTRY_NODE_ID, SchemaFileBase, Unit } from "./shared";
 
 export const TrafficClass = z.object({
   id: z.string(),
@@ -125,6 +126,26 @@ export const TeachingBeat = z.object({
 });
 export type TeachingBeat = z.infer<typeof TeachingBeat>;
 
+/**
+ * The system as it already stands, for a scenario handing over something that
+ * runs rather than an empty board.
+ *
+ * This is the framing the tool is for — a team looks at what they operate and
+ * asks where it gives way — and it is also what makes a scenario's shape
+ * authorable. Without one, every scenario opens identically and the only thing
+ * distinguishing them is prose.
+ *
+ * `layout` is optional here for the same reason it is optional on `Design`:
+ * invariant 5, a starter with no hints is still a valid starter. State it when the
+ * shape branches, since the fallback lays unpositioned nodes out in a row.
+ */
+export const ScenarioDesignStarter = z.object({
+  nodes: z.array(NodeInstance).min(1),
+  edges: z.array(Edge),
+  layout: z.record(z.string(), LayoutHint).optional(),
+});
+export type ScenarioDesignStarter = z.infer<typeof ScenarioDesignStarter>;
+
 export const Scenario = SchemaFileBase.extend({
   schema: z.literal("sdc/scenario@1"),
   title: z.string(),
@@ -133,6 +154,12 @@ export const Scenario = SchemaFileBase.extend({
   requirements: z.array(z.string()),
   workload: WorkloadSpec,
   slos: z.array(Slo),
+
+  /**
+   * A system that already exists. Absent means the board opens on the entry
+   * node alone and the reader builds from nothing.
+   */
+  starter: ScenarioDesignStarter.optional(),
 
   /**
    * The guided path: what should break, in what order, and what fixes it.
@@ -145,5 +172,37 @@ export const Scenario = SchemaFileBase.extend({
   rubric: z
     .array(z.object({ id: z.string(), weight: z.number(), criterion: z.string() }))
     .optional(),
-});
+})
+  /**
+   * Every class has somewhere to enter.
+   *
+   * This is the failure `tests/scenario-solve.test.ts` exists to catch, and it
+   * belongs here instead: a `source` naming no node in the design injects
+   * nothing, and the solver answers a calm, confident zero — no error, no
+   * warning, every SLO passing on traffic that never arrived. A test catches it
+   * for the scenarios someone thought to test; a check on the shape catches it
+   * at load, naming the file and the field, for every scenario there will
+   * ever be.
+   *
+   * Both branches are checkable, which is why this is worth writing at all. With
+   * a starter the sources have to name its nodes; without one the design is the
+   * lone entry node, so `client` is the only id that can resolve.
+   */
+  .superRefine((scenario, context) => {
+    const reachable = new Set(
+      scenario.starter ? scenario.starter.nodes.map((node) => node.id) : [SCENARIO_ENTRY_NODE_ID],
+    );
+
+    scenario.workload.classes.forEach((trafficClass, index) => {
+      if (reachable.has(trafficClass.source)) return;
+
+      context.addIssue({
+        code: "custom",
+        path: ["workload", "classes", index, "source"],
+        message: scenario.starter
+          ? `\`${trafficClass.source}\` is not a node in this scenario's starter, so this class enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
+          : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${trafficClass.source}\` enters nowhere and its traffic is silently dropped.`,
+      });
+    });
+  });
 export type Scenario = z.infer<typeof Scenario>;

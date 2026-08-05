@@ -1,0 +1,81 @@
+schema: sdc/scenario@1
+id: ingest.write-path
+title: Every event, written twice
+difficulty: medium
+
+brief: >-
+  Device telemetry, and every event is durably written before the device is
+  told it landed. It has held for a year. The fleet is about to double, and
+  nobody is sure whether the wait or the errors give way first.
+
+requirements:
+  - Keep the acknowledgement fast enough that devices stop retrying
+  - Do not drop events when the fleet spikes
+  - Nothing here is read back on the request path — it is written and left
+
+# A system that exists and is about to stop working, rather than a blank board.
+# The chain is synchronous end to end, which is the thing to notice: the device
+# waits for the durable write, so the store's latency is the device's latency
+# and the store's ceiling is the fleet's ceiling.
+starter:
+  nodes:
+    - id: client
+      component: traffic.client
+      replicas: 1
+    - id: ingest
+      component: compute.app_server
+      replicas: 4
+    - id: events
+      component: storage.nosql
+      replicas: 1
+  edges:
+    - id: client-ingest
+      from: { node: client }
+      to: { node: ingest }
+      mode: sync
+      fanout: 1
+    - id: ingest-events
+      from: { node: ingest }
+      to: { node: events }
+      mode: sync
+      fanout: 1
+  layout:
+    client: { x: -260, y: 0 }
+    ingest: { x: 0, y: 0 }
+    events: { x: 260, y: 0 }
+
+workload:
+  rps: 5000
+  classes:
+    - id: events
+      label: Events
+      source: client
+      kind: write
+      rate: { share: 0.97 }
+    - id: status
+      label: Status checks
+      source: client
+      kind: read
+      rate: { share: 0.03 }
+
+  # 150ms, measured rather than picked. The starter answers in 108ms at 1x and
+  # 319ms at 2x, so the budget sits between "held for a year" and "the fleet
+  # doubled" — which is the question the brief asks. The repaired shape holds
+  # 77ms at 2x, so it is a budget a design can actually meet.
+# Both budgets are measured against this starter rather than picked to sound
+# strict. It answers in 108ms at 1x and 319ms at 2x, so 150 sits exactly between
+# "it has held for a year" and "the fleet doubled". Errors stay at the 0.06%
+# floor until 3x, which is the answer to the question the brief asks: the wait
+# gives way first, and by a wide margin.
+#
+# Solvable, which matters more than either: taking the durable write off the
+# device's clock answers in 77ms at 2x.
+slos:
+  - metric: p99
+    op: "<="
+    value: 150
+    unit: ms
+  - metric: errorRate
+    op: "<="
+    value: 0.5
+    unit: percent

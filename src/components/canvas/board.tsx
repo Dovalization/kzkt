@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { fitCamera } from "@/engine/camera";
 import { criticalPathEdges } from "@/engine/critical-path";
 import { edgeMarksFor } from "@/engine/edge-marks";
-import { resolvePositions } from "@/engine/layout";
+import { designBounds, resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
 import { worstFindingBySubject } from "@/engine/rules/evaluate";
@@ -30,7 +31,8 @@ import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
-import type { ComponentDef } from "@/engine/schema";
+import type { Camera } from "@/engine/projection";
+import type { ComponentDef, Design } from "@/engine/schema";
 import type { DesignStore } from "@/store/design-store";
 import type { Gesture } from "@/store/interaction-store";
 
@@ -69,6 +71,24 @@ const pendingFor = (gesture: Gesture, design: DesignStore): PendingConnection | 
   );
 
   return { fromWorld: anchor?.point ?? position, toScreen: gesture.toScreen };
+};
+
+/**
+ * The camera that frames a design, or `null` to leave the one we have.
+ *
+ * `null` for the single-node case deliberately, and it is the whole reason this
+ * is a predicate rather than an unconditional fit: framing one 192-unit face in
+ * a 700-pixel viewport zooms hard into a lone client, which is worse than the
+ * default and is what every new draft and every starterless scenario opens as.
+ */
+const fitToDesign = (camera: Camera, design: Design, host: HTMLElement): Camera | null => {
+  if (design.nodes.length < 2) return null;
+
+  const bounds = designBounds(design);
+  const { clientWidth: width, clientHeight: height } = host;
+  if (!bounds || width === 0 || height === 0) return null;
+
+  return fitCamera(camera, bounds, { width, height });
 };
 
 export function Board() {
@@ -221,11 +241,23 @@ export function Board() {
       // only on change, so a canvas created after the last edit would otherwise
       // draw an empty board until something happened to move.
       const { camera, selection, gesture, hovered } = interaction.getState();
+      const openingDesign = designStore.getState().design;
+
+      // A design that arrives already built gets framed; one being authored
+      // does not. The default camera is a guess about content nobody has seen,
+      // and it is only ever right for the single seed node — a scenario's
+      // starter opens with its first and last node off both edges, which reads
+      // as a broken board rather than as a camera. Refitting on every insertion
+      // would be the opposite mistake, taking the camera away from someone who
+      // put it where they wanted it, so this happens once, at open.
+      const framed = fitToDesign(camera, openingDesign, host);
+      if (framed) interaction.getState().setCamera(framed);
+
       created.update({
         components: REGISTRY,
-        design: designStore.getState().design,
+        design: openingDesign,
         solution: solutionRef.current,
-        camera,
+        camera: framed ?? camera,
         selection: selection.nodes,
         selectedEdges: selection.edges,
         edgeFindings: edgeFindingsRef.current,

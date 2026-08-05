@@ -1,0 +1,79 @@
+schema: sdc/scenario@1
+id: checkout.fan-out
+title: The checkout that retries itself down
+difficulty: hard
+
+brief: >-
+  Checkout. Each order touches several records, and somebody added retries
+  after a bad week — three attempts, no timeout, on every call. It has been
+  quiet since. Quiet is not the same as fixed.
+
+requirements:
+  - Checkout stays available when the store is under pressure
+  - A slow dependency must not become an unbounded wait
+  - Failing fast is allowed; failing everything is not
+
+# Retries with no timeout, into a store with a fan-out in front of it. Every
+# ingredient of a retry storm is already declared here — the design does not
+# need to be made worse to break, only busier.
+starter:
+  nodes:
+    - id: client
+      component: traffic.client
+      replicas: 1
+    - id: edge
+      component: net.load_balancer
+      replicas: 2
+    - id: orders
+      component: compute.app_server
+      replicas: 4
+    - id: records
+      component: storage.nosql
+      replicas: 2
+  edges:
+    - id: client-edge
+      from: { node: client }
+      to: { node: edge }
+      mode: sync
+      fanout: 1
+    - id: edge-orders
+      from: { node: edge }
+      to: { node: orders }
+      mode: sync
+      fanout: 1
+    - id: orders-records
+      from: { node: orders }
+      to: { node: records }
+      mode: sync
+      fanout: 3
+      retry:
+        attempts: 3
+  layout:
+    client: { x: -390, y: 0 }
+    edge: { x: -130, y: 0 }
+    orders: { x: 130, y: 0 }
+    records: { x: 390, y: 0 }
+
+workload:
+  rps: 1200
+  classes:
+    - id: orders
+      label: Orders
+      source: client
+      kind: write
+      rate: { share: 0.65 }
+    - id: browse
+      label: Order history
+      source: client
+      kind: read
+      rate: { share: 0.35 }
+
+slos:
+  - metric: p99
+    op: "<="
+    value: 300
+    unit: ms
+  - metric: errorRate
+    op: "<="
+    value: 0.1
+    unit: percent
