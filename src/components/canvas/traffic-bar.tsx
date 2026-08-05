@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { ScenarioSummary } from "./scenario-summary";
 import { useSolution } from "./solution-provider";
 import { TrafficControl } from "./traffic-control";
 
@@ -19,7 +18,9 @@ import { TrafficControl } from "./traffic-control";
  * Only the transport is a bare control; the load's knobs are behind
  * `TrafficControl`, because a row has one line of width and four sliders do not
  * fit in it. What stays out here is the number each one produces.
-
+ *
+ * The scenario is NOT here. It is the question the board answers rather than a
+ * control or a stat, so it lives over the canvas — see `ScenarioLog`.
  */
 
 export function TrafficBar() {
@@ -79,7 +80,6 @@ export function TrafficBar() {
           {formatErrorRate(solution.system.errorRate)} errors
         </span>
 
-        <ScenarioSummary />
         <FindingsSummary />
       </div>
     </header>

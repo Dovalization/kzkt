@@ -1,0 +1,190 @@
+"use client";
+
+import { useState } from "react";
+
+import { Check, Target, X } from "lucide-react";
+
+import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
+import { formatLatency } from "@/engine/format";
+import { gradeSlos } from "@/engine/slo";
+import { cn } from "@/lib/utils";
+import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/render/palette";
+
+import { useScenario, useSolution } from "./solution-provider";
+
+import type { Slo } from "@/engine/schema";
+import type { SloReading } from "@/engine/slo";
+
+/**
+ * The problem you are working on, pinned to the corner of the board.
+ *
+ * Over the canvas rather than in the frame, which `CLAUDE.md` allows on the
+ * terms `LegendPopover` already meets: one element, anchored to a SCREEN corner
+ * rather than a world position, so a pan or a zoom cannot re-render it. It
+ * redraws on a solve, the same as the traffic bar.
+ *
+ * It left the bar because it is not a control or a system stat — it is the
+ * question the board is an answer to, and it belongs where you are looking.
+ *
+ * Click to open, click to close. Hover was tried and removed: a panel that
+ * expands as the pointer crosses it on the way somewhere else is a panel that
+ * moves the board out from under you, and this one sits over the corner you
+ * pan toward.
+ *
+ * The height transition is on `grid-template-rows`, the one way to animate to a
+ * height nobody has measured: `max-height` needs a guess, and a guess is either
+ * a clipped brief or a lazy start.
+ *
+ * `max-w-72` rather than `w-72`, so the collapsed chip hugs a short title and a
+ * long one stops at the same edge the open panel does. The cap is doing real
+ * work: the detail stays in the DOM while collapsed — that is what gives the
+ * height something to animate — so an uncapped panel shrink-to-fits to the
+ * max-content of the brief paragraph it is not showing, and the chip came out
+ * four times the width of its own title.
+ */
+
+/** One word each. `errors` and `uptime` match what the bar says. */
+const SLO_LABEL: Record<Slo["metric"], string> = {
+  p95: "p95",
+  p99: "p99",
+  availability: "uptime",
+  errorRate: "errors",
+  costMonthly: "cost",
+};
+
+const formatSloValue = (metric: Slo["metric"], value: number): string => {
+  switch (metric) {
+    case "p95":
+    case "p99":
+      return formatLatency(value);
+    case "availability":
+    case "errorRate":
+      return `${value < 10 ? value.toFixed(1) : Math.round(value).toString()}%`;
+    case "costMonthly":
+      return `$${Math.round(value).toString()}`;
+  }
+};
+
+interface ObjectiveRowProps {
+  reading: SloReading;
+}
+
+export function ScenarioLog() {
+  const scenario = useScenario();
+  const solution = useSolution();
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (!scenario) return null;
+
+  const readings = gradeSlos(scenario.slos, solution.system);
+  const met = readings.filter((reading) => reading.status === "pass").length;
+  const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
+  const isEveryObjectiveMet = met === gradable;
+
+  return (
+    <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg border border-border bg-card/80 backdrop-blur-sm">
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(!isOpen);
+        }}
+        aria-expanded={isOpen}
+        title={isOpen ? "Hide the brief" : "Show the brief"}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-accent/40"
+      >
+        <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{scenario.title}</span>
+        {gradable > 0 && (
+          <span
+            className="shrink-0 font-mono text-sm tabular-nums"
+            style={{
+              color: toCssColour(
+                isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error,
+              ),
+            }}
+          >
+            {met}/{gradable}
+          </span>
+        )}
+      </button>
+
+      {/* Clipped to nothing is still present, so it is hidden from a reader
+          who cannot see the clipping. */}
+      <div
+        aria-hidden={!isOpen}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 ease-out",
+          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="flex flex-col gap-3 border-t border-border px-3 py-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs tracking-wide text-muted-foreground uppercase">Brief</span>
+              <DifficultyBadge difficulty={scenario.difficulty} />
+            </div>
+
+            <p className="text-sm leading-snug text-muted-foreground">{scenario.brief}</p>
+
+            {/* No tick beside a requirement, deliberately. They are prose, and
+              nothing here can check them — a mark that looked like a verdict
+              would be the tool claiming to grade what it cannot read. The
+              objectives below are the half it CAN check. */}
+            <ol className="flex list-inside list-decimal flex-col gap-1.5">
+              {scenario.requirements.map((requirement) => (
+                <li key={requirement} className="text-sm leading-snug text-foreground">
+                  {requirement}
+                </li>
+              ))}
+            </ol>
+
+            {readings.length > 0 && (
+              <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+                <span className="text-xs tracking-wide text-muted-foreground uppercase">
+                  Objectives
+                </span>
+                {readings.map((reading) => (
+                  <ObjectiveRow key={`${reading.slo.metric}-${reading.slo.op}`} reading={reading} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** `actual / target`, the card's own idiom, with the mark a quest log earns. */
+function ObjectiveRow({ reading }: ObjectiveRowProps) {
+  const { slo } = reading;
+  const target = `${slo.op === "<=" ? "≤" : "≥"} ${formatSloValue(slo.metric, slo.value)}`;
+  const passed = reading.status === "pass";
+  const colour =
+    reading.status === "not-modelled"
+      ? undefined
+      : toCssColour(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error);
+
+  return (
+    <div className="flex items-baseline gap-2 text-sm">
+      {reading.status === "not-modelled" ? (
+        <span aria-hidden className="w-3.5 shrink-0 text-center text-muted-foreground">
+          —
+        </span>
+      ) : (
+        <span aria-hidden className="shrink-0 self-center" style={{ color: colour }}>
+          {passed ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+        </span>
+      )}
+
+      <span className="text-foreground">{SLO_LABEL[slo.metric]}</span>
+      <span className="text-muted-foreground">{target}</span>
+
+      <span className={cn("ml-auto font-mono tabular-nums")} style={{ color: colour }}>
+        {reading.status === "not-modelled"
+          ? "not modelled"
+          : formatSloValue(slo.metric, reading.actual)}
+      </span>
+    </div>
+  );
+}

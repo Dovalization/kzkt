@@ -8,7 +8,6 @@ import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { ScenarioPanel } from "./inspector/scenario-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
-import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction } from "./interaction-provider";
 import { useSolution } from "./solution-provider";
 
@@ -52,26 +51,12 @@ export function Inspector() {
     );
   }
 
-  // "Nothing selected" was a dead end. A selection-driven inspector with no
-  // selection is exactly where a question about the whole design belongs — and
-  // the workload is the other thing that is about the design rather than about
-  // a part of it. The traffic bar reads the classes out; this is where they
-  // come from.
-  //
-  // `DesignDiff` renders nothing unless a timeline point is pinned, and it goes
-  // above the rest when it does: pinning one is a deliberate act, so the answer
-  // to it should not be below things nobody just asked for.
-  //
-  // `ScenarioPanel` is first on a scenario and absent otherwise. It is what the
-  // rest of this panel is in service of — the traffic under it is the
-  // scenario's claim about the load, and everything else is how the design is
-  // doing against the problem stated here.
+  // Both render nothing unless they apply: a pinned timeline point, a scenario.
   return (
     <div className="flex flex-col">
       <DesignDiff />
       <ScenarioPanel />
       <TrafficSweep />
-      <WorkloadPanel />
     </div>
   );
 }
