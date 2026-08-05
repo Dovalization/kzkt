@@ -310,16 +310,47 @@ phase's original one-liner actually described — are decided out at the gate an
 **Phase 4.5**, the same way Phase 3 split off 3.5 rather than let a phase's closing date
 quietly redefine what it shipped.
 
-### Phase 4.5 — The practice-mode gate, and beats
+### Phase 4.5 — The submission gate, and an exercise set
 
-**Split out of Phase 4**, for the reason `docs/MILESTONE-4.md`'s own decisions table gives:
-withholding findings until submission and walking a scenario through its `beats` are a
-different mechanic from seeding a scene and grading it live, and neither has anywhere to
-attach without Phase 4's plumbing landing first. `TeachingBeat` stays declared and unused
-until this phase, the same way `owners` sits on nodes today.
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-4.5.md`.
 
-Not yet broken into steps — that waits until Phase 4 is closed and the shape of what it
-actually shipped is known, rather than guessed at from here.
+Findings are withheld while you work a scenario; you submit; you get a verdict against its
+SLOs and against your own last attempt. Plus an exercise set to spend it on — which needs
+three components before it needs two scenarios.
+
+| Step                                        | State   |
+| ------------------------------------------- | ------- |
+| 0. The gate — findings withheld             | planned |
+| 1. Submit — an attempt is a design          | planned |
+| 2. The verdict                              | planned |
+| 3a. Three components — proxy, queue, stream | planned |
+| 3b. Two more scenarios                      | planned |
+| 4. Corpus and tests                         | planned |
+
+The palette is what limits scenario variety, and it is a data gap rather than an engine
+one: the solver simulates seven archetypes and the registry has components for four.
+`node-figures.ts` already draws figure rows for `proxy`, `queue` and `stream`,
+`spof.single-instance-store` already matches queues and streams, and `Edge.mode: async`
+has had nothing good to point at since Phase 0. Three YAML files close it — invariant 9
+working as designed, contributors setting numbers rather than writing behaviour. Without
+them every scenario is client → service → store, three failures wearing one silhouette.
+
+SLOs keep grading live while findings do not, and that split is the whole mechanic: an SLO
+says WHETHER you are failing, a finding says WHY. An attempt stores a design and never a
+result, on the precedent Phase 3.5 set for history — `solve()` is pure, so a stored design
+re-solves to the same numbers.
+
+**`beats` came out**, and not for scheduling reasons. `TeachingBeat` has been declared and
+unused since Phase 0, and building it against a corpus where no scenario declares one is
+what `NodePredicate.inContainer` already did — a rule that matches nothing reads as
+coverage. The shape is decided rather than deferred undecided: a beat points at a rule, so
+"the beat arrived" is that rule firing and "it was resolved" is that rule going quiet,
+which reuses the Phase 3 matcher instead of inventing a second vocabulary for the same
+failures. `expect` and `lesson` stay prose, shown and never checked.
+
+Entry condition: beats are ready when three scenarios want them and that schema survives
+being written against all three. Two of those three arrive in this phase's step 3.
 
 ### Phase 5 — Circuit breakers, fallbacks, cost
 
