@@ -51,9 +51,11 @@ export const NodePredicate = z.object({
      * Derived from the last solve — this is what lets rules reason about
      * simulated state rather than only about topology.
      *
-     * All six mirror `NodeState` exactly, and the totality is the point: a rule
+     * These mirror `NodeState` exactly, and the totality is the point: a rule
      * that cannot name the number it means has to match a proxy instead, and a
-     * proxy keeps firing after the fix.
+     * proxy keeps firing after the fix. `hitRate` was the one that fell out of
+     * step — it reached `NodeState` with the node figures and not this list, so
+     * the only cache rule expressible was one about topology.
      *
      * `status` is the one that is not a number, and it earns its place on its
      * own: a service `queueing` at 27% utilisation is the case where every
@@ -82,6 +84,17 @@ export const NodePredicate = z.object({
      * `evenlyDistributedUtilisation: { lt: 1 }` cannot.
      */
     skewPenalty: NumericPredicate.optional(),
+    /**
+     * The resolved share of reads a cache answers. Absent unless the component
+     * is a cache, so a rule naming it skips every other archetype for free.
+     *
+     * It reads as a description of the cache and matters as a description of
+     * what is BEHIND it: `1 / (1 - hitRate)` is what the origin's read load
+     * multiplies by if the cache stops answering. At the 0.85 default that is
+     * near seven times. Resolved rather than the registry default, so a design
+     * that turned it down is judged on the number the solver actually used.
+     */
+    hitRate: NumericPredicate.optional(),
 
     inContainer: z.object({ kind: Container.shape.kind }).optional(),
   }),

@@ -10,14 +10,19 @@ message: >-
 explain: >-
   Utilisation says nothing about this. A store at 10% is green, and it is
   still one restart, one bad deploy or one disk from an outage that scaling
-  afterwards does not undo. Stateless services are left alone deliberately:
-  one replica of an app server is a number you change on the node face, and
-  often the right choice for something small. One replica of a datastore,
-  cache, queue or stream is a different kind of decision.
+  afterwards does not undo. A queue holds work someone was already told had
+  been accepted; a stream holds the log and every consumer's place in it.
+
+  Stateless services are left alone deliberately: one replica of an app server
+  is a number you change on the node face, and often the right choice for
+  something small. So are caches — a cache is reconstructible from the source
+  of truth, which is what makes it a cache, and losing one costs the origin
+  rather than the data. That is `cache.single-instance`, and it is a different
+  sentence because it has a different repair.
 
 match:
   kind: node
   where:
     node:
-      archetype: [datastore, cache, queue, stream]
+      archetype: [datastore, queue, stream]
       replicas: { eq: 1 }

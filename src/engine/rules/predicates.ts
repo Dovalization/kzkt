@@ -151,6 +151,7 @@ export const matchesNode = (
       matchesPredicate(state?.evenlyDistributedUtilisation, want),
     ) &&
     ifStated(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
+    ifStated(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
       where.inContainer,

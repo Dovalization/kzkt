@@ -20,7 +20,7 @@ grades and records already exists and already works live.
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |
-| 3b. The cache arm leaves the SPOF rule      | planned |
+| 3b. The cache arm leaves the SPOF rule      | done    |
 | 3c. Two more scenarios                      | planned |
 | 4. Corpus and tests                         | planned |
 

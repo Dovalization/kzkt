@@ -102,7 +102,28 @@ interface RuleCase {
   repaired: { design: Design; trafficFactor: number; workload?: WorkloadSpec };
 }
 
-const cache = { id: "cache", component: "cache.redis", replicas: 1 };
+/**
+ * Replicated by default, and that is not incidental.
+ *
+ * This was `replicas: 1` and shared by every cache case, including the ones
+ * asserting a GOOD design draws no finding — so the corpus held up a design it
+ * warned about, and nothing failed because each assertion named a different
+ * rule. `cache.single-instance` is the rule that now says so out loud, which
+ * means the shared fixture has to be a cache there is nothing to say about.
+ */
+const cache = (replicas: number, params?: Record<string, number>) => ({
+  id: "cache",
+  component: "cache.redis",
+  replicas,
+  ...(params ? { params } : {}),
+});
+
+/** Cache in front of store, reads and writes both through it. */
+const cachedStore = (cacheNode: ReturnType<typeof cache>) =>
+  design(
+    [CLIENT, cacheNode, store(3)],
+    [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+  );
 
 /** Reads and writes, both entering at the client. */
 const READ_WRITE: WorkloadSpec = {
@@ -158,6 +179,17 @@ const CASES: RuleCase[] = [
       design: design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
       trafficFactor: 0,
     },
+  },
+  {
+    ruleId: "cache.single-instance",
+    // The repair is replication, and it is a real one rather than a reframing:
+    // three instances means losing one hands the origin a third of the reads
+    // it was answering instead of all of them. Turning the hit rate down would
+    // also silence the rule and would be the non-fix — that changes what the
+    // design claims about itself, not what happens when the cache goes.
+    repair: "replicate the cache, so a loss is partial",
+    trips: { design: cachedStore(cache(1)), trafficFactor: 1 },
+    repaired: { design: cachedStore(cache(3)), trafficFactor: 1 },
   },
   {
     ruleId: "retry.without-timeout",
@@ -229,16 +261,13 @@ const CASES: RuleCase[] = [
     // writes stop going through it.
     repair: "route the writes past the cache",
     trips: {
-      design: design(
-        [CLIENT, cache, store(3)],
-        [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
-      ),
+      design: cachedStore(cache(3)),
       trafficFactor: 1,
       workload: READ_WRITE,
     },
     repaired: {
       design: design(
-        [CLIENT, cache, store(3)],
+        [CLIENT, cache(3), store(3)],
         [
           edge("client-cache", "client", "cache", { carries: ["reads"] }),
           edge("cache-db", "cache", "db"),
@@ -263,8 +292,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships nine rules, not sixty", () => {
-    expect(RULES).toHaveLength(9);
+  it("ships ten rules, not sixty", () => {
+    expect(RULES).toHaveLength(10);
   });
 
   it("tests every rule it ships", () => {
@@ -327,12 +356,29 @@ describe("what the rules deliberately do not say", () => {
   it("cache.on-write-path: nothing about a cache in front of reads", () => {
     // The whole point of a cache. Same topology as the tripping case, one
     // class, and it is a good design rather than a repaired bad one.
-    const readsOnly = design(
-      [CLIENT, cache, store(3)],
-      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
-    );
+    const readsOnly = cachedStore(cache(3));
 
     expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
+  });
+
+  it("spof: nothing about a single-replica cache, which is a different finding", () => {
+    // The arm that moved. A cache is reconstructible from the source of truth
+    // — that is what makes it a cache — so "losing it loses the data" was the
+    // one member of the old four-archetype list being told something untrue.
+    // Both rules firing on one node would also be two findings for one
+    // decision, which is why this is a move rather than an addition.
+    expect(firedOn(cachedStore(cache(1)), 1)).not.toContain("spof.single-instance-store");
+  });
+
+  it("cache.single-instance: nothing about a cache answering few of the reads", () => {
+    // The discriminator, and the reason the rule needed `hitRate` rather than
+    // topology alone. Same one instance, same position: at 0.3 the origin sees
+    // 1.4x its read load if the cache goes, against nearly 7x at the default.
+    // Without this the rule would be "you have one of something", which does
+    // not tell a reader whether it matters.
+    const marginal = cachedStore(cache(1, { hitRate: 0.3 }));
+
+    expect(firedOn(marginal, 1)).not.toContain("cache.single-instance");
   });
 
   it("cache.on-write-path: nothing about writes going to a store", () => {
@@ -348,10 +394,7 @@ describe("what the rules deliberately do not say", () => {
     // `carriesKind` reads an absent `carries` as every declared class, so an
     // unrestricted edge into a cache would match a write if one existed. None
     // does here, and "no writes to misroute" is the honest silence.
-    const unrestricted = design(
-      [CLIENT, cache, store(3)],
-      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
-    );
+    const unrestricted = cachedStore(cache(3));
     const readsOnly: WorkloadSpec = {
       rps: 2000,
       classes: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
@@ -439,11 +482,16 @@ describe("what the rules deliberately do not say", () => {
 /**
  * The archetypes a rule names, actually reachable.
  *
- * `spof.single-instance-store` has matched `[datastore, cache, queue, stream]`
- * since Phase 3, and until Phase 4.5 the last two named nothing a design could
+ * `spof.single-instance-store` matched `[datastore, cache, queue, stream]` from
+ * Phase 3, and until Phase 4.5 `queue` and `stream` named nothing a design could
  * contain — the registry shipped four archetypes of the seven the solver
  * simulates. A matcher arm no component can satisfy is the defect `CLAUDE.md`
  * keeps flagging on `inContainer`: it reads as coverage and tests as nothing.
+ *
+ * Filling them cost the rule its fourth arm. The two archetypes just made
+ * reachable are the two its message fits best, which left `cache` as the only
+ * member being told something false about itself — see the silence for it
+ * above, and `cache.single-instance`, which took it.
  */
 describe("a rule matching a whole archetype list", () => {
   it("spof: fires on a single-instance queue, not only on a store", () => {
