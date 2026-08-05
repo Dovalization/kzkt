@@ -57,6 +57,7 @@ export default defineConfig([
     "node_modules/**",
     "next-env.d.ts",
     "src/lib/registry.generated.ts",
+    "storybook-static/**",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,

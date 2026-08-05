@@ -1897,6 +1897,10 @@ const boundaryRules: Rule[] = [
           (file) =>
             file.path.startsWith("src/") &&
             !file.path.startsWith("src/render/") &&
+            // Storybook stories are never part of the Next.js app — `main.ts`
+            // only globs `src/**/*.stories.tsx` into Vite, so nothing here
+            // ever reaches a Next.js prerender for this rule to protect.
+            !file.path.startsWith("src/stories/") &&
             !isUseClientFile(file),
         )
         .flatMap((file) =>
