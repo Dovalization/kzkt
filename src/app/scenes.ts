@@ -84,6 +84,23 @@ const DRAFT_SLOT = "sdc:design";
  * work you do inside a problem has to survive leaving and coming back without
  * being what `/draft` shows.
  */
+/**
+ * Where a scenario's submitted attempts live.
+ *
+ * Beside `autosaveSlot` because it is the same kind of thing — a name this app
+ * gives a key — and apart from it because the two have different lifetimes. The
+ * work in progress is overwritten every few seconds; an attempt is never
+ * overwritten at all. One key holding both would make every debounced save a
+ * rewrite of the whole history.
+ *
+ * Takes the scenario id rather than a `CanvasScene`: only a scenario has
+ * attempts, so a function taking the wider type would have two arms that cannot
+ * happen.
+ */
+export function attemptsSlot(scenarioId: string): string {
+  return `sdc:attempts:${scenarioId}`;
+}
+
 export function autosaveSlot(scene: CanvasScene): string {
   switch (scene.name) {
     case "draft":
