@@ -6,7 +6,6 @@ import { useDesign } from "./design-provider";
 import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
 import { NodePanel } from "./inspector/node-panel";
-import { ScenarioPanel } from "./inspector/scenario-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
 import { useSolution } from "./solution-provider";
@@ -51,11 +50,10 @@ export function Inspector() {
     );
   }
 
-  // Both render nothing unless they apply: a pinned timeline point, a scenario.
+  // Renders nothing unless a timeline point is pinned.
   return (
     <div className="flex flex-col">
       <DesignDiff />
-      <ScenarioPanel />
       <TrafficSweep />
     </div>
   );
