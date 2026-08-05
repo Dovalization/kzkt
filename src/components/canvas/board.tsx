@@ -19,10 +19,12 @@ import {
   type PendingConnection,
 } from "@/render/board-view";
 
-import { EdgeMarkTooltip } from "./edge-mark-tooltip";
+import { EdgeHoverTooltip } from "./edge-hover-tooltip";
+import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
+import { LegendPopover } from "./legend-popover";
 import { useScene, useSceneStore } from "./scene-provider";
 import { useSolution, useSolvedScene } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
@@ -334,7 +336,9 @@ export function Board() {
   return (
     <div className="board" ref={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
-      <EdgeMarkTooltip hostRef={hostRef} />
+      <EdgeStatusTooltip hostRef={hostRef} />
+      <EdgeHoverTooltip hostRef={hostRef} />
+      <LegendPopover />
       {insertion && (
         <InsertionMenu
           components={COMPONENTS}
