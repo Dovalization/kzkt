@@ -16,7 +16,7 @@ grades and records already exists and already works live.
 
 | Step                                        | State   |
 | ------------------------------------------- | ------- |
-| 0. The gate — findings withheld             | planned |
+| 0. The gate — findings withheld             | done    |
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |
@@ -109,6 +109,28 @@ rule calls it a hot partition.
 **Done when:** a scenario opens with no findings anywhere, the same design opened as a
 draft shows them all, and nothing in `board.tsx` or the tooltips branches on practice —
 they receive an empty list and behave as they already do for a clean design.
+
+**Closed 2026-08-05, and the diff is one file.** `FindingsProvider` is the only thing that
+changed: the four surfaces downstream already returned nothing for an empty list, so none
+of them learned that a withheld mode exists. `FindingsSummary` in particular had
+`if (findings.length === 0) return null` sitting there from the day it was written.
+
+The decision itself is `engine/findings-gate.ts` rather than an expression inside the
+memo, and that is deliberate twice over. It is a policy question — should this reader see
+this yet — not a rendering one, so it should be legible without opening a component. And
+it is the only part of the gate that can be tested at all today, since nothing in this repo
+renders a React tree under test. What stays unverified by machine is that the provider
+calls it, which is a thing a reader can see.
+
+**Not inside `collectFindings`,** which was considered and is one branch cheaper. That
+function answers what a ruleset says about a design, which is a fact about the two of
+them; whether the reader has earned it is a fact about a screen. It would also make the
+evaluator lie to its other callers — `rule-corpus` and the checks that validated the 3c
+starters both evaluate rules against designs, and one handed a scenario would get silence
+from a function whose name promises otherwise.
+
+3c raised the stakes on this without meaning to: `checkout.fan-out` ships its retry finding
+in the starter, so before the gate it handed you the answer before you had read the brief.
 
 ---
 

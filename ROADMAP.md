@@ -321,7 +321,7 @@ three components and a rule fix before it needs two scenarios.
 
 | Step                                        | State   |
 | ------------------------------------------- | ------- |
-| 0. The gate — findings withheld             | planned |
+| 0. The gate — findings withheld             | done    |
 | 1. Submit — an attempt is a design          | planned |
 | 2. The verdict                              | planned |
 | 3a. Three components — proxy, queue, stream | done    |

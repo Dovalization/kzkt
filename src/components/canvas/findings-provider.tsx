@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo } from "react";
 
+import { shouldWithholdFindings } from "@/engine/findings-gate";
 import { ruleContext } from "@/engine/rules/context";
 import { collectFindings } from "@/engine/rules/evaluate";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/lib/registry";
@@ -45,8 +46,27 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   // the resolved workload does, so this adds no recompute the memo did not do.
   const { workload } = useSolveInput();
 
+  /**
+   * The gate, and it is here so that it is only here. The board's marks, the
+   * bar's badge and both tooltips all read this one context, so withholding at
+   * the source means they go quiet together and none of them learns that a
+   * withheld mode exists — they receive an empty list and behave exactly as
+   * they already do for a design with nothing wrong with it.
+   *
+   * Here rather than inside `collectFindings`, which would be one fewer branch
+   * and the wrong layer. That function answers what a ruleset says about a
+   * design, which is a fact about the two of them; whether the reader has
+   * earned it yet is a question about a screen. Pushing it down would also make
+   * the evaluator lie to its other callers — `tests/rule-corpus.test.ts` and
+   * the checks that validated the scenario starters both evaluate rules against
+   * designs, and one of them handed a scenario would get silence from a
+   * function whose name promises otherwise.
+   */
   const findings = useMemo(
-    () => collectFindings(RULES, ruleContext(design, solution, REGISTRY, workload)),
+    () =>
+      shouldWithholdFindings(design)
+        ? []
+        : collectFindings(RULES, ruleContext(design, solution, REGISTRY, workload)),
     [design, solution, workload],
   );
 
