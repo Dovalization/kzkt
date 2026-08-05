@@ -1,6 +1,6 @@
-import { edgeAnchorPoint, edgeMarkBounds } from "@/engine/edge-geometry";
+import { edgeAnchorPoint, edgeApexPoint, edgeMarkBounds } from "@/engine/edge-geometry";
 import { resolvePositions } from "@/engine/layout";
-import { statusBadgeGroupBounds } from "@/engine/node-chrome";
+import { statusBadgeGroupBounds } from "@/engine/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
 import { type Point, type Projector } from "@/engine/projection";
 
@@ -104,7 +104,17 @@ const resolve = (
   point: Point,
   showing: BoardShowing,
 ): Hovered => {
-  if (hit.kind === "edge") return { kind: "edge", id: hit.edgeId };
+  if (hit.kind === "edge") {
+    const span = spanOf(scene, components, hit.edgeId);
+    // The apex, projected — a POINT rather than a box, matching the fallback
+    // `projectedRect` takes for a vanished subject. There is no drawn box to
+    // measure here the way a badge or a disc has one; the apex is the point on
+    // the curve every edge already has a name for (`edgeMarkCentre` starts its
+    // row there too), and it is what keeps the tooltip still while the pointer
+    // moves along the line.
+    const anchor = span ? projector.project(edgeApexPoint(...span)) : point;
+    return { kind: "edge", id: hit.edgeId, screen: screenRectFrom(anchor, anchor) };
+  }
 
   if (hit.kind === "edgeBadge") {
     const span = spanOf(scene, components, hit.edgeId);

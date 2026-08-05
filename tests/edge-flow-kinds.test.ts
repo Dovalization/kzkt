@@ -108,7 +108,7 @@ describe("the tracks an edge draws", () => {
       WRITES,
     );
 
-    expect(tracks).toEqual([{ kind: "read", losing: 0.4, amplifying: 1.25 }]);
+    expect(tracks).toEqual([{ kind: "read", losing: 0.4, amplifying: 1.25, attemptedRps: 100 }]);
   });
 
   it("keeps one kind's losses off the other's track", () => {

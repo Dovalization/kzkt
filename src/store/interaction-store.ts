@@ -79,14 +79,22 @@ export const selectEdge = (id: string): Selection => ({
  * Ports and steppers resolve to their node: a hover is about which THING you
  * are addressing, and the parts of a node face are not separately hoverable —
  * they are what the node reveals once you are on it.
- *
- * Edges are carried even though nothing reads them yet. The hit test already
- * distinguishes them and a tooltip is the obvious next reader; narrowing this to
- * nodes now would mean widening it again with no new information available.
  */
 export type Hovered =
   | { kind: "node"; id: string }
-  | { kind: "edge"; id: string }
+  /**
+   * A hover on the edge's own line — not a disc on it — and where a tooltip
+   * naming its tracks anchors.
+   *
+   * `screen` is the projected APEX (`edgeApexPoint`), not the pointer's
+   * position, for the same reason a badge's rect is the mark's own box: the
+   * pointer can enter this edge's generous hit tolerance from either side of
+   * the curve, and both have to land the tooltip in the same place or it reads
+   * as jitter rather than as pointing at anything. Snapshotted once at
+   * hover-enter, since `sameHovered` does not compare it and moving along the
+   * same edge never re-fires `setHovered`.
+   */
+  | { kind: "edge"; id: string; screen: ScreenRect }
   /**
    * A badge in a node's status badge row, and the rectangle it occupies on screen.
    *

@@ -2,19 +2,16 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
-import { READ_DASH, WRITE_DASH } from "@/render/flow-dashes";
 import { toCssColour, TRACK_COLOUR } from "@/render/palette";
 
 import { nodeLabel } from "../node-label";
 import { useScene, useSceneStore } from "../scene-provider";
+import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 
-import type { TrafficClass, TrafficClassKind, WorkloadSpec } from "@/engine/schema";
-
-interface WeaveSwatchProps {
-  kind: TrafficClassKind;
-}
+import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
 
 /**
  * What the colours on a track mean, in the order they get worse.
@@ -134,49 +131,51 @@ export function WorkloadPanel() {
   };
 
   return (
-    <section className="flex flex-col gap-3 border-t border-border p-4">
-      <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Traffic</h3>
+    <>
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Traffic</h3>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Headline rps</span>
-        <Input
-          type="number"
-          className="font-mono"
-          min={0}
-          step={100}
-          value={typeof workload.rps === "number" ? workload.rps : 0}
-          onChange={(event) => {
-            commit({ ...workload, rps: Number(event.target.value) });
-          }}
-        />
-        <span className="text-sm text-muted-foreground/70">
-          What the slider multiplies. Share-based classes scale with it; fixed ones do not.
-        </span>
-      </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Headline rps</span>
+          <Input
+            type="number"
+            className="font-mono"
+            min={0}
+            step={100}
+            value={typeof workload.rps === "number" ? workload.rps : 0}
+            onChange={(event) => {
+              commit({ ...workload, rps: Number(event.target.value) });
+            }}
+          />
+          <span className="text-sm text-muted-foreground/70">
+            What the slider multiplies. Share-based classes scale with it; fixed ones do not.
+          </span>
+        </label>
 
-      {workload.classes.map((trafficClass, index) => (
-        <ClassRow
-          key={trafficClass.id}
-          trafficClass={trafficClass}
-          index={index}
-          sourceOptions={sourceOptions}
-          onChange={setClassAt}
-          onRemove={removeClassAt}
-        />
-      ))}
+        {workload.classes.map((trafficClass, index) => (
+          <ClassRow
+            key={trafficClass.id}
+            trafficClass={trafficClass}
+            index={index}
+            sourceOptions={sourceOptions}
+            onChange={setClassAt}
+            onRemove={removeClassAt}
+          />
+        ))}
 
-      {workload.classes.length === 0 && (
-        <p className="text-sm leading-relaxed text-muted-foreground/70">
-          No classes, so nothing enters the graph and every node reads idle. Add one to put traffic
-          back on the board.
-        </p>
-      )}
+        {workload.classes.length === 0 && (
+          <p className="text-sm leading-relaxed text-muted-foreground/70">
+            No classes, so nothing enters the graph and every node reads idle. Add one to put
+            traffic back on the board.
+          </p>
+        )}
 
-      <Button variant="outline" size="sm" onClick={addClass} className="self-start">
-        Add a class
-      </Button>
+        <Button variant="outline" size="sm" onClick={addClass} className="self-start">
+          Add a class
+        </Button>
 
-      {/*
+        {/*
         The other half of the key, said ONCE rather than per class.
 
         A class's weave is its own, so it belongs on its row. Health is not — it
@@ -187,8 +186,9 @@ export function WorkloadPanel() {
         drawing a track, and a key for marks that are not on screen is the kind
         of permanent reassurance the findings panel refuses to print.
       */}
-      {workload.classes.length > 0 && <TrackHealthKey />}
-    </section>
+        {workload.classes.length > 0 && <TrackHealthKey />}
+      </section>
+    </>
   );
 }
 
@@ -306,36 +306,6 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
 }
 
 /**
- * One class's weave, drawn at the size the board draws it.
- *
- * A repeating gradient rather than an SVG or a canvas: the pattern is two
- * numbers and a direction, which is exactly what `repeating-linear-gradient`
- * takes, and it inherits `currentColor` so the swatch stays a neutral sample of
- * the SHAPE. Colouring it would re-introduce the thing this replaced — colour on
- * an edge is health, and a legend chip in a fixed hue would claim otherwise.
- *
- * Reads are long dashes; writes are close-set dots on a track beside them. The
- * width holds one full read period, so a read swatch shows one dash and one gap
- * and a write swatch shows nearly three dots — the same difference in density
- * the eye has to make on the board.
- */
-function WeaveSwatch({ kind }: WeaveSwatchProps) {
-  const weave = kind === "write" ? WRITE_DASH : READ_DASH;
-  const period = weave.length + weave.gap;
-
-  return (
-    <span
-      aria-hidden
-      className="h-[3px] shrink-0 rounded-full text-muted-foreground"
-      style={{
-        width: READ_DASH.length + READ_DASH.gap,
-        background: `repeating-linear-gradient(90deg, currentColor 0 ${String(weave.length)}px, transparent ${String(weave.length)}px ${String(period)}px)`,
-      }}
-    />
-  );
-}
-
-/**
  * The health ramp, as three chips.
  *
  * The board's colours mean how traffic is FARING, not which class it is — the
@@ -344,20 +314,26 @@ function WeaveSwatch({ kind }: WeaveSwatchProps) {
  */
 function TrackHealthKey() {
   return (
-    <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
-      <span className="text-sm text-muted-foreground">Track colour</span>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {TRACK_KEY.map(([level, meaning]) => (
-          <span key={level} className="flex items-center gap-1.5 text-sm text-muted-foreground/70">
+    <>
+      <Separator className="opacity-60" />
+      <div className="flex flex-col gap-1 pt-3">
+        <span className="text-sm text-muted-foreground">Track colour</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {TRACK_KEY.map(([level, meaning]) => (
             <span
-              aria-hidden
-              className="h-[3px] w-4 shrink-0 rounded-full"
-              style={{ backgroundColor: toCssColour(TRACK_COLOUR[level]) }}
-            />
-            {meaning}
-          </span>
-        ))}
+              key={level}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground/70"
+            >
+              <span
+                aria-hidden
+                className="h-[3px] w-4 shrink-0 rounded-full"
+                style={{ backgroundColor: toCssColour(TRACK_COLOUR[level]) }}
+              />
+              {meaning}
+            </span>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

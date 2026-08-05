@@ -76,6 +76,12 @@ export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>)
  * `losing` is attempt-weighted within the kind, the same weighting the headline
  * uses across all of them. `amplifying` is the ratio the class breakdown already
  * carries; no solver change was needed for it.
+ *
+ * `attemptedRps` is the same story: `flowTracksOf` already sums it per kind to
+ * test `amplifying`'s denominator, and it used to end there — computed and
+ * discarded, the way `callerWaitMs` was before `setsCallerWait`. Kept instead,
+ * for the hover panel that names each track's own rate rather than the edge's
+ * blended one.
  */
 export interface FlowTrack {
   kind: "read" | "write";
@@ -83,6 +89,8 @@ export interface FlowTrack {
   losing: number;
   /** Attempted over base for this kind. 1 is a call tried once. */
   amplifying: number;
+  /** This kind's own attempted rate, retries included — matches `losing`'s weighting. */
+  attemptedRps: number;
 }
 
 /**
@@ -101,7 +109,14 @@ export const flowTracksOf = (state: EdgeState, writeClasses: ReadonlySet<string>
   // The single-class case carries no breakdown, so the edge's own headline IS
   // the one track's health — there is nothing to average over.
   if (!state.byClass) {
-    return [{ kind: "read", losing: state.timeoutRate, amplifying: state.amplification }];
+    return [
+      {
+        kind: "read",
+        losing: state.timeoutRate,
+        amplifying: state.amplification,
+        attemptedRps: state.attemptedRps,
+      },
+    ];
   }
 
   const entries = Object.entries(state.byClass);
@@ -123,6 +138,7 @@ export const flowTracksOf = (state: EdgeState, writeClasses: ReadonlySet<string>
           ofKind.reduce((sum, [, rates]) => sum + rates.timeoutRate * rates.attemptedRps, 0) /
           attempted,
         amplifying: base > 0 ? attempted / base : 1,
+        attemptedRps: attempted,
       },
     ];
   });
