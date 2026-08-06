@@ -10,6 +10,7 @@ import {
   exceedance,
   fanoutAmplifiedFailure,
   interpolateP95,
+  isWaitEligible,
   maxOfN,
   meanFrom,
   normalCdf,
@@ -232,6 +233,22 @@ describe("edgeContribution with a declared breaker", () => {
     );
 
     expect(contribution).toBe(0);
+  });
+});
+
+describe("isWaitEligible", () => {
+  it("is true for every sync edge, awaited or not", () => {
+    expect(isWaitEligible(edge({ mode: "sync" }))).toBe(true);
+    expect(isWaitEligible(edge({ mode: "sync", awaited: true }))).toBe(true);
+  });
+
+  it("is false for a plain async edge", () => {
+    expect(isWaitEligible(edge({ mode: "async" }))).toBe(false);
+  });
+
+  it("is true for an async edge only once awaited is explicitly set", () => {
+    expect(isWaitEligible(edge({ mode: "async", awaited: true }))).toBe(true);
+    expect(isWaitEligible(edge({ mode: "async", awaited: false }))).toBe(false);
   });
 });
 

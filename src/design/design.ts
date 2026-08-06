@@ -80,8 +80,27 @@ export const Edge = z.object({
   from: z.object({ node: z.string(), port: z.string().optional() }),
   to: z.object({ node: z.string(), port: z.string().optional() }),
 
-  /** async edges don't contribute to the caller's latency budget. */
+  /** async edges don't contribute to the caller's latency budget, unless `awaited`. */
   mode: z.enum(["sync", "async"]),
+
+  /**
+   * An async edge the caller genuinely waits on — request/reply over a queue, not
+   * fire-and-forget. Meaningful only alongside `mode: "async"`; a no-op on `sync`
+   * rather than rejected, the same looseness `carries` already extends to a
+   * segment id nothing declares.
+   *
+   * Widens which edges the latency and failure walk treats as a child, exactly as
+   * if this one were `sync` — everything downstream of it is on the caller's
+   * budget from here, the same way a synchronous callee's chain already is. Load
+   * is unaffected either way: nothing here ever branched on `mode` for load, only
+   * for the walk.
+   *
+   * Explicit per edge, deliberately not propagated through a chain: a round trip
+   * through a queue and its consumer needs both edges marked. Answering "is this
+   * edge on my caller's budget" by looking at the edge alone is worth more than
+   * saving a second flag.
+   */
+  awaited: z.boolean().optional(),
 
   /**
    * Which traffic segments traverse this edge. Omit for all of them.

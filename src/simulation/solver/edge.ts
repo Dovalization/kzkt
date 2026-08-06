@@ -21,6 +21,17 @@ import type { EdgeState } from "@/simulation/output";
  * take run history, the solve cache and diff down with it.
  */
 
+/**
+ * Whether this edge is eligible to set the caller's wait — `sync`, or
+ * `async` with `awaited` set. The single predicate
+ * `DesignIndex.waitEligibleEdges` builds from, and the one
+ * `criticalEdges`/`edgeStateFrom` below reconstruct against, so all three
+ * can never drift out of agreement about which edges are on a caller's
+ * budget.
+ */
+export const isWaitEligible = (edge: Edge): boolean =>
+  edge.mode === "sync" || edge.awaited === true;
+
 // ── Failing and trying again ─────────────────────────────────────
 
 /**
@@ -612,14 +623,15 @@ const criticalKey = (edgeId: string, segmentId: string, track: Track): string =>
 /**
  * Which edges set their caller's downstream wait — the argmax `waitOn` throws away.
  *
- * Mirrors the walk line for line: only SYNCHRONOUS children are candidates, a
- * child counts at track `q` only when its reach clears `1 − q`, and the answer
- * is a `Math.max` seeded at zero. The seed is why a winning wait of zero marks
- * nothing: `Math.max(0)` is what the walk returns for a node with no children
- * at all, so a chain that waits for nothing has no critical path to name.
+ * Mirrors the walk line for line: only WAIT-ELIGIBLE children are candidates
+ * (`sync`, or `async` with `awaited`), a child counts at track `q` only when its reach
+ * clears `1 − q`, and the answer is a `Math.max` seeded at zero. The seed is
+ * why a winning wait of zero marks nothing: `Math.max(0)` is what the walk
+ * returns for a node with no children at all, so a chain that waits for
+ * nothing has no critical path to name.
  *
  * Grouped by `edge.from.node`, which is exactly the set the walk compares,
- * because `syncOutEdges` is keyed the same way. An edge has one caller, so
+ * because `waitEligibleEdges` is keyed the same way. An edge has one caller, so
  * there is no aggregation to get wrong.
  */
 const criticalEdges = (
@@ -629,7 +641,7 @@ const criticalEdges = (
   const marked = new Set<string>();
 
   const bySource = edges
-    .filter((edge) => edge.mode === "sync")
+    .filter(isWaitEligible)
     .reduce<Map<string, Edge[]>>(
       (groups, edge) => groups.set(edge.from.node, [...(groups.get(edge.from.node) ?? []), edge]),
       new Map(),
@@ -672,10 +684,11 @@ const edgeStateFrom = (
   const baseRps = loads.reduce((sum, load) => sum + load.baseRps, 0);
   const attemptedRps = loads.reduce((sum, load) => sum + load.attemptedRps, 0);
 
-  // An async edge is outside the caller's budget, and an edge nothing reaches
-  // has no wait to report. Both are ABSENT rather than zero — see `EdgeState`.
-  const worstP50 = edge.mode === "sync" ? worstWaitAt(loads, "p50") : undefined;
-  const worstP99 = edge.mode === "sync" ? worstWaitAt(loads, "p99") : undefined;
+  // An unawaited async edge is outside the caller's budget, and an edge
+  // nothing reaches has no wait to report. Both are ABSENT rather than zero —
+  // see `EdgeState`.
+  const worstP50 = isWaitEligible(edge) ? worstWaitAt(loads, "p50") : undefined;
+  const worstP99 = isWaitEligible(edge) ? worstWaitAt(loads, "p99") : undefined;
 
   const wait =
     worstP50 && worstP99
@@ -800,7 +813,9 @@ export const modelLimitsFrom = (edge: Edge): ModelLimit[] => [
         {
           id: "async-latency",
           caption:
-            "Async, so this is outside the caller's latency budget. What it does add — queue depth, consistency lag, load on the consumer — is real and is not modelled.",
+            edge.awaited === true
+              ? "Async, and awaited — this edge's latency and failure ARE on the caller's budget, modelled exactly as a synchronous callee's would be. What stays unmodelled is what a steady-state walk was never going to reach: queue depth as a bursty buffer, consistency lag, message ordering."
+              : "Async, so this is outside the caller's latency budget. What it does add — queue depth, consistency lag, load on the consumer — is real and is not modelled.",
         },
       ]
     : []),

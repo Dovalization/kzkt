@@ -371,6 +371,75 @@ describe("latency", () => {
   });
 });
 
+describe("async, awaited", () => {
+  const designWith = (patch: Partial<Edge>): Design => ({
+    ...chain(),
+    edges: [edge("client-api", "client", "api"), { ...edge("api-db", "api", "db"), ...patch }],
+  });
+
+  const syncDesign = designWith({ mode: "sync" });
+  const unawaitedDesign = designWith({ mode: "async" });
+  const awaitedDesign = designWith({ mode: "async", awaited: true });
+
+  it("puts the callee's latency back on the caller's budget, identically to the sync case", () => {
+    // Fan-out 1 on all three, same reasoning as the unawaited test above: the
+    // synchronous wait IS the callee's latency, so `awaited` should reproduce
+    // it exactly rather than approximate it.
+    const sync = solve(at(1, syncDesign), components).nodes.api?.latencyMs;
+    const awaited = solve(at(1, awaitedDesign), components).nodes.api?.latencyMs;
+    const unawaited = solve(at(1, unawaitedDesign), components).nodes.api?.latencyMs;
+
+    expect(awaited).toBeCloseTo(sync ?? -1, 9);
+    expect(unawaited ?? 0).toBeLessThan(sync ?? 0);
+  });
+
+  it("inherits the callee's failure once awaited, exactly as a sync callee would", () => {
+    // 8x saturates db (see "saturation" above), which is what gives it a
+    // nonzero failure rate for the caller to inherit or not.
+    const sync = solve(at(8, syncDesign), components).nodes.api?.errorRate;
+    const awaited = solve(at(8, awaitedDesign), components).nodes.api?.errorRate;
+    const unawaited = solve(at(8, unawaitedDesign), components).nodes.api?.errorRate;
+
+    expect(awaited).toBeCloseTo(sync ?? -1, 9);
+    expect(unawaited ?? 0).toBeLessThan(sync ?? 0);
+  });
+
+  it("leaves load entirely unaffected — awaited changes the walk, never what db is offered", () => {
+    const offeredRps = (design: Design) => solve(at(4, design), components).nodes.db?.offeredRps;
+
+    expect(offeredRps(awaitedDesign)).toBeCloseTo(offeredRps(unawaitedDesign) ?? -1, 9);
+    expect(offeredRps(awaitedDesign)).toBeCloseTo(offeredRps(syncDesign) ?? -1, 9);
+  });
+
+  it("reports callerWaitMs and setsCallerWait only once awaited", () => {
+    const waitOn = (design: Design) => solve(at(1, design), components).edges["api-db"];
+
+    expect(waitOn(unawaitedDesign)?.callerWaitMs).toBeUndefined();
+    expect(waitOn(unawaitedDesign)?.setsCallerWait).toBeUndefined();
+    expect(waitOn(awaitedDesign)?.callerWaitMs).toBeDefined();
+    expect(waitOn(awaitedDesign)?.setsCallerWait).toEqual({ p50: true, p99: true });
+  });
+
+  it("is a no-op on a sync edge, rather than rejected", () => {
+    const plain = solve(at(1, syncDesign), components);
+    const withAwaitedTrue = solve(at(1, designWith({ mode: "sync", awaited: true })), components);
+
+    expect(withAwaitedTrue.nodes.api?.latencyMs).toBeCloseTo(plain.nodes.api?.latencyMs ?? -1, 9);
+  });
+
+  it("narrows the async-latency model limit's caption once awaited", () => {
+    const unawaitedCaption = modelLimitsFrom(unawaitedDesign.edges[1] as Edge).find(
+      (limit) => limit.id === "async-latency",
+    )?.caption;
+    const awaitedCaption = modelLimitsFrom(awaitedDesign.edges[1] as Edge).find(
+      (limit) => limit.id === "async-latency",
+    )?.caption;
+
+    expect(unawaitedCaption).toContain("outside the caller's latency budget");
+    expect(awaitedCaption).toContain("ARE on the caller's budget");
+  });
+});
+
 describe("backpressure", () => {
   /**
    * Twenty replicas is far more throughput than the traffic needs, so this app

@@ -257,9 +257,10 @@ share/content-addressing: resolved — see above.)_
 - **Versioning.** Every file carries `schema: "sdc/thing@1"`. Migration strategy
   still needed before anyone else's files exist in the wild — cheap now, expensive
   once there are contributions.
-- **Async latency.** Currently async edges are excluded from the caller's latency
-  budget entirely. That's right for fire-and-forget, wrong for
-  request/reply-over-a-queue. May need an explicit `awaited` flag.
+- ~~**Async latency.**~~ Resolved. `Edge.awaited` — a genuinely-waited-on async edge
+  widens `DesignIndex.waitEligibleEdges`, the walk's own recursion set, exactly as if it
+  were `sync`. Unawaited async is untouched: the field is absent by default, and it stays
+  a no-op on a `sync` edge rather than a rejected one. `docs/MILESTONE-7.md`.
 - **Stream fan-out semantics.** One message to N consumers multiplies load in a way
   `fanout` on a single edge doesn't cleanly express. May need consumer groups.
 - ~~**Registry validator.**~~ Resolved. `ComponentDef` is a Zod schema, and the rules

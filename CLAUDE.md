@@ -272,8 +272,13 @@ Don't resolve these silently — flag them.
 - ~~Registry validator~~ — resolved. `ComponentDef` is a Zod schema and the rules its
   shape cannot express are checks on it, so a malformed file fails at build, naming the
   file and field, rather than in review
-- Async latency semantics — async edges currently sit outside the caller's budget
-  entirely, which is wrong for request/reply-over-a-queue
+- ~~Async latency semantics~~ — **resolved (2026-08-06): `Edge.awaited`.** An async edge
+  the caller genuinely waits on now widens `DesignIndex.waitEligibleEdges` — the walk's
+  recursion set — exactly as if it were `sync`, so its latency, its failure and whether it
+  sets the critical path all follow for free from the same mechanism a synchronous callee
+  already uses. Unawaited async is untouched: `awaited` defaults to absent, and the three
+  tests pinning today's fire-and-forget behavior stayed green through the change with no
+  edits. `docs/MILESTONE-7.md`
 - ~~Whether scenarios survive as onboarding material~~ — **resolved (2026-08-04): yes,
   scoped narrower than "onboarding" implies.** Phase 4 ships `Scenario` as a loadable
   problem — a picker seeds a design, SLOs grade live — without the withhold-until-submit

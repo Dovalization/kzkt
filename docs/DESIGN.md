@@ -569,8 +569,9 @@ insertion affordance). What's left is answerable better with something running.
   Needs a CI check before contributions open.
 - Canonicalisation spec: key ordering, number normalisation, float handling. Unpinned,
   hashes won't agree across implementations.
-- Async latency: async edges are currently excluded from the caller's budget entirely.
-  Right for fire-and-forget, wrong for request/reply-over-a-queue. May need `awaited`.
+- ~~Async latency~~ — **resolved.** `Edge.awaited` puts a genuinely-waited-on async edge
+  back on the caller's budget, widening the walk's own recursion set rather than adding a
+  second mechanism next to it. `docs/MILESTONE-7.md`.
 - Stream fan-out: one message to N consumers doesn't cleanly express as `fanout` on a
   single edge. Only matters if streams are in v1.
 

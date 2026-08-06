@@ -318,12 +318,12 @@ export interface EdgeState {
    * store is in the p99 and absent from the p50. A p50 path is not the p99
    * path scaled down.
    *
-   * ABSENT on an async edge, rather than zero. An async edge is outside the
-   * caller's budget entirely — `syncOutEdges` never offers it to the walk — and
-   * zero would read as "instant" for something that is not being waited on at
-   * all. That absence also makes the open question visible for the first time:
-   * request/reply over a queue IS waited on, and this model does not say so.
-   * `CLAUDE.md`, "Async latency semantics".
+   * ABSENT on an unawaited async edge, rather than zero. Fire-and-forget is
+   * outside the caller's budget entirely — `waitEligibleEdges` never offers it
+   * to the walk — and zero would read as "instant" for something that is not
+   * being waited on at all. `Edge.awaited` is the escape hatch for
+   * request/reply over a queue: set it, and this field is present exactly as
+   * it would be for a synchronous callee.
    */
   callerWaitMs?: { p50: number; p99: number };
   /**

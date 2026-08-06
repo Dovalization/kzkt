@@ -71,8 +71,14 @@ export interface DesignIndexEntry {
 export interface DesignIndex {
   nodes: ReadonlyMap<string, DesignIndexEntry>;
   edges: readonly Edge[];
-  /** Sync out-edges, grouped by source — the post-order walk's recursion set. */
-  syncOutEdges: ReadonlyMap<string, readonly Edge[]>;
+  /**
+   * The post-order walk's recursion set, grouped by source: every edge
+   * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
+   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s own
+   * local `waitOn` reads its children from exactly this set. Load never
+   * reads it; `advanceRound` walks `edges` directly.
+   */
+  waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
    * The one thing here that comes from the workload rather than the design.
    *
@@ -99,14 +105,14 @@ export function buildDesignIndex(
     }),
   );
 
-  const syncOutEdges = design.edges
-    .filter((edge) => edge.mode === "sync")
+  const waitEligibleEdges = design.edges
+    .filter((edge) => edge.mode === "sync" || edge.awaited === true)
     .reduce((byNode, edge) => {
       byNode.set(edge.from.node, [...(byNode.get(edge.from.node) ?? []), edge]);
       return byNode;
     }, new Map<string, Edge[]>());
 
-  return { nodes, edges: design.edges, syncOutEdges, writeSegmentIds };
+  return { nodes, edges: design.edges, waitEligibleEdges, writeSegmentIds };
 }
 
 /**
@@ -352,7 +358,7 @@ function walkNode(
   // attempts actually happen, and the residual, because it is what survives
   // them. Deriving it twice would let latency and failure disagree about how
   // often the same call failed.
-  const children = (designIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
+  const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
     const result = walkNode(round, edge.to.node, segmentId, seen);
     return {
       edge,
@@ -560,10 +566,12 @@ export function resolveRoundFacts(
  * No branch on `edge.mode` here. Async edges get exactly the same
  * `attemptMultiplier` treatment as sync ones — a producer retrying a failed
  * publish is real load — sourced from `resolveRoundFacts`, which computes a
- * result for every node regardless of how (or whether) it's sync-reachable.
- * What keeps async edges out of the caller's latency and failure rate is
- * `DesignIndex.syncOutEdges` excluding them from the walk's own recursion,
- * not a check here.
+ * result for every node regardless of how (or whether) it's walk-reachable.
+ * What keeps an UNAWAITED async edge out of the caller's latency and failure
+ * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's own
+ * recursion, not a check here. `awaited: true` puts it back in that set —
+ * see `Edge.awaited` — and this function needs no change to honour that,
+ * because it was never looking at `mode` to begin with.
  */
 export function advanceRound(
   offered: ReadonlyMap<string, SegmentRates>,

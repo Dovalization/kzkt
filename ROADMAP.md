@@ -459,17 +459,26 @@ everything else already draws on, not a floor.
 
 ### Phase 7 — Async latency semantics
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-7.md`.
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-7.md`. Landed ahead of Phase 6 — nothing between the two required a
+particular order, and this one's scope turned out to be as small as it looked.
 
-An async edge is invisible to the latency and failure walk entirely today, unconditionally
-— right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
-queue. The schema's own comment on `EdgeState.callerWaitMs` already names the gap, and
-`docs/DESIGN.md`/`docs/SCHEMA.md` independently proposed the same fix before this phase
-existed to build it: an explicit `Edge.awaited` flag. Load is already blind to `mode`
-entirely, so the whole change is widening which edges the walk treats as children — one
-filter, and the existing recursive walk does latency, failure inheritance and
-critical-path marking for free, the same shape Phase 5's breaker discount took.
+An async edge was invisible to the latency and failure walk entirely, unconditionally —
+right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
+queue. The schema's own comment on `EdgeState.callerWaitMs` already named the gap, and
+`docs/DESIGN.md`/`docs/SCHEMA.md` had independently proposed the same fix before this
+phase existed to build it: `Edge.awaited`. Load was already blind to `mode` entirely, so
+the whole change was widening which edges the walk treats as children — one filter, and
+the existing recursive walk did latency, failure inheritance and critical-path marking
+for free, the same shape Phase 5's breaker discount took.
+
+The rename that fell out of it is worth carrying forward: `DesignIndex.syncOutEdges`
+became `waitEligibleEdges`, paired with `isWaitEligible` — the predicate two other call
+sites independently reconstructed to stay in parity with it. Both went through a couple
+of tries first (`walkedOutEdges` leaned on `walkNode`'s own internal vocabulary;
+`blockingOutEdges` and `waitedOnEdges` each read fine alone but wrong once placed next to
+`isWaitEligible`), which is its own small lesson: a name earns its final shape by sitting
+next to what it pairs with, not in isolation.
 
 ## Not scheduled
 
