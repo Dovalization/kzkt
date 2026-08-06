@@ -64,6 +64,7 @@ capacity:
   queueDepth: 512
   shedAbove: 0.95
   baseErrorRate: 0.0005
+  costUnits: 1.0
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -74,3 +75,8 @@ capacity:
     serviceTimeMs:
       tier: estimate
       note: Placeholder until benchmarked. Honest label beats a confident wrong number.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The baseline unit every other component's weight is relative to — a
+        small general-purpose compute instance running one replica.

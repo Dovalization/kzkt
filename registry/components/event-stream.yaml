@@ -83,6 +83,7 @@ capacity:
     shardCount: 12
     strategy: hash
     keySkew: 1
+  costUnits: 1.2
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -99,3 +100,8 @@ capacity:
       note: >-
         Retention rather than a buffer — a log holds far more than a queue
         because nothing is removed when it is read.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        A broker holding a retained log rather than a bounded backlog — pricier
+        than the queue it otherwise resembles, on the storage it keeps around.

@@ -16,7 +16,7 @@ declared them.
 
 | Step                                           | State   |
 | ---------------------------------------------- | ------- |
-| 0. Cost units in the registry                  | planned |
+| 0. Cost units in the registry                  | done    |
 | 1. Cost through the solver                     | planned |
 | 2. Currency at the grading boundary            | planned |
 | 3. Fallbacks — the residual an edge hands back | planned |

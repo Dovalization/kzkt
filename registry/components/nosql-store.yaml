@@ -81,6 +81,7 @@ capacity:
     shardCount: 4
     strategy: hash
     keySkew: 0
+  costUnits: 2.5
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -90,3 +91,8 @@ capacity:
     serviceTimeMs:
       tier: rule_of_thumb
       note: Point-read latency on a warm cache. Range scans are not modelled.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The most expensive unit in the corpus — a stateful, replicated store
+        carries storage and durability the stateless components do not.

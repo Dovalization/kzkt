@@ -54,6 +54,7 @@ capacity:
   shedAbove: 0.95
   baseErrorRate: 0.0001
   hitRate: 0.85
+  costUnits: 0.8
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -67,3 +68,8 @@ capacity:
     hitRate:
       tier: estimate
       note: Depends entirely on working-set size and access pattern. Set per design.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Memory-bound rather than CPU-bound, and usually the smaller instance
+        of the two — cheaper than the app server whose reads it is absorbing.

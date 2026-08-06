@@ -53,6 +53,21 @@ describe("registry/components", () => {
     expect(Archetype.options).toHaveLength(7);
   });
 
+  it("gives every provisioned component a cost weight", () => {
+    // `costUnits` is optional in the schema — a `client` has no capacity
+    // ceiling and nothing is provisioned for it, so it rightly states none.
+    // Coverage over anything that DOES state a ceiling is a corpus policy,
+    // the same way archetype coverage is, not a schema-level requirement.
+    const provisioned = [...registry.values()].filter(
+      (component) => component.capacity.rpsPerReplica !== undefined,
+    );
+
+    expect(provisioned.length).toBeGreaterThan(0);
+    expect(provisioned.filter((component) => component.capacity.costUnits === undefined)).toEqual(
+      [],
+    );
+  });
+
   it("keys every component by its own id", () => {
     [...registry.entries()].forEach(([id, component]) => expect(component.id).toBe(id));
   });

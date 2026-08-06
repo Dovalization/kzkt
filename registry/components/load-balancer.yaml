@@ -67,6 +67,7 @@ capacity:
   queueDepth: 16384
   shedAbove: 0.98
   baseErrorRate: 0.0001
+  costUnits: 0.3
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -79,3 +80,9 @@ capacity:
       note: >-
         The hop, not the handling. Small enough that it only shows up in a
         latency budget once several are chained.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The cheapest unit here — it forwards rather than does work, and a
+        managed load balancer is usually priced closer to a thin proxy than
+        a compute instance.

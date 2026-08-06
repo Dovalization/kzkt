@@ -68,6 +68,7 @@ capacity:
   queueDepth: 100000
   shedAbove: 0.99
   baseErrorRate: 0.0002
+  costUnits: 0.6
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -85,3 +86,8 @@ capacity:
       note: >-
         Deliberately large, so a backlog is what a reader sees before a
         rejection is. The default is a choice about teaching, not a measurement.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        A managed broker partition — more than a thin proxy, less than a
+        replicated store, since retention here is bounded rather than the log's.

@@ -152,6 +152,19 @@ export const CapacitySpec = z.object({
   baseErrorRate: NumericValue.optional(),
 
   /**
+   * Dimensionless weight, per replica, comparable across components but not
+   * meant to be read as a price. `solve()` totals it into `system.costUnits`;
+   * one user-set rate converts that to a currency at the grading boundary
+   * (`scenario/slo.ts`), which is the one place a dollar figure is allowed to
+   * appear. Omit for `client` — nothing is provisioned for a traffic source.
+   *
+   * `docs/MILESTONE-5.md` has the reasoning: pricing each component carries
+   * the same uncertainty as one rate on a total, but spreads the audit across
+   * seven numbers instead of one.
+   */
+  costUnits: NumericValue.optional(),
+
+  /**
    * Confidence per capacity field, keyed by field name (`"rpsPerReplica"`, …).
    * Scoped to capacity only — confidence is meaningless for an eviction policy.
    *
@@ -185,7 +198,7 @@ export type CapacitySpec = z.infer<typeof CapacitySpec>;
  * therefore have to carry a confidence tier. Structural fields (`sharding`,
  * `shedAbove`) describe configuration rather than measured behaviour.
  */
-const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate"] as const;
+const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "costUnits"] as const;
 
 export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("sdc/component@1"),
@@ -217,15 +230,6 @@ export const componentDefBase = SchemaFileBase.extend({
   ports: z.object({ in: z.array(PortSpec).optional(), out: z.array(PortSpec).optional() }),
   params: z.array(ParamSpec),
   capacity: CapacitySpec,
-
-  /** Rough unit economics, so cost is a first-class output, not an afterthought. */
-  cost: z
-    .object({
-      perReplicaMonth: NumericValue.optional(),
-      perGbMonth: NumericValue.optional(),
-      perMillionReq: NumericValue.optional(),
-    })
-    .optional(),
 });
 
 /**
