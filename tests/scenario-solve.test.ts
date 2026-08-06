@@ -68,9 +68,12 @@ describe("solving the feed scenario", () => {
   });
 
   it("states objectives the solver can answer", () => {
-    // `costMonthly` is the one metric `Slo` accepts and `solve()` does not
-    // report, so a scenario using it would grade `not-modelled` forever. The
-    // corpus should not ship one until cost modelling does.
+    // Cost modelling shipped in Phase 5 — `ingest.write-path` carries a
+    // `costMonthly` objective now — so this is no longer about whether the
+    // metric is gradable at all. It is about THIS scenario: `feed.read-path`
+    // seeds a lone client with no starter, so every provisioned cost unit is
+    // whatever the user builds. A budget against zero would pass forever,
+    // which is worse than not stating one.
     expect(scenario.slos.length).toBeGreaterThan(0);
     expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
   });
@@ -158,7 +161,10 @@ describe("the ingest scenario's starter", () => {
     // "It has held for a year" — so it had better.
     const { result, slos } = solveStarter("ingest.write-path", 1);
 
-    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    // `costMonthly` grades `not-modelled` here — `solveStarter` calls
+    // `gradeSlos` with no rate, the same as a scenario log nobody has set a
+    // rate on yet. See "grades its cost objective" below for the rated case.
+    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass", costMonthly: "not-modelled" });
     expect(result.system.p99).toBeLessThan(150);
   });
 
@@ -169,10 +175,28 @@ describe("the ingest scenario's starter", () => {
     expect(statuses(solveStarter("ingest.write-path", 1.5).slos)).toEqual({
       p99: "fail",
       errorRate: "pass",
+      costMonthly: "not-modelled",
     });
     expect(statuses(solveStarter("ingest.write-path", 4).slos)).toEqual({
       p99: "fail",
       errorRate: "fail",
+      costMonthly: "not-modelled",
+    });
+  });
+
+  it("grades its cost objective once a rate is supplied, against the registry's own weights", () => {
+    // 4 × app_server (1.0) + 1 × nosql (2.5) = 6.5 units — the same
+    // registry weights `tests/solve.test.ts`'s "cost" suite pins. At $100 the
+    // starter passes its own $1,000 budget; at $200 doubling the fleet in
+    // place to chase the wait would not.
+    const { result, scenario } = solveStarter("ingest.write-path", 1);
+
+    expect(result.system.costUnits).toBeCloseTo(6.5, 6);
+    expect(statuses(gradeSlos(scenario.slos, result.system, 100))).toMatchObject({
+      costMonthly: "pass",
+    });
+    expect(statuses(gradeSlos(scenario.slos, result.system, 200))).toMatchObject({
+      costMonthly: "fail",
     });
   });
 });

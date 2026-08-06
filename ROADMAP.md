@@ -394,7 +394,7 @@ full list, including what it cost.
 
 ### Phase 5 — Fallbacks, breakers, and what it costs
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-5.md`.
 
 Cost is the axis a free competitor does not have: 53 replicas is a very
@@ -407,18 +407,35 @@ into SLO percent. Seven component prices is seven things to audit; one rate is
 one, and every comparison stays exactly right regardless of what the unit is
 worth.
 
-Scoping found the three parts in very different states. **Fallbacks** are
-declared, read by nothing, and their own schema comment already names the
-implementation — attenuating the residual `resolve.ts` hands a caller, which is
-the difference between a design that fails and one that degrades. **Breakers**
-are nearly done: the clockless claim ships as a rule and `EdgeState.breakerOpen`
-was deleted on purpose, so what this phase adds is an ASSERTED open fraction —
-the same bargain `keySkew` and `hitRate` already strike, where the user supplies
-what the model cannot know and the arithmetic downstream is honest.
+| Step                                           | State |
+| ---------------------------------------------- | ----- |
+| 0. Cost units in the registry                  | done  |
+| 1. Cost through the solver                     | done  |
+| 2. Currency at the grading boundary            | done  |
+| 3. Fallbacks — the residual an edge hands back | done  |
+| 4. Breakers — a declared open fraction         | done  |
+| 5. Corpus, tests and the parity re-pin         | done  |
 
-Both move numbers the parity test pins, and the scenarios were tuned to exact
-crossings — `ingest.write-path` at 1.5x, `checkout.fan-out` at 8x. That is a
-sign-off moment, not a commit note.
+Scoping found the three parts in very different states, and that held up. **Fallbacks**
+were declared and read by nothing, and their own schema comment already named the
+implementation — attenuating the residual an edge hands its caller in `edge.ts`, which is
+the difference between a design that fails and one that degrades. **Breakers** were nearly
+done: the clockless claim shipped as a rule in Phase 3 and `EdgeState.breakerOpen` was
+deleted on purpose, so what this phase added was an ASSERTED open fraction — the same
+bargain `keySkew` and `hitRate` already strike, where the user supplies what the model
+cannot know and the arithmetic downstream is honest. **Cost** turned out to be the
+straightforward third of the three, landing first precisely because nothing else depended
+on it: a readout over the settled design, never a term the fixed point feeds back into.
+
+Both fallbacks and breakers move numbers the parity test pins, in principle — and the
+scenarios were tuned to exact SLO crossings, `ingest.write-path` at 1.5x and
+`checkout.fan-out` at 8x, which made this a sign-off moment rather than a commit note.
+In practice neither move touched a single pinned figure: both are opt-in per edge, and no
+scenario or corpus fixture declares `fallback` or `circuitBreaker` — the concern was real
+enough to raise and confirm before landing, and confirming it was cheap. `ingest.write-path`
+did gain a fourth objective, `costMonthly ≤ $1000` — the one scenario whose brief already
+turns cost into a live tradeoff, since its two candidate fixes (scale the chain in place, or
+take the write off the device's clock) cost as differently as they perform.
 
 ## Not scheduled
 

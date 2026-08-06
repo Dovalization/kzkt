@@ -14,14 +14,14 @@ declared them.
 
 ## Status
 
-| Step                                           | State   |
-| ---------------------------------------------- | ------- |
-| 0. Cost units in the registry                  | done    |
-| 1. Cost through the solver                     | done    |
-| 2. Currency at the grading boundary            | done    |
-| 3. Fallbacks — the residual an edge hands back | done    |
-| 4. Breakers — a declared open fraction         | done    |
-| 5. Corpus, tests and the parity re-pin         | planned |
+| Step                                           | State |
+| ---------------------------------------------- | ----- |
+| 0. Cost units in the registry                  | done  |
+| 1. Cost through the solver                     | done  |
+| 2. Currency at the grading boundary            | done  |
+| 3. Fallbacks — the residual an edge hands back | done  |
+| 4. Breakers — a declared open fraction         | done  |
+| 5. Corpus, tests and the parity re-pin         | done  |
 
 Cost first, and deliberately. It is additive — a new number nothing else reads — where
 steps 3 and 4 both move figures the parity test pins. Landing the safe half first keeps the
@@ -242,9 +242,30 @@ modelled.
 **Done when:** `pnpm check` is green, the parity re-pin has one commit and one reason, and a
 design with no `fallback` and no `openFraction` produces the numbers it produces today.
 
----
+**Settled at step 5.** The first two bullets turned out to already be true: `costUnits` plus
+a cited confidence tier landed on every provisioned component at step 0, enforced twice over
+— `ComponentDef`'s own `superRefine` fails the build on a number with no tier, and
+`registry-corpus`'s "gives every provisioned component a cost weight" test asserts the
+coverage `traffic.client` is the one deliberate exception to. No cost rule was added; nothing
+in this phase gave one a reason to exist.
 
-## Explicitly out of scope
+`solver-parity.test.ts` gained one entry under its "Deliberate moves since the pin" header,
+naming both step 3 and step 4 together and recording what the parity suite itself already
+proved by staying green through both: neither move touches `NodePin`'s six fields (offered,
+served, utilisation, latency, queue depth, status) on any fixture here, because none declares
+`fallback` or `circuitBreaker`. Cost is absent from `NodePin` for the same structural reason
+it cannot feed back into the fixed point.
+
+`ingest.write-path` ships the `costMonthly ≤ $1000` objective — chosen over `checkout.fan-out`
+because its own brief already names the tension a cost objective makes concrete: the fleet is
+about to double, and the scenario's own comment records that the two fixes on the table
+(scale the chain in place, or take the write off the device's clock) differ as much in cost as
+they do in `p99`. `checkout.fan-out`'s fix is a retry policy, which does not move a replica
+count either way — a cost objective there would have nothing to say. `feed.read-path` seeds a
+lone client with no starter, so a budget against zero provisioned cost would pass forever;
+`tests/scenario-solve.test.ts` records that reason directly rather than leaving the omission to
+look like an oversight. Verified in the running app, not only in tests: `not-modelled` with no
+rate set, `$650` / pass at $100 per unit-month, `$1,300` / fail at $200.
 
 - **A cost rule.** Above, with the reason.
 - **Cost as a headline.** It sits with `p99` and `errors`, at the same weight.

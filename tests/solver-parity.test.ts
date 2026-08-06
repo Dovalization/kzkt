@@ -98,6 +98,21 @@ import type { NodeState, SolveInput } from "@/simulation/output";
  * `tests/solve.test.ts` holds a store's load fixed and varies only the mix,
  * where the two forms differ by 2× and the scalar one returned the all-slow
  * number exactly.
+ *
+ * ── Phase 5, steps 3 and 4: fallbacks and breakers, and what moved here (nothing) ──
+ *
+ * `fallback` attenuates a residual and `circuitBreaker.openFraction` discounts
+ * load and wait and adds a residual of its own — both are opt-in per edge, and
+ * no fixture in this file declares either. `NodePin` doesn't carry cost either,
+ * so the registry's `costUnits` rollout (step 0) has nothing here to move —
+ * cost is a readout over the settled design, never a term the fixed point
+ * feeds back into. All three are exercised where they belong instead:
+ * `tests/solve.test.ts`'s "retries and timeouts" and "circuit breakers" suites
+ * assert the numbers move in the direction each name claims, and its "cost"
+ * suite covers `system.costUnits`. This is the re-pin `docs/MILESTONE-5.md`
+ * calls for at the close of step 5 — recorded once both moves had landed,
+ * naming both, per the convention above: a design with no `fallback` and no
+ * `openFraction` produces the numbers it always has, to the last digit.
  */
 
 const REGISTRY = loadComponentRegistry();

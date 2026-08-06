@@ -12,6 +12,7 @@ requirements:
   - Keep the acknowledgement fast enough that devices stop retrying
   - Do not drop events when the fleet spikes
   - Nothing here is read back on the request path — it is written and left
+  - Fixing the wait should not double the bill along with the fleet
 
 # A system that exists and is about to stop working, rather than a blank board.
 # The chain is synchronous end to end, which is the thing to notice: the device
@@ -70,6 +71,14 @@ workload:
 #
 # Solvable, which matters more than either: taking the durable write off the
 # device's clock answers in 77ms at 2x.
+#
+# 1000, against a starter measured at 6.5 cost units — headroom for a rate a
+# team sets themselves (this scenario states none), not a number chosen to
+# bite. The point this SLO exists to make is that the two fixes on the table
+# differ here as much as they do on p99: doubling `ingest`/`events` in place
+# to chase the wait doubles the bill with it, where taking the write off the
+# device's clock is a queue at a fraction of that weight. A budget makes that
+# a stated tradeoff instead of an invisible one.
 slos:
   - metric: p99
     op: "<="
@@ -79,3 +88,7 @@ slos:
     op: "<="
     value: 0.5
     unit: percent
+  - metric: costMonthly
+    op: "<="
+    value: 1000
+    unit: usd_month
