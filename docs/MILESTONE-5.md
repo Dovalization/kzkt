@@ -60,6 +60,7 @@ this phase can reach for rather than build.
 | Where does the conversion live?     | **`scenario/slo.ts`**, which is already the unit-conversion seam: it is where solver fractions become SLO percent, and its own comment says so. `solve()` never sees a currency.                                                                                         |
 | How does a breaker avoid the clock? | **The open fraction is asserted, not derived.** You state how often it is open; the engine propagates the consequence. Same shape as `keySkew` and `hitRate` — the user supplies a number the model cannot know, and the solver does the arithmetic honestly from there. |
 | Do fallbacks move settled numbers?  | **Yes, and so do breakers.** Both change `resolve.ts`'s residual. That needs the parity test re-pinned with the reason recorded in its header, and it needs saying out loud before it lands rather than after.                                                           |
+| Does `breakerOpen` come back?       | **No, and the reason it went is untouched.** It was a boolean about a moment; `openFraction` asserts how often. The rejected share becomes a named contribution in the breakdown, not a state field — see step 4.                                                        |
 | Is cost a headline?                 | **No.** It goes where `p99` and `errors` already are, in the same weight. A cost figure rendered larger than a latency figure would be the tool telling a team which axis matters, which is exactly the judgement it exists to leave with them.                          |
 
 ---
@@ -142,9 +143,42 @@ is high enough that a breaker would not be sitting closed. With `openFraction` d
 that finding can now say the sharper thing: you have asserted 0% open on an edge losing a
 fifth of its calls, and those two claims disagree.
 
+### `EdgeState.breakerOpen` stays deleted — asked and settled at this gate
+
+The obvious move once a fraction is declared is to bring the field back. It should not come
+back, and the reason it went is untouched.
+
+`breakerOpen` was a **boolean**: _is it open_. That is a question about a moment, and a
+closed-form steady state has no moment to answer it about. `openFraction` does not change
+that — it lets you assert HOW OFTEN, which is a different question with a different shape.
+Restoring the boolean would be worse now than before it was deleted: a `breakerOpen: false`
+sitting beside an `openFraction: 0.2` reads as a contradiction rather than as an absence.
+
+**What is real is the thing underneath the question.** With a fraction declared, the
+caller's error rate has two sources — genuine downstream failures, and calls the breaker
+rejected — and reading `errorRate` alone cannot tell them apart. A reader looking at 20%
+deserves to know which.
+
+That is already solved here, twice, and neither solution is a state boolean:
+
+- **`NodeState.errorBreakdown`** exists for precisely this distinction, and its comment
+  says so: _"a struggling dependency can push `inheritedRate` up while this node's own
+  capacity is fine. Reading `errorRate` alone cannot tell those apart."_ A breaker's share
+  is a third source in exactly that sense.
+- **`Derivation.terms`** carries `{ label, value, unit, fromEdge }` — the named
+  contributions behind a number. "Rejected by breaker: 240 rps" is a term.
+
+So the addition is a **named contribution, not a state field**. Same information, and it
+cannot be misread as a claim about a moment.
+
+The asymmetry is what makes this work and is worth keeping straight: `openFraction` belongs
+on the `Edge` because you assert it, and its consequence belongs in the breakdown because
+the solver derives it. Echoing an input back onto `EdgeState` would be neither.
+
 **Done when:** an asserted open fraction moves the caller's latency down and its errors up,
 removes that share of load from the callee, and an edge that declares no fraction solves
-exactly as it does today.
+exactly as it does today — and the rejected share is attributable in the breakdown rather
+than folded anonymously into `errorRate`.
 
 ---
 

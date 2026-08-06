@@ -326,6 +326,14 @@ Don't resolve these silently — flag them.
   with no clock cannot answer it. What changed is that the question a clockless model CAN
   answer now has somewhere to live. `simulation/output.ts`, `EdgeState`
 
+  **Re-asked at the Phase 5 gate (2026-08-06) and settled the same way.**
+  `circuitBreaker.openFraction` makes the field look answerable and does not: a fraction
+  says how often, a boolean says now, and only one of those is a steady state. Restoring it
+  would be worse than before, since a `breakerOpen: false` beside an `openFraction: 0.2`
+  reads as a contradiction rather than an absence. What the fraction earns instead is a
+  named contribution in `errorBreakdown` — the rejected share, attributable rather than
+  folded anonymously into `errorRate`. `docs/MILESTONE-5.md` §4
+
 - **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
   wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
   about replica counts. A product decision about what a freshly-dropped node claims to
