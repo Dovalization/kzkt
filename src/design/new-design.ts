@@ -1,4 +1,5 @@
-import { type Design, type Scenario, SCENARIO_ENTRY_NODE_ID } from "@/engine/schema";
+import { type Design, type Scenario } from "@/engine/schema";
+import { SCENARIO_ENTRY_NODE_ID } from "@/scenario/scenario";
 
 export { SCENARIO_ENTRY_NODE_ID };
 

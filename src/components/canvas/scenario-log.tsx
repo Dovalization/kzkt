@@ -6,14 +6,14 @@ import { Check, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { formatLatency } from "@/engine/format";
-import { gradeSlos } from "@/engine/slo";
 import { cn } from "@/lib/utils";
 import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/render/palette";
+import { gradeSlos } from "@/scenario/slo";
 
 import { useScenario, useSolution } from "./solution-provider";
 
 import type { Slo } from "@/engine/schema";
-import type { SloReading } from "@/engine/slo";
+import type { SloReading } from "@/scenario/slo";
 
 /**
  * The problem you are working on, pinned to the corner of the board.

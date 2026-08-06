@@ -1,7 +1,7 @@
 import { get, set } from "idb-keyval";
 import { z } from "zod";
 
-import { Attempt } from "@/engine/attempt";
+import { Attempt } from "@/scenario/attempt";
 
 /**
  * Attempt persistence.
@@ -15,6 +15,21 @@ import { Attempt } from "@/engine/attempt";
  * should not know the app's screens. What an attempt MEANS is `engine/attempt.ts`;
  * which key it lives under is `app/scenes.ts`; this file is the bytes.
  */
+
+/**
+ * Where a scenario's submitted attempts live.
+ *
+ * Here rather than beside `autosaveSlot`, which the two only looked alike
+ * enough to share. `autosaveSlot` switches on which SCREEN you are on and so
+ * belongs with the scenes; this takes an id and answers a question about
+ * storage, which is this file. They are also kept apart because the
+ * work in progress is overwritten every few seconds; an attempt is never
+ * overwritten at all. One key holding both would make every debounced save a
+ * rewrite of the whole history.
+ */
+export function attemptsSlot(scenarioId: string): string {
+  return `sdc:attempts:${scenarioId}`;
+}
 
 /** A list, so one bad record cannot make the shape unreadable. */
 const StoredAttempts = z.array(z.unknown());

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Edge, LayoutHint, NodeInstance } from "@/design/design";
-import { SCENARIO_ENTRY_NODE_ID, SchemaFileBase, Unit } from "@/shared/primitives";
+import { SchemaFileBase, Unit } from "@/shared/primitives";
 import { WorkloadSpec } from "@/simulation/workload";
 
 /**
@@ -18,6 +18,17 @@ const SLO_UNIT = {
   errorRate: "percent",
   costMonthly: "usd_month",
 } as const satisfies Record<string, Unit>;
+
+/**
+ * The id a scenario's entry node has, and the value a workload's `source`
+ * points at to reach it.
+ *
+ * Here rather than beside `createScenarioSeedDesign` because it is this
+ * context's word, not the factory's: a `TrafficClass.source` naming a node no
+ * starter contains injects no traffic, and the solver reports a serene,
+ * entirely wrong zero. The check that catches it is the `superRefine` below.
+ */
+export const SCENARIO_ENTRY_NODE_ID = "client";
 
 export const Slo = z
   .object({

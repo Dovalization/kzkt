@@ -193,6 +193,7 @@ export default defineConfig([
       "src/simulation/**/*.ts",
       "src/registry/**/*.ts",
       "src/design/**/*.ts",
+      "src/scenario/**/*.ts",
     ],
     ignores: [
       // The named impure side. Two folder globs and two filename conventions,

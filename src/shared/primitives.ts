@@ -76,15 +76,3 @@ export const SchemaFileBase = z.object({
     })
     .optional(),
 });
-
-/**
- * The id a scenario's entry node has, and the value a workload's `source`
- * points at to reach it.
- *
- * Down here rather than beside `createScenarioSeedDesign` because it is a
- * contract between two schema files rather than a detail of the factory: a
- * `TrafficClass.source` naming a node no seed contains injects no traffic, and
- * the solver reports a serene, entirely wrong zero. That check lives on
- * `Scenario`, which cannot import from `engine/` without a cycle.
- */
-export const SCENARIO_ENTRY_NODE_ID = "client";

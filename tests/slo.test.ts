@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Slo } from "@/engine/schema";
-import { gradeSlo, gradeSlos } from "@/engine/slo";
+import { gradeSlo, gradeSlos } from "@/scenario/slo";
 
 import type { SolveResult } from "@/engine/schema";
 

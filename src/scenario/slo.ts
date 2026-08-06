@@ -1,4 +1,5 @@
-import type { Slo, SolveResult } from "./schema";
+import type { Slo } from "./scenario";
+import type { SolveResult } from "@/simulation/output";
 
 /**
  * Grading a scenario's SLOs against a solve.

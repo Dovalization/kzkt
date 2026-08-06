@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { shouldWithholdFindings } from "@/engine/findings-gate";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/registry/loader";
+import { shouldWithholdFindings } from "@/scenario/findings-gate";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings } from "@/simulation/rules/evaluate";
 

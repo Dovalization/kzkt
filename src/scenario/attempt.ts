@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-import { Design, WorkloadSpec } from "./schema";
+import { Design } from "@/design/design";
+import { WorkloadSpec } from "@/simulation/workload";
 
-import type { SolveInput } from "./schema";
+import type { SolveInput } from "@/simulation/output";
 
 /**
  * A reader's answer to a scenario, frozen at the moment they submitted it.

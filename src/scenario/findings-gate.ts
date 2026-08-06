@@ -1,4 +1,4 @@
-import type { Design } from "./schema";
+import type { Design } from "@/design/design";
 
 /**
  * Whether this design's findings are withheld from every surface that shows them.
