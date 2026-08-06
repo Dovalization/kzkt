@@ -437,6 +437,40 @@ did gain a fourth objective, `costMonthly ≤ $1000` — the one scenario whose 
 turns cost into a live tradeoff, since its two candidate fixes (scale the chain in place, or
 take the write off the device's clock) cost as differently as they perform.
 
+### Phase 6 — Container authoring
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-6.md`.
+
+Containers have been schema-only since Phase 0: `NodePredicate.inContainer` and
+`EdgePredicate.crossesContainer` were implemented by the Phase 3 matcher and have been
+unreachable ever since, because no rule declares either and nothing in the UI creates a
+container or assigns a child to one. Scoping found the command layer, the diff and the
+content hash already treat a container as a first-class citizen — `setContainer` has been
+a working command since Phase 3.5, built for `DesignDiff` completeness rather than
+authoring. What's missing is almost entirely the board affordance, the render treatment,
+the inspector panel, and the one rule this was always for.
+
+The visual vocabulary needs a genuine correction, not just new code: the aesthetic used to
+call for "tilted group planes," another project-era copy from the pitched-camera era, and the
+square-on reversal (2026-08-03) made a tilted floor plane inexpressible on its own terms.
+`CLAUDE.md` now says "flat group panels" — a container is a region on the same z = 0 plane
+everything else already draws on, not a floor.
+
+### Phase 7 — Async latency semantics
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-7.md`.
+
+An async edge is invisible to the latency and failure walk entirely today, unconditionally
+— right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
+queue. The schema's own comment on `EdgeState.callerWaitMs` already names the gap, and
+`docs/DESIGN.md`/`docs/SCHEMA.md` independently proposed the same fix before this phase
+existed to build it: an explicit `Edge.awaited` flag. Load is already blind to `mode`
+entirely, so the whole change is widening which edges the walk treats as children — one
+filter, and the existing recursive walk does latency, failure inheritance and
+critical-path marking for free, the same shape Phase 5's breaker discount took.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they

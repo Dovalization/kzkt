@@ -113,8 +113,11 @@ disagreement, it's rework.
 
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`
-- Dark spatial vector aesthetic — grid background, tilted group planes, a frame that
-  collapses to a contextual bar. Not isometric, not pixel art.
+- Dark spatial vector aesthetic — grid background, flat group panels, a frame that
+  collapses to a contextual bar. Not isometric, not pixel art. _("Tilted group planes" was
+  the phrase here through the pitched-camera era; the square-on reversal below makes a
+  tilted floor plane inexpressible, so containers are scoped as a flat treatment — see
+  `docs/MILESTONE-6.md`.)_
 - **Square-on camera. Pan and zoom, never rotate or tilt.** _(DECIDED 2026-08-03,
   reversing the pitched camera — see `ROADMAP.md`, "Reopened once, on the record".)_ The
   board plane is z = 0, viewed along the axis perpendicular to it, so scale is uniform and
@@ -287,7 +290,9 @@ Don't resolve these silently — flag them.
   `EdgePredicate.crossesContainer` are implemented by the Phase 3 matcher and declared
   by no rule for exactly that reason: a rule that matches nothing reads as coverage.
   Half the interesting checks — what fails together, what crosses a trust boundary —
-  are waiting on this. `docs/MILESTONE-3.md` §5
+  are waiting on this. `docs/MILESTONE-3.md` §2. **Scoped as Phase 6, not yet started —
+  `docs/MILESTONE-6.md`.** Nesting semantics, the `Container.kind` split, and how it
+  relates to `NodeInstance.owners` stay open questions there, not settled here.
 - ~~**Multi-segment workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
   panel adds, edits and removes segments, `Edge.carries` has checkboxes, and
   `cache.on-write-path` ships — keyed on `TrafficSegment.kind` rather than on a
