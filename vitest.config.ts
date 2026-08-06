@@ -23,16 +23,25 @@ export default defineConfig({
   },
   test: {
     /**
-     * Two projects, because there are two environments and only one of them is
-     * cheap.
+     * Three projects. `node` and `dom` split on environment cost — `jsdom`
+     * costs startup per worker, so making it global would tax seven hundred
+     * tests that have no DOM to speak of. `db` splits on a different axis
+     * entirely: it needs a real Postgres, which `node` and `dom` must not
+     * depend on, since `pnpm test`/`pnpm check` are documented to run with
+     * nothing but Node.
      *
-     * The node suite is the bulk of the corpus and runs in about two seconds;
-     * `jsdom` costs startup per worker, so making it global would tax seven
-     * hundred tests that have no DOM to speak of. Split, each file pays only
-     * for what it needs, and `pnpm test` still runs both.
+     * A `projects` array runs every entry in it by default, so `db` living
+     * here and `pnpm test` staying database-free are only both true because
+     * `package.json`'s `test` script explicitly allow-lists `node`/`dom` via
+     * `--project`, rather than invoking `vitest run` bare. `test:db` is the
+     * mirror: `--project db` rather than `--dir tests/db`, which silently
+     * matched nothing — neither `node` (excludes `tests/db/**`) nor `dom`
+     * (only matches component tests under `tests/components`) — so
+     * `pnpm test:db` had been running zero tests from `tests/db/` and
+     * reporting success.
      *
      * `extends: true` inherits the `resolve` block above — the `@/` alias and
-     * the `server-only` stub — which both projects need.
+     * the `server-only` stub — which every project needs.
      */
     projects: [
       {
@@ -44,7 +53,7 @@ export default defineConfig({
           // false-positives twin live beside the checker they cover, and
           // scoping to a directory silently dropped both.
           include: ["**/*.test.ts"],
-          // `tests/db/**` needs a real Postgres and runs via `pnpm test:db`.
+          // `tests/db/**` needs a real Postgres — that's the `db` project.
           exclude: ["node_modules/**", ".next/**", "tests/db/**"],
         },
       },
@@ -58,6 +67,21 @@ export default defineConfig({
           // and no file has to be listed anywhere.
           include: ["tests/components/**/*.test.tsx"],
           setupFiles: ["tests/setup-dom.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "db",
+          environment: "node",
+          include: ["tests/db/**/*.test.ts"],
+          // Every file in here truncates the whole `design`/`user` tables in
+          // its own `beforeEach` — a real database, shared across the suite,
+          // per `designs.db.test.ts`'s own rationale for not mocking it. Two
+          // files racing in separate workers means one's `beforeEach` can
+          // delete a row another file's test just created. Sequential file
+          // execution is what a truncate-and-own-the-table fixture needs.
+          fileParallelism: false,
         },
       },
     ],
