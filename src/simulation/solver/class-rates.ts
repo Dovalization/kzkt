@@ -1,4 +1,4 @@
-import { classEntryRates } from "../workload";
+import { classEntryRatesFrom } from "../workload";
 import { forClassOr } from "./by-class";
 
 import type { ResolvedCapacity } from "./resolve-capacity";
@@ -7,12 +7,22 @@ import type { ComponentDef } from "@/registry/component";
 import type { SolveInput } from "@/simulation/output";
 
 /**
+ * POPULATION-level load accounting: how much traffic (rps, per class) flows
+ * where. `edgeReach`/`edgeContribution` take `Edge` for exactly that question
+ * — what fraction of a source's requests go down this edge — and are tightly
+ * bound to `forwardedFraction`'s cache-absorption logic three lines below,
+ * which is why they stay here rather than joining `edge-call.ts`'s `edgeX`
+ * family. `edge-call.ts` asks a different question of the same noun: does
+ * ONE call succeed, how long does it wait — per-call outcome, not load.
+ */
+
+/**
  * Per-class request rates at a node — the vector this solver never collapses
  * to a scalar, per invariant 2.
  */
 export type ClassRates = Map<string, number>;
 
-export const totalOf = (rates: ClassRates): number =>
+export const totalFrom = (rates: ClassRates): number =>
   [...rates.values()].reduce((sum, rate) => sum + rate, 0);
 
 /**
@@ -28,7 +38,7 @@ export const ratesAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string)
 
 /** Every class's rate at one node, summed. `0` for a node nothing reaches. */
 export const totalAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
-  totalOf(ratesAt(byNode, nodeId));
+  totalFrom(ratesAt(byNode, nodeId));
 
 export const addRate = (rates: ClassRates, classId: string, amount: number): void => {
   rates.set(classId, (rates.get(classId) ?? 0) + amount);
@@ -46,7 +56,7 @@ export const addRate = (rates: ClassRates, classId: string, amount: number): voi
 export const entryRates = (input: SolveInput): Map<string, ClassRates> => {
   const entries = new Map<string, ClassRates>();
 
-  classEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+  classEntryRatesFrom(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
     const atSource = entries.get(entry.source) ?? new Map<string, number>();
     addRate(atSource, entry.classId, entry.rps);
     entries.set(entry.source, atSource);
@@ -56,7 +66,7 @@ export const entryRates = (input: SolveInput): Map<string, ClassRates> => {
 };
 
 /** Every traffic class id the workload declares, in declaration order. */
-export const classIdsOf = (input: SolveInput): readonly string[] =>
+export const classIdsFrom = (input: SolveInput): readonly string[] =>
   input.workload.classes.map((each) => each.id);
 
 /**

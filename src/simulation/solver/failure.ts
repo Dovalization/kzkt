@@ -1,9 +1,10 @@
 /**
  * The arithmetic of failing and trying again.
  *
- * Everything Phase 2 added to the solver reduces to these three functions, so
- * they live apart from the propagation that calls them and are tested on their
- * own. A wrong number here is invisible in a graph and obvious in a table.
+ * Everything Phase 2 added to the solver reduces to `combineFailures`,
+ * `attemptMultiplier` and `residualFailure`, so they live apart from the
+ * propagation that calls them and are tested on their own. A wrong number
+ * here is invisible in a graph and obvious in a table.
  *
  * The timeout model used to live here too — an exponential tail, the fourth
  * function — and moved to `quantiles.ts` when the walk started carrying both
@@ -12,7 +13,12 @@
  *
  * All of it is closed-form. No sampling, no clock, no RNG — `solve()` is pure
  * (invariant 1), and a retry model that needed a random draw would take run
- * history, the solve cache and diff down with it.
+ * history, the solve cache and diff down with it. And all of it is generic —
+ * a probability and an attempt count, never an `Edge` — which is what keeps
+ * this file pure arithmetic rather than a second home for edge logic.
+ * `attenuateResidual`, Phase 5's addition, reads `Edge["fallback"]` and lives
+ * in `edge-call.ts` for exactly that reason, beside the rest of what one edge
+ * does to a call rather than beside the probability math it calls into.
  */
 
 /**
@@ -71,6 +77,16 @@ export function residualFailure(failureRate: number, attempts: number): number {
 
   return probability ** budget;
 }
+
+/**
+ * Fan-out does not multiply latency — parallel calls, not serial ones — but
+ * it does multiply failure: a request needing `fanout` responses fails if
+ * ANY one of them fails entirely, so the caller's exposure is `1 − (1 −
+ * residual)^fanout`, not the single-call residual alone. At `fanout: 1` this
+ * is the identity, so a design with no fan-out is unaffected.
+ */
+export const fanoutAmplifiedFailure = (residual: number, fanout: number): number =>
+  1 - (1 - residual) ** fanout;
 
 /** Rates are probabilities. Anything outside [0, 1] is a bug upstream, not a signal. */
 const EPSILON = 1e-9;

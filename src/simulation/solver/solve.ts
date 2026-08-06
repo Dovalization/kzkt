@@ -1,11 +1,11 @@
-import { writeClassIdsOf } from "../workload";
+import { writeClassIdsFrom } from "../workload";
 import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
-import { classIdsOf, edgeContribution, entryRates, ratesAt, totalOf } from "./class-rates";
+import { classIdsFrom, edgeContribution, entryRates, ratesAt, totalFrom } from "./class-rates";
 import { buildDesignIndex, type DesignIndex } from "./design-index";
 import { edgeStates } from "./edge-states";
 import { solveFindings } from "./findings";
 import { type Flow, propagate } from "./propagate";
-import { meanOf } from "./quantiles";
+import { meanFrom } from "./quantiles";
 import { systemMetrics } from "./system-metrics";
 
 import type { Capacity } from "./capacity";
@@ -41,7 +41,7 @@ import type {
  * the result into `SolveResult`.
  */
 
-const statusFor = (
+const statusFrom = (
   offeredRps: number,
   utilisation: number,
   inFlightRatio: number,
@@ -141,9 +141,9 @@ interface SettledNode {
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
-  const designIndex = buildDesignIndex(input.design, components, writeClassIdsOf(input.workload));
+  const designIndex = buildDesignIndex(input.design, components, writeClassIdsFrom(input.workload));
   const entries = entryRates(input);
-  const classIds = classIdsOf(input);
+  const classIds = classIdsFrom(input);
   const flow = propagate(designIndex, entries, classIds);
 
   // Latency has to resolve across the whole graph before any node's status can
@@ -154,7 +154,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredByClass = ratesAt(flow.offered, nodeId);
       const servedByClass = ratesAt(flow.served, nodeId);
-      const offeredRps = totalOf(offeredByClass);
+      const offeredRps = totalFrom(offeredByClass);
 
       return [
         nodeId,
@@ -166,7 +166,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           offeredByClass,
           servedByClass,
           offeredRps,
-          servedRps: totalOf(servedByClass),
+          servedRps: totalFrom(servedByClass),
           utilisation:
             entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
@@ -252,7 +252,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
  * capacity no key could reach would let a hot-partition rule fire on a store
  * that is merely leader-bound.
  */
-const evenlyDistributedUtilisationOf = (capacity: Capacity, offeredRps: number): number =>
+const evenlyDistributedUtilisationFrom = (capacity: Capacity, offeredRps: number): number =>
   capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
 
 /**
@@ -350,7 +350,7 @@ const perClassStates = (
  * persistent excess a finite buffer fills and the reject rate settles at
  * λ − μ, which is the number above.
  */
-const queueDepthOf = (inFlight: number, settled: SettledNode): number => {
+const queueDepthFrom = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
   // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
   // branch — see `ResolvedCapacity`.
@@ -403,7 +403,8 @@ const inFlightAcrossClasses = (
   [...servedByClass].reduce(
     (sum, [classId, servedRps]) =>
       sum +
-      (servedRps * meanOf(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
+      (servedRps *
+        meanFrom(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
         1000,
     0,
   );
@@ -432,7 +433,7 @@ const nodeStateFrom = (
   // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
   // under the model's own assumptions — so `queueing` fired while most
   // workers were demonstrably idle. The mean comes from the same fit
-  // everything else uses: the two walked tracks through `meanOf`.
+  // everything else uses: the two walked tracks through `meanFrom`.
   //
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
@@ -445,7 +446,7 @@ const nodeStateFrom = (
     servedRps: settled.servedRps,
     byClass: perClassStates(settled, failureByClass),
     utilisation: settled.utilisation,
-    queueDepth: queueDepthOf(inFlight, settled),
+    queueDepth: queueDepthFrom(inFlight, settled),
     // One number for two populations: the requests that get served wait this
     // long, the ones shed above fail fast. Splitting them needs a second
     // latency field, and nothing reads one yet.
@@ -453,7 +454,7 @@ const nodeStateFrom = (
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureByClass),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownByClass),
-    status: statusFor(
+    status: statusFrom(
       settled.offeredRps,
       settled.utilisation,
       inFlightRatio,
@@ -467,7 +468,7 @@ const nodeStateFrom = (
     costUnits: settled.capacity.costUnits,
     ...(settled.capacity.shardCount > 1
       ? {
-          evenlyDistributedUtilisation: evenlyDistributedUtilisationOf(
+          evenlyDistributedUtilisation: evenlyDistributedUtilisationFrom(
             settled.capacity,
             settled.offeredRps,
           ),

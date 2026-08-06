@@ -20,8 +20,8 @@ import {
   type PendingConnection,
 } from "@/render/board-view";
 import { criticalPathEdges } from "@/simulation/critical-path";
-import { worstFindingBySubject } from "@/simulation/rules/evaluate";
-import { sourceNodeIdsOf, writeClassIdsOf } from "@/simulation/workload";
+import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
+import { sourceNodeIdsFrom, writeClassIdsFrom } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { EdgeHoverTooltip } from "./edge-hover-tooltip";
@@ -149,7 +149,7 @@ export function Board() {
    */
   const { workload } = useSolveInput();
   const criticalEdges = useMemo(
-    () => criticalPathEdges(solvedDesign, solution.edges, sourceNodeIdsOf(workload)),
+    () => criticalPathEdges(solvedDesign, solution.edges, sourceNodeIdsFrom(workload)),
     [solvedDesign, solution, workload],
   );
 
@@ -161,7 +161,7 @@ export function Board() {
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
-  const writeClasses = useMemo(() => writeClassIdsOf(workload), [workload]);
+  const writeClasses = useMemo(() => writeClassIdsFrom(workload), [workload]);
 
   /**
    * The live design handle, and the latest solution for the creation path to

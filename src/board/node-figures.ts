@@ -155,7 +155,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * chain below it and a `waiting` row would repeat the same number.
    *
    * `queued` is deliberately absent, and dropping it fixes a wart rather than hiding
-   * one: `queueDepthOf` is `inFlight − concurrencyLimit`, and a component declaring
+   * one: `queueDepthFrom` is `inFlight − concurrencyLimit`, and a component declaring
    * `capacity: {}` has no concurrency to subtract — so the 48 a client used to report
    * was its in-flight count wearing the word "queued".
    */

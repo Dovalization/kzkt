@@ -19,7 +19,7 @@ export interface Capacity {
   nominalRps: number;
   /**
    * What a perfectly even key could actually reach. Below `nominalRps` once
-   * `replicas` exceeds `shardCount` — see the leader bound in `capacityOf`.
+   * `replicas` exceeds `shardCount` — see the leader bound in `capacityFrom`.
    * Equal to it everywhere else, including every unsharded component.
    */
   evenKeyRps: number;
@@ -55,7 +55,7 @@ export interface Capacity {
  * unsharded, horizontally-scaled service is, and those scale with replicas by
  * definition.
  */
-export function capacityOf(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
+export function capacityFrom(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
   const nominalRps = resolved.rpsPerReplica * node.replicas;
 
   // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic

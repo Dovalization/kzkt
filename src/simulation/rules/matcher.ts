@@ -44,18 +44,18 @@ interface Domain {
 
 const NEITHER: Domain = { hasNodes: false, hasEdges: false };
 
-const domainOf = (matcher: Matcher): Domain => {
+const domainFrom = (matcher: Matcher): Domain => {
   switch (matcher.kind) {
     case "node":
       return { hasNodes: true, hasEdges: false };
     case "edge":
       return { hasNodes: false, hasEdges: true };
     case "none":
-      return domainOf(matcher.of);
+      return domainFrom(matcher.of);
     case "all":
     case "any":
       return matcher.of.reduce<Domain>((domain, operand) => {
-        const operandDomain = domainOf(operand);
+        const operandDomain = domainFrom(operand);
         return {
           hasNodes: domain.hasNodes || operandDomain.hasNodes,
           hasEdges: domain.hasEdges || operandDomain.hasEdges,
@@ -112,7 +112,7 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
 
     case "none": {
       const inner = matchSubjects(matcher.of, context);
-      const domain = domainOf(matcher.of);
+      const domain = domainFrom(matcher.of);
 
       return {
         nodes: domain.hasNodes ? nodesWhere((id) => !inner.nodes.has(id)) : EMPTY.nodes,

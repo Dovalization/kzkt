@@ -1,4 +1,4 @@
-import { type ClassRates, ratesAt, totalAt, totalOf } from "./class-rates";
+import { type ClassRates, ratesAt, totalAt, totalFrom } from "./class-rates";
 import { type DesignIndex, servedFrom } from "./design-index";
 import { advanceRound, resolveRoundFacts } from "./resolve";
 
@@ -88,7 +88,7 @@ const INITIAL_SETTLE_STATE: SettleState = { alpha: 1, previousDelta: undefined }
  * the oscillation damping exists for walk past the detector, and the cap
  * would then misreport it as `unfinished` rather than `oscillating`.
  */
-export const detectOscillation = (
+export const isOscillating = (
   previous: ReadonlyMap<string, ClassRates> | undefined,
   current: ReadonlyMap<string, ClassRates>,
 ): boolean =>
@@ -109,7 +109,7 @@ export const detectOscillation = (
 const nextAlpha = (current: number, oscillating: boolean): number =>
   oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
 
-const undampedDeltaOf = (
+const undampedDeltaFrom = (
   offered: ReadonlyMap<string, ClassRates>,
   undamped: ReadonlyMap<string, ClassRates>,
   nodeIds: readonly string[],
@@ -190,14 +190,14 @@ export const classifyStalledOutcome = (
 ): Exclude<SolveOutcome, "settled"> => {
   if (alpha < 1) return "oscillating";
 
-  const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
+  const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
   // Net per node — the growth question is about load still arriving, and a
   // per-class rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
-    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalOf(deltas)), 0)
+    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalFrom(deltas)), 0)
     : 0;
 
-  return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
+  return totalFromfered > 0 && totalDelta / totalFromfered > GROWTH_THRESHOLD_RATIO
     ? "growing"
     : "unfinished";
 };
@@ -316,9 +316,9 @@ const settle = (
   }
 
   const undamped = advanceRound(offered, designIndex, entries, classIds);
-  const undampedDelta = undampedDeltaOf(offered, undamped, nodeIds);
-  const oscillating = detectOscillation(state.previousDelta, undampedDelta);
-  const alpha = nextAlpha(state.alpha, oscillating);
+  const undampedDelta = undampedDeltaFrom(offered, undamped, nodeIds);
+  const wasOscillating = isOscillating(state.previousDelta, undampedDelta);
+  const alpha = nextAlpha(state.alpha, wasOscillating);
   const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, classIds);
 
   // Converged means the RESIDUAL is small — offered against F(offered), not

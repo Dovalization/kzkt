@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry } from "@/registry/loader";
 import { buildDesignIndex } from "@/simulation/solver/design-index";
-import {
-  classifyStalledOutcome,
-  detectOscillation,
-  divergenceAt,
-} from "@/simulation/solver/propagate";
+import { classifyStalledOutcome, divergenceAt, isOscillating } from "@/simulation/solver/propagate";
 
 import type { Design } from "@/design/design";
 
@@ -73,7 +69,7 @@ describe("classifyStalledOutcome", () => {
   });
 });
 
-describe("detectOscillation", () => {
+describe("isOscillating", () => {
   it("sees two classes flipping in antiphase under a flat node total", () => {
     // The model's one oscillation source IS per-class — share and carries
     // against proportional shedding — and that mechanism can flip two
@@ -99,18 +95,18 @@ describe("detectOscillation", () => {
       ],
     ]);
 
-    expect(detectOscillation(previous, current)).toBe(true);
+    expect(isOscillating(previous, current)).toBe(true);
   });
 
   it("stays quiet while every class keeps its direction", () => {
     const previous = new Map([["a", new Map([["reads", 100]])]]);
     const current = new Map([["a", new Map([["reads", 40]])]]);
 
-    expect(detectOscillation(previous, current)).toBe(false);
+    expect(isOscillating(previous, current)).toBe(false);
   });
 
   it("needs history — the first round cannot flip", () => {
-    expect(detectOscillation(undefined, new Map([["a", new Map([["reads", -5]])]]))).toBe(false);
+    expect(isOscillating(undefined, new Map([["a", new Map([["reads", -5]])]]))).toBe(false);
   });
 });
 

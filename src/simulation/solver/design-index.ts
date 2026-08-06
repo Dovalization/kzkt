@@ -1,5 +1,5 @@
-import { type Capacity, capacityOf } from "./capacity";
-import { type ClassRates, totalOf } from "./class-rates";
+import { type Capacity, capacityFrom } from "./capacity";
+import { type ClassRates, totalFrom } from "./class-rates";
 import { resolveCapacity, type ResolvedCapacity } from "./resolve-capacity";
 
 import type { Design, Edge, NodeInstance } from "@/design/design";
@@ -53,7 +53,7 @@ export function buildDesignIndex(
     design.nodes.map((node) => {
       const component = components.get(node.component);
       const resolved = resolveCapacity(node, component);
-      const capacity = capacityOf(node, resolved);
+      const capacity = capacityFrom(node, resolved);
       return [node.id, { node, component, resolved, capacity }];
     }),
   );
@@ -79,13 +79,13 @@ export function buildDesignIndex(
  * everything, so a node the solver reported as `down` passed 100% of its load
  * with no errors.
  *
- * Nothing caught it because nothing produced a dead node: `statusFor` has
+ * Nothing caught it because nothing produced a dead node: `statusFrom` has
  * returned `down` since Milestone 1 and had no caller until the counterfactual
  * in `engine/counterfactual.ts` gave it one. A declared-and-never-driven branch
  * agreeing with the rest of the model turns out to be a coincidence.
  *
  * `resolved.rpsPerReplica` is the discriminator, exactly as it is in
- * `statusFor` — whether this thing has a throughput limit at all is a property
+ * `statusFrom` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
 const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
@@ -119,7 +119,7 @@ export const servedFrom = (
 ): Map<string, ClassRates> =>
   new Map(
     [...offered.entries()].map(([nodeId, rates]) => {
-      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalOf(rates));
+      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalFrom(rates));
 
       return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
     }),

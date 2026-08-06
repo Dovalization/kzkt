@@ -1,6 +1,6 @@
 "use client";
 
-import { simpleWorkloadOf } from "@/simulation/workload";
+import { simpleWorkloadFrom } from "@/simulation/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
 
@@ -21,7 +21,7 @@ interface ScenarioWorkloadPanelProps {
  */
 export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkloadPanelProps) {
   const { workload } = scenario;
-  const simple = simpleWorkloadOf(workload);
+  const simple = simpleWorkloadFrom(workload);
   const sourceLabel = (id: string) => sourceOptions.find((option) => option.id === id)?.label ?? id;
 
   return (

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry } from "@/registry/loader";
-import { breakingPoints, TRAFFIC_LADDER } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
+import { breakingPoints, TRAFFIC_LADDER } from "@/simulation/traffic-sweep";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge } from "@/design/design";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry, loadRuleRegistry } from "@/registry/loader";
 import { ruleContext } from "@/simulation/rules/context";
-import { evaluateRules } from "@/simulation/rules/evaluate";
+import { evaluateRules } from "@/simulation/rules/findings-pipeline";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 

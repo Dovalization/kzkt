@@ -115,7 +115,7 @@ describe("resolveCapacity", () => {
   });
 
   it("clamps a nonsensical shard count and skew rather than passing them on", () => {
-    // The clamps used to live in `capacityOf`, which meant every other reader
+    // The clamps used to live in `capacityFrom`, which meant every other reader
     // was trusting a number nobody had checked.
     const wild = resolveCapacity(nodeWith("test.all-fields", { shardCount: 0 }), allFields);
     expect(wild.sharding.shardCount).toBe(1);

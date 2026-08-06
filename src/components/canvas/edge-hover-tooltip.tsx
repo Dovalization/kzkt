@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/toolti
 import { trackLevel } from "@/render/edge-layer";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";
-import { writeClassIdsOf } from "@/simulation/workload";
+import { writeClassIdsFrom } from "@/simulation/workload";
 
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
@@ -78,7 +78,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
   // every class is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = flowTracksOf(state, writeClassIdsOf(workload));
+  const tracks = flowTracksOf(state, writeClassIdsFrom(workload));
 
   const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
     (level, track) => worseOf(level, trackLevel(track)),

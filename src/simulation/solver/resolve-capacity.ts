@@ -18,7 +18,7 @@ import type { CapacitySpec, ComponentDef, SolverField } from "@/registry/compone
 export interface ResolvedCapacity {
   /**
    * `0` means no throughput ceiling AT ALL — a traffic source rather than a
-   * server. Both `servedFraction` and `statusFor` discriminate on exactly this,
+   * server. Both `servedFraction` and `statusFrom` discriminate on exactly this,
    * and it is why a client with zero replicas is not "down": it was never
    * serving.
    */
@@ -40,7 +40,7 @@ export interface ResolvedCapacity {
    * `0` costs nothing — a `client` has no capacity ceiling either. No
    * `SolverField` maps to it, the same way none maps to `shedAbove`: a
    * dimensionless weight is not a physics input a design-level param tunes,
-   * it is a registry fact multiplied by `replicas` in `capacityOf`.
+   * it is a registry fact multiplied by `replicas` in `capacityFrom`.
    */
   costUnits: number;
   /** One shard, evenly keyed — the shape every unsharded component has. */
@@ -86,7 +86,7 @@ const overriddenCapacity = (node: NodeInstance, component: ComponentDef): Capaci
  *
  * The clamps live here too, for the same reason: `shardCount` below one and
  * `keySkew` outside `[0, 1]` are nonsense the arithmetic downstream should not
- * have to keep defending against, and `capacityOf` was the only thing doing so.
+ * have to keep defending against, and `capacityFrom` was the only thing doing so.
  */
 const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
   rpsPerReplica: capacity.rpsPerReplica ?? 0,

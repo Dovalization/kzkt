@@ -1,4 +1,4 @@
-import { classKindsOf } from "../workload";
+import { classKindsFrom } from "../workload";
 
 import type { Design, NodeInstance } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
@@ -45,5 +45,5 @@ export const ruleContext = (
   solution,
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-  classKinds: classKindsOf(workload),
+  classKinds: classKindsFrom(workload),
 });

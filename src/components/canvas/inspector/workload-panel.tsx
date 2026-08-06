@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
-import { classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
+import { classesForRatio, simpleWorkloadFrom } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -106,7 +106,7 @@ export function WorkloadPanel() {
     store.getState().setWorkload(next);
   };
 
-  const simple = simpleWorkloadOf(workload);
+  const simple = simpleWorkloadFrom(workload);
   // The full editor whenever the shape can't be a ratio, or the reader asked
   // for it — never the reverse: a shape that stops being simple mid-edit (a
   // third class added) does not snap back on its own.

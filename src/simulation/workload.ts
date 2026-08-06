@@ -110,7 +110,7 @@ export interface ClassEntryRate {
    * hold still while the others climb will read it as a bug.
    */
   scalesWithTraffic: boolean;
-  /** Absent means read, the same default `classKindsOf` applies. */
+  /** Absent means read, the same default `classKindsFrom` applies. */
   kind: TrafficClassKind;
 }
 
@@ -122,7 +122,7 @@ export interface ClassEntryRate {
  * injects. Two copies of this would drift the moment either grew a case, and
  * the symptom would be a breakdown that does not add up to the total beside it.
  */
-export function classEntryRates(
+export function classEntryRatesFrom(
   workload: WorkloadSpec,
   trafficFactor = 1,
 ): readonly ClassEntryRate[] {
@@ -149,16 +149,18 @@ export function classEntryRates(
  * on `classId` and handing them whole `TrafficClass` objects would put `label`
  * and `color` — language-layer fields — inside the engine (invariant 10).
  */
-export const classKindsOf = (workload: WorkloadSpec): ReadonlyMap<string, TrafficClassKind> =>
+export const classKindsFrom = (workload: WorkloadSpec): ReadonlyMap<string, TrafficClassKind> =>
   new Map(workload.classes.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
  * The classes a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */
-export const writeClassIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
+export const writeClassIdsFrom = (workload: WorkloadSpec): ReadonlySet<string> =>
   new Set(
-    [...classKindsOf(workload)].filter(([, kind]) => kind === "write").map(([classId]) => classId),
+    [...classKindsFrom(workload)]
+      .filter(([, kind]) => kind === "write")
+      .map(([classId]) => classId),
   );
 
 /**
@@ -169,7 +171,7 @@ export const writeClassIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
  * inbound edge" is a different question with a different answer on a graph that
  * has cycles.
  */
-export const sourceNodeIdsOf = (workload: WorkloadSpec): ReadonlySet<string> =>
+export const sourceNodeIdsFrom = (workload: WorkloadSpec): ReadonlySet<string> =>
   new Set(workload.classes.map((each) => each.source));
 
 export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
@@ -201,7 +203,7 @@ export const WRITE_CLASS_ID = "write";
 const FLOAT_TOLERANCE = 1e-6;
 
 /** Narrows a class to its share, ruling out the absolute-rate arm of `rate`. */
-const shareOf = (trafficClass: TrafficClass): number | undefined =>
+const shareFrom = (trafficClass: TrafficClass): number | undefined =>
   "share" in trafficClass.rate ? trafficClass.rate.share : undefined;
 
 /**
@@ -215,7 +217,7 @@ const shareOf = (trafficClass: TrafficClass): number | undefined =>
  * an absolute rate, two sources, two classes of the same kind — falls through
  * to the full editor, same as it always has.
  */
-export const simpleWorkloadOf = (workload: WorkloadSpec): SimpleWorkload | undefined => {
+export const simpleWorkloadFrom = (workload: WorkloadSpec): SimpleWorkload | undefined => {
   const { classes } = workload;
   if (classes.length < 1 || classes.length > 2) return undefined;
 
@@ -225,7 +227,7 @@ export const simpleWorkloadOf = (workload: WorkloadSpec): SimpleWorkload | undef
   if (classes.length === 1) {
     const [only] = classes;
     if (!only) return undefined;
-    const share = shareOf(only);
+    const share = shareFrom(only);
     if (share === undefined || Math.abs(share - 1) > FLOAT_TOLERANCE) return undefined;
     return { source, writeShare: (only.kind ?? "read") === "write" ? 1 : 0 };
   }
@@ -236,8 +238,8 @@ export const simpleWorkloadOf = (workload: WorkloadSpec): SimpleWorkload | undef
   const secondKind = second.kind ?? "read";
   if (firstKind === secondKind) return undefined;
 
-  const firstShare = shareOf(first);
-  const secondShare = shareOf(second);
+  const firstShare = shareFrom(first);
+  const secondShare = shareFrom(second);
   if (firstShare === undefined || secondShare === undefined) return undefined;
   if (Math.abs(firstShare + secondShare - 1) > FLOAT_TOLERANCE) return undefined;
 
@@ -248,7 +250,7 @@ export const simpleWorkloadOf = (workload: WorkloadSpec): SimpleWorkload | undef
  * The two classes a read/write ratio expands into.
  *
  * Fixed ids rather than minted ones, so moving the slider back and forth is
- * idempotent — `simpleWorkloadOf` reads the same pair back out — instead of
+ * idempotent — `simpleWorkloadFrom` reads the same pair back out — instead of
  * accumulating a fresh id on every edit the way `mintClassId` does for the
  * full editor.
  */

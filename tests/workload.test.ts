@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import {
-  classEntryRates,
+  classEntryRatesFrom,
   classesForRatio,
   createDefaultWorkload,
-  simpleWorkloadOf,
+  simpleWorkloadFrom,
 } from "@/simulation/workload";
 
 import type { Design } from "@/design/design";
@@ -43,7 +43,7 @@ const design: Design = {
 
 describe("class entry rates", () => {
   it("scales a share with the traffic slider", () => {
-    const [user] = classEntryRates(mixed, 4);
+    const [user] = classEntryRatesFrom(mixed, 4);
 
     expect(user?.rps).toBe(8000);
     expect(user?.scalesWithTraffic).toBe(true);
@@ -54,7 +54,7 @@ describe("class entry rates", () => {
     // readout has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
-      classEntryRates(mixed, factor).find((each) => each.classId === "batch");
+      classEntryRatesFrom(mixed, factor).find((each) => each.classId === "batch");
 
     expect(rateAt(1)?.rps).toBe(500);
     expect(rateAt(8)?.rps).toBe(500);
@@ -62,7 +62,7 @@ describe("class entry rates", () => {
   });
 
   it("defaults to 1×, so an unset slider is the workload as written", () => {
-    expect(classEntryRates(mixed).find((each) => each.classId === "user")?.rps).toBe(2000);
+    expect(classEntryRatesFrom(mixed).find((each) => each.classId === "user")?.rps).toBe(2000);
   });
 
   /**
@@ -76,7 +76,7 @@ describe("class entry rates", () => {
       { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
     );
-    const entries = classEntryRates(mixed, 3);
+    const entries = classEntryRatesFrom(mixed, 3);
 
     entries.forEach((entry) => {
       expect(result.nodes[entry.source]?.byClass?.[entry.classId]?.offeredRps).toBeCloseTo(
@@ -93,7 +93,7 @@ describe("class entry rates", () => {
 describe("the default workload", () => {
   it("points its only class at the node it was given", () => {
     const workload = createDefaultWorkload("seed-node");
-    const [only] = classEntryRates(workload);
+    const [only] = classEntryRatesFrom(workload);
 
     expect(workload.classes).toHaveLength(1);
     expect(only?.source).toBe("seed-node");
@@ -108,7 +108,7 @@ describe("the read/write split", () => {
     // still show it as a ratio.
     const workload = createDefaultWorkload("client");
 
-    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 0 });
+    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0 });
     expect(workload.classes).toHaveLength(1);
   });
 
@@ -118,14 +118,14 @@ describe("the read/write split", () => {
       classes: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
     };
 
-    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 1 });
+    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 1 });
   });
 
   it("round-trips a ratio through the two classes it expands into", () => {
     const classes = classesForRatio("client", 0.3);
     const workload: WorkloadSpec = { rps: 2000, classes };
 
-    expect(simpleWorkloadOf(workload)).toEqual({ source: "client", writeShare: 0.3 });
+    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
 
   it("mints the same two ids however the ratio moves, so re-splitting is idempotent", () => {
@@ -146,7 +146,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadOf(workload)).toBeUndefined();
+    expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
   it("is not simple when both classes are the same kind", () => {
@@ -158,7 +158,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadOf(workload)).toBeUndefined();
+    expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
   it("is not simple when the two classes enter at different nodes", () => {
@@ -173,7 +173,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadOf(workload)).toBeUndefined();
+    expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
   it("is not simple when a class carries a fixed rate instead of a share", () => {
@@ -185,6 +185,6 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadOf(workload)).toBeUndefined();
+    expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 });

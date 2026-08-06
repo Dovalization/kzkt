@@ -109,7 +109,7 @@ const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
 
 const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
 
-const sigmaOf = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
+const sigmaFrom = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
 
 /**
  * A third quantile, from the two the walk actually produced.
@@ -129,12 +129,12 @@ export const interpolateP95 = (p50: number, p99: number): number =>
  * exactly as much tail as the pair declares. A pair with no p50 falls back to
  * the exponential's `p99/ln(100)`; a zero-width pair IS its own mean.
  */
-export function meanOf(p50: number, p99: number): number {
+export function meanFrom(p50: number, p99: number): number {
   if (p99 <= 0) return Math.max(0, p50);
   if (p50 <= 0) return p99 / P99_OVER_MEAN_EXPONENTIAL;
   if (p99 <= p50) return p50;
 
-  const sigma = sigmaOf(p50, p99);
+  const sigma = sigmaFrom(p50, p99);
   return p50 * Math.exp((sigma * sigma) / 2);
 }
 
@@ -160,7 +160,7 @@ export function exceedance(p50: number, p99: number, thresholdMs: number): numbe
     return Math.exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
   }
 
-  return normalCdf(-Math.log(thresholdMs / p50) / sigmaOf(p50, p99));
+  return normalCdf(-Math.log(thresholdMs / p50) / sigmaFrom(p50, p99));
 }
 
 /**
@@ -185,5 +185,5 @@ export function maxOfN(p50: number, p99: number, q: number, n: number): number {
 
   if (p50 <= 0) return single * (Math.log(1 - q ** (1 / n)) / Math.log(1 - q));
 
-  return p50 * Math.exp(sigmaOf(p50, p99) * normalQuantile(q ** (1 / n)));
+  return p50 * Math.exp(sigmaFrom(p50, p99) * normalQuantile(q ** (1 / n)));
 }

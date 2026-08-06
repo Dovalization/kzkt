@@ -15,7 +15,7 @@ import type { Finding, FindingSubject } from "@/simulation/output";
  *   - disclosures about what the model does not cover — async latency, retry
  *     backoff. Those never go away and no edit clears them, which is the shape
  *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
- *     now, in the inspector: see `modelLimitsOf`.
+ *     now, in the inspector: see `modelLimitsFrom`.
  *
  * What is left is what only the solver can say. Every entry names a node when
  * `divergenceAt` found one and fires regardless — `when` is the firing test,

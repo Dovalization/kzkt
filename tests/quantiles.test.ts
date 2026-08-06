@@ -4,7 +4,7 @@ import {
   exceedance,
   interpolateP95,
   maxOfN,
-  meanOf,
+  meanFrom,
   normalCdf,
   normalQuantile,
 } from "@/simulation/solver/quantiles";
@@ -57,19 +57,19 @@ describe("mean of a pair", () => {
       [3, 18],
       [1, 4],
     ].forEach(([p50 = 0, p99 = 0]) => {
-      const mean = meanOf(p50, p99);
+      const mean = meanFrom(p50, p99);
       expect(mean).toBeGreaterThan(p50);
       expect(mean).toBeLessThan(p99);
     });
   });
 
   it("is the exponential's mean when only the tail is stated", () => {
-    expect(meanOf(0, 460.5)).toBeCloseTo(100, 1);
+    expect(meanFrom(0, 460.5)).toBeCloseTo(100, 1);
   });
 
   it("is the value itself for a point mass", () => {
-    expect(meanOf(45, 45)).toBe(45);
-    expect(meanOf(0, 0)).toBe(0);
+    expect(meanFrom(45, 45)).toBe(45);
+    expect(meanFrom(0, 0)).toBe(0);
   });
 });
 

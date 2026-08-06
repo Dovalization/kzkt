@@ -1,57 +1,29 @@
-import { forClass, forClassOr } from "./by-class";
+import { forClassOr } from "./by-class";
 import { queueingFactor } from "./capacity";
 import { addRate, type ClassRates, edgeContribution, edgeReach, totalAt } from "./class-rates";
 import { type DesignIndex, servedFrom } from "./design-index";
-import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
-import { exceedance, maxOfN } from "./quantiles";
+import { attenuateResidual, edgeAttempts, edgeFailureRate, edgeWaitMs } from "./edge-call";
+import {
+  attemptMultiplier,
+  combineFailures,
+  fanoutAmplifiedFailure,
+  residualFailure,
+} from "./failure";
+import { maxOfN } from "./quantiles";
 
-import type { Edge, RetryPolicy } from "@/design/design";
+import type { Edge } from "@/design/design";
 import type { ErrorBreakdown, LatencySplit } from "@/simulation/output";
 
 /**
  * One round of the fixed point: the post-order walk that derives latency,
  * failure and timeout rates from an `offered` map, and `advanceRound`, which
  * turns those into the next `offered`. The design itself — index and admission
- * control — lives in `design-index.ts`.
+ * control — lives in `design-index.ts`; what one edge does to a single call —
+ * `edgeAttempts`, `edgeTimeoutRate`, `edgeFailureRate`, `edgeWaitMs`,
+ * `attenuateResidual` — lives in `edge-call.ts`. `fanoutAmplifiedFailure` is
+ * probability arithmetic with no `Edge` dependency, so it lives in
+ * `failure.ts` beside `combineFailures`/`attemptMultiplier`/`residualFailure`.
  */
-
-export const attemptsFor = (edge: Edge, classId: string): number =>
-  forClass<RetryPolicy>(edge.retry, classId)?.attempts ?? 1;
-
-/** The two walked quantiles of a target's total latency, as one argument. */
-export interface LatencyPair {
-  p50Ms: number;
-  p99Ms: number;
-}
-
-/**
- * The fraction of calls on this edge, for this class, that time out — derived
- * from the TARGET's total latency (its own work plus whatever is behind it),
- * because that is what the caller is actually waiting on.
- *
- * Both walked quantiles, not just the p99: `exceedance` fits the pair, so a
- * timeout's firing rate respects the tail the path actually has. One
- * assumption for every component was the alternative, and the registry's own
- * pairs — 45/12, 18/3, 4/1 — are three different tail shapes. A path with no
- * p50 keeps the exponential the old model assumed, and both agree at the one
- * calibration point that matters: a timeout at the p99 fires 1% of the time.
- */
-export const edgeTimeoutRate = (edge: Edge, classId: string, target: LatencyPair): number => {
-  const timeoutMs = forClass<number>(edge.timeoutMs, classId);
-  // No timeout means the caller waits forever — a real and common
-  // configuration, not a missing value (invariant 6).
-  if (timeoutMs === undefined || timeoutMs <= 0) return 0;
-
-  return exceedance(target.p50Ms, target.p99Ms, timeoutMs);
-};
-
-/** At least one of "this edge timed out" or "the target had already failed". */
-export const edgeFailureRate = (
-  edge: Edge,
-  classId: string,
-  target: LatencyPair,
-  targetFailureRate: number,
-): number => combineFailures(edgeTimeoutRate(edge, classId, target), targetFailureRate);
 
 interface WalkResult {
   latencyMs: number;
@@ -86,54 +58,6 @@ interface WalkResult {
   /** True if this result (or any child's) was truncated by the cycle guard. */
   wasTruncatedByCycleGuard: boolean;
 }
-
-/**
- * What a retried call actually costs its caller, in wait time.
- *
- * A request that times out at T has spent T, not the callee's full latency —
- * `min(targetLatencyMs, timeoutMs)` is exact rather than an approximation on
- * the p99 track, because truncating a distribution at T caps every quantile
- * at T.
- *
- * The number of attempts is EXPECTED, not the budget. A retry only happens if
- * the previous attempt failed, so the expected count is the same geometric
- * series `attemptMultiplier` already computes for load — and it has to be the
- * same one, or a design's latency and its throughput would disagree about how
- * many times a call was made.
- *
- * Charging the budget unconditionally, which this did, meant `attempts: 3` on
- * a perfectly healthy edge tripled the callee's latency in its caller's budget.
- * That is not conservatism: it made the tool penalise the practice it exists to
- * teach, since a bounded retry policy is the fix for a storm and this reported
- * it as a threefold latency regression.
- *
- * Still first-order, and still not a p99: the p99 of a retried call is a
- * convolution of quantiles, and this has one quantile and no distribution. With
- * no retry the multiplier is exactly 1 and this collapses to `targetLatencyMs`,
- * term for term.
- */
-export const waitMsFor = (
-  edge: Edge,
-  classId: string,
-  targetLatencyMs: number,
-  edgeFailureRate: number,
-): number => {
-  const timeoutMs = forClass<number>(edge.timeoutMs, classId);
-  const perAttemptWaitMs =
-    timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
-
-  return attemptMultiplier(edgeFailureRate, attemptsFor(edge, classId)) * perAttemptWaitMs;
-};
-
-/**
- * Fan-out does not multiply latency — parallel calls, not serial ones — but
- * it does multiply failure: a request needing `fanout` responses fails if
- * ANY one of them fails entirely, so the caller's exposure is `1 − (1 −
- * residual)^fanout`, not the single-call residual alone. At `fanout: 1` this
- * is the identity, so a design with no fan-out is unaffected.
- */
-export const fanoutAmplifiedFailure = (residual: number, fanout: number): number =>
-  1 - (1 - residual) ** fanout;
 
 /**
  * One node, for one class, in one round: its own latency and failure rate,
@@ -303,7 +227,7 @@ function walkNode(
         .map(({ edge, result, edgeFailure }) => {
           const fanout = forClassOr<number>(edge.fanout, classId, 1);
           const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
-          return waitMsFor(edge, classId, widened, edgeFailure);
+          return edgeWaitMs(edge, classId, widened, edgeFailure);
         }),
     );
 
@@ -314,7 +238,10 @@ function walkNode(
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
     if (reach <= 0) return 0;
 
-    const residual = residualFailure(edgeFailure, attemptsFor(edge, classId));
+    const residual = attenuateResidual(
+      residualFailure(edgeFailure, edgeAttempts(edge, classId)),
+      edge.fallback,
+    );
     const fanout = forClassOr<number>(edge.fanout, classId, 1);
     // Weighted by reach — law of total probability, since only the requests
     // that made the call can inherit its failure. This is the line that stops
@@ -489,7 +416,7 @@ export function advanceRound(
         { p50Ms: target50, p99Ms: target99 },
         targetFailure,
       );
-      const multiplier = attemptMultiplier(failure, attemptsFor(edge, classId));
+      const multiplier = attemptMultiplier(failure, edgeAttempts(edge, classId));
 
       addRate(target, classId, base * multiplier);
     });

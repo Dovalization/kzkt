@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { hashDesign } from "@/design/content-hash";
 import { loadComponentRegistry } from "@/registry/loader";
-import { compareSolves, withNodeDown } from "@/simulation/counterfactual";
+import { compareSolves } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
@@ -10,12 +9,11 @@ import type { Design, Edge } from "@/design/design";
 import type { SolveInput } from "@/simulation/output";
 
 /**
- * Asking a question by solving a design that does not exist.
+ * What changed between two solves — generic over why there are two.
  *
- * The load-bearing assertion here is not any number — it is that asking leaves
- * the design untouched. A counterfactual that mutated the design would put a
- * node kill in the undo stack and change a design's identity in order to ask
- * about it.
+ * `withNodeDown` (the counterfactual half, `blast-radius.tsx`) lives outside
+ * `simulation/` now, so the fixture here just stops a node directly rather
+ * than importing it; what this file pins is `compareSolves` itself.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -41,6 +39,12 @@ const CHAIN: Design = {
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };
 
+/** Test fixture only — the real thing is a local helper in `blast-radius.tsx`. */
+const stopped = (design: Design, nodeId: string): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => (node.id === nodeId ? { ...node, replicas: 0 } : node)),
+});
+
 const at = (trafficFactor: number, design: Design = CHAIN): SolveInput => ({
   design,
   workload: createDefaultWorkload("client"),
@@ -50,51 +54,10 @@ const at = (trafficFactor: number, design: Design = CHAIN): SolveInput => ({
 
 const run = (input: SolveInput) => solve(input, { components: REGISTRY });
 
-describe("withNodeDown", () => {
-  it("leaves the original design untouched", async () => {
-    const before = await hashDesign(CHAIN);
-    withNodeDown(CHAIN, "db");
-    const after = await hashDesign(CHAIN);
-
-    // Identity, not just equality: `contentHash` is what `Design.contentHash`
-    // stores and what a diff compares, so this is the assertion that asking
-    // the question cannot change which design you are looking at.
-    expect(after).toBe(before);
-    expect(CHAIN.nodes.find((node) => node.id === "db")?.replicas).toBe(4);
-  });
-
-  it("stops exactly one node", () => {
-    const killed = withNodeDown(CHAIN, "db");
-
-    expect(killed.nodes.find((node) => node.id === "db")?.replicas).toBe(0);
-    expect(killed.nodes.find((node) => node.id === "api")?.replicas).toBe(6);
-  });
-
-  it("produces a design the solver reports as down", () => {
-    // No schema support needed: `statusFor` has returned `down` for a node with
-    // capacity and no replicas since Milestone 1, with nothing to drive it.
-    const result = run(at(1, withNodeDown(CHAIN, "db")));
-
-    expect(result.nodes.db?.status).toBe("down");
-    expect(result.nodes.db?.servedRps).toBe(0);
-  });
-
-  it("does nothing to a client, which is a boundary condition and not a component", () => {
-    // Traffic enters at `TrafficClass.source` regardless of replica count, so
-    // stopping the client changes no number. The UI does not offer the question
-    // here; this pins why.
-    const alive = run(at(1));
-    const killed = run(at(1, withNodeDown(CHAIN, "client")));
-
-    expect(killed.system.totalRps).toBeCloseTo(alive.system.totalRps, 6);
-    expect(compareSolves(alive, killed).affected).toEqual([]);
-  });
-});
-
 describe("compareSolves", () => {
   it("signs the deltas so direction survives", () => {
     const alive = run(at(1));
-    const killed = run(at(1, withNodeDown(CHAIN, "db")));
+    const killed = run(at(1, stopped(CHAIN, "db")));
     const delta = compareSolves(alive, killed);
 
     // Losing the store cannot make anything better.
@@ -110,7 +73,7 @@ describe("compareSolves", () => {
     // is its error rate, from ~0 to ~1. Reporting status alone would have shown
     // an empty answer for the case the feature exists to explain.
     const alive = run(at(1));
-    const killed = run(at(1, withNodeDown(CHAIN, "db")));
+    const killed = run(at(1, stopped(CHAIN, "db")));
     const delta = compareSolves(alive, killed);
 
     const api = delta.affected.find((impact) => impact.nodeId === "api");
@@ -138,8 +101,8 @@ describe("compareSolves", () => {
   it("names a node that is on one side only instead of dropping it", () => {
     // The open edge this function carried: keyed off `before`, a removed node
     // fell out of a map lookup and an added one was never looked for. Harmless
-    // while only the counterfactual called it — `withNodeDown` stops a node
-    // rather than deleting one — and exactly what a design diff does.
+    // while only the counterfactual called it — stopping a node is not deleting
+    // one — and exactly what a design diff does.
     const whole = run(at(1));
     const shortened = run(
       at(1, {
@@ -159,7 +122,7 @@ describe("compareSolves", () => {
 
   it("is a pure function of two results", () => {
     const alive = run(at(1));
-    const killed = run(at(1, withNodeDown(CHAIN, "db")));
+    const killed = run(at(1, stopped(CHAIN, "db")));
 
     expect(compareSolves(alive, killed)).toEqual(compareSolves(alive, killed));
   });

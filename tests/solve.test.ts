@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry } from "@/registry/loader";
-import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
+import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
 import { combineFailures } from "@/simulation/solver/failure";
 import { solveKey } from "@/simulation/solver/solve-key";
 import { createDefaultWorkload } from "@/simulation/workload";
@@ -247,7 +247,7 @@ describe("saturation", () => {
   });
 
   it("gives a bounded queue no throughput of its own", () => {
-    // The claim `queueDepthOf` used to defer to a future "second admission
+    // The claim `queueDepthFrom` used to defer to a future "second admission
     // stage": that overflow rejection was unmodelled. It is not — `shedAbove`
     // defaults to 1, so `servedFraction` caps served at capacity for every node
     // with a ceiling, whether or not it declares a queue.
@@ -362,7 +362,7 @@ describe("latency", () => {
     // And says so on the edge itself. This was a ranked `info` finding until it
     // became a caveat in the inspector — a disclosure that fires forever and
     // that no edit can clear does not belong in a list of things to fix.
-    expect(modelLimitsOf(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
+    expect(modelLimitsFrom(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
       "async-latency",
     );
   });
@@ -981,7 +981,7 @@ describe("retries and timeouts", () => {
 
   it("discloses unmodelled backoff and jitter on the edge that declares them", () => {
     const limitsFor = (retry: Edge["retry"]): string[] =>
-      modelLimitsOf({ ...edge("api-db", "api", "db", 3), retry }).map((limit) => limit.id);
+      modelLimitsFrom({ ...edge("api-db", "api", "db", 3), retry }).map((limit) => limit.id);
 
     expect(limitsFor({ attempts: 2, backoff: "exponential" })).toContain("retry-backoff");
     expect(limitsFor({ attempts: 2, jitter: true })).toContain("retry-backoff");
@@ -1058,7 +1058,7 @@ describe("param overrides", () => {
   });
 
   it("resolves shardCount and keySkew identically to editing the registry", () => {
-    // keySkew must be nonzero: capacityOf's formula makes shardCount alone a
+    // keySkew must be nonzero: capacityFrom's formula makes shardCount alone a
     // no-op at keySkew 0 (nominalRps is not shard-scaled), so a
     // shardCount-only override would correctly assert nothing changed and
     // prove nothing about the wiring.
@@ -1118,7 +1118,7 @@ describe("param overrides", () => {
 
     const baselineDb = baseline.nodes.db?.latencyMs ?? 0;
     const doubledDb = doubled.nodes.db?.latencyMs ?? 0;
-    // The override doesn't touch capacityOf, so db's own numbers — and
+    // The override doesn't touch capacityFrom, so db's own numbers — and
     // therefore its contribution to api's latency — are untouched.
     expect(doubledDb).toBeCloseTo(baselineDb, 6);
 

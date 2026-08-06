@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { compareSolves, type SolveComparison, withNodeDown } from "@/simulation/counterfactual";
+import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
@@ -15,8 +15,8 @@ import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { NodeInstance } from "@/design/design";
-import type { NodeImpact } from "@/simulation/counterfactual";
+import type { Design, NodeInstance } from "@/design/design";
+import type { NodeImpact } from "@/simulation/solve-diff";
 
 /**
  * Interrogation rather than advisory: you ask, and the board answers.
@@ -56,6 +56,28 @@ const signed = (value: number, magnitude: string): string =>
 /** The common case: a fixed number of decimals and a literal unit. */
 const signedFixed = (value: number, unit: string, digits = 0): string =>
   signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
+
+/**
+ * The same design with one node stopped — asking a question by solving a
+ * design that does not exist.
+ *
+ * `solve()` is pure, so this is a second call rather than a second engine.
+ * **It produces a design to solve, never a design to keep**: not a `Command`,
+ * must not enter the history, must not touch `contentHash`, must never be
+ * applied so the user can "see it" — a node kill in the undo stack would
+ * change a design's identity in order to ask a question about it.
+ *
+ * `replicas: 0` is the whole mechanism and needs no schema support: the
+ * solver already reports `down` for a node with capacity and no replicas
+ * (`statusFrom`), already gives it `effectiveRps: 0`, and already sheds
+ * everything offered to it. A client is unaffected, correctly: it declares no
+ * `rpsPerReplica`, so `hasCapacity` is already false and this component
+ * returns before ever calling it — see the guard below.
+ */
+const withNodeDown = (design: Design, nodeId: string): Design => ({
+  ...design,
+  nodes: design.nodes.map((node) => (node.id === nodeId ? { ...node, replicas: 0 } : node)),
+});
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const input = useSolveInput();

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { attemptMultiplier, combineFailures, residualFailure } from "@/simulation/solver/failure";
+import {
+  attemptMultiplier,
+  combineFailures,
+  fanoutAmplifiedFailure,
+  residualFailure,
+} from "@/simulation/solver/failure";
 
 /**
  * The whole of Phase 2's retry arithmetic, pinned before anything consumes it.
@@ -106,5 +111,30 @@ describe("residual failure", () => {
   it("only ever falls as the budget grows", () => {
     expect(residualFailure(0.4, 1)).toBeGreaterThan(residualFailure(0.4, 2));
     expect(residualFailure(0.4, 2)).toBeGreaterThan(residualFailure(0.4, 3));
+  });
+});
+
+describe("fanoutAmplifiedFailure", () => {
+  it("is the identity at fanout 1", () => {
+    expect(fanoutAmplifiedFailure(0.3, 1)).toBeCloseTo(0.3, 10);
+  });
+
+  it("matches 1 - (1 - residual)^fanout exactly", () => {
+    // 1 - 0.9^3 = 1 - 0.729 = 0.271
+    expect(fanoutAmplifiedFailure(0.1, 3)).toBeCloseTo(0.271, 10);
+  });
+
+  it("grows with fanout for the same residual", () => {
+    const two = fanoutAmplifiedFailure(0.1, 2);
+    const three = fanoutAmplifiedFailure(0.1, 3);
+    expect(three).toBeGreaterThan(two);
+  });
+
+  it("stays at 0 when there is nothing to fail", () => {
+    expect(fanoutAmplifiedFailure(0, 5)).toBe(0);
+  });
+
+  it("stays at 1 when the residual is certain", () => {
+    expect(fanoutAmplifiedFailure(1, 5)).toBe(1);
   });
 });

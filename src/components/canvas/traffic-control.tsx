@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { classEntryRates, classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
+import { classEntryRatesFrom, classesForRatio, simpleWorkloadFrom } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { WorkloadPanel } from "./inspector/workload-panel";
@@ -49,8 +49,8 @@ export function TrafficControl() {
   const { workload } = useSolveInput();
   const [isOpen, setIsOpen] = useState(false);
 
-  const entries = classEntryRates(workload, trafficFactor);
-  const simple = simpleWorkloadOf(workload);
+  const entries = classEntryRatesFrom(workload, trafficFactor);
+  const simple = simpleWorkloadFrom(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`

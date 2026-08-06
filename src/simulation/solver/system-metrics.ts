@@ -1,4 +1,4 @@
-import { ratesAt, totalOf } from "./class-rates";
+import { ratesAt, totalFrom } from "./class-rates";
 import { interpolateP95 } from "./quantiles";
 
 import type { ClassRates } from "./class-rates";
@@ -20,7 +20,7 @@ export const systemMetrics = (
   entryLatencyP50: (nodeId: string) => number,
   failureByNodeClass: ReadonlyMap<string, ClassRates>,
 ): SolveResult["system"] => {
-  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalOf(rates), 0);
+  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalFrom(rates), 0);
 
   // The longest synchronous path from any entry point, which is what a caller
   // actually waits for. Latencies already include downstream, so the entry

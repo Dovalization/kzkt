@@ -58,7 +58,7 @@ const ifStated = <T>(clause: T | undefined, holds: (stated: T) => boolean): bool
   clause === undefined || holds(clause);
 
 /** `T | T[]` in the schema, so every reader would otherwise branch on it. */
-const matchesAny = <T>(expected: T | T[], actual: T | undefined): boolean =>
+const matchesAny = <T>(actual: T | undefined, expected: T | T[]): boolean =>
   actual !== undefined &&
   (Array.isArray(expected) ? expected.includes(actual) : expected === actual);
 
@@ -132,11 +132,11 @@ export const matchesNode = (
   const state = context.solution.nodes[node.id];
 
   return (
-    ifStated(where.archetype, (want) => matchesAny(want, component?.archetype)) &&
-    ifStated(where.component, (want) => matchesAny(want, node.component)) &&
+    ifStated(where.archetype, (want) => matchesAny(component?.archetype, want)) &&
+    ifStated(where.component, (want) => matchesAny(node.component, want)) &&
     ifStated(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
     ifStated(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
-    ifStated(where.status, (want) => matchesAny(want, state?.status)) &&
+    ifStated(where.status, (want) => matchesAny(state?.status, want)) &&
     ifStated(where.queueDepth, (want) => matchesPredicate(state?.queueDepth, want)) &&
     ifStated(where.latencyMs, (want) => matchesPredicate(state?.latencyMs, want)) &&
     ifStated(where.errorRate, (want) => matchesPredicate(state?.errorRate, want)) &&
@@ -186,7 +186,7 @@ const carriesKind = (
   );
 
 /** Endpoint lookup that tolerates a dangling reference rather than throwing. */
-const endpointMatches = (
+const matchesEndpoint = (
   nodeId: string,
   predicate: NodePredicate | undefined,
   context: RuleContext,
@@ -242,7 +242,7 @@ export const matchesEdge = (
         containerOf(edge.from.node, kind, containers) !==
         containerOf(edge.to.node, kind, containers),
     ) &&
-    endpointMatches(edge.from.node, where.from, context) &&
-    endpointMatches(edge.to.node, where.to, context)
+    matchesEndpoint(edge.from.node, where.from, context) &&
+    matchesEndpoint(edge.to.node, where.to, context)
   );
 };

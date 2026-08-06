@@ -316,7 +316,7 @@ Don't resolve these silently — flag them.
   actually needs — that an open breaker fails fast and sheds load, so the downstream
   figures on that edge are the never-trips case.
 
-  The static half went to `modelLimitsOf` rather than to the findings list: declaring a
+  The static half went to `modelLimitsFrom` rather than to the findings list: declaring a
   breaker at all is a thing the solver ignores entirely, on every design, forever, and a
   permanent entry in an advisory list is the nagging `docs/DESIGN.md` rules out. The
   inspector prints it on the edge it is about.

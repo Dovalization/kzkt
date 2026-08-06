@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatRps } from "@/shared/lib/format";
-import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/simulation/solver";
+import { forClass, forClassOr, mergeByClass, modelLimitsFrom } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -155,7 +155,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     );
   };
 
-  const modelLimits = modelLimitsOf(edge);
+  const modelLimits = modelLimitsFrom(edge);
 
   /**
    * The three per-class numbers, as data.

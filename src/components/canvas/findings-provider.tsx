@@ -5,7 +5,7 @@ import { createContext, useContext, useMemo } from "react";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/registry/loader";
 import { shouldWithholdFindings } from "@/scenario/findings-gate";
 import { ruleContext } from "@/simulation/rules/context";
-import { collectFindings } from "@/simulation/rules/evaluate";
+import { collectFindings } from "@/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";

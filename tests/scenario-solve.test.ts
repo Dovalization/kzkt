@@ -4,7 +4,7 @@ import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-d
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { gradeSlos } from "@/scenario/slo";
 import { solve } from "@/simulation/solver";
-import { classEntryRates } from "@/simulation/workload";
+import { classEntryRatesFrom } from "@/simulation/workload";
 
 /**
  * The scenario, solved end to end, against numbers worked out by hand.
@@ -46,7 +46,7 @@ describe("solving the feed scenario", () => {
   it("splits it 95/5, which is what the panel and the solver both read", () => {
     // The shares the YAML declares, resolved through the same helper the bar
     // uses. 0.95 x 2000 and 0.05 x 2000 — the arithmetic is the point.
-    const entries = classEntryRates(scenario.workload, 1);
+    const entries = classEntryRatesFrom(scenario.workload, 1);
 
     expect(entries.map((entry) => [entry.kind, entry.rps])).toEqual([
       ["read", 1900],
@@ -62,7 +62,9 @@ describe("solving the feed scenario", () => {
     );
 
     expect(result.system.totalRps).toBe(8000);
-    expect(classEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual([7600, 400]);
+    expect(classEntryRatesFrom(scenario.workload, 4).map((entry) => entry.rps)).toEqual([
+      7600, 400,
+    ]);
   });
 
   it("states objectives the solver can answer", () => {
@@ -119,7 +121,7 @@ describe.each([
 
   it("enters at the node its starter actually contains", () => {
     const design = createScenarioSeedDesign(() => "design-id", scenario);
-    const entries = classEntryRates(scenario.workload, 1);
+    const entries = classEntryRatesFrom(scenario.workload, 1);
 
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
     // The half a starter makes checkable: the id has to name a node that is
@@ -129,12 +131,12 @@ describe.each([
   });
 
   it("splits its headline rate the way it declares", () => {
-    expect(classEntryRates(scenario.workload, 1).map((entry) => entry.rps)).toEqual(split);
+    expect(classEntryRatesFrom(scenario.workload, 1).map((entry) => entry.rps)).toEqual(split);
     expect(split.reduce((total, each) => total + each, 0)).toBe(rps);
   });
 
   it("scales with the slider and keeps the split", () => {
-    expect(classEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual(
+    expect(classEntryRatesFrom(scenario.workload, 4).map((entry) => entry.rps)).toEqual(
       split.map((each) => each * 4),
     );
   });

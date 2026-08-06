@@ -19,7 +19,7 @@ declared them.
 | 0. Cost units in the registry                  | done    |
 | 1. Cost through the solver                     | done    |
 | 2. Currency at the grading boundary            | done    |
-| 3. Fallbacks — the residual an edge hands back | planned |
+| 3. Fallbacks — the residual an edge hands back | done    |
 | 4. Breakers — a declared open fraction         | planned |
 | 5. Corpus, tests and the parity re-pin         | planned |
 
@@ -32,7 +32,7 @@ re-pin to one commit with one reason.
 ## What is already true, which changes the shape of this phase
 
 **Circuit breakers are nearly done.** `breaker.would-be-tripping` ships the one claim a
-clockless model can make; `modelLimitsOf` prints the honest limit on the edge itself; and
+clockless model can make; `modelLimitsFrom` prints the honest limit on the edge itself; and
 `EdgeState.breakerOpen` was deleted on purpose, because "is it open" is a question about a
 moment and a closed-form steady state has no moment to answer it about.
 
@@ -128,6 +128,16 @@ Each arm needs its own honest attenuation and its own model limit:
 **Done when:** each arm changes the caller's inherited error rate in the direction its name
 claims, `none` is byte-identical to today, and every arm prints what it does not model.
 
+**Settled at step 3.** `stale_cache` and `default_value` remove the residual entirely —
+`attenuateResidual(residual, fallback)` in `edge-call.ts` — because from the caller's side a
+fallback response IS a response; what differs between the two arms is only which model limit
+`model-limits.ts` prints (staleness vs. correctness), not the arithmetic. `shed` leaves the
+residual untouched and instead subtracts the doomed final attempt's wait in `edgeWaitMs`:
+`(attemptMultiplier(failureRate, attempts) − residualFailure(failureRate, attempts)) ×
+perAttemptWaitMs`, so the error rate is provably unchanged and only latency moves. `none` and
+an undeclared fallback both leave every function exactly as it was — confirmed by the full
+existing corpus, none of which declares `fallback`, moving zero parity-pinned numbers.
+
 ---
 
 ## 4. Breakers — a declared open fraction
@@ -140,7 +150,7 @@ the callee sees that share of load removed.
 This is the same bargain `keySkew` and `hitRate` already strike: the model cannot know the
 number, the user asserts it, and everything downstream is honest arithmetic. What stays
 unmodelled is what always was — the tripping, the half-open probes, the recovery — and
-`modelLimitsOf` keeps saying so, with its caption narrowed to match what is now modelled.
+`modelLimitsFrom` keeps saying so, with its caption narrowed to match what is now modelled.
 
 **`breaker.would-be-tripping` gets more useful, not less.** It fires when the timeout rate
 is high enough that a breaker would not be sitting closed. With `openFraction` declared,

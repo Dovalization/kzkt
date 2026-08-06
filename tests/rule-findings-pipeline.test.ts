@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { loadComponentRegistry } from "@/registry/loader";
 import { checkSupersession } from "@/registry/validate";
 import { ruleContext } from "@/simulation/rules/context";
-import { collectFindings, evaluateRules, worstFindingBySubject } from "@/simulation/rules/evaluate";
+import {
+  collectFindings,
+  evaluateRules,
+  worstFindingBySubject,
+} from "@/simulation/rules/findings-pipeline";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 

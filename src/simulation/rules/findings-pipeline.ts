@@ -73,7 +73,7 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
  * worked around here. A rule that stops firing is the harder failure to notice,
  * which is exactly why it fails at build.
  */
-const suppressed = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
+const notSuppressed = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
   const fired = new Set(findings.map((finding) => finding.ruleId));
 
   const yieldsTo = new Map(
@@ -106,12 +106,14 @@ const byRank = (left: Finding, right: Finding): number =>
  *
  * `byRank` is total, so the merge order below cannot leak into the result — the
  * two lists could be concatenated either way round and this would return the
- * same sequence. Sorting in place is safe because `suppressed` already returned
- * a fresh array; `toSorted` would say so more plainly but is ES2023, and this
- * project's lib is ES2022 on purpose.
+ * same sequence. Sorting in place is safe because `notSuppressed` already
+ * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
+ * and this project's lib is ES2022 on purpose.
  */
 export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
-  suppressed([...context.solution.findings, ...evaluateRules(rules, context)], rules).sort(byRank);
+  notSuppressed([...context.solution.findings, ...evaluateRules(rules, context)], rules).sort(
+    byRank,
+  );
 
 /**
  * The one finding to show on each subject, for a surface with room for one mark.

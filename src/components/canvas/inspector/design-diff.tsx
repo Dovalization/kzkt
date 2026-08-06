@@ -9,7 +9,7 @@ import { designAt } from "@/design/store";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { compareSolves } from "@/simulation/counterfactual";
+import { compareSolves } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 
 import { useDesign } from "../design-provider";
