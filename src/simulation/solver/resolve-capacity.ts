@@ -36,6 +36,13 @@ export interface ResolvedCapacity {
   baseErrorRate: number;
   /** `0` absorbs nothing. Only a `cache` forwards less than it receives. */
   hitRate: number;
+  /**
+   * `0` costs nothing — a `client` has no capacity ceiling either. No
+   * `SolverField` maps to it, the same way none maps to `shedAbove`: a
+   * dimensionless weight is not a physics input a design-level param tunes,
+   * it is a registry fact multiplied by `replicas` in `capacityOf`.
+   */
+  costUnits: number;
   /** One shard, evenly keyed — the shape every unsharded component has. */
   sharding: { shardCount: number; keySkew: number };
 }
@@ -89,6 +96,7 @@ const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
   shedAbove: capacity.shedAbove ?? 1,
   baseErrorRate: capacity.baseErrorRate ?? 0,
   hitRate: capacity.hitRate ?? 0,
+  costUnits: capacity.costUnits ?? 0,
   sharding: {
     shardCount: Math.max(1, capacity.sharding?.shardCount ?? 1),
     keySkew: Math.min(Math.max(capacity.sharding?.keySkew ?? 0, 0), 1),

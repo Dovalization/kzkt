@@ -65,6 +65,11 @@ export const systemMetrics = (
   );
   const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
 
+  // A straight sum, unlike everything above it: cost is provisioned rather
+  // than served, so it has no entry point to weight by and no path to walk —
+  // every node counts once, whether or not any traffic reaches it.
+  const costUnits = Object.values(nodes).reduce((sum, node) => sum + node.costUnits, 0);
+
   return {
     totalRps,
     // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
@@ -76,5 +81,6 @@ export const systemMetrics = (
     p99,
     errorRate,
     availability: 1 - errorRate,
+    costUnits,
   };
 };

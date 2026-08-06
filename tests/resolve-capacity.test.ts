@@ -41,6 +41,7 @@ const allFields: ComponentDef = {
     queueDepth: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
+    costUnits: 2,
     sharding: { shardCount: 4, strategy: "hash", keySkew: 0 },
   },
 };
@@ -71,6 +72,7 @@ describe("resolveCapacity", () => {
     queueDepth: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
+    costUnits: 2,
     shedAbove: 1,
     sharding: { shardCount: 4, keySkew: 0 },
   };
@@ -95,6 +97,7 @@ describe("resolveCapacity", () => {
       shedAbove: 1,
       baseErrorRate: 0,
       hitRate: 0,
+      costUnits: 0,
       sharding: { shardCount: 1, keySkew: 0 },
     });
   });

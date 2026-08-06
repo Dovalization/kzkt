@@ -464,6 +464,7 @@ const nodeStateFrom = (
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
     // reading it can produce.
     ...(settled.archetype === "cache" ? { hitRate: settled.resolved.hitRate } : {}),
+    costUnits: settled.capacity.costUnits,
     ...(settled.capacity.shardCount > 1
       ? {
           evenlyDistributedUtilisation: evenlyDistributedUtilisationOf(

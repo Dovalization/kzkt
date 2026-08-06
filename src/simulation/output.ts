@@ -90,6 +90,9 @@ export interface SolveResult {
     p99: number;
     errorRate: number;
     availability: number;
+    /** Dimensionless total across every node. Always reported — a readout, not a projection. */
+    costUnits: number;
+    /** `costUnits × a user-set rate`, only once that rate is asked for. `not-modelled` until then. */
     costMonthly?: number;
   };
   findings: Finding[];
@@ -216,6 +219,20 @@ export interface NodeState {
    * a reader would take for a measurement.
    */
   hitRate?: number;
+
+  /**
+   * The registry's `costUnits`, multiplied out across `replicas`. `0` for a
+   * component that states none — a `client`, or a contributor who has not
+   * gotten to it yet — which is why this is a plain number rather than
+   * optional the way `hitRate` is: every node has a cost, even a zero one,
+   * where only a `cache` has a hit rate at all.
+   *
+   * A readout over the settled design, not a term in the fixed point —
+   * nothing here feeds back into capacity, latency or errors, and must not:
+   * `docs/MILESTONE-5.md` is explicit that cost does not get an opinion about
+   * the physics.
+   */
+  costUnits: number;
 
   /**
    * The solver's working, not just its answer. Feeds "why is this 320%?"

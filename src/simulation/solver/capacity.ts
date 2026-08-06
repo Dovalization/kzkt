@@ -26,6 +26,13 @@ export interface Capacity {
   /** Share of traffic landing on the busiest shard. `1` when unsharded. */
   hottestShardShare: number;
   shardCount: number;
+  /**
+   * The registry's per-replica weight, multiplied out across the fleet — the
+   * same shape as `nominalRps`. Unaffected by skew: cost is what is
+   * provisioned, not what is reachable, and a hot shard does not change the
+   * bill.
+   */
+  costUnits: number;
 }
 
 /**
@@ -66,6 +73,7 @@ export function capacityOf(node: NodeInstance, resolved: ResolvedCapacity): Capa
     shardCount,
     hottestShardShare,
     effectiveRps: evenKeyRps / (shardCount * hottestShardShare),
+    costUnits: resolved.costUnits * node.replicas,
   };
 }
 

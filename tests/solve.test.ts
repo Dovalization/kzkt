@@ -635,6 +635,31 @@ describe("the headline availability", () => {
   });
 });
 
+describe("cost", () => {
+  it("is the registry's weight times replicas, per node", () => {
+    const result = solve(at(1), components);
+
+    // traffic.client states no costUnits — nothing is provisioned for a
+    // traffic source, the same reason it states no rpsPerReplica.
+    expect(result.nodes.client?.costUnits).toBe(0);
+    // compute.app_server: 1.0 × 6 replicas.
+    expect(result.nodes.api?.costUnits).toBe(6);
+    // storage.nosql: 2.5 × 1 replica.
+    expect(result.nodes.db?.costUnits).toBe(2.5);
+  });
+
+  it("totals the fleet regardless of how much load it carries", () => {
+    // Provisioned, not served — a readout over the design, not the fixed
+    // point. Every other headline in this file moves with trafficFactor;
+    // this one must not.
+    const quiet = solve(at(1), components);
+    const saturated = solve(at(8), components);
+
+    expect(quiet.system.costUnits).toBe(8.5);
+    expect(saturated.system.costUnits).toBe(8.5);
+  });
+});
+
 describe("derivations", () => {
   it("shows its working for every node", () => {
     const result = solve(at(8), components);

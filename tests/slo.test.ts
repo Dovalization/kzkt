@@ -18,6 +18,7 @@ const system = (overrides: Partial<SolveResult["system"]> = {}): SolveResult["sy
   // Fractions, as the solver reports them — 0.4%.
   errorRate: 0.004,
   availability: 0.996,
+  costUnits: 0,
   ...overrides,
 });
 
