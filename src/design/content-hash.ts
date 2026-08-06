@@ -1,4 +1,4 @@
-import type { Design } from "./schema";
+import type { Design } from "@/engine/schema";
 
 /**
  * A content hash over the canonical semantic form of a design — the answer to

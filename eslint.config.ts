@@ -188,8 +188,22 @@ export default defineConfig([
      * nothing, so each is added to `files` as it is created and checked by a
      * deliberate violation the same day.
      */
-    files: ["src/shared/**/*.ts", "src/simulation/**/*.ts", "src/registry/**/*.ts"],
-    ignores: ["src/shared/infra/**", "src/shared/ui/**", "src/*/cache.ts"],
+    files: [
+      "src/shared/**/*.ts",
+      "src/simulation/**/*.ts",
+      "src/registry/**/*.ts",
+      "src/design/**/*.ts",
+    ],
+    ignores: [
+      // The named impure side. Two folder globs and two filename conventions,
+      // patterned rather than per-file so the list cannot rot into an inventory.
+      "src/*/storage/**",
+      "src/*/interaction/**",
+      "src/*/store.ts",
+      "src/*/cache.ts",
+      "src/shared/infra/**",
+      "src/shared/ui/**",
+    ],
     rules: forbidReaching(
       {
         layers: ["app", "components", "render", "store", "lib", "interaction", "proxy"],

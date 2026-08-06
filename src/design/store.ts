@@ -7,7 +7,7 @@ import {
   emptyDirty,
   mergeDirty,
   wholeDesignDirty,
-} from "@/engine/commands";
+} from "@/design/commands";
 
 import type { Command, Design, HistoryEntry, WorkloadSpec } from "@/engine/schema";
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { applyCommand } from "@/engine/commands";
-import { canonicalDesignForm } from "@/engine/content-hash";
-import { diffDesigns, isEmptyDiff } from "@/engine/design-diff";
+import { applyCommand } from "@/design/commands";
+import { canonicalDesignForm } from "@/design/content-hash";
+import { diffDesigns, isEmptyDiff } from "@/design/diff";
 
 import type { Command, Design, Edge } from "@/engine/schema";
 

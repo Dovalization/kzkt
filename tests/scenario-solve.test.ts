@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-design";
+import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-design";
 import { gradeSlos } from "@/engine/slo";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";

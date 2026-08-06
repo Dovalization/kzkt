@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyCommand } from "@/engine/commands";
+import { applyCommand } from "@/design/commands";
 import { deletionFor } from "@/interaction/keyboard-controls";
 
 import type { Design } from "@/engine/schema";

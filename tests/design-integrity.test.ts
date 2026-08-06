@@ -4,8 +4,8 @@ import {
   assertDesignIntegrity,
   DesignIntegrityError,
   findIntegrityProblems,
-} from "@/engine/design-integrity";
-import { createSeedDesign } from "@/engine/new-design";
+} from "@/design/integrity";
+import { createSeedDesign } from "@/design/new-design";
 import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";

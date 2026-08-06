@@ -1,10 +1,10 @@
+import { type DesignStore } from "@/design/store";
 import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
 import { hoveredNodeId, sameHovered } from "@/engine/hovered";
 import { resolvePositions } from "@/engine/layout";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { createProjector, type Point } from "@/engine/projection";
-import { type DesignStore } from "@/store/design-store";
 import {
   EMPTY_SELECTION,
   type InteractionStore,

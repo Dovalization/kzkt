@@ -4,7 +4,7 @@ import {
   createScenarioSeedDesign,
   createSeedDesign,
   SCENARIO_ENTRY_NODE_ID,
-} from "@/engine/new-design";
+} from "@/design/new-design";
 
 import type { Scenario } from "@/engine/schema";
 

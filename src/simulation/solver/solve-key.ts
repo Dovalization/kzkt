@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "@/engine/content-hash";
+import { canonicalDesignForm } from "@/design/content-hash";
 
 import type { RegistrySnapshot, SolveInput } from "@/engine/schema";
 

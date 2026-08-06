@@ -31,9 +31,9 @@ import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
+import type { DesignStore } from "@/design/store";
 import type { Camera } from "@/engine/projection";
 import type { ComponentDef, Design } from "@/engine/schema";
-import type { DesignStore } from "@/store/design-store";
 import type { Gesture } from "@/store/interaction-store";
 
 /**

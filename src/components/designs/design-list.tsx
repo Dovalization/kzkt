@@ -6,9 +6,9 @@ import Link from "next/link";
 import { removeDesign } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
-import { shortHash } from "@/engine/content-hash";
+import { shortHash } from "@/design/content-hash";
 
-import type { DesignSummary } from "@/lib/designs";
+import type { DesignSummary } from "@/design/storage/designs";
 
 interface DesignListProps {
   designs: DesignSummary[];

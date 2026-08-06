@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
-import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-design";
+import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-design";
 import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";

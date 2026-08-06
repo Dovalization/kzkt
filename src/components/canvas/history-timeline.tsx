@@ -3,11 +3,11 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { designAt } from "@/design/store";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
 import { cn } from "@/lib/utils";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/registry/loader";
 import { createSolveCache } from "@/simulation/cache";
-import { designAt } from "@/store/design-store";
 
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";

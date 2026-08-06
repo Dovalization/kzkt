@@ -4,10 +4,9 @@ import "server-only";
 // is the sentinel that distinguishes a JSON `null` from an absent column.
 import { Prisma } from "@prisma/client";
 
-import { hashDesign } from "@/engine/content-hash";
+import { hashDesign } from "@/design/content-hash";
 import { Design, WorkloadSpec } from "@/engine/schema";
-
-import { getPrisma } from "./prisma";
+import { getPrisma } from "@/lib/prisma";
 
 /**
  * Design persistence.

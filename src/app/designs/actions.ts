@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { currentUser } from "@/auth";
-import { createSeedDesign } from "@/engine/new-design";
+import { createSeedDesign } from "@/design/new-design";
+import * as designs from "@/design/storage/designs";
 import { Design, WorkloadSpec } from "@/engine/schema";
-import * as designs from "@/lib/designs";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
 import { createDefaultWorkload } from "@/simulation/workload";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { autosaveSlot } from "@/app/scenes";
-import { createSeedDesign } from "@/engine/new-design";
+import { createSeedDesign } from "@/design/new-design";
 
 import type { CanvasScene } from "@/app/scenes";
 

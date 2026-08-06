@@ -8,7 +8,7 @@
  */
 
 import type { WorkloadSpec } from "./workload";
-import type { Design, EdgePatch } from "@/engine/schema";
+import type { Design } from "@/engine/schema";
 import type { Severity } from "@/engine/schema";
 import type { NodeStatus, Unit } from "@/shared/primitives";
 
@@ -372,40 +372,4 @@ export interface Finding {
   title: string;
   message: string;
   explain: string;
-}
-
-/**
- * Semantic, not textual — a YAML diff is useless for comparing topologies.
- *
- * Complete with respect to `canonicalDesignForm`, and tested that way rather
- * than field by field: if two designs hash differently, this reports something.
- * A diff that can say "no changes" about two designs the storage layer calls
- * different is worse than no diff, because the whole point is deciding whether
- * an edit did anything.
- *
- * That property is what added `containersChanged`. `setContainer` has been a
- * working command since Phase 0 — no UI reaches it, but the reducer and its
- * tests do — so a diff without it had a reachable hole, and the property found
- * it rather than someone remembering.
- *
- * `layout` is excluded, per invariant 11: moving a node is not a change to the
- * design, and `canonicalDesignForm` drops it for the same reason.
- */
-export interface DesignDiff {
-  nodesAdded: string[];
-  nodesRemoved: string[];
-  paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
-  replicasChanged: { nodeId: string; from: number; to: number }[];
-  edgesAdded: string[];
-  edgesRemoved: string[];
-  edgesChanged: { edgeId: string; patch: EdgePatch }[];
-  containersAdded: string[];
-  containersRemoved: string[];
-  containersChanged: string[];
-  /** Both sides solved under one pinned workload. This is the payoff. */
-  impact?: {
-    workload: WorkloadSpec;
-    before: SolveResult["system"];
-    after: SolveResult["system"];
-  };
 }

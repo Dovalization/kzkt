@@ -1,9 +1,8 @@
 import { z } from "zod";
 
+import { Edge, LayoutHint, NodeInstance } from "@/design/design";
 import { SCENARIO_ENTRY_NODE_ID, SchemaFileBase, Unit } from "@/shared/primitives";
 import { WorkloadSpec } from "@/simulation/workload";
-
-import { Edge, LayoutHint, NodeInstance } from "./design";
 
 /**
  * The unit each metric has to be written in, which is what makes `engine/slo.ts`

@@ -4,20 +4,21 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { diffDesigns, isEmptyDiff } from "@/engine/design-diff";
+import { diffDesigns, isEmptyDiff } from "@/design/diff";
+import { designAt } from "@/design/store";
 import { formatErrorRate, formatLatency } from "@/engine/format";
 import { cn } from "@/lib/utils";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { compareSolves } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
-import { designAt } from "@/store/design-store";
 
 import { useDesign } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { nodeLabel } from "../node-label";
 import { useSolution, useSolveInput } from "../solution-provider";
 
-import type { Design, DesignDiff } from "@/engine/schema";
+import type { DesignDiff } from "@/design/diff";
+import type { Design } from "@/engine/schema";
 
 /**
  * Two points in the log, one pinned workload, side by side.

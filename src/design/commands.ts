@@ -5,7 +5,7 @@ import {
   type EdgePatch,
   type LayoutHint,
   type NodeInstance,
-} from "./schema";
+} from "@/engine/schema";
 
 /**
  * Which objects the renderer has to repaint.

@@ -5,12 +5,12 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { autosaveSlot } from "@/app/scenes";
-import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
-import { restoreDocument, startAutosave } from "@/lib/autosave";
+import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
+import { restoreDocument, startAutosave } from "@/design/storage/autosave";
+import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
-import { createDesignStore, type DesignStore, type DesignStoreState } from "@/store/design-store";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";

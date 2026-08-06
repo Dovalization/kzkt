@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { shouldWithholdFindings } from "@/engine/findings-gate";
-import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
 import { loadScenarioRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";

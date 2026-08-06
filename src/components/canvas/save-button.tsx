@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import { saveDesign } from "@/app/designs/actions";
 import { Button } from "@/components/ui/button";
-import { shortHash } from "@/engine/content-hash";
+import { shortHash } from "@/design/content-hash";
 
 import { useDesignStore } from "./design-provider";
 

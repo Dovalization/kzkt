@@ -5,7 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { sessionStatus } from "@/auth";
 import { DesignList } from "@/components/designs/design-list";
 import { NewDesignButton } from "@/components/designs/new-design-button";
-import { listDesigns } from "@/lib/designs";
+import { listDesigns } from "@/design/storage/designs";
 
 import type { Metadata } from "next";
 

@@ -1,4 +1,4 @@
-import { type ComponentDef, type Design } from "./schema";
+import { type ComponentDef, type Design } from "@/engine/schema";
 
 /**
  * The invariants `applyCommand` maintains, written down once so they can be

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createSeedDesign } from "@/engine/new-design";
+import { createSeedDesign } from "@/design/new-design";
 import {
   deleteDesign,
   type DesignRecord,
@@ -8,7 +8,7 @@ import {
   listDesigns,
   saveDesign,
   type SaveDesignInput,
-} from "@/lib/designs";
+} from "@/design/storage/designs";
 import { getPrisma } from "@/lib/prisma";
 
 /**

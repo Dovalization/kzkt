@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attemptsSlot } from "@/app/scenes";
+import { createScenarioSeedDesign } from "@/design/new-design";
 import { type Attempt, solveInputOf } from "@/engine/attempt";
-import { createScenarioSeedDesign } from "@/engine/new-design";
 import { loadAttempts, recordAttempt } from "@/lib/attempts";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm, hashDesign, shortHash } from "@/engine/content-hash";
-import { createSeedDesign } from "@/engine/new-design";
+import { canonicalDesignForm, hashDesign, shortHash } from "@/design/content-hash";
+import { createSeedDesign } from "@/design/new-design";
 
 import type { Design } from "@/engine/schema";
 
