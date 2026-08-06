@@ -46,8 +46,9 @@ disagreement, it's rework.
 
 1. **`solve()` is pure.** Same input, same output. No clock, no ambient state, no
    unseeded RNG. Run history, diff and the solve cache all depend on this.
-2. **Load propagates as a per-class vector**, never a scalar — from the very first
-   commit. Scalar→vector is the one retrofit that touches every line of the solver.
+2. **Load propagates as a per-segment vector**, never a scalar — from the very
+   first commit. Scalar→vector is the one retrofit that touches every line of
+   the solver.
 3. **Design params are sparse.** Only what the user touched. Never write a resolved
    default into a design.
 4. **Workload is not part of the Design.** It's a pinned input to `solve()`.
@@ -287,21 +288,21 @@ Don't resolve these silently — flag them.
   by no rule for exactly that reason: a rule that matches nothing reads as coverage.
   Half the interesting checks — what fails together, what crosses a trust boundary —
   are waiting on this. `docs/MILESTONE-3.md` §5
-- ~~**Multi-class workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
-  panel adds, edits and removes classes, `Edge.carries` has checkboxes, and
-  `cache.on-write-path` ships — keyed on `TrafficClass.kind` rather than on a class's
-  name, because `id` is an open set and a rule spelling `carries: "write"` would miss
-  `writes` and `mutations`. Three collapses that were only ever correct with one class
-  went with it: a cache absorbing writes, `mergeByClass` dropping a uniform scalar, and
-  Little's Law pairing the total served rate with the worst class's wait. The workload
-  is persisted now but still not undoable — it belongs to the run rather than the
-  document, the same way the traffic slider does
-- ~~**The headline `system.p99` is a maximum over classes**~~ — **asked and settled
+- ~~**Multi-segment workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
+  panel adds, edits and removes segments, `Edge.carries` has checkboxes, and
+  `cache.on-write-path` ships — keyed on `TrafficSegment.kind` rather than on a
+  segment's name, because `id` is an open set and a rule spelling `carries: "write"`
+  would miss `writes` and `mutations`. Three collapses that were only ever correct
+  with one segment went with it: a cache absorbing writes, `mergeBySegment` dropping
+  a uniform scalar, and Little's Law pairing the total served rate with the worst
+  segment's wait. The workload is persisted now but still not undoable — it belongs
+  to the run rather than the document, the same way the traffic slider does
+- ~~**The headline `system.p99` is a maximum over segments**~~ — **asked and settled
   (2026-08-02): it stays a maximum.** A nightly batch at half a percent of the load owns
   the number the header shows, and gating it the way the walk gates a child out of a
-  quantile — a class counts only when its share clears 1−q — would be consistent with the
-  model's own principle. Declined because it needs a rule for when no class clears the
-  bar, it puts a second step-change into a headline, and overstating a tail is the safe
+  quantile — a segment counts only when its share clears 1−q — would be consistent with
+  the model's own principle. Declined because it needs a rule for when no segment clears
+  the bar, it puts a second step-change into a headline, and overstating a tail is the safe
   direction for a tool whose claim is that it does not overclaim. The consequence is
   written where the number is computed. `solver/solve.ts`, `systemMetrics`
 - ~~**Whether the session's edit history is persisted**~~ — **asked and settled

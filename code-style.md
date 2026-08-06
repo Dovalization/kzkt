@@ -43,18 +43,18 @@ Do not write comments that restate the next line of code.
 Use the product terms consistently:
 
 ```txt
-component      the definition of a block, from registry/components/*.yaml
-archetype      one of the seven behaviours the solver simulates
-node           an instance of a component on a board
-edge           a connection, and where the failure model lives
-container      a typed grouping — deployment, trust zone, ownership, logical
-scene          the document: nodes, edges, containers
-workload       rps and traffic classes, deliberately not part of the scene
-traffic class  read, write, batch, analytics — an open set
-solve          the pure function from scene to result
-finding        something the solver or a rule noticed
-derivation     the equation behind a number, emitted per node
-scenario       a problem statement with a workload and SLOs
+component       the definition of a block, from registry/components/*.yaml
+archetype       one of the seven behaviours the solver simulates
+node            an instance of a component on a board
+edge            a connection, and where the failure model lives
+container       a typed grouping — deployment, trust zone, ownership, logical
+scene           the document: nodes, edges, containers
+workload        rps and traffic segments, deliberately not part of the scene
+traffic segment read, write, batch, analytics — an open set
+solve           the pure function from scene to result
+finding         something the solver or a rule noticed
+derivation      the equation behind a number, emitted per node
+scenario        a problem statement with a workload and SLOs
 ```
 
 `component` means a `ComponentDef`, never a React component — say "React component" when that is what is meant, because this file is full of both.

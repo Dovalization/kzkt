@@ -14,14 +14,14 @@ board geometry, and `lib/` was six unrelated things in twelve files.
 
 ## Bounded contexts
 
-| Context        | Home             | Responsibility                                                                            |
-| -------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| **Simulation** | `src/simulation` | Closed-form propagation, the fixed point, per-class load, derivations, rules and findings |
-| **Design**     | `src/design`     | The document: nodes, edges, commands, undo, diff, content hash, integrity                 |
-| **Board**      | `src/board`      | The spatial model — projection, picking, geometry — and the gestures over it              |
-| **Render**     | `src/render`     | Pixi. Draws a fully-resolved view state and nothing else                                  |
-| **Scenario**   | `src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                  |
-| **Registry**   | `src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                     |
+| Context        | Home             | Responsibility                                                                              |
+| -------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| **Simulation** | `src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings |
+| **Design**     | `src/design`     | The document: nodes, edges, commands, undo, diff, content hash, integrity                   |
+| **Board**      | `src/board`      | The spatial model — projection, picking, geometry — and the gestures over it                |
+| **Render**     | `src/render`     | Pixi. Draws a fully-resolved view state and nothing else                                    |
+| **Scenario**   | `src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                    |
+| **Registry**   | `src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                       |
 
 Each context owns its model **and its schema**. There is no shared schema folder and no
 barrel: `Design` comes from `@/design/design`, `ComponentDef` from `@/registry/component`,
@@ -71,7 +71,7 @@ keeping the generic parts thin is the point of naming them.
 
 **Core — the competitive reason this exists:**
 
-- **The solver.** Closed-form propagation plus a fixed point, load as a per-class vector, a
+- **The solver.** Closed-form propagation plus a fixed point, load as a per-segment vector, a
   `Derivation` per node. Invariant 1 (purity) is what makes run history, design diff and the
   solve cache possible. _"Watch it saturate"_ is the product.
 - **The rule engine.** What turns numbers into claims — the matcher, the corpus, the
@@ -157,8 +157,8 @@ so the old word is not reintroduced by someone reading older code.
 | **Finding**         | What a rule says about a design. Ranked, and withheld inside an unsubmitted scenario.                                                                    |
 | **Derivation**      | The solver's working for one node — equation, named terms, contributing edges. Not just the answer.                                                      |
 | **Workload**        | The load pinned to a solve. Not part of the design (invariant 4) and not part of the scenario either.                                                    |
-| **Traffic class**   | One stream within a workload, with a `kind` of read or write. An open set; rules key on `kind`, never on `id`.                                           |
-| **Traffic factor**  | The slider. Multiplies share-based classes and leaves absolute ones alone.                                                                               |
+| **Traffic segment** | One stream within a workload, with a `kind` of read or write. An open set; rules key on `kind`, never on `id`.                                           |
+| **Traffic factor**  | The slider. Multiplies share-based segments and leaves absolute ones alone.                                                                              |
 | **SLO / Objective** | A checkable threshold the quest log grades live. Distinct from a **Requirement**, which is prose and is never ticked.                                    |
 | **Fixed point**     | Where the retry loop settles. `SolveOutcome` says whether it got there.                                                                                  |
 | **Amplification**   | Attempted calls over base calls on an edge. `1` is a call tried once.                                                                                    |

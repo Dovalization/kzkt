@@ -62,7 +62,7 @@ rather than editing it away, because the reasoning matters more than the state:
 - **Seven archetypes.** `client`, `proxy`, `service`, `datastore`, `cache`,
   `queue`, `stream`. Contributors set numbers, never behaviour. An eighth is an
   engine change and should be rare.
-- **Load propagates as a per-class vector**, from the first commit. Scalar to
+- **Load propagates as a per-segment vector**, from the first commit. Scalar to
   vector is the one retrofit that touches every line of the solver.
 - **`solve()` is pure.** No clock, no ambient state, no unseeded RNG. Run
   history, design diff and the solve cache all depend on it.
@@ -123,14 +123,14 @@ Boots to an empty dark board whose grid converges to a real vanishing point.
 up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
 Full task breakdown and acceptance criteria in `docs/MILESTONE-1.md`.
 
-| Step                                                 | State |
-| ---------------------------------------------------- | ----- |
-| 1. Registry loading                                  | done  |
-| 2. Scene state and commands                          | done  |
-| 3. Canvas — pan, zoom, marquee, insertion menu       | done  |
-| 4. Inspector — nodes _and_ edges                     | done  |
-| 5. Forward-pass solver, per-class, with `Derivation` | done  |
-| 6. Traffic controls                                  | done  |
+| Step                                                   | State |
+| ------------------------------------------------------ | ----- |
+| 1. Registry loading                                    | done  |
+| 2. Scene state and commands                            | done  |
+| 3. Canvas — pan, zoom, marquee, insertion menu         | done  |
+| 4. Inspector — nodes _and_ edges                       | done  |
+| 5. Forward-pass solver, per-segment, with `Derivation` | done  |
+| 6. Traffic controls                                    | done  |
 
 Built in the order 2 → 3 → 5 → 4 → 6. Step 4's acceptance criterion is _"select
 an edge and change its fan-out, and the numbers move"_, which cannot pass before

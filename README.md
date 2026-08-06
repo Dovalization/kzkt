@@ -11,6 +11,13 @@ sync chains that cannot meet a latency budget; not good enough to answer
 
 Working title. `sdc/` is the committed identifier.
 
+Three words, one hierarchy: a **workload** is what a design carries — a
+headline rps plus the **segments** that make it up; each **segment** is one
+stream with its own source, rate and kind (read, write, batch, ...); **traffic**
+is the domain word for the substance itself and is never a type of its own —
+it only ever qualifies something else (a traffic segment, the traffic slider).
+A workload contains segments; segments are traffic.
+
 ## Status
 
 Phase 0, Phase 1.5, and all six steps of Phase 1 are built.

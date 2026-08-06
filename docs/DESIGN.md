@@ -133,7 +133,7 @@ the engine. Every rule shipped so far has needed an engine change to be expressi
 Phase 3 widened `NodePredicate` from one field to six — _"the rule language could see
 less than the user could"_. The second math audit added `NodeState.skewPenalty` so
 `datastore.hot-partition` could say what it meant. `cache.on-write-path` needed
-`EdgePredicate.carriesKind`, `RuleContext.classKinds` and `classKindsOf`. **Zero rules
+`EdgePredicate.carriesKind`, `RuleContext.segmentKinds` and `segmentKindsFrom`. **Zero rules
 have been added as pure data.** That is what you would expect early — a predicate
 vocabulary converges — but "eventually" is not evidence, and the moat should not be
 quoted as though it were working.
@@ -262,9 +262,9 @@ rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Moti
   semantic form with `layout` excluded, which also gives free diff short-circuiting and
   a solve cache key. Recipients stay pinned until they explicitly take current defaults.
   The hash is an identifier, **not** a capability.
-- **Traffic is a per-class vector**, not a scalar. Open set of classes declared in the
+- **Traffic is a per-segment vector**, not a scalar. Open set of segments declared in the
   workload, each naming its own source node so batch and analytics can enter mid-graph.
-  `ByClass<T>` carries per-class fanout, share, timeout and retry.
+  `BySegment<T>` carries per-segment fanout, share, timeout and retry.
 - **Params are sparse.** _(RESOLVED 30 Jul.)_ A design stores only what the user touched;
   registry defaults resolve at solve time. Defaults then improve retroactively, diffs
   stay readable, and `default` vs `stated` provenance is free as absence vs presence.
@@ -321,6 +321,17 @@ rate. Little's Law does most of the work.
 more work, demos beautifully, and is a trap — the input parameters can't be supplied
 accurately enough to justify it.
 
+**Also declined: an OOP rewrite (Node/Edge/Graph classes wrapping the computation).**
+Floated during the Milestone 5 `solver/` file consolidation as a way to fix files whose
+names didn't say what they held, then explored briefly and dropped before any code
+landed — too large and too high-risk to bundle with a reorganization: it would touch the
+shape of the solving algorithm itself, not just where code lives, and it contradicts the
+pure-function convention held everywhere else in `design/`, `board/`, `render/`,
+`scenario/`, `registry/` and the rest of `simulation/`. The file-level fix — group
+functions by role rather than surface topic — landed instead: `graph.ts`/`edge.ts`/
+`node.ts`. If OOP is revisited, it needs its own deliberate decision and its own plan,
+not a ride-along on a file move.
+
 ---
 
 ## 5. Architecture
@@ -367,7 +378,7 @@ the DB drops 169% → 92%. You cannot occlude the system while the user pokes it
 
 - **Selection-driven, not node-driven.** Nodes, _edges_, and containers all get the same
   panel with different contents. Edges matter more here than anywhere else — timeouts,
-  retries, breakers, fan-out and traffic class all live on them. another project's edges appear to
+  retries, breakers, fan-out and traffic segment all live on them. another project's edges appear to
   have no properties at all.
 - **Show the derivation, not just the inputs.** `320%` is a claim.
   `38.4k rps ÷ (4 replicas × 3k) = 320%`, with contributing upstream edges listed and
@@ -390,7 +401,7 @@ the DB drops 169% → 92%. You cannot occlude the system while the user pokes it
     below. Blocking a connection is a gate, and gates contradict always-simulable. Let
     someone wire a cache to a load balancer, then have a Rule say it's odd.
   - **New designs are seeded with a `client` node.** Contextual insertion can't place the
-    first one, and `TrafficClass.source` must name a node — an empty design can't carry a
+    first one, and `TrafficSegment.source` must name a node — an empty design can't carry a
     workload at all. Schema-implied, not convenience.
 
 - **Pan on selection** so the selected node clears the panel — otherwise occlusion is
@@ -512,7 +523,7 @@ and the fixed point — are the differentiated part. Everything after is table s
 competitor already ships. Building rules or scenarios first would produce a worse
 version of a free product with none of the thing that makes this one worth using.
 
-**Why per-class from the very first commit.** Scalar→vector is the one retrofit that
+**Why per-segment from the very first commit.** Scalar→vector is the one retrofit that
 touches every line of the solver. Doing it later is not a refactor, it is a rewrite,
 and it buys the finding a scalar can never produce: _"this store is at 320%, of which
 78% is analytics reads."_
@@ -547,7 +558,7 @@ on the assumption that it is.
 
 ## 9. Open questions
 
-All three prototype-blocking decisions are resolved (traffic classes, sparse params,
+All three prototype-blocking decisions are resolved (traffic segments, sparse params,
 insertion affordance). What's left is answerable better with something running.
 
 **Schema**

@@ -51,33 +51,33 @@ relieve shows up instead as the honest question of whether an archetype is missi
 
 ---
 
-## Traffic classes
+## Traffic segments
 
-Load propagates as a **per-class vector**, not a scalar. Classes are an open set
+Load propagates as a **per-segment vector**, not a scalar. Segments are an open set
 declared in the workload — `read`, `write`, `batch`, `analytics`, whatever a scenario
-needs — so a third class never requires a schema change.
+needs — so a third segment never requires a schema change.
 
-Each class names its **own source node**. This is the part that's easy to miss: batch
+Each segment names its **own source node**. This is the part that's easy to miss: batch
 and analytics traffic almost never arrives through the front door. It comes from a
 scheduler, a worker, a replication process. If load could only enter at one entry
-point, you couldn't express the most common third class even after adding it.
+point, you couldn't express the most common third segment even after adding it.
 
 Rates are either a `share` of the headline `workload.rps` or an absolute `rps`. The
 traffic slider multiplies the headline, so shares scale with it and absolutes don't —
 which is correct: turning up user traffic doesn't make your nightly rollup busier.
 
-Edges declare `carries: string[]` (omit for all), and `ByClass<T>` handles per-class
-`fanout`, `share`, `timeoutMs` and `retry`. One helper rather than parallel fields.
-Per-class fan-out is not a nicety — it's the case that was inexpressible before: a
-timeline write fans out to 150 followers, the analytics rollup reading the same edge
-fans out once.
+Edges declare `carries: string[]` (omit for all), and `BySegment<T>` handles
+per-segment `fanout`, `share`, `timeoutMs` and `retry`. One helper rather than
+parallel fields. Per-segment fan-out is not a nicety — it's the case that was
+inexpressible before: a timeline write fans out to 150 followers, the analytics
+rollup reading the same edge fans out once.
 
 Costs roughly 20% more solver code. Buys the finding a scalar can never produce:
 _"this store is at 320%, of which 78% is analytics reads."_ That points at a fix.
 "320%" alone doesn't.
 
-`share` survives only as a branching mechanism — one node splitting a class across two
-paths — rather than doing double duty as the read/write split.
+`share` survives only as a branching mechanism — one node splitting a segment across
+two paths — rather than doing double duty as the read/write split.
 
 ---
 
@@ -189,7 +189,7 @@ and that beats a stale benchmark URL presented authoritatively. Surfaces on requ
 the derivation panel; hedging findings by tier can come later.
 
 **A new design is seeded with a `client` node.** Contextual insertion can't place the
-first node, and `TrafficClass.source` must name one — so an empty design can't carry a
+first node, and `TrafficSegment.source` must name one — so an empty design can't carry a
 workload at all. Seeding is schema-implied, not a UI convenience.
 
 **Both modes read the same Design.** Practice mode takes `workload` and `slos` from
@@ -251,7 +251,7 @@ Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
 ## Open questions
 
-_(Traffic classes, sparse params, insertion affordance, confidence tiers and
+_(Traffic segments, sparse params, insertion affordance, confidence tiers and
 share/content-addressing: resolved — see above.)_
 
 - **Versioning.** Every file carries `schema: "sdc/thing@1"`. Migration strategy
