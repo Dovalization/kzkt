@@ -114,22 +114,35 @@ export const Edge = z.object({
   /**
    * Lives on the caller side, as it does in reality.
    *
-   * NOT read by the solver, and `ROADMAP.md` schedules it — "Phase 5 — Circuit
-   * breakers, fallbacks, cost". `EdgePredicate.hasCircuitBreaker` matches on its
-   * presence, which is the whole of what consumes it today.
-   *
+   * `errorThreshold`, `openMs` and `halfOpenProbes` are NOT read by the solver —
    * `openMs` is why there is no `EdgeState.breakerOpen`: a duration makes "is it
    * open" a question about a moment, and a closed-form steady state with no
    * clock (invariant 1) can only answer permanently. What a clockless model CAN
    * say is a claim about the design — "this edge fails often enough that its
-   * breaker would be tripping" — and that is a Rule needing a `timeoutRate`
-   * predicate that does not exist yet. `solver-output.ts` has the long version.
+   * breaker would be tripping" (`breaker.would-be-tripping`, reading
+   * `EdgePredicate.hasCircuitBreaker` and `timeoutRate`).
+   *
+   * `openFraction` is the one field of the four the solver DOES read — see
+   * below. `simulation/output.ts` has the long version of why the boolean
+   * stayed deleted even once a fraction became assertable.
    */
   circuitBreaker: z
     .object({
       errorThreshold: z.number(),
       openMs: z.number(),
       halfOpenProbes: z.number().optional(),
+      /**
+       * How much of the time you assert this breaker is open — asserted, not
+       * derived, the same bargain `keySkew` and `hitRate` already strike: the
+       * model cannot know it without a clock, so the user states it and the
+       * arithmetic downstream is honest from there.
+       *
+       * That share of calls fails fast rather than reaching the callee: the
+       * caller's latency falls, its error rate rises, and the callee is
+       * offered that much less load. Absent behaves exactly like `0` —
+       * an edge that declares no fraction solves exactly as it always has.
+       */
+      openFraction: z.number().min(0).max(1).optional(),
     })
     .optional(),
   /**

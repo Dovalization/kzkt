@@ -105,6 +105,9 @@ export function attenuateResidual(residual: number, fallback: Edge["fallback"]):
   return fallback === "stale_cache" || fallback === "default_value" ? 0 : residual;
 }
 
+/** `0` when no breaker is declared or no fraction was asserted on it. */
+export const breakerOpenFraction = (edge: Edge): number => edge.circuitBreaker?.openFraction ?? 0;
+
 /** Rates are probabilities. Anything outside [0, 1] is a bug upstream, not a signal. */
 const EPSILON = 1e-9;
 
@@ -372,6 +375,10 @@ export function edgeReach(
  * drifting apart. Before this extraction, `contributorsTo` and `edgeStates`
  * omitted the forwarded fraction entirely — an edge leaving a cache with
  * `hitRate: 0.9` reported ten times the load that actually flowed.
+ *
+ * A declared `circuitBreaker.openFraction` removes that share before it ever
+ * reaches the target: the callee is offered `(1 − f)` of what this edge would
+ * otherwise have sent it, `f` being asserted, not derived (invariant 1).
  */
 export function edgeContribution(
   edge: Edge,
@@ -387,7 +394,7 @@ export function edgeContribution(
   const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
   const share = forSegmentOr<number>(edge.share, segmentId, 1);
 
-  return servedFromSource * forwarded * fanout * share;
+  return servedFromSource * forwarded * fanout * share * (1 - breakerOpenFraction(edge));
 }
 
 // ── What one call across this edge costs ───────────────────────────
@@ -458,6 +465,13 @@ export const edgeFailureRate = (
  * `fallback: "shed"` subtracts the doomed final attempt (`residualFailure`):
  * it fails fast rather than paying `perAttemptWaitMs` for nothing. Only the
  * wait moves here — the outcome is `attenuateResidual`'s to say.
+ *
+ * A declared `circuitBreaker.openFraction` discounts the whole result by
+ * `(1 − f)` at the end, never inside the retry arithmetic above: `f` of calls
+ * never attempt the callee at all, so they cost nothing rather than one
+ * attempt's worth of nothing. The two populations average to `(1−f) ×`
+ * the wait a call that actually goes through pays — which is exactly why the
+ * caller's latency falls when a breaker is asserted open.
  */
 export const edgeWaitMs = (
   edge: Edge,
@@ -470,8 +484,9 @@ export const edgeWaitMs = (
     timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
   const attempts = edgeAttempts(edge, segmentId);
   const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts) : 0;
+  const attemptedWaitMs = (attemptMultiplier(failureRate, attempts) - shed) * perAttemptWaitMs;
 
-  return (attemptMultiplier(failureRate, attempts) - shed) * perAttemptWaitMs;
+  return attemptedWaitMs * (1 - breakerOpenFraction(edge));
 };
 
 // ── Shaping the public EdgeState ────────────────────────────────────
@@ -747,7 +762,9 @@ export const modelLimitsFrom = (edge: Edge): ModelLimit[] => [
         {
           id: "circuit-breaker",
           caption:
-            "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. `openMs` is a duration, and this solver has no clock to run it against.",
+            edge.circuitBreaker.openFraction !== undefined
+              ? "A circuit breaker is declared here with an asserted open fraction — that share of calls is modelled as failing fast and shedding load off the callee. What stays unmodelled is the tripping itself, the half-open probes, and how it recovers: `openMs` is a duration, and this solver has no clock to run it against."
+              : "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. `openMs` is a duration, and this solver has no clock to run it against.",
         },
       ]
     : []),

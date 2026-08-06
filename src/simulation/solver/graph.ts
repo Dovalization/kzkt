@@ -10,6 +10,7 @@ import {
 import {
   attemptMultiplier,
   attenuateResidual,
+  breakerOpenFraction,
   combineFailures,
   edgeAttempts,
   edgeContribution,
@@ -324,7 +325,7 @@ function walkNode(
       breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
       latencyP50Ms: ownP50,
       failureRate: ownFailureRate,
-      failureBreakdown: { ownRate: ownFailureRate, inheritedRate: 0 },
+      failureBreakdown: { ownRate: ownFailureRate, inheritedRate: 0, breakerRejectedRate: 0 },
       wasTruncatedByCycleGuard: true,
     };
   }
@@ -403,8 +404,18 @@ function walkNode(
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
     if (reach <= 0) return 0;
 
+    // A declared breaker's own guaranteed rejection is combined in BEFORE
+    // `attenuateResidual`, so a fallback declared alongside it also catches
+    // what the breaker itself rejects. `combineFailures` reads as "two
+    // independent chances the same attempt fails", but its algebra —
+    // `f + r − fr` — is exactly "certain failure with probability f, else r"
+    // too: conditioning on whether the breaker rejected the call collapses to
+    // the same expression either way, so this is not a coincidental reuse.
     const residual = attenuateResidual(
-      residualFailure(edgeFailure, edgeAttempts(edge, segmentId)),
+      combineFailures(
+        breakerOpenFraction(edge),
+        residualFailure(edgeFailure, edgeAttempts(edge, segmentId)),
+      ),
       edge.fallback,
     );
     const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
@@ -412,6 +423,19 @@ function walkNode(
     // that made the call can inherit its failure. This is the line that stops
     // a dead store failing the 85% of reads its cache never sent there.
     return reach * fanoutAmplifiedFailure(residual, fanout);
+  });
+
+  // The SAME shape as `residuals` above, isolating just the breaker's own
+  // guaranteed-fail share — `ErrorBreakdown.breakerRejectedRate`'s working. No
+  // `fanoutAmplifiedFailure` here: a breaker gates the logical request once,
+  // not each of its fanned-out calls independently, so the probability this
+  // request was rejected does not compound with fan-out the way a genuine
+  // per-call failure does.
+  const breakerResiduals = children.map(({ edge, reach }) => {
+    const openFraction = breakerOpenFraction(edge);
+    if (reach <= 0 || openFraction <= 0) return 0;
+
+    return reach * attenuateResidual(openFraction, edge.fallback);
   });
 
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
@@ -424,7 +448,11 @@ function walkNode(
     breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs },
     latencyP50Ms,
     failureRate,
-    failureBreakdown: { ownRate: ownFailureRate, inheritedRate: inheritedFailureRate },
+    failureBreakdown: {
+      ownRate: ownFailureRate,
+      inheritedRate: inheritedFailureRate,
+      breakerRejectedRate: combineFailures(...breakerResiduals),
+    },
     wasTruncatedByCycleGuard,
   };
   if (!wasTruncatedByCycleGuard) memo.set(memoKey, walkResult);

@@ -136,6 +136,16 @@ export interface ErrorBreakdown {
   ownRate: number;
   /** Inherited from what it calls synchronously — reach-weighted, retry- and fan-out-amplified. */
   inheritedRate: number;
+  /**
+   * Already counted inside `inheritedRate` — this is not a third thing to add
+   * on top, it is `inheritedRate` broken open one level further. A struggling
+   * dependency and a breaker that has given up on it both raise `inheritedRate`
+   * the same way, and a reader staring at one number cannot tell which is
+   * happening. `0` on every node with no synchronous call through an edge that
+   * declares `circuitBreaker.openFraction` — most designs, so this is a plain
+   * number rather than optional, the same reasoning `EdgeState.timeoutRate` uses.
+   */
+  breakerRejectedRate: number;
 }
 
 export interface NodeState {
@@ -362,6 +372,18 @@ export interface EdgeState {
  * "this edge fails often enough that its breaker would be tripping". That is a Rule, it can
  * read `timeoutRate` and the walked failure rate, and half of it exists —
  * `hasCircuitBreaker` is already a predicate. See `CLAUDE.md`, "Open, deliberately".
+ *
+ * **Re-asked at the Phase 5 gate, once `openFraction` made a fraction assertable, and
+ * settled the same way.** The obvious move once a number exists is to bring the boolean
+ * back — it should not come back, and the reason it went is untouched. `openFraction` lets
+ * you assert HOW OFTEN, which is a different question with a different shape than IS IT
+ * OPEN NOW; restoring the boolean would be worse than before, since a `breakerOpen: false`
+ * sitting beside an `openFraction: 0.2` reads as a contradiction rather than as an absence.
+ * What is real is the thing underneath the question — with a fraction declared, the
+ * caller's error rate has a source `ErrorBreakdown.ownRate`/`inheritedRate` cannot name on
+ * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate
+ * rather than a state about a moment. `docs/MILESTONE-5.md` §4, `CLAUDE.md` "Circuit
+ * breaking, and where it belongs".
  */
 
 /**

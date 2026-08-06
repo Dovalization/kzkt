@@ -1051,6 +1051,99 @@ describe("retries and timeouts", () => {
   });
 });
 
+describe("circuit breakers", () => {
+  const withApiDbBreaker = (openFraction?: number, patch: Partial<Edge> = {}): Design => ({
+    ...chain(),
+    edges: [
+      edge("client-api", "client", "api"),
+      {
+        ...edge("api-db", "api", "db", 3),
+        circuitBreaker: {
+          errorThreshold: 0.5,
+          openMs: 5000,
+          ...(openFraction !== undefined ? { openFraction } : {}),
+        },
+        ...patch,
+      },
+    ],
+  });
+
+  it("removes the asserted share of load from the callee", () => {
+    // 1x, well under saturation, so the only thing moving db's offered load
+    // is the breaker itself, not admission control kicking in on top of it.
+    const withoutBreaker = solve(at(1), components);
+    const withBreaker = solve({ ...at(1), design: withApiDbBreaker(0.4) }, components);
+
+    expect(withBreaker.nodes.db?.offeredRps ?? 0).toBeCloseTo(
+      (withoutBreaker.nodes.db?.offeredRps ?? 0) * 0.6,
+      3,
+    );
+  });
+
+  it("lowers the caller's latency and raises its error rate", () => {
+    const withoutBreaker = solve(at(1), components);
+    const withBreaker = solve({ ...at(1), design: withApiDbBreaker(0.4) }, components);
+
+    expect(withBreaker.nodes.api?.latencyMs ?? Infinity).toBeLessThan(
+      withoutBreaker.nodes.api?.latencyMs ?? 0,
+    );
+    expect(withBreaker.nodes.api?.errorRate ?? 0).toBeGreaterThan(
+      withoutBreaker.nodes.api?.errorRate ?? 0,
+    );
+  });
+
+  it("names the rejected share in errorBreakdown rather than folding it in anonymously", () => {
+    const result = solve({ ...at(1), design: withApiDbBreaker(0.4) }, components);
+    const breakdown = result.nodes.api?.errorBreakdown;
+
+    expect(breakdown?.breakerRejectedRate ?? 0).toBeGreaterThan(0);
+    // Still reconstructs errorRate exactly, the same identity the plain
+    // own/inherited split holds — a third named field is not a third thing
+    // to add on top of the first two.
+    const reconstructed = combineFailures(breakdown?.ownRate ?? 0, breakdown?.inheritedRate ?? 0);
+    expect(reconstructed).toBeCloseTo(result.nodes.api?.errorRate ?? -1, 9);
+  });
+
+  it("stays at zero when no breaker is declared anywhere", () => {
+    const result = solve(at(4), components);
+
+    Object.values(result.nodes).forEach((state) => {
+      expect(state.errorBreakdown?.breakerRejectedRate ?? 0).toBe(0);
+    });
+  });
+
+  it("solves identically to no breaker at all when the breaker declares no open fraction", () => {
+    const withoutBreaker = solve(at(4), components);
+    const declaredNoFraction = solve({ ...at(4), design: withApiDbBreaker(undefined) }, components);
+
+    expect(declaredNoFraction).toEqual(withoutBreaker);
+  });
+
+  it("lets a fallback absorb what the breaker itself rejects, same as a genuine downstream failure", () => {
+    const result = solve(
+      { ...at(1), design: withApiDbBreaker(0.4, { fallback: "default_value" }) },
+      components,
+    );
+
+    expect(result.nodes.api?.errorBreakdown?.breakerRejectedRate ?? -1).toBe(0);
+  });
+
+  it("narrows the circuit-breaker model limit's caption once a fraction is asserted", () => {
+    const declared = modelLimitsFrom({
+      ...edge("api-db", "api", "db", 3),
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000 },
+    }).find((limit) => limit.id === "circuit-breaker");
+    const asserted = modelLimitsFrom({
+      ...edge("api-db", "api", "db", 3),
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.4 },
+    }).find((limit) => limit.id === "circuit-breaker");
+
+    expect(declared?.caption).toContain("none of it is modelled");
+    expect(asserted?.caption).not.toContain("none of it is modelled");
+    expect(asserted?.caption).toContain("tripping");
+  });
+});
+
 describe("param overrides", () => {
   const withDbParams = (params: Record<string, number>): Design => ({
     ...chain(),

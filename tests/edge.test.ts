@@ -4,6 +4,7 @@ import {
   attemptMultiplier,
   attenuateResidual,
   combineFailures,
+  edgeContribution,
   edgeTimeoutRate,
   edgeWaitMs,
   exceedance,
@@ -190,6 +191,50 @@ describe("attenuateResidual", () => {
   });
 });
 
+describe("edgeContribution with a declared breaker", () => {
+  const CIRCUIT_BREAKER = { errorThreshold: 0.5, openMs: 5000 };
+
+  it("is unaffected when the breaker declares no open fraction", () => {
+    const withBreaker = edgeContribution(
+      edge({ circuitBreaker: CIRCUIT_BREAKER }),
+      "default",
+      100,
+      undefined,
+      undefined,
+      false,
+    );
+    const withoutBreaker = edgeContribution(edge(), "default", 100, undefined, undefined, false);
+
+    expect(withBreaker).toBe(withoutBreaker);
+  });
+
+  it("removes exactly the asserted fraction from what reaches the target", () => {
+    const contribution = edgeContribution(
+      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 0.3 } }),
+      "default",
+      100,
+      undefined,
+      undefined,
+      false,
+    );
+
+    expect(contribution).toBeCloseTo(70, 9);
+  });
+
+  it("sends nothing downstream once the breaker is asserted open 100% of the time", () => {
+    const contribution = edgeContribution(
+      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 1 } }),
+      "default",
+      100,
+      undefined,
+      undefined,
+      false,
+    );
+
+    expect(contribution).toBe(0);
+  });
+});
+
 describe("normal CDF and quantile", () => {
   it("round-trips through each other", () => {
     [0.01, 0.05, 0.5, 0.95, 0.99].forEach((p) => {
@@ -357,6 +402,33 @@ describe("edgeWaitMs", () => {
     expect(edgeWaitMs(withBySegment, "reads", 200, 1)).toBe(20);
     expect(edgeWaitMs(withBySegment, "reads", 200, 0)).toBe(10);
     expect(edgeWaitMs(withBySegment, "writes", 200, 1)).toBe(100);
+  });
+
+  it("discounts the wait by the breaker's asserted open fraction", () => {
+    // A quarter of calls fail fast and pay nothing; the rest pay the full
+    // 200ms — the average is 0.75 × 200.
+    const withBreaker = edge({
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
+    });
+
+    expect(edgeWaitMs(withBreaker, "default", 200, 0)).toBeCloseTo(150, 9);
+  });
+
+  it("pays nothing once the breaker is asserted open 100% of the time", () => {
+    const alwaysOpen = edge({
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 1 },
+      retry: { attempts: 3 },
+    });
+
+    expect(edgeWaitMs(alwaysOpen, "default", 200, 1)).toBe(0);
+  });
+
+  it("is unaffected when the breaker declares no open fraction", () => {
+    const declaredNoFraction = edge({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000 } });
+
+    expect(edgeWaitMs(declaredNoFraction, "default", 200, 0.5)).toBe(
+      edgeWaitMs(edge(), "default", 200, 0.5),
+    );
   });
 });
 

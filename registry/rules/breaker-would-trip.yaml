@@ -5,20 +5,24 @@ title: This breaker would be tripping
 
 message: >-
   A fifth of the calls on this edge are timing out, and it declares a circuit
-  breaker — so in a real system this one would be opening, and none of what
-  happens next is in these numbers.
+  breaker — so in a real system this one would be opening. Assert how often
+  with an open fraction, or these numbers still show every call reaching the
+  callee.
 
 explain: >-
   A breaker is a thing that happens over TIME: it trips after enough failures
   in a window, stays open for a while, then lets a probe through. This solver
-  is a closed-form steady state with no clock, so it cannot say whether a
-  breaker is open at a given moment — only that the failure rate is high
-  enough that one would not be sitting closed.
+  is a closed-form steady state with no clock, so it cannot say WHEN a
+  breaker is open — only that the failure rate is high enough that one would
+  not be sitting closed.
   That matters for how much you trust the rest of the board. An open breaker
   fails fast instead of waiting, which lowers the caller's latency and RAISES
-  its error rate, and it sheds load off the callee that the numbers here still
-  show arriving. Read this edge's downstream figures as the case where the
-  breaker never trips, because that is the case being drawn.
+  its error rate, and it sheds load off the callee — declare an open fraction
+  and that steady-state consequence is in these numbers. Leave it undeclared
+  and read this edge's downstream figures as the case where the breaker never
+  trips, because that is the case being drawn. Either way, the tripping
+  itself, the half-open probes and the recovery stay unreachable — that needs
+  a clock this solver does not have.
 
 match:
   kind: all

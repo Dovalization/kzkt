@@ -20,7 +20,7 @@ declared them.
 | 1. Cost through the solver                     | done    |
 | 2. Currency at the grading boundary            | done    |
 | 3. Fallbacks — the residual an edge hands back | done    |
-| 4. Breakers — a declared open fraction         | planned |
+| 4. Breakers — a declared open fraction         | done    |
 | 5. Corpus, tests and the parity re-pin         | planned |
 
 Cost first, and deliberately. It is additive — a new number nothing else reads — where
@@ -193,6 +193,37 @@ the solver derives it. Echoing an input back onto `EdgeState` would be neither.
 removes that share of load from the callee, and an edge that declares no fraction solves
 exactly as it does today — and the rejected share is attributable in the breakdown rather
 than folded anonymously into `errorRate`.
+
+**Settled at step 4.** `edgeContribution` (`edge.ts`) multiplies by `(1 − f)` — one site, so
+`advanceRound`'s offered load, `contributorsTo`'s derivation and `EdgeState.baseRps` all see
+the reduction for free rather than three copies of the same discount. `edgeWaitMs` discounts
+its own result by the same factor at the very end, after the retry arithmetic, so a call that
+never attempted the callee costs nothing rather than one attempt's worth of nothing. The
+residual feeding `inheritedRate` combines `breakerOpenFraction(edge)` in with
+`residualFailure(...)` via `combineFailures` before `attenuateResidual` runs — which turned
+out not to need a new combinator: `combineFailures(f, r) = f + (1−f)r` is algebraically the
+same mixture "certain failure with probability f, else r" would be, so reframing it as
+"two independent chances the same call fails" costs nothing and reuses what already existed.
+Fallback and breaker compose for free from the same ordering — a `stale_cache`/`default_value`
+fallback declared alongside a breaker absorbs what the breaker itself rejects too.
+
+The "sign-off needed" risk below turned out not to fire for this step either, the same way it
+did not for step 3: no scenario or corpus fixture declares `circuitBreaker.openFraction`, and
+`breakerOpenFraction` is `0` — every formula above collapses to what it already computed — on
+every edge that does not, so the full existing suite moved zero parity-pinned numbers.
+
+`ErrorBreakdown` gained a third field, `breakerRejectedRate` — CLAUDE.md's own answer to
+"where does the rejected share live" — computed the same shape as `inheritedRate` but over a
+parallel per-child series that isolates just the breaker's own guaranteed-fail term, with no
+`fanoutAmplifiedFailure`: a breaker gates the logical request once, not each of its fanned-out
+calls independently. It is not a fourth thing that needs summing against the other two —
+`combineFailures(ownRate, inheritedRate)` still reconstructs `errorRate` exactly, pinned by
+the same identity test the plain two-field breakdown already had.
+
+`modelLimitsFrom`'s circuit-breaker caption now reads the declared shape rather than only the
+declaration's presence: with a fraction asserted, it narrows to name what still needs a
+clock — the tripping, the half-open probes, the recovery — instead of claiming none of it is
+modelled.
 
 ---
 
