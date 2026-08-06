@@ -8,14 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { classEntryRatesFrom, classesForRatio, simpleWorkloadFrom } from "@/simulation/workload";
+import {
+  readWriteSegmentsFrom,
+  segmentEntryRatesFrom,
+  simpleWorkloadFrom,
+} from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
-import type { ClassEntryRate } from "@/simulation/workload";
+import type { SegmentEntryRate } from "@/simulation/workload";
 
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };
@@ -23,7 +27,7 @@ const TRAFFIC = { min: 0, max: 16, step: 0.25 };
 const formatFactor = (factor: number) => `${factor.toFixed(2).replace(/\.?0+$/, "")}x`;
 
 interface EntryRatesProps {
-  entries: readonly ClassEntryRate[];
+  entries: readonly SegmentEntryRate[];
   /** The declared split, when a ratio expresses this workload. */
   writePercent: number | undefined;
 }
@@ -49,7 +53,7 @@ export function TrafficControl() {
   const { workload } = useSolveInput();
   const [isOpen, setIsOpen] = useState(false);
 
-  const entries = classEntryRatesFrom(workload, trafficFactor);
+  const entries = segmentEntryRatesFrom(workload, trafficFactor);
   const simple = simpleWorkloadFrom(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
@@ -136,7 +140,10 @@ export function TrafficControl() {
                   onChange={(event) => {
                     store.getState().setWorkload({
                       ...workload,
-                      classes: classesForRatio(simple.source, event.target.valueAsNumber / 100),
+                      segments: readWriteSegmentsFrom(
+                        simple.source,
+                        event.target.valueAsNumber / 100,
+                      ),
                     });
                   }}
                   className={cn(
@@ -166,9 +173,9 @@ export function TrafficControl() {
  * load is MADE of, rather than how much of it there is. From the declared split
  * rather than from the rps, so they hold still at 0x where every rate is zero.
  *
- * A workload of three classes, or one mixing shares with absolute rates, has no
- * single split to report — those keep their rates, and `fixed` stays spelled
- * out on the ones the slider does not move.
+ * A workload of three segments, or one mixing shares with absolute rates, has
+ * no single split to report — those keep their rates, and `fixed` stays
+ * spelled out on the ones the slider does not move.
  */
 function EntryRates({ entries, writePercent }: EntryRatesProps) {
   return (
@@ -183,7 +190,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
               : 100 - writePercent;
 
         return (
-          <span key={entry.classId} className="flex items-center gap-1.5">
+          <span key={entry.segmentId} className="flex items-center gap-1.5">
             <Icon aria-hidden className="size-3.5 shrink-0" />
             <span className="font-mono text-foreground tabular-nums">
               {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}

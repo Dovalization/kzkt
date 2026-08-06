@@ -11,8 +11,8 @@ export { SCENARIO_ENTRY_NODE_ID };
  * The seeding is schema-implied rather than a UI convenience, for two reasons
  * that both make an empty design invalid rather than merely awkward: contextual
  * insertion cannot place the first node, since there is no port to drag from;
- * and `TrafficClass.source` must name a node, so a design with none cannot carry
- * a workload at all.
+ * and `TrafficSegment.source` must name a node, so a design with none cannot
+ * carry a workload at all.
  *
  * `traffic.client` is the id declared inside `registry/components/client.yaml`
  * — the id, not the filename, and the two differ. It is referenced by string
@@ -54,7 +54,7 @@ export function createSeedDesign(idFactory: () => string, title = "Untitled desi
  *
  * `createSeedDesign`'s node id is minted by `idFactory` — different every
  * time, because an ordinary new design has no document naming it in advance.
- * A `Scenario`'s `workload.classes[].source` is written once, ahead of any
+ * A `Scenario`'s `workload.segments[].source` is written once, ahead of any
  * design that will ever answer it, so it needs a fixed target instead of a
  * random one.
  */

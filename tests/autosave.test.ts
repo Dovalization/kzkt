@@ -136,20 +136,20 @@ describe("startAutosave", () => {
   it("persists the workload, not just the design", () => {
     // The hole this suite had: `state.design` was the only thing written, so a
     // workload survived exactly as long as the tab did. Invisible while nothing
-    // could change it, and lost work as soon as a class became authorable.
+    // could change it, and lost work as soon as a segment became authorable.
     const design = store();
     const stop = startAutosave(design, DESIGN_KEY, { debounceMs: 500 });
 
     design.getState().setWorkload({
       rps: 5000,
-      classes: [
+      segments: [
         { id: "read", label: "Reads", source: nodeId(design), rate: { share: 0.8 } },
         { id: "write", label: "Writes", source: nodeId(design), rate: { share: 0.2 } },
       ],
     });
     vi.advanceTimersByTime(500);
 
-    expect(documentIn(DESIGN_KEY).workload?.classes).toHaveLength(2);
+    expect(documentIn(DESIGN_KEY).workload?.segments).toHaveLength(2);
     stop();
   });
 
@@ -159,7 +159,7 @@ describe("startAutosave", () => {
     const design = store();
     const stop = startAutosave(design, DESIGN_KEY, { debounceMs: 500 });
 
-    design.getState().setWorkload({ rps: 9000, classes: [] });
+    design.getState().setWorkload({ rps: 9000, segments: [] });
     vi.advanceTimersByTime(500);
 
     expect(documentIn(DESIGN_KEY).workload?.rps).toBe(9000);
@@ -216,7 +216,7 @@ describe("restoreDocument", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     stored.set(DESIGN_KEY, {
       design: createSeedDesign(() => crypto.randomUUID(), "Fine"),
-      workload: { rps: 2000, classes: "not an array" },
+      workload: { rps: 2000, segments: "not an array" },
     });
 
     await expect(restoreDocument(DESIGN_KEY, REGISTRY)).resolves.toBeNull();

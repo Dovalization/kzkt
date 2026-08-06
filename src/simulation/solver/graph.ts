@@ -1,5 +1,12 @@
-import { classEntryRatesFrom } from "../workload";
-import { addRate, type ClassRates, forClassOr, ratesAt, totalAt, totalFrom } from "./by-class";
+import { segmentEntryRatesFrom } from "../workload";
+import {
+  addSegmentRate,
+  forSegmentOr,
+  ratesAt,
+  type SegmentRates,
+  totalRate,
+  totalRateAt,
+} from "./by-segment";
 import {
   attemptMultiplier,
   attenuateResidual,
@@ -74,13 +81,13 @@ export interface DesignIndex {
    * answer one question. Ids only, so no language-layer field reaches the
    * solver (invariant 10).
    */
-  writeClassIds: ReadonlySet<string>;
+  writeSegmentIds: ReadonlySet<string>;
 }
 
 export function buildDesignIndex(
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
-  writeClassIds: ReadonlySet<string>,
+  writeSegmentIds: ReadonlySet<string>,
 ): DesignIndex {
   const nodes = new Map<string, DesignIndexEntry>(
     design.nodes.map((node) => {
@@ -98,7 +105,7 @@ export function buildDesignIndex(
       return byNode;
     }, new Map<string, Edge[]>());
 
-  return { nodes, edges: design.edges, syncOutEdges, writeClassIds };
+  return { nodes, edges: design.edges, syncOutEdges, writeSegmentIds };
 }
 
 /**
@@ -140,26 +147,26 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
   // shedding only once capacity is genuinely gone.
   const acceptedRps = effectiveRps * entry.resolved.shedAbove;
 
-  // Proportional: a node under pressure drops classes evenly rather than
-  // choosing between them. Picking which class to sacrifice is a real feature
-  // (priority shedding) and a different one.
+  // Proportional: a node under pressure drops segments evenly rather than
+  // choosing between them. Picking which segment to sacrifice is a real
+  // feature (priority shedding) and a different one.
   return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
 };
 
 export const servedFrom = (
-  offered: ReadonlyMap<string, ClassRates>,
+  offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
-): Map<string, ClassRates> =>
+): Map<string, SegmentRates> =>
   new Map(
     [...offered.entries()].map(([nodeId, rates]) => {
-      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalFrom(rates));
+      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalRate(rates));
 
       return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
     }),
   );
 
 /**
- * Where each class enters, and at what rate.
+ * Where each segment enters, and at what rate.
  *
  * A share scales with the traffic slider and an absolute rate does not, which
  * is the correct behaviour rather than a simplification: turning up user
@@ -167,24 +174,24 @@ export const servedFrom = (
  * `../workload` because the readout above the canvas quotes the same
  * numbers; this only groups them by the node they arrive at.
  */
-export const entryRates = (input: SolveInput): Map<string, ClassRates> => {
-  const entries = new Map<string, ClassRates>();
+export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {
+  const entries = new Map<string, SegmentRates>();
 
-  classEntryRatesFrom(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+  segmentEntryRatesFrom(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
     const atSource = entries.get(entry.source) ?? new Map<string, number>();
-    addRate(atSource, entry.classId, entry.rps);
+    addSegmentRate(atSource, entry.segmentId, entry.rps);
     entries.set(entry.source, atSource);
   });
 
   return entries;
 };
 
-/** Every traffic class id the workload declares, in declaration order. */
-export const classIdsFrom = (input: SolveInput): readonly string[] =>
-  input.workload.classes.map((each) => each.id);
+/** Every traffic segment id the workload declares, in declaration order. */
+export const segmentIdsFrom = (input: SolveInput): readonly string[] =>
+  input.workload.segments.map((each) => each.id);
 
 /**
- * One node, for one class, in one round: its own latency and failure rate,
+ * One node, for one segment, in one round: its own latency and failure rate,
  * folded together with its synchronous callees'.
  *
  * A node's failure rate is the LAST thing computed at it, not the first —
@@ -196,21 +203,21 @@ export const classIdsFrom = (input: SolveInput): readonly string[] =>
  * as two separate walks would need a second pass with a circular dependency
  * between them.
  *
- * Latency is per-class, matching the schema: `carries` zeroes an edge's reach
- * when a class does not use it, and `timeoutMs`/`retry`/`fanout` are all
- * `ByClass`, so two classes can walk different waits through the same node.
- * `NodeState.latencyMs` still shows one number — the worst class's, taken in
- * `solve.ts` — because the board has one line, not because the walk is
- * class-blind.
+ * Latency is per-segment, matching the schema: `carries` zeroes an edge's
+ * reach when a segment does not use it, and `timeoutMs`/`retry`/`fanout` are
+ * all `BySegment`, so two segments can walk different waits through the
+ * same node. `NodeState.latencyMs` still shows one number — the worst
+ * segment's, taken in `solve.ts` — because the board has one line, not
+ * because the walk is segment-blind.
  *
- * Memoized on `(nodeId, classId)`, but only when the walk did not hit its own
+ * Memoized on `(nodeId, segmentId)`, but only when the walk did not hit its own
  * cycle guard — caching a truncated result would make a cyclic design's answer
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
  *
  * Everything fixed for the whole round travels in `RoundWalk`, so the recursive
  * call carries only what actually varies down the graph: which node, which
- * class, and what is already on the stack.
+ * segment, and what is already on the stack.
  */
 interface WalkResult {
   latencyMs: number;
@@ -248,27 +255,27 @@ interface WalkResult {
 
 interface RoundWalk {
   designIndex: DesignIndex;
-  offered: ReadonlyMap<string, ClassRates>;
-  served: ReadonlyMap<string, ClassRates>;
-  /** Shared across every node and class in the round; see the note above. */
+  offered: ReadonlyMap<string, SegmentRates>;
+  served: ReadonlyMap<string, SegmentRates>;
+  /** Shared across every node and segment in the round; see the note above. */
   memo: Map<string, WalkResult>;
 }
 
 function walkNode(
   round: RoundWalk,
   nodeId: string,
-  classId: string,
+  segmentId: string,
   visiting: ReadonlySet<string>,
 ): WalkResult {
   const { designIndex, offered, served, memo } = round;
 
-  const memoKey = `${nodeId} ${classId}`;
+  const memoKey = `${nodeId} ${segmentId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
 
   const entry = designIndex.nodes.get(nodeId);
-  const offeredTotal = totalAt(offered, nodeId);
-  const servedTotal = totalAt(served, nodeId);
+  const offeredTotal = totalRateAt(offered, nodeId);
+  const servedTotal = totalRateAt(served, nodeId);
 
   // The SERVED rate sets the operating point, not the offered one. A shedder
   // refuses work before saturation precisely so the requests it accepts see a
@@ -324,19 +331,19 @@ function walkNode(
 
   const seen = new Set(visiting).add(nodeId);
 
-  // What fraction of this node's requests, for this class, actually make the
-  // call down each edge: the node's own forwarded fraction (a cache sends only
-  // its misses), times the edge's share, and zero outright when `carries`
-  // excludes the class. One number drives both halves below, because the wait
+  // What fraction of this node's requests, for this segment, actually make
+  // the call down each edge: the node's own forwarded fraction (a cache
+  // sends only its misses), times the edge's share, and zero outright when
+  // `carries` excludes the segment. One number drives both halves below, because the wait
   // a request might suffer and the failure it might inherit are both
   // conditional on the same event — the request actually going down the edge.
   const reachOf = (edge: Edge): number =>
     edgeReach(
       edge,
-      classId,
+      segmentId,
       entry?.component,
       entry?.resolved,
-      designIndex.writeClassIds.has(classId),
+      designIndex.writeSegmentIds.has(segmentId),
     );
 
   // Each child's edge failure rate is computed once, up front, because both
@@ -345,14 +352,14 @@ function walkNode(
   // them. Deriving it twice would let latency and failure disagree about how
   // often the same call failed.
   const children = (designIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
-    const result = walkNode(round, edge.to.node, classId, seen);
+    const result = walkNode(round, edge.to.node, segmentId, seen);
     return {
       edge,
       reach: reachOf(edge),
       result,
       edgeFailure: edgeFailureRate(
         edge,
-        classId,
+        segmentId,
         { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
         result.failureRate,
       ),
@@ -383,9 +390,9 @@ function walkNode(
       ...children
         .filter(({ reach }) => reach > 1 - q)
         .map(({ edge, result, edgeFailure }) => {
-          const fanout = forClassOr<number>(edge.fanout, classId, 1);
+          const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
           const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
-          return edgeWaitMs(edge, classId, widened, edgeFailure);
+          return edgeWaitMs(edge, segmentId, widened, edgeFailure);
         }),
     );
 
@@ -397,10 +404,10 @@ function walkNode(
     if (reach <= 0) return 0;
 
     const residual = attenuateResidual(
-      residualFailure(edgeFailure, edgeAttempts(edge, classId)),
+      residualFailure(edgeFailure, edgeAttempts(edge, segmentId)),
       edge.fallback,
     );
-    const fanout = forClassOr<number>(edge.fanout, classId, 1);
+    const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
     // Weighted by reach — law of total probability, since only the requests
     // that made the call can inherit its failure. This is the line that stops
     // a dead store failing the 85% of reads its cache never sent there.
@@ -426,18 +433,19 @@ function walkNode(
 }
 
 export interface RoundFacts {
-  latencyByNodeClass: Map<string, Map<string, number>>;
+  latencyByNodeSegment: Map<string, Map<string, number>>;
   /**
-   * Per node per class, so the split shown beside a node's `latencyMs` comes from
-   * the SAME class that produced it. Collapsing to the worst class here instead
-   * would let one class's total carry another's attribution.
+   * Per node per segment, so the split shown beside a node's `latencyMs`
+   * comes from the SAME segment that produced it. Collapsing to the worst
+   * segment here instead would let one segment's total carry another's
+   * attribution.
    */
-  latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
+  latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
-  latencyP50ByNodeClass: Map<string, Map<string, number>>;
-  failureByNodeClass: Map<string, Map<string, number>>;
-  /** Per node per class, same reasoning as `latencySplitByNodeClass`. */
-  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
+  latencyP50ByNodeSegment: Map<string, Map<string, number>>;
+  failureByNodeSegment: Map<string, Map<string, number>>;
+  /** Per node per segment, same reasoning as `latencySplitByNodeSegment`. */
+  failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
   /**
    * Nodes whose walk, this round, was cut short by the cycle guard — the
    * signature of a genuine synchronous cycle. `latencyMs`/`failureRate` for
@@ -448,52 +456,52 @@ export interface RoundFacts {
   truncatedCycleNodeIds: readonly string[];
 }
 
-/** Writes into a node→class→value table, creating the inner map on first use. */
+/** Writes into a node→segment→value table, creating the inner map on first use. */
 const record = <T>(
   table: Map<string, Map<string, T>>,
   nodeId: string,
-  classId: string,
+  segmentId: string,
   value: T,
 ): void => {
   const forNode = table.get(nodeId) ?? new Map<string, T>();
-  forNode.set(classId, value);
+  forNode.set(segmentId, value);
   table.set(nodeId, forNode);
 };
 
-/** Every node, every class, walked once — the derived facts one round produces. */
+/** Every node, every segment, walked once — the derived facts one round produces. */
 export function resolveRoundFacts(
   designIndex: DesignIndex,
-  offered: ReadonlyMap<string, ClassRates>,
-  served: ReadonlyMap<string, ClassRates>,
-  classIds: readonly string[],
+  offered: ReadonlyMap<string, SegmentRates>,
+  served: ReadonlyMap<string, SegmentRates>,
+  segmentIds: readonly string[],
 ): RoundFacts {
   const round: RoundWalk = { designIndex, offered, served, memo: new Map<string, WalkResult>() };
-  const latencyByNodeClass = new Map<string, Map<string, number>>();
-  const latencySplitByNodeClass = new Map<string, Map<string, LatencySplit>>();
-  const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
-  const failureByNodeClass = new Map<string, Map<string, number>>();
-  const failureBreakdownByNodeClass = new Map<string, Map<string, ErrorBreakdown>>();
+  const latencyByNodeSegment = new Map<string, Map<string, number>>();
+  const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
+  const latencyP50ByNodeSegment = new Map<string, Map<string, number>>();
+  const failureByNodeSegment = new Map<string, Map<string, number>>();
+  const failureBreakdownByNodeSegment = new Map<string, Map<string, ErrorBreakdown>>();
   const truncatedCycleNodeIds = new Set<string>();
 
   designIndex.nodes.forEach((_entry, nodeId) => {
-    classIds.forEach((classId) => {
-      const result = walkNode(round, nodeId, classId, new Set());
+    segmentIds.forEach((segmentId) => {
+      const result = walkNode(round, nodeId, segmentId, new Set());
       if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
 
-      record(latencyByNodeClass, nodeId, classId, result.latencyMs);
-      record(latencySplitByNodeClass, nodeId, classId, result.breakdown);
-      record(latencyP50ByNodeClass, nodeId, classId, result.latencyP50Ms);
-      record(failureByNodeClass, nodeId, classId, result.failureRate);
-      record(failureBreakdownByNodeClass, nodeId, classId, result.failureBreakdown);
+      record(latencyByNodeSegment, nodeId, segmentId, result.latencyMs);
+      record(latencySplitByNodeSegment, nodeId, segmentId, result.breakdown);
+      record(latencyP50ByNodeSegment, nodeId, segmentId, result.latencyP50Ms);
+      record(failureByNodeSegment, nodeId, segmentId, result.failureRate);
+      record(failureBreakdownByNodeSegment, nodeId, segmentId, result.failureBreakdown);
     });
   });
 
   return {
-    latencyByNodeClass,
-    latencySplitByNodeClass,
-    latencyP50ByNodeClass,
-    failureByNodeClass,
-    failureBreakdownByNodeClass,
+    latencyByNodeSegment,
+    latencySplitByNodeSegment,
+    latencyP50ByNodeSegment,
+    failureByNodeSegment,
+    failureBreakdownByNodeSegment,
     truncatedCycleNodeIds: [...truncatedCycleNodeIds],
   };
 }
@@ -530,20 +538,20 @@ export function resolveRoundFacts(
  * not a check here.
  */
 export function advanceRound(
-  offered: ReadonlyMap<string, ClassRates>,
+  offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, ClassRates>,
-  classIds: readonly string[],
-): Map<string, ClassRates> {
+  entries: ReadonlyMap<string, SegmentRates>,
+  segmentIds: readonly string[],
+): Map<string, SegmentRates> {
   const served = servedFrom(offered, designIndex);
-  const { latencyByNodeClass, latencyP50ByNodeClass, failureByNodeClass } = resolveRoundFacts(
+  const { latencyByNodeSegment, latencyP50ByNodeSegment, failureByNodeSegment } = resolveRoundFacts(
     designIndex,
     offered,
     served,
-    classIds,
+    segmentIds,
   );
 
-  const next = new Map<string, ClassRates>(
+  const next = new Map<string, SegmentRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
   );
 
@@ -554,29 +562,29 @@ export function advanceRound(
 
     const sourceEntry = designIndex.nodes.get(edge.from.node);
 
-    sourceServed.forEach((rate, classId) => {
+    sourceServed.forEach((rate, segmentId) => {
       const base = edgeContribution(
         edge,
-        classId,
+        segmentId,
         rate,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        designIndex.writeClassIds.has(classId),
+        designIndex.writeSegmentIds.has(segmentId),
       );
       if (base === 0) return;
 
-      const target99 = latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
-      const target50 = latencyP50ByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
-      const targetFailure = failureByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const target99 = latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+      const target50 = latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+      const targetFailure = failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
       const failure = edgeFailureRate(
         edge,
-        classId,
+        segmentId,
         { p50Ms: target50, p99Ms: target99 },
         targetFailure,
       );
-      const multiplier = attemptMultiplier(failure, edgeAttempts(edge, classId));
+      const multiplier = attemptMultiplier(failure, edgeAttempts(edge, segmentId));
 
-      addRate(target, classId, base * multiplier);
+      addSegmentRate(target, segmentId, base * multiplier);
     });
   });
 
@@ -600,8 +608,8 @@ export function advanceRound(
 const MAX_ITERATIONS = 64;
 
 /**
- * Relative and per-class rather than absolute and class-blind, over the
- * union of both rounds' class keys. `0.0001` is chosen so its crossover
+ * Relative and per-segment rather than absolute and segment-blind, over the
+ * union of both rounds' segment keys. `0.0001` is chosen so its crossover
  * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
  * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
  * to check. The floor exists only so the check stays finite near zero
@@ -618,18 +626,18 @@ const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
 const CONVERGENCE_FLOOR_RPS = 0.001;
 
 const hasConverged = (
-  before: ReadonlyMap<string, ClassRates>,
-  after: ReadonlyMap<string, ClassRates>,
+  before: ReadonlyMap<string, SegmentRates>,
+  after: ReadonlyMap<string, SegmentRates>,
   nodeIds: readonly string[],
 ): boolean =>
   nodeIds.every((nodeId) => {
     const beforeRates = before.get(nodeId) ?? new Map<string, number>();
     const afterRates = after.get(nodeId) ?? new Map<string, number>();
-    const classIds = new Set([...beforeRates.keys(), ...afterRates.keys()]);
+    const segmentIds = new Set([...beforeRates.keys(), ...afterRates.keys()]);
 
-    return [...classIds].every((classId) => {
-      const beforeValue = beforeRates.get(classId) ?? 0;
-      const afterValue = afterRates.get(classId) ?? 0;
+    return [...segmentIds].every((segmentId) => {
+      const beforeValue = beforeRates.get(segmentId) ?? 0;
+      const afterValue = afterRates.get(segmentId) ?? 0;
       return (
         Math.abs(afterValue - beforeValue) / Math.max(beforeValue, CONVERGENCE_FLOOR_RPS) <
         RELATIVE_CONVERGENCE_EPSILON
@@ -645,36 +653,37 @@ const hasConverged = (
  * feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
  * oscillates reaches a non-decreasing, convergent sequence on its own —
- * damping exists only for the one non-monotonicity this model has: per-class
- * `fanout`/`share`/`carries` combined with proportional shedding, where one
- * class's growth can push another's served share down enough that a
- * downstream total falls while an upstream one rises.
+ * damping exists only for the one non-monotonicity this model has:
+ * per-segment `fanout`/`share`/`carries` combined with proportional
+ * shedding, where one segment's growth can push another's served share down
+ * enough that a downstream total falls while an upstream one rises.
  */
 interface SettleState {
   readonly alpha: number;
-  readonly previousDelta: ReadonlyMap<string, ClassRates> | undefined;
+  readonly previousDelta: ReadonlyMap<string, SegmentRates> | undefined;
 }
 
 const INITIAL_SETTLE_STATE: SettleState = { alpha: 1, previousDelta: undefined };
 
 /**
- * A sign flip in any node's, for any class's, round-over-round delta.
+ * A sign flip in any node's, for any segment's, round-over-round delta.
  *
- * Per class rather than on node totals, because the model's one oscillation
- * source IS per-class — share/`carries`/fan-out against proportional
- * shedding — and that mechanism can flip two classes in antiphase while
- * their node's total holds perfectly flat. Watching totals would let exactly
- * the oscillation damping exists for walk past the detector, and the cap
- * would then misreport it as `unfinished` rather than `oscillating`.
+ * Per segment rather than on node totals, because the model's one
+ * oscillation source IS per-segment — share/`carries`/fan-out against
+ * proportional shedding — and that mechanism can flip two segments in
+ * antiphase while their node's total holds perfectly flat. Watching totals
+ * would let exactly the oscillation damping exists for walk past the
+ * detector, and the cap would then misreport it as `unfinished` rather than
+ * `oscillating`.
  */
 export const isOscillating = (
-  previous: ReadonlyMap<string, ClassRates> | undefined,
-  current: ReadonlyMap<string, ClassRates>,
+  previous: ReadonlyMap<string, SegmentRates> | undefined,
+  current: ReadonlyMap<string, SegmentRates>,
 ): boolean =>
   previous !== undefined &&
   [...current].some(([nodeId, deltas]) =>
-    [...deltas].some(([classId, delta]) => {
-      const previousValue = previous.get(nodeId)?.get(classId) ?? 0;
+    [...deltas].some(([segmentId, delta]) => {
+      const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
       return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
     }),
   );
@@ -689,22 +698,22 @@ const nextAlpha = (current: number, oscillating: boolean): number =>
   oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
 
 const undampedDeltaFrom = (
-  offered: ReadonlyMap<string, ClassRates>,
-  undamped: ReadonlyMap<string, ClassRates>,
+  offered: ReadonlyMap<string, SegmentRates>,
+  undamped: ReadonlyMap<string, SegmentRates>,
   nodeIds: readonly string[],
-): Map<string, ClassRates> =>
+): Map<string, SegmentRates> =>
   new Map(
     nodeIds.map((nodeId) => {
       const before = ratesAt(offered, nodeId);
       const after = ratesAt(undamped, nodeId);
-      const classIds = new Set([...before.keys(), ...after.keys()]);
+      const segmentIds = new Set([...before.keys(), ...after.keys()]);
 
       return [
         nodeId,
         new Map(
-          [...classIds].map((classId) => [
-            classId,
-            (after.get(classId) ?? 0) - (before.get(classId) ?? 0),
+          [...segmentIds].map((segmentId) => [
+            segmentId,
+            (after.get(segmentId) ?? 0) - (before.get(segmentId) ?? 0),
           ]),
         ),
       ] as const;
@@ -712,7 +721,7 @@ const undampedDeltaFrom = (
   );
 
 /**
- * `offered + α(F(offered) − offered)`, elementwise over every node and class.
+ * `offered + α(F(offered) − offered)`, elementwise over every node and segment.
  *
  * The `α === 1` fast path in `settle` below — using `undamped` directly rather
  * than routing it through this arithmetic — is load-bearing, not a style
@@ -722,21 +731,21 @@ const undampedDeltaFrom = (
  * breaking parity silently.
  */
 const applyDamping = (
-  offered: ReadonlyMap<string, ClassRates>,
-  undamped: ReadonlyMap<string, ClassRates>,
+  offered: ReadonlyMap<string, SegmentRates>,
+  undamped: ReadonlyMap<string, SegmentRates>,
   alpha: number,
   nodeIds: readonly string[],
-  classIds: readonly string[],
-): Map<string, ClassRates> =>
+  segmentIds: readonly string[],
+): Map<string, SegmentRates> =>
   new Map(
     nodeIds.map((nodeId) => {
       const before = offered.get(nodeId) ?? new Map<string, number>();
       const after = undamped.get(nodeId) ?? new Map<string, number>();
-      const damped: ClassRates = new Map(
-        classIds.map((classId) => {
-          const beforeValue = before.get(classId) ?? 0;
-          const afterValue = after.get(classId) ?? 0;
-          return [classId, beforeValue + alpha * (afterValue - beforeValue)];
+      const damped: SegmentRates = new Map(
+        segmentIds.map((segmentId) => {
+          const beforeValue = before.get(segmentId) ?? 0;
+          const afterValue = after.get(segmentId) ?? 0;
+          return [segmentId, beforeValue + alpha * (afterValue - beforeValue)];
         }),
       );
       return [nodeId, damped] as const;
@@ -763,17 +772,17 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
  */
 export const classifyStalledOutcome = (
   alpha: number,
-  offered: ReadonlyMap<string, ClassRates>,
-  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
+  offered: ReadonlyMap<string, SegmentRates>,
+  previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
   nodeIds: readonly string[],
 ): Exclude<SolveOutcome, "settled"> => {
   if (alpha < 1) return "oscillating";
 
-  const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
+  const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
   // Net per node — the growth question is about load still arriving, and a
-  // per-class rebalance that cancels within a node is not growth.
+  // per-segment rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
-    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalFrom(deltas)), 0)
+    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalRate(deltas)), 0)
     : 0;
 
   return totalFromfered > 0 && totalDelta / totalFromfered > GROWTH_THRESHOLD_RATIO
@@ -813,15 +822,15 @@ const highestScoring = (
  */
 export const divergenceAt = (
   designIndex: DesignIndex,
-  offered: ReadonlyMap<string, ClassRates>,
-  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
+  offered: ReadonlyMap<string, SegmentRates>,
+  previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
 ): Divergence | undefined => {
   const nodeIds = [...designIndex.nodes.keys()];
 
   const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
     const capacity = designIndex.nodes.get(nodeId)?.capacity;
     if (!capacity || capacity.effectiveRps <= 0) return 0;
-    return totalAt(offered, nodeId) / capacity.effectiveRps;
+    return totalRateAt(offered, nodeId) / capacity.effectiveRps;
   });
 
   if (mostOverCapacity) {
@@ -832,12 +841,12 @@ export const divergenceAt = (
     };
   }
 
-  const busiest = highestScoring(nodeIds, (nodeId) => totalAt(offered, nodeId));
+  const busiest = highestScoring(nodeIds, (nodeId) => totalRateAt(offered, nodeId));
   if (!busiest) return undefined;
 
   // `busiest.score` is its offered total, positive by construction — so this
   // needs no divide-by-zero guard.
-  const movedThisRound = previousDelta ? Math.abs(totalAt(previousDelta, busiest.nodeId)) : 0;
+  const movedThisRound = previousDelta ? Math.abs(totalRateAt(previousDelta, busiest.nodeId)) : 0;
 
   return {
     kind: "growth-per-round",
@@ -852,7 +861,7 @@ export const divergenceAt = (
  * is walked once afterwards, by `propagate`.
  */
 export interface Settled {
-  offered: Map<string, ClassRates>;
+  offered: Map<string, SegmentRates>;
   iterations: number;
   converged: boolean;
   outcome: SolveOutcome;
@@ -862,20 +871,20 @@ export interface Settled {
 
 /** The fixed point, plus everything derived from it in one post-settle walk. */
 export interface Flow extends Settled {
-  served: Map<string, ClassRates>;
-  latencyByNodeClass: Map<string, Map<string, number>>;
-  latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
-  latencyP50ByNodeClass: Map<string, Map<string, number>>;
-  failureByNodeClass: Map<string, Map<string, number>>;
-  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
+  served: Map<string, SegmentRates>;
+  latencyByNodeSegment: Map<string, Map<string, number>>;
+  latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
+  latencyP50ByNodeSegment: Map<string, Map<string, number>>;
+  failureByNodeSegment: Map<string, Map<string, number>>;
+  failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
   truncatedCycleNodeIds: readonly string[];
 }
 
 const settle = (
   designIndex: DesignIndex,
-  entries: Map<string, ClassRates>,
-  classIds: readonly string[],
-  offered: Map<string, ClassRates>,
+  entries: Map<string, SegmentRates>,
+  segmentIds: readonly string[],
+  offered: Map<string, SegmentRates>,
   iteration: number,
   state: SettleState,
 ): Settled => {
@@ -894,17 +903,17 @@ const settle = (
     };
   }
 
-  const undamped = advanceRound(offered, designIndex, entries, classIds);
+  const undamped = advanceRound(offered, designIndex, entries, segmentIds);
   const undampedDelta = undampedDeltaFrom(offered, undamped, nodeIds);
   const wasOscillating = isOscillating(state.previousDelta, undampedDelta);
   const alpha = nextAlpha(state.alpha, wasOscillating);
-  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, classIds);
+  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
 
   // Converged means the RESIDUAL is small — offered against F(offered), not
   // against the damped step. See the note on the epsilon above.
   return hasConverged(offered, undamped, nodeIds)
     ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
-    : settle(designIndex, entries, classIds, next, iteration + 1, {
+    : settle(designIndex, entries, segmentIds, next, iteration + 1, {
         alpha,
         previousDelta: undampedDelta,
       });
@@ -912,32 +921,32 @@ const settle = (
 
 export function propagate(
   designIndex: DesignIndex,
-  entries: Map<string, ClassRates>,
-  classIds: readonly string[],
+  entries: Map<string, SegmentRates>,
+  segmentIds: readonly string[],
 ): Flow {
-  const start = new Map<string, ClassRates>(
+  const start = new Map<string, SegmentRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
   );
 
-  const result = settle(designIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
+  const result = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
   const served = servedFrom(result.offered, designIndex);
   const {
-    latencyByNodeClass,
-    latencySplitByNodeClass,
-    latencyP50ByNodeClass,
-    failureByNodeClass,
-    failureBreakdownByNodeClass,
+    latencyByNodeSegment,
+    latencySplitByNodeSegment,
+    latencyP50ByNodeSegment,
+    failureByNodeSegment,
+    failureBreakdownByNodeSegment,
     truncatedCycleNodeIds,
-  } = resolveRoundFacts(designIndex, result.offered, served, classIds);
+  } = resolveRoundFacts(designIndex, result.offered, served, segmentIds);
 
   return {
     ...result,
     served,
-    latencyByNodeClass,
-    latencySplitByNodeClass,
-    latencyP50ByNodeClass,
-    failureByNodeClass,
-    failureBreakdownByNodeClass,
+    latencyByNodeSegment,
+    latencySplitByNodeSegment,
+    latencyP50ByNodeSegment,
+    failureByNodeSegment,
+    failureBreakdownByNodeSegment,
     truncatedCycleNodeIds,
   };
 }

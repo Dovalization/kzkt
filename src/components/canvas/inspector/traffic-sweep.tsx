@@ -86,7 +86,7 @@ export function TrafficSweep() {
                 />
               ))}
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground/70">
-                Turning up user traffic only. A class with an absolute rate — a nightly batch —
+                Turning up user traffic only. A segment with an absolute rate — a nightly batch —
                 holds still, here and on the slider.
               </p>
             </>

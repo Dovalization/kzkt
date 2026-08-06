@@ -6,7 +6,7 @@ import type { EdgeState } from "@/simulation/output";
  *
  * Separate from `edge-geometry`, which answers where they go. That split is what
  * lets the row be indexed: geometry takes a slot number and knows nothing about
- * findings or traffic classes, and this takes the document and knows nothing
+ * findings or traffic segments, and this takes the document and knows nothing
  * about curves.
  *
  * In `engine/` rather than `render/` because every one of these is a fact about
@@ -32,16 +32,16 @@ export type EdgeMarkKind = "finding" | "async";
 /**
  * Which kinds of traffic are actually MOVING on an edge.
  *
- * `Edge.carries` is a declaration and this is the consequence of it: a class the
- * edge does not carry contributes no rate, so reading the solver's per-class
- * breakdown answers the same question and answers it about the traffic rather
- * than about the field. It also gets two cases right that set membership does
- * not — `carries` omitted means "all of them", and a class carried at zero rps
- * is not flowing.
+ * `Edge.carries` is a declaration and this is the consequence of it: a segment
+ * the edge does not carry contributes no rate, so reading the solver's
+ * per-segment breakdown answers the same question and answers it about the
+ * traffic rather than about the field. It also gets two cases right that set
+ * membership does not — `carries` omitted means "all of them", and a segment
+ * carried at zero rps is not flowing.
  *
- * `writeClasses` rather than the workload, because that is the whole of what
- * this needs. It is keyed on `TrafficClass.kind`, so it survives a workload
- * calling its class `writes` or `mutations` — the same reason
+ * `writeSegmentIds` rather than the workload, because that is the whole of
+ * what this needs. It is keyed on `TrafficSegment.kind`, so it survives a
+ * workload calling its segment `writes` or `mutations` — the same reason
  * `cache.on-write-path` is keyed on kind and not on a name.
  */
 export interface FlowKinds {
@@ -49,16 +49,16 @@ export interface FlowKinds {
   hasWrites: boolean;
 }
 
-export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowKinds => {
-  // No breakdown is the single-class case, which is a read unless told otherwise
-  // — the same default `TrafficClass.kind` itself takes.
-  if (!state.byClass) return { hasReads: true, hasWrites: false };
+export const flowKindsOf = (state: EdgeState, writeSegmentIds: ReadonlySet<string>): FlowKinds => {
+  // No breakdown is the single-segment case, which is a read unless told
+  // otherwise — the same default `TrafficSegment.kind` itself takes.
+  if (!state.bySegment) return { hasReads: true, hasWrites: false };
 
-  return Object.entries(state.byClass).reduce<FlowKinds>(
-    (kinds, [classId, rates]) =>
+  return Object.entries(state.bySegment).reduce<FlowKinds>(
+    (kinds, [segmentId, rates]) =>
       rates.attemptedRps <= 0
         ? kinds
-        : writeClasses.has(classId)
+        : writeSegmentIds.has(segmentId)
           ? { ...kinds, hasWrites: true }
           : { ...kinds, hasReads: true },
     { hasReads: false, hasWrites: false },
@@ -68,15 +68,16 @@ export const flowKindsOf = (state: EdgeState, writeClasses: ReadonlySet<string>)
 /**
  * One dash track: which kind of traffic it is, and how that traffic is faring.
  *
- * The health is the track's OWN, aggregated over the classes of that kind, which
- * is the whole point of drawing two. An edge has one headline `timeoutRate` and
- * one `amplification`, and both average across every class it carries — so a
- * cache edge whose writes are timing out while its reads sail through reports a
- * single blended number and cannot say which half is which.
+ * The health is the track's OWN, aggregated over the segments of that kind,
+ * which is the whole point of drawing two. An edge has one headline
+ * `timeoutRate` and one `amplification`, and both average across every
+ * segment it carries — so a cache edge whose writes are timing out while its
+ * reads sail through reports a single blended number and cannot say which
+ * half is which.
  *
- * `losing` is attempt-weighted within the kind, the same weighting the headline
- * uses across all of them. `amplifying` is the ratio the class breakdown already
- * carries; no solver change was needed for it.
+ * `losing` is attempt-weighted within the kind, the same weighting the
+ * headline uses across all of them. `amplifying` is the ratio the segment
+ * breakdown already carries; no solver change was needed for it.
  *
  * `attemptedRps` is the same story: `flowTracksOf` already sums it per kind to
  * test `amplifying`'s denominator, and it used to end there — computed and
@@ -102,14 +103,18 @@ export interface FlowTrack {
  * write track is a thing that APPEARS. Absence is half the encoding here as it
  * is on the badges.
  *
- * A kind with nothing moving gets no track. That is what makes unticking a class
- * in the edge panel visible on the board: `carries` is a declaration, and this
- * follows the rates, so routing writes around a cache removes the write track.
+ * A kind with nothing moving gets no track. That is what makes unticking a
+ * segment in the edge panel visible on the board: `carries` is a declaration,
+ * and this follows the rates, so routing writes around a cache removes the
+ * write track.
  */
-export const flowTracksOf = (state: EdgeState, writeClasses: ReadonlySet<string>): FlowTrack[] => {
-  // The single-class case carries no breakdown, so the edge's own headline IS
-  // the one track's health — there is nothing to average over.
-  if (!state.byClass) {
+export const flowTracksOf = (
+  state: EdgeState,
+  writeSegmentIds: ReadonlySet<string>,
+): FlowTrack[] => {
+  // The single-segment case carries no breakdown, so the edge's own headline
+  // IS the one track's health — there is nothing to average over.
+  if (!state.bySegment) {
     return [
       {
         kind: "read",
@@ -120,12 +125,12 @@ export const flowTracksOf = (state: EdgeState, writeClasses: ReadonlySet<string>
     ];
   }
 
-  const entries = Object.entries(state.byClass);
+  const entries = Object.entries(state.bySegment);
 
   return (["read", "write"] as const).flatMap((kind) => {
     const ofKind = entries.filter(
-      ([classId, rates]) =>
-        rates.attemptedRps > 0 && writeClasses.has(classId) === (kind === "write"),
+      ([segmentId, rates]) =>
+        rates.attemptedRps > 0 && writeSegmentIds.has(segmentId) === (kind === "write"),
     );
     const attempted = ofKind.reduce((sum, [, rates]) => sum + rates.attemptedRps, 0);
     if (attempted <= 0) return [];

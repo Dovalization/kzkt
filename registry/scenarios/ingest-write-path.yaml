@@ -46,7 +46,7 @@ starter:
 
 workload:
   rps: 5000
-  classes:
+  segments:
     - id: events
       label: Events
       source: client

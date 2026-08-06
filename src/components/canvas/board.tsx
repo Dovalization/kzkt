@@ -21,7 +21,7 @@ import {
 } from "@/render/board-view";
 import { criticalPathEdges } from "@/simulation/critical-path";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
-import { sourceNodeIdsFrom, writeClassIdsFrom } from "@/simulation/workload";
+import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { EdgeHoverTooltip } from "./edge-hover-tooltip";
@@ -106,7 +106,7 @@ export function Board() {
   /**
    * One finding per edge, reduced here rather than in the renderer.
    *
-   * The same direction `writeClasses` goes in: this file is the seam between
+   * The same direction `writeSegmentIds` goes in: this file is the seam between
    * the stores and the board, so what crosses it is resolved. `render/` holding
    * its own idea of which finding is worst would be a second ranking, and the
    * panel's is the one that exists.
@@ -154,14 +154,14 @@ export function Board() {
   );
 
   /**
-   * Which classes are writes, for the renderer's dash pattern. The same
+   * Which segments are writes, for the renderer's dash pattern. The same
    * RESOLVED `workload` `criticalEdges` above reads — not `state.workload`
    * pulled fresh from an imperative store subscription, which is how a
    * scenario-seeded design's dash pattern went stale the first time this was
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
-  const writeClasses = useMemo(() => writeClassIdsFrom(workload), [workload]);
+  const writeSegmentIds = useMemo(() => writeSegmentIdsFrom(workload), [workload]);
 
   /**
    * The live design handle, and the latest solution for the creation path to
@@ -178,7 +178,7 @@ export function Board() {
   const edgeMarksRef = useRef(edgeMarks);
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
-  const writeClassesRef = useRef(writeClasses);
+  const writeSegmentIdsRef = useRef(writeSegmentIds);
 
   useEffect(() => {
     solutionRef.current = solution;
@@ -200,9 +200,9 @@ export function Board() {
   }, [criticalEdges]);
 
   useEffect(() => {
-    writeClassesRef.current = writeClasses;
-    viewRef.current?.update({ writeClasses });
-  }, [writeClasses]);
+    writeSegmentIdsRef.current = writeSegmentIds;
+    viewRef.current?.update({ writeSegmentIds });
+  }, [writeSegmentIds]);
 
   useEffect(() => {
     edgeMarksRef.current = edgeMarks;
@@ -269,7 +269,7 @@ export function Board() {
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        writeClasses: writeClassesRef.current,
+        writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingFor(gesture, designStore),
         // Read lazily rather than pushed on change: the loop asks once per
@@ -281,9 +281,9 @@ export function Board() {
       return created;
     });
 
-    // `writeClasses` used to have its own arm here, resolved straight from
+    // `writeSegmentIds` used to have its own arm here, resolved straight from
     // the store. It reads through `useSolveInput()` and its own effect now —
-    // see `writeClassesRef` above — the same path `criticalEdges` and every
+    // see `writeSegmentIdsRef` above — the same path `criticalEdges` and every
     // other pushed value already took, rather than a second resolution this
     // subscription had to keep in step with theirs by hand.
     const unsubscribeDesign = designStore.subscribe((state, previous) => {

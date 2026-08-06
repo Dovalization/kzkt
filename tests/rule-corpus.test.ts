@@ -129,7 +129,7 @@ const cachedStore = (cacheNode: ReturnType<typeof cache>) =>
 /** Reads and writes, both entering at the client. */
 const READ_WRITE: WorkloadSpec = {
   rps: 2000,
-  classes: [
+  segments: [
     { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
     { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
   ],
@@ -356,7 +356,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("cache.on-write-path: nothing about a cache in front of reads", () => {
     // The whole point of a cache. Same topology as the tripping case, one
-    // class, and it is a good design rather than a repaired bad one.
+    // segment, and it is a good design rather than a repaired bad one.
     const readsOnly = cachedStore(cache(3));
 
     expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
@@ -404,13 +404,13 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("cache.on-write-path: nothing when the workload declares no writes", () => {
-    // `carriesKind` reads an absent `carries` as every declared class, so an
+    // `carriesKind` reads an absent `carries` as every declared segment, so an
     // unrestricted edge into a cache would match a write if one existed. None
     // does here, and "no writes to misroute" is the honest silence.
     const unrestricted = cachedStore(cache(3));
     const readsOnly: WorkloadSpec = {
       rps: 2000,
-      classes: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+      segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
     };
 
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");

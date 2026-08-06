@@ -30,9 +30,9 @@ export const PALETTE = {
    * An edge's own line — the pipe, not the traffic on it.
    *
    * It was also `FLOW_COLOUR.read`, one value on purpose so a read-only path
-   * looked like a path with no class distinction at all. That pairing is gone:
-   * a track's colour is how its traffic is FARING now, and the kinds are told
-   * apart by weave and position instead. This is only the line again.
+   * looked like a path with no segment distinction at all. That pairing is
+   * gone: a track's colour is how its traffic is FARING now, and the kinds
+   * are told apart by weave and position instead. This is only the line again.
    */
   edge: 0x5eb3d6,
   label: 0xdbeafe,
@@ -126,7 +126,7 @@ export const STATUS_COLOUR = {
  * through red is a severity axis. An async edge is a design decision rather than
  * a problem, so a colour borrowed from that ramp would mark a deliberate choice
  * as a fault. (The deleted `edgeWrite` made the same argument for a write not
- * being a worse read, back when class had a colour at all.)
+ * being a worse read, back when segment had a colour at all.)
  *
  * `STATUS_COLOUR.idle` is the board's one slate rather than a hue, which is what
  * "this is a kind, not a magnitude" needs. Bright enough to knock a glyph out of,

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import {
-  classEntryRatesFrom,
-  classesForRatio,
   createDefaultWorkload,
+  readWriteSegmentsFrom,
+  segmentEntryRatesFrom,
   simpleWorkloadFrom,
 } from "@/simulation/workload";
 
@@ -20,7 +20,7 @@ const REGISTRY = loadComponentRegistry();
  */
 const mixed: WorkloadSpec = {
   rps: 2000,
-  classes: [
+  segments: [
     { id: "user", label: "User traffic", source: "client", rate: { share: 1 } },
     { id: "batch", label: "Nightly batch", source: "worker", rate: { rps: 500 } },
   ],
@@ -41,9 +41,9 @@ const design: Design = {
   ],
 };
 
-describe("class entry rates", () => {
+describe("segment entry rates", () => {
   it("scales a share with the traffic slider", () => {
-    const [user] = classEntryRatesFrom(mixed, 4);
+    const [user] = segmentEntryRatesFrom(mixed, 4);
 
     expect(user?.rps).toBe(8000);
     expect(user?.scalesWithTraffic).toBe(true);
@@ -54,7 +54,7 @@ describe("class entry rates", () => {
     // readout has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
-      classEntryRatesFrom(mixed, factor).find((each) => each.classId === "batch");
+      segmentEntryRatesFrom(mixed, factor).find((each) => each.segmentId === "batch");
 
     expect(rateAt(1)?.rps).toBe(500);
     expect(rateAt(8)?.rps).toBe(500);
@@ -62,7 +62,7 @@ describe("class entry rates", () => {
   });
 
   it("defaults to 1×, so an unset slider is the workload as written", () => {
-    expect(classEntryRatesFrom(mixed).find((each) => each.classId === "user")?.rps).toBe(2000);
+    expect(segmentEntryRatesFrom(mixed).find((each) => each.segmentId === "user")?.rps).toBe(2000);
   });
 
   /**
@@ -71,15 +71,15 @@ describe("class entry rates", () => {
    * between them is a readout that lies — the class of bug nobody reports
    * because the numbers each look plausible alone.
    */
-  it("agrees with what the solver actually injects, per class and per source", () => {
+  it("agrees with what the solver actually injects, per segment and per source", () => {
     const result = solve(
       { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
     );
-    const entries = classEntryRatesFrom(mixed, 3);
+    const entries = segmentEntryRatesFrom(mixed, 3);
 
     entries.forEach((entry) => {
-      expect(result.nodes[entry.source]?.byClass?.[entry.classId]?.offeredRps).toBeCloseTo(
+      expect(result.nodes[entry.source]?.bySegment?.[entry.segmentId]?.offeredRps).toBeCloseTo(
         entry.rps,
         6,
       );
@@ -91,11 +91,11 @@ describe("class entry rates", () => {
 });
 
 describe("the default workload", () => {
-  it("points its only class at the node it was given", () => {
+  it("points its only segment at the node it was given", () => {
     const workload = createDefaultWorkload("seed-node");
-    const [only] = classEntryRatesFrom(workload);
+    const [only] = segmentEntryRatesFrom(workload);
 
-    expect(workload.classes).toHaveLength(1);
+    expect(workload.segments).toHaveLength(1);
     expect(only?.source).toBe("seed-node");
     expect(only?.scalesWithTraffic).toBe(true);
   });
@@ -104,42 +104,42 @@ describe("the default workload", () => {
 describe("the read/write split", () => {
   it("reads the un-split default as 0% writes, without touching it", () => {
     // The point of the whole detection: a workload nobody has split yet stays
-    // exactly the one class `createDefaultWorkload` wrote, and the panel can
+    // exactly the one segment `createDefaultWorkload` wrote, and the panel can
     // still show it as a ratio.
     const workload = createDefaultWorkload("client");
 
     expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0 });
-    expect(workload.classes).toHaveLength(1);
+    expect(workload.segments).toHaveLength(1);
   });
 
-  it("reads a lone write-only class as 100% writes", () => {
+  it("reads a lone write-only segment as 100% writes", () => {
     const workload: WorkloadSpec = {
       rps: 2000,
-      classes: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
+      segments: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
     };
 
     expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 1 });
   });
 
-  it("round-trips a ratio through the two classes it expands into", () => {
-    const classes = classesForRatio("client", 0.3);
-    const workload: WorkloadSpec = { rps: 2000, classes };
+  it("round-trips a ratio through the two segments it expands into", () => {
+    const segments = readWriteSegmentsFrom("client", 0.3);
+    const workload: WorkloadSpec = { rps: 2000, segments };
 
     expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
 
   it("mints the same two ids however the ratio moves, so re-splitting is idempotent", () => {
-    const first = classesForRatio("client", 0.1).map((each) => each.id);
-    const second = classesForRatio("client", 0.9).map((each) => each.id);
+    const first = readWriteSegmentsFrom("client", 0.1).map((each) => each.id);
+    const second = readWriteSegmentsFrom("client", 0.9).map((each) => each.id);
 
     expect(first).toEqual(second);
     expect(first).toEqual(["read", "write"]);
   });
 
-  it("is not simple past two classes", () => {
+  it("is not simple past two segments", () => {
     const workload: WorkloadSpec = {
       rps: 2000,
-      classes: [
+      segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
         { id: "write", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
         { id: "batch", label: "Batch", source: "worker", rate: { rps: 500 } },
@@ -149,10 +149,10 @@ describe("the read/write split", () => {
     expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
-  it("is not simple when both classes are the same kind", () => {
+  it("is not simple when both segments are the same kind", () => {
     const workload: WorkloadSpec = {
       rps: 2000,
-      classes: [
+      segments: [
         { id: "a", label: "A", source: "client", kind: "read", rate: { share: 0.5 } },
         { id: "b", label: "B", source: "client", kind: "read", rate: { share: 0.5 } },
       ],
@@ -161,13 +161,14 @@ describe("the read/write split", () => {
     expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
-  it("is not simple when the two classes enter at different nodes", () => {
-    // The exact case the open class array exists for — batch traffic entering
-    // from a scheduler rather than the client — and it has to fall through to
-    // the full editor rather than silently collapsing to one entry point.
+  it("is not simple when the two segments enter at different nodes", () => {
+    // The exact case the open segment array exists for — batch traffic
+    // entering from a scheduler rather than the client — and it has to fall
+    // through to the full editor rather than silently collapsing to one
+    // entry point.
     const workload: WorkloadSpec = {
       rps: 2000,
-      classes: [
+      segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
         { id: "write", label: "Writes", source: "worker", kind: "write", rate: { share: 0.3 } },
       ],
@@ -176,10 +177,10 @@ describe("the read/write split", () => {
     expect(simpleWorkloadFrom(workload)).toBeUndefined();
   });
 
-  it("is not simple when a class carries a fixed rate instead of a share", () => {
+  it("is not simple when a segment carries a fixed rate instead of a share", () => {
     const workload: WorkloadSpec = {
       rps: 2000,
-      classes: [
+      segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
         { id: "write", label: "Writes", source: "client", kind: "write", rate: { rps: 300 } },
       ],

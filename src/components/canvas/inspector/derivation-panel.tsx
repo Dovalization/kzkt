@@ -77,14 +77,14 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
             {derivation.contributors.map((contributor) => (
               <button
                 type="button"
-                key={`${contributor.edgeId}:${contributor.classId ?? ""}`}
+                key={`${contributor.edgeId}:${contributor.segmentId ?? ""}`}
                 onClick={() => {
                   interaction.getState().setSelection(selectEdge(contributor.edgeId));
                 }}
                 className="-mx-1 flex items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-accent/40"
               >
                 <span className="truncate text-sm text-muted-foreground">
-                  {contributor.classId ?? "all"}
+                  {contributor.segmentId ?? "all"}
                 </span>
                 <span className="font-mono text-sm">
                   {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%

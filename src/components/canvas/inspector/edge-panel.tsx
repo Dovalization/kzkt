@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatRps } from "@/shared/lib/format";
-import { forClass, forClassOr, mergeByClass, modelLimitsFrom } from "@/simulation/solver";
+import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -15,7 +15,7 @@ import { Readout } from "./readout";
 
 import type { Edge, EdgePatch, RetryPolicy } from "@/design/design";
 import type { EdgeState } from "@/simulation/output";
-import type { TrafficClass } from "@/simulation/workload";
+import type { TrafficSegment } from "@/simulation/workload";
 
 interface EdgePanelProps {
   edge: Edge;
@@ -23,31 +23,31 @@ interface EdgePanelProps {
 }
 
 /**
- * One per-class number on an edge: what to call it, how to read it off the
+ * One per-segment number on an edge: what to call it, how to read it off the
  * edge, and what to do when it changes.
  *
  * `valueFor` returning `""` renders the placeholder — which is how "no timeout"
  * stays reachable from the UI rather than only from the initial state.
  */
-interface ClassFieldSpec {
+interface SegmentFieldSpec {
   label: string;
   min: number;
   hint: string;
   placeholder?: string;
-  valueFor: (classId: string) => number | "";
-  onValueChange: (classId: string, raw: string) => void;
+  valueFor: (segmentId: string) => number | "";
+  onValueChange: (segmentId: string, raw: string) => void;
 }
 
-interface ClassFieldProps {
-  field: ClassFieldSpec;
-  trafficClass: TrafficClass;
-  /** Names the class in the label. Pointless, and noisy, with only one. */
-  isClassNamed: boolean;
+interface SegmentFieldProps {
+  field: SegmentFieldSpec;
+  trafficSegment: TrafficSegment;
+  /** Names the segment in the label. Pointless, and noisy, with only one. */
+  isSegmentNamed: boolean;
 }
 
 const MODE_OPTIONS = [
   { value: "sync", label: "Synchronous — the caller waits" },
-  { value: "async", label: "Asynchronous — outside the caller\u2019s budget" },
+  { value: "async", label: "Asynchronous — outside the caller’s budget" },
 ] as const;
 
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
@@ -88,8 +88,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       );
   };
 
-  const classes = workload.classes;
-  const classIds = classes.map((each) => each.id);
+  const segments = workload.segments;
+  const segmentIds = segments.map((each) => each.id);
 
   const setMode = (value: string) => {
     patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
@@ -98,81 +98,82 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   /**
    * `share` is a FRACTION on the document and a percentage in the field.
    *
-   * The workload panel already made that choice for a class's own share, so an
-   * edge asking for `0.5` beside a panel asking for `50` would be one concept
-   * with two spellings. Rounded to two places rather than to whole percents,
-   * which is where that panel loses a three-way split: `1/3` survives here as
-   * `33.33` and comes back as `0.3333`.
+   * The workload panel already made that choice for a segment's own share, so
+   * an edge asking for `0.5` beside a panel asking for `50` would be one
+   * concept with two spellings. Rounded to two places rather than to whole
+   * percents, which is where that panel loses a three-way split: `1/3`
+   * survives here as `33.33` and comes back as `0.3333`.
    */
-  const setShare = (classId: string, percent: number) => {
-    const share = mergeByClass<number>(edge.share, classId, percent / 100, classIds);
-    patchEdge({ share }, "changed share", `share:${edge.id}:${classId}`);
+  const setShare = (segmentId: string, percent: number) => {
+    const share = mergeBySegment<number>(edge.share, segmentId, percent / 100, segmentIds);
+    patchEdge({ share }, "changed share", `share:${edge.id}:${segmentId}`);
   };
 
-  const setFanout = (classId: string, value: number) => {
-    // `fanout` is required on `Edge`, and `mergeByClass` only returns
+  const setFanout = (segmentId: string, value: number) => {
+    // `fanout` is required on `Edge`, and `mergeBySegment` only returns
     // `undefined` for an empty result — unreachable here, since `value` is
     // always a number. The fallback keeps the patch well-typed rather than
     // asserting that.
-    const nextFanout = mergeByClass<number>(edge.fanout, classId, value, classIds) ?? value;
-    patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${classId}`);
+    const nextFanout = mergeBySegment<number>(edge.fanout, segmentId, value, segmentIds) ?? value;
+    patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${segmentId}`);
   };
 
-  const setAttempts = (classId: string, attempts: number) => {
-    const current = forClass<RetryPolicy>(edge.retry, classId);
-    const retry = mergeByClass<RetryPolicy>(
+  const setAttempts = (segmentId: string, attempts: number) => {
+    const current = forSegment<RetryPolicy>(edge.retry, segmentId);
+    const retry = mergeBySegment<RetryPolicy>(
       edge.retry,
-      classId,
+      segmentId,
       { ...current, attempts },
-      classIds,
+      segmentIds,
     );
-    patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${classId}`);
+    patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${segmentId}`);
   };
 
-  const setTimeoutMs = (classId: string, value: number | undefined) => {
-    const timeoutMs = mergeByClass<number>(edge.timeoutMs, classId, value, classIds);
-    patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${classId}`);
+  const setTimeoutMs = (segmentId: string, value: number | undefined) => {
+    const timeoutMs = mergeBySegment<number>(edge.timeoutMs, segmentId, value, segmentIds);
+    patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${segmentId}`);
   };
 
   /**
-   * Absent `carries` means every class, so the edit is expressed as the set of
-   * classes still ticked and collapses back to absent when that is all of them.
+   * Absent `carries` means every segment, so the edit is expressed as the set
+   * of segments still ticked and collapses back to absent when that is all
+   * of them.
    *
    * Writing out the full list instead would be equivalent today and wrong
-   * tomorrow: an edge that named every class explicitly would silently stop
-   * carrying the next class anyone declares, which is the opposite of what
-   * ticking every box says.
+   * tomorrow: an edge that named every segment explicitly would silently
+   * stop carrying the next segment anyone declares, which is the opposite of
+   * what ticking every box says.
    */
-  const setCarries = (classId: string, isCarried: boolean) => {
-    const current = new Set(edge.carries ?? classes.map((each) => each.id));
-    if (isCarried) current.add(classId);
-    else current.delete(classId);
+  const setCarries = (segmentId: string, isCarried: boolean) => {
+    const current = new Set(edge.carries ?? segments.map((each) => each.id));
+    if (isCarried) current.add(segmentId);
+    else current.delete(segmentId);
 
-    const carried = classes.map((each) => each.id).filter((id) => current.has(id));
+    const carried = segments.map((each) => each.id).filter((id) => current.has(id));
     patchEdge(
-      { carries: carried.length === classes.length ? undefined : carried },
-      "changed which classes this edge carries",
+      { carries: carried.length === segments.length ? undefined : carried },
+      "changed which segments this edge carries",
     );
   };
 
   const modelLimits = modelLimitsFrom(edge);
 
   /**
-   * The three per-class numbers, as data.
+   * The three per-segment numbers, as data.
    *
-   * Written out three times they diverged: fan-out wrote a scalar and collapsed
-   * whatever wrapper was there, so with a second traffic class editing one
-   * would have silently overwritten both. One shape means one place for that to
-   * be right.
+   * Written out three times they diverged: fan-out wrote a scalar and
+   * collapsed whatever wrapper was there, so with a second traffic segment
+   * editing one would have silently overwritten both. One shape means one
+   * place for that to be right.
    */
-  const numericFields: ClassFieldSpec[] = [
+  const numericFields: SegmentFieldSpec[] = [
     {
       label: "Fan-out",
       min: 0,
       hint: "Downstream calls per inbound request. 1 is pass-through.",
-      valueFor: (classId) => forClassOr<number>(edge.fanout, classId, 1),
-      onValueChange: (classId, raw) => {
-        setFanout(classId, Number(raw));
+      valueFor: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
+      onValueChange: (segmentId, raw) => {
+        setFanout(segmentId, Number(raw));
       },
     },
     {
@@ -193,18 +194,20 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Share (%)",
       min: 0,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
-      valueFor: (classId) => Math.round(forClassOr<number>(edge.share, classId, 1) * 10000) / 100,
-      onValueChange: (classId, raw) => {
-        setShare(classId, Number(raw));
+      valueFor: (segmentId) =>
+        Math.round(forSegmentOr<number>(edge.share, segmentId, 1) * 10000) / 100,
+      onValueChange: (segmentId, raw) => {
+        setShare(segmentId, Number(raw));
       },
     },
     {
       label: "Attempts",
       min: 1,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
-      valueFor: (classId) => forClassOr<RetryPolicy>(edge.retry, classId, { attempts: 1 }).attempts,
-      onValueChange: (classId, raw) => {
-        setAttempts(classId, Number(raw));
+      valueFor: (segmentId) =>
+        forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
+      onValueChange: (segmentId, raw) => {
+        setAttempts(segmentId, Number(raw));
       },
     },
     {
@@ -212,9 +215,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       placeholder: "none",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      valueFor: (classId) => forClass<number>(edge.timeoutMs, classId) ?? "",
-      onValueChange: (classId, raw) => {
-        setTimeoutMs(classId, parseTimeoutMs(raw));
+      valueFor: (segmentId) => forSegment<number>(edge.timeoutMs, segmentId) ?? "",
+      onValueChange: (segmentId, raw) => {
+        setTimeoutMs(segmentId, parseTimeoutMs(raw));
       },
     },
   ];
@@ -243,38 +246,38 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         </label>
 
         {/*
-          Only worth showing when there is a choice to make. With one class,
+          Only worth showing when there is a choice to make. With one segment,
           "carries: [x] User traffic" is a checkbox that can only be wrong —
           unticking it stops all traffic through the edge, which the board
           already says more clearly by going idle.
         */}
-        {classes.length > 1 && (
+        {segments.length > 1 && (
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm text-muted-foreground">Carries</legend>
-            {classes.map((trafficClass) => (
-              <label key={trafficClass.id} className="flex items-center gap-2 text-sm">
+            {segments.map((trafficSegment) => (
+              <label key={trafficSegment.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={edge.carries === undefined || edge.carries.includes(trafficClass.id)}
+                  checked={edge.carries === undefined || edge.carries.includes(trafficSegment.id)}
                   onCheckedChange={(checked) => {
-                    setCarries(trafficClass.id, checked);
+                    setCarries(trafficSegment.id, checked);
                   }}
                 />
-                <span className="text-foreground">{trafficClass.label}</span>
+                <span className="text-foreground">{trafficSegment.label}</span>
               </label>
             ))}
             <span className="text-sm text-muted-foreground/70">
-              Untick to route a class around this edge — writes past a cache, say.
+              Untick to route a segment around this edge — writes past a cache, say.
             </span>
           </fieldset>
         )}
 
         {numericFields.map((field) =>
-          classes.map((trafficClass) => (
-            <ClassField
-              key={`${field.label}:${trafficClass.id}`}
+          segments.map((trafficSegment) => (
+            <SegmentField
+              key={`${field.label}:${trafficSegment.id}`}
               field={field}
-              trafficClass={trafficClass}
-              isClassNamed={classes.length > 1}
+              trafficSegment={trafficSegment}
+              isSegmentNamed={segments.length > 1}
             />
           )),
         )}
@@ -354,12 +357,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 }
 
-function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
+function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldProps) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">
         {field.label}
-        {isClassNamed ? ` · ${trafficClass.label}` : ""}
+        {isSegmentNamed ? ` · ${trafficSegment.label}` : ""}
       </span>
       <Input
         type="number"
@@ -367,9 +370,9 @@ function ClassField({ field, trafficClass, isClassNamed }: ClassFieldProps) {
         min={field.min}
         step={1}
         placeholder={field.placeholder ?? ""}
-        value={field.valueFor(trafficClass.id)}
+        value={field.valueFor(trafficSegment.id)}
         onChange={(event) => {
-          field.onValueChange(trafficClass.id, event.target.value);
+          field.onValueChange(trafficSegment.id, event.target.value);
         }}
       />
       <span className="text-sm text-muted-foreground/70">{field.hint}</span>

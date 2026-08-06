@@ -40,8 +40,8 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
   if (!userId) return unauthorized();
 
   // Created with a workload rather than leaving the column null and letting the
-  // canvas synthesise the same one on open. Both give a design one class at the
-  // seed node; only one of them is a complete row.
+  // canvas synthesise the same one on open. Both give a design one segment at
+  // the seed node; only one of them is a complete row.
   const design = createSeedDesign(() => crypto.randomUUID());
   const created = await designs.saveDesign({
     userId,

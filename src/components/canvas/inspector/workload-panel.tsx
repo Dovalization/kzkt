@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
-import { classesForRatio, simpleWorkloadFrom } from "@/simulation/workload";
+import { readWriteSegmentsFrom, simpleWorkloadFrom } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -14,16 +14,16 @@ import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
-import type { TrafficClass, WorkloadSpec } from "@/simulation/workload";
+import type { TrafficSegment, WorkloadSpec } from "@/simulation/workload";
 import type { SimpleWorkload } from "@/simulation/workload";
 
 /**
- * Where a traffic class comes from.
+ * Where a traffic segment comes from.
  *
  * The workload was authorable by nobody until now: `createDefaultWorkload`
- * declared one class called "User traffic" and nothing could add a second, so
- * `Edge.carries`, every `ByClass` field and the whole per-class vector were
- * exercised by exactly one value.
+ * declared one segment called "User traffic" and nothing could add a second,
+ * so `Edge.carries`, every `BySegment` field and the whole per-segment
+ * vector were exercised by exactly one value.
  *
  * It edits through `setWorkload` rather than a `Command`, and that is a
  * decision rather than an omission. The workload is not part of the Design
@@ -31,17 +31,18 @@ import type { SimpleWorkload } from "@/simulation/workload";
  * for the same reason the traffic slider is not. What it IS is persisted, which
  * is the guarantee that actually matters here and the one that was missing.
  *
- * `id` is deliberately not editable. It is what `carries` and every `byClass`
- * key point at, so renaming one would silently unhook an edge's restriction and
- * a per-class timeout from the class they were written for. Minted once on add
- * and never shown; `label` is what appears everywhere a human reads.
+ * `id` is deliberately not editable. It is what `carries` and every
+ * `bySegment` key point at, so renaming one would silently unhook an edge's
+ * restriction and a per-segment timeout from the segment they were written
+ * for. Minted once on add and never shown; `label` is what appears everywhere
+ * a human reads.
  */
 
-interface ClassRowProps {
-  trafficClass: TrafficClass;
+interface SegmentRowProps {
+  trafficSegment: TrafficSegment;
   index: number;
   sourceOptions: readonly { id: string; label: string }[];
-  onChange: (index: number, next: TrafficClass) => void;
+  onChange: (index: number, next: TrafficSegment) => void;
   onRemove: (index: number) => void;
 }
 
@@ -63,19 +64,19 @@ const KIND_OPTIONS = [
 ] as const;
 
 /**
- * One past the highest `class-N` already declared.
+ * One past the highest `segment-N` already declared.
  *
  * Ids are minted here and never typed, so this only has to avoid colliding with
  * its own past output. A workload carrying hand-authored ids — a fixture's
  * `read` and `write` — contributes no number and is stepped over rather than
  * renamed, because renaming one is exactly what would unhook a `carries`.
  */
-const mintClassId = (existing: readonly TrafficClass[]): string => {
+const mintSegmentId = (existing: readonly TrafficSegment[]): string => {
   const numbered = existing
-    .map((each) => Number(/^class-(\d+)$/.exec(each.id)?.[1]))
+    .map((each) => Number(/^segment-(\d+)$/.exec(each.id)?.[1]))
     .filter((value) => Number.isFinite(value));
 
-  return `class-${(Math.max(0, ...numbered) + 1).toString()}`;
+  return `segment-${(Math.max(0, ...numbered) + 1).toString()}`;
 };
 
 export function WorkloadPanel() {
@@ -109,40 +110,40 @@ export function WorkloadPanel() {
   const simple = simpleWorkloadFrom(workload);
   // The full editor whenever the shape can't be a ratio, or the reader asked
   // for it — never the reverse: a shape that stops being simple mid-edit (a
-  // third class added) does not snap back on its own.
+  // third segment added) does not snap back on its own.
   const useAdvanced = userWantsAdvanced || !simple;
 
   const setSimpleSource = (source: string) => {
     if (!simple) return;
-    commit({ ...workload, classes: classesForRatio(source, simple.writeShare) });
+    commit({ ...workload, segments: readWriteSegmentsFrom(source, simple.writeShare) });
   };
 
-  const setClassAt = (index: number, next: TrafficClass) => {
+  const setSegmentAt = (index: number, next: TrafficSegment) => {
     commit({
       ...workload,
-      classes: workload.classes.map((each, at) => (at === index ? next : each)),
+      segments: workload.segments.map((each, at) => (at === index ? next : each)),
     });
   };
 
-  const removeClassAt = (index: number) => {
-    commit({ ...workload, classes: workload.classes.filter((_, at) => at !== index) });
+  const removeSegmentAt = (index: number) => {
+    commit({ ...workload, segments: workload.segments.filter((_, at) => at !== index) });
   };
 
-  const addClass = () => {
-    // Entering at the first node rather than at nothing. A class whose source
-    // names no node injects no traffic at all, which reads as a broken solver
-    // rather than an unfinished edit — and there is no "finish configuring
-    // this" step anywhere else in this tool either.
+  const addSegment = () => {
+    // Entering at the first node rather than at nothing. A segment whose
+    // source names no node injects no traffic at all, which reads as a
+    // broken solver rather than an unfinished edit — and there is no
+    // "finish configuring this" step anywhere else in this tool either.
     const source = nodes[0]?.id;
     if (!source) return;
 
     commit({
       ...workload,
-      classes: [
-        ...workload.classes,
+      segments: [
+        ...workload.segments,
         {
-          id: mintClassId(workload.classes),
-          label: "New class",
+          id: mintSegmentId(workload.segments),
+          label: "New segment",
           source,
           rate: { share: 0.5 },
         },
@@ -165,38 +166,38 @@ export function WorkloadPanel() {
           }}
         />
         <span className="text-sm text-muted-foreground/70">
-          What the slider multiplies. Share-based classes scale with it; fixed ones do not.
+          What the slider multiplies. Share-based segments scale with it; fixed ones do not.
         </span>
       </label>
 
       {useAdvanced ? (
         <>
-          {workload.classes.map((trafficClass, index) => (
-            <ClassRow
-              key={trafficClass.id}
-              trafficClass={trafficClass}
+          {workload.segments.map((trafficSegment, index) => (
+            <SegmentRow
+              key={trafficSegment.id}
+              trafficSegment={trafficSegment}
               index={index}
               sourceOptions={sourceOptions}
-              onChange={setClassAt}
-              onRemove={removeClassAt}
+              onChange={setSegmentAt}
+              onRemove={removeSegmentAt}
             />
           ))}
 
-          {workload.classes.length === 0 && (
+          {workload.segments.length === 0 && (
             <p className="text-sm leading-relaxed text-muted-foreground/70">
-              No classes, so nothing enters the graph and every node reads idle. Add one to put
+              No segments, so nothing enters the graph and every node reads idle. Add one to put
               traffic back on the board.
             </p>
           )}
 
-          <Button variant="outline" size="sm" onClick={addClass} className="self-start">
-            Add a class
+          <Button variant="outline" size="sm" onClick={addSegment} className="self-start">
+            Add a segment
           </Button>
 
           {/*
               Only when the reader asked their way in — a shape that fell out of
-              "simple" on its own (a third class, a fixed rate) has nowhere to go
-              back to without losing what made it not-simple.
+              "simple" on its own (a third segment, a fixed rate) has nowhere to
+              go back to without losing what made it not-simple.
             */}
           {simple && userWantsAdvanced && (
             <Button
@@ -223,11 +224,12 @@ export function WorkloadPanel() {
       )}
 
       {/*
-        The other half of the key, said ONCE rather than per class.
+        The other half of the key, said ONCE rather than per segment.
 
-        A class's weave is its own, so it belongs on its row. Health is not — it
-        is the same three colours on every track on the board — and repeating it
-        beside each class would imply the ramp was somehow per class.
+        A segment's weave is its own, so it belongs on its row. Health is not
+        — it is the same three colours on every track on the board — and
+        repeating it beside each segment would imply the ramp was somehow per
+        segment.
 
         Only shown when there is traffic to colour. Nothing on an empty board is
         drawing a track, and a key for marks that are not on screen is the kind
@@ -261,36 +263,39 @@ function SimpleWorkloadFields({
       </label>
 
       <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
-        Customize traffic classes
+        Customize traffic segments
       </Button>
     </>
   );
 }
 
-function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: ClassRowProps) {
-  const isShare = "share" in trafficClass.rate;
+function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }: SegmentRowProps) {
+  const isShare = "share" in trafficSegment.rate;
 
   // Carrying the number across would read 0.2 as 0.2 rps. A share and a rate
   // are different quantities, so switching restates rather than converts.
   const setRateKind = (value: string) => {
     onChange(index, {
-      ...trafficClass,
+      ...trafficSegment,
       rate: value === "share" ? { share: 0.5 } : { rps: 500 },
     });
   };
 
   const setRateAmount = (raw: string) => {
     const amount = Number(raw);
-    onChange(index, { ...trafficClass, rate: isShare ? { share: amount / 100 } : { rps: amount } });
+    onChange(index, {
+      ...trafficSegment,
+      rate: isShare ? { share: amount / 100 } : { rps: amount },
+    });
   };
 
   const setKind = (value: string) => {
-    onChange(index, { ...trafficClass, kind: value === "write" ? "write" : "read" });
+    onChange(index, { ...trafficSegment, kind: value === "write" ? "write" : "read" });
   };
 
   const rateAmount = (): number => {
-    if ("share" in trafficClass.rate) return Math.round(trafficClass.rate.share * 100);
-    return typeof trafficClass.rate.rps === "number" ? trafficClass.rate.rps : 0;
+    if ("share" in trafficSegment.rate) return Math.round(trafficSegment.rate.share * 100);
+    return typeof trafficSegment.rate.rps === "number" ? trafficSegment.rate.rps : 0;
   };
 
   return (
@@ -299,30 +304,31 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
         {/*
           The legend for the board, and it teaches WEAVE rather than colour now.
 
-          It was a coloured chip per class, which had become a lie twice over.
-          Colour on an edge means how the traffic is FARING — green, amber, red —
-          so a fixed class colour named something the board no longer draws. And
-          the chip was per CLASS while the colour map behind it was keyed by
-          KIND, so two read classes always drew the same cyan: the old key
-          implied a granularity the board never had. That map is deleted.
+          It was a coloured chip per segment, which had become a lie twice
+          over. Colour on an edge means how the traffic is FARING — green,
+          amber, red — so a fixed segment colour named something the board no
+          longer draws. And the chip was per SEGMENT while the colour map
+          behind it was keyed by KIND, so two read segments always drew the
+          same cyan: the old key implied a granularity the board never had.
+          That map is deleted.
 
           A sample of the actual weave says the true thing, at the true size.
           `READ_DASH` and `WRITE_DASH` are screen-space units, so this renders
           them 1:1 — what is in the swatch is what is on the curve.
         */}
-        <WeaveSwatch kind={trafficClass.kind ?? "read"} />
+        <WeaveSwatch kind={trafficSegment.kind ?? "read"} />
         <Input
           type="text"
-          aria-label="Class name"
-          value={trafficClass.label}
+          aria-label="Segment name"
+          value={trafficSegment.label}
           onChange={(event) => {
-            onChange(index, { ...trafficClass, label: event.target.value });
+            onChange(index, { ...trafficSegment, label: event.target.value });
           }}
         />
         <Button
           variant="outline"
           size="icon"
-          aria-label={`Remove ${trafficClass.label}`}
+          aria-label={`Remove ${trafficSegment.label}`}
           onClick={() => {
             onRemove(index);
           }}
@@ -335,10 +341,10 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Enters at</span>
         <FieldSelect
-          value={trafficClass.source}
+          value={trafficSegment.source}
           options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
           onValueChange={(source) => {
-            onChange(index, { ...trafficClass, source });
+            onChange(index, { ...trafficSegment, source });
           }}
         />
       </label>
@@ -371,7 +377,7 @@ function ClassRow({ trafficClass, index, sourceOptions, onChange, onRemove }: Cl
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Kind</span>
         <FieldSelect
-          value={trafficClass.kind ?? "read"}
+          value={trafficSegment.kind ?? "read"}
           options={KIND_OPTIONS}
           onValueChange={setKind}
         />

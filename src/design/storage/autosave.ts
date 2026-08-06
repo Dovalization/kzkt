@@ -23,8 +23,8 @@ import type { ComponentDef } from "@/registry/component";
  * The workload is deliberately not part of the Design (invariant 4) and is not
  * derivable from one either, so storage has to carry both or lose one. It lost
  * one — this path persisted `state.design` alone. Invisible while the workload
- * was always `createDefaultWorkload`, and silent data loss the moment a traffic
- * class is something anyone can author.
+ * was always `createDefaultWorkload`, and silent data loss the moment a
+ * traffic segment is something anyone can author.
  */
 const StoredDocument = z.object({
   design: Design,

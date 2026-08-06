@@ -1,9 +1,9 @@
-import { classKindsFrom } from "../workload";
+import { segmentKindsFrom } from "../workload";
 
 import type { Design, NodeInstance } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 import type { SolveResult } from "@/simulation/output";
-import type { TrafficClassKind, WorkloadSpec } from "@/simulation/workload";
+import type { TrafficSegmentKind, WorkloadSpec } from "@/simulation/workload";
 
 /**
  * Everything a predicate is allowed to read.
@@ -25,14 +25,15 @@ export interface RuleContext {
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
   nodesById: ReadonlyMap<string, NodeInstance>;
   /**
-   * What each declared class is, for `carriesKind`.
+   * What each declared segment is, for `carriesKind`.
    *
-   * Kinds and not the classes, on the same reasoning as `DesignIndex`: a rule
-   * asks whether an edge carries a write, never what the write is called. The
-   * `label` a message would want is the language layer's, and this layer's
-   * messages are authored in the registry rather than assembled from data.
+   * Kinds and not the segments, on the same reasoning as `DesignIndex`: a
+   * rule asks whether an edge carries a write, never what the write is
+   * called. The `label` a message would want is the language layer's, and
+   * this layer's messages are authored in the registry rather than assembled
+   * from data.
    */
-  classKinds: ReadonlyMap<string, TrafficClassKind>;
+  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>;
 }
 
 export const ruleContext = (
@@ -45,5 +46,5 @@ export const ruleContext = (
   solution,
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-  classKinds: classKindsFrom(workload),
+  segmentKinds: segmentKindsFrom(workload),
 });

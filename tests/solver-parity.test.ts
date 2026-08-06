@@ -78,25 +78,26 @@ import type { NodeState, SolveInput } from "@/simulation/output";
  *
  * ── A deliberate move that moves nothing here, recorded anyway ──
  *
- * A cache no longer absorbs a WRITE class: `forwardedFraction` returns 1 for
- * one, so every write reaches the store behind it. `cache.yaml` has claimed
- * exactly that since it was written — "Does NOT help writes" — while the model
- * absorbed every class at the read hit rate.
+ * A cache no longer absorbs a WRITE segment: `forwardedFraction` returns 1
+ * for one, so every write reaches the store behind it. `cache.yaml` has
+ * claimed exactly that since it was written — "Does NOT help writes" — while
+ * the model absorbed every segment at the read hit rate.
  *
  * Nothing in this file moves, and that is the property worth pinning rather
- * than a symptom of the change being inert: `TrafficClass.kind` is optional and
- * absent means read, so every workload authored before it — including this
- * file's `createDefaultWorkload` — is unaffected to the last digit. The move is
- * real and is exercised in `tests/solve.test.ts`, where a half-write workload
- * puts 1,150 rps on a store that a class-blind cache left at 300.
+ * than a symptom of the change being inert: `TrafficSegment.kind` is optional
+ * and absent means read, so every workload authored before it — including
+ * this file's `createDefaultWorkload` — is unaffected to the last digit. The
+ * move is real and is exercised in `tests/solve.test.ts`, where a half-write
+ * workload puts 1,150 rps on a store that a segment-blind cache left at 300.
  *
  * Occupancy is the second of the same shape. Little's Law now sums over
- * classes — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
- * WORST class's wait, so a slow class carrying a tenth of the traffic charged
- * its wait to all of it. A one-term sum is exactly the old product, so every
- * `queueDepth` and every `status` here is unchanged; `tests/solve.test.ts`
- * holds a store's load fixed and varies only the mix, where the two forms
- * differ by 2× and the scalar one returned the all-slow number exactly.
+ * segments — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
+ * WORST segment's wait, so a slow segment carrying a tenth of the traffic
+ * charged its wait to all of it. A one-term sum is exactly the old product,
+ * so every `queueDepth` and every `status` here is unchanged;
+ * `tests/solve.test.ts` holds a store's load fixed and varies only the mix,
+ * where the two forms differ by 2× and the scalar one returned the all-slow
+ * number exactly.
  */
 
 const REGISTRY = loadComponentRegistry();

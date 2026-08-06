@@ -348,15 +348,15 @@ describe("edgeWaitMs", () => {
     expect(edgeWaitMs(edge({ timeoutMs: 500 }), "default", 200, 0)).toBe(200);
   });
 
-  it("reads a per-class timeout and retry policy independently", () => {
-    const withPerClass = edge({
-      timeoutMs: { byClass: { reads: 10, writes: 100 } },
-      retry: { byClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
+  it("reads a per-segment timeout and retry policy independently", () => {
+    const withBySegment = edge({
+      timeoutMs: { bySegment: { reads: 10, writes: 100 } },
+      retry: { bySegment: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
-    expect(edgeWaitMs(withPerClass, "reads", 200, 1)).toBe(20);
-    expect(edgeWaitMs(withPerClass, "reads", 200, 0)).toBe(10);
-    expect(edgeWaitMs(withPerClass, "writes", 200, 1)).toBe(100);
+    expect(edgeWaitMs(withBySegment, "reads", 200, 1)).toBe(20);
+    expect(edgeWaitMs(withBySegment, "reads", 200, 0)).toBe(10);
+    expect(edgeWaitMs(withBySegment, "writes", 200, 1)).toBe(100);
   });
 });
 

@@ -16,7 +16,7 @@ requirements:
 # ordinary new design. Milestone 4 step 2 owns making that true.
 workload:
   rps: 2000
-  classes:
+  segments:
     - id: read
       label: Reads
       source: client

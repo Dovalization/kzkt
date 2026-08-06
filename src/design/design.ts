@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { byClass, NumericValue, SchemaFileBase } from "@/shared/lib/primitives";
+import { bySegment, NumericValue, SchemaFileBase } from "@/shared/lib/primitives";
 
 export const LayoutHint = z.looseObject({
   x: z.number(),
@@ -84,33 +84,33 @@ export const Edge = z.object({
   mode: z.enum(["sync", "async"]),
 
   /**
-   * Which traffic classes traverse this edge. Omit for all of them.
-   * Class ids are declared in WorkloadSpec.classes — an open set, not an enum.
+   * Which traffic segments traverse this edge. Omit for all of them.
+   * Segment ids are declared in WorkloadSpec.segments — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),
 
   /**
    * Downstream calls per inbound request. 1 = pass-through, 150 = fan-out.
-   * Per-class because this is exactly where classes diverge: a timeline write
+   * Per-segment because this is exactly where segments diverge: a timeline write
    * fans out to every follower; the read of the same data does not.
    */
-  fanout: byClass(NumericValue),
+  fanout: bySegment(NumericValue),
 
   /**
    * Fraction of the caller's traffic on this path, when a node branches.
    *
-   * Read by the solver — `resolve.ts` folds it into an edge's reach — and absent
+   * Read by the solver — `graph.ts` folds it into an edge's reach — and absent
    * means 1 rather than an even split, so an undeclared branch sends the FULL
    * rate down every path. Nothing checks that a node's outbound shares sum to 1,
    * deliberately: invariant 6 keeps every design simulable, so a branch summing to
    * 1.4 solves and is a candidate for a rule rather than a rejection.
    */
-  share: byClass(NumericValue).optional(),
+  share: bySegment(NumericValue).optional(),
 
   // ── The failure model. This is the depth. ──
-  timeoutMs: byClass(NumericValue).optional(),
-  /** Per-class because reads are safe to retry and writes usually aren't. */
-  retry: byClass(RetryPolicy).optional(),
+  timeoutMs: bySegment(NumericValue).optional(),
+  /** Per-segment because reads are safe to retry and writes usually aren't. */
+  retry: bySegment(RetryPolicy).optional(),
   /**
    * Lives on the caller side, as it does in reality.
    *
@@ -188,7 +188,7 @@ export type Container = z.infer<typeof Container>;
  * A new design is seeded with a single `client` node.
  *
  * Not just convenience: contextual insertion can't place the first node, and
- * `TrafficClass.source` must name one — so a design with zero nodes cannot
+ * `TrafficSegment.source` must name one — so a design with zero nodes cannot
  * carry a workload at all. Seeding is schema-implied.
  *
  * NOTE: workload deliberately does NOT live here.

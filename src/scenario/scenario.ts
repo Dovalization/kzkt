@@ -24,8 +24,8 @@ const SLO_UNIT = {
  * points at to reach it.
  *
  * Here rather than beside `createScenarioSeedDesign` because it is this
- * context's word, not the factory's: a `TrafficClass.source` naming a node no
- * starter contains injects no traffic, and the solver reports a serene,
+ * context's word, not the factory's: a `TrafficSegment.source` naming a node
+ * no starter contains injects no traffic, and the solver reports a serene,
  * entirely wrong zero. The check that catches it is the `superRefine` below.
  */
 export const SCENARIO_ENTRY_NODE_ID = "client";
@@ -113,7 +113,7 @@ export const Scenario = SchemaFileBase.extend({
     .optional(),
 })
   /**
-   * Every class has somewhere to enter.
+   * Every segment has somewhere to enter.
    *
    * This is the failure `tests/scenario-solve.test.ts` exists to catch, and it
    * belongs here instead: a `source` naming no node in the design injects
@@ -132,15 +132,15 @@ export const Scenario = SchemaFileBase.extend({
       scenario.starter ? scenario.starter.nodes.map((node) => node.id) : [SCENARIO_ENTRY_NODE_ID],
     );
 
-    scenario.workload.classes.forEach((trafficClass, index) => {
-      if (reachable.has(trafficClass.source)) return;
+    scenario.workload.segments.forEach((trafficSegment, index) => {
+      if (reachable.has(trafficSegment.source)) return;
 
       context.addIssue({
         code: "custom",
-        path: ["workload", "classes", index, "source"],
+        path: ["workload", "segments", index, "source"],
         message: scenario.starter
-          ? `\`${trafficClass.source}\` is not a node in this scenario's starter, so this class enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
-          : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${trafficClass.source}\` enters nowhere and its traffic is silently dropped.`,
+          ? `\`${trafficSegment.source}\` is not a node in this scenario's starter, so this segment enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
+          : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${trafficSegment.source}\` enters nowhere and its traffic is silently dropped.`,
       });
     });
   });

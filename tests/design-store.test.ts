@@ -20,7 +20,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
   from: { node: from },
   to: { node: to },
   mode: "sync",
-  fanout: { byClass: { default: 1 } },
+  fanout: { bySegment: { default: 1 } },
 });
 
 const chain = (): Design => ({
@@ -127,7 +127,7 @@ describe("load", () => {
 
     design.getState().load(other);
 
-    expect(design.getState().workload.classes[0]?.source).toBe("elsewhere");
+    expect(design.getState().workload.segments[0]?.source).toBe("elsewhere");
   });
 
   it("leaves a workload alone when its source still resolves", () => {
@@ -142,7 +142,7 @@ describe("load", () => {
   it("takes an incoming workload over the one already here", () => {
     const design = store();
 
-    design.getState().load(chain(), { rps: 7500, classes: [] });
+    design.getState().load(chain(), { rps: 7500, segments: [] });
 
     expect(design.getState().workload.rps).toBe(7500);
   });
@@ -156,10 +156,10 @@ describe("load", () => {
 
     design.getState().load(chain(), {
       rps: 2000,
-      classes: [{ id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } }],
+      segments: [{ id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } }],
     });
 
-    expect(design.getState().workload.classes[0]?.source).toBe(chain().nodes[0]?.id);
+    expect(design.getState().workload.segments[0]?.source).toBe(chain().nodes[0]?.id);
   });
 });
 

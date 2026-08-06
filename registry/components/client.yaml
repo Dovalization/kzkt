@@ -4,9 +4,9 @@ name: Client
 archetype: client
 category: Traffic & Edge
 summary: >-
-  Where traffic enters the graph. Every traffic class names a source node, and
-  a new design is seeded with one of these because contextual insertion cannot
-  place the first node.
+  Where traffic enters the graph. Every traffic segment names a source node,
+  and a new design is seeded with one of these because contextual insertion
+  cannot place the first node.
 
 doesNot:
   - Does NOT have a capacity ceiling — a client is a source, never a bottleneck

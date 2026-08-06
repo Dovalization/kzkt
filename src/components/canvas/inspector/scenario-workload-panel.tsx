@@ -35,15 +35,15 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
       {simple ? (
         <Row label="Enters at">{sourceLabel(simple.source)}</Row>
       ) : (
-        workload.classes.map((trafficClass) => (
+        workload.segments.map((trafficSegment) => (
           <div
-            key={trafficClass.id}
+            key={trafficSegment.id}
             className="flex items-center gap-2 rounded border border-border/60 p-2"
           >
-            <WeaveSwatch kind={trafficClass.kind ?? "read"} />
-            <span className="flex-1 text-sm">{trafficClass.label}</span>
+            <WeaveSwatch kind={trafficSegment.kind ?? "read"} />
+            <span className="flex-1 text-sm">{trafficSegment.label}</span>
             <span className="text-sm text-muted-foreground">
-              {sourceLabel(trafficClass.source)}
+              {sourceLabel(trafficSegment.source)}
             </span>
           </div>
         ))

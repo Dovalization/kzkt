@@ -10,7 +10,7 @@ requirements:
   - Nothing real
 workload:
   rps: 1000
-  classes:
+  segments:
     - id: default
       label: Traffic
       source: client

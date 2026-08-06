@@ -12,14 +12,14 @@ import type { Design } from "@/design/design";
 
 const REGISTRY = loadComponentRegistry();
 
-/** No class here is a write, and none of these designs has a cache to care. */
-const NO_WRITE_CLASSES: ReadonlySet<string> = new Set();
+/** No segment here is a write, and none of these designs has a cache to care. */
+const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();
 
 /**
  * Direct tests of the classification helpers, in the tradition of
  * `tests/edge.test.ts`'s failure-arithmetic cases — the end-to-end designs that would exercise
  * `oscillating` specifically are hard to construct (the model's one
- * oscillation source is a narrow per-class shedding interaction), so the
+ * oscillation source is a narrow per-segment shedding interaction), so the
  * classifier is proven against synthetic input instead of a full solve.
  */
 describe("classifyStalledOutcome", () => {
@@ -74,10 +74,10 @@ describe("classifyStalledOutcome", () => {
 });
 
 describe("isOscillating", () => {
-  it("sees two classes flipping in antiphase under a flat node total", () => {
-    // The model's one oscillation source IS per-class — share and carries
+  it("sees two segments flipping in antiphase under a flat node total", () => {
+    // The model's one oscillation source IS per-segment — share and carries
     // against proportional shedding — and that mechanism can flip two
-    // classes in opposite directions while the node's total never moves.
+    // segments in opposite directions while the node's total never moves.
     // A detector on totals would let exactly the oscillation damping exists
     // for walk straight past it.
     const previous = new Map([
@@ -102,7 +102,7 @@ describe("isOscillating", () => {
     expect(isOscillating(previous, current)).toBe(true);
   });
 
-  it("stays quiet while every class keeps its direction", () => {
+  it("stays quiet while every segment keeps its direction", () => {
     const previous = new Map([["a", new Map([["reads", 100]])]]);
     const current = new Map([["a", new Map([["reads", 40]])]]);
 
@@ -127,7 +127,7 @@ describe("divergenceAt", () => {
   };
 
   it("picks the node offering the most relative to its own ceiling when one exists", () => {
-    const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_CLASSES);
+    const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_SEGMENTS);
     const offered = new Map([
       ["client", new Map([["default", 100]])],
       // api's rpsPerReplica × 6 replicas is well above this, so this alone
@@ -154,7 +154,7 @@ describe("divergenceAt", () => {
         { id: "echo", component: "traffic.client", replicas: 1 },
       ],
     };
-    const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_CLASSES);
+    const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_SEGMENTS);
     const offered = new Map([
       ["client", new Map([["default", 500]])],
       ["echo", new Map([["default", 2000]])],

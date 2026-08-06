@@ -1,10 +1,10 @@
-import { declaredValues } from "../solver/by-class";
+import { declaredValues } from "../solver/by-segment";
 
 import type { RuleContext } from "./context";
 import type { Container, Edge, NodeInstance } from "@/design/design";
 import type { ComponentDef, ParamSpec } from "@/registry/component";
 import type { EdgePredicate, NodePredicate, NumericPredicate } from "@/registry/rule";
-import type { TrafficClassKind } from "@/simulation/workload";
+import type { TrafficSegmentKind } from "@/simulation/workload";
 
 /**
  * The leaves of the matcher: does this one node, or this one edge, satisfy this
@@ -154,35 +154,35 @@ export const matchesNode = (
 };
 
 /**
- * An absent `carries` means the edge carries every class — the solver's own
- * reading, at `solve.ts`'s `!edge.carries || edge.carries.includes(classId)`.
- * So a predicate naming a class matches an edge that does not restrict itself,
- * because such an edge does carry it.
+ * An absent `carries` means the edge carries every segment — the solver's own
+ * reading, at `node.ts`'s `!edge.carries || edge.carries.includes(segmentId)`.
+ * So a predicate naming a segment matches an edge that does not restrict
+ * itself, because such an edge does carry it.
  */
 const carriesAny = (edge: Edge, expected: string | string[]): boolean => {
   if (edge.carries === undefined) return true;
 
   const wanted = Array.isArray(expected) ? expected : [expected];
-  return wanted.some((classId) => edge.carries?.includes(classId) ?? false);
+  return wanted.some((segmentId) => edge.carries?.includes(segmentId) ?? false);
 };
 
 /**
- * Whether any class of this kind travels this edge.
+ * Whether any segment of this kind travels this edge.
  *
- * Absence of `carries` reads as "every declared class" here too, so an edge
+ * Absence of `carries` reads as "every declared segment" here too, so an edge
  * that restricts itself to nothing carries a write exactly when the workload
- * declares one. A workload with no write class makes this false everywhere,
- * which is the honest answer and not a rule quietly matching nothing: there
- * genuinely are no writes to put on the wrong path.
+ * declares one. A workload with no write segment makes this false
+ * everywhere, which is the honest answer and not a rule quietly matching
+ * nothing: there genuinely are no writes to put on the wrong path.
  */
 const carriesKind = (
   edge: Edge,
-  kind: TrafficClassKind,
-  classKinds: ReadonlyMap<string, TrafficClassKind>,
+  kind: TrafficSegmentKind,
+  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>,
 ): boolean =>
-  [...classKinds].some(
-    ([classId, classKind]) =>
-      classKind === kind && (edge.carries === undefined || edge.carries.includes(classId)),
+  [...segmentKinds].some(
+    ([segmentId, segmentKind]) =>
+      segmentKind === kind && (edge.carries === undefined || edge.carries.includes(segmentId)),
   );
 
 /** Endpoint lookup that tolerates a dangling reference rather than throwing. */
@@ -198,9 +198,9 @@ const matchesEndpoint = (
 };
 
 /**
- * Presence of a `byClass` field, as the answer to `hasRetry` / `hasTimeout`.
+ * Presence of a `bySegment` field, as the answer to `hasRetry` / `hasTimeout`.
  *
- * "Declared for any class", not "declared uniformly" — and emptiness rather
+ * "Declared for any segment", not "declared uniformly" — and emptiness rather
  * than falsiness, because a timeout of `0` is still a timeout and a `0` read as
  * absent would make the one rule about missing timeouts miss the tightest one
  * anybody could set.
@@ -223,11 +223,11 @@ export const matchesEdge = (
   return (
     ifStated(where.mode, (want) => edge.mode === want) &&
     ifStated(where.carries, (want) => carriesAny(edge, want)) &&
-    ifStated(where.carriesKind, (want) => carriesKind(edge, want, context.classKinds)) &&
-    // Any declared class satisfying it is a match. There is one class today, so
-    // the distinction is invisible until there is not — but "some class fans out
-    // past one" is the question, and asking it per named class would need a
-    // class list the predicate does not carry.
+    ifStated(where.carriesKind, (want) => carriesKind(edge, want, context.segmentKinds)) &&
+    // Any declared segment satisfying it is a match. There is one segment
+    // today, so the distinction is invisible until there is not — but "some
+    // segment fans out past one" is the question, and asking it per named
+    // segment would need a segment list the predicate does not carry.
     ifStated(where.fanout, (want) =>
       declaredValues<number>(edge.fanout).some((value) => matchesPredicate(value, want)),
     ) &&

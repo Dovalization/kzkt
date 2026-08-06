@@ -28,7 +28,7 @@ const base = (): Design => ({
       from: { node: "client" },
       to: { node: "api" },
       mode: "sync",
-      fanout: { byClass: { default: 1 } },
+      fanout: { bySegment: { default: 1 } },
     },
   ],
 });

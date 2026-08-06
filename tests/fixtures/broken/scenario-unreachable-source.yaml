@@ -27,7 +27,7 @@ starter:
 
 workload:
   rps: 1000
-  classes:
+  segments:
     - id: reads
       label: Reads
       source: client

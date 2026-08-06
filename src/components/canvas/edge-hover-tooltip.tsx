@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/toolti
 import { trackLevel } from "@/render/edge-layer";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";
-import { writeClassIdsFrom } from "@/simulation/workload";
+import { writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
@@ -36,12 +36,12 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
  *
  * The board draws a track only when traffic is moving and colours it by health,
  * which is exactly the sentence a reader cannot get without opening the
- * inspector and reading the blended, edge-wide numbers off it — `state.byClass`
- * has always had this broken out by kind, `flowTracksOf` already does the
- * per-kind reduction for the render loop, and until now nothing on the board
- * surfaced it. `interaction-store` carried an unread `edge` hover for exactly
- * this reason: "the hit test already distinguishes them and a tooltip is the
- * obvious next reader."
+ * inspector and reading the blended, edge-wide numbers off it —
+ * `state.bySegment` has always had this broken out by kind, `flowTracksOf`
+ * already does the per-kind reduction for the render loop, and until now
+ * nothing on the board surfaced it. `interaction-store` carried an unread
+ * `edge` hover for exactly this reason: "the hit test already distinguishes
+ * them and a tooltip is the obvious next reader."
  *
  * Worst track wins the border, the same precedence the node badge row and the
  * headline p99 use — a reader glancing at the border colour should not have to
@@ -70,15 +70,16 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   if (!edge || !state) return null;
 
   // The same gate `drawEdges` checks before it draws a single dash: the
-  // single-class branch of `flowTracksOf` reports one track unconditionally,
-  // since it has no `byClass` breakdown to find zero traffic in. Without this,
-  // an idle single-class edge would raise a panel for a track nothing drew.
+  // single-segment branch of `flowTracksOf` reports one track unconditionally,
+  // since it has no `bySegment` breakdown to find zero traffic in. Without
+  // this, an idle single-segment edge would raise a panel for a track nothing
+  // drew.
   if (state.attemptedRps <= 0) return null;
 
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
-  // every class is either a read or a write, so the two kinds partition the
+  // every segment is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = flowTracksOf(state, writeClassIdsFrom(workload));
+  const tracks = flowTracksOf(state, writeSegmentIdsFrom(workload));
 
   const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
     (level, track) => worseOf(level, trackLevel(track)),

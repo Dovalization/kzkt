@@ -1,7 +1,7 @@
-import { writeClassIdsFrom } from "../workload";
-import { type ClassRates, ratesAt, totalFrom } from "./by-class";
+import { writeSegmentIdsFrom } from "../workload";
+import { ratesAt, type SegmentRates, totalRate } from "./by-segment";
 import { edgeStates, interpolateP95 } from "./edge";
-import { buildDesignIndex, classIdsFrom, entryRates, type Flow, propagate } from "./graph";
+import { buildDesignIndex, entryRates, type Flow, propagate, segmentIdsFrom } from "./graph";
 import { contributorsTo, nodeStateFrom, type SettledNode } from "./node";
 
 import type { ComponentDef } from "@/registry/component";
@@ -27,10 +27,10 @@ import type {
  * re-derive results) and what makes a diff meaningful (any difference in the
  * output is attributable to a difference in the input).
  *
- * Per class from the first line, because retrofitting classes onto a scalar
- * solver means touching every line of it — and the per-class breakdown is the
- * whole payoff: "at 320%, of which 78% is analytics reads" points at a fix,
- * where "at 320%" points at a shrug.
+ * Per segment from the first line, because retrofitting segments onto a
+ * scalar solver means touching every line of it — and the per-segment
+ * breakdown is the whole payoff: "at 320%, of which 78% is analytics reads"
+ * points at a fix, where "at 320%" points at a shrug.
  */
 
 export interface SolveOptions {
@@ -39,10 +39,14 @@ export interface SolveOptions {
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
-  const designIndex = buildDesignIndex(input.design, components, writeClassIdsFrom(input.workload));
+  const designIndex = buildDesignIndex(
+    input.design,
+    components,
+    writeSegmentIdsFrom(input.workload),
+  );
   const entries = entryRates(input);
-  const classIds = classIdsFrom(input);
-  const flow = propagate(designIndex, entries, classIds);
+  const segmentIds = segmentIdsFrom(input);
+  const flow = propagate(designIndex, entries, segmentIds);
 
   // Latency has to resolve across the whole graph before any node's status can
   // be decided, because a caller's occupancy depends on how long its callees
@@ -50,9 +54,9 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   // the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
-      const offeredByClass = ratesAt(flow.offered, nodeId);
-      const servedByClass = ratesAt(flow.served, nodeId);
-      const offeredRps = totalFrom(offeredByClass);
+      const offeredBySegment = ratesAt(flow.offered, nodeId);
+      const servedBySegment = ratesAt(flow.served, nodeId);
+      const offeredRps = totalRate(offeredBySegment);
 
       return [
         nodeId,
@@ -61,10 +65,10 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           archetype: entry.component?.archetype,
           resolved: entry.resolved,
           capacity: entry.capacity,
-          offeredByClass,
-          servedByClass,
+          offeredBySegment,
+          servedBySegment,
           offeredRps,
-          servedRps: totalFrom(servedByClass),
+          servedRps: totalRate(servedBySegment),
           utilisation:
             entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
@@ -73,40 +77,45 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }),
   );
 
-  // The worst class's walk is the node's one number. Latency is per-class in
-  // the ways the schema is — `carries` zeroes a class's reach down an edge,
-  // and `timeoutMs`/`retry`/`fanout` are all `ByClass` — so classes can walk
-  // different waits through the same node, and `NodeState.latencyMs` has one
-  // line to show for it. The maximum is the honest single answer: a face that
-  // showed the first-declared class's latency would go green the moment the
-  // slow traffic was declared second.
-  const worstClassValue = (byNodeClass: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
-    Math.max(0, ...ratesAt(byNodeClass, nodeId).values());
+  // The worst segment's walk is the node's one number. Latency is
+  // per-segment in the ways the schema is — `carries` zeroes a segment's
+  // reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
+  // `BySegment` — so segments can walk different waits through the same
+  // node, and `NodeState.latencyMs` has one line to show for it. The maximum
+  // is the honest single answer: a face that showed the first-declared
+  // segment's latency would go green the moment the slow traffic was
+  // declared second.
+  const worstSegmentValue = (
+    byNodeSegment: ReadonlyMap<string, SegmentRates>,
+    nodeId: string,
+  ): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
 
-  const latencyOf = (nodeId: string) => worstClassValue(flow.latencyByNodeClass, nodeId);
+  const latencyOf = (nodeId: string) => worstSegmentValue(flow.latencyByNodeSegment, nodeId);
 
   /**
-   * The split belonging to the class that PRODUCED `latencyMs`, not a split
+   * The split belonging to the segment that PRODUCED `latencyMs`, not a split
    * collapsed on its own.
    *
-   * Per-term maxima would not sum to the total — the slowest class downstream
-   * need not be the one queueing hardest — so the card would show three bars
-   * adding up to more than the number beside them.
+   * Per-term maxima would not sum to the total — the slowest segment
+   * downstream need not be the one queueing hardest — so the card would show
+   * three bars adding up to more than the number beside them.
    */
   const latencySplitOf = (nodeId: string): LatencySplit | undefined => {
-    const byClass = flow.latencyByNodeClass.get(nodeId);
-    const splits = flow.latencySplitByNodeClass.get(nodeId);
-    if (!byClass || !splits) return undefined;
+    const bySegment = flow.latencyByNodeSegment.get(nodeId);
+    const splits = flow.latencySplitByNodeSegment.get(nodeId);
+    if (!bySegment || !splits) return undefined;
 
-    const worst = [...byClass.entries()].reduce<{ classId: string; latencyMs: number } | undefined>(
-      (slowest, [classId, latencyMs]) =>
-        slowest && slowest.latencyMs >= latencyMs ? slowest : { classId, latencyMs },
+    const worst = [...bySegment.entries()].reduce<
+      { segmentId: string; latencyMs: number } | undefined
+    >(
+      (slowest, [segmentId, latencyMs]) =>
+        slowest && slowest.latencyMs >= latencyMs ? slowest : { segmentId, latencyMs },
       undefined,
     );
 
-    return worst ? splits.get(worst.classId) : undefined;
+    return worst ? splits.get(worst.segmentId) : undefined;
   };
-  const latencyP50Of = (nodeId: string) => worstClassValue(flow.latencyP50ByNodeClass, nodeId);
+  const latencyP50Of = (nodeId: string) => worstSegmentValue(flow.latencyP50ByNodeSegment, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
@@ -114,10 +123,10 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       nodeStateFrom(settled, {
         latencyMs: latencyOf(nodeId),
         latencySplit: latencySplitOf(nodeId),
-        failureByClass: ratesAt(flow.failureByNodeClass, nodeId),
-        failureBreakdownByClass: flow.failureBreakdownByNodeClass.get(nodeId) ?? new Map(),
-        latencyByClass: ratesAt(flow.latencyByNodeClass, nodeId),
-        latencyP50ByClass: ratesAt(flow.latencyP50ByNodeClass, nodeId),
+        failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
+        failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
+        latencyBySegment: ratesAt(flow.latencyByNodeSegment, nodeId),
+        latencyP50BySegment: ratesAt(flow.latencyP50ByNodeSegment, nodeId),
         contributors: contributorsTo(nodeId, input.design, designIndex, flow),
       }),
     ]),
@@ -132,7 +141,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries, latencyP50Of, flow.failureByNodeClass),
+    system: systemMetrics(nodes, entries, latencyP50Of, flow.failureByNodeSegment),
     findings: solveFindings(flow),
   };
 }
@@ -146,24 +155,24 @@ const systemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
   entryLatencyP50: (nodeId: string) => number,
-  failureByNodeClass: ReadonlyMap<string, ClassRates>,
+  failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
 ): SolveResult["system"] => {
-  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalFrom(rates), 0);
+  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalRate(rates), 0);
 
   // The longest synchronous path from any entry point, which is what a caller
   // actually waits for. Latencies already include downstream, so the entry
   // nodes carry the whole path. Each quantile takes its own maximum: the
   // slowest path at the median need not be the slowest at the tail.
   //
-  // A maximum over CLASSES as well, because `NodeState.latencyMs` is already
-  // the worst class's. Stated rather than left to be discovered: with a second
-  // class this headline is the slowest class's tail regardless of how little
-  // traffic it carries, so a nightly batch at half a percent of the load owns
-  // the number the header shows.
+  // A maximum over SEGMENTS as well, because `NodeState.latencyMs` is already
+  // the worst segment's. Stated rather than left to be discovered: with a
+  // second segment this headline is the slowest segment's tail regardless of
+  // how little traffic it carries, so a nightly batch at half a percent of
+  // the load owns the number the header shows.
   //
   // Left as the maximum on purpose. The walk gates a child out of a quantile
   // when its reach falls under 1−q, and the same gate applied here would be
-  // consistent — but it needs a rule for the case where no class clears the
+  // consistent — but it needs a rule for the case where no segment clears the
   // bar, it puts a second step-change into a headline number, and overstating
   // a tail is the safe direction for a tool whose whole claim is that it does
   // not overclaim. A real decision, not an oversight.
@@ -185,8 +194,8 @@ const systemMetrics = (
     (sum, [nodeId, rates]) =>
       sum +
       [...rates].reduce(
-        (nodeSum, [classId, rps]) =>
-          nodeSum + rps * (ratesAt(failureByNodeClass, nodeId).get(classId) ?? 0),
+        (nodeSum, [segmentId, rps]) =>
+          nodeSum + rps * (ratesAt(failureByNodeSegment, nodeId).get(segmentId) ?? 0),
         0,
       ),
     0,
@@ -339,7 +348,7 @@ const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
     message: (facts) =>
       `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstOf(facts)}`,
     explain:
-      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-class fan-out, share or `carries` combined with proportional shedding, where one class's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
+      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
     when: ({ flow }) => flow.outcome === "oscillating",
     subjects: divergentNode,
   },

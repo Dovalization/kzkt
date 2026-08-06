@@ -5,20 +5,20 @@ import { flowKindsOf, flowTracksOf } from "@/board/edge-marks";
 import type { EdgeState } from "@/simulation/output";
 
 /**
- * Rates only. `byClass` also carries a per-class `timeoutRate`, and these cases
- * are about which classes are MOVING — filling it in at every call site would
- * put a number in the fixture that no assertion here reads.
+ * Rates only. `bySegment` also carries a per-segment `timeoutRate`, and these
+ * cases are about which segments are MOVING — filling it in at every call
+ * site would put a number in the fixture that no assertion here reads.
  */
-type ClassRates = Record<string, { attemptedRps: number; baseRps: number }>;
+type SegmentRates = Record<string, { attemptedRps: number; baseRps: number }>;
 
-const stateWith = (byClass: ClassRates | undefined): EdgeState => ({
-  attemptedRps: Object.values(byClass ?? {}).reduce((sum, each) => sum + each.attemptedRps, 0),
+const stateWith = (bySegment: SegmentRates | undefined): EdgeState => ({
+  attemptedRps: Object.values(bySegment ?? {}).reduce((sum, each) => sum + each.attemptedRps, 0),
   baseRps: 0,
-  ...(byClass
+  ...(bySegment
     ? {
-        byClass: Object.fromEntries(
-          Object.entries(byClass).map(([classId, rates]) => [
-            classId,
+        bySegment: Object.fromEntries(
+          Object.entries(bySegment).map(([segmentId, rates]) => [
+            segmentId,
             { ...rates, timeoutRate: 0 },
           ]),
         ),
@@ -31,10 +31,11 @@ const stateWith = (byClass: ClassRates | undefined): EdgeState => ({
 const WRITES = new Set(["writes"]);
 
 /**
- * The edge colour is driven by the solver's per-class rates rather than by
+ * The edge colour is driven by the solver's per-segment rates rather than by
  * `Edge.carries` directly, and these are the three cases that made that the
- * right source: an omitted `carries` means all classes, a declared class can be
- * carried at zero, and a workload can name its write class anything.
+ * right source: an omitted `carries` means all segments, a declared segment
+ * can be carried at zero, and a workload can name its write segment
+ * anything.
  */
 describe("the kinds flowing on an edge", () => {
   it("reads a mixed edge as both, which is what draws two trains", () => {
@@ -58,10 +59,11 @@ describe("the kinds flowing on an edge", () => {
     );
   });
 
-  it("ignores a class carried at zero, because nothing is flowing on it", () => {
-    // `carries` can name a class the branch never routes any of — a `share` of
-    // zero, or a source that cannot reach this edge. Colouring by set membership
-    // would have painted this magenta with no write traffic on it at all.
+  it("ignores a segment carried at zero, because nothing is flowing on it", () => {
+    // `carries` can name a segment the branch never routes any of — a
+    // `share` of zero, or a source that cannot reach this edge. Colouring by
+    // set membership would have painted this magenta with no write traffic
+    // on it at all.
     expect(
       flowKindsOf(
         stateWith({
@@ -73,10 +75,10 @@ describe("the kinds flowing on an edge", () => {
     ).toEqual({ hasReads: true, hasWrites: false });
   });
 
-  it("treats an unnamed class as a read, the default `kind` itself takes", () => {
-    // A workload spelling its write class `mutations` and this set knowing only
-    // `writes` must not fail closed into "no kinds at all" — an edge with no
-    // train would look like an edge with no traffic.
+  it("treats an unnamed segment as a read, the default `kind` itself takes", () => {
+    // A workload spelling its write segment `mutations` and this set knowing
+    // only `writes` must not fail closed into "no kinds at all" — an edge
+    // with no train would look like an edge with no traffic.
     expect(
       flowKindsOf(stateWith({ mutations: { attemptedRps: 600, baseRps: 600 } }), WRITES),
     ).toEqual({ hasReads: true, hasWrites: false });
@@ -93,19 +95,20 @@ describe("the kinds flowing on an edge", () => {
 /**
  * The tracks an edge draws, and the health each one carries.
  *
- * This is the reason the per-class `timeoutRate` was published. An edge has ONE
- * headline `timeoutRate` and ONE `amplification`, both averaged across every
- * class it carries — so a cache edge whose writes are timing out while its reads
- * sail through reports a single blended number. Two tracks, each with its own
- * health, is the only shape that can say which half is which.
+ * This is the reason the per-segment `timeoutRate` was published. An edge
+ * has ONE headline `timeoutRate` and ONE `amplification`, both averaged
+ * across every segment it carries — so a cache edge whose writes are timing
+ * out while its reads sail through reports a single blended number. Two
+ * tracks, each with its own health, is the only shape that can say which
+ * half is which.
  */
 describe("the tracks an edge draws", () => {
   const trackFor = (state: EdgeState, kind: "read" | "write") =>
     flowTracksOf(state, WRITES).find((track) => track.kind === kind);
 
-  it("draws one read track for a workload with no class breakdown", () => {
-    // The single-class case: the edge's own headline IS the one track's health,
-    // because there is nothing to average over.
+  it("draws one read track for a workload with no segment breakdown", () => {
+    // The single-segment case: the edge's own headline IS the one track's
+    // health, because there is nothing to average over.
     const tracks = flowTracksOf(
       { attemptedRps: 100, baseRps: 80, amplification: 1.25, timeoutRate: 0.4 },
       WRITES,
@@ -126,7 +129,7 @@ describe("the tracks an edge draws", () => {
     });
     const withLosses: EdgeState = {
       ...state,
-      byClass: {
+      bySegment: {
         default: { attemptedRps: 700, baseRps: 700, timeoutRate: 0 },
         writes: { attemptedRps: 300, baseRps: 300, timeoutRate: 0.4 },
       },
@@ -136,15 +139,15 @@ describe("the tracks an edge draws", () => {
     expect(trackFor(withLosses, "write")?.losing).toBeCloseTo(0.4, 9);
   });
 
-  it("weights within a kind rather than across all classes", () => {
-    // Two read classes of unequal size: the read track's rate is theirs alone,
-    // attempt-weighted, and the write class does not enter it.
+  it("weights within a kind rather than across all segments", () => {
+    // Two read segments of unequal size: the read track's rate is theirs
+    // alone, attempt-weighted, and the write segment does not enter it.
     const state: EdgeState = {
       attemptedRps: 1000,
       baseRps: 1000,
       amplification: 1,
       timeoutRate: 0,
-      byClass: {
+      bySegment: {
         default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2 },
         analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6 },
         writes: { attemptedRps: 1000, baseRps: 1000, timeoutRate: 1 },
@@ -161,7 +164,7 @@ describe("the tracks an edge draws", () => {
       baseRps: 1000,
       amplification: 1.4,
       timeoutRate: 0,
-      byClass: {
+      bySegment: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 900, baseRps: 500, timeoutRate: 0 },
       },
@@ -179,7 +182,7 @@ describe("the tracks an edge draws", () => {
       baseRps: 500,
       amplification: 1,
       timeoutRate: 0,
-      byClass: {
+      bySegment: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 0, baseRps: 0, timeoutRate: 0 },
       },

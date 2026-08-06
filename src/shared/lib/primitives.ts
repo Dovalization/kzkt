@@ -4,7 +4,7 @@ import { z } from "zod";
  * The shared kernel: the vocabulary every context is built from.
  *
  * Four things and no more, which is what makes it a kernel rather than a
- * dumping ground — a unit, a number, a per-class value, and the header every
+ * dumping ground — a unit, a number, a per-segment value, and the header every
  * contributed file carries. Everything else that used to sit beside them is
  * owned by exactly one context and has gone there.
  *
@@ -14,8 +14,8 @@ import { z } from "zod";
  * definition of a shared kernel; putting it in either would make the other
  * import a context it otherwise has no business knowing.
  *
- * `SchemaFileBase` and `byClass` are construction material rather than part of
- * any document format.
+ * `SchemaFileBase` and `bySegment` are construction material rather than part
+ * of any document format.
  */
 
 export const Unit = z.enum(["rps", "ms", "bytes", "percent", "count", "usd_month"]);
@@ -48,16 +48,16 @@ export const NumericValue = z.number();
 export type NumericValue = z.infer<typeof NumericValue>;
 
 /**
- * A value that is either uniform across traffic classes, or specified per class.
+ * A value that is either uniform across traffic segments, or specified per segment.
  *
- * One helper rather than parallel fields, so adding a class never means adding
- * a property. Omitted classes fall back to the uniform value.
+ * One helper rather than parallel fields, so adding a segment never means adding
+ * a property. Omitted segments fall back to the uniform value.
  */
-export const byClass = <T extends z.ZodType>(inner: T) =>
+export const bySegment = <T extends z.ZodType>(inner: T) =>
   z.union([
     inner,
     z.object({
-      byClass: z.record(z.string(), inner),
+      bySegment: z.record(z.string(), inner),
       default: inner.optional(),
     }),
   ]);

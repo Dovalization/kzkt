@@ -100,7 +100,7 @@ describe("the milestone chain", () => {
       ...at(8),
       workload: {
         rps: 2000,
-        classes: [{ id: "batch", label: "Nightly batch", source: "api", rate: { rps: 500 } }],
+        segments: [{ id: "batch", label: "Nightly batch", source: "api", rate: { rps: 500 } }],
       },
     };
 
@@ -140,17 +140,17 @@ describe("saturation", () => {
     expect(insideBand?.servedRps).toBeLessThan(insideBand?.offeredRps ?? 0);
   });
 
-  it("sheds every class in proportion rather than choosing between them", () => {
+  it("sheds every segment in proportion rather than choosing between them", () => {
     // `servedFraction` computes one fraction and applies it to the whole
-    // vector, which was a decision — "picking which class to sacrifice is
-    // priority shedding, a different feature" — and, with one class, a
-    // decision nothing could tell apart from any other. Two classes at 3:1
+    // vector, which was a decision — "picking which segment to sacrifice is
+    // priority shedding, a different feature" — and, with one segment, a
+    // decision nothing could tell apart from any other. Two segments at 3:1
     // come out the far side still at 3:1.
     const skewed: SolveInput = {
       ...at(8),
       workload: {
         rps: 2000,
-        classes: [
+        segments: [
           { id: "bulk", label: "Bulk", source: "client", rate: { share: 0.75 } },
           { id: "thin", label: "Thin", source: "client", rate: { share: 0.25 } },
         ],
@@ -160,7 +160,10 @@ describe("saturation", () => {
     if (!db) throw new Error("db should be in the result");
 
     expect(db.servedRps).toBeLessThan(db.offeredRps);
-    expect(db.byClass?.bulk?.servedRps ?? 0).toBeCloseTo((db.byClass?.thin?.servedRps ?? 0) * 3, 6);
+    expect(db.bySegment?.bulk?.servedRps ?? 0).toBeCloseTo(
+      (db.bySegment?.thin?.servedRps ?? 0) * 3,
+      6,
+    );
   });
 
   it("leaves a component that declares no threshold shedding only at capacity", () => {
@@ -426,31 +429,32 @@ describe("backpressure", () => {
     expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
   });
 
-  it("charges a slow minority class only the traffic it carries", () => {
-    // Little's Law summed over classes, `L = Σ λ_c W_c`, rather than the total
-    // served rate against the worst class's wait.
+  it("charges a slow minority segment only the traffic it carries", () => {
+    // Little's Law summed over segments, `L = Σ λ_c W_c`, rather than the
+    // total served rate against the worst segment's wait.
     //
     // Both solves below put IDENTICAL load on the store and leave the app
-    // server serving the same 16,000 rps with the same worst-class wait — a
-    // per-class timeout truncates one class's wait without touching what
-    // either class costs the store, since `attempts: 1` makes the load
-    // multiplier exactly 1 whatever the failure rate. So the only thing that
-    // differs is the mix, and under the scalar form these two were equal:
-    // 16,000 charged the slow class's wait, on the strength of 1,600 rps.
+    // server serving the same 16,000 rps with the same worst-segment wait —
+    // a per-segment timeout truncates one segment's wait without touching
+    // what either segment costs the store, since `attempts: 1` makes the
+    // load multiplier exactly 1 whatever the failure rate. So the only thing
+    // that differs is the mix, and under the scalar form these two were
+    // equal: 16,000 charged the slow segment's wait, on the strength of
+    // 1,600 rps.
     const base = chain(roomy, undefined, tightWorkers);
     const storeEdge = base.edges[1];
     if (!storeEdge) throw new Error("the chain should have an api → db edge");
 
     const design: Design = {
       ...base,
-      edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { byClass: { fast: 5 } } }],
+      edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { bySegment: { fast: 5 } } }],
     };
-    const slowClass = { id: "slow", label: "Slow", source: "client" };
+    const slowSegment = { id: "slow", label: "Slow", source: "client" };
 
     const allSlow = solve(
       {
         ...at(8, design),
-        workload: { rps: 2000, classes: [{ ...slowClass, rate: { share: 1 } }] },
+        workload: { rps: 2000, segments: [{ ...slowSegment, rate: { share: 1 } }] },
       },
       components,
     );
@@ -459,9 +463,9 @@ describe("backpressure", () => {
         ...at(8, design),
         workload: {
           rps: 2000,
-          classes: [
+          segments: [
             { id: "fast", label: "Fast", source: "client", rate: { share: 0.9 } },
-            { ...slowClass, rate: { share: 0.1 } },
+            { ...slowSegment, rate: { share: 0.1 } },
           ],
         },
       },
@@ -472,7 +476,7 @@ describe("backpressure", () => {
     expect(mostlyFast.nodes.db?.offeredRps).toBeCloseTo(allSlow.nodes.db?.offeredRps ?? 0, 6);
     expect(mostlyFast.nodes.api?.servedRps).toBeCloseTo(allSlow.nodes.api?.servedRps ?? 0, 6);
     // And the same number on the node's face, because that one is the worst
-    // class's and the slow class is present in both.
+    // segment's and the slow segment is present in both.
     expect(mostlyFast.nodes.api?.latencyMs).toBeCloseTo(allSlow.nodes.api?.latencyMs ?? 0, 6);
 
     // The occupancy behind it is not the same, and that is the fix.
@@ -529,15 +533,16 @@ describe("a cache on the read path", () => {
     expect(result.nodes.cache?.errorRate ?? 1).toBeLessThan(0.16);
   });
 
-  it("does not absorb a write class", () => {
+  it("does not absorb a write segment", () => {
     // `cache.yaml`'s own words: "Does NOT help writes — every write still
     // reaches the datastore behind it." The model said otherwise for as long
-    // as a class was an opaque id and `hitRate` was one number — a write class
-    // would have been absorbed at the read hit rate, and the rule that quotes
-    // that line would have fired on a board whose numbers contradicted it.
+    // as a segment was an opaque id and `hitRate` was one number — a write
+    // segment would have been absorbed at the read hit rate, and the rule
+    // that quotes that line would have fired on a board whose numbers
+    // contradicted it.
     const halfWrites: WorkloadSpec = {
       rps: 2000,
-      classes: [
+      segments: [
         { id: "read", label: "Reads", source: "client", rate: { share: 0.5 } },
         { id: "write", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
       ],
@@ -547,16 +552,16 @@ describe("a cache on the read path", () => {
     // Every write reaches the store; 15% of reads do. So of 2000 rps offered
     // at the cache, the store sees 1000 + 150 rather than 15% of everything.
     expect(result.nodes.db?.offeredRps ?? 0).toBeCloseTo(1150, 0);
-    expect(result.nodes.db?.byClass?.write?.offeredRps ?? 0).toBeCloseTo(1000, 0);
-    expect(result.nodes.db?.byClass?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
+    expect(result.nodes.db?.bySegment?.write?.offeredRps ?? 0).toBeCloseTo(1000, 0);
+    expect(result.nodes.db?.bySegment?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
   });
 
-  it("still absorbs a class that declares no kind", () => {
+  it("still absorbs a segment that declares no kind", () => {
     // The default that keeps every workload written before `kind` existed
     // meaning exactly what it meant. Absent is read, not unknown.
     const untyped: WorkloadSpec = {
       rps: 2000,
-      classes: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+      segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
     const result = solve({ ...at(1, cachedChain(0.85)), workload: untyped }, components);
 
@@ -603,7 +608,7 @@ describe("the leader bound", () => {
 
 describe("the headline availability", () => {
   it("is the walked failure at the entry, not hop-counted shedding", () => {
-    // One entry, one class: the system's error rate IS the client's — the
+    // One entry, one segment: the system's error rate IS the client's — the
     // chance a request that entered ultimately failed. The old headline
     // summed offered−served over every node, which counted a request once
     // per hop and never saw baseErrorRate or timeouts at all.
@@ -941,7 +946,7 @@ describe("retries and timeouts", () => {
     // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps design.
     const tinyWorkload: SolveInput["workload"] = {
       rps: 5,
-      classes: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
+      segments: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
     };
 
     const result = solve(
@@ -1232,11 +1237,12 @@ describe("the latency breakdown", () => {
 });
 
 describe("the error breakdown", () => {
-  // `createDefaultWorkload` puts every request in one class, so the offered
-  // weighting `errorBreakdown` combines across classes with is a no-op here —
-  // there is only one class to weight. `combineFailures(own, inherited)` can
-  // therefore reconstruct `errorRate` exactly, which is not true in general
-  // once a second class is declared; see `offeredWeightedBreakdown`.
+  // `createDefaultWorkload` puts every request in one segment, so the
+  // offered weighting `errorBreakdown` combines across segments with is a
+  // no-op here — there is only one segment to weight.
+  // `combineFailures(own, inherited)` can therefore reconstruct `errorRate`
+  // exactly, which is not true in general once a second segment is
+  // declared; see `offeredWeightedBreakdown`.
   it("reconstructs the error rate it explains, at every node and every load", () => {
     [1, 4, 8, 16].forEach((factor) => {
       const result = solve(at(factor), components);

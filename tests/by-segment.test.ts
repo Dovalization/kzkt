@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+
+import { forSegment, mergeBySegment } from "@/simulation/solver/by-segment";
+
+import type { RetryPolicy } from "@/design/design";
+
+/**
+ * The write half of the `bySegment` shape, which had no tests because it
+ * lived in a component and no component here is tested. It moved into the
+ * engine for that reason: it is a rule about the schema's shape, not about a
+ * panel, and the bug it carried was only reachable once a second traffic
+ * segment existed.
+ */
+
+const SEGMENTS = ["read", "write"];
+
+describe("mergeBySegment", () => {
+  it("keeps the other segments at the uniform scalar rather than dropping them", () => {
+    // The bug, reproduced in the browser the day a second segment could exist:
+    // an edge declaring `fanout: 3` and a fan-out edit on reads left writes
+    // falling back to 1, because the scalar was replaced by a wrapper naming
+    // only the segment being edited.
+    const merged = mergeBySegment<number>(3, "read", 5, SEGMENTS);
+
+    expect(forSegment(merged, "read")).toBe(5);
+    expect(forSegment(merged, "write")).toBe(3);
+  });
+
+  it("leaves the other segments alone when the value is already per segment", () => {
+    const merged = mergeBySegment<number>(
+      { bySegment: { read: 2, write: 7 } },
+      "read",
+      5,
+      SEGMENTS,
+    );
+
+    expect(forSegment(merged, "read")).toBe(5);
+    expect(forSegment(merged, "write")).toBe(7);
+  });
+
+  it("materialises a declared default instead of carrying it forward", () => {
+    // A `default` survives as values, not as a fallback — which is what makes
+    // the clear below able to mean anything.
+    const merged = mergeBySegment<number>(
+      { bySegment: { read: 2 }, default: 9 },
+      "read",
+      5,
+      SEGMENTS,
+    );
+
+    expect(forSegment(merged, "read")).toBe(5);
+    expect(forSegment(merged, "write")).toBe(9);
+  });
+
+  it("clears one segment without restoring it through a fallback", () => {
+    // The reason `default` was rejected as the representation. Keeping the
+    // scalar as `default` would make this read 500 again, and "no timeout on
+    // reads" and "the old timeout on reads" are not the same edge.
+    const merged = mergeBySegment<number>(500, "read", undefined, SEGMENTS);
+
+    expect(forSegment(merged, "read")).toBeUndefined();
+    expect(forSegment(merged, "write")).toBe(500);
+  });
+
+  it("returns nothing once every segment is cleared", () => {
+    const oneLeft = mergeBySegment<number>(500, "read", undefined, SEGMENTS);
+
+    expect(mergeBySegment<number>(oneLeft, "write", undefined, SEGMENTS)).toBeUndefined();
+  });
+
+  it("sets a segment on a field nothing declared", () => {
+    const merged = mergeBySegment<number>(undefined, "read", 250, SEGMENTS);
+
+    expect(forSegment(merged, "read")).toBe(250);
+    expect(forSegment(merged, "write")).toBeUndefined();
+  });
+
+  it("carries object values per segment, not just numbers", () => {
+    const merged = mergeBySegment<RetryPolicy>({ attempts: 3 }, "read", { attempts: 5 }, SEGMENTS);
+
+    expect(forSegment(merged, "read")?.attempts).toBe(5);
+    expect(forSegment(merged, "write")?.attempts).toBe(3);
+  });
+
+  it("ignores a segment the workload no longer declares", () => {
+    // A segment removed in the workload panel leaves its key behind on every
+    // edge that named it. Spreading across the DECLARED ids drops it rather
+    // than preserving a value nothing can read.
+    const merged = mergeBySegment<number>(
+      { bySegment: { read: 2, retired: 8 } },
+      "read",
+      5,
+      SEGMENTS,
+    );
+
+    expect(forSegment(merged, "retired")).toBeUndefined();
+  });
+});

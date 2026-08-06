@@ -139,7 +139,7 @@ export interface ErrorBreakdown {
 }
 
 export interface NodeState {
-  /** Totals across all classes. */
+  /** Totals across all segments. */
   offeredRps: number;
   servedRps: number;
   /**
@@ -147,13 +147,13 @@ export interface NodeState {
    * "at 320%, of which 78% is analytics reads" is a finding that points at a
    * fix. A scalar can never produce it.
    */
-  byClass?: Record<string, { offeredRps: number; servedRps: number; errorRate: number }>;
+  bySegment?: Record<string, { offeredRps: number; servedRps: number; errorRate: number }>;
   utilisation: number; // >1 means saturated
   queueDepth: number;
   latencyMs: number;
   /**
-   * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same class
-   * that produced it rather than collapsed separately.
+   * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same
+   * segment that produced it rather than collapsed separately.
    *
    * "343ms" cannot answer the question a reader actually has, which is whether
    * this node is slow or WAITING on something slow — and those have different
@@ -264,15 +264,15 @@ export interface Derivation {
   terms: { label: string; value: number; unit?: Unit; fromEdge?: string }[];
   result: number;
   /** Upstream edges contributing load, largest first. Clickable in the UI. */
-  contributors?: { edgeId: string; classId?: string; rps: number; sharePct: number }[];
+  contributors?: { edgeId: string; segmentId?: string; rps: number; sharePct: number }[];
 }
 
 export interface EdgeState {
   attemptedRps: number; // includes retries
   baseRps: number; // excludes retries
   /**
-   * Per class, and `timeoutRate` is here for the same reason `callerWaitMs` is:
-   * `edge-states` computes it per class and then collapses it.
+   * Per segment, and `timeoutRate` is here for the same reason `callerWaitMs`
+   * is: `edge.ts` computes it per segment and then collapses it.
    *
    * The collapse is attempt-weighted and stays — an edge has one headline. What
    * it costs is the ASYMMETRY, and that asymmetry is central to this model
@@ -282,9 +282,9 @@ export interface EdgeState {
    * through has one blended number and no way to say which half is which.
    *
    * `amplification` is not repeated here because it already falls out —
-   * `attemptedRps / baseRps` for the class is the class's amplification.
+   * `attemptedRps / baseRps` for the segment is the segment's amplification.
    */
-  byClass?: Record<string, { attemptedRps: number; baseRps: number; timeoutRate: number }>;
+  bySegment?: Record<string, { attemptedRps: number; baseRps: number; timeoutRate: number }>;
   amplification: number; // attempted / base — the retry-storm number
   timeoutRate: number;
   /**

@@ -1,4 +1,4 @@
-import { type ClassRates, ratesAt } from "./by-class";
+import { ratesAt, type SegmentRates } from "./by-segment";
 import { edgeContribution, meanFrom } from "./edge";
 
 import type { DesignIndex, Flow } from "./graph";
@@ -353,8 +353,8 @@ export interface SettledNode {
   archetype: Archetype | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
-  offeredByClass: ClassRates;
-  servedByClass: ClassRates;
+  offeredBySegment: SegmentRates;
+  servedBySegment: SegmentRates;
   offeredRps: number;
   servedRps: number;
   utilisation: number;
@@ -409,17 +409,17 @@ export const contributorsTo = (
       const sourceEntry = designIndex.nodes.get(edge.from.node);
 
       return [...ratesAt(flow.served, edge.from.node)]
-        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-        .map(([classId, rate]) => ({
+        .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
+        .map(([segmentId, rate]) => ({
           edgeId: edge.id,
-          classId,
+          segmentId,
           rps: edgeContribution(
             edge,
-            classId,
+            segmentId,
             rate,
             sourceEntry?.component,
             sourceEntry?.resolved,
-            designIndex.writeClassIds.has(classId),
+            designIndex.writeSegmentIds.has(segmentId),
           ),
         }));
     })
@@ -449,19 +449,20 @@ const evenlyDistributedUtilisationFrom = (capacity: Capacity, offeredRps: number
   capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
 
 /**
- * One failure rate for a node that has one per class, weighted by how much load
- * each class carries.
+ * One failure rate for a node that has one per segment, weighted by how much
+ * load each segment carries.
  *
- * `NodeState.errorRate` has no class dimension to key off, so a class carrying
- * most of the traffic should dominate it — the same weighting `edgeStates` uses
- * for `EdgeState.timeoutRate`, for the same reason. An unweighted mean would let
- * a trickle of failing batch traffic read as though the whole node were failing.
+ * `NodeState.errorRate` has no segment dimension to key off, so a segment
+ * carrying most of the traffic should dominate it — the same weighting
+ * `edgeStates` uses for `EdgeState.timeoutRate`, for the same reason. An
+ * unweighted mean would let a trickle of failing batch traffic read as though
+ * the whole node were failing.
  */
-const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates): number => {
+const offeredWeightedFailure = (settled: SettledNode, failureBySegment: SegmentRates): number => {
   if (settled.offeredRps <= 0) return 0;
 
-  const weighted = [...settled.offeredByClass].reduce(
-    (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
+  const weighted = [...settled.offeredBySegment].reduce(
+    (sum, [segmentId, rate]) => sum + (failureBySegment.get(segmentId) ?? 0) * rate,
     0,
   );
 
@@ -472,21 +473,21 @@ const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates
  * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
  *
  * Weighting `ownRate` and `inheritedRate` separately and combining the two
- * results afterward is not the same number `combineFailures` on each class's
- * total would give — that product does not distribute over an average — so
- * `errorBreakdown` on the card is an approximation of `errorRate`'s own
- * class mix, not a reconstruction of it. Each half is still an honest
- * offered-weighted reading of what it names.
+ * results afterward is not the same number `combineFailures` on each
+ * segment's total would give — that product does not distribute over an
+ * average — so `errorBreakdown` on the card is an approximation of
+ * `errorRate`'s own segment mix, not a reconstruction of it. Each half is
+ * still an honest offered-weighted reading of what it names.
  */
 const offeredWeightedBreakdown = (
   settled: SettledNode,
-  breakdownByClass: ReadonlyMap<string, ErrorBreakdown>,
+  breakdownBySegment: ReadonlyMap<string, ErrorBreakdown>,
 ): ErrorBreakdown => {
   if (settled.offeredRps <= 0) return { ownRate: 0, inheritedRate: 0 };
 
-  const weighted = [...settled.offeredByClass].reduce(
-    (sum, [classId, rate]) => {
-      const breakdown = breakdownByClass.get(classId);
+  const weighted = [...settled.offeredBySegment].reduce(
+    (sum, [segmentId, rate]) => {
+      const breakdown = breakdownBySegment.get(segmentId);
       return breakdown
         ? {
             ownRate: sum.ownRate + breakdown.ownRate * rate,
@@ -503,17 +504,17 @@ const offeredWeightedBreakdown = (
   };
 };
 
-const perClassStates = (
+const bySegmentStates = (
   settled: SettledNode,
-  failureByClass: ClassRates,
-): NonNullable<NodeState["byClass"]> =>
+  failureBySegment: SegmentRates,
+): NonNullable<NodeState["bySegment"]> =>
   Object.fromEntries(
-    [...settled.offeredByClass].map(([classId, offeredRps]) => [
-      classId,
+    [...settled.offeredBySegment].map(([segmentId, offeredRps]) => [
+      segmentId,
       {
         offeredRps,
-        servedRps: settled.servedByClass.get(classId) ?? 0,
-        errorRate: failureByClass.get(classId) ?? 0,
+        servedRps: settled.servedBySegment.get(segmentId) ?? 0,
+        errorRate: failureBySegment.get(segmentId) ?? 0,
       },
     ]),
   );
@@ -554,50 +555,52 @@ const queueDepthFrom = (inFlight: number, settled: SettledNode): number => {
 
 /** What the walk found for this node, which the fixed point alone cannot say. */
 interface WalkedFacts {
-  /** The worst class's tail — the one number a node face has room for. */
+  /** The worst segment's tail — the one number a node face has room for. */
   latencyMs: number;
-  /** That same class's attribution, so the parts sum to the whole. */
+  /** That same segment's attribution, so the parts sum to the whole. */
   latencySplit: LatencySplit | undefined;
   /**
-   * Per class, the chance a request through this node ultimately fails — the
-   * node's own base-error-and-shed term combined with what every synchronous
-   * callee still fails at after its retries are spent. Real whether or not any
-   * edge declares a retry: at `attempts: 1` the load multiplier is exactly 1,
-   * but the residual still equals the failure rate and still flows upward.
-   * That is the line that makes cascading failure emergent.
+   * Per segment, the chance a request through this node ultimately fails —
+   * the node's own base-error-and-shed term combined with what every
+   * synchronous callee still fails at after its retries are spent. Real
+   * whether or not any edge declares a retry: at `attempts: 1` the load
+   * multiplier is exactly 1, but the residual still equals the failure rate
+   * and still flows upward. That is the line that makes cascading failure
+   * emergent.
    */
-  failureByClass: ClassRates;
-  /** Per class, `failureByClass` split into own and inherited — see `ErrorBreakdown`. */
-  failureBreakdownByClass: ReadonlyMap<string, ErrorBreakdown>;
+  failureBySegment: SegmentRates;
+  /** Per segment, `failureBySegment` split into own and inherited — see `ErrorBreakdown`. */
+  failureBreakdownBySegment: ReadonlyMap<string, ErrorBreakdown>;
   /**
-   * Both tracks per class, uncollapsed. Occupancy sums over classes and needs
-   * each one's own pair; collapsing to the worst first is what made a slow
-   * minority class charge its wait to all the traffic.
+   * Both tracks per segment, uncollapsed. Occupancy sums over segments and
+   * needs each one's own pair; collapsing to the worst first is what made a
+   * slow minority segment charge its wait to all the traffic.
    */
-  latencyByClass: ClassRates;
-  latencyP50ByClass: ClassRates;
+  latencyBySegment: SegmentRates;
+  latencyP50BySegment: SegmentRates;
   contributors: NonNullable<Derivation["contributors"]>;
 }
 
 /**
- * Little's Law summed over classes: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
+ * Little's Law summed over segments: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
  *
- * The scalar form paired the TOTAL served rate with the WORST class's wait, so
- * a slow class carrying a tenth of the traffic charged its wait to all of it.
- * Identical while one class exists — a one-term sum is the product — and off by
- * the ratio between the classes the moment a second one is declared, on the
- * same field the audit just finished correcting for the tail's width.
+ * The scalar form paired the TOTAL served rate with the WORST segment's wait,
+ * so a slow segment carrying a tenth of the traffic charged its wait to all
+ * of it. Identical while one segment exists — a one-term sum is the product —
+ * and off by the ratio between the segments the moment a second one is
+ * declared, on the same field the audit just finished correcting for the
+ * tail's width.
  */
-const inFlightAcrossClasses = (
-  servedByClass: ClassRates,
-  latencyP50ByClass: ClassRates,
-  latencyByClass: ClassRates,
+const inFlightAcrossSegments = (
+  servedBySegment: SegmentRates,
+  latencyP50BySegment: SegmentRates,
+  latencyBySegment: SegmentRates,
 ): number =>
-  [...servedByClass].reduce(
-    (sum, [classId, servedRps]) =>
+  [...servedBySegment].reduce(
+    (sum, [segmentId, servedRps]) =>
       sum +
       (servedRps *
-        meanFrom(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
+        meanFrom(latencyP50BySegment.get(segmentId) ?? 0, latencyBySegment.get(segmentId) ?? 0)) /
         1000,
     0,
   );
@@ -607,10 +610,10 @@ export const nodeStateFrom = (
   {
     latencyMs,
     latencySplit,
-    failureByClass,
-    failureBreakdownByClass,
-    latencyByClass,
-    latencyP50ByClass,
+    failureBySegment,
+    failureBreakdownBySegment,
+    latencyBySegment,
+    latencyP50BySegment,
     contributors,
   }: WalkedFacts,
 ): NodeState => {
@@ -631,13 +634,17 @@ export const nodeStateFrom = (
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
   // one doing work.
-  const inFlight = inFlightAcrossClasses(settled.servedByClass, latencyP50ByClass, latencyByClass);
+  const inFlight = inFlightAcrossSegments(
+    settled.servedBySegment,
+    latencyP50BySegment,
+    latencyBySegment,
+  );
   const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
 
   return {
     offeredRps: settled.offeredRps,
     servedRps: settled.servedRps,
-    byClass: perClassStates(settled, failureByClass),
+    bySegment: bySegmentStates(settled, failureBySegment),
     utilisation: settled.utilisation,
     queueDepth: queueDepthFrom(inFlight, settled),
     // One number for two populations: the requests that get served wait this
@@ -645,8 +652,8 @@ export const nodeStateFrom = (
     // latency field, and nothing reads one yet.
     latencyMs,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
-    errorRate: offeredWeightedFailure(settled, failureByClass),
-    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownByClass),
+    errorRate: offeredWeightedFailure(settled, failureBySegment),
+    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
     status: statusFrom(
       settled.offeredRps,
       settled.utilisation,

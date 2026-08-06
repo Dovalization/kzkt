@@ -17,7 +17,7 @@ const SCENARIO: Scenario = {
   requirements: ["Nothing real"],
   workload: {
     rps: 2000,
-    classes: [
+    segments: [
       {
         id: "read",
         label: "Reads",

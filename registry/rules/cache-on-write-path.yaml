@@ -15,7 +15,7 @@ explain: >-
   store's load unchanged by the hit rate on this traffic, because that is
   what the model does with it.
   Route writes straight at the store and let the cache have the reads — on
-  this edge, untick the write class under "Carries". If the writes are there
+  this edge, untick the write segment under "Carries". If the writes are there
   to keep the cache warm, that is write-through, and it is a different design
   with a different failure mode: the write is now only as durable as the
   slower of the two.

@@ -84,14 +84,14 @@ export interface BoardViewState {
    * Already reduced to one per edge, and already ranked, because `render/` must
    * not hold a second opinion about which finding matters most — `byRank` is
    * the only ordering, and it lives beside the rules that produced it. Same
-   * direction `writeClasses` goes in: the layer that owns the document resolves
+   * direction `writeSegmentIds` goes in: the layer that owns the document resolves
    * it, the renderer draws what it is handed.
    */
   edgeFindings: ReadonlyMap<string, Finding>;
   /**
    * The marks each edge draws, in row order — the same map the hit test is given.
    *
-   * Resolved before it crosses this seam, like `writeClasses` and `edgeFindings`.
+   * Resolved before it crosses this seam, like `writeSegmentIds` and `edgeFindings`.
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
@@ -111,17 +111,17 @@ export interface BoardViewState {
    * directly — that flag is per CALLER, so every node with a sync child carries
    * one and the raw set is a spanning forest. `engine/critical-path` says why
    * the distinction matters. Resolved before it crosses this seam, like
-   * `writeClasses`: the renderer draws what it is handed.
+   * `writeSegmentIds`: the renderer draws what it is handed.
    */
   criticalEdges: ReadonlySet<string>;
   /**
-   * Which traffic classes are writes, for the colour of an edge's flow.
+   * Which traffic segments are writes, for the colour of an edge's flow.
    *
    * The resolved set rather than the workload, so `render/` stays ignorant of
-   * what a `WorkloadSpec` is — and so the mapping from `TrafficClass.kind` to a
-   * set of ids is made once, in the layer that owns the document.
+   * what a `WorkloadSpec` is — and so the mapping from `TrafficSegment.kind` to
+   * a set of ids is made once, in the layer that owns the document.
    */
-  writeClasses: ReadonlySet<string>;
+  writeSegmentIds: ReadonlySet<string>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
@@ -224,7 +224,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     edgeMarks: new Map(),
     nodeFindings: new Map(),
     criticalEdges: new Set(),
-    writeClasses: new Set(),
+    writeSegmentIds: new Set(),
     hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
@@ -273,7 +273,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.design,
         byId,
         loop.selectedEdges,
-        loop.writeClasses,
+        loop.writeSegmentIds,
         loop.edgeMarks,
         loop.edgeFindings,
         loop.criticalEdges,

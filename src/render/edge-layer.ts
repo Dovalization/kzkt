@@ -50,7 +50,7 @@ const AMPLIFICATION = { floor: 1.05, full: 2 };
  * Width used to mean selection and zoom and nothing else. It is the only
  * geometric channel an edge has that is not already spent — hue is
  * amplification, a broken line is `mode: async`, dash colour is the traffic
- * class — and it is the one that survives the ticker being stopped, which
+ * segment — and it is the one that survives the ticker being stopped, which
  * matters because the board spends most of its life paused in edit mode.
  *
  * `critical` marks the chain the system's p99 is waiting on. A boolean is the
@@ -94,9 +94,9 @@ const edgeColour = (isSelected: boolean, ramp: number): number =>
  * A solved edge dims so the flow dashes read ON it rather than fighting it —
  * and that dimming used to be flat, which put the most consequential thing an
  * edge can say at the weakest presentation the board has. Amplification is the
- * Phase 2 payoff; it was delivered at 0.45 alpha underneath a class colour drawn
- * at 0.95 and 1.35× the width. The channel carrying the least important fact was
- * the loudest one on the object.
+ * Phase 2 payoff; it was delivered at 0.45 alpha underneath a segment colour
+ * drawn at 0.95 and 1.35× the width. The channel carrying the least important
+ * fact was the loudest one on the object.
  *
  * So opacity now rides the same ramp as the hue: an ordinary edge stays quiet
  * and out of the dashes' way, and one sending everything twice comes up to full
@@ -162,7 +162,7 @@ interface DrawnTrack {
  * `INTERLEAVED_PHASE` is gone with this. It existed to stop two same-speed
  * trains overlapping on ONE curve; separated in space, they no longer need
  * separating in time — and they could not be told apart by phase anyway now
- * that colour means health rather than class.
+ * that colour means health rather than segment.
  */
 const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
   if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0, speed: 1 }];
@@ -228,8 +228,8 @@ export const drawEdges = (
   design: Design,
   byId: Map<string, DrawableNode>,
   selected: ReadonlySet<string>,
-  /** Class ids whose `kind` is `write`. Empty is a read-only workload. */
-  writeClasses: ReadonlySet<string>,
+  /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
+  writeSegmentIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
@@ -303,7 +303,7 @@ export const drawEdges = (
     if (state && state.attemptedRps > 0) {
       const onCurve: [Point, Point, Point] = [startScreen, control, endScreen];
 
-      flowTracks(isSelected, flowTracksOf(state, writeClasses)).forEach((track) => {
+      flowTracks(isSelected, flowTracksOf(state, writeSegmentIds)).forEach((track) => {
         strokeFlowDashes(
           graphics,
           offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bowPoint)),

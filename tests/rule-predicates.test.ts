@@ -322,16 +322,16 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { mode: "async" } })).toBe(false);
   });
 
-  it("reads fan-out through the byClass wrapper", () => {
-    const perClass = design(CHAIN.nodes, [
-      edge("api-db", "api", "db", { fanout: { byClass: { default: 3 } } }),
+  it("reads fan-out through the bySegment wrapper", () => {
+    const bySegmentDesign = design(CHAIN.nodes, [
+      edge("api-db", "api", "db", { fanout: { bySegment: { default: 3 } } }),
     ]);
 
     expect(
       matchesEdge(
-        edgeIn(perClass, "api-db"),
+        edgeIn(bySegmentDesign, "api-db"),
         { edge: { fanout: { gt: 1 } } },
-        contextFor(perClass),
+        contextFor(bySegmentDesign),
       ),
     ).toBe(true);
   });
@@ -351,13 +351,17 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { hasRetry: false } })).toBe(true);
   });
 
-  it("sees a retry declared for one class among several", () => {
-    const perClass = design(CHAIN.nodes, [
-      edge("api-db", "api", "db", { retry: { byClass: { reads: { attempts: 3 } } } }),
+  it("sees a retry declared for one segment among several", () => {
+    const bySegmentDesign = design(CHAIN.nodes, [
+      edge("api-db", "api", "db", { retry: { bySegment: { reads: { attempts: 3 } } } }),
     ]);
 
     expect(
-      matchesEdge(edgeIn(perClass, "api-db"), { edge: { hasRetry: true } }, contextFor(perClass)),
+      matchesEdge(
+        edgeIn(bySegmentDesign, "api-db"),
+        { edge: { hasRetry: true } },
+        contextFor(bySegmentDesign),
+      ),
     ).toBe(true);
   });
 
@@ -422,9 +426,9 @@ describe("matchesEdge", () => {
     expect(matchesEdge(edgeIn(CHAIN, "client-api"), where, loaded)).toBe(false);
   });
 
-  it("reads an unrestricted edge as carrying every class", () => {
+  it("reads an unrestricted edge as carrying every segment", () => {
     // The solver's own convention: absent `carries` means it carries everything,
-    // so a predicate naming a class matches — because the edge does carry it.
+    // so a predicate naming a segment matches — because the edge does carry it.
     expect(match("api-db", { edge: { carries: "default" } })).toBe(true);
   });
 
@@ -442,7 +446,7 @@ describe("matchesEdge", () => {
 describe("carriesKind", () => {
   const READ_WRITE: WorkloadSpec = {
     rps: 1000,
-    classes: [
+    segments: [
       { id: "r", label: "Reads", source: "client", rate: { share: 0.5 } },
       { id: "w", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
     ],
@@ -458,13 +462,13 @@ describe("carriesKind", () => {
     );
   };
 
-  it("matches an unrestricted edge when a write class is declared", () => {
-    // Same reading `carries` gets: absent means every class, so this edge does
-    // carry the write.
+  it("matches an unrestricted edge when a write segment is declared", () => {
+    // Same reading `carries` gets: absent means every segment, so this edge
+    // does carry the write.
     expect(matchesKindOn(undefined)).toBe(true);
   });
 
-  it("matches an edge that names the write class by whatever it is called", () => {
+  it("matches an edge that names the write segment by whatever it is called", () => {
     // The reason the predicate is on `kind` at all — the id here is `w`, and a
     // rule spelling `carries: "write"` would have missed it.
     expect(matchesKindOn(["w"])).toBe(true);
@@ -474,21 +478,21 @@ describe("carriesKind", () => {
     expect(matchesKindOn(["r"])).toBe(false);
   });
 
-  it("does not match when the workload declares no write class", () => {
+  it("does not match when the workload declares no write segment", () => {
     const readsOnly: WorkloadSpec = {
       rps: 1000,
-      classes: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
+      segments: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
     };
 
     expect(matchesKindOn(undefined, readsOnly)).toBe(false);
   });
 
-  it("treats a class with no kind as a read", () => {
+  it("treats a segment with no kind as a read", () => {
     // The default that keeps every workload written before the field meaning
     // what it meant.
     const untyped: WorkloadSpec = {
       rps: 1000,
-      classes: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+      segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
 
     expect(matchesKindOn(undefined, untyped)).toBe(false);

@@ -17,12 +17,13 @@ import type { SolveInput } from "@/simulation/output";
  * checkable exactly: a node's `downstreamMs` IS the max of its sync children's
  * waits, so the two must agree to the digit.
  *
- * Single-class designs for the cross-check, deliberately. Both sides collapse to
- * a worst class independently — `latencyBreakdownMs` takes the class that
- * produced `latencyMs`, and `callerWaitMs` takes the class that waits longest
- * on that edge — and with two classes those can be different classes, so the
- * identity is only exact when there is one. That collapse is documented on
- * `EdgeState`; this pins the arithmetic underneath it.
+ * Single-segment designs for the cross-check, deliberately. Both sides
+ * collapse to a worst segment independently — `latencyBreakdownMs` takes the
+ * segment that produced `latencyMs`, and `callerWaitMs` takes the segment
+ * that waits longest on that edge — and with two segments those can be
+ * different segments, so the identity is only exact when there is one. That
+ * collapse is documented on `EdgeState`; this pins the arithmetic underneath
+ * it.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -196,18 +197,18 @@ describe("callerWaitMs", () => {
 });
 
 /**
- * The per-class timeout rate on `EdgeState.byClass`.
+ * The per-segment timeout rate on `EdgeState.bySegment`.
  *
  * Published so an edge can say which HALF of its traffic is losing requests —
  * the asymmetry `forwardedFraction` and `cache.on-write-path` are both built
  * around, and the one an attempt-weighted headline averages away.
  *
- * The property worth pinning is that it reconstructs the headline. The total is
- * `attemptWeightedTimeoutRate` over the same per-class numbers, so if the two
- * ever disagreed it would mean the published figure was not the one the solver
- * actually used.
+ * The property worth pinning is that it reconstructs the headline. The total
+ * is `attemptWeightedTimeoutRate` over the same per-segment numbers, so if
+ * the two ever disagreed it would mean the published figure was not the one
+ * the solver actually used.
  */
-describe("per-class timeout rate", () => {
+describe("per-segment timeout rate", () => {
   const timingOut = designOf(
     [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -219,10 +220,10 @@ describe("per-class timeout rate", () => {
 
   it("re-weights to the edge's headline rate", () => {
     const state = solve(at(timingOut, 10), components).edges["api-db"];
-    if (!state?.byClass) throw new Error("expected a per-class breakdown");
+    if (!state?.bySegment) throw new Error("expected a per-segment breakdown");
 
     const weighted =
-      Object.values(state.byClass).reduce(
+      Object.values(state.bySegment).reduce(
         (sum, each) => sum + each.timeoutRate * each.attemptedRps,
         0,
       ) / state.attemptedRps;
@@ -232,7 +233,7 @@ describe("per-class timeout rate", () => {
 
   it("is a real rate once a timeout is tight enough to bite", () => {
     const state = solve(at(timingOut, 10), components).edges["api-db"];
-    const only = Object.values(state?.byClass ?? {})[0];
+    const only = Object.values(state?.bySegment ?? {})[0];
 
     expect(only?.timeoutRate).toBeGreaterThan(0);
   });
@@ -242,7 +243,7 @@ describe("per-class timeout rate", () => {
     // rather than a missing value — invariant 6.
     const state = solve(at(branching(), 6), components).edges["api-slow"];
 
-    Object.values(state?.byClass ?? {}).forEach((each) => {
+    Object.values(state?.bySegment ?? {}).forEach((each) => {
       expect(each.timeoutRate).toBe(0);
     });
   });

@@ -1,4 +1,4 @@
-import { declaredValues, forClass, forClassOr, ratesAt } from "./by-class";
+import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
 
 import type { DesignIndex, Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
@@ -7,7 +7,7 @@ import type { ComponentDef } from "@/registry/component";
 import type { EdgeState } from "@/simulation/output";
 
 /**
- * Everything about crossing one edge, for one class, once.
+ * Everything about crossing one edge, for one segment, once.
  *
  * Four questions, answered in this order: how much of a source's load
  * actually goes down this edge (`edgeReach`/`edgeContribution`, absorbing a
@@ -313,24 +313,25 @@ export function maxOfN(p50: number, p99: number, q: number, n: number): number {
  *
  * It absorbs READS. `cache.yaml` has said so since it was written — _"Does NOT
  * help writes — every write still reaches the datastore behind it"_ — and this
- * function ignored it, because `hitRate` is one number and a class was an
- * opaque id. A cache that absorbed 85% of a write class would have put the
+ * function ignored it, because `hitRate` is one number and a segment was an
+ * opaque id. A cache that absorbed 85% of a write segment would have put the
  * model in direct contradiction with the registry copy the finding quotes.
  *
- * `isWriteClass` is required rather than defaulted, so adding a call site is a
+ * `isWriteSegment` is required rather than defaulted, so adding a call site is a
  * decision the compiler makes you state.
  */
 export const forwardedFraction = (
   component: ComponentDef | undefined,
   resolved: ResolvedCapacity | undefined,
-  isWriteClass: boolean,
-): number => (component?.archetype === "cache" && !isWriteClass ? 1 - (resolved?.hitRate ?? 0) : 1);
+  isWriteSegment: boolean,
+): number =>
+  component?.archetype === "cache" && !isWriteSegment ? 1 - (resolved?.hitRate ?? 0) : 1;
 
 /**
- * What fraction of a source's requests for one class actually go down an edge.
+ * What fraction of a source's requests for one segment actually go down an edge.
  *
  * The forwarded fraction — a cache sends only its misses — times the edge's
- * `share`, and zero outright when `carries` excludes the class. Deliberately
+ * `share`, and zero outright when `carries` excludes the segment. Deliberately
  * NOT multiplied by `fanout`: reach is the probability a request takes this
  * path, and a request that fans out to 150 calls still took the path once.
  *
@@ -349,23 +350,23 @@ export const forwardedFraction = (
  */
 export function edgeReach(
   edge: Edge,
-  classId: string,
+  segmentId: string,
   sourceComponent: ComponentDef | undefined,
   sourceResolved: ResolvedCapacity | undefined,
-  isWriteClass: boolean,
+  isWriteSegment: boolean,
 ): number {
-  if (edge.carries && !edge.carries.includes(classId)) return 0;
+  if (edge.carries && !edge.carries.includes(segmentId)) return 0;
 
   return (
-    forwardedFraction(sourceComponent, sourceResolved, isWriteClass) *
-    forClassOr<number>(edge.share, classId, 1)
+    forwardedFraction(sourceComponent, sourceResolved, isWriteSegment) *
+    forSegmentOr<number>(edge.share, segmentId, 1)
   );
 }
 
 /**
- * One edge's contribution to its target's offered load, for one class —
+ * One edge's contribution to its target's offered load, for one segment —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
- * class. The single site the propagation round and the readouts
+ * segment. The single site the propagation round and the readouts
  * (`contributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
  * applied exactly once rather than risking three copies of the formula
  * drifting apart. Before this extraction, `contributorsTo` and `edgeStates`
@@ -374,25 +375,25 @@ export function edgeReach(
  */
 export function edgeContribution(
   edge: Edge,
-  classId: string,
+  segmentId: string,
   servedFromSource: number,
   sourceComponent: ComponentDef | undefined,
   sourceResolved: ResolvedCapacity | undefined,
-  isWriteClass: boolean,
+  isWriteSegment: boolean,
 ): number {
-  if (edge.carries && !edge.carries.includes(classId)) return 0;
+  if (edge.carries && !edge.carries.includes(segmentId)) return 0;
 
-  const forwarded = forwardedFraction(sourceComponent, sourceResolved, isWriteClass);
-  const fanout = forClassOr<number>(edge.fanout, classId, 1);
-  const share = forClassOr<number>(edge.share, classId, 1);
+  const forwarded = forwardedFraction(sourceComponent, sourceResolved, isWriteSegment);
+  const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
+  const share = forSegmentOr<number>(edge.share, segmentId, 1);
 
   return servedFromSource * forwarded * fanout * share;
 }
 
 // ── What one call across this edge costs ───────────────────────────
 
-export const edgeAttempts = (edge: Edge, classId: string): number =>
-  forClass<RetryPolicy>(edge.retry, classId)?.attempts ?? 1;
+export const edgeAttempts = (edge: Edge, segmentId: string): number =>
+  forSegment<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
 
 /** The two walked quantiles of a target's total latency, as one argument. */
 export interface LatencyPair {
@@ -401,7 +402,7 @@ export interface LatencyPair {
 }
 
 /**
- * The fraction of calls on this edge, for this class, that time out — derived
+ * The fraction of calls on this edge, for this segment, that time out — derived
  * from the TARGET's total latency (its own work plus whatever is behind it),
  * because that is what the caller is actually waiting on.
  *
@@ -412,8 +413,8 @@ export interface LatencyPair {
  * p50 keeps the exponential the old model assumed, and both agree at the one
  * calibration point that matters: a timeout at the p99 fires 1% of the time.
  */
-export const edgeTimeoutRate = (edge: Edge, classId: string, target: LatencyPair): number => {
-  const timeoutMs = forClass<number>(edge.timeoutMs, classId);
+export const edgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPair): number => {
+  const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   // No timeout means the caller waits forever — a real and common
   // configuration, not a missing value (invariant 6).
   if (timeoutMs === undefined || timeoutMs <= 0) return 0;
@@ -424,10 +425,10 @@ export const edgeTimeoutRate = (edge: Edge, classId: string, target: LatencyPair
 /** At least one of "this edge timed out" or "the target had already failed". */
 export const edgeFailureRate = (
   edge: Edge,
-  classId: string,
+  segmentId: string,
   target: LatencyPair,
   targetFailureRate: number,
-): number => combineFailures(edgeTimeoutRate(edge, classId, target), targetFailureRate);
+): number => combineFailures(edgeTimeoutRate(edge, segmentId, target), targetFailureRate);
 
 /**
  * What a retried call actually costs its caller, in wait time.
@@ -460,14 +461,14 @@ export const edgeFailureRate = (
  */
 export const edgeWaitMs = (
   edge: Edge,
-  classId: string,
+  segmentId: string,
   targetLatencyMs: number,
   failureRate: number,
 ): number => {
-  const timeoutMs = forClass<number>(edge.timeoutMs, classId);
+  const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const perAttemptWaitMs =
     timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
-  const attempts = edgeAttempts(edge, classId);
+  const attempts = edgeAttempts(edge, segmentId);
   const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts) : 0;
 
   return (attemptMultiplier(failureRate, attempts) - shed) * perAttemptWaitMs;
@@ -479,15 +480,15 @@ export const edgeWaitMs = (
 const TRACKS = { p50: 0.5, p99: 0.99 } as const;
 type Track = keyof typeof TRACKS;
 
-/** What one class costs one edge: what it asked for, what it actually sent. */
-interface EdgeClassLoad {
-  classId: string;
+/** What one segment costs one edge: what it asked for, what it actually sent. */
+interface EdgeSegmentLoad {
+  segmentId: string;
   baseRps: number;
-  /** `baseRps` inflated by the retries this class's failure rate provokes. */
+  /** `baseRps` inflated by the retries this segment's failure rate provokes. */
   attemptedRps: number;
   timeoutRate: number;
   /**
-   * What the caller waits on this edge for this class, per track.
+   * What the caller waits on this edge for this segment, per track.
    *
    * Reconstructed here rather than plumbed out of the recursive walk, and the
    * ingredients are the ones this function already had: the target's two walked
@@ -502,93 +503,96 @@ interface EdgeClassLoad {
   reach: number;
 }
 
-const edgeClassLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeClassLoad[] => {
+const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
   const sourceEntry = designIndex.nodes.get(edge.from.node);
 
   return [...ratesAt(flow.served, edge.from.node)]
-    .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-    .map(([classId, servedFromSource]) => {
+    .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
+    .map(([segmentId, servedFromSource]) => {
       const baseRps = edgeContribution(
         edge,
-        classId,
+        segmentId,
         servedFromSource,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        designIndex.writeClassIds.has(classId),
+        designIndex.writeSegmentIds.has(segmentId),
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.
       const target = {
-        p50Ms: ratesAt(flow.latencyP50ByNodeClass, edge.to.node).get(classId) ?? 0,
-        p99Ms: ratesAt(flow.latencyByNodeClass, edge.to.node).get(classId) ?? 0,
+        p50Ms: ratesAt(flow.latencyP50ByNodeSegment, edge.to.node).get(segmentId) ?? 0,
+        p99Ms: ratesAt(flow.latencyByNodeSegment, edge.to.node).get(segmentId) ?? 0,
       };
-      const targetFailure = ratesAt(flow.failureByNodeClass, edge.to.node).get(classId) ?? 0;
-      const failure = edgeFailureRate(edge, classId, target, targetFailure);
+      const targetFailure = ratesAt(flow.failureByNodeSegment, edge.to.node).get(segmentId) ?? 0;
+      const failure = edgeFailureRate(edge, segmentId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates
       // it. Same two lines as `waitOn`, in the same order, calling the same
       // functions — that is what makes the reconstruction exact rather than
       // approximate.
-      const fanout = forClassOr<number>(edge.fanout, classId, 1);
+      const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
       const waitAt = (q: number) =>
-        edgeWaitMs(edge, classId, maxOfN(target.p50Ms, target.p99Ms, q, fanout), failure);
+        edgeWaitMs(edge, segmentId, maxOfN(target.p50Ms, target.p99Ms, q, fanout), failure);
 
       return {
-        classId,
+        segmentId,
         baseRps,
-        attemptedRps: baseRps * attemptMultiplier(failure, edgeAttempts(edge, classId)),
-        timeoutRate: edgeTimeoutRate(edge, classId, target),
+        attemptedRps: baseRps * attemptMultiplier(failure, edgeAttempts(edge, segmentId)),
+        timeoutRate: edgeTimeoutRate(edge, segmentId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
         reach: edgeReach(
           edge,
-          classId,
+          segmentId,
           sourceEntry?.component,
           sourceEntry?.resolved,
-          designIndex.writeClassIds.has(classId),
+          designIndex.writeSegmentIds.has(segmentId),
         ),
       };
     });
 };
 
 /**
- * The class whose wait is the edge's headline, at one track.
+ * The segment whose wait is the edge's headline, at one track.
  *
- * The worst class, exactly as `NodeState.latencyMs` takes the worst class's
- * walk and `latencyBreakdownMs` takes that same class's split. The number and
- * the critical-path flag are then read off ONE class and cannot contradict each
- * other — an edge saying "40 ms, and not what your caller waits on" is a
- * coherent sentence about one class, where mixing the two would be a sentence
- * about none.
+ * The worst segment, exactly as `NodeState.latencyMs` takes the worst
+ * segment's walk and `latencyBreakdownMs` takes that same segment's split.
+ * The number and the critical-path flag are then read off ONE segment and
+ * cannot contradict each other — an edge saying "40 ms, and not what your
+ * caller waits on" is a coherent sentence about one segment, where mixing the
+ * two would be a sentence about none.
  *
  * The cost is stated rather than hidden: an edge that sets the critical path
- * for a quiet class, while a louder class waits longer on it and loses to a
- * sibling, reports `false`. Per-class waits would say both; `byClass` does not
- * carry them yet, and one number is what a board has room for.
+ * for a quiet segment, while a louder segment waits longer on it and loses to
+ * a sibling, reports `false`. Per-segment waits would say both; `bySegment`
+ * does not carry them yet, and one number is what a board has room for.
  */
-const worstAt = (loads: readonly EdgeClassLoad[], track: Track): EdgeClassLoad | undefined =>
-  loads.reduce<EdgeClassLoad | undefined>(
+const worstWaitAt = (
+  loads: readonly EdgeSegmentLoad[],
+  track: Track,
+): EdgeSegmentLoad | undefined =>
+  loads.reduce<EdgeSegmentLoad | undefined>(
     (worst, load) => (worst && worst.waitMs[track] >= load.waitMs[track] ? worst : load),
     undefined,
   );
 
 /**
- * Weighted by attempted rps rather than base: a class being retried more
+ * Weighted by attempted rps rather than base: a segment being retried more
  * (because it is failing more) should dominate the edge's headline number more
  * than one contributing equal base traffic but succeeding cleanly. With no
- * `timeoutMs` anywhere every per-class rate is `0`, so this collapses to zero.
+ * `timeoutMs` anywhere every per-segment rate is `0`, so this collapses to zero.
  */
 const attemptWeightedTimeoutRate = (
-  loads: readonly EdgeClassLoad[],
+  loads: readonly EdgeSegmentLoad[],
   attemptedRps: number,
 ): number =>
   attemptedRps > 0
     ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
     : 0;
 
-/** `(edge, class, track)`, the grain the argmax is decided at. */
-const criticalKey = (edgeId: string, classId: string, track: Track): string =>
-  `${edgeId} ${classId} ${track}`;
+/** `(edge, segment, track)`, the grain the argmax is decided at. */
+const criticalKey = (edgeId: string, segmentId: string, track: Track): string =>
+  `${edgeId} ${segmentId} ${track}`;
 
 /**
  * Which edges set their caller's downstream wait — the argmax `waitOn` throws away.
@@ -605,7 +609,7 @@ const criticalKey = (edgeId: string, classId: string, track: Track): string =>
  */
 const criticalEdges = (
   edges: readonly Edge[],
-  loadsByEdge: ReadonlyMap<string, readonly EdgeClassLoad[]>,
+  loadsByEdge: ReadonlyMap<string, readonly EdgeSegmentLoad[]>,
 ): ReadonlySet<string> => {
   const marked = new Set<string>();
 
@@ -617,14 +621,16 @@ const criticalEdges = (
     );
 
   bySource.forEach((siblings) => {
-    const classIds = new Set(
-      siblings.flatMap((edge) => (loadsByEdge.get(edge.id) ?? []).map((load) => load.classId)),
+    const segmentIds = new Set(
+      siblings.flatMap((edge) => (loadsByEdge.get(edge.id) ?? []).map((load) => load.segmentId)),
     );
 
-    classIds.forEach((classId) => {
+    segmentIds.forEach((segmentId) => {
       (Object.keys(TRACKS) as Track[]).forEach((track) => {
         const candidates = siblings.flatMap((edge) => {
-          const load = (loadsByEdge.get(edge.id) ?? []).find((each) => each.classId === classId);
+          const load = (loadsByEdge.get(edge.id) ?? []).find(
+            (each) => each.segmentId === segmentId,
+          );
           // `reach > 1 − q`: the q-quantile of a mixture cannot live on a path
           // fewer than 1 − q of requests take.
           return load && load.reach > 1 - TRACKS[track] ? [{ edge, load }] : [];
@@ -635,7 +641,7 @@ const criticalEdges = (
 
         candidates
           .filter(({ load }) => load.waitMs[track] === worst)
-          .forEach(({ edge }) => marked.add(criticalKey(edge.id, classId, track)));
+          .forEach(({ edge }) => marked.add(criticalKey(edge.id, segmentId, track)));
       });
     });
   });
@@ -645,7 +651,7 @@ const criticalEdges = (
 
 const edgeStateFrom = (
   edge: Edge,
-  loads: readonly EdgeClassLoad[],
+  loads: readonly EdgeSegmentLoad[],
   critical: ReadonlySet<string>,
 ): EdgeState => {
   const baseRps = loads.reduce((sum, load) => sum + load.baseRps, 0);
@@ -653,16 +659,16 @@ const edgeStateFrom = (
 
   // An async edge is outside the caller's budget, and an edge nothing reaches
   // has no wait to report. Both are ABSENT rather than zero — see `EdgeState`.
-  const worstP50 = edge.mode === "sync" ? worstAt(loads, "p50") : undefined;
-  const worstP99 = edge.mode === "sync" ? worstAt(loads, "p99") : undefined;
+  const worstP50 = edge.mode === "sync" ? worstWaitAt(loads, "p50") : undefined;
+  const worstP99 = edge.mode === "sync" ? worstWaitAt(loads, "p99") : undefined;
 
   const wait =
     worstP50 && worstP99
       ? {
           callerWaitMs: { p50: worstP50.waitMs.p50, p99: worstP99.waitMs.p99 },
           setsCallerWait: {
-            p50: critical.has(criticalKey(edge.id, worstP50.classId, "p50")),
-            p99: critical.has(criticalKey(edge.id, worstP99.classId, "p99")),
+            p50: critical.has(criticalKey(edge.id, worstP50.segmentId, "p50")),
+            p99: critical.has(criticalKey(edge.id, worstP99.segmentId, "p99")),
           },
         }
       : {};
@@ -670,15 +676,15 @@ const edgeStateFrom = (
   return {
     attemptedRps,
     baseRps,
-    byClass: Object.fromEntries(
+    bySegment: Object.fromEntries(
       loads.map((load) => [
-        load.classId,
+        load.segmentId,
         {
           attemptedRps: load.attemptedRps,
           baseRps: load.baseRps,
           // Already computed above and collapsed into the headline by
           // `attemptWeightedTimeoutRate`. Published rather than recomputed, so
-          // the per-class figure and the total cannot disagree about one class.
+          // the per-segment figure and the total cannot disagree about one segment.
           timeoutRate: load.timeoutRate,
         },
       ]),
@@ -697,7 +703,7 @@ export const edgeStates = (
   // One pass for the loads, because the argmax is a comparison BETWEEN edges
   // and cannot be made while building one of them.
   const loadsByEdge = new Map(
-    edges.map((edge) => [edge.id, edgeClassLoads(edge, designIndex, flow)] as const),
+    edges.map((edge) => [edge.id, edgeSegmentLoads(edge, designIndex, flow)] as const),
   );
   const critical = criticalEdges(edges, loadsByEdge);
 

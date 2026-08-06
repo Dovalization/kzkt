@@ -56,7 +56,7 @@ starter:
 
 workload:
   rps: 1200
-  classes:
+  segments:
     - id: orders
       label: Orders
       source: client

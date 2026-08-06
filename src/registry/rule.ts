@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { Container, Edge } from "@/design/design";
 import { NodeStatus, SchemaFileBase } from "@/shared/lib/primitives";
-import { TrafficClass } from "@/simulation/workload";
+import { TrafficSegment } from "@/simulation/workload";
 
 import { Archetype } from "./component";
 
@@ -105,24 +105,25 @@ export type NodePredicate = z.infer<typeof NodePredicate>;
 export const EdgePredicate = z.object({
   edge: z.object({
     mode: Edge.shape.mode.optional(),
-    /** Matches if the edge carries any of these classes. */
+    /** Matches if the edge carries any of these segments. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
     /**
-     * Matches if the edge carries any class of this kind.
+     * Matches if the edge carries any segment of this kind.
      *
-     * The kind and not the name, because `TrafficClass.id` is an open set a
+     * The kind and not the name, because `TrafficSegment.id` is an open set a
      * scenario invents: a rule spelling `carries: "write"` matches a workload
      * that happened to call it that and misses `writes`, `mutations` and
      * `checkout`. `kind` is the closed pair, so a rule keyed on it asks about
      * the traffic rather than about someone's naming.
      */
-    carriesKind: TrafficClass.shape.kind.unwrap().optional(),
+    carriesKind: TrafficSegment.shape.kind.unwrap().optional(),
     /**
-     * Scalar here, per class on the edge. Matches if ANY class satisfies it —
-     * there is one class today, so this is invisible until there is not.
+     * Scalar here, per segment on the edge. Matches if ANY segment satisfies
+     * it — there is one segment today, so this is invisible until there is
+     * not.
      */
     fanout: NumericPredicate.optional(),
-    /** "Declared for any class", not "declared uniformly". */
+    /** "Declared for any segment", not "declared uniformly". */
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
@@ -150,9 +151,9 @@ export const EdgePredicate = z.object({
      * circuit breaker unwritable. `hasCircuitBreaker` has matched on the field's
      * presence since Phase 3 and there was nothing to pair it with.
      *
-     * Attempt-weighted across classes, so an edge whose writes time out and
-     * whose reads do not reads somewhere in between — `byClass` carries the
-     * per-class figures for anything that needs to tell them apart.
+     * Attempt-weighted across segments, so an edge whose writes time out and
+     * whose reads do not reads somewhere in between — `bySegment` carries the
+     * per-segment figures for anything that needs to tell them apart.
      */
     timeoutRate: NumericPredicate.optional(),
 
