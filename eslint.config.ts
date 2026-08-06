@@ -170,6 +170,47 @@ export default defineConfig([
   },
   {
     /**
+     * The pure side of every bounded context, marked by exclusion.
+     *
+     * The inverse of how `engine/**` does it, and deliberately. Most of this
+     * codebase is pure — the whole solver, all the geometry, every schema — so
+     * naming the pure side would make the common case carry a marker for the
+     * sake of the exception. Naming the impure side is shorter and it FAILS
+     * CLOSED: a new file dropped into a context is fenced by default and has to
+     * earn its way out, where a `domain/` convention leaves anything outside
+     * that folder silently unguarded.
+     *
+     * The exemptions are patterned rather than per-file — two folder globs and
+     * two filename conventions — which is what stops the list rotting into an
+     * inventory nobody trusts.
+     *
+     * Contexts arrive one commit at a time; a glob matching nothing enforces
+     * nothing, so each is added to `files` as it is created and checked by a
+     * deliberate violation the same day.
+     */
+    files: ["src/shared/**/*.ts"],
+    ignores: ["src/shared/infra/**", "src/shared/ui/**"],
+    rules: forbidReaching(
+      {
+        layers: ["app", "components", "render", "store", "lib", "interaction", "proxy"],
+        packages: [
+          "react",
+          "react-dom",
+          "next",
+          "next/*",
+          "pixi.js",
+          "zustand",
+          "zustand/*",
+          "@prisma/client",
+          "idb-keyval",
+          "server-only",
+        ],
+      },
+      "This is the pure side: no renderer, no React, no I/O, no ambient state. Definitions arrive as arguments; nothing here loads them. `zod` is the one exception, because the schema is Zod.",
+    ),
+  },
+  {
+    /**
      * The renderer is downstream of everything and upstream of nothing.
      *
      * `BoardViewState` is a published language: fully resolved before it
