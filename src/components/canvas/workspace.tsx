@@ -4,13 +4,10 @@ import dynamic from "next/dynamic";
 
 import { Separator } from "@/components/ui/separator";
 
-import { DesignProvider } from "./design-provider";
-import { FindingsProvider } from "./findings-provider";
+import { CanvasProviders } from "./canvas-providers";
 import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
-import { InteractionProvider } from "./interaction-provider";
 import { SaveButton } from "./save-button";
-import { SolutionProvider } from "./solution-provider";
 import { TrafficBar } from "./traffic-bar";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -41,43 +38,37 @@ interface WorkspaceProps {
 
 export function Workspace({ account, scene }: WorkspaceProps) {
   return (
-    <DesignProvider scene={scene}>
-      <InteractionProvider>
-        <SolutionProvider>
-          <FindingsProvider>
-            <div className="workspace">
-              <Board />
-              <HistoryTimeline />
-              <TrafficBar />
-              {/*
-                One scrolling region now that the findings summary has moved
-                to the traffic bar — see `findings-summary.tsx` for why. `min-h-0`
-                is still what lets it shrink below its content instead of pushing
-                the grid row taller than the viewport.
-              */}
-              <aside className="inspector-pane flex min-h-0 flex-col overflow-y-auto border-l border-border bg-card">
-                {/*
-                  Still a plain border, not `<Separator />`: `account` is an opaque
-                  `ReactNode` from a Server Component, and `empty:hidden` is a
-                  post-render CSS check this div can make about ITS OWN children that
-                  no sibling element could — there is no synchronous "did it render
-                  anything" this file can ask before committing to render a divider.
-                */}
-                <div className="border-b border-border p-4 empty:hidden">{account}</div>
-                {scene.name === "design" && (
-                  <>
-                    <div className="p-4">
-                      <SaveButton designId={scene.design.id} />
-                    </div>
-                    <Separator />
-                  </>
-                )}
-                <Inspector />
-              </aside>
-            </div>
-          </FindingsProvider>
-        </SolutionProvider>
-      </InteractionProvider>
-    </DesignProvider>
+    <CanvasProviders scene={scene}>
+      <div className="workspace">
+        <Board />
+        <HistoryTimeline />
+        <TrafficBar />
+        {/*
+          One scrolling region now that the findings summary has moved to the
+          traffic bar — see `findings-summary.tsx` for why. `min-h-0` is still
+          what lets it shrink below its content instead of pushing the grid row
+          taller than the viewport.
+        */}
+        <aside className="inspector-pane flex min-h-0 flex-col overflow-y-auto border-l border-border bg-card">
+          {/*
+            Still a plain border, not `<Separator />`: `account` is an opaque
+            `ReactNode` from a Server Component, and `empty:hidden` is a
+            post-render CSS check this div can make about ITS OWN children that
+            no sibling element could — there is no synchronous "did it render
+            anything" this file can ask before committing to render a divider.
+          */}
+          <div className="border-b border-border p-4 empty:hidden">{account}</div>
+          {scene.name === "design" && (
+            <>
+              <div className="p-4">
+                <SaveButton designId={scene.design.id} />
+              </div>
+              <Separator />
+            </>
+          )}
+          <Inspector />
+        </aside>
+      </div>
+    </CanvasProviders>
   );
 }

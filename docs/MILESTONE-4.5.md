@@ -335,7 +335,10 @@ They do now.
   archetype coverage rather than as a list of ids — see that step for why.
 - `rule-corpus` gains a case for `cache.single-instance`, which its set-equality check
   demands rather than trusts, and a silence for SPOF on a single-replica cache.
-- The gate is tested at the provider: a scenario yields nothing until submitted.
+- ~~The gate is tested at the provider~~ — **done**, once React became testable. See the
+  resolved entry below; `tests/components/findings-provider.test.tsx` mounts the real
+  provider stack and asserts a scenario yields nothing while the same design opened as a
+  draft yields everything.
 - An attempt round-trips — stored, restored, re-solved, same numbers.
 - `tests/scenario-solve.test.ts` gains the two new scenarios, so each one's entry node
   and split are pinned the way `feed.read-path`'s are.
@@ -352,6 +355,20 @@ tests that should fail.
 - **A leaderboard, a score, or anything ranking attempts against other people's.** The
   verdict is against the scenario's own SLOs and your own last attempt.
 - **Syncing attempts to an account.** Local, like the draft. Cloud save is for designs.
-- **Testing a React tree.** Phase 4 left that named and unfixed, and this phase is UI
-  heavy enough to make it worth deciding first — but it is a decision about the repo's
-  test strategy, not a step in a milestone.
+- ~~**Testing a React tree.**~~ — **resolved 2026-08-05: jsdom, as a second Vitest
+  project.** It was listed here as a decision rather than a step, and the decision was
+  taken: `@testing-library/react` over `jsdom`, in a `dom` project beside the existing
+  `node` one so the 714 node tests keep their two-second run and pay no jsdom startup.
+  `tests/setup-dom.ts` carries what jsdom lacks and Testing Library assumes — inert
+  `ResizeObserver` and `matchMedia` stubs, without which Base UI's popover throws on
+  mount, plus an explicit `afterEach(cleanup)` because this repo does not set
+  `globals: true` and the automatic hook therefore never fires.
+
+  **Mounting `Board` stays out.** Pixi touches `window` at import and `workspace.tsx` loads
+  it through `next/dynamic({ ssr: false })`; that surface is verified in a browser, where
+  layout is real. Everything else is plain React.
+
+  The first suite went to what this phase had already claimed and could not check: the gate
+  through `FindingsProvider` rather than through its predicate — which is step 4's _"the
+  gate is tested at the provider"_ — plus the quest log's three untested decisions and
+  `FindingsSummary` returning `null`, the one line the whole gate leans on.

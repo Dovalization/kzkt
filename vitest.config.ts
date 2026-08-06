@@ -22,8 +22,44 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
-    // `tests/db/**` needs a real Postgres and runs via `pnpm test:db`.
-    exclude: ["node_modules/**", ".next/**", "tests/db/**"],
+    /**
+     * Two projects, because there are two environments and only one of them is
+     * cheap.
+     *
+     * The node suite is the bulk of the corpus and runs in about two seconds;
+     * `jsdom` costs startup per worker, so making it global would tax seven
+     * hundred tests that have no DOM to speak of. Split, each file pays only
+     * for what it needs, and `pnpm test` still runs both.
+     *
+     * `extends: true` inherits the `resolve` block above — the `@/` alias and
+     * the `server-only` stub — which both projects need.
+     */
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          // Not `tests/**`: `scripts/check-code-style.test.ts` and its
+          // false-positives twin live beside the checker they cover, and
+          // scoping to a directory silently dropped both.
+          include: ["**/*.test.ts"],
+          // `tests/db/**` needs a real Postgres and runs via `pnpm test:db`.
+          exclude: ["node_modules/**", ".next/**", "tests/db/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          // `.tsx` is the whole selector: a component test renders JSX and a
+          // node test does not, so the extension already says which is which
+          // and no file has to be listed anywhere.
+          include: ["tests/components/**/*.test.tsx"],
+          setupFiles: ["tests/setup-dom.ts"],
+        },
+      },
+    ],
   },
 });
