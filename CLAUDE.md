@@ -18,20 +18,21 @@ a number against reality.
 
 ## Documents
 
-| File                  | Authority                                                          |
-| --------------------- | ------------------------------------------------------------------ |
-| `src/engine/schema/`  | **Canonical.** The schema is whatever this folder says.            |
-| `docs/SCHEMA.md`      | How the schema works and why. Read before changing the types.      |
-| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.          |
-| `ROADMAP.md`          | **Sequencing and status.** Phases, and what is locked.             |
-| `DEVLOG.md`           | Narrative log, one entry per phase. Written as it happens.         |
-| `docs/MILESTONE-1.md` | Phase 1 in detail — tasks and acceptance criteria. Closed.         |
-| `docs/MILESTONE-2.md` | Phase 2 in detail — retries and the fixed point. Closed.           |
-| `docs/MILESTONE-3.md` | Phase 3 in detail — rules, the matcher, interrogation. Closed.     |
-| `docs/MILESTONE-4.md` | Phase 4 in detail — a scenario as a loadable problem. Scoped.      |
-| `registry/`           | Real files that parse. Keep them valid — they're the test corpus.  |
-| `code-style.md`       | TypeScript, React and Next conventions. Binding, not aspirational. |
-| `docs/pixi-notes.md`  | Pixi v8 traps found here. Not an API reference — use `context7`.   |
+| File                    | Authority                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.      |
+| the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel. |
+| `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                  |
+| `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                      |
+| `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                         |
+| `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                     |
+| `docs/MILESTONE-1.md`   | Phase 1 in detail — tasks and acceptance criteria. Closed.                     |
+| `docs/MILESTONE-2.md`   | Phase 2 in detail — retries and the fixed point. Closed.                       |
+| `docs/MILESTONE-3.md`   | Phase 3 in detail — rules, the matcher, interrogation. Closed.                 |
+| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Scoped.                  |
+| `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
+| `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
+| `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
@@ -105,7 +106,7 @@ disagreement, it's rework.
   pointer passes it. Both use the shadcn `Tooltip` with a **virtual anchor** —
   `Positioner.anchor` takes anything with a `getBoundingClientRect`, which is how a
   Pixi-drawn mark gets a DOM-positioned popup. The rect is measured in
-  `interaction/hover-target.ts`, never in the component: a component holding a projector
+  `board/interaction/hover-target.ts`, never in the component: a component holding a projector
   re-renders on every pan, which is the cost that killed the overlay in the first place.
   **This is the shape a third one has to have too** — the test is the rule, not the count
 
@@ -118,7 +119,7 @@ disagreement, it's rework.
   board plane is z = 0, viewed along the axis perpendicular to it, so scale is uniform and
   the grid does not converge. `Camera` is `{ focusX, focusY, zoom }`; pitch and yaw are
   gone rather than pinned, because a field nobody can change is state that misleads.
-  All of it still goes through `src/engine/projection.ts`, which is dependency-free with
+  All of it still goes through `src/board/projection.ts`, which is dependency-free with
   an exact closed-form inverse. That inverse is what makes world-space picking possible:
   unproject the pointer into world space and intersect there, never project N candidates
   into screen space.
@@ -139,42 +140,62 @@ live ticker while simulating. Get this in early — retrofitting it is unpleasan
 
 ## Layout
 
-Conventional Next.js. There is no `server/` folder: Next _is_ the server, and
-`import "server-only"` marks that boundary better than a directory name.
+**Bounded contexts, one folder each.** `docs/strategic-ddd.md` names them, classifies the
+subdomains and draws the context map; this is the shape on disk. There is no `server/`
+folder: Next _is_ the server, and `import "server-only"` marks that boundary better than a
+directory name.
 
 ```
 src/
   app/           routes, layouts, server actions   ← global CSS lives here, only here
-  components/
-    ui/          shadcn primitives
-    canvas/      workspace, board, inspector       ← the client boundary
-    auth/  designs/
-  engine/        schema, projection, content hash, solver/ ← PURE, fenced
-  render/        Pixi design, view builders         ← client-only, swappable
-  interaction/   viewport controls — gesture and pointer state → command
-  lib/           prisma, env, registry, designs, result  ← infrastructure, not pure
-  store/         design store + command reducer     ← arrives in Phase 1 step 2
-  auth.ts  auth.config.ts  proxy.ts
+  components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
+
+  simulation/    solver/ rules/ workload output counterfactual critical-path
+                 cache.ts                          ← impure: memoises
+  design/        the document — commands, diff, integrity, content hash, history
+                 store.ts  storage/                ← impure: zustand, IndexedDB, Prisma
+  board/         projection camera picking layout *-geometry node-* edge-marks
+                 interaction/  store.ts            ← impure: DOM, zustand
+  render/        Pixi — draws a resolved BoardViewState and nothing else
+  scenario/      scenario slo attempt findings-gate
+                 storage/                          ← impure: IndexedDB
+  registry/      ComponentDef, Rule + loader yaml validate generated
+
+  shared/  lib/    this app's vocabulary — primitives, format, palette
+           utils/  liftable anywhere — result, cn
+           infra/  talks to the outside — env, prisma, auth
+  proxy.ts       Next 16 middleware
 registry/        components/ rules/ scenarios/ — *.yaml, compiled at build time
 prisma/          schema.prisma + migrations
 ```
 
-**`engine/` must not import `@/app`, `@/components`, `@/render`, `@/store` or `@/lib`.**
-That is invariant 1 made mechanical. `lib/` is on that list because nothing in it is
-pure — it holds Prisma, env and IndexedDB — so if the engine needs a helper, the helper
-belongs in `engine/`.
+**Every context is pure except at four named seams.** `storage/`, `interaction/`,
+`store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole. The
+fence in `eslint.config.ts` marks the impure side by exclusion rather than marking the pure
+side, for two reasons: the pure side is the overwhelming majority, and this way it **fails
+closed** — a new file dropped in a context is fenced by default and has to earn its way
+out, where a `domain/` folder would leave anything outside it silently unguarded.
 
-**`store/` must not import `@/app`, `@/components` or `@/render`** — the renderer-agnostic
-invariant. Commands emit a dirty-set; the renderer consumes it, and is never called into.
+It forbids **packages as well as folders**. A context may not reach `react`, `pixi.js`,
+`zustand`, `@prisma/client`, `idb-keyval` or `node:*`; `zod` is the one exception, because
+the schema is Zod. That half was missing for three phases and nothing had tested it — see
+`DEVLOG.md`.
 
-Both are enforced by `no-restricted-imports` in `eslint.config.ts`, for alias and relative
-forms alike. The reference implementation violates the second in five files, and as a
-result its document cannot be mutated headlessly and no mutation is testable without Pixi.
-Do not "temporarily" disable these rules.
+**`render/` has a fence of its own.** It takes a fully-resolved `BoardViewState`: no store,
+no solve, no registry load, no second opinion about anything decided upstream. That was a
+convention held by comments until the contexts made it a rule.
+
+Do not "temporarily" disable these. The reference implementation this project borrows its
+structure from lets its document reach the renderer, and as a result cannot be mutated
+headlessly or tested without Pixi.
 
 Two boundaries ESLint structurally cannot see live in `scripts/check-code-style.ts`
 instead, because they depend on file _content_ rather than paths: a server component
 importing `@/render` (BD001), and a server-only module missing its marker (BD002).
+
+**When a glob's subject stops existing, delete the rule.** `engine/**` and `store/**` were
+removed the moment their folders were, rather than left as reassurance — a glob that
+matches nothing enforces nothing, silently.
 
 ## Conventions
 
@@ -182,11 +203,12 @@ importing `@/render` (BD001), and a server-only module missing its marker (BD002
 - Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file
   deliberately does not duplicate the API surface
-- No `any` in `engine/` or `store/`. `strict: true`, plus `noUncheckedIndexedAccess` and
+- No `any` in any context — `board/ design/ registry/ scenario/ shared/ simulation/`.
+  `strict: true`, plus `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` — stricter than Next's template, deliberately
 - Zod is canonical for anything parsed from outside the process — registry YAML,
-  IndexedDB, share links, **Server Action inputs and database rows**. Below the
-  `schema/solver-output.ts` nothing is ever parsed, so those stay
+  IndexedDB, share links, **Server Action inputs and database rows**. Below
+  `simulation/output.ts` nothing is ever parsed, so those stay
   plain interfaces: they erase at build time, keeping the solver free of a runtime
   import. Schema and inferred type share a name (`const ComponentDef` /
   `type ComponentDef`); no `Schema` suffix
@@ -238,7 +260,7 @@ Don't resolve these silently — flag them.
   plus `affects`, not on a schedule. `docs/DESIGN.md` §3
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
-- Canonicalisation spec — **narrowed, not closed.** `src/engine/content-hash.ts` settles
+- Canonicalisation spec — **narrowed, not closed.** `src/design/content-hash.ts` settles
   it for the storage path: recursive key sort, `layout` excluded, non-finite numbers
   throw rather than hash inconsistently. What is still open is agreement across
   independent implementations. Treat that file as a format decision — changing it
@@ -297,7 +319,7 @@ Don't resolve these silently — flag them.
   `EdgeState.breakerOpen` stays deleted, and the reason is unchanged: `openMs` is a
   duration, so "is it open" is a question about a moment and a closed-form steady state
   with no clock cannot answer it. What changed is that the question a clockless model CAN
-  answer now has somewhere to live. `schema/solver-output.ts`, `EdgeState`
+  answer now has somewhere to live. `simulation/output.ts`, `EdgeState`
 
 - **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
   wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than

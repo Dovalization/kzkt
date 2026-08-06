@@ -83,10 +83,13 @@ rather than editing it away, because the reasoning matters more than the state:
 - **Dark spatial vector, square-on camera.** The board plane is z = 0 viewed
   along its perpendicular. Pan and zoom; never rotate or tilt. _(Reversed from a
   pitched camera on 2026-08-03 — see below.)_
-- **Layer boundaries are mechanical.** `engine/` cannot import `app/`,
-  `components/`, `render/`, `store/` or `lib/`; `store/` cannot import `app/`,
-  `components/` or `render/`. Enforced by eslint, not by discipline. (Restated
-  at the paths Phase 1.5 moved them to; the decision itself did not change.)
+- **Context boundaries are mechanical.** Every bounded context is pure except at
+  four named seams — `storage/`, `interaction/`, `store.ts`, `cache.ts` — and
+  `render/` takes a resolved view state and reaches for nothing. Enforced by
+  eslint, not by discipline, over packages as well as folders. _(Restated for
+  bounded contexts on 2026-08-05; the decision did not change, and the shape it
+  is stated in is stronger — see `docs/strategic-ddd.md`. The earlier form named
+  `engine/` and `store/`, which no longer exist.)_
 - **The account is an enhancement, never a gate.** The canvas loads, runs and
   saves locally with no account and no network. Signing in adds cloud save and
   nothing else. Enforced rather than documented: with no auth variables set the

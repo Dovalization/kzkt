@@ -539,7 +539,7 @@ Feature-specific schemas belong near the feature:
 ```txt
 src/app/studio/studio-schemas.ts
 src/data/scenarios/scenario-schemas.ts
-src/store/persistence-schemas.ts
+src/design/storage/persistence-schemas.ts
 ```
 
 Avoid re-export-only `types` files unless they reduce coupling. Re-exports that hide the true owner make import-boundary rules harder.
@@ -548,9 +548,9 @@ Avoid re-export-only `types` files unless they reduce coupling. Re-exports that 
 
 Static product data belongs in `src/data/*`.
 
-Pure logic that evaluates data belongs in `src/engine/*`.
+Pure logic that evaluates data belongs in the context that owns it — see `docs/strategic-ddd.md`.
 
-If both engine and UI need display metadata, put it in `src/data/*` or a shared display module in `src/lib/*`, not inside engine.
+If both a context and the UI need display metadata, put it in `src/shared/lib/*` — that is what `palette.ts` is, after five components turned out to be importing it from inside the renderer.
 
 Validation helpers should be neutral, generic, side-effect-free, and not import feature data.
 
@@ -793,7 +793,7 @@ Everything the app itself mutates goes through a Server Action: saving a design,
 
 Route Handlers parse the request, call a helper, and return a response.
 
-Put file/domain work in route-local helpers or `src/lib/*` when reused.
+Put file/domain work in route-local helpers, or the owning context when reused.
 
 Local-only filesystem APIs must call a shared guard before any file access.
 
@@ -940,7 +940,7 @@ Do not replace every simple hover or focus state with Motion.
 
 ### Share Repeated Motion Constants
 
-Repeated animations should be extracted to shared constants, usually in `src/lib/motion.ts`.
+Repeated animations should be extracted to shared constants, usually in `src/shared/lib/*`.
 
 Local animation constants are fine when behavior is specific to one component.
 
@@ -1074,12 +1074,18 @@ Prefer feature-local siblings before global folders.
 Use:
 
 ```txt
-src/lib/* -> cross-feature utilities and display helpers
-src/data/* -> static product data
-src/store/* -> state and state helpers
-src/components/shared/* -> reusable product UI
-src/components/ui/* -> generic primitives
+src/<context>/*        -> a bounded context: its model, and nothing else's
+src/<context>/storage/ -> that context's persistence  (impure seam)
+src/<context>/store.ts -> that context's client state (impure seam)
+src/shared/lib/*       -> this app's shared vocabulary
+src/shared/utils/*     -> liftable into any project unchanged
+src/shared/infra/*     -> env, database, auth            (impure)
+src/components/*       -> ALL React, by feature
+src/components/ui/*    -> generic primitives
 ```
+
+Contexts are named in `docs/strategic-ddd.md`. A file belongs to a context when the
+context owns the decision it encodes, not when it happens to be imported from there.
 
 ### Enforce Import Boundaries
 
@@ -1096,19 +1102,27 @@ views -> store/context/shared data
 Forbidden directions should be explicit:
 
 ```txt
-engine -> app
-engine -> components
-engine -> render
-engine -> store
-engine -> lib
-engine -> React
-engine -> I/O
-store  -> app
-store  -> components
-store  -> render
+context -> app
+context -> components
+context -> render
+context -> another context's storage/ store.ts / interaction/
+context -> shared/infra
+context -> React, Pixi, zustand, Prisma, IndexedDB, node:*
+render  -> app
+render  -> components
+render  -> any store
 ```
 
-`engine -> lib` is on the list because nothing in `lib/` is pure — it holds Prisma, env and IndexedDB. If the engine needs a helper, the helper belongs in `engine/`.
+Two things make this stronger than the usual folder fence.
+
+It names **packages**, not only folders. A rule listing internal paths would not stop a
+pure module importing `react` or `pixi.js`, and for three phases nothing did — which is
+how a guarantee turns out to have been a habit rather than a rule.
+
+It is marked by **exclusion**: the impure seams are named and everything else is fenced.
+That way it fails closed. A new file in a context is pure by default and has to earn its
+exemption, where marking the pure side leaves anything outside the marked folder silently
+unguarded.
 
 Use allowlists for intentional exceptions instead of broad path access.
 
@@ -1211,13 +1225,13 @@ Do not imply a rule is automated when it is only a review preference.
 | Import sorting                       | Lint-enforced        | `simple-import-sort/imports`       |
 | Type-only imports                    | Lint-enforced        | `consistent-type-imports`          |
 | No `let`                             | Lint-enforced        | `no-restricted-syntax`             |
-| No `any` in engine/store             | Lint-enforced        | `no-explicit-any`                  |
+| No `any` in any context              | Lint-enforced        | `no-explicit-any`                  |
 | No non-null assertions               | Lint-enforced        | `no-non-null-assertion`            |
 | Engine purity boundaries             | Lint-enforced        | `no-restricted-imports`            |
 | Store stays renderer-agnostic        | Lint-enforced        | `no-restricted-imports`            |
 | Renderer never reaches the server    | Test/script-enforced | `BD001`                            |
 | Server-only modules marked as such   | Test/script-enforced | `BD002`                            |
-| engine/ has no clock, RNG, I/O       | Test/script-enforced | `PU001`                            |
+| contexts have no clock, RNG, I/O     | Test/script-enforced | `PU001`                            |
 | Project rule catalog                 | Test/script-enforced | `pnpm check:style-rules`           |
 | Full gate                            | Test/script-enforced | `pnpm check`                       |
 | Every commit                         | Test/script-enforced | `.husky/pre-commit`                |
@@ -1255,7 +1269,7 @@ Do not imply a rule is automated when it is only a review preference.
 | `ZD`   | raw JSON and static JSON boundary parsing                                                            |
 | `AX`   | clickable semantics, image alt text, icon-button names                                               |
 | `BD`   | the server/client boundary ESLint cannot see                                                         |
-| `PU`   | engine/ purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see   |
+| `PU`   | context purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see   |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.
@@ -1304,7 +1318,7 @@ starts being a lie; a gate that fails forever gets ignored. Downgrading is the
 only shape that avoids both — the debt still prints, and the gate still means
 something.
 
-There is one entry today: `src/engine/schema.ts` is 992 lines against a 500-line
+There is one entry today: `src/registry/generated.ts` is machine-written against a 500-line
 budget, because the canonical schema is deliberately one file.
 
 ### Use ESLint For Code Shape And Imports

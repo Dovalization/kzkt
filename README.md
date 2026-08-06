@@ -78,45 +78,51 @@ one that is honestly absent.
 
 ## Layout
 
-Conventional Next.js. There is no `server/` folder — Next _is_ the server, and
-`import "server-only"` marks that boundary better than a directory name does.
+Bounded contexts, one folder each. There is no `server/` folder — Next _is_ the
+server, and `import "server-only"` marks that boundary better than a directory
+name does.
 
 ```
 src/
   app/           routes, layouts, server actions    <- global CSS lives here
-  components/    ui/ (shadcn), canvas/, auth/, designs/
-  engine/        schema, projection, solver, hash   <- PURE, fenced
-  render/        Pixi design, layers, flow dashes    <- client-only, swappable
-  lib/           prisma, env, registry, designs     <- infrastructure, not pure
-  store/         design + interaction stores         <- headless, no renderer
+  components/    ALL React: ui/ (shadcn), canvas/, inspector/, auth/, designs/
+  simulation/    solver, rules, workload, output    <- the core
+  design/        the document: commands, diff, hash, storage/
+  board/         projection, picking, geometry, interaction/
+  render/        Pixi — draws a resolved view state, reaches for nothing
+  scenario/      problems, SLOs, attempts, the gate
+  registry/      ComponentDef + Rule, loader, generated
+  shared/        lib/ (vocabulary)  utils/ (liftable)  infra/ (env, db, auth)
 registry/
   components/    *.yaml   <- the test corpus; keep it valid
   rules/         *.yaml
   scenarios/     *.yaml
 prisma/          schema.prisma + migrations
-docs/            DESIGN.md, SCHEMA.md, MILESTONE-1.md
-tests/           pure; tests/db/ needs a database
+docs/            strategic-ddd.md, DESIGN.md, SCHEMA.md, MILESTONE-*.md
+tests/           pure; tests/components/ renders React; tests/db/ needs a database
 ```
 
-`src/engine/schema/` is the **canonical schema**, read through its barrel. `docs/SCHEMA.md` explains how
-it works and why — read it before changing types.
+Each context owns its schema — there is no barrel. `docs/strategic-ddd.md` names
+the contexts, classifies the subdomains and draws the context map;
+`docs/SCHEMA.md` explains how the types work and why.
 
-## Layer boundaries are mechanical
+## Context boundaries are mechanical
 
-`engine/` must not import `@/app`, `@/components`, `@/render`, `@/store` or
-`@/lib`. `store/` must not import `@/app`, `@/components` or `@/render`.
-Enforced by `no-restricted-imports` in `eslint.config.ts`, for alias and
-relative forms alike.
+Every context is pure except at four named seams — `storage/`, `interaction/`,
+`store.ts`, `cache.ts` — and `render/` takes a resolved `BoardViewState` and
+reaches for nothing: no store, no solve, no registry load.
 
-`lib/` is on the forbidden list despite reading like a utility folder, because
-nothing in it is pure: it holds Prisma, env and IndexedDB. If the engine needs a
-helper, the helper belongs in `engine/`.
+Enforced by `no-restricted-imports` in `eslint.config.ts`, over **packages as
+well as folders**. A context may not import `react`, `pixi.js`, `zustand`,
+`@prisma/client`, `idb-keyval` or `node:*`; `zod` is the one exception, because
+the schema is Zod. The impure side is what gets marked, so the rule fails
+closed — a new file is fenced by default and has to earn its exemption.
 
 This is not style. `solve()` being pure is what makes run history, design diff
 and the solve cache possible, and a document that cannot be mutated headlessly
 cannot be solved without a renderer. The reference implementation this project
-borrows its structure from violates the second rule in five files and pays
-exactly that price.
+borrows its structure from lets its document reach the renderer and pays exactly
+that price.
 
 Two boundaries depend on file _content_ rather than path, so ESLint cannot
 express them and `scripts/check-code-style.ts` does instead: a server component
@@ -124,16 +130,16 @@ importing the renderer, and a server-only module missing its marker.
 
 ## Documents
 
-| File                  | Authority                                                     |
-| --------------------- | ------------------------------------------------------------- |
-| `src/engine/schema/`  | **Canonical.** The schema is whatever this folder says.       |
-| `docs/SCHEMA.md`      | How the schema works and why.                                 |
-| `docs/DESIGN.md`      | Product rationale, competitive context, rejected options.     |
-| `ROADMAP.md`          | Sequencing, status, and what is locked.                       |
-| `docs/MILESTONE-1.md` | What to build first.                                          |
-| `CLAUDE.md`           | Invariants, stack, conventions, what not to do.               |
-| `code-style.md`       | TypeScript, React and Next conventions. Binding.              |
-| `registry/`           | Real files that parse. Keep them valid — they are the corpus. |
+| File                    | Authority                                                     |
+| ----------------------- | ------------------------------------------------------------- |
+| `docs/strategic-ddd.md` | **Canonical.** Contexts, subdomains, context map, glossary.   |
+| `docs/SCHEMA.md`        | How the schema works and why.                                 |
+| `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.     |
+| `ROADMAP.md`            | Sequencing, status, and what is locked.                       |
+| `docs/MILESTONE-1.md`   | What to build first.                                          |
+| `CLAUDE.md`             | Invariants, stack, conventions, what not to do.               |
+| `code-style.md`         | TypeScript, React and Next conventions. Binding.              |
+| `registry/`             | Real files that parse. Keep them valid — they are the corpus. |
 
 ## Open
 
@@ -154,7 +160,7 @@ it either. Reinstating is one arm on a union, so the cost of waiting is nil.
 Re-ask when a real component cannot be expressed by an archetype plus `affects`
 — not on a schedule. `docs/DESIGN.md` §3.
 
-Canonicalisation is narrowed rather than open. `src/engine/content-hash.ts`
+Canonicalisation is narrowed rather than open. `src/design/content-hash.ts`
 settles it for the storage path; agreement across independent implementations is
 what remains. Treat that file as a format decision — changing it invalidates
 every stored hash.

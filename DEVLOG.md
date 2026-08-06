@@ -1186,3 +1186,89 @@ leaves behind, named rather than fixed: the engine is pure and tests beautifully
 is Pixi and cannot, and the React layer between them has no stance yet.
 
 681 tests, up from 655. Phase 4 is closed.
+
+## Interlude — bounded contexts, and the fences that had never been tested
+
+The folder names stopped describing their contents and it took an inventory to see how far.
+`engine/` was 23 top-level files of which **12 were board geometry** — camera, projection,
+picking, the four `*-geometry` modules, the node figures. The folder named for the
+simulation engine was mostly drawing maths. `lib/` was six unrelated things in twelve
+files: registry loading, local persistence, cloud persistence, config, helpers, a cache.
+"Where does this go" had no answer, so new code landed wherever.
+
+Six bounded contexts now, named and mapped in `docs/strategic-ddd.md`: Simulation, Design,
+Board, Render, Scenario, Registry, over a `shared/` that is not a context. Each owns its
+schema; the barrel is gone.
+
+### What the move found
+
+Every step turned something up, which is the argument for doing it rather than the cost of
+doing it.
+
+**The renderer looked like it read a store.** `board-view.ts` imported
+`@/store/interaction-store`, which is the one thing a conformist downstream context must
+not do. It never did — it wanted `Hovered` and `hoveredNodeId`, a type and a pure predicate
+that happened to be _written_ in the store's file. They live in `board/hovered.ts` now, and
+"the renderer never reads a store" went from a comment to a rule.
+
+**Nothing stopped a pure module importing React.** The old fences listed internal `@/`
+layers only. `engine/` imported nothing but `zod`, so the guarantee held for three phases
+without ever being tested — which is how a guarantee turns out to have been a habit.
+Naming packages found two more of the same shape: `node:fs` under `src/` breaks the client
+bundle rather than failing review, and `zustand` in `render/` would make the renderer read
+the store it is defined as never reading.
+
+**`palette.ts` was on the wrong side of a line nobody had drawn.** Five React components
+imported it and no Pixi consumer outside `render/` did. It encodes `STATUS_COLOUR` and
+`SEVERITY_COLOUR` — domain vocabulary rendered as colour, which both surfaces need and
+neither owns. It is `shared/lib/palette.ts`.
+
+**`DesignDiff` was declared among the solver's output types** and is a statement about two
+documents. Moving it did not create a dependency; its `impact` field always carried
+`SolveResult["system"]`. It made the existing one an import instead of a shared file.
+
+**`attemptsSlot` and `autosaveSlot` looked alike and are not.** `autosaveSlot` switches on
+`scene.name`, which is knowledge about screens, so it stays in `app/`. `attemptsSlot` takes
+an id and answers a question about storage, so it went to the module that reads it.
+
+### What the move cost
+
+Two bugs, both mine, both the same shape: extracting a block by matching the first `}`
+rather than the balanced one. It cut `DesignDiff` short, and then truncated `attemptsSlot`
+inside its own template literal, because `` `sdc:attempts:${scenarioId}` `` contains a
+brace. `tsc` caught both immediately.
+
+One silent failure worth remembering. `simulation/output.ts` kept a `./shared` relative
+that no longer resolved after the move, and **an unresolved import is `any`, not an
+error** — so `NodeStatus` quietly stopped being an enum and forty `Record<NodeStatus, …>`
+lookups failed instead, none of them near the cause. Whole-directory moves are safe; a file
+lifted out of a directory needs its relatives audited.
+
+And two consumer counts taken from absolute imports missed relative ones — `node-figures`
+looked render-only and is imported by `node-badges` next door, `build-registry.ts` reaches
+for `../src/lib/...` and no `@/` substitution would ever have found it.
+
+The fences were checked the way `eslint.config.ts` says its originals were: by adding a
+forbidden import and watching lint reject it, once per context as each was created, on both
+the fenced and the exempt side. `engine/**` and `store/**` were deleted the moment their
+folders were, rather than left as reassurance.
+
+### React finally has an environment
+
+The gap Phase 4 named and left. `@testing-library/react` over `jsdom`, as a **second Vitest
+project** so the node suite keeps its two-second run and pays no jsdom startup. Mounting
+`Board` stays out — Pixi touches `window` at import — but everything else is plain React.
+
+Eleven tests, aimed at claims that already existed and could not be checked: the gate
+through `FindingsProvider` rather than through its predicate, which is what MILESTONE-4.5
+step 4 actually asked for; the quest log's three commented-but-untested decisions; and
+`FindingsSummary` returning `null`, the single line that lets withholding be one change at
+the provider instead of a mode four surfaces know about.
+
+`CanvasProviders` came out of writing them. The four-deep provider nest was being written
+by hand in `workspace.tsx` and in every test — and a test that arranges its own providers
+proves its own arrangement works, so reordering them in the app would have left every test
+green.
+
+725 tests, up from 681. `src/` is `app board components design proxy.ts registry render
+scenario shared simulation`.
