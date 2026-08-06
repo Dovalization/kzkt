@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
 
+import { FIXTURE_SCENARIO } from "./scenario-fixture";
+
 import type { CanvasScene } from "@/app/scenes";
 
 /**
@@ -21,9 +23,7 @@ vi.mock("idb-keyval", () => ({
   del: () => Promise.resolve(),
 }));
 
-const SCENARIO: CanvasScene = { name: "scenario", scenarioId: "checkout.fan-out" };
-
-const mount = (scene: CanvasScene = SCENARIO) =>
+const mount = (scene: CanvasScene = FIXTURE_SCENARIO) =>
   render(
     <CanvasProviders scene={scene}>
       <ScenarioLog />

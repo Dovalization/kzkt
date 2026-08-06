@@ -102,6 +102,44 @@ const solveStarter = (id: string, trafficFactor: number) => {
 const statuses = (readings: ReturnType<typeof gradeSlos>) =>
   Object.fromEntries(readings.map((reading) => [reading.slo.metric, reading.status]));
 
+/**
+ * The split each scenario declares, resolved through the same helper the
+ * traffic bar reads.
+ *
+ * Pinned per scenario rather than once, because the arithmetic is the point: a
+ * share that stopped scaling, or a class whose `source` drifted off the entry
+ * node, produces a smaller number rather than an error. `feed.read-path` has
+ * had this since Phase 4; the two that arrived with starters get it now.
+ */
+describe.each([
+  { id: "ingest.write-path", rps: 5000, split: [4850, 150] },
+  { id: "checkout.fan-out", rps: 1200, split: [780, 420] },
+])("$id's declared load", ({ id, rps, split }) => {
+  const scenario = scenarioOrThrow(id);
+
+  it("enters at the node its starter actually contains", () => {
+    const design = createScenarioSeedDesign(() => "design-id", scenario);
+    const entries = classEntryRates(scenario.workload, 1);
+
+    expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
+    // The half a starter makes checkable: the id has to name a node that is
+    // there. A source pointing at nothing injects nothing and reports a calm,
+    // entirely wrong zero.
+    expect(design.nodes.map((node) => node.id)).toContain(SCENARIO_ENTRY_NODE_ID);
+  });
+
+  it("splits its headline rate the way it declares", () => {
+    expect(classEntryRates(scenario.workload, 1).map((entry) => entry.rps)).toEqual(split);
+    expect(split.reduce((total, each) => total + each, 0)).toBe(rps);
+  });
+
+  it("scales with the slider and keeps the split", () => {
+    expect(classEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual(
+      split.map((each) => each * 4),
+    );
+  });
+});
+
 describe("the ingest scenario's starter", () => {
   it("hands over a system that is already running", () => {
     const { design } = solveStarter("ingest.write-path", 1);

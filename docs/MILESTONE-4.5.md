@@ -14,15 +14,15 @@ grades and records already exists and already works live.
 
 ## Status
 
-| Step                                        | State   |
-| ------------------------------------------- | ------- |
-| 0. The gate — findings withheld             | done    |
-| 1. Submit — an attempt is a design          | done    |
-| 2. The verdict                              | done    |
-| 3a. Three components — proxy, queue, stream | done    |
-| 3b. The cache arm leaves the SPOF rule      | done    |
-| 3c. Two more scenarios                      | done    |
-| 4. Corpus and tests                         | planned |
+| Step                                        | State |
+| ------------------------------------------- | ----- |
+| 0. The gate — findings withheld             | done  |
+| 1. Submit — an attempt is a design          | done  |
+| 2. The verdict                              | done  |
+| 3a. Three components — proxy, queue, stream | done  |
+| 3b. The cache arm leaves the SPOF rule      | done  |
+| 3c. Two more scenarios                      | done  |
+| 4. Corpus and tests                         | done  |
 
 Scenarios come last of the three deliberately. 3a widened what a design can contain and 3b
 widens what a design can be told, and a scenario is authored against both.
@@ -345,6 +345,22 @@ They do now.
 
 **Done when:** `pnpm check` is green, and deleting any scenario file fails exactly the
 tests that should fail.
+
+**Closed 2026-08-05.** Four of the five bullets landed with the work they belonged to
+rather than in a batch at the end, which is the better outcome and worth noting: a corpus
+assertion written beside the thing it guards is one nobody has to remember.
+
+The done-when needed a correction. Deleting `checkout.fan-out` fails **22 files**, not a
+handful, because every component test mounts it — `CLAUDE.md` prefers editing `registry/`
+over inventing fixtures, so these drive a real scenario, and that coupling is the price.
+"Exactly the tests that should fail" is the wrong target; **failing legibly** is the right
+one, and it was not being met. `ScenarioLog` renders `null` for an id it cannot resolve —
+correct behaviour — so the tests reported _"Unable to find an element with the text:
+Brief"_: a missing panel, when the truth was a missing scenario.
+
+`tests/components/scenario-fixture.ts` throws at import instead. Removing the scenario now
+produces three messages across the whole suite, each naming the cause: the corpus id list,
+`scenarioOrThrow`, and the fixture guard.
 
 ---
 

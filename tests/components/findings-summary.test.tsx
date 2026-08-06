@@ -7,6 +7,8 @@ import { FindingsSummary } from "@/components/canvas/findings-summary";
 import { createScenarioSeedDesign } from "@/design/new-design";
 import { loadScenarioRegistry } from "@/registry/loader";
 
+import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
+
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "@/design/design";
 
@@ -26,7 +28,7 @@ vi.mock("idb-keyval", () => ({
   del: () => Promise.resolve(),
 }));
 
-const SCENARIO_ID = "checkout.fan-out";
+const SCENARIO_ID = FIXTURE_SCENARIO_ID;
 
 const scenarioOrThrow = () => {
   const scenario = loadScenarioRegistry().get(SCENARIO_ID);

@@ -6,7 +6,7 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
 
-import type { CanvasScene } from "@/app/scenes";
+import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
 /**
  * The whole mechanic, end to end: withheld, submitted, revealed, closed again.
@@ -32,8 +32,6 @@ vi.mock("idb-keyval", () => ({
   },
 }));
 
-const SCENARIO: CanvasScene = { name: "scenario", scenarioId: "checkout.fan-out" };
-
 /** The findings that reached a consumer, so the gate is observed and not inferred. */
 function FindingsProbe() {
   return <output data-testid="findings">{useFindings().length}</output>;
@@ -41,7 +39,7 @@ function FindingsProbe() {
 
 const mount = () =>
   render(
-    <CanvasProviders scene={SCENARIO}>
+    <CanvasProviders scene={FIXTURE_SCENARIO}>
       <ScenarioLog />
       <FindingsProbe />
     </CanvasProviders>,
