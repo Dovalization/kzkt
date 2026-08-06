@@ -3,9 +3,9 @@
 import { type RefObject } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { capitaliseLabel } from "@/engine/format";
 import { type StatusBadge, statusBadgeGroupsFor } from "@/engine/node-badges";
-import { badgeLevelColour, toCssColour } from "@/render/palette";
+import { capitaliseLabel } from "@/shared/lib/format";
+import { badgeLevelColour, toCssColour } from "@/shared/lib/palette";
 import { worstFindingBySubject } from "@/simulation/rules/evaluate";
 
 import { useFindings } from "./findings-provider";

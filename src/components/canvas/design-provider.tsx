@@ -8,8 +8,8 @@ import { autosaveSlot } from "@/app/scenes";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { restoreDocument, startAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
+import { getEnv } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { CanvasScene } from "@/app/scenes";

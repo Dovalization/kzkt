@@ -4,7 +4,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
-} from "./format";
+} from "@/shared/lib/format";
 
 import type { Archetype, NodeState, NodeStatus } from "./schema";
 

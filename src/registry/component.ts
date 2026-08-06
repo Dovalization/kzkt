@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NumericValue, SchemaFileBase, Unit } from "@/shared/primitives";
+import { NumericValue, SchemaFileBase, Unit } from "@/shared/lib/primitives";
 
 /**
  * Archetypes are the trick that keeps contributions data-only.

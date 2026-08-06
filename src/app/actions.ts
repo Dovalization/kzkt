@@ -1,6 +1,6 @@
 "use server";
 
-import { signIn, signOut } from "@/auth";
+import { signIn, signOut } from "@/shared/infra/auth";
 
 /**
  * Auth mutations, as Server Actions rather than fetches to a Route Handler.

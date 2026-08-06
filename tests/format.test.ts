@@ -7,7 +7,7 @@ import {
   formatRps,
   formatUtilisation,
   isFailing,
-} from "@/engine/format";
+} from "@/shared/lib/format";
 
 /**
  * The board, the inspector and the traffic sweep all print this number, so it

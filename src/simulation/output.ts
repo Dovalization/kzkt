@@ -10,7 +10,7 @@
 import type { WorkloadSpec } from "./workload";
 import type { Design } from "@/engine/schema";
 import type { Severity } from "@/engine/schema";
-import type { NodeStatus, Unit } from "@/shared/primitives";
+import type { NodeStatus, Unit } from "@/shared/lib/primitives";
 
 /**
  * `solve` MUST be pure: same input, same output, no ambient state, no clock,

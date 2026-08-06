@@ -1,14 +1,6 @@
 import { Activity, CircleHelp, Eye, Pencil } from "lucide-react";
 
 import {
-  badgeLevelColour,
-  MODE_COLOUR,
-  PALETTE,
-  SEVERITY_COLOUR,
-  STATUS_COLOUR,
-  toCssColour,
-} from "@/render/palette";
-import {
   asyncIcon,
   BY_ARCHETYPE,
   BY_STATUS,
@@ -16,6 +8,14 @@ import {
   findingIcon,
   statusBadgeIconFor,
 } from "@/render/type-icons";
+import {
+  badgeLevelColour,
+  MODE_COLOUR,
+  PALETTE,
+  SEVERITY_COLOUR,
+  STATUS_COLOUR,
+  toCssColour,
+} from "@/shared/lib/palette";
 
 import type { NodeStatus } from "@/engine/schema";
 import type { IconNode, ResolvedIcon } from "@/render/type-icons";

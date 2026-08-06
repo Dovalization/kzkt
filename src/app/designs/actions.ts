@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { z } from "zod";
 
-import { currentUser } from "@/auth";
 import { createSeedDesign } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
 import { Design, WorkloadSpec } from "@/engine/schema";
-import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
+import { currentUser } from "@/shared/infra/auth";
+import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */

@@ -55,6 +55,6 @@ export * from "@/design/share-link";
 export * from "@/registry/component";
 export * from "@/registry/rule";
 export * from "@/scenario/scenario";
-export * from "@/shared/primitives";
+export * from "@/shared/lib/primitives";
 export * from "@/simulation/output";
 export * from "@/simulation/workload";

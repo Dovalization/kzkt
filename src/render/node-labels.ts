@@ -1,12 +1,11 @@
 import { Text } from "pixi.js";
 
-import { capitaliseLabel, formatRps } from "@/engine/format";
 import { bodyRowsFor, ROWS } from "@/engine/node-figures";
 import { nameAnchor } from "@/engine/node-frame";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/engine/node-geometry";
 import { type Point, type Projector } from "@/engine/projection";
-
-import { PALETTE, STATUS_COLOUR } from "./palette";
+import { capitaliseLabel, formatRps } from "@/shared/lib/format";
+import { PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { Container } from "pixi.js";

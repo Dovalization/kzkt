@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { formatRps } from "@/engine/format";
-import { cn } from "@/lib/utils";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
+import { formatRps } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { compareSolves, type SolveComparison, withNodeDown } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 

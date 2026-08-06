@@ -1,8 +1,7 @@
 import { type Graphics } from "pixi.js";
 
 import { type Camera, type Point, type Projector, type ScreenSize } from "@/engine/projection";
-
-import { PALETTE } from "./palette";
+import { PALETTE } from "@/shared/lib/palette";
 
 /**
  * The ground plane: field, grid, and the falloff that gives the board a centre.

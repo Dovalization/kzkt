@@ -3,11 +3,11 @@ import Link from "next/link";
 import { PencilRuler, Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
-import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { DesignList } from "@/components/designs/design-list";
 import { listDesigns } from "@/design/storage/designs";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
+import { currentUser } from "@/shared/infra/auth";
 
 // A malformed component definition fails here, during prerender, rather than
 // lazily at the first solve with a NaN three layers from its cause. The build

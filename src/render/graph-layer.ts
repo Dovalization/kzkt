@@ -1,6 +1,5 @@
 import { type Graphics } from "pixi.js";
 
-import { isFailing } from "@/engine/format";
 import { placedNodes } from "@/engine/layout";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-frame";
@@ -18,8 +17,8 @@ import {
 import { type ScreenRect } from "@/engine/picking";
 import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
 import { type Point, type Projector } from "@/engine/projection";
-
-import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "./palette";
+import { isFailing } from "@/shared/lib/format";
+import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
 import type { ComponentDef, Design, Finding, NodeState, SolveResult } from "@/engine/schema";
 

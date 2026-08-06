@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatUtilisation } from "@/engine/format";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
+import { formatUtilisation } from "@/shared/lib/format";
 import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 

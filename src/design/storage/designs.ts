@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 
 import { hashDesign } from "@/design/content-hash";
 import { Design, WorkloadSpec } from "@/engine/schema";
-import { getPrisma } from "@/lib/prisma";
+import { getPrisma } from "@/shared/infra/prisma";
 
 /**
  * Design persistence.

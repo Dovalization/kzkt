@@ -3,8 +3,8 @@
 import { Pause, Play, Timer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
-import { cn } from "@/lib/utils";
+import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 
 import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";

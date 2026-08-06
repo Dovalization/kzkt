@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NumericValue } from "@/shared/primitives";
+import { NumericValue } from "@/shared/lib/primitives";
 
 /**
  * The load a design is asked to carry, and the questions asked about it.

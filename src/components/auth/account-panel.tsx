@@ -1,7 +1,7 @@
 import { signInWithGitHub } from "@/app/actions";
-import { sessionStatus } from "@/auth";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
+import { sessionStatus } from "@/shared/infra/auth";
 
 /**
  * The account strip at the top of the sidebar.

@@ -1,7 +1,7 @@
 "use client";
 
 import { Separator } from "@/components/ui/separator";
-import { formatRps } from "@/engine/format";
+import { formatRps } from "@/shared/lib/format";
 import { selectEdge } from "@/store/interaction-store";
 
 import { useInteractionStore } from "../interaction-provider";

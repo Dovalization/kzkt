@@ -4,9 +4,9 @@ import { useDeferredValue, useMemo, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { designAt } from "@/design/store";
-import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
-import { cn } from "@/lib/utils";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/registry/loader";
+import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
 
 import { useDesign } from "./design-provider";

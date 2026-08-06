@@ -5,7 +5,7 @@ import { type RefObject } from "react";
 import { RotateCwFadingClock } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/render/palette";
+import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/shared/lib/palette";
 import { worstFindingBySubject } from "@/simulation/rules/evaluate";
 
 import { useFindings } from "./findings-provider";

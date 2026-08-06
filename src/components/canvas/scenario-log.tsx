@@ -5,10 +5,10 @@ import { useState } from "react";
 import { Check, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
-import { formatLatency } from "@/engine/format";
-import { cn } from "@/lib/utils";
-import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/render/palette";
 import { gradeSlos } from "@/scenario/slo";
+import { formatLatency } from "@/shared/lib/format";
+import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
+import { cn } from "@/shared/utils/cn";
 
 import { useScenario, useSolution } from "./solution-provider";
 

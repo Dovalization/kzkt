@@ -1,6 +1,6 @@
 import GitHub from "next-auth/providers/github";
 
-import { getEnv } from "@/lib/env";
+import { getEnv } from "@/shared/infra/env";
 
 import type { NextAuthConfig } from "next-auth";
 

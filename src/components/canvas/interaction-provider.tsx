@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
-import { getEnv } from "@/lib/env";
+import { getEnv } from "@/shared/infra/env";
 import {
   createInteractionStore,
   type InteractionState,

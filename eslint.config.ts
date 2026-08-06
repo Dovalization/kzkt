@@ -146,17 +146,7 @@ export default defineConfig([
     // Prisma concerns — none of them belong on the pure side of this line.
     files: ["src/engine/**/*.ts"],
     rules: forbid(
-      [
-        "app",
-        "components",
-        "render",
-        "store",
-        "lib",
-        "interaction",
-        "auth",
-        "auth.config",
-        "proxy",
-      ],
+      ["app", "components", "render", "store", "shared/infra", "interaction", "proxy"],
       "engine/ must stay pure — no renderer, no React, no I/O, no ambient state. ComponentDefs arrive as arguments; the engine never loads them. If it needs a helper, the helper belongs in engine/.",
     ),
   },
@@ -164,7 +154,7 @@ export default defineConfig([
     // The document is renderer-agnostic and headlessly mutable.
     files: ["src/store/**/*.ts"],
     rules: forbid(
-      ["app", "components", "render", "interaction", "auth", "auth.config", "proxy"],
+      ["app", "components", "render", "interaction", "shared/infra", "proxy"],
       "store/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it.",
     ),
   },
@@ -207,7 +197,7 @@ export default defineConfig([
     ],
     rules: forbidReaching(
       {
-        layers: ["app", "components", "render", "store", "lib", "interaction", "proxy"],
+        layers: ["app", "components", "render", "store", "shared/infra", "interaction", "proxy"],
         packages: [
           "react",
           "react-dom",
@@ -253,7 +243,7 @@ export default defineConfig([
     files: ["src/render/**/*.ts"],
     rules: forbidReaching(
       {
-        layers: ["app", "components", "store", "lib", "interaction"],
+        layers: ["app", "components", "store", "shared/infra", "interaction"],
         packages: ["zustand", "zustand/*", "react", "react-dom", "next", "next/*"],
       },
       "render/ is told what to draw and never asks. It takes a resolved `BoardViewState` — no store, no solve, no registry load, and no second opinion about anything already decided upstream.",

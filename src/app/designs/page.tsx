@@ -2,10 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
-import { sessionStatus } from "@/auth";
 import { DesignList } from "@/components/designs/design-list";
 import { NewDesignButton } from "@/components/designs/new-design-button";
 import { listDesigns } from "@/design/storage/designs";
+import { sessionStatus } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
 

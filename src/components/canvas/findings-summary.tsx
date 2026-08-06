@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { useInteractionStore } from "./interaction-provider";

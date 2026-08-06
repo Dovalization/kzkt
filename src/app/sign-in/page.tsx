@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { signInWithGitHub } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { getEnv } from "@/lib/env";
+import { getEnv } from "@/shared/infra/env";
 
 import type { Metadata } from "next";
 

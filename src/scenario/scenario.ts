@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Edge, LayoutHint, NodeInstance } from "@/design/design";
-import { SchemaFileBase, Unit } from "@/shared/primitives";
+import { SchemaFileBase, Unit } from "@/shared/lib/primitives";
 import { WorkloadSpec } from "@/simulation/workload";
 
 /**

@@ -9,7 +9,7 @@ import {
   saveDesign,
   type SaveDesignInput,
 } from "@/design/storage/designs";
-import { getPrisma } from "@/lib/prisma";
+import { getPrisma } from "@/shared/infra/prisma";
 
 /**
  * Integration tests against a real Postgres.

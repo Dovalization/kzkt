@@ -6,9 +6,9 @@ import { Eye, Pencil } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
-import { formatErrorRate, formatRps } from "@/engine/format";
 import { trackLevel } from "@/render/edge-layer";
-import { toCssColour, TRACK_COLOUR } from "@/render/palette";
+import { formatErrorRate, formatRps } from "@/shared/lib/format";
+import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";
 import { writeClassIdsOf } from "@/simulation/workload";
 
 import { useInteraction } from "./interaction-provider";

@@ -2,11 +2,11 @@ import { notFound } from "next/navigation";
 
 import { z } from "zod";
 
-import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { getDesign } from "@/design/storage/designs";
 import { loadComponentRegistry } from "@/registry/loader";
+import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
 

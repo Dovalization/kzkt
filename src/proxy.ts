@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
-import authConfig from "@/auth.config";
-import { getEnv } from "@/lib/env";
+import authConfig from "@/shared/infra/auth.config";
+import { getEnv } from "@/shared/infra/env";
 
 /**
  * Next 16's name for middleware.

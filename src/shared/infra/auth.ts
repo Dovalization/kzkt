@@ -2,9 +2,9 @@ import NextAuth from "next-auth";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
 
-import authConfig from "@/auth.config";
-import { getEnv } from "@/lib/env";
-import { getPrisma } from "@/lib/prisma";
+import authConfig from "@/shared/infra/auth.config";
+import { getEnv } from "@/shared/infra/env";
+import { getPrisma } from "@/shared/infra/prisma";
 
 import type { User } from "next-auth";
 

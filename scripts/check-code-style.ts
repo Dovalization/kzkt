@@ -139,7 +139,7 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * into a client bundle, so the secrets are absent there rather than guarded.
  * `env.ts` says the same thing at more length.
  */
-const SERVER_ONLY_MODULES = new Set<string>(["src/lib/prisma.ts"]);
+const SERVER_ONLY_MODULES = new Set<string>(["src/shared/infra/prisma.ts"]);
 const FILE_LINE_BUDGET = 500;
 const FUNCTION_LINE_BUDGET = 400;
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

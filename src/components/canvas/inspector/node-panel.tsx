@@ -8,7 +8,7 @@ import {
   formatRps,
   formatUtilisation,
   shedFractionOf,
-} from "@/engine/format";
+} from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
 import { BlastRadius } from "./blast-radius";

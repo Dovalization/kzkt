@@ -1,4 +1,11 @@
-import { ERROR_FLOOR, formatErrorRate, formatRps, isFailing, shedFractionOf } from "./format";
+import {
+  ERROR_FLOOR,
+  formatErrorRate,
+  formatRps,
+  isFailing,
+  shedFractionOf,
+} from "@/shared/lib/format";
+
 import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
 
 import type { Finding, NodeState, NodeStatus, Severity } from "./schema";

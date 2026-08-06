@@ -14,12 +14,12 @@ import {
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+import { PALETTE } from "@/shared/lib/palette";
 
 import { drawBoard } from "./board-layer";
 import { drawEdges, edgeBadges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
-import { PALETTE } from "./palette";
 import {
   asyncIcon,
   drawIcons,

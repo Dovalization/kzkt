@@ -1,4 +1,4 @@
-import { handlers } from "@/auth";
+import { handlers } from "@/shared/infra/auth";
 
 /**
  * The one Route Handler in the app, and not really a choice: an OAuth callback

@@ -6,8 +6,8 @@ import { Activity, Eye, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatRps } from "@/engine/format";
-import { cn } from "@/lib/utils";
+import { formatRps } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { classEntryRates, classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";

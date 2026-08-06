@@ -7,7 +7,7 @@ import { defineConfig } from "prisma/config";
  * with a `url` is now a validation error, not a deprecation.
  *
  * This file is the CLI's half. The application's half is the driver adapter in
- * `src/lib/prisma.ts`; both read `DATABASE_URL`, and `dotenv/config` is what
+ * `src/shared/infra/prisma.ts`; both read `DATABASE_URL`, and `dotenv/config` is what
  * lets the CLI see a `.env` that Next.js would otherwise load on its own.
  *
  * Deliberately not importing `@/lib/env`: that module is `server-only`, and it

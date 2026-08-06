@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 import { designAt } from "@/design/store";
-import { formatErrorRate, formatLatency } from "@/engine/format";
-import { cn } from "@/lib/utils";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
+import { formatErrorRate, formatLatency } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { compareSolves } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 

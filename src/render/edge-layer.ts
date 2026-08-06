@@ -9,9 +9,15 @@ import {
 } from "@/engine/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
 import { type Point, type Projector } from "@/engine/projection";
+import {
+  mixColour,
+  MODE_COLOUR,
+  PALETTE,
+  SEVERITY_COLOUR,
+  TRACK_COLOUR,
+} from "@/shared/lib/palette";
 
 import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
-import { mixColour, MODE_COLOUR, PALETTE, SEVERITY_COLOUR, TRACK_COLOUR } from "./palette";
 
 import type { DrawableNode } from "./graph-layer";
 import type { Design, EdgeState, Finding, Severity, SolveResult } from "@/engine/schema";
