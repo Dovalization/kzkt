@@ -392,10 +392,33 @@ been tested by a violation, a palette five React components imported from inside
 renderer, and a `DesignDiff` declared among the solver's output types. `DEVLOG.md` has the
 full list, including what it cost.
 
-### Phase 5 — Circuit breakers, fallbacks, cost
+### Phase 5 — Fallbacks, breakers, and what it costs
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-5.md`.
 
 Cost is the axis a free competitor does not have: 53 replicas is a very
-different decision at a given monthly spend.
+different decision at a given monthly spend. It is also where overclaiming would
+cost the most — a p99 reads as a model output and a dollar figure reads as a
+quote, and the first team to check one against a bill stops trusting the board.
+So the model produces **cost units** and one user-set rate converts them to
+currency at the grading boundary, where `slo.ts` already turns solver fractions
+into SLO percent. Seven component prices is seven things to audit; one rate is
+one, and every comparison stays exactly right regardless of what the unit is
+worth.
+
+Scoping found the three parts in very different states. **Fallbacks** are
+declared, read by nothing, and their own schema comment already names the
+implementation — attenuating the residual `resolve.ts` hands a caller, which is
+the difference between a design that fails and one that degrades. **Breakers**
+are nearly done: the clockless claim ships as a rule and `EdgeState.breakerOpen`
+was deleted on purpose, so what this phase adds is an ASSERTED open fraction —
+the same bargain `keySkew` and `hitRate` already strike, where the user supplies
+what the model cannot know and the arithmetic downstream is honest.
+
+Both move numbers the parity test pins, and the scenarios were tuned to exact
+crossings — `ingest.write-path` at 1.5x, `checkout.fan-out` at 8x. That is a
+sign-off moment, not a commit note.
 
 ## Not scheduled
 

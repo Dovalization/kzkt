@@ -275,7 +275,12 @@ Don't resolve these silently — flag them.
   problem — a picker seeds a design, SLOs grade live — without the withhold-until-submit
   gate or `beats` the original phase name promised; those move to Phase 4.5.
   `docs/MILESTONE-4.md`
-- Whether cost modelling lands day one or after the solver settles
+- ~~Whether cost modelling lands day one or after the solver settles~~ — **resolved
+  (2026-08-06): Phase 5, as units rather than currency.** The registry carries
+  dimensionless `costUnits` and the solver totals them; one user-set rate converts to
+  currency in `scenario/slo.ts`, which is already the unit-conversion seam. `solve()` never
+  sees a currency, so the engine's claim stays comparative — which is the only claim it can
+  honestly make. `docs/MILESTONE-5.md`
 - **Container authoring.** Containers are visual grouping only — nothing in the UI
   creates one or assigns a child. `NodePredicate.inContainer` and
   `EdgePredicate.crossesContainer` are implemented by the Phase 3 matcher and declared

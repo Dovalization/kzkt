@@ -1,0 +1,192 @@
+# Milestone 5 — Fallbacks, breakers, and what it costs
+
+**Goal:** the failure model stops being only about what breaks, and starts being about what
+you did to survive it — and the board gains the axis the free competitor does not have.
+
+`ROADMAP.md` has carried this phase as one sentence since Phase 0. Scoping it turned up
+that the three parts are in very different states, which is the first thing to say.
+
+**Entry gate: passed.** Phase 4.5 closed 2026-08-06. Nothing here is blocked, and two of
+the three parts have their implementation already described in the schema comments that
+declared them.
+
+---
+
+## Status
+
+| Step                                           | State   |
+| ---------------------------------------------- | ------- |
+| 0. Cost units in the registry                  | planned |
+| 1. Cost through the solver                     | planned |
+| 2. Currency at the grading boundary            | planned |
+| 3. Fallbacks — the residual an edge hands back | planned |
+| 4. Breakers — a declared open fraction         | planned |
+| 5. Corpus, tests and the parity re-pin         | planned |
+
+Cost first, and deliberately. It is additive — a new number nothing else reads — where
+steps 3 and 4 both move figures the parity test pins. Landing the safe half first keeps the
+re-pin to one commit with one reason.
+
+---
+
+## What is already true, which changes the shape of this phase
+
+**Circuit breakers are nearly done.** `breaker.would-be-tripping` ships the one claim a
+clockless model can make; `modelLimitsOf` prints the honest limit on the edge itself; and
+`EdgeState.breakerOpen` was deleted on purpose, because "is it open" is a question about a
+moment and a closed-form steady state has no moment to answer it about.
+
+**Fallbacks are declared and read by nothing**, and the field's own comment already names
+the implementation: _"Wiring it attenuates the residual an edge hands its caller in
+`resolve.ts`, turning some inherited failure into a degraded success. That moves settled
+numbers, which is the other reason it waits for its phase."_ That is the work, written down
+before the phase that does it.
+
+**Cost is untouched.** `costMonthly` is one of the five metrics `Slo` accepts and the only
+one `solve()` does not report, so it grades `not-modelled` forever —
+`scenario-solve.test.ts` asserts no scenario ships one, precisely so a green tick never
+appears for a number nobody computed.
+
+**`counterfactual.ts` exists** with `withNodeDown` and `compareSolves`, which is machinery
+this phase can reach for rather than build.
+
+---
+
+## Decisions taken at the gate
+
+| Question                            | Decision                                                                                                                                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Does cost produce a dollar figure?  | **Units in the model, currency at the boundary.** The registry carries dimensionless weights and the solver totals them. One rate converts to currency where SLOs are graded. See below — this is the phase's central decision.                                          |
+| Where does the conversion live?     | **`scenario/slo.ts`**, which is already the unit-conversion seam: it is where solver fractions become SLO percent, and its own comment says so. `solve()` never sees a currency.                                                                                         |
+| How does a breaker avoid the clock? | **The open fraction is asserted, not derived.** You state how often it is open; the engine propagates the consequence. Same shape as `keySkew` and `hitRate` — the user supplies a number the model cannot know, and the solver does the arithmetic honestly from there. |
+| Do fallbacks move settled numbers?  | **Yes, and so do breakers.** Both change `resolve.ts`'s residual. That needs the parity test re-pinned with the reason recorded in its header, and it needs saying out loud before it lands rather than after.                                                           |
+| Is cost a headline?                 | **No.** It goes where `p99` and `errors` already are, in the same weight. A cost figure rendered larger than a latency figure would be the tool telling a team which axis matters, which is exactly the judgement it exists to leave with them.                          |
+
+---
+
+## Cost: units in the model, currency at the boundary
+
+The competitive claim is real — _"53 replicas is a very different decision at a given
+monthly spend"_ — and cost is also where overclaiming would do the most damage. A p99 of
+86.6ms reads as a model output. `$780/month` reads as a quote, and the first team to check
+it against a bill stops trusting the rest of the board.
+
+So the model never produces one.
+
+```
+registry     app-server:  costUnits: 1.0   per replica   (cited, like every capacity number)
+             nosql:       costUnits: 2.5
+             cache:       costUnits: 0.8
+
+solve()      system.costUnits: 14.2        dimensionless, pure, comparable
+
+slo.ts       × rate (usd per unit-month)   ← the ONE assumption, stated once
+             costMonthly ≤ 1000            gradable at last
+```
+
+**Why this is better than pricing the components.** Both approaches carry the same
+uncertainty; they differ in where a reader has to go to audit it. Seven component prices is
+seven things to check and seven places to be wrong. One rate is one number, visible, that a
+team can set to their own blended cost — and until they do, every comparison the board
+makes is still exactly right, because a ratio does not care what the unit is worth.
+
+**What the solver gains:** `NodeState.costUnits` and `system.costUnits`. Nothing else —
+cost does not feed back into capacity, latency or errors, and must not. It is a readout
+over the same design, not a term in the fixed point.
+
+**Open, and to be settled in step 2:** where the rate is stored. It is not part of the
+`Design` — invariant 4's reasoning applies, since two people costing one design at different
+blended rates are looking at one design — so it belongs with `trafficFactor` as a pinned
+input rather than a document field.
+
+---
+
+## 3. Fallbacks — the residual an edge hands back
+
+`fallback: "none" | "stale_cache" | "default_value" | "shed"` has been declared since Phase
+0 and read by nothing.
+
+A fallback is a **steady-state claim needing no clock**: when the callee is failing, some
+share of what would have been an error becomes a degraded success instead. That is
+attenuation on the residual `resolve.ts` already computes, and it is the difference between
+a design that fails and one that degrades — which is most of what resilience work actually
+is, and the board currently cannot show at all.
+
+Each arm needs its own honest attenuation and its own model limit:
+
+- `stale_cache` — the error becomes a success, and the staleness is not modelled. Say so.
+- `default_value` — same, and the correctness cost is not modelled either.
+- `shed` — the error becomes a fast rejection: latency down, errors unchanged. It is the
+  one arm that does not improve the error rate, which is worth the panel saying.
+- `none` — the current behaviour, so a design that states it changes nothing.
+
+**Done when:** each arm changes the caller's inherited error rate in the direction its name
+claims, `none` is byte-identical to today, and every arm prints what it does not model.
+
+---
+
+## 4. Breakers — a declared open fraction
+
+`circuitBreaker` gains `openFraction`: how much of the time you assert the breaker is open.
+The solver then does the consequence, which is entirely steady-state — that share of calls
+fails fast rather than waiting, so the caller's latency falls and its error rate rises, and
+the callee sees that share of load removed.
+
+This is the same bargain `keySkew` and `hitRate` already strike: the model cannot know the
+number, the user asserts it, and everything downstream is honest arithmetic. What stays
+unmodelled is what always was — the tripping, the half-open probes, the recovery — and
+`modelLimitsOf` keeps saying so, with its caption narrowed to match what is now modelled.
+
+**`breaker.would-be-tripping` gets more useful, not less.** It fires when the timeout rate
+is high enough that a breaker would not be sitting closed. With `openFraction` declared,
+that finding can now say the sharper thing: you have asserted 0% open on an edge losing a
+fifth of its calls, and those two claims disagree.
+
+**Done when:** an asserted open fraction moves the caller's latency down and its errors up,
+removes that share of load from the callee, and an edge that declares no fraction solves
+exactly as it does today.
+
+---
+
+## 5. Corpus, tests and the parity re-pin
+
+- Every component gains `costUnits` with a confidence tier; `registry-corpus` asserts the
+  coverage the same way it asserts archetype coverage.
+- A rule on cost is **deliberately not** in this phase. "This design costs a lot" is not a
+  structural finding, and a rule that fires on expense would be the tool having an opinion
+  about a budget it cannot see.
+- `solver-parity.test.ts` is re-pinned **once**, at the end, with both moves named in its
+  "Deliberate moves since the pin" section — that header exists for exactly this.
+- A scenario finally ships a `costMonthly` SLO, which is the check that the whole conversion
+  path works end to end.
+
+**Done when:** `pnpm check` is green, the parity re-pin has one commit and one reason, and a
+design with no `fallback` and no `openFraction` produces the numbers it produces today.
+
+---
+
+## Explicitly out of scope
+
+- **A cost rule.** Above, with the reason.
+- **Cost as a headline.** It sits with `p99` and `errors`, at the same weight.
+- **Per-provider or per-region rate tables.** One rate, user-set. A table of cloud prices is
+  a maintenance burden that would go stale silently and make the tool look authoritative
+  about something it is guessing at.
+- **Reserved instances, spot, egress, storage tiers.** The unit is a replica-month. Every
+  refinement past that is sizing, and this is not a sizing tool.
+- **Modelling the breaker's tripping.** Still needs a clock. Still not happening.
+
+---
+
+## Sign-off needed before steps 3 and 4 land
+
+Both change numbers the parity test pins, and the repo's convention is that a solver number
+move is confirmed before it lands and recorded in the parity header afterwards. Worth
+raising as its own moment rather than folding into a commit: the figures in
+`docs/MILESTONE-2.md`, the scenario starters' measured budgets, and every screenshot in
+`DEVLOG.md` are all downstream of them.
+
+The scenarios are the specific risk. `ingest.write-path` fails p99 at 1.5× and
+`checkout.fan-out` comes apart at 8×, and both were tuned to those exact crossings. If
+attenuating a residual moves them, the scenarios need re-measuring — not the tests
+re-pinning.
