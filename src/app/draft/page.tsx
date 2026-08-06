@@ -1,6 +1,6 @@
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Metadata } from "next";
 

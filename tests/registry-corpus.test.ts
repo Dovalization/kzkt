@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Archetype } from "@/engine/schema";
-import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/lib/registry";
-import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/lib/registry-yaml";
+import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/registry/loader";
+import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/registry/yaml";
 
 /**
  * The registry files are the test corpus, so they have to stay valid.

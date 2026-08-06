@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/engine/format";
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
+import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { compareSolves, type SolveComparison, withNodeDown } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 

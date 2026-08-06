@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { createScenarioSeedDesign } from "@/engine/new-design";
-import { loadScenarioRegistry } from "@/lib/registry";
+import { loadScenarioRegistry } from "@/registry/loader";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "@/engine/schema";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 import { createSolveCache } from "@/simulation/cache";
 import { createDefaultWorkload } from "@/simulation/workload";
 

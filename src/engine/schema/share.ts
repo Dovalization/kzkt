@@ -1,8 +1,8 @@
 import { z } from "zod";
 
+import { componentDefBase } from "@/registry/component";
 import { WorkloadSpec } from "@/simulation/workload";
 
-import { componentDefBase } from "./component";
 import { Design } from "./design";
 
 /** Only the components a design actually uses. Hundreds of bytes. */

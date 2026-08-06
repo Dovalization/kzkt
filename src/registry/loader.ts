@@ -1,13 +1,13 @@
 import { type ComponentDef, type Rule, type Scenario } from "@/engine/schema";
 
-import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./registry.generated";
+import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
   checkSupersession,
   indexById,
   validateComponent,
   validateRule,
   validateScenario,
-} from "./registry-validate";
+} from "./validate";
 
 /**
  * The runtime registry. Reads the documents the build emitted and validates
@@ -121,4 +121,4 @@ const fnv1a = (input: string): string =>
 
 export const REGISTRY_VERSION: string = fnv1a(JSON.stringify(COMPONENT_DOCUMENTS));
 
-export { RegistryError } from "./registry-validate";
+export { RegistryError } from "./validate";

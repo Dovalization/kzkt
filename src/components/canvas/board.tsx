@@ -9,7 +9,7 @@ import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
 import { attachKeyboardControls } from "@/interaction/keyboard-controls";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import {
   type BoardView,
   type BoardViewState,

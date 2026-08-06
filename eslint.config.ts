@@ -85,7 +85,7 @@ export default defineConfig([
     "coverage/**",
     "node_modules/**",
     "next-env.d.ts",
-    "src/lib/registry.generated.ts",
+    "src/registry/generated.ts",
     "storybook-static/**",
   ]),
   js.configs.recommended,
@@ -188,7 +188,7 @@ export default defineConfig([
      * nothing, so each is added to `files` as it is created and checked by a
      * deliberate violation the same day.
      */
-    files: ["src/shared/**/*.ts", "src/simulation/**/*.ts"],
+    files: ["src/shared/**/*.ts", "src/simulation/**/*.ts", "src/registry/**/*.ts"],
     ignores: ["src/shared/infra/**", "src/shared/ui/**", "src/*/cache.ts"],
     rules: forbidReaching(
       {
@@ -204,6 +204,15 @@ export default defineConfig([
           "@prisma/client",
           "idb-keyval",
           "server-only",
+          // Invariant 12: the registry is bundled at build time, not served, and
+          // the engine runs client-side. A `node:fs` in here would break the
+          // client bundle rather than fail a review — `scripts/` is outside
+          // `src/` and reads YAML there, which is the whole point of the split.
+          "node:*",
+          "node:*/*",
+          "fs",
+          "fs/*",
+          "path",
         ],
       },
       "This is the pure side: no renderer, no React, no I/O, no ambient state. Definitions arrive as arguments; nothing here loads them. `zod` is the one exception, because the schema is Zod.",

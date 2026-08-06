@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { shouldWithholdFindings } from "@/engine/findings-gate";
 import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
-import { loadScenarioRegistry } from "@/lib/registry";
+import { loadScenarioRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";
 

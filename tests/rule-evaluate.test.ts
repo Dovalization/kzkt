@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/lib/registry";
-import { checkSupersession } from "@/lib/registry-validate";
+import { loadComponentRegistry } from "@/registry/loader";
+import { checkSupersession } from "@/registry/validate";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, evaluateRules, worstFindingBySubject } from "@/simulation/rules/evaluate";
 import { solve } from "@/simulation/solver";

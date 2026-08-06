@@ -1,6 +1,6 @@
 /**
  * Walks `registry/{components,rules,scenarios}/*.yaml`, validates every file
- * against the canonical Zod schema, and emits `src/lib/registry.generated.ts`.
+ * against the canonical Zod schema, and emits `src/registry/generated.ts`.
  *
  * Run via: pnpm build:registry (also chained into predev + prebuild).
  *
@@ -33,11 +33,11 @@ import {
   validateComponent,
   validateRule,
   validateScenario,
-} from "../src/lib/registry-validate";
-import { parseYamlDocument } from "../src/lib/registry-yaml";
+} from "../src/registry/validate";
+import { parseYamlDocument } from "../src/registry/yaml";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUTPUT_FILE = join(ROOT, "src", "lib", "registry.generated.ts");
+const OUTPUT_FILE = join(ROOT, "src", "registry", "generated.ts");
 
 const SOURCES = [
   { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: validateComponent },
@@ -117,7 +117,7 @@ const main = () => {
     writeFileSync(OUTPUT_FILE, serialize(groups), "utf8");
 
     console.log(
-      `registry: ${groups.map(({ dir, files }) => `${files.length} ${dir}`).join(", ")} -> src/lib/registry.generated.ts`,
+      `registry: ${groups.map(({ dir, files }) => `${files.length} ${dir}`).join(", ")} -> src/registry/generated.ts`,
     );
   } catch (cause) {
     if (!(cause instanceof RegistryError)) throw cause;

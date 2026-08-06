@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommands, CommandError } from "@/engine/commands";
 import { canonicalDesignForm } from "@/engine/content-hash";
 import { findIntegrityProblems } from "@/engine/design-integrity";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";
 

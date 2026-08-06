@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 
 import { useDesign } from "./design-provider";

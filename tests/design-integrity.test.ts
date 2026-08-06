@@ -6,7 +6,7 @@ import {
   findIntegrityProblems,
 } from "@/engine/design-integrity";
 import { createSeedDesign } from "@/engine/new-design";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";
 

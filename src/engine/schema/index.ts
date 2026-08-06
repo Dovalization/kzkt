@@ -49,12 +49,12 @@
  * explicit re-export list to enforce that would be forty names to forget one of.
  */
 
-export * from "./component";
 export * from "./design";
 export * from "./history";
-export * from "./rule";
 export * from "./share";
 export * from "./workload";
+export * from "@/registry/component";
+export * from "@/registry/rule";
 export * from "@/shared/primitives";
 export * from "@/simulation/output";
 export * from "@/simulation/workload";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
 import { combineFailures } from "@/simulation/solver/failure";
 import { solveKey } from "@/simulation/solver/solve-key";

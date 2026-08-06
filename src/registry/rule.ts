@@ -1,10 +1,10 @@
 import { z } from "zod";
 
+import { Container, Edge } from "@/engine/schema";
 import { NodeStatus, SchemaFileBase } from "@/shared/primitives";
 import { TrafficClass } from "@/simulation/workload";
 
 import { Archetype } from "./component";
-import { Container, Edge } from "./design";
 
 /**
  * A test against a number, wherever a rule needs one.

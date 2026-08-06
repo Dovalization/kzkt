@@ -6,7 +6,7 @@ import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { getDesign } from "@/lib/designs";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Metadata } from "next";
 

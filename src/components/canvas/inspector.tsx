@@ -1,6 +1,6 @@
 "use client";
 
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 
 import { useDesign } from "./design-provider";
 import { DesignDiff } from "./inspector/design-diff";

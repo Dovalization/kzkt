@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hashDesign } from "@/engine/content-hash";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 import { compareSolves, withNodeDown } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";

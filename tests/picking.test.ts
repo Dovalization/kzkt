@@ -6,7 +6,7 @@ import { NODE_FOOTPRINT } from "@/engine/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
 import { PORT_RADIUS } from "@/engine/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";
 

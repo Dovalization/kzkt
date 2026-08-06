@@ -7,7 +7,7 @@ import { currentUser } from "@/auth";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { DesignList } from "@/components/designs/design-list";
 import { listDesigns } from "@/lib/designs";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 
 // A malformed component definition fails here, during prerender, rather than
 // lazily at the first solve with a NaN three layers from its cause. The build

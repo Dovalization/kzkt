@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 import { buildDesignIndex } from "@/simulation/solver/design-index";
 import {
   classifyStalledOutcome,

@@ -4,7 +4,7 @@ import { attemptsSlot } from "@/app/scenes";
 import { type Attempt, solveInputOf } from "@/engine/attempt";
 import { createScenarioSeedDesign } from "@/engine/new-design";
 import { loadAttempts, recordAttempt } from "@/lib/attempts";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 
 /**

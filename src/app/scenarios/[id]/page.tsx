@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 
 import type { Metadata } from "next";
 

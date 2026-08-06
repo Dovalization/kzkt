@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/lib/registry";
+import { loadComponentRegistry } from "@/registry/loader";
 import { ruleContext } from "@/simulation/rules/context";
 import { isEmpty, matchSubjects } from "@/simulation/rules/matcher";
 import { solve } from "@/simulation/solver";
