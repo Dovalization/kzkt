@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import { EDGE_BADGE_RADIUS } from "@/engine/edge-geometry";
+import { type Hovered, hoveredNodeId } from "@/engine/hovered";
 import { statusBadgeGroupsFor } from "@/engine/node-badges";
 import { bodyRowsFor } from "@/engine/node-figures";
 import {
@@ -13,7 +14,6 @@ import {
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
 import { type ScreenRect } from "@/engine/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
-import { type Hovered, hoveredNodeId } from "@/store/interaction-store";
 
 import { drawBoard } from "./board-layer";
 import { drawEdges, edgeBadges } from "./edge-layer";

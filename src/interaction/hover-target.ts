@@ -4,9 +4,9 @@ import { statusBadgeGroupBounds } from "@/engine/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
 import { type Point, type Projector } from "@/engine/projection";
 
+import type { Hovered } from "@/engine/hovered";
 import type { WorldRect } from "@/engine/node-geometry";
 import type { ComponentDef, Design } from "@/engine/schema";
-import type { Hovered } from "@/store/interaction-store";
 
 /**
  * A hit, turned into hover state — which means resolving where the thing IS.

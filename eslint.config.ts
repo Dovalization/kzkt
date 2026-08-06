@@ -34,14 +34,43 @@ import tseslint from "typescript-eslint";
  */
 const reactHooksPlugin = reactHooks as unknown as ESLint.Plugin;
 
+const layerPatterns = (layers: string[]) =>
+  layers.flatMap((layer) => [`@/${layer}`, `@/${layer}/*`, `**/${layer}/*`]);
+
 const forbid = (layers: string[], message: string): Linter.RulesRecord => ({
   "no-restricted-imports": [
     "error",
     {
+      patterns: [{ group: layerPatterns(layers), message }],
+    },
+  ],
+});
+
+/**
+ * A fence that can also name packages, not only sibling folders.
+ *
+ * `forbid` above lists internal layers, which leaves a hole worth stating: it
+ * would not stop `engine/` importing `react` or `pixi.js`. Nothing does today —
+ * the only external import anywhere under `engine/` is `zod` — so the rule has
+ * never been tested by a violation, which is precisely the kind of guarantee
+ * that turns out to be a habit.
+ *
+ * Two groups rather than one, because the messages differ: reaching for a
+ * sibling layer is an architecture mistake, and reaching for `pixi.js` is a
+ * category error.
+ */
+const forbidReaching = (
+  { layers, packages }: { layers: string[]; packages: string[] },
+  message: string,
+): Linter.RulesRecord => ({
+  "no-restricted-imports": [
+    "error",
+    {
       patterns: [
+        { group: layerPatterns(layers), message },
         {
-          group: layers.flatMap((layer) => [`@/${layer}`, `@/${layer}/*`, `**/${layer}/*`]),
-          message,
+          group: packages,
+          message: `${message} That includes the package itself, not just modules that wrap it.`,
         },
       ],
     },
@@ -137,6 +166,32 @@ export default defineConfig([
     rules: forbid(
       ["app", "components", "render", "interaction", "auth", "auth.config", "proxy"],
       "store/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it.",
+    ),
+  },
+  {
+    /**
+     * The renderer is downstream of everything and upstream of nothing.
+     *
+     * `BoardViewState` is a published language: fully resolved before it
+     * crosses, one way, no back-channel. The file says so at length — the
+     * registry is "handed in, never loaded here", the renderer "never calls
+     * `solve()` itself", it "must not hold a second opinion about which finding
+     * matters most" — and until now every word of that was a convention held by
+     * comments.
+     *
+     * It was very nearly false. `board-view.ts` imported `@/store/interaction-store`,
+     * which reads exactly like the renderer reaching into a store; it wanted
+     * `Hovered` and `hoveredNodeId`, a type and a pure predicate that had simply
+     * been written in the store's file. They live in `engine/hovered.ts` now, and
+     * this rule is what keeps the next one from being written there.
+     */
+    files: ["src/render/**/*.ts"],
+    rules: forbidReaching(
+      {
+        layers: ["app", "components", "store", "lib", "interaction"],
+        packages: ["zustand", "zustand/*", "react", "react-dom", "next", "next/*"],
+      },
+      "render/ is told what to draw and never asks. It takes a resolved `BoardViewState` — no store, no solve, no registry load, and no second opinion about anything already decided upstream.",
     ),
   },
   {
