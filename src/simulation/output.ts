@@ -90,10 +90,16 @@ export interface SolveResult {
     p99: number;
     errorRate: number;
     availability: number;
-    /** Dimensionless total across every node. Always reported — a readout, not a projection. */
+    /**
+     * Dimensionless total across every node. Always reported — a readout, not
+     * a projection.
+     *
+     * No `costMonthly` sits beside it. `solve()` never sees a currency —
+     * `scenario/slo.ts` is where `costUnits × a user-set rate` happens, the
+     * one place a dollar figure is allowed to appear. A field here that
+     * converted it would be a second place doing the same job, quietly.
+     */
     costUnits: number;
-    /** `costUnits × a user-set rate`, only once that rate is asked for. `not-modelled` until then. */
-    costMonthly?: number;
   };
   findings: Finding[];
 }

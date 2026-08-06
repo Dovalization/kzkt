@@ -18,7 +18,7 @@ declared them.
 | ---------------------------------------------- | ------- |
 | 0. Cost units in the registry                  | done    |
 | 1. Cost through the solver                     | done    |
-| 2. Currency at the grading boundary            | planned |
+| 2. Currency at the grading boundary            | done    |
 | 3. Fallbacks — the residual an edge hands back | planned |
 | 4. Breakers — a declared open fraction         | planned |
 | 5. Corpus, tests and the parity re-pin         | planned |
@@ -95,10 +95,14 @@ makes is still exactly right, because a ratio does not care what the unit is wor
 cost does not feed back into capacity, latency or errors, and must not. It is a readout
 over the same design, not a term in the fixed point.
 
-**Open, and to be settled in step 2:** where the rate is stored. It is not part of the
-`Design` — invariant 4's reasoning applies, since two people costing one design at different
-blended rates are looking at one design — so it belongs with `trafficFactor` as a pinned
-input rather than a document field.
+**Settled at step 2:** where the rate is stored. `InteractionState.costRate` — session state
+beside `trafficFactor`, `undefined` by default, excluded from `contentHash` and never
+reaching `solveKey` because it never reaches `solve()` at all. `scenario/slo.ts` is the only
+reader: `gradeSlo`/`gradeSlos` take it as an optional third argument and compute
+`costUnits × rate` for the `costMonthly` case, so `SolveResult` carries no `costMonthly`
+field for nothing to ever fill in. `ScenarioLog` gained the one control that sets it, shown
+only when a scenario actually declares a `costMonthly` objective — none does yet, which is
+step 5's opening, not a gap in this one.
 
 ---
 

@@ -67,18 +67,23 @@ describe("grading one SLO", () => {
     });
   });
 
-  it("grades cost when a solve reports one", () => {
+  it("grades cost as costUnits times the rate the caller supplies", () => {
     const budget = Slo.parse({ metric: "costMonthly", op: "<=", value: 500, unit: "usd_month" });
 
-    expect(gradeSlo(budget, system({ costMonthly: 420 })).status).toBe("pass");
-    expect(gradeSlo(budget, system({ costMonthly: 900 })).status).toBe("fail");
+    // 42 units at $10/unit-month is $420 — under budget; at $900 it is not.
+    expect(gradeSlo(budget, system({ costUnits: 42 }), 10).status).toBe("pass");
+    expect(gradeSlo(budget, system({ costUnits: 90 }), 10).status).toBe("fail");
   });
 
-  it("says a cost SLO is not modelled rather than passing it", () => {
+  it("says a cost SLO is not modelled without a rate, rather than passing it", () => {
     // The wrong answer is `pass` — a green tick for a number never computed.
+    // `solve()` never reports a currency, so no rate is the honest default.
     const budget = Slo.parse({ metric: "costMonthly", op: "<=", value: 500, unit: "usd_month" });
 
-    expect(gradeSlo(budget, system())).toEqual({ slo: budget, status: "not-modelled" });
+    expect(gradeSlo(budget, system({ costUnits: 42 }))).toEqual({
+      slo: budget,
+      status: "not-modelled",
+    });
   });
 
   it("holds at the threshold, because both operators include it", () => {

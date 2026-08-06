@@ -42,9 +42,10 @@ const gradeAttempt = (
   ordinal: number,
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDef>,
+  costRate: number | undefined,
 ): AttemptVerdict => {
   const solution = solve(solveInputOf(attempt), { components });
-  const readings = gradeSlos(scenario.slos, solution.system);
+  const readings = gradeSlos(scenario.slos, solution.system, costRate);
 
   return {
     attempt,
@@ -61,11 +62,17 @@ const gradeAttempt = (
  * `undefined` rather than an empty verdict, because "not submitted" and
  * "submitted and scored nothing" are different states and the quest log shows
  * different things for them.
+ *
+ * `costRate` grades BOTH attempts at today's rate, not whatever was set when
+ * each was submitted — a rate is not part of the attempt, the same reasoning
+ * `Attempt` never stores a solve output for. Comparing "attempt 1 at $8/unit"
+ * against "attempt 2 at $6/unit" would be two questions wearing one delta.
  */
 export function verdictFor(
   attempts: readonly Attempt[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDef>,
+  costRate?: number,
 ): Verdict | undefined {
   const latest = attempts.at(-1);
   if (!latest) return undefined;
@@ -73,9 +80,9 @@ export function verdictFor(
   const previous = attempts.at(-2);
 
   return {
-    latest: gradeAttempt(latest, attempts.length, scenario, components),
+    latest: gradeAttempt(latest, attempts.length, scenario, components, costRate),
     ...(previous
-      ? { previous: gradeAttempt(previous, attempts.length - 1, scenario, components) }
+      ? { previous: gradeAttempt(previous, attempts.length - 1, scenario, components, costRate) }
       : {}),
   };
 }

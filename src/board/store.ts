@@ -92,6 +92,19 @@ export interface InteractionState {
    */
   trafficFactor: number;
   /**
+   * Usd per cost unit-month, the one assumption `costMonthly` grading needs.
+   * `undefined` until set — an SLO reads that as `not-modelled`, the same
+   * honest default every other unreachable metric gets, rather than a
+   * currency the tool invented on a team's behalf.
+   *
+   * Interaction state on the same reasoning as `trafficFactor`: two people
+   * costing one design at different blended rates are looking at one design,
+   * so this must not enter `contentHash` and must not survive into a saved
+   * document. `solveKey` has no reason to include it either — it prices a
+   * solve's output, and never reaches `solve()` itself.
+   */
+  costRate: number | undefined;
+  /**
    * Whether traffic is animating along the edges.
    *
    * Worth being exact about, because the button invites a wrong reading: the
@@ -116,6 +129,7 @@ export interface InteractionState {
 
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
+  setCostRate: (rate: number | undefined) => void;
   setRunning: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
   setHovered: (hovered: Hovered | undefined) => void;
@@ -131,6 +145,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     selection: EMPTY_SELECTION,
     hovered: undefined,
     trafficFactor: 1,
+    costRate: undefined,
     // Starts running. A board that opens frozen looks broken rather than
     // paused, and the first thing anyone does with this tool is watch it move.
     isRunning: true,
@@ -139,6 +154,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
     setCamera: (next) => set({ camera: next }),
     setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
+    setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
     setRunning: (running) => set({ isRunning: running }),
     setSelection: (selection) => set({ selection }),
     setHovered: (hovered) => set({ hovered }),

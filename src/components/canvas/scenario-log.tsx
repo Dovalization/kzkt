@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Check, Target, X } from "lucide-react";
+import { Check, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,13 @@ import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/shared/lib/palett
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution } from "./solution-provider";
 
 import type { Slo } from "@/scenario/scenario";
 import type { SloReading } from "@/scenario/slo";
 import type { Verdict } from "@/scenario/verdict";
+import type { ChangeEvent } from "react";
 
 /**
  * The problem you are working on, pinned to the corner of the board.
@@ -75,15 +77,23 @@ interface ObjectiveRowProps {
 export function ScenarioLog() {
   const scenario = useScenario();
   const solution = useSolution();
+  const interaction = useInteractionStore();
+  const costRate = useInteraction((state) => state.costRate);
   const { verdict, isRevealed, submit, startFresh } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
 
-  const readings = gradeSlos(scenario.slos, solution.system);
+  const readings = gradeSlos(scenario.slos, solution.system, costRate);
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;
+  const hasCostObjective = scenario.slos.some((slo) => slo.metric === "costMonthly");
+
+  const handleCostRateChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.valueAsNumber;
+    interaction.getState().setCostRate(Number.isNaN(value) ? undefined : value);
+  };
 
   return (
     <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg border border-border bg-card/80 backdrop-blur-sm">
@@ -147,6 +157,28 @@ export function ScenarioLog() {
                 <span className="text-xs tracking-wide text-muted-foreground uppercase">
                   Objectives
                 </span>
+
+                {/* Only where a `costMonthly` objective actually needs it — the
+                    one assumption the model refuses to make silently. Blank
+                    is what makes the row below read `not modelled` rather than
+                    a rate nobody chose. */}
+                {hasCostObjective && (
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <DollarSign aria-hidden className="size-3.5 shrink-0" />
+                    <span className="flex-1">per cost unit·mo</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={costRate ?? ""}
+                      placeholder="rate"
+                      aria-label="Dollars per cost unit, per month"
+                      onChange={handleCostRateChange}
+                      className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground tabular-nums"
+                    />
+                  </label>
+                )}
+
                 {readings.map((reading) => (
                   <ObjectiveRow key={`${reading.slo.metric}-${reading.slo.op}`} reading={reading} />
                 ))}

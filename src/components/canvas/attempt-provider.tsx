@@ -7,6 +7,7 @@ import { type Attempt } from "@/scenario/attempt";
 import { attemptsSlot, loadAttempts, recordAttempt } from "@/scenario/storage/attempts";
 import { type Verdict, verdictFor } from "@/scenario/verdict";
 
+import { useInteraction } from "./interaction-provider";
 import { useScenario, useSolveInput } from "./solution-provider";
 
 import type { ReactNode } from "react";
@@ -50,6 +51,7 @@ interface AttemptProviderProps {
 export function AttemptProvider({ children }: AttemptProviderProps) {
   const scenario = useScenario();
   const input = useSolveInput();
+  const costRate = useInteraction((state) => state.costRate);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
 
@@ -106,12 +108,12 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
 
     return {
       attempts,
-      verdict: verdictFor(attempts, scenario, REGISTRY),
+      verdict: verdictFor(attempts, scenario, REGISTRY, costRate),
       isRevealed,
       submit,
       startFresh,
     };
-  }, [scenario, attempts, isRevealed, submit, startFresh]);
+  }, [scenario, attempts, isRevealed, submit, startFresh, costRate]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

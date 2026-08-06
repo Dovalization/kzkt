@@ -100,18 +100,36 @@ describe("comparing two attempts", () => {
   });
 });
 
-describe("a metric the solver does not report", () => {
-  it("has no delta rather than a zero one", () => {
-    // `costMonthly` grades `not-modelled` forever, and a zero delta would read
-    // as "no change" rather than "no answer".
-    const costOnly = {
-      ...SCENARIO,
-      slos: [{ metric: "costMonthly", op: "<=", value: 100, unit: "usd_month" } as const],
-    };
+describe("a metric solve() does not report", () => {
+  const costOnly = {
+    ...SCENARIO,
+    slos: [{ metric: "costMonthly", op: "<=", value: 100, unit: "usd_month" } as const],
+  };
+
+  it("has no delta rather than a zero one, absent a rate", () => {
+    // `costMonthly` grades `not-modelled` without a rate, and a zero delta
+    // would read as "no change" rather than "no answer".
     const verdict = verdictFor([attemptAt(1, 1_000), attemptAt(1, 2_000)], costOnly, COMPONENTS);
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
     expect(verdict.latest.gradable).toBe(0);
     expect(deltaFor("costMonthly", verdict)).toBeUndefined();
+  });
+
+  it("grades once a rate turns costUnits into a currency", () => {
+    // The starter's fleet is fixed regardless of `trafficFactor` — see
+    // `tests/solve.test.ts`'s "cost" describe block — so both attempts here
+    // cost the same and the objective passes or fails identically for either.
+    const verdict = verdictFor(
+      [attemptAt(1, 1_000), attemptAt(8, 2_000)],
+      costOnly,
+      COMPONENTS,
+      1_000_000, // absurdly high, so the budget of 100 is unmistakably failed
+    );
+    if (!verdict) throw new Error("two attempts should produce a verdict");
+
+    expect(verdict.latest.gradable).toBe(1);
+    expect(verdict.latest.met).toBe(0);
+    expect(deltaFor("costMonthly", verdict)).toBe(0);
   });
 });
