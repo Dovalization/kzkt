@@ -5,15 +5,18 @@ import { useState } from "react";
 import { Check, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
+import { Button } from "@/components/ui/button";
 import { gradeSlos } from "@/scenario/slo";
 import { formatLatency } from "@/shared/lib/format";
 import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
 import { cn } from "@/shared/utils/cn";
 
+import { useAttempts } from "./attempt-provider";
 import { useScenario, useSolution } from "./solution-provider";
 
 import type { Slo } from "@/scenario/scenario";
 import type { SloReading } from "@/scenario/slo";
+import type { Verdict } from "@/scenario/verdict";
 
 /**
  * The problem you are working on, pinned to the corner of the board.
@@ -72,6 +75,7 @@ interface ObjectiveRowProps {
 export function ScenarioLog() {
   const scenario = useScenario();
   const solution = useSolution();
+  const { verdict, isRevealed, submit, startFresh } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -148,6 +152,23 @@ export function ScenarioLog() {
                 ))}
               </div>
             )}
+
+            {/* The objectives above are LIVE — they grade whatever is on the
+                board right now. What submitting adds is a fixed point to
+                compare against, and the findings that say why. */}
+            <div className="flex flex-col gap-2 border-t border-border pt-3">
+              {verdict && <VerdictSummary verdict={verdict} />}
+
+              {isRevealed ? (
+                <Button variant="outline" size="sm" onClick={startFresh}>
+                  Start a fresh attempt
+                </Button>
+              ) : (
+                <Button size="sm" onClick={submit}>
+                  {verdict ? "Submit again" : "Submit"}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -185,6 +206,43 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
           ? "not modelled"
           : formatSloValue(slo.metric, reading.actual)}
       </span>
+    </div>
+  );
+}
+
+/**
+ * What the last attempt scored, and how it moved.
+ *
+ * Re-solved from the stored design rather than recalled, so these are the
+ * figures the reader saw and will see again. The delta is the sentence this
+ * phase exists to be able to write — "p99 340ms, now 180ms" — and it is absent
+ * on a first submission because there is nothing yet to move from.
+ */
+function VerdictSummary({ verdict }: { verdict: Verdict }) {
+  const { latest, previous } = verdict;
+  const passed = latest.met === latest.gradable;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs tracking-wide text-muted-foreground uppercase">
+          Attempt {latest.ordinal}
+        </span>
+        <span
+          className="font-mono text-sm tabular-nums"
+          style={{ color: toCssColour(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error) }}
+        >
+          {latest.met}/{latest.gradable}
+        </span>
+      </div>
+
+      {previous && (
+        <span className="text-sm text-muted-foreground">
+          {previous.met === latest.met
+            ? `Same as attempt ${previous.ordinal.toString()}.`
+            : `Attempt ${previous.ordinal.toString()} met ${previous.met.toString()}.`}
+        </span>
+      )}
     </div>
   );
 }

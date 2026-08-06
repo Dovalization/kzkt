@@ -1,5 +1,6 @@
 "use client";
 
+import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { InteractionProvider } from "./interaction-provider";
@@ -9,7 +10,7 @@ import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";
 
 /**
- * The four contexts a canvas runs on, in the one order they work in.
+ * The five contexts a canvas runs on, in the one order they work in.
  *
  * Extracted because the nest was being written out by hand in three places and
  * the copies could disagree. That is worse than duplication: a test that nests
@@ -24,13 +25,15 @@ import type { ReactNode } from "react";
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
  *   Solution     solve(design, workload, trafficFactor) — needs both above
- *   Findings     rules over the solution — needs the solve to have happened
+ *   Attempt      what has been submitted, and whether findings are showing —
+ *                submitting freezes the solve input, so it reads Solution
+ *   Findings     rules over the solution, gated by Attempt
  *
- * They stay four rather than collapsing into one or two, and both splits have
- * reasons recorded where they live. Briefly: the two stores have different
- * lifetimes, since the document is persisted and undone and the camera is
- * neither; and rules are not solver output, so hiding them behind a name that
- * promises the solver's answer would misdescribe both.
+ * They stay five rather than collapsing, and each split has its reason recorded
+ * where it lives. Briefly: the two stores have different lifetimes, since the
+ * document is persisted and undone and the camera is neither; rules are not
+ * solver output, so hiding them behind a name that promises the solver's answer
+ * would misdescribe both; and what has been submitted outlives any one solve.
  */
 interface CanvasProvidersProps {
   children: ReactNode;
@@ -42,7 +45,9 @@ export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
     <DesignProvider scene={scene}>
       <InteractionProvider>
         <SolutionProvider>
-          <FindingsProvider>{children}</FindingsProvider>
+          <AttemptProvider>
+            <FindingsProvider>{children}</FindingsProvider>
+          </AttemptProvider>
         </SolutionProvider>
       </InteractionProvider>
     </DesignProvider>

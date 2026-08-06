@@ -17,8 +17,8 @@ grades and records already exists and already works live.
 | Step                                        | State   |
 | ------------------------------------------- | ------- |
 | 0. The gate — findings withheld             | done    |
-| 1. Submit — an attempt is a design          | planned |
-| 2. The verdict                              | planned |
+| 1. Submit — an attempt is a design          | done    |
+| 2. The verdict                              | done    |
 | 3a. Three components — proxy, queue, stream | done    |
 | 3b. The cache arm leaves the SPOF rule      | done    |
 | 3c. Two more scenarios                      | done    |

@@ -7,6 +7,7 @@ import { shouldWithholdFindings } from "@/scenario/findings-gate";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings } from "@/simulation/rules/evaluate";
 
+import { useAttempts } from "./attempt-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
 import type { Finding } from "@/simulation/output";
@@ -62,12 +63,14 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
    * designs, and one of them handed a scenario would get silence from a
    * function whose name promises otherwise.
    */
+  const { isRevealed } = useAttempts();
+
   const findings = useMemo(
     () =>
-      shouldWithholdFindings(design)
+      shouldWithholdFindings(design, isRevealed)
         ? []
         : collectFindings(RULES, ruleContext(design, solution, REGISTRY, workload)),
-    [design, solution, workload],
+    [design, solution, workload, isRevealed],
   );
 
   return <FindingsContext value={findings}>{children}</FindingsContext>;

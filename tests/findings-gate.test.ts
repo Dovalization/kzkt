@@ -21,19 +21,34 @@ describe("withholding findings", () => {
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
 
-    expect(shouldWithholdFindings(createScenarioSeedDesign(() => "id", scenario))).toBe(true);
+    expect(
+      shouldWithholdFindings(
+        createScenarioSeedDesign(() => "id", scenario),
+        false,
+      ),
+    ).toBe(true);
   });
 
   it("withholds from every scenario in the corpus, since practice is not a mode", () => {
     // The decision recorded at the phase gate: one route, one behaviour. A
     // scenario that opted out would make the exercise a setting.
     [...loadScenarioRegistry().values()].forEach((scenario) =>
-      expect(shouldWithholdFindings(createScenarioSeedDesign(() => "id", scenario))).toBe(true),
+      expect(
+        shouldWithholdFindings(
+          createScenarioSeedDesign(() => "id", scenario),
+          false,
+        ),
+      ).toBe(true),
     );
   });
 
   it("says nothing about a draft", () => {
-    expect(shouldWithholdFindings(createSeedDesign(() => "id"))).toBe(false);
+    expect(
+      shouldWithholdFindings(
+        createSeedDesign(() => "id"),
+        false,
+      ),
+    ).toBe(false);
   });
 
   it("keys on the scenario, not on the shape of the design", () => {
@@ -46,7 +61,7 @@ describe("withholding findings", () => {
     const asScenario = createScenarioSeedDesign(() => "id", scenario);
     const asDraft: Design = { ...asScenario, scenarioId: undefined };
 
-    expect(shouldWithholdFindings(asScenario)).toBe(true);
-    expect(shouldWithholdFindings(asDraft)).toBe(false);
+    expect(shouldWithholdFindings(asScenario, false)).toBe(true);
+    expect(shouldWithholdFindings(asDraft, false)).toBe(false);
   });
 });
