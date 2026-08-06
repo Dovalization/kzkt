@@ -135,8 +135,8 @@ export const EdgePredicate = z.object({
      *
      * Here for the same reason `NodePredicate` gained `status` and the rest in
      * Phase 3: the rule language could see less than the user could. A retry
-     * storm was a hardcoded threshold in `solver/findings.ts` and is now a rule,
-     * where the number is reviewable rather than compiled in.
+     * storm was a hardcoded threshold in `solver/solve.ts`'s findings and is now
+     * a rule, where the number is reviewable rather than compiled in.
      */
     amplification: NumericPredicate.optional(),
 

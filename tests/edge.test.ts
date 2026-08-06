@@ -1,0 +1,386 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  attemptMultiplier,
+  attenuateResidual,
+  combineFailures,
+  edgeTimeoutRate,
+  edgeWaitMs,
+  exceedance,
+  fanoutAmplifiedFailure,
+  interpolateP95,
+  maxOfN,
+  meanFrom,
+  normalCdf,
+  normalQuantile,
+  residualFailure,
+} from "@/simulation/solver/edge";
+
+import type { Edge } from "@/design/design";
+
+/**
+ * Direct tests of one edge's arithmetic, isolated from the load/failure
+ * coupling and the recursive walk a full `solve()` design would introduce.
+ *
+ * The retry arithmetic (`combineFailures`/`attemptMultiplier`/`residualFailure`/
+ * `fanoutAmplifiedFailure`) is where a retry storm either is or is not a real
+ * number — wrong here, and the graph still draws something plausible. The
+ * fitted latency distribution (`normalCdf`/`normalQuantile`/`interpolateP95`/
+ * `meanFrom`/`exceedance`/`maxOfN`) is pinned at the properties the model
+ * rests on: the pair passes through its own quantiles, the tails agree with
+ * the exponential fallback at the one point the registry states, and N = 1
+ * is the identity everywhere.
+ */
+
+const edge = (patch: Partial<Edge> = {}): Edge => ({
+  id: "e",
+  from: { node: "a" },
+  to: { node: "b" },
+  mode: "sync",
+  fanout: 1,
+  ...patch,
+});
+
+describe("combining failures", () => {
+  it("returns the single rate when there is only one", () => {
+    expect(combineFailures(0.25)).toBeCloseTo(0.25, 9);
+  });
+
+  it("combines as at-least-one, not as a sum", () => {
+    // 0.5 and 0.5 is 0.75, not 1.0. A sum would make two coin flips a
+    // certainty, which is how error rates end up above 100%.
+    expect(combineFailures(0.5, 0.5)).toBeCloseTo(0.75, 9);
+  });
+
+  it("is certain once any component is certain", () => {
+    expect(combineFailures(1, 0.3)).toBeCloseTo(1, 9);
+  });
+
+  it("is nothing when nothing fails", () => {
+    expect(combineFailures(0, 0, 0)).toBeCloseTo(0, 9);
+  });
+});
+
+describe("attempt multiplier", () => {
+  it("is exactly 1 when the policy allows no retry", () => {
+    // The identity the whole restructure rests on: an edge with no retry must
+    // leave every existing number untouched.
+    expect(attemptMultiplier(0.9, 1)).toBe(1);
+    expect(attemptMultiplier(0.9, 0)).toBe(1);
+  });
+
+  it("is exactly 1 when nothing is failing, however generous the budget", () => {
+    expect(attemptMultiplier(0, 5)).toBe(1);
+  });
+
+  it("follows the geometric series", () => {
+    // Three attempts at a 50% failure rate: 1 + 0.5 + 0.25.
+    expect(attemptMultiplier(0.5, 3)).toBeCloseTo(1.75, 9);
+    expect(attemptMultiplier(0.1, 2)).toBeCloseTo(1.1, 9);
+  });
+
+  /**
+   * The property that decides what a retry storm actually is. Retries on one
+   * edge cannot run away — they saturate at the budget. Amplification without
+   * limit needs a cycle, where each pass multiplies again.
+   */
+  it("is bounded by the attempt budget, however bad it gets", () => {
+    expect(attemptMultiplier(0.999, 3)).toBeLessThanOrEqual(3);
+    expect(attemptMultiplier(1, 3)).toBe(3);
+  });
+
+  it("stays finite as the failure rate approaches certainty", () => {
+    // The closed form divides by (1 − p), which blows up long before p is
+    // exactly 1. Every one of these must be a real number.
+    [0.9, 0.99, 0.999, 0.999999, 1 - 1e-12, 1].forEach((probability) => {
+      const multiplier = attemptMultiplier(probability, 4);
+
+      expect(Number.isFinite(multiplier)).toBe(true);
+      expect(multiplier).toBeGreaterThan(0);
+      expect(multiplier).toBeLessThanOrEqual(4);
+    });
+  });
+
+  it("rises with the failure rate, never falls", () => {
+    const rates = [0, 0.2, 0.4, 0.6, 0.8, 0.95, 1];
+    const multipliers = rates.map((rate) => attemptMultiplier(rate, 3));
+
+    multipliers.forEach((multiplier, index) => {
+      if (index === 0) return;
+      expect(multiplier).toBeGreaterThanOrEqual(multipliers[index - 1] ?? 0);
+    });
+  });
+});
+
+describe("residual failure", () => {
+  it("is the raw failure rate when there is no retry", () => {
+    expect(residualFailure(0.3, 1)).toBeCloseTo(0.3, 9);
+  });
+
+  it("compounds across attempts", () => {
+    // Three independent tries at a 50% failure rate leave one in eight failing.
+    expect(residualFailure(0.5, 3)).toBeCloseTo(0.125, 9);
+  });
+
+  it("stays certain when the callee is completely down", () => {
+    // Retrying something that is not there does not help, and this is what
+    // carries that fact upstream into the caller's own error rate.
+    expect(residualFailure(1, 5)).toBeCloseTo(1, 9);
+  });
+
+  it("is nothing when nothing fails", () => {
+    expect(residualFailure(0, 3)).toBe(0);
+  });
+
+  it("only ever falls as the budget grows", () => {
+    expect(residualFailure(0.4, 1)).toBeGreaterThan(residualFailure(0.4, 2));
+    expect(residualFailure(0.4, 2)).toBeGreaterThan(residualFailure(0.4, 3));
+  });
+});
+
+describe("fanoutAmplifiedFailure", () => {
+  it("is the identity at fanout 1", () => {
+    expect(fanoutAmplifiedFailure(0.3, 1)).toBeCloseTo(0.3, 10);
+  });
+
+  it("matches 1 - (1 - residual)^fanout exactly", () => {
+    // 1 - 0.9^3 = 1 - 0.729 = 0.271
+    expect(fanoutAmplifiedFailure(0.1, 3)).toBeCloseTo(0.271, 10);
+  });
+
+  it("grows with fanout for the same residual", () => {
+    const two = fanoutAmplifiedFailure(0.1, 2);
+    const three = fanoutAmplifiedFailure(0.1, 3);
+    expect(three).toBeGreaterThan(two);
+  });
+
+  it("stays at 0 when there is nothing to fail", () => {
+    expect(fanoutAmplifiedFailure(0, 5)).toBe(0);
+  });
+
+  it("stays at 1 when the residual is certain", () => {
+    expect(fanoutAmplifiedFailure(1, 5)).toBe(1);
+  });
+});
+
+describe("attenuateResidual", () => {
+  it("leaves the residual untouched when no fallback is declared", () => {
+    expect(attenuateResidual(0.4, undefined)).toBe(0.4);
+  });
+
+  it("leaves the residual untouched for none", () => {
+    expect(attenuateResidual(0.4, "none")).toBe(0.4);
+  });
+
+  it("leaves the residual untouched for shed — its effect is on the wait, not the outcome", () => {
+    expect(attenuateResidual(0.4, "shed")).toBe(0.4);
+  });
+
+  it("removes the residual entirely for stale_cache", () => {
+    expect(attenuateResidual(0.4, "stale_cache")).toBe(0);
+  });
+
+  it("removes the residual entirely for default_value", () => {
+    expect(attenuateResidual(0.4, "default_value")).toBe(0);
+  });
+
+  it("stays at 0 with nothing to attenuate, whatever the fallback", () => {
+    expect(attenuateResidual(0, "stale_cache")).toBe(0);
+    expect(attenuateResidual(0, "shed")).toBe(0);
+  });
+});
+
+describe("normal CDF and quantile", () => {
+  it("round-trips through each other", () => {
+    [0.01, 0.05, 0.5, 0.95, 0.99].forEach((p) => {
+      expect(normalCdf(normalQuantile(p))).toBeCloseTo(p, 6);
+    });
+  });
+
+  it("agrees with the tabulated z-scores", () => {
+    expect(normalQuantile(0.5)).toBeCloseTo(0, 9);
+    expect(normalQuantile(0.95)).toBeCloseTo(1.6449, 4);
+    expect(normalQuantile(0.99)).toBeCloseTo(2.3263, 4);
+    expect(normalCdf(0)).toBeCloseTo(0.5, 7);
+  });
+});
+
+describe("interpolated p95", () => {
+  it("lands strictly between the pair, closer to the p99 in log space", () => {
+    const p95 = interpolateP95(12, 45);
+
+    expect(p95).toBeGreaterThan(12);
+    expect(p95).toBeLessThan(45);
+    // z₉₅/z₉₉ ≈ 0.707: the p95 sits ~71% of the way up in log space.
+    expect(Math.log(p95 / 12) / Math.log(45 / 12)).toBeCloseTo(0.7071, 3);
+  });
+
+  it("collapses to the p99 for a degenerate pair", () => {
+    expect(interpolateP95(0, 45)).toBe(45);
+    expect(interpolateP95(45, 45)).toBe(45);
+  });
+});
+
+describe("mean of a pair", () => {
+  it("sits above the median and below the p99 for every registry pair", () => {
+    [
+      [12, 45],
+      [3, 18],
+      [1, 4],
+    ].forEach(([p50 = 0, p99 = 0]) => {
+      const mean = meanFrom(p50, p99);
+      expect(mean).toBeGreaterThan(p50);
+      expect(mean).toBeLessThan(p99);
+    });
+  });
+
+  it("is the exponential's mean when only the tail is stated", () => {
+    expect(meanFrom(0, 460.5)).toBeCloseTo(100, 1);
+  });
+
+  it("is the value itself for a point mass", () => {
+    expect(meanFrom(45, 45)).toBe(45);
+    expect(meanFrom(0, 0)).toBe(0);
+  });
+});
+
+describe("exceedance", () => {
+  it("is exactly 1% at the pair's own p99 — the calibration both models share", () => {
+    expect(exceedance(3, 18, 18)).toBeCloseTo(0.01, 6);
+    expect(exceedance(0, 18, 18)).toBeCloseTo(0.01, 6);
+  });
+
+  it("is exactly 50% at the pair's own p50", () => {
+    expect(exceedance(3, 18, 3)).toBeCloseTo(0.5, 6);
+  });
+
+  it("respects the declared tail: a wider pair times out more beyond the p99", () => {
+    // Same p99, different width. Past the p99 the wide pair (heavier tail)
+    // must keep failing more than the tight one.
+    expect(exceedance(3, 18, 36)).toBeGreaterThan(exceedance(9, 18, 36));
+  });
+
+  it("has no cliff for a zero-width pair — it routes to the smooth fallback", () => {
+    const swept = Array.from({ length: 41 }, (_, index) => exceedance(18, 18, 10 + index * 0.4));
+    const jumps = swept.slice(1).map((rate, index) => Math.abs(rate - (swept[index] ?? 0)));
+
+    expect(Math.max(...jumps)).toBeLessThan(0.05);
+  });
+
+  it("is monotone in the threshold", () => {
+    const swept = [1, 3, 9, 18, 36, 72].map((threshold) => exceedance(3, 18, threshold));
+
+    swept.slice(1).forEach((rate, index) => {
+      expect(rate).toBeLessThan(swept[index] ?? 0);
+    });
+  });
+});
+
+describe("max of N", () => {
+  it("is the identity at N = 1, on both tracks", () => {
+    expect(maxOfN(3, 18, 0.5, 1)).toBe(3);
+    expect(maxOfN(3, 18, 0.99, 1)).toBe(18);
+  });
+
+  it("widens with N, and more at the tail than at the median in absolute terms", () => {
+    const p50Widened = maxOfN(3, 18, 0.5, 3);
+    const p99Widened = maxOfN(3, 18, 0.99, 3);
+
+    expect(p50Widened).toBeGreaterThan(3);
+    expect(p99Widened).toBeGreaterThan(18);
+    expect(p99Widened - 18).toBeGreaterThan(p50Widened - 3);
+  });
+
+  it("does not widen a point mass — N identical calls finish together", () => {
+    expect(maxOfN(18, 18, 0.99, 4)).toBe(18);
+    expect(maxOfN(18, 18, 0.5, 4)).toBe(18);
+  });
+
+  it("matches the exponential closed form when only the tail is stated", () => {
+    // ln(1 − 0.99^(1/2)) / ln(0.01) ≈ 1.15 — fanout 2 widens an exponential
+    // p99 by about 15%.
+    expect(maxOfN(0, 100, 0.99, 2)).toBeCloseTo(115, 0);
+  });
+
+  it("is monotone in N", () => {
+    const swept = [1, 2, 4, 8].map((n) => maxOfN(3, 18, 0.99, n));
+
+    swept.slice(1).forEach((widened, index) => {
+      expect(widened).toBeGreaterThan(swept[index] ?? Infinity);
+    });
+  });
+});
+
+describe("edgeWaitMs", () => {
+  it("collapses to the target's full latency with no timeout and no retry", () => {
+    expect(edgeWaitMs(edge(), "default", 200, 0)).toBe(200);
+  });
+
+  it("charges nothing extra for a retry policy nothing is triggering", () => {
+    // The correction. A retry happens only if the previous attempt failed, so
+    // an `attempts: 3` edge into a healthy callee costs one attempt, not three.
+    // Charging the budget made the tool report a bounded retry policy — the fix
+    // for a storm — as a threefold latency regression.
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 0)).toBe(200);
+  });
+
+  it("charges the whole budget once every attempt is certain to fail", () => {
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 1)).toBe(600);
+  });
+
+  it("charges the expected number of attempts in between", () => {
+    // The same geometric series `attemptMultiplier` applies to load, so a
+    // design's latency and its throughput agree about how many calls were made:
+    // (1 − 0.5³)/(1 − 0.5) = 1.75 attempts.
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 0.5)).toBeCloseTo(350, 9);
+  });
+
+  it("truncates the wait at the timeout, per attempt", () => {
+    // A timed-out attempt has spent the timeout, not the callee's full latency,
+    // so the per-attempt cost is min(200, 50) before the multiplier applies.
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 1)).toBe(
+      150,
+    );
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 0)).toBe(50);
+  });
+
+  it("leaves the wait alone when the timeout is looser than the target's own latency", () => {
+    expect(edgeWaitMs(edge({ timeoutMs: 500 }), "default", 200, 0)).toBe(200);
+  });
+
+  it("reads a per-class timeout and retry policy independently", () => {
+    const withPerClass = edge({
+      timeoutMs: { byClass: { reads: 10, writes: 100 } },
+      retry: { byClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
+    });
+
+    expect(edgeWaitMs(withPerClass, "reads", 200, 1)).toBe(20);
+    expect(edgeWaitMs(withPerClass, "reads", 200, 0)).toBe(10);
+    expect(edgeWaitMs(withPerClass, "writes", 200, 1)).toBe(100);
+  });
+});
+
+describe("edgeTimeoutRate", () => {
+  it("is zero when the caller declares no timeout, rather than an error", () => {
+    // Waiting forever is a real configuration, not a missing value.
+    expect(edgeTimeoutRate(edge(), "default", { p50Ms: 20, p99Ms: 200 })).toBe(0);
+  });
+
+  it("fires one percent of the time at the target's own p99, whatever the pair's width", () => {
+    // The calibration both tail models share — it is what a p99 MEANS — so
+    // moving from one assumed shape to the fitted pair holds this point still.
+    expect(
+      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 20, p99Ms: 200 }),
+    ).toBeCloseTo(0.01, 4);
+    expect(
+      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 90, p99Ms: 200 }),
+    ).toBeCloseTo(0.01, 4);
+  });
+
+  it("respects the declared tail: the wider pair keeps failing past the p99", () => {
+    const wide = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 20, p99Ms: 200 });
+    const tight = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 90, p99Ms: 200 });
+
+    expect(wide).toBeGreaterThan(tight);
+  });
+});

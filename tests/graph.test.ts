@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry } from "@/registry/loader";
-import { buildDesignIndex } from "@/simulation/solver/design-index";
-import { classifyStalledOutcome, divergenceAt, isOscillating } from "@/simulation/solver/propagate";
+import {
+  buildDesignIndex,
+  classifyStalledOutcome,
+  divergenceAt,
+  isOscillating,
+} from "@/simulation/solver/graph";
 
 import type { Design } from "@/design/design";
 
@@ -13,7 +17,7 @@ const NO_WRITE_CLASSES: ReadonlySet<string> = new Set();
 
 /**
  * Direct tests of the classification helpers, in the tradition of
- * `tests/failure.test.ts` — the end-to-end designs that would exercise
+ * `tests/edge.test.ts`'s failure-arithmetic cases — the end-to-end designs that would exercise
  * `oscillating` specifically are hard to construct (the model's one
  * oscillation source is a narrow per-class shedding interaction), so the
  * classifier is proven against synthetic input instead of a full solve.

@@ -1,0 +1,686 @@
+import { type ClassRates, ratesAt } from "./by-class";
+import { edgeContribution, meanFrom } from "./edge";
+
+import type { DesignIndex, Flow } from "./graph";
+import type { Design, NodeInstance } from "@/design/design";
+import type { Archetype, CapacitySpec, ComponentDef, SolverField } from "@/registry/component";
+import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "@/simulation/output";
+
+/**
+ * Everything about one node: what it can absorb, and what the settled
+ * answer at it looks like once the fixed point has run.
+ *
+ * Two questions, in the order the solver actually needs them. First,
+ * capacity — resolving the registry's declared numbers against a node's own
+ * sparse `params` (`resolveCapacity`), then multiplying that out across
+ * `replicas` into what the fleet can actually reach (`capacityFrom`), shard
+ * skew included. Second, the settled `NodeState` — `nodeStateFrom` shapes
+ * whatever `graph.ts`'s walk left at this node (offered, served, latency,
+ * failure) into the public figure a board reads.
+ */
+
+// ── Resolving the registry's numbers against this node ──────────────
+
+/**
+ * The solver's view of a component: every field present, every default already
+ * decided.
+ *
+ * `CapacitySpec` is what a contributor writes, so almost all of it is optional —
+ * a client states no throughput, a service states no hit rate. The solver then
+ * spelled `?? 0` and `?? 1` at every read, which put a MODELLING DECISION at
+ * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
+ * places, and each one could have drifted. They are decided once, here, where
+ * they can be argued with together.
+ *
+ * `strategy` is deliberately absent. It is an enum for the language layer and
+ * the solver has never read it; carrying it would suggest otherwise.
+ */
+export interface ResolvedCapacity {
+  /**
+   * `0` means no throughput ceiling AT ALL — a traffic source rather than a
+   * server. Both `servedFraction` and `statusFrom` discriminate on exactly this,
+   * and it is why a client with zero replicas is not "down": it was never
+   * serving.
+   */
+  rpsPerReplica: number;
+  /** `0` contributes nothing to a latency budget, which is what a client does. */
+  serviceTimeMs: { p50: number; p99: number };
+  /** `0` means unbounded — the in-flight ratio is only computed above zero. */
+  concurrency: number;
+  /** `Infinity` means an unbounded queue, so `min(waiting, …)` needs no branch. */
+  queueDepth: number;
+  /** `1` means it never sheds early: nothing is refused until capacity is gone. */
+  shedAbove: number;
+  /** `0` means nothing fails on its own account. Nothing is perfect, but the
+   *  registry is where imperfection gets stated. */
+  baseErrorRate: number;
+  /** `0` absorbs nothing. Only a `cache` forwards less than it receives. */
+  hitRate: number;
+  /**
+   * `0` costs nothing — a `client` has no capacity ceiling either. No
+   * `SolverField` maps to it, the same way none maps to `shedAbove`: a
+   * dimensionless weight is not a physics input a design-level param tunes,
+   * it is a registry fact multiplied by `replicas` in `capacityFrom`.
+   */
+  costUnits: number;
+  /** One shard, evenly keyed — the shape every unsharded component has. */
+  sharding: { shardCount: number; keySkew: number };
+}
+
+/**
+ * The registry states a default; a node's sparse `params` can override some of
+ * it. `ParamSpec.affects` is the declared bridge between the two — this is
+ * where it actually gets walked. Before this, nothing in `engine/` read
+ * `node.params` at all, so the bridge was declared and dead.
+ *
+ * Walked in registry-declared order, not `Object.keys(node.params)` order:
+ * resolution has to be deterministic for the same logical input (invariant 1),
+ * and object key order is an accident of how the value was constructed, not
+ * part of the contract.
+ */
+export function resolveCapacity(
+  node: NodeInstance,
+  component: ComponentDef | undefined,
+): ResolvedCapacity {
+  return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
+}
+
+const overriddenCapacity = (node: NodeInstance, component: ComponentDef): CapacitySpec =>
+  component.params.reduce((resolved, spec) => {
+    const value = node.params?.[spec.key];
+
+    // Invariant 10: text never reaches the solver. A stored value that
+    // doesn't match the param's own kind — stale or malformed design data — is
+    // treated as absent, not thrown; `solve()` doesn't get to refuse a design
+    // (invariant 6).
+    if (spec.kind !== "number" || typeof value !== "number") return resolved;
+
+    return (spec.affects ?? []).reduce(
+      (capacity, field) => applyField(capacity, field, value, component.capacity),
+      resolved,
+    );
+  }, component.capacity);
+
+/**
+ * Every default the solver used to restate at its call sites, in one list.
+ *
+ * The clamps live here too, for the same reason: `shardCount` below one and
+ * `keySkew` outside `[0, 1]` are nonsense the arithmetic downstream should not
+ * have to keep defending against, and `capacityFrom` was the only thing doing so.
+ */
+const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
+  rpsPerReplica: capacity.rpsPerReplica ?? 0,
+  serviceTimeMs: { p50: capacity.serviceTimeMs?.p50 ?? 0, p99: capacity.serviceTimeMs?.p99 ?? 0 },
+  concurrency: capacity.concurrency ?? 0,
+  queueDepth: capacity.queueDepth ?? Infinity,
+  shedAbove: capacity.shedAbove ?? 1,
+  baseErrorRate: capacity.baseErrorRate ?? 0,
+  hitRate: capacity.hitRate ?? 0,
+  costUnits: capacity.costUnits ?? 0,
+  sharding: {
+    shardCount: Math.max(1, capacity.sharding?.shardCount ?? 1),
+    keySkew: Math.min(Math.max(capacity.sharding?.keySkew ?? 0, 0), 1),
+  },
+});
+
+/**
+ * One `SolverField` landing on the `CapacitySpec` it actually feeds.
+ *
+ * Two are not a plain rename:
+ *  - `errorRate` maps to `baseErrorRate`, the input a contributor tunes.
+ *    `errorRate` on `NodeState` is a solver *output* (offered/served/base
+ *    combined) — writing a `resolved.errorRate` key would create a field
+ *    nothing reads, the same failure shape as the bug this function exists
+ *    to fix.
+ *  - `serviceTimeMs` moves the whole latency curve, not just its median —
+ *    see `scaleServiceTime`.
+ *
+ * `shardCount`/`keySkew` only apply when the component already declares a
+ * `sharding` block. A component with the param but no `sharding` in its
+ * capacity is a registry bug; fabricating a `strategy` to hold the override
+ * would hide it instead of leaving it visibly inert.
+ */
+function applyField(
+  capacity: CapacitySpec,
+  field: SolverField,
+  value: number,
+  registryDefault: CapacitySpec,
+): CapacitySpec {
+  switch (field) {
+    case "rpsPerReplica":
+      return { ...capacity, rpsPerReplica: value };
+    case "concurrency":
+      return { ...capacity, concurrency: value };
+    case "queueDepth":
+      return { ...capacity, queueDepth: value };
+    case "hitRate":
+      return { ...capacity, hitRate: value };
+    case "errorRate":
+      return { ...capacity, baseErrorRate: value };
+    case "serviceTimeMs":
+      return { ...capacity, serviceTimeMs: scaleServiceTime(value, registryDefault) };
+    case "shardCount":
+      return capacity.sharding
+        ? { ...capacity, sharding: { ...capacity.sharding, shardCount: value } }
+        : capacity;
+    case "keySkew":
+      return capacity.sharding
+        ? { ...capacity, sharding: { ...capacity.sharding, keySkew: value } }
+        : capacity;
+    default: {
+      const exhaustive: never = field;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * Moves the whole latency curve, not just the median.
+ *
+ * The only registry param declaring `affects: [serviceTimeMs]` today is
+ * labelled "Service time (p50)" and carries one number, while the solver
+ * reads BOTH quantiles — the walk carries two tracks, and `edge.ts` fits
+ * its distribution to the pair. Overlaying the param onto `p50` alone
+ * would move the median and leave the declared tail where the registry
+ * default put it, silently narrowing the distribution.
+ *
+ * So `p99` scales by the same factor the param moves `p50` away from the
+ * registry default, keeping the p99/p50 ratio — the tail shape — the
+ * registry shipped fixed across the override. The assumption: tuning a
+ * component's own work (a leaner handler, a slower disk) shifts its whole
+ * latency distribution uniformly rather than reshaping its tail; reshaping
+ * the tail would need a second number this schema doesn't carry.
+ */
+function scaleServiceTime(
+  p50Override: number,
+  registryDefault: CapacitySpec,
+): { p50: number; p99: number } {
+  const defaultP50 = registryDefault.serviceTimeMs?.p50 ?? 0;
+  const defaultP99 = registryDefault.serviceTimeMs?.p99 ?? 0;
+  const ratio = defaultP50 > 0 ? p50Override / defaultP50 : 1;
+
+  return { p50: p50Override, p99: defaultP99 * ratio };
+}
+
+// ── What the fleet can absorb, and how a shard skew eats into it ────
+
+/** Above this a node is visibly working rather than coasting. */
+export const QUEUEING_UTILISATION = 0.7;
+
+export interface Capacity {
+  /** Requests per second the node can serve, after any shard penalty. */
+  effectiveRps: number;
+  /** The whole fleet's throughput: every replica, key distribution ignored. */
+  nominalRps: number;
+  /**
+   * What a perfectly even key could actually reach. Below `nominalRps` once
+   * `replicas` exceeds `shardCount` — see the leader bound in `capacityFrom`.
+   * Equal to it everywhere else, including every unsharded component.
+   */
+  evenKeyRps: number;
+  /** Share of traffic landing on the busiest shard. `1` when unsharded. */
+  hottestShardShare: number;
+  shardCount: number;
+  /**
+   * The registry's per-replica weight, multiplied out across the fleet — the
+   * same shape as `nominalRps`. Unaffected by skew: cost is what is
+   * provisioned, not what is reachable, and a hot shard does not change the
+   * bill.
+   */
+  costUnits: number;
+}
+
+/**
+ * A skewed key does not reduce total capacity — it reduces the capacity you can
+ * actually reach, because the hottest shard saturates while the others idle.
+ *
+ * At `keySkew` 0 the hottest shard takes `1/shardCount`. At 1 it takes
+ * everything, and the effective capacity is a single shard's.
+ *
+ * A shard is also a unit of serialisation, and that is the leader bound: one
+ * partition's traffic lands on one replica's worth of machine, so a single
+ * shard can never serve more than `rpsPerReplica` no matter how many replicas
+ * the fleet has. Fleet-wide that caps an even key at
+ * `shardCount × rpsPerReplica` — replicas help linearly up to one machine per
+ * shard and then stop. Before this bound, `effectiveRps` scaled with
+ * `replicas` at ANY skew, and the registry's own copy — "does NOT get faster
+ * by adding replicas when one partition is hot" — was a promise the
+ * arithmetic broke. Only a sharded component (`shardCount > 1`) carries the
+ * bound: one "shard" that is really the whole keyspace is what every
+ * unsharded, horizontally-scaled service is, and those scale with replicas by
+ * definition.
+ */
+export function capacityFrom(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
+  const nominalRps = resolved.rpsPerReplica * node.replicas;
+
+  // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
+  // below can just be arithmetic.
+  const { shardCount, keySkew } = resolved.sharding;
+  const evenShare = 1 / shardCount;
+  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
+
+  const evenKeyRps =
+    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
+
+  return {
+    nominalRps,
+    evenKeyRps,
+    shardCount,
+    hottestShardShare,
+    effectiveRps: evenKeyRps / (shardCount * hottestShardShare),
+    costUnits: resolved.costUnits * node.replicas,
+  };
+}
+
+/**
+ * Latency inflation as a queue fills.
+ *
+ * `service / (1 − utilisation)` is the M/M/1 waiting time, which is wrong in
+ * every detail and right in the only respect that matters here: it is flat
+ * while there is headroom and goes vertical as headroom runs out. A linear
+ * model would show a database at 99% looking 1% worse than one at 98%, which
+ * is the opposite of what saturation feels like.
+ *
+ * Clamped, because at exactly 1 the real answer is infinity and a chart cannot
+ * draw that.
+ */
+const MAX_UTILISATION_FOR_LATENCY = 0.985;
+
+export const queueingFactor = (utilisation: number): number =>
+  1 / (1 - Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY));
+
+/**
+ * The solver's working, shown to the user.
+ *
+ * Emitted from the first version rather than retrofitted. By the time a solver
+ * has grown enough branches to need explaining, an instrumented re-run explains
+ * a computation that has already drifted from the one that produced the number.
+ */
+export function utilisationDerivation(
+  offeredRps: number,
+  capacity: Capacity,
+  node: NodeInstance,
+  resolved: ResolvedCapacity,
+  contributors: NonNullable<Derivation["contributors"]>,
+): Derivation {
+  const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
+  const isLeaderBound = capacity.evenKeyRps < capacity.nominalRps;
+
+  // Composed rather than enumerated: which replicas actually serve, then
+  // whether skew eats into what they can reach. Each clause appears only when
+  // it moves the number, so an untouched store still reads as one product.
+  const replicasTerm = isLeaderBound ? "min(replicas, shards)" : "replicas";
+  const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
+
+  return {
+    equation: `utilisation = offered / (${replicasTerm} × rpsPerReplica${skewTerm})`,
+    terms: [
+      { label: "offered", value: offeredRps, unit: "rps" },
+      { label: "replicas", value: node.replicas, unit: "count" },
+      { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
+      ...(isLeaderBound || isSkewed
+        ? [{ label: "shards", value: capacity.shardCount, unit: "count" as const }]
+        : []),
+      ...(isSkewed
+        ? [
+            {
+              label: "hottestShardShare",
+              value: capacity.hottestShardShare,
+              unit: "percent" as const,
+            },
+          ]
+        : []),
+    ],
+    result: capacity.effectiveRps > 0 ? offeredRps / capacity.effectiveRps : 0,
+    ...(contributors.length > 0 ? { contributors } : {}),
+  };
+}
+
+// ── Shaping the settled answer at this node ──────────────────────────
+
+/**
+ * Where the fixed point left one node: what it was offered, what it served, and
+ * the capacity both are measured against.
+ *
+ * Derived for every node before any `NodeState` is shaped, because several of
+ * these need each other — `utilisation` feeds `status`, `concurrencyLimit`
+ * feeds `queueDepth`, and both need the resolved capacity rather than the
+ * registry's.
+ */
+export interface SettledNode {
+  node: NodeInstance;
+  /** What KIND of thing this is, for the figures only an archetype has. */
+  archetype: Archetype | undefined;
+  resolved: ResolvedCapacity;
+  capacity: Capacity;
+  offeredByClass: ClassRates;
+  servedByClass: ClassRates;
+  offeredRps: number;
+  servedRps: number;
+  utilisation: number;
+  /**
+   * Multiplied out across replicas here. `CapacitySpec` states it per replica
+   * — "All values are per replica. The solver multiplies by `replicas`" — and
+   * used unmultiplied, a six-replica service looked six times more crowded
+   * than it was.
+   */
+  concurrencyLimit: number;
+}
+
+export const statusFrom = (
+  offeredRps: number,
+  utilisation: number,
+  inFlightRatio: number,
+  resolved: ResolvedCapacity,
+  replicas: number,
+): NodeState["status"] => {
+  // A source has no ceiling, so it is never anything but idle or healthy.
+  const hasCapacity = resolved.rpsPerReplica > 0;
+
+  if (hasCapacity && replicas <= 0) return "down";
+  if (offeredRps <= 0) return "idle";
+  if (!hasCapacity) return "healthy";
+  if (utilisation >= 1) return "saturated";
+  if (utilisation >= resolved.shedAbove) return "shedding";
+  // Little's Law: a node whose in-flight work exceeds its concurrency is
+  // queueing even with throughput headroom — which is how a healthy-looking
+  // service ends up stuck behind a saturated database it calls synchronously.
+  if (utilisation >= QUEUEING_UTILISATION || inFlightRatio >= 1) return "queueing";
+
+  return "healthy";
+};
+
+/**
+ * Which edges fed a node its load, largest first — the working behind
+ * `Derivation.contributors`. Goes through `edgeContribution` for the same
+ * reason `advanceRound` and `edgeStates` do: before that extraction this omitted
+ * the forwarded fraction, so an edge leaving a cache reported ten times the
+ * load that actually arrived.
+ */
+export const contributorsTo = (
+  nodeId: string,
+  design: Design,
+  designIndex: DesignIndex,
+  flow: Flow,
+): NonNullable<Derivation["contributors"]> => {
+  const contributions = design.edges
+    .filter((edge) => edge.to.node === nodeId)
+    .flatMap((edge) => {
+      const sourceEntry = designIndex.nodes.get(edge.from.node);
+
+      return [...ratesAt(flow.served, edge.from.node)]
+        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
+        .map(([classId, rate]) => ({
+          edgeId: edge.id,
+          classId,
+          rps: edgeContribution(
+            edge,
+            classId,
+            rate,
+            sourceEntry?.component,
+            sourceEntry?.resolved,
+            designIndex.writeClassIds.has(classId),
+          ),
+        }));
+    })
+    .sort((left, right) => right.rps - left.rps);
+
+  const total = contributions.reduce((sum, each) => sum + each.rps, 0);
+  return contributions.map((contribution) => ({
+    ...contribution,
+    sharePct: total > 0 ? (contribution.rps / total) * 100 : 0,
+  }));
+};
+
+/**
+ * What this store's utilisation would be if the key were distributed evenly —
+ * offered against the EVEN-KEY capacity, before the skew penalty.
+ *
+ * `utilisation` divides by `effectiveRps`, which already has the penalty folded
+ * in. The distance between the two is the penalty, and that distance is the
+ * only thing about a hot partition that a rule can match on without also
+ * matching every store that is merely busy. `evenKeyRps` rather than
+ * `nominalRps`, deliberately: past the leader bound an even key could not
+ * reach the fleet total either, and measuring the counterfactual against a
+ * capacity no key could reach would let a hot-partition rule fire on a store
+ * that is merely leader-bound.
+ */
+const evenlyDistributedUtilisationFrom = (capacity: Capacity, offeredRps: number): number =>
+  capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
+
+/**
+ * One failure rate for a node that has one per class, weighted by how much load
+ * each class carries.
+ *
+ * `NodeState.errorRate` has no class dimension to key off, so a class carrying
+ * most of the traffic should dominate it — the same weighting `edgeStates` uses
+ * for `EdgeState.timeoutRate`, for the same reason. An unweighted mean would let
+ * a trickle of failing batch traffic read as though the whole node were failing.
+ */
+const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates): number => {
+  if (settled.offeredRps <= 0) return 0;
+
+  const weighted = [...settled.offeredByClass].reduce(
+    (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
+    0,
+  );
+
+  return weighted / settled.offeredRps;
+};
+
+/**
+ * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
+ *
+ * Weighting `ownRate` and `inheritedRate` separately and combining the two
+ * results afterward is not the same number `combineFailures` on each class's
+ * total would give — that product does not distribute over an average — so
+ * `errorBreakdown` on the card is an approximation of `errorRate`'s own
+ * class mix, not a reconstruction of it. Each half is still an honest
+ * offered-weighted reading of what it names.
+ */
+const offeredWeightedBreakdown = (
+  settled: SettledNode,
+  breakdownByClass: ReadonlyMap<string, ErrorBreakdown>,
+): ErrorBreakdown => {
+  if (settled.offeredRps <= 0) return { ownRate: 0, inheritedRate: 0 };
+
+  const weighted = [...settled.offeredByClass].reduce(
+    (sum, [classId, rate]) => {
+      const breakdown = breakdownByClass.get(classId);
+      return breakdown
+        ? {
+            ownRate: sum.ownRate + breakdown.ownRate * rate,
+            inheritedRate: sum.inheritedRate + breakdown.inheritedRate * rate,
+          }
+        : sum;
+    },
+    { ownRate: 0, inheritedRate: 0 },
+  );
+
+  return {
+    ownRate: weighted.ownRate / settled.offeredRps,
+    inheritedRate: weighted.inheritedRate / settled.offeredRps,
+  };
+};
+
+const perClassStates = (
+  settled: SettledNode,
+  failureByClass: ClassRates,
+): NonNullable<NodeState["byClass"]> =>
+  Object.fromEntries(
+    [...settled.offeredByClass].map(([classId, offeredRps]) => [
+      classId,
+      {
+        offeredRps,
+        servedRps: settled.servedByClass.get(classId) ?? 0,
+        errorRate: failureByClass.get(classId) ?? 0,
+      },
+    ]),
+  );
+
+/**
+ * Work waiting rather than being done — in-flight beyond what the node can hold
+ * concurrently, capped by the queue the component declares.
+ *
+ * `CapacitySpec.queueDepth` says "Bounded queue in front of the component.
+ * Overflow → rejection, not infinite wait", and until now nothing read it: the
+ * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
+ * bound nothing enforces is a bound that reads as a promise.
+ *
+ * **Overflow already rejects, and this comment used to say otherwise.** It
+ * deferred rejection to "a second admission-control stage feeding back into
+ * `served`", which read as a gap in the model and was not one: `servedFraction`
+ * caps served at `effectiveRps × shedAbove`, and `shedAbove` defaults to 1, so
+ * every node with a ceiling already refuses what it cannot serve — queue or no
+ * queue. That stage would be a no-op, and `tests/solve.test.ts` pins it: a
+ * 100,000-deep queue in front of a 1,000-rps service offered 8,000 serves
+ * exactly 1,000.
+ *
+ * So the division of labour is complete rather than half-built. `shedAbove`
+ * bounds the SERVED RATE; `queueDepth` bounds the WAIT, via the drain-time
+ * plateau. What a bounded queue would add beyond that is absorbing a burst,
+ * and a closed-form steady-state model has no bursts to absorb — against a
+ * persistent excess a finite buffer fills and the reject rate settles at
+ * λ − μ, which is the number above.
+ */
+const queueDepthFrom = (inFlight: number, settled: SettledNode): number => {
+  const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
+  // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
+  // branch — see `ResolvedCapacity`.
+  const bound = settled.resolved.queueDepth * settled.node.replicas;
+
+  return Math.min(waiting, bound);
+};
+
+/** What the walk found for this node, which the fixed point alone cannot say. */
+interface WalkedFacts {
+  /** The worst class's tail — the one number a node face has room for. */
+  latencyMs: number;
+  /** That same class's attribution, so the parts sum to the whole. */
+  latencySplit: LatencySplit | undefined;
+  /**
+   * Per class, the chance a request through this node ultimately fails — the
+   * node's own base-error-and-shed term combined with what every synchronous
+   * callee still fails at after its retries are spent. Real whether or not any
+   * edge declares a retry: at `attempts: 1` the load multiplier is exactly 1,
+   * but the residual still equals the failure rate and still flows upward.
+   * That is the line that makes cascading failure emergent.
+   */
+  failureByClass: ClassRates;
+  /** Per class, `failureByClass` split into own and inherited — see `ErrorBreakdown`. */
+  failureBreakdownByClass: ReadonlyMap<string, ErrorBreakdown>;
+  /**
+   * Both tracks per class, uncollapsed. Occupancy sums over classes and needs
+   * each one's own pair; collapsing to the worst first is what made a slow
+   * minority class charge its wait to all the traffic.
+   */
+  latencyByClass: ClassRates;
+  latencyP50ByClass: ClassRates;
+  contributors: NonNullable<Derivation["contributors"]>;
+}
+
+/**
+ * Little's Law summed over classes: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
+ *
+ * The scalar form paired the TOTAL served rate with the WORST class's wait, so
+ * a slow class carrying a tenth of the traffic charged its wait to all of it.
+ * Identical while one class exists — a one-term sum is the product — and off by
+ * the ratio between the classes the moment a second one is declared, on the
+ * same field the audit just finished correcting for the tail's width.
+ */
+const inFlightAcrossClasses = (
+  servedByClass: ClassRates,
+  latencyP50ByClass: ClassRates,
+  latencyByClass: ClassRates,
+): number =>
+  [...servedByClass].reduce(
+    (sum, [classId, servedRps]) =>
+      sum +
+      (servedRps *
+        meanFrom(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
+        1000,
+    0,
+  );
+
+export const nodeStateFrom = (
+  settled: SettledNode,
+  {
+    latencyMs,
+    latencySplit,
+    failureByClass,
+    failureBreakdownByClass,
+    latencyByClass,
+    latencyP50ByClass,
+    contributors,
+  }: WalkedFacts,
+): NodeState => {
+  // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
+  //
+  // Offered was wrong: a request shed at admission is refused, not held, so it
+  // never occupies a worker for the callee's full wait. Counting it did — at 8×
+  // on the milestone chain the store was offered 48,000 and served 12,000, so
+  // occupancy read four times what the node was actually holding, and the
+  // concurrency ratio that drives `queueing` inherited the same factor.
+  //
+  // And the p99 was wrong: L = λW is a statement about the mean, and feeding
+  // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
+  // under the model's own assumptions — so `queueing` fired while most
+  // workers were demonstrably idle. The mean comes from the same fit
+  // everything else uses: the two walked tracks through `meanFrom`.
+  //
+  // The wait is the TOTAL one, not the node's own service time, because a
+  // worker blocked on a synchronous call downstream is just as unavailable as
+  // one doing work.
+  const inFlight = inFlightAcrossClasses(settled.servedByClass, latencyP50ByClass, latencyByClass);
+  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
+
+  return {
+    offeredRps: settled.offeredRps,
+    servedRps: settled.servedRps,
+    byClass: perClassStates(settled, failureByClass),
+    utilisation: settled.utilisation,
+    queueDepth: queueDepthFrom(inFlight, settled),
+    // One number for two populations: the requests that get served wait this
+    // long, the ones shed above fail fast. Splitting them needs a second
+    // latency field, and nothing reads one yet.
+    latencyMs,
+    ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
+    errorRate: offeredWeightedFailure(settled, failureByClass),
+    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownByClass),
+    status: statusFrom(
+      settled.offeredRps,
+      settled.utilisation,
+      inFlightRatio,
+      settled.resolved,
+      settled.node.replicas,
+    ),
+    // On the archetype, not on the number being non-zero: a cache configured to miss
+    // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
+    // reading it can produce.
+    ...(settled.archetype === "cache" ? { hitRate: settled.resolved.hitRate } : {}),
+    costUnits: settled.capacity.costUnits,
+    ...(settled.capacity.shardCount > 1
+      ? {
+          evenlyDistributedUtilisation: evenlyDistributedUtilisationFrom(
+            settled.capacity,
+            settled.offeredRps,
+          ),
+          // `evenKeyRps / effectiveRps` — algebraically the ratio of the two
+          // utilisations, computed from capacities so it stays meaningful at
+          // zero load, where a rule still wants "this key is skewed" to be
+          // false only because nothing is being asked, not NaN.
+          skewPenalty:
+            settled.capacity.effectiveRps > 0
+              ? settled.capacity.evenKeyRps / settled.capacity.effectiveRps
+              : 1,
+        }
+      : {}),
+    trace: utilisationDerivation(
+      settled.offeredRps,
+      settled.capacity,
+      settled.node,
+      settled.resolved,
+      contributors,
+    ),
+  };
+};

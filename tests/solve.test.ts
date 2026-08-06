@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadComponentRegistry } from "@/registry/loader";
 import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
-import { combineFailures } from "@/simulation/solver/failure";
+import { combineFailures } from "@/simulation/solver/edge";
 import { solveKey } from "@/simulation/solver/solve-key";
 import { createDefaultWorkload } from "@/simulation/workload";
 

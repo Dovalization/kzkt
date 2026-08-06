@@ -1,21 +1,14 @@
 import { writeClassIdsFrom } from "../workload";
-import { QUEUEING_UTILISATION, utilisationDerivation } from "./capacity";
-import { classIdsFrom, edgeContribution, entryRates, ratesAt, totalFrom } from "./class-rates";
-import { buildDesignIndex, type DesignIndex } from "./design-index";
-import { edgeStates } from "./edge-states";
-import { solveFindings } from "./findings";
-import { type Flow, propagate } from "./propagate";
-import { meanFrom } from "./quantiles";
-import { systemMetrics } from "./system-metrics";
+import { type ClassRates, ratesAt, totalFrom } from "./by-class";
+import { edgeStates, interpolateP95 } from "./edge";
+import { buildDesignIndex, classIdsFrom, entryRates, type Flow, propagate } from "./graph";
+import { contributorsTo, nodeStateFrom, type SettledNode } from "./node";
 
-import type { Capacity } from "./capacity";
-import type { ClassRates } from "./class-rates";
-import type { ResolvedCapacity } from "./resolve-capacity";
-import type { Design, NodeInstance } from "@/design/design";
-import type { Archetype, ComponentDef } from "@/registry/component";
+import type { ComponentDef } from "@/registry/component";
+import type { Severity } from "@/registry/rule";
 import type {
-  Derivation,
-  ErrorBreakdown,
+  Finding,
+  FindingSubject,
   LatencySplit,
   NodeState,
   SolveInput,
@@ -23,121 +16,26 @@ import type {
 } from "@/simulation/output";
 
 /**
- * The assembly point.
- *
- * Per class from the first line, because retrofitting classes onto a scalar
- * solver means touching every line of it — and the per-class breakdown is the
- * whole payoff: "at 320%, of which 78% is analytics reads" points at a fix,
- * where "at 320%" points at a shrug.
+ * The assembly point: builds the `DesignIndex` once, calls `propagate` to get
+ * a settled `Flow`, and shapes that into `SolveResult` — the per-node figures
+ * via `node.ts`'s `nodeStateFrom`, the headline via `systemMetrics` below, and
+ * `solveFindings` for what only the solve itself (not a rule against the
+ * design) can say.
  *
  * Pure: same input, same output, no clock, no ambient state, no registry
  * lookup of its own. That is what makes run history cheap (store designs,
  * re-derive results) and what makes a diff meaningful (any difference in the
  * output is attributable to a difference in the input).
  *
- * The fixed point itself — `propagate` — and the per-round walk that derives
- * latency, failure and timeout rates from it — `resolve` — live in their own
- * files. This one builds the `DesignIndex` once, calls `propagate`, and shapes
- * the result into `SolveResult`.
+ * Per class from the first line, because retrofitting classes onto a scalar
+ * solver means touching every line of it — and the per-class breakdown is the
+ * whole payoff: "at 320%, of which 78% is analytics reads" points at a fix,
+ * where "at 320%" points at a shrug.
  */
-
-const statusFrom = (
-  offeredRps: number,
-  utilisation: number,
-  inFlightRatio: number,
-  resolved: ResolvedCapacity,
-  replicas: number,
-): NodeState["status"] => {
-  // A source has no ceiling, so it is never anything but idle or healthy.
-  const hasCapacity = resolved.rpsPerReplica > 0;
-
-  if (hasCapacity && replicas <= 0) return "down";
-  if (offeredRps <= 0) return "idle";
-  if (!hasCapacity) return "healthy";
-  if (utilisation >= 1) return "saturated";
-  if (utilisation >= resolved.shedAbove) return "shedding";
-  // Little's Law: a node whose in-flight work exceeds its concurrency is
-  // queueing even with throughput headroom — which is how a healthy-looking
-  // service ends up stuck behind a saturated database it calls synchronously.
-  if (utilisation >= QUEUEING_UTILISATION || inFlightRatio >= 1) return "queueing";
-
-  return "healthy";
-};
-
-/**
- * Which edges fed a node its load, largest first — the working behind
- * `Derivation.contributors`. Goes through `edgeContribution` for the same
- * reason `advanceRound` and `edgeStates` do: before that extraction this omitted
- * the forwarded fraction, so an edge leaving a cache reported ten times the
- * load that actually arrived.
- */
-const contributorsTo = (
-  nodeId: string,
-  design: Design,
-  designIndex: DesignIndex,
-  flow: Flow,
-): NonNullable<Derivation["contributors"]> => {
-  const contributions = design.edges
-    .filter((edge) => edge.to.node === nodeId)
-    .flatMap((edge) => {
-      const sourceEntry = designIndex.nodes.get(edge.from.node);
-
-      return [...ratesAt(flow.served, edge.from.node)]
-        .filter(([classId]) => !edge.carries || edge.carries.includes(classId))
-        .map(([classId, rate]) => ({
-          edgeId: edge.id,
-          classId,
-          rps: edgeContribution(
-            edge,
-            classId,
-            rate,
-            sourceEntry?.component,
-            sourceEntry?.resolved,
-            designIndex.writeClassIds.has(classId),
-          ),
-        }));
-    })
-    .sort((left, right) => right.rps - left.rps);
-
-  const total = contributions.reduce((sum, each) => sum + each.rps, 0);
-  return contributions.map((contribution) => ({
-    ...contribution,
-    sharePct: total > 0 ? (contribution.rps / total) * 100 : 0,
-  }));
-};
 
 export interface SolveOptions {
   /** The registry, as an argument — `engine/` never loads it. */
   components: ReadonlyMap<string, ComponentDef>;
-}
-
-/**
- * Where the fixed point left one node: what it was offered, what it served, and
- * the capacity both are measured against.
- *
- * Derived for every node before any `NodeState` is shaped, because several of
- * these need each other — `utilisation` feeds `status`, `concurrencyLimit`
- * feeds `queueDepth`, and both need the resolved capacity rather than the
- * registry's.
- */
-interface SettledNode {
-  node: NodeInstance;
-  /** What KIND of thing this is, for the figures only an archetype has. */
-  archetype: Archetype | undefined;
-  resolved: ResolvedCapacity;
-  capacity: Capacity;
-  offeredByClass: ClassRates;
-  servedByClass: ClassRates;
-  offeredRps: number;
-  servedRps: number;
-  utilisation: number;
-  /**
-   * Multiplied out across replicas here. `CapacitySpec` states it per replica
-   * — "All values are per replica. The solver multiplies by `replicas`" — and
-   * used unmultiplied, a six-replica service looked six times more crowded
-   * than it was.
-   */
-  concurrencyLimit: number;
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
@@ -240,254 +138,247 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 }
 
 /**
- * What this store's utilisation would be if the key were distributed evenly —
- * offered against the EVEN-KEY capacity, before the skew penalty.
- *
- * `utilisation` divides by `effectiveRps`, which already has the penalty folded
- * in. The distance between the two is the penalty, and that distance is the
- * only thing about a hot partition that a rule can match on without also
- * matching every store that is merely busy. `evenKeyRps` rather than
- * `nominalRps`, deliberately: past the leader bound an even key could not
- * reach the fleet total either, and measuring the counterfactual against a
- * capacity no key could reach would let a hot-partition rule fire on a store
- * that is merely leader-bound.
+ * The headline: one throughput, one latency curve, one availability —
+ * collapses the whole graph's `NodeState`s and entry rates to the four
+ * numbers the header shows. Nothing reads it back.
  */
-const evenlyDistributedUtilisationFrom = (capacity: Capacity, offeredRps: number): number =>
-  capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
+const systemMetrics = (
+  nodes: Record<string, NodeState>,
+  entries: Map<string, Map<string, number>>,
+  entryLatencyP50: (nodeId: string) => number,
+  failureByNodeClass: ReadonlyMap<string, ClassRates>,
+): SolveResult["system"] => {
+  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalFrom(rates), 0);
 
-/**
- * One failure rate for a node that has one per class, weighted by how much load
- * each class carries.
- *
- * `NodeState.errorRate` has no class dimension to key off, so a class carrying
- * most of the traffic should dominate it — the same weighting `edgeStates` uses
- * for `EdgeState.timeoutRate`, for the same reason. An unweighted mean would let
- * a trickle of failing batch traffic read as though the whole node were failing.
- */
-const offeredWeightedFailure = (settled: SettledNode, failureByClass: ClassRates): number => {
-  if (settled.offeredRps <= 0) return 0;
+  // The longest synchronous path from any entry point, which is what a caller
+  // actually waits for. Latencies already include downstream, so the entry
+  // nodes carry the whole path. Each quantile takes its own maximum: the
+  // slowest path at the median need not be the slowest at the tail.
+  //
+  // A maximum over CLASSES as well, because `NodeState.latencyMs` is already
+  // the worst class's. Stated rather than left to be discovered: with a second
+  // class this headline is the slowest class's tail regardless of how little
+  // traffic it carries, so a nightly batch at half a percent of the load owns
+  // the number the header shows.
+  //
+  // Left as the maximum on purpose. The walk gates a child out of a quantile
+  // when its reach falls under 1−q, and the same gate applied here would be
+  // consistent — but it needs a rule for the case where no class clears the
+  // bar, it puts a second step-change into a headline number, and overstating
+  // a tail is the safe direction for a tool whose whole claim is that it does
+  // not overclaim. A real decision, not an oversight.
+  const entryIds = [...entries.keys()];
+  const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
+  const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
 
-  const weighted = [...settled.offeredByClass].reduce(
-    (sum, [classId, rate]) => sum + (failureByClass.get(classId) ?? 0) * rate,
+  // The chance a request that ENTERED the system ultimately failed — the
+  // walked failure rate at each entry point, weighted by how much traffic
+  // enters there. The same quantity the node panel calls `errorRate`, at the
+  // same boundary a user means by "availability".
+  //
+  // It replaced `(Σoffered − Σserved) / Σoffered` summed over every node,
+  // which was a different quantity wearing the same name: hop-weighted
+  // shedding. A request crossing three nodes counted three times, and
+  // `baseErrorRate` and timeouts never reached it at all, so a chain whose
+  // entry failure was visibly nonzero still headlined 100.0% available.
+  const weightedEntryFailure = [...entries.entries()].reduce(
+    (sum, [nodeId, rates]) =>
+      sum +
+      [...rates].reduce(
+        (nodeSum, [classId, rps]) =>
+          nodeSum + rps * (ratesAt(failureByNodeClass, nodeId).get(classId) ?? 0),
+        0,
+      ),
     0,
   );
+  const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
 
-  return weighted / settled.offeredRps;
-};
-
-/**
- * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
- *
- * Weighting `ownRate` and `inheritedRate` separately and combining the two
- * results afterward is not the same number `combineFailures` on each class's
- * total would give — that product does not distribute over an average — so
- * `errorBreakdown` on the card is an approximation of `errorRate`'s own
- * class mix, not a reconstruction of it. Each half is still an honest
- * offered-weighted reading of what it names.
- */
-const offeredWeightedBreakdown = (
-  settled: SettledNode,
-  breakdownByClass: ReadonlyMap<string, ErrorBreakdown>,
-): ErrorBreakdown => {
-  if (settled.offeredRps <= 0) return { ownRate: 0, inheritedRate: 0 };
-
-  const weighted = [...settled.offeredByClass].reduce(
-    (sum, [classId, rate]) => {
-      const breakdown = breakdownByClass.get(classId);
-      return breakdown
-        ? {
-            ownRate: sum.ownRate + breakdown.ownRate * rate,
-            inheritedRate: sum.inheritedRate + breakdown.inheritedRate * rate,
-          }
-        : sum;
-    },
-    { ownRate: 0, inheritedRate: 0 },
-  );
+  // A straight sum, unlike everything above it: cost is provisioned rather
+  // than served, so it has no entry point to weight by and no path to walk —
+  // every node counts once, whether or not any traffic reaches it.
+  const costUnits = Object.values(nodes).reduce((sum, node) => sum + node.costUnits, 0);
 
   return {
-    ownRate: weighted.ownRate / settled.offeredRps,
-    inheritedRate: weighted.inheritedRate / settled.offeredRps,
+    totalRps,
+    // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
+    // had nothing behind the 0.35, and no single ratio could have been right:
+    // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
+    // do not even share a tail shape.
+    p50,
+    p95: interpolateP95(p50, p99),
+    p99,
+    errorRate,
+    availability: 1 - errorRate,
+    costUnits,
   };
 };
 
-const perClassStates = (
-  settled: SettledNode,
-  failureByClass: ClassRates,
-): NonNullable<NodeState["byClass"]> =>
-  Object.fromEntries(
-    [...settled.offeredByClass].map(([classId, offeredRps]) => [
-      classId,
-      {
-        offeredRps,
-        servedRps: settled.servedByClass.get(classId) ?? 0,
-        errorRate: failureByClass.get(classId) ?? 0,
-      },
-    ]),
-  );
-
 /**
- * Work waiting rather than being done — in-flight beyond what the node can hold
- * concurrently, capped by the queue the component declares.
+ * Facts about the ITERATION, and nothing else.
  *
- * `CapacitySpec.queueDepth` says "Bounded queue in front of the component.
- * Overflow → rejection, not infinite wait", and until now nothing read it: the
- * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
- * bound nothing enforces is a bound that reads as a promise.
+ * There were seven findings here and they were three different kinds of claim
+ * wearing one shape:
  *
- * **Overflow already rejects, and this comment used to say otherwise.** It
- * deferred rejection to "a second admission-control stage feeding back into
- * `served`", which read as a gap in the model and was not one: `servedFraction`
- * caps served at `effectiveRps × shedAbove`, and `shedAbove` defaults to 1, so
- * every node with a ceiling already refuses what it cannot serve — queue or no
- * queue. That stage would be a no-op, and `tests/solve.test.ts` pins it: a
- * 100,000-deep queue in front of a 1,000-rps service offered 8,000 serves
- * exactly 1,000.
+ *   - facts about the solve — it did not settle, the walk was truncated. These.
+ *   - a claim about the DESIGN — the retry storm. Indistinguishable from a rule,
+ *     so it is one: `registry/rules/retry-storm.yaml`, where its threshold is
+ *     reviewable data rather than a constant compiled into the solver.
+ *   - disclosures about what the model does not cover — async latency, retry
+ *     backoff. Those never go away and no edit clears them, which is the shape
+ *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
+ *     now, in the inspector: see `modelLimitsFrom`.
  *
- * So the division of labour is complete rather than half-built. `shedAbove`
- * bounds the SERVED RATE; `queueDepth` bounds the WAIT, via the drain-time
- * plateau. What a bounded queue would add beyond that is absorbing a burst,
- * and a closed-form steady-state model has no bursts to absorb — against a
- * persistent excess a finite buffer fills and the reject rate settles at
- * λ − μ, which is the number above.
+ * What is left is what only the solver can say. Every entry names a node when
+ * `divergenceAt` found one and fires regardless — `when` is the firing test,
+ * `subjects` is what gets named, and for these two the distinction is real.
  */
-const queueDepthFrom = (inFlight: number, settled: SettledNode): number => {
-  const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
-  // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
-  // branch — see `ResolvedCapacity`.
-  const bound = settled.resolved.queueDepth * settled.node.replicas;
 
-  return Math.min(waiting, bound);
-};
-
-/** What the walk found for this node, which the fixed point alone cannot say. */
-interface WalkedFacts {
-  /** The worst class's tail — the one number a node face has room for. */
-  latencyMs: number;
-  /** That same class's attribution, so the parts sum to the whole. */
-  latencySplit: LatencySplit | undefined;
-  /**
-   * Per class, the chance a request through this node ultimately fails — the
-   * node's own base-error-and-shed term combined with what every synchronous
-   * callee still fails at after its retries are spent. Real whether or not any
-   * edge declares a retry: at `attempts: 1` the load multiplier is exactly 1,
-   * but the residual still equals the failure rate and still flows upward.
-   * That is the line that makes cascading failure emergent.
-   */
-  failureByClass: ClassRates;
-  /** Per class, `failureByClass` split into own and inherited — see `ErrorBreakdown`. */
-  failureBreakdownByClass: ReadonlyMap<string, ErrorBreakdown>;
-  /**
-   * Both tracks per class, uncollapsed. Occupancy sums over classes and needs
-   * each one's own pair; collapsing to the worst first is what made a slow
-   * minority class charge its wait to all the traffic.
-   */
-  latencyByClass: ClassRates;
-  latencyP50ByClass: ClassRates;
-  contributors: NonNullable<Derivation["contributors"]>;
+/** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
+interface SolveFacts {
+  flow: Flow;
 }
 
+interface SolveFindingSpec {
+  ruleId: string;
+  severity: Severity;
+  title: string;
+  /**
+   * A function of the facts, not a fixed string. These are claims about ONE
+   * solve, and the specific number is most of what makes them useful — "load
+   * keeps growing" is a category, "at 4.2× its own capacity" is a finding.
+   * Entries with nothing to quote spell it `() =>`, which keeps one shape.
+   */
+  message: (facts: SolveFacts) => string;
+  /** The paragraph that teaches. Static on purpose: it explains the CLASS. */
+  explain: string;
+  /** Whether this applies at all. The firing test, and the only one. */
+  when: (facts: SolveFacts) => boolean;
+  /**
+   * What it names. Legitimately empty — a solve that never settles is worth
+   * reporting whether or not `divergenceAt` could pick a node to blame, so
+   * `when` has already decided it fires.
+   */
+  subjects: (facts: SolveFacts) => FindingSubject[];
+}
+
+const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
+  ids.map((id) => ({ kind: "node", id }));
+
 /**
- * Little's Law summed over classes: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
+ * The worst node the iteration could name, or nothing.
  *
- * The scalar form paired the TOTAL served rate with the WORST class's wait, so
- * a slow class carrying a tenth of the traffic charged its wait to all of it.
- * Identical while one class exists — a one-term sum is the product — and off by
- * the ratio between the classes the moment a second one is declared, on the
- * same field the audit just finished correcting for the tail's width.
+ * Empty is a real answer rather than a failure: a cycle in which nothing
+ * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
+ * fallback still comes up empty on a design carrying no load at all.
  */
-const inFlightAcrossClasses = (
-  servedByClass: ClassRates,
-  latencyP50ByClass: ClassRates,
-  latencyByClass: ClassRates,
-): number =>
-  [...servedByClass].reduce(
-    (sum, [classId, servedRps]) =>
-      sum +
-      (servedRps *
-        meanFrom(latencyP50ByClass.get(classId) ?? 0, latencyByClass.get(classId) ?? 0)) /
-        1000,
-    0,
-  );
+const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
+  nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
 
-const nodeStateFrom = (
-  settled: SettledNode,
+/**
+ * Past this, a capacity ratio is quoted as a bound rather than a figure.
+ *
+ * A runaway loop reaches ratios like 4e18 by the iteration cap — the load is
+ * doubling every round and the cap is 64. Printing those digits would claim a
+ * precision the last pass does not have, in a finding whose own `explain` says
+ * the numbers are not a settled answer. "Past 1000×" is the honest amount of
+ * detail, and it is the same thing a reader would take from the digits anyway.
+ */
+const MAX_QUOTED_MULTIPLE = 1000;
+
+/**
+ * `toFixed` rather than `toLocaleString`: `solve()` must not read a locale.
+ * Non-finite lands in the bounded branch too — an overflowed ratio is still
+ * "enormous", and `NaN×` would read as a crash.
+ */
+const asMultipleOf = (ratio: number): string =>
+  Number.isFinite(ratio) && ratio < MAX_QUOTED_MULTIPLE
+    ? `at ${ratio.toFixed(1)}×`
+    : `past ${String(MAX_QUOTED_MULTIPLE)}×`;
+
+const asPercent = (fraction: number): string =>
+  Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
+
+/**
+ * How bad it got, as a clause to append — or nothing, when the iteration could
+ * not name a node.
+ *
+ * Leading space and trailing full stop live here so a caller writes
+ * `` `…ceiling.${worstOf(facts)}` `` and gets a clean sentence either way.
+ * The two arms quote different quantities because they ARE different: see
+ * `Divergence`.
+ *
+ * "Moving" rather than "growing" for the second: it is the magnitude of the
+ * round-over-round change, and under `oscillating` the load is not growing at
+ * all — it is flipping direction, which is the case that arm most often
+ * reports.
+ */
+const worstOf = ({ flow }: SolveFacts): string => {
+  if (!flow.divergence) return "";
+
+  return flow.divergence.kind === "over-capacity"
+    ? ` The worst is ${asMultipleOf(flow.divergence.utilisation)} its own capacity.`
+    : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per round.`;
+};
+
+const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
   {
-    latencyMs,
-    latencySplit,
-    failureByClass,
-    failureBreakdownByClass,
-    latencyByClass,
-    latencyP50ByClass,
-    contributors,
-  }: WalkedFacts,
-): NodeState => {
-  // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
-  //
-  // Offered was wrong: a request shed at admission is refused, not held, so it
-  // never occupies a worker for the callee's full wait. Counting it did — at 8×
-  // on the milestone chain the store was offered 48,000 and served 12,000, so
-  // occupancy read four times what the node was actually holding, and the
-  // concurrency ratio that drives `queueing` inherited the same factor.
-  //
-  // And the p99 was wrong: L = λW is a statement about the mean, and feeding
-  // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
-  // under the model's own assumptions — so `queueing` fired while most
-  // workers were demonstrably idle. The mean comes from the same fit
-  // everything else uses: the two walked tracks through `meanFrom`.
-  //
-  // The wait is the TOTAL one, not the node's own service time, because a
-  // worker blocked on a synchronous call downstream is just as unavailable as
-  // one doing work.
-  const inFlight = inFlightAcrossClasses(settled.servedByClass, latencyP50ByClass, latencyByClass);
-  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
+    ruleId: "solve.did-not-converge",
+    severity: "error",
+    title: "Load never settles",
+    message: (facts) =>
+      `Load keeps growing each pass — nothing in this loop has a capacity ceiling.${worstOf(facts)}`,
+    explain:
+      "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation.",
+    when: ({ flow }) => flow.outcome === "growing",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.oscillates",
+    severity: "error",
+    title: "Load oscillates",
+    message: (facts) =>
+      `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstOf(facts)}`,
+    explain:
+      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-class fan-out, share or `carries` combined with proportional shedding, where one class's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
+    when: ({ flow }) => flow.outcome === "oscillating",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.still-settling",
+    severity: "warn",
+    title: "Still settling",
+    message: (facts) =>
+      `The solve hit its iteration cap while still closing in on a fixed point.${worstOf(facts)}`,
+    explain:
+      "Round-over-round movement was small and shrinking, not growing or cycling — this is an unfinished sum at the cap, not a finding about the design. The numbers below are close to settled rather than exact.",
+    when: ({ flow }) => flow.outcome === "unfinished",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.sync-cycle-latency-truncated",
+    severity: "warn",
+    title: "Latency here is a floor",
+    // Nothing to quote: the subjects ARE the answer, and a count would just
+    // restate what the panel already shows beside the row.
+    message: () => "A synchronous cycle truncates the latency walk here — the numbers are a floor.",
+    explain:
+      "The cycle guard returns a node's own latency on re-entry rather than walking its callees again, which under-reports latency, therefore timeout rate, therefore retries — in exactly the topology most likely to have a storm. What is shown is a lower bound, not a settled figure.",
+    when: ({ flow }) => flow.truncatedCycleNodeIds.length > 0,
+    subjects: ({ flow }) => nodeSubjects(flow.truncatedCycleNodeIds),
+  },
+];
 
-  return {
-    offeredRps: settled.offeredRps,
-    servedRps: settled.servedRps,
-    byClass: perClassStates(settled, failureByClass),
-    utilisation: settled.utilisation,
-    queueDepth: queueDepthFrom(inFlight, settled),
-    // One number for two populations: the requests that get served wait this
-    // long, the ones shed above fail fast. Splitting them needs a second
-    // latency field, and nothing reads one yet.
-    latencyMs,
-    ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
-    errorRate: offeredWeightedFailure(settled, failureByClass),
-    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownByClass),
-    status: statusFrom(
-      settled.offeredRps,
-      settled.utilisation,
-      inFlightRatio,
-      settled.resolved,
-      settled.node.replicas,
-    ),
-    // On the archetype, not on the number being non-zero: a cache configured to miss
-    // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
-    // reading it can produce.
-    ...(settled.archetype === "cache" ? { hitRate: settled.resolved.hitRate } : {}),
-    costUnits: settled.capacity.costUnits,
-    ...(settled.capacity.shardCount > 1
-      ? {
-          evenlyDistributedUtilisation: evenlyDistributedUtilisationFrom(
-            settled.capacity,
-            settled.offeredRps,
-          ),
-          // `evenKeyRps / effectiveRps` — algebraically the ratio of the two
-          // utilisations, computed from capacities so it stays meaningful at
-          // zero load, where a rule still wants "this key is skewed" to be
-          // false only because nothing is being asked, not NaN.
-          skewPenalty:
-            settled.capacity.effectiveRps > 0
-              ? settled.capacity.evenKeyRps / settled.capacity.effectiveRps
-              : 1,
-        }
-      : {}),
-    trace: utilisationDerivation(
-      settled.offeredRps,
-      settled.capacity,
-      settled.node,
-      settled.resolved,
-      contributors,
-    ),
-  };
+const solveFindings = (flow: Flow): Finding[] => {
+  const facts: SolveFacts = { flow };
+
+  return SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
+    ({ ruleId, severity, title, message, explain, subjects }) => ({
+      ruleId,
+      severity,
+      title,
+      message: message(facts),
+      explain,
+      subjects: subjects(facts),
+    }),
+  );
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveCapacity } from "@/simulation/solver/resolve-capacity";
+import { resolveCapacity } from "@/simulation/solver/node";
 
 import type { NodeInstance } from "@/design/design";
 import type { ComponentDef, ParamSpec, SolverField } from "@/registry/component";

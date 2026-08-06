@@ -1,0 +1,943 @@
+import { classEntryRatesFrom } from "../workload";
+import { addRate, type ClassRates, forClassOr, ratesAt, totalAt, totalFrom } from "./by-class";
+import {
+  attemptMultiplier,
+  attenuateResidual,
+  combineFailures,
+  edgeAttempts,
+  edgeContribution,
+  edgeFailureRate,
+  edgeReach,
+  edgeWaitMs,
+  fanoutAmplifiedFailure,
+  maxOfN,
+  residualFailure,
+} from "./edge";
+import {
+  type Capacity,
+  capacityFrom,
+  queueingFactor,
+  resolveCapacity,
+  type ResolvedCapacity,
+} from "./node";
+
+import type { Design, Edge, NodeInstance } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type {
+  Divergence,
+  ErrorBreakdown,
+  LatencySplit,
+  SolveInput,
+  SolveOutcome,
+} from "@/simulation/output";
+
+/**
+ * The whole graph, resolved and settled: `DesignIndex` (the design resolved
+ * once per `solve()` call, plus admission control), the post-order walk that
+ * derives one round's latency and failure rates, and the fixed-point
+ * iteration that repeats the walk until load stops changing.
+ *
+ * What one edge does to a single call — retry arithmetic, the fitted latency
+ * distribution, `edgeWaitMs`, `edgeReach`/`edgeContribution` — lives in
+ * `edge.ts`. What one node is — capacity, `NodeState` shaping — lives in
+ * `node.ts`. This file is what ties them together across the whole graph and
+ * across rounds; `solve.ts` takes the `Flow` this produces and shapes it into
+ * `SolveResult`.
+ */
+
+/**
+ * One node, resolved once per `solve()` call rather than once per round.
+ *
+ * Before this, `propagate`'s closures each did `design.nodes.find(...)` —
+ * O(V) — and re-ran `resolveCapacity` fresh every call, even though a node's
+ * resolved capacity never changes mid-solve. Called from inside a round that
+ * itself runs once per node per edge, that was O(V²) per round.
+ */
+export interface DesignIndexEntry {
+  node: NodeInstance;
+  component: ComponentDef | undefined;
+  resolved: ResolvedCapacity;
+  capacity: Capacity;
+}
+
+export interface DesignIndex {
+  nodes: ReadonlyMap<string, DesignIndexEntry>;
+  edges: readonly Edge[];
+  /** Sync out-edges, grouped by source — the post-order walk's recursion set. */
+  syncOutEdges: ReadonlyMap<string, readonly Edge[]>;
+  /**
+   * The one thing here that comes from the workload rather than the design.
+   *
+   * It rides along because every consumer of it already holds this index and
+   * would otherwise need the workload threaded beside it — a second parameter
+   * following the first through the walk, the round and the edge readouts, to
+   * answer one question. Ids only, so no language-layer field reaches the
+   * solver (invariant 10).
+   */
+  writeClassIds: ReadonlySet<string>;
+}
+
+export function buildDesignIndex(
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  writeClassIds: ReadonlySet<string>,
+): DesignIndex {
+  const nodes = new Map<string, DesignIndexEntry>(
+    design.nodes.map((node) => {
+      const component = components.get(node.component);
+      const resolved = resolveCapacity(node, component);
+      const capacity = capacityFrom(node, resolved);
+      return [node.id, { node, component, resolved, capacity }];
+    }),
+  );
+
+  const syncOutEdges = design.edges
+    .filter((edge) => edge.mode === "sync")
+    .reduce((byNode, edge) => {
+      byNode.set(edge.from.node, [...(byNode.get(edge.from.node) ?? []), edge]);
+      return byNode;
+    }, new Map<string, Edge[]>());
+
+  return { nodes, edges: design.edges, syncOutEdges, writeClassIds };
+}
+
+/**
+ * How much of what arrived actually gets served.
+ *
+ * Two zeroes that mean opposite things, and conflating them was a real bug.
+ * `Capacity.effectiveRps` is `0` both for a client — which declares no
+ * `rpsPerReplica` and is a traffic source rather than a server — and for a node
+ * that declares capacity but has been scaled to zero replicas. The original
+ * guard was `effectiveRps > 0`, which read both as "no ceiling" and served
+ * everything, so a node the solver reported as `down` passed 100% of its load
+ * with no errors.
+ *
+ * Nothing caught it because nothing produced a dead node: `statusFrom` has
+ * returned `down` since Milestone 1 and had no caller until the `withNodeDown`
+ * counterfactual (`blast-radius.tsx`) gave it one. A declared-and-never-driven
+ * branch agreeing with the rest of the model turns out to be a coincidence.
+ *
+ * `resolved.rpsPerReplica` is the discriminator, exactly as it is in
+ * `statusFrom` — whether this thing has a throughput limit at all is a property
+ * of the component, not of how many copies are running.
+ */
+const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
+  if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
+
+  const effectiveRps = entry.capacity.effectiveRps;
+  if (effectiveRps <= 0) return 0;
+
+  // The operating ceiling, not the physical one. `shedAbove` is described by
+  // `CapacitySpec` as "utilisation at which it begins shedding rather than
+  // queueing" — a behavioural claim, and until now nothing behaved: a store
+  // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
+  // every request, so the word on the board meant nothing.
+  //
+  // A load shedder refuses work BEFORE saturation, on purpose, to keep latency
+  // bounded and the queue finite. So the rate it will accept is its shed
+  // threshold, and offering more than that gets the excess refused rather than
+  // queued. `shedAbove` defaults to 1, which is exactly the old behaviour —
+  // shedding only once capacity is genuinely gone.
+  const acceptedRps = effectiveRps * entry.resolved.shedAbove;
+
+  // Proportional: a node under pressure drops classes evenly rather than
+  // choosing between them. Picking which class to sacrifice is a real feature
+  // (priority shedding) and a different one.
+  return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
+};
+
+export const servedFrom = (
+  offered: ReadonlyMap<string, ClassRates>,
+  designIndex: DesignIndex,
+): Map<string, ClassRates> =>
+  new Map(
+    [...offered.entries()].map(([nodeId, rates]) => {
+      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalFrom(rates));
+
+      return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
+    }),
+  );
+
+/**
+ * Where each class enters, and at what rate.
+ *
+ * A share scales with the traffic slider and an absolute rate does not, which
+ * is the correct behaviour rather than a simplification: turning up user
+ * traffic does not speed up your nightly batch job. That rule lives in
+ * `../workload` because the readout above the canvas quotes the same
+ * numbers; this only groups them by the node they arrive at.
+ */
+export const entryRates = (input: SolveInput): Map<string, ClassRates> => {
+  const entries = new Map<string, ClassRates>();
+
+  classEntryRatesFrom(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+    const atSource = entries.get(entry.source) ?? new Map<string, number>();
+    addRate(atSource, entry.classId, entry.rps);
+    entries.set(entry.source, atSource);
+  });
+
+  return entries;
+};
+
+/** Every traffic class id the workload declares, in declaration order. */
+export const classIdsFrom = (input: SolveInput): readonly string[] =>
+  input.workload.classes.map((each) => each.id);
+
+/**
+ * One node, for one class, in one round: its own latency and failure rate,
+ * folded together with its synchronous callees'.
+ *
+ * A node's failure rate is the LAST thing computed at it, not the first —
+ * `edgeTimeoutRate` needs only the target's latency, `edgeFailureRate` needs
+ * that plus the target's own failure rate, and `residualFailure` feeds the
+ * CALLER's failure rate one level up. Latency and failure are computed
+ * together in one post-order walk (children before parent) because at each
+ * node both are pure functions of children already final — sequencing them
+ * as two separate walks would need a second pass with a circular dependency
+ * between them.
+ *
+ * Latency is per-class, matching the schema: `carries` zeroes an edge's reach
+ * when a class does not use it, and `timeoutMs`/`retry`/`fanout` are all
+ * `ByClass`, so two classes can walk different waits through the same node.
+ * `NodeState.latencyMs` still shows one number — the worst class's, taken in
+ * `solve.ts` — because the board has one line, not because the walk is
+ * class-blind.
+ *
+ * Memoized on `(nodeId, classId)`, but only when the walk did not hit its own
+ * cycle guard — caching a truncated result would make a cyclic design's answer
+ * depend on which path reached a node first, rather than being the same
+ * regardless of path.
+ *
+ * Everything fixed for the whole round travels in `RoundWalk`, so the recursive
+ * call carries only what actually varies down the graph: which node, which
+ * class, and what is already on the stack.
+ */
+interface WalkResult {
+  latencyMs: number;
+  /**
+   * Where `latencyMs` went, and it SUMS to `latencyMs` by construction rather
+   * than by a reconciliation step — every term is one of the two already on the
+   * line that computes it.
+   *
+   * Emitted because "343ms" alone cannot answer the question a reader actually
+   * has, which is whether this node is slow or merely WAITING on something slow.
+   * A client with no service time of its own reads 100% downstream, which is the
+   * honest reading of a source that only forwards.
+   */
+  breakdown: LatencySplit;
+  /**
+   * The same walk on the registry's stated p50.
+   *
+   * Carried rather than scaled from `latencyMs`, because `serviceTimeMs.p50` is
+   * a number a contributor supplied and the alternative was a constant. The
+   * declared pairs are not exponential — 45/12, 18/3, 4/1, against the 6.64 an
+   * exponential demands — so no single ratio derives one from the other, and
+   * `system.p50` was `p99 × 0.35` with nothing behind the 0.35.
+   *
+   * Walking both costs one more `max` per node and keeps the two consistent by
+   * construction: same queueing factor, same timeout truncation, same expected
+   * attempts.
+   */
+  latencyP50Ms: number;
+  failureRate: number;
+  /** Where `failureRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
+  failureBreakdown: ErrorBreakdown;
+  /** True if this result (or any child's) was truncated by the cycle guard. */
+  wasTruncatedByCycleGuard: boolean;
+}
+
+interface RoundWalk {
+  designIndex: DesignIndex;
+  offered: ReadonlyMap<string, ClassRates>;
+  served: ReadonlyMap<string, ClassRates>;
+  /** Shared across every node and class in the round; see the note above. */
+  memo: Map<string, WalkResult>;
+}
+
+function walkNode(
+  round: RoundWalk,
+  nodeId: string,
+  classId: string,
+  visiting: ReadonlySet<string>,
+): WalkResult {
+  const { designIndex, offered, served, memo } = round;
+
+  const memoKey = `${nodeId} ${classId}`;
+  const cached = memo.get(memoKey);
+  if (cached) return cached;
+
+  const entry = designIndex.nodes.get(nodeId);
+  const offeredTotal = totalAt(offered, nodeId);
+  const servedTotal = totalAt(served, nodeId);
+
+  // The SERVED rate sets the operating point, not the offered one. A shedder
+  // refuses work before saturation precisely so the requests it accepts see a
+  // bounded queue — `servedFraction`'s own rationale — and dividing offered by
+  // capacity here meant the survivors were charged the full clamp anyway, as
+  // if the admission control they paid for did nothing. Served can never
+  // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
+  // plateaus at its own declared threshold with no extra clamp: 10× for a 0.9,
+  // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
+  // whose served rate runs all the way to capacity.
+  const utilisation =
+    entry && entry.capacity.effectiveRps > 0 ? servedTotal / entry.capacity.effectiveRps : 0;
+  // Both quantiles inflate by the same queueing factor, which is exact rather
+  // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
+  // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
+  const congestion = queueingFactor(utilisation);
+
+  // A bounded queue cannot hold more wait than its own drain time. At the
+  // ceiling, a request's worst case is the whole declared queue ahead of it,
+  // which drains at the node's full service rate: `queueDepth × replicas ÷
+  // effectiveRps`. So the latency plateau past saturation is a number the
+  // contributor stated rather than the arbitrary end of the 1/(1−ρ) clamp —
+  // and identical latency at 133% and 533% is what a bounded queue actually
+  // does: past full, latency saturates and what grows is loss. An undeclared
+  // queue resolves to `Infinity` and keeps the clamp as its only ceiling.
+  const queueSlots =
+    entry && entry.node.replicas > 0 ? entry.resolved.queueDepth * entry.node.replicas : 0;
+  const drainMs =
+    entry && entry.capacity.effectiveRps > 0
+      ? (queueSlots / entry.capacity.effectiveRps) * 1000
+      : Infinity;
+
+  const ownServiceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
+  const ownServiceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
+  const own = Math.min(ownServiceP99 * congestion, ownServiceP99 + drainMs);
+  const ownP50 = Math.min(ownServiceP50 * congestion, ownServiceP50 + drainMs);
+
+  const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
+  const ownFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+
+  if (visiting.has(nodeId)) {
+    return {
+      latencyMs: own,
+      // No downstream term: the guard is what stops us walking the callees, so
+      // charging any wait to them here would be inventing a number.
+      breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
+      latencyP50Ms: ownP50,
+      failureRate: ownFailureRate,
+      failureBreakdown: { ownRate: ownFailureRate, inheritedRate: 0 },
+      wasTruncatedByCycleGuard: true,
+    };
+  }
+
+  const seen = new Set(visiting).add(nodeId);
+
+  // What fraction of this node's requests, for this class, actually make the
+  // call down each edge: the node's own forwarded fraction (a cache sends only
+  // its misses), times the edge's share, and zero outright when `carries`
+  // excludes the class. One number drives both halves below, because the wait
+  // a request might suffer and the failure it might inherit are both
+  // conditional on the same event — the request actually going down the edge.
+  const reachOf = (edge: Edge): number =>
+    edgeReach(
+      edge,
+      classId,
+      entry?.component,
+      entry?.resolved,
+      designIndex.writeClassIds.has(classId),
+    );
+
+  // Each child's edge failure rate is computed once, up front, because both
+  // halves of this node's answer need it: the wait, because it decides how many
+  // attempts actually happen, and the residual, because it is what survives
+  // them. Deriving it twice would let latency and failure disagree about how
+  // often the same call failed.
+  const children = (designIndex.syncOutEdges.get(nodeId) ?? []).map((edge) => {
+    const result = walkNode(round, edge.to.node, classId, seen);
+    return {
+      edge,
+      reach: reachOf(edge),
+      result,
+      edgeFailure: edgeFailureRate(
+        edge,
+        classId,
+        { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
+        result.failureRate,
+      ),
+    };
+  });
+
+  // The slowest synchronous child decides the wait, per quantile — but only
+  // among the children enough requests actually visit. The q-quantile of a
+  // mixture cannot live on a path fewer than 1−q of requests take, so each
+  // track keeps a child only when its reach clears that bar. Behind an
+  // 85%-hit cache the store stays in the p99 (15% of requests miss, far more
+  // than 1%) and leaves the p50 — the median request is a hit and never goes
+  // downstream, which is the latency a cache buys and the walk previously
+  // never showed. Which child is slowest can still differ between tracks; a
+  // p50 path is not the p99 path scaled down. This is a two-point reading of
+  // the mixture, and its one sharp edge is stated rather than hidden: a reach
+  // crossing 1−q moves that track in a step, not a slide.
+  //
+  // A fanned-out edge waits for the slowest of its N parallel calls, so the
+  // target's latency is widened through `maxOfN` — its own two walked
+  // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
+  // The timeout side stays per call, deliberately: each of the N calls races
+  // the timeout on its own, and what fan-out multiplies about FAILURE is
+  // already `fanoutAmplifiedFailure`'s to say.
+  const waitOn = (q: number): number =>
+    Math.max(
+      0,
+      ...children
+        .filter(({ reach }) => reach > 1 - q)
+        .map(({ edge, result, edgeFailure }) => {
+          const fanout = forClassOr<number>(edge.fanout, classId, 1);
+          const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
+          return edgeWaitMs(edge, classId, widened, edgeFailure);
+        }),
+    );
+
+  const downstreamMs = waitOn(0.99);
+  const latencyMs = own + downstreamMs;
+  const latencyP50Ms = ownP50 + waitOn(0.5);
+
+  const residuals = children.map(({ edge, reach, edgeFailure }) => {
+    if (reach <= 0) return 0;
+
+    const residual = attenuateResidual(
+      residualFailure(edgeFailure, edgeAttempts(edge, classId)),
+      edge.fallback,
+    );
+    const fanout = forClassOr<number>(edge.fanout, classId, 1);
+    // Weighted by reach — law of total probability, since only the requests
+    // that made the call can inherit its failure. This is the line that stops
+    // a dead store failing the 85% of reads its cache never sent there.
+    return reach * fanoutAmplifiedFailure(residual, fanout);
+  });
+
+  // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
+  const inheritedFailureRate = combineFailures(...residuals);
+  const failureRate = combineFailures(ownFailureRate, inheritedFailureRate);
+  const wasTruncatedByCycleGuard = children.some(({ result }) => result.wasTruncatedByCycleGuard);
+
+  const walkResult: WalkResult = {
+    latencyMs,
+    breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs },
+    latencyP50Ms,
+    failureRate,
+    failureBreakdown: { ownRate: ownFailureRate, inheritedRate: inheritedFailureRate },
+    wasTruncatedByCycleGuard,
+  };
+  if (!wasTruncatedByCycleGuard) memo.set(memoKey, walkResult);
+
+  return walkResult;
+}
+
+export interface RoundFacts {
+  latencyByNodeClass: Map<string, Map<string, number>>;
+  /**
+   * Per node per class, so the split shown beside a node's `latencyMs` comes from
+   * the SAME class that produced it. Collapsing to the worst class here instead
+   * would let one class's total carry another's attribution.
+   */
+  latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
+  /** The same walk on the registry's stated p50 — see `WalkResult`. */
+  latencyP50ByNodeClass: Map<string, Map<string, number>>;
+  failureByNodeClass: Map<string, Map<string, number>>;
+  /** Per node per class, same reasoning as `latencySplitByNodeClass`. */
+  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
+  /**
+   * Nodes whose walk, this round, was cut short by the cycle guard — the
+   * signature of a genuine synchronous cycle. `latencyMs`/`failureRate` for
+   * these are a floor, not settled: the guard skips re-walking callees on
+   * re-entry, under-reporting latency and therefore retries — in exactly the
+   * topology most likely to have a storm.
+   */
+  truncatedCycleNodeIds: readonly string[];
+}
+
+/** Writes into a node→class→value table, creating the inner map on first use. */
+const record = <T>(
+  table: Map<string, Map<string, T>>,
+  nodeId: string,
+  classId: string,
+  value: T,
+): void => {
+  const forNode = table.get(nodeId) ?? new Map<string, T>();
+  forNode.set(classId, value);
+  table.set(nodeId, forNode);
+};
+
+/** Every node, every class, walked once — the derived facts one round produces. */
+export function resolveRoundFacts(
+  designIndex: DesignIndex,
+  offered: ReadonlyMap<string, ClassRates>,
+  served: ReadonlyMap<string, ClassRates>,
+  classIds: readonly string[],
+): RoundFacts {
+  const round: RoundWalk = { designIndex, offered, served, memo: new Map<string, WalkResult>() };
+  const latencyByNodeClass = new Map<string, Map<string, number>>();
+  const latencySplitByNodeClass = new Map<string, Map<string, LatencySplit>>();
+  const latencyP50ByNodeClass = new Map<string, Map<string, number>>();
+  const failureByNodeClass = new Map<string, Map<string, number>>();
+  const failureBreakdownByNodeClass = new Map<string, Map<string, ErrorBreakdown>>();
+  const truncatedCycleNodeIds = new Set<string>();
+
+  designIndex.nodes.forEach((_entry, nodeId) => {
+    classIds.forEach((classId) => {
+      const result = walkNode(round, nodeId, classId, new Set());
+      if (result.wasTruncatedByCycleGuard) truncatedCycleNodeIds.add(nodeId);
+
+      record(latencyByNodeClass, nodeId, classId, result.latencyMs);
+      record(latencySplitByNodeClass, nodeId, classId, result.breakdown);
+      record(latencyP50ByNodeClass, nodeId, classId, result.latencyP50Ms);
+      record(failureByNodeClass, nodeId, classId, result.failureRate);
+      record(failureBreakdownByNodeClass, nodeId, classId, result.failureBreakdown);
+    });
+  });
+
+  return {
+    latencyByNodeClass,
+    latencySplitByNodeClass,
+    latencyP50ByNodeClass,
+    failureByNodeClass,
+    failureBreakdownByNodeClass,
+    truncatedCycleNodeIds: [...truncatedCycleNodeIds],
+  };
+}
+
+/**
+ * One fixed-point step, `F(offered)`. Everything downstream of `offered` —
+ * served, latency, failure and timeout rates, attempt multipliers — is
+ * derived fresh within the round rather than carried from the last one, so
+ * the fixed point stays well-defined over `offered` alone.
+ *
+ * The seam retries actually circulate through: each edge's contribution is
+ * multiplied by `attemptMultiplier`, sourced from the TARGET's derived
+ * failure rate this round. `attempts: 1` (the default when no `retry` is
+ * set — invariant 3/6, never resolved from a registry default) makes the
+ * multiplier exactly `1` for any failure rate, so a design with no retries
+ * anywhere reproduces today's plain fan-out × share forwarding bit for bit.
+ *
+ * Shedding and retrying are two separate, stacked multipliers, not one
+ * combined factor. Shedding happens once, at the SOURCE, baked into `served`
+ * before an edge is even considered — admission control: "I refuse to try."
+ * Retrying happens AT THE EDGE, on top of that already-shed value —
+ * "I tried, it didn't land, I try again." Because a shedding node's own
+ * failure rate feeds every caller's edge failure rate and therefore that
+ * caller's own multiplier, a saturated node's rejections cause MORE retried
+ * load to land back on it next round — the loop that makes cascading
+ * failure and retry storms emergent rather than scripted.
+ *
+ * No branch on `edge.mode` here. Async edges get exactly the same
+ * `attemptMultiplier` treatment as sync ones — a producer retrying a failed
+ * publish is real load — sourced from `resolveRoundFacts`, which computes a
+ * result for every node regardless of how (or whether) it's sync-reachable.
+ * What keeps async edges out of the caller's latency and failure rate is
+ * `DesignIndex.syncOutEdges` excluding them from the walk's own recursion,
+ * not a check here.
+ */
+export function advanceRound(
+  offered: ReadonlyMap<string, ClassRates>,
+  designIndex: DesignIndex,
+  entries: ReadonlyMap<string, ClassRates>,
+  classIds: readonly string[],
+): Map<string, ClassRates> {
+  const served = servedFrom(offered, designIndex);
+  const { latencyByNodeClass, latencyP50ByNodeClass, failureByNodeClass } = resolveRoundFacts(
+    designIndex,
+    offered,
+    served,
+    classIds,
+  );
+
+  const next = new Map<string, ClassRates>(
+    [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+  );
+
+  designIndex.edges.forEach((edge) => {
+    const sourceServed = served.get(edge.from.node);
+    const target = next.get(edge.to.node);
+    if (!sourceServed || !target) return;
+
+    const sourceEntry = designIndex.nodes.get(edge.from.node);
+
+    sourceServed.forEach((rate, classId) => {
+      const base = edgeContribution(
+        edge,
+        classId,
+        rate,
+        sourceEntry?.component,
+        sourceEntry?.resolved,
+        designIndex.writeClassIds.has(classId),
+      );
+      if (base === 0) return;
+
+      const target99 = latencyByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const target50 = latencyP50ByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const targetFailure = failureByNodeClass.get(edge.to.node)?.get(classId) ?? 0;
+      const failure = edgeFailureRate(
+        edge,
+        classId,
+        { p50Ms: target50, p99Ms: target99 },
+        targetFailure,
+      );
+      const multiplier = attemptMultiplier(failure, edgeAttempts(edge, classId));
+
+      addRate(target, classId, base * multiplier);
+    });
+  });
+
+  return next;
+}
+
+/**
+ * Load propagates until it stops changing, rather than in one topological
+ * sweep.
+ *
+ * A sweep needs a DAG, and nothing stops someone drawing a cycle — a retry
+ * loop, a service calling back into its caller. Iterating handles both: an
+ * acyclic graph settles in as many rounds as it is deep, and a cyclic one
+ * either settles or does not. Not settling is not an error. It is reported as
+ * a finding rather than thrown.
+ *
+ * Graph depth plus a geometric tail near criticality — the docs estimate
+ * ~50, and 64 costs nothing against a loop that always settled well inside
+ * the old cap of 24.
+ */
+const MAX_ITERATIONS = 64;
+
+/**
+ * Relative and per-class rather than absolute and class-blind, over the
+ * union of both rounds' class keys. `0.0001` is chosen so its crossover
+ * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
+ * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
+ * to check. The floor exists only so the check stays finite near zero
+ * traffic; at this magnitude it never binds inside the fixture range.
+ *
+ * Tested against the UNDAMPED next round — the residual `F(x) − x` — never
+ * the damped step. A damped step is the residual times α, so testing it
+ * quietly loosens ε by 1/α exactly when damping is active: at the 0.125
+ * floor, a solve could declare itself settled while still 8ε from the fixed
+ * point. Measured on the residual, ε means the same thing damped or not,
+ * and with α = 1 the two tests are bit-identical.
+ */
+const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
+const CONVERGENCE_FLOOR_RPS = 0.001;
+
+const hasConverged = (
+  before: ReadonlyMap<string, ClassRates>,
+  after: ReadonlyMap<string, ClassRates>,
+  nodeIds: readonly string[],
+): boolean =>
+  nodeIds.every((nodeId) => {
+    const beforeRates = before.get(nodeId) ?? new Map<string, number>();
+    const afterRates = after.get(nodeId) ?? new Map<string, number>();
+    const classIds = new Set([...beforeRates.keys(), ...afterRates.keys()]);
+
+    return [...classIds].every((classId) => {
+      const beforeValue = beforeRates.get(classId) ?? 0;
+      const afterValue = afterRates.get(classId) ?? 0;
+      return (
+        Math.abs(afterValue - beforeValue) / Math.max(beforeValue, CONVERGENCE_FLOOR_RPS) <
+        RELATIVE_CONVERGENCE_EPSILON
+      );
+    });
+  });
+
+/**
+ * Damping state, threaded through the recursion so detection history and the
+ * current factor ride along without growing `settle`'s parameter list.
+ *
+ * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
+ * feedback signal in this model is a function of node totals and every stage
+ * is non-decreasing, so started from the minimum state a design that never
+ * oscillates reaches a non-decreasing, convergent sequence on its own —
+ * damping exists only for the one non-monotonicity this model has: per-class
+ * `fanout`/`share`/`carries` combined with proportional shedding, where one
+ * class's growth can push another's served share down enough that a
+ * downstream total falls while an upstream one rises.
+ */
+interface SettleState {
+  readonly alpha: number;
+  readonly previousDelta: ReadonlyMap<string, ClassRates> | undefined;
+}
+
+const INITIAL_SETTLE_STATE: SettleState = { alpha: 1, previousDelta: undefined };
+
+/**
+ * A sign flip in any node's, for any class's, round-over-round delta.
+ *
+ * Per class rather than on node totals, because the model's one oscillation
+ * source IS per-class — share/`carries`/fan-out against proportional
+ * shedding — and that mechanism can flip two classes in antiphase while
+ * their node's total holds perfectly flat. Watching totals would let exactly
+ * the oscillation damping exists for walk past the detector, and the cap
+ * would then misreport it as `unfinished` rather than `oscillating`.
+ */
+export const isOscillating = (
+  previous: ReadonlyMap<string, ClassRates> | undefined,
+  current: ReadonlyMap<string, ClassRates>,
+): boolean =>
+  previous !== undefined &&
+  [...current].some(([nodeId, deltas]) =>
+    [...deltas].some(([classId, delta]) => {
+      const previousValue = previous.get(nodeId)?.get(classId) ?? 0;
+      return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
+    }),
+  );
+
+/**
+ * `0.5` is the right first value for a reason worth stating: the damped
+ * eigenvalue is `1 + α(λ−1)`, a clean period-2 alternation is `λ = −1`, and
+ * `α = 0.5` maps that to exactly 0. Halves again on persistent oscillation,
+ * floored at `0.125` so damping can never fully stall the iteration.
+ */
+const nextAlpha = (current: number, oscillating: boolean): number =>
+  oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
+
+const undampedDeltaFrom = (
+  offered: ReadonlyMap<string, ClassRates>,
+  undamped: ReadonlyMap<string, ClassRates>,
+  nodeIds: readonly string[],
+): Map<string, ClassRates> =>
+  new Map(
+    nodeIds.map((nodeId) => {
+      const before = ratesAt(offered, nodeId);
+      const after = ratesAt(undamped, nodeId);
+      const classIds = new Set([...before.keys(), ...after.keys()]);
+
+      return [
+        nodeId,
+        new Map(
+          [...classIds].map((classId) => [
+            classId,
+            (after.get(classId) ?? 0) - (before.get(classId) ?? 0),
+          ]),
+        ),
+      ] as const;
+    }),
+  );
+
+/**
+ * `offered + α(F(offered) − offered)`, elementwise over every node and class.
+ *
+ * The `α === 1` fast path in `settle` below — using `undamped` directly rather
+ * than routing it through this arithmetic — is load-bearing, not a style
+ * choice: `before + 1×(after−before)` is not always bit-identical to `after`
+ * in floating point, so without that branch a design that never oscillates
+ * could still drift in its last digit from the damping algebra alone,
+ * breaking parity silently.
+ */
+const applyDamping = (
+  offered: ReadonlyMap<string, ClassRates>,
+  undamped: ReadonlyMap<string, ClassRates>,
+  alpha: number,
+  nodeIds: readonly string[],
+  classIds: readonly string[],
+): Map<string, ClassRates> =>
+  new Map(
+    nodeIds.map((nodeId) => {
+      const before = offered.get(nodeId) ?? new Map<string, number>();
+      const after = undamped.get(nodeId) ?? new Map<string, number>();
+      const damped: ClassRates = new Map(
+        classIds.map((classId) => {
+          const beforeValue = before.get(classId) ?? 0;
+          const afterValue = after.get(classId) ?? 0;
+          return [classId, beforeValue + alpha * (afterValue - beforeValue)];
+        }),
+      );
+      return [nodeId, damped] as const;
+    }),
+  );
+
+/**
+ * How much the total offered load is still moving, round over round, as a
+ * fraction of the total itself — the signal that tells a stalled iteration
+ * apart from a merely slow one.
+ */
+const GROWTH_THRESHOLD_RATIO = 0.01;
+
+/**
+ * Which of the three ways an iteration can fail to settle within budget.
+ *
+ * `alpha < 1` first: damping only ever engages on a detected sign flip, so if
+ * it is still active at the cap the iteration was oscillating, whether or not
+ * it also happens to be trending in one direction. Otherwise, compare the
+ * final round's movement against the current total — still growing by more
+ * than `GROWTH_THRESHOLD_RATIO` is `growing`; anything smaller is `unfinished`,
+ * a design that is basically flat but has not yet crossed the (deliberately
+ * strict) relative-epsilon threshold.
+ */
+export const classifyStalledOutcome = (
+  alpha: number,
+  offered: ReadonlyMap<string, ClassRates>,
+  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
+  nodeIds: readonly string[],
+): Exclude<SolveOutcome, "settled"> => {
+  if (alpha < 1) return "oscillating";
+
+  const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalAt(offered, nodeId), 0);
+  // Net per node — the growth question is about load still arriving, and a
+  // per-class rebalance that cancels within a node is not growth.
+  const totalDelta = previousDelta
+    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalFrom(deltas)), 0)
+    : 0;
+
+  return totalFromfered > 0 && totalDelta / totalFromfered > GROWTH_THRESHOLD_RATIO
+    ? "growing"
+    : "unfinished";
+};
+
+/**
+ * The highest-scoring node, or nothing when none scores above zero.
+ *
+ * Absence is `undefined` rather than a `{ nodeId: "" }` sentinel: an empty id
+ * reads as a node, and the "did anything win" test then hides inside a falsy
+ * string check that a real id could in principle fail.
+ */
+const highestScoring = (
+  nodeIds: readonly string[],
+  score: (nodeId: string) => number,
+): { nodeId: string; score: number } | undefined =>
+  nodeIds.reduce<{ nodeId: string; score: number } | undefined>((best, nodeId) => {
+    const value = score(nodeId);
+    if (value <= 0) return best;
+    return best && best.score >= value ? best : { nodeId, score: value };
+  }, undefined);
+
+/**
+ * The worst node to name when the iteration did not settle.
+ *
+ * Furthest past its own ceiling, when any node has one. That measure reads `0`
+ * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
+ * the design that most often reaches this function — scores zero everywhere and
+ * picks nobody; the finding used to ship naming no node at all. The fallback
+ * closes that with the only signal such a design has: the node carrying the most
+ * load, and how fast that load is still moving.
+ *
+ * The two answers are different quantities, so `Divergence` is a union and each
+ * arm names its own. See the note there.
+ */
+export const divergenceAt = (
+  designIndex: DesignIndex,
+  offered: ReadonlyMap<string, ClassRates>,
+  previousDelta: ReadonlyMap<string, ClassRates> | undefined,
+): Divergence | undefined => {
+  const nodeIds = [...designIndex.nodes.keys()];
+
+  const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
+    const capacity = designIndex.nodes.get(nodeId)?.capacity;
+    if (!capacity || capacity.effectiveRps <= 0) return 0;
+    return totalAt(offered, nodeId) / capacity.effectiveRps;
+  });
+
+  if (mostOverCapacity) {
+    return {
+      kind: "over-capacity",
+      nodeId: mostOverCapacity.nodeId,
+      utilisation: mostOverCapacity.score,
+    };
+  }
+
+  const busiest = highestScoring(nodeIds, (nodeId) => totalAt(offered, nodeId));
+  if (!busiest) return undefined;
+
+  // `busiest.score` is its offered total, positive by construction — so this
+  // needs no divide-by-zero guard.
+  const movedThisRound = previousDelta ? Math.abs(totalAt(previousDelta, busiest.nodeId)) : 0;
+
+  return {
+    kind: "growth-per-round",
+    nodeId: busiest.nodeId,
+    growthPerRound: movedThisRound / busiest.score,
+  };
+};
+
+/**
+ * Where the iteration stopped, and why. All `settle` can answer on its own:
+ * everything derived FROM the fixed point — served rates, latency, failure —
+ * is walked once afterwards, by `propagate`.
+ */
+export interface Settled {
+  offered: Map<string, ClassRates>;
+  iterations: number;
+  converged: boolean;
+  outcome: SolveOutcome;
+  /** Which node to blame, and in what sense. Absent when it settled. */
+  divergence?: Divergence;
+}
+
+/** The fixed point, plus everything derived from it in one post-settle walk. */
+export interface Flow extends Settled {
+  served: Map<string, ClassRates>;
+  latencyByNodeClass: Map<string, Map<string, number>>;
+  latencySplitByNodeClass: Map<string, Map<string, LatencySplit>>;
+  latencyP50ByNodeClass: Map<string, Map<string, number>>;
+  failureByNodeClass: Map<string, Map<string, number>>;
+  failureBreakdownByNodeClass: Map<string, Map<string, ErrorBreakdown>>;
+  truncatedCycleNodeIds: readonly string[];
+}
+
+const settle = (
+  designIndex: DesignIndex,
+  entries: Map<string, ClassRates>,
+  classIds: readonly string[],
+  offered: Map<string, ClassRates>,
+  iteration: number,
+  state: SettleState,
+): Settled => {
+  const nodeIds = [...designIndex.nodes.keys()];
+
+  if (iteration >= MAX_ITERATIONS) {
+    const outcome = classifyStalledOutcome(state.alpha, offered, state.previousDelta, nodeIds);
+    const divergence = divergenceAt(designIndex, offered, state.previousDelta);
+
+    return {
+      offered,
+      iterations: iteration,
+      converged: false,
+      outcome,
+      ...(divergence ? { divergence } : {}),
+    };
+  }
+
+  const undamped = advanceRound(offered, designIndex, entries, classIds);
+  const undampedDelta = undampedDeltaFrom(offered, undamped, nodeIds);
+  const wasOscillating = isOscillating(state.previousDelta, undampedDelta);
+  const alpha = nextAlpha(state.alpha, wasOscillating);
+  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, classIds);
+
+  // Converged means the RESIDUAL is small — offered against F(offered), not
+  // against the damped step. See the note on the epsilon above.
+  return hasConverged(offered, undamped, nodeIds)
+    ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
+    : settle(designIndex, entries, classIds, next, iteration + 1, {
+        alpha,
+        previousDelta: undampedDelta,
+      });
+};
+
+export function propagate(
+  designIndex: DesignIndex,
+  entries: Map<string, ClassRates>,
+  classIds: readonly string[],
+): Flow {
+  const start = new Map<string, ClassRates>(
+    [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+  );
+
+  const result = settle(designIndex, entries, classIds, start, 0, INITIAL_SETTLE_STATE);
+  const served = servedFrom(result.offered, designIndex);
+  const {
+    latencyByNodeClass,
+    latencySplitByNodeClass,
+    latencyP50ByNodeClass,
+    failureByNodeClass,
+    failureBreakdownByNodeClass,
+    truncatedCycleNodeIds,
+  } = resolveRoundFacts(designIndex, result.offered, served, classIds);
+
+  return {
+    ...result,
+    served,
+    latencyByNodeClass,
+    latencySplitByNodeClass,
+    latencyP50ByNodeClass,
+    failureByNodeClass,
+    failureBreakdownByNodeClass,
+    truncatedCycleNodeIds,
+  };
+}

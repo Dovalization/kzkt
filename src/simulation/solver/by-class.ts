@@ -1,11 +1,19 @@
 /**
- * Reading a `byClass` value.
+ * Two representations of "a value per traffic class," and the reads/writes
+ * for both.
  *
- * The schema spells these as `T | { byClass: Record<string, T>; default?: T | undefined }`
- * so a uniform value stays a plain number and only a genuinely per-class one
- * pays for the wrapper. Every read goes through here, because the fallback
- * order — named class, then `default`, then nothing — is the sort of thing
- * three call sites would each get slightly wrong.
+ * `ByClass<T>` is the DESIGN-time shape — a schema field that is either a
+ * plain `T` or a per-class wrapper, so a uniform value stays a plain number
+ * and only a genuinely per-class one pays for the wrapper. Every read goes
+ * through `forClass`, because the fallback order — named class, then
+ * `default`, then nothing — is the sort of thing three call sites would each
+ * get slightly wrong.
+ *
+ * `ClassRates` is the SOLVER's live shape — a `Map<string, number>` of
+ * request rates the walk carries round to round, never resolved from a
+ * schema and never wrapped. Grouped in this file with `ByClass<T>` because
+ * both answer "read or combine a per-class value," just for two different
+ * representations, and both are used everywhere else in `solver/`.
  */
 /**
  * Optionals are spelled `| undefined` to match what Zod infers under
@@ -103,3 +111,31 @@ export function mergeByClass<T>(
 
   return Object.keys(merged).length > 0 ? { byClass: merged } : undefined;
 }
+
+/**
+ * Per-class request rates at a node — the vector this solver never collapses
+ * to a scalar, per invariant 2.
+ */
+export type ClassRates = Map<string, number>;
+
+export const totalFrom = (rates: ClassRates): number =>
+  [...rates.values()].reduce((sum, rate) => sum + rate, 0);
+
+/**
+ * One node's per-class rates, empty when the map does not mention it.
+ *
+ * These maps are keyed by node and total over the design in practice, but
+ * `Map.get` cannot say so, so call sites were spelling `x.get(id) ?? new Map()`
+ * — naming the absent case at every read of a value that is always there. A
+ * node nothing reaches carries nothing, which is the same answer.
+ */
+export const ratesAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): ClassRates =>
+  byNode.get(nodeId) ?? new Map<string, number>();
+
+/** Every class's rate at one node, summed. `0` for a node nothing reaches. */
+export const totalAt = (byNode: ReadonlyMap<string, ClassRates>, nodeId: string): number =>
+  totalFrom(ratesAt(byNode, nodeId));
+
+export const addRate = (rates: ClassRates, classId: string, amount: number): void => {
+  rates.set(classId, (rates.get(classId) ?? 0) + amount);
+};

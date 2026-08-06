@@ -140,7 +140,15 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * `env.ts` says the same thing at more length.
  */
 const SERVER_ONLY_MODULES = new Set<string>(["src/shared/infra/prisma.ts"]);
-const FILE_LINE_BUDGET = 500;
+/**
+ * Raised from 500 once `simulation/solver/`'s 17-file split proved the
+ * opposite failure mode: forcing every coherent story (the fixed point —
+ * index, walk, iterate — end to end) into 500-line pieces produced more
+ * files than a reader could hold a map of, not fewer things to understand.
+ * Still real — it stops a file growing without limit — just sized for "one
+ * concept, told completely" rather than for the smallest chunk that fits.
+ */
+const FILE_LINE_BUDGET = 1000;
 const FUNCTION_LINE_BUDGET = 400;
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

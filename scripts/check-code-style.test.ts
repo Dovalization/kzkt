@@ -381,7 +381,7 @@ export function readThing({ id }: { id: string }) {
     const repoRoot = createRepo();
     const longFunction = [
       "export function oversized() {",
-      ...Array.from({ length: 501 }, (_, index) => `  const value${index} = ${index};`),
+      ...Array.from({ length: 1001 }, (_, index) => `  const value${index} = ${index};`),
       "  return 1;",
       "}",
     ].join("\n");
