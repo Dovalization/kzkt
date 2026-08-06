@@ -1,4 +1,4 @@
-import type { NodeStatus } from "@/engine/schema";
+import type { NodeStatus } from "@/shared/lib/primitives";
 
 /**
  * The two ways the inspector says a status out loud.

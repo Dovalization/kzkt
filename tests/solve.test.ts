@@ -6,14 +6,10 @@ import { combineFailures } from "@/simulation/solver/failure";
 import { solveKey } from "@/simulation/solver/solve-key";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type {
-  ComponentDef,
-  Design,
-  Edge,
-  NodeState,
-  SolveInput,
-  WorkloadSpec,
-} from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { NodeState, SolveInput } from "@/simulation/output";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };

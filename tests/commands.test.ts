@@ -5,7 +5,8 @@ import { canonicalDesignForm } from "@/design/content-hash";
 import { findIntegrityProblems } from "@/design/integrity";
 import { loadComponentRegistry } from "@/registry/loader";
 
-import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";
+import type { Design, Edge, NodeInstance } from "@/design/design";
+import type { Command } from "@/design/history";
 
 /**
  * The reducer is pure, so it tests headlessly — no canvas, no store, no React.

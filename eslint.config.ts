@@ -10,20 +10,27 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 /**
- * Layer boundaries, mechanical.
+ * Context boundaries, mechanical.
  *
- * `engine/` holds the document schema and the solver, and must stay pure — that
- * is invariant 1, and it is what makes the solve cache, run history and design
- * diff possible. `store/` owns the document and must stay renderer-agnostic:
- * commands emit a dirty-set and the renderer consumes it, never the reverse.
+ * Two rules, and between them they say what `docs/strategic-ddd.md` says in
+ * prose. Every bounded context is pure except at four named seams, and the
+ * renderer is downstream of everything and upstream of nothing.
  *
- * The reference implementation this project borrows its structure from violates
- * the second rule in five files, and as a result its document cannot be mutated
- * headlessly. That is the failure this config exists to prevent.
+ * Purity is invariant 1 and it is what makes the solve cache, run history and
+ * design diff possible. It is marked by EXCLUSION — `storage/`, `interaction/`,
+ * `store.ts`, `cache.ts` — because the pure side is the overwhelming majority
+ * and because that way it fails closed: a new file in a context is fenced by
+ * default and has to earn its way out.
  *
- * A glob that matches nothing enforces nothing, silently. Both globs match real
- * files now, and both were checked by adding a forbidden import and watching
- * lint reject it — a fence nobody has seen bite is a comment.
+ * The reference implementation this project borrows its structure from lets its
+ * document reach the renderer, and as a result cannot be mutated headlessly.
+ * That is the failure this config exists to prevent.
+ *
+ * A glob that matches nothing enforces nothing, silently. Every glob here
+ * matches real files, each was checked as its context was created by adding a
+ * forbidden import and watching lint reject it, and the two rules whose
+ * subjects stopped existing — `engine/**` and `store/**` — were deleted rather
+ * than left as reassurance. A fence nobody has seen bite is a comment.
  */
 /**
  * `eslint-plugin-react-hooks@7` declares `configs.flat` in a shape eslint 10's
@@ -37,29 +44,23 @@ const reactHooksPlugin = reactHooks as unknown as ESLint.Plugin;
 const layerPatterns = (layers: string[]) =>
   layers.flatMap((layer) => [`@/${layer}`, `@/${layer}/*`, `**/${layer}/*`]);
 
-const forbid = (layers: string[], message: string): Linter.RulesRecord => ({
-  "no-restricted-imports": [
-    "error",
-    {
-      patterns: [{ group: layerPatterns(layers), message }],
-    },
-  ],
-});
-
 /**
- * A fence that can also name packages, not only sibling folders.
+ * A fence, in two groups: sibling folders and packages.
  *
- * `forbid` above lists internal layers, which leaves a hole worth stating: it
- * would not stop `engine/` importing `react` or `pixi.js`. Nothing does today —
- * the only external import anywhere under `engine/` is `zod` — so the rule has
- * never been tested by a violation, which is precisely the kind of guarantee
- * that turns out to be a habit.
+ * Naming packages is the half that used to be missing. The rule this replaced
+ * listed internal layers only, so nothing would have stopped the pure side
+ * importing `react` or `pixi.js` — and nothing did, which is how a guarantee
+ * turns out to have been a habit. Verifying it during the move found two more
+ * of the same shape: `node:fs` under `src/` breaks the client bundle rather
+ * than failing review, and `zustand` in `render/` would make the renderer read
+ * a store it is defined as never reading.
  *
- * Two groups rather than one, because the messages differ: reaching for a
- * sibling layer is an architecture mistake, and reaching for `pixi.js` is a
- * category error.
+ * Two groups rather than one because the messages differ. Reaching for a
+ * sibling layer is an architecture mistake and the reader needs to know which
+ * direction is wrong; reaching for `pixi.js` from a context is a category
+ * error and needs no such explanation.
  */
-const forbidReaching = (
+const fence = (
   { layers, packages }: { layers: string[]; packages: string[] },
   message: string,
 ): Linter.RulesRecord => ({
@@ -139,18 +140,6 @@ export default defineConfig([
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    // Invariant 1: solve() is pure. Same input, same output. `lib/` is where
-    // Prisma, env and IndexedDB live, so it is on the wrong side of this line
-    // even though it reads like a utility folder. `interaction/` touches the
-    // DOM and the viewport; `auth`/`auth.config`/`proxy` are Next.js and
-    // Prisma concerns — none of them belong on the pure side of this line.
-    files: ["src/engine/**/*.ts"],
-    rules: forbid(
-      ["app", "components", "render", "store", "shared/infra", "interaction", "proxy"],
-      "engine/ must stay pure — no renderer, no React, no I/O, no ambient state. ComponentDefs arrive as arguments; the engine never loads them. If it needs a helper, the helper belongs in engine/.",
-    ),
-  },
-  {
     /**
      * The pure side of every bounded context, marked by exclusion.
      *
@@ -188,7 +177,7 @@ export default defineConfig([
       "src/shared/infra/**",
       "src/shared/ui/**",
     ],
-    rules: forbidReaching(
+    rules: fence(
       {
         layers: ["app", "components", "render", "store", "shared/infra", "interaction", "proxy"],
         packages: [
@@ -234,7 +223,7 @@ export default defineConfig([
      * this rule is what keeps the next one from being written there.
      */
     files: ["src/render/**/*.ts"],
-    rules: forbidReaching(
+    rules: fence(
       {
         layers: ["app", "components", "store", "shared/infra", "interaction"],
         packages: ["zustand", "zustand/*", "react", "react-dom", "next", "next/*"],

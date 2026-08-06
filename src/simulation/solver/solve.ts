@@ -11,18 +11,16 @@ import { systemMetrics } from "./system-metrics";
 import type { Capacity } from "./capacity";
 import type { ClassRates } from "./class-rates";
 import type { ResolvedCapacity } from "./resolve-capacity";
+import type { Design, NodeInstance } from "@/design/design";
+import type { Archetype, ComponentDef } from "@/registry/component";
 import type {
-  Archetype,
-  ComponentDef,
   Derivation,
-  Design,
   ErrorBreakdown,
   LatencySplit,
-  NodeInstance,
   NodeState,
   SolveInput,
   SolveResult,
-} from "@/engine/schema";
+} from "@/simulation/output";
 
 /**
  * The assembly point.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { flowKindsOf, flowTracksOf } from "@/board/edge-marks";
 
-import type { EdgeState } from "@/engine/schema";
+import type { EdgeState } from "@/simulation/output";
 
 /**
  * Rates only. `byClass` also carries a per-class `timeoutRate`, and these cases

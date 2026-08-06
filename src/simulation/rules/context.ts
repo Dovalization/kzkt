@@ -1,13 +1,9 @@
 import { classKindsOf } from "../workload";
 
-import type {
-  ComponentDef,
-  Design,
-  NodeInstance,
-  SolveResult,
-  TrafficClassKind,
-  WorkloadSpec,
-} from "@/engine/schema";
+import type { Design, NodeInstance } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { SolveResult } from "@/simulation/output";
+import type { TrafficClassKind, WorkloadSpec } from "@/simulation/workload";
 
 /**
  * Everything a predicate is allowed to read.

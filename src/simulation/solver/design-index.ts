@@ -2,7 +2,8 @@ import { type Capacity, capacityOf } from "./capacity";
 import { type ClassRates, totalOf } from "./class-rates";
 import { resolveCapacity, type ResolvedCapacity } from "./resolve-capacity";
 
-import type { ComponentDef, Design, Edge, NodeInstance } from "@/engine/schema";
+import type { Design, Edge, NodeInstance } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * The design, resolved once per `solve()` call, and admission control — what

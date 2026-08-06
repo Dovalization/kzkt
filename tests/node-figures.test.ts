@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { statusBadgeGroupsFor, statusBadgesFor } from "@/board/node-badges";
 import { bodyRowsFor } from "@/board/node-figures";
 
-import type { Archetype, Finding, NodeState } from "@/engine/schema";
+import type { Archetype } from "@/registry/component";
+import type { Finding, NodeState } from "@/simulation/output";
 
 /**
  * Which figures a card shows, and in what order.

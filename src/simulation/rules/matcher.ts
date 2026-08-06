@@ -1,7 +1,7 @@
 import { matchesEdge, matchesNode } from "./predicates";
 
 import type { RuleContext } from "./context";
-import type { Matcher } from "@/engine/schema";
+import type { Matcher } from "@/registry/rule";
 
 /**
  * A matcher evaluates to a SET of subjects, not to a boolean over one.

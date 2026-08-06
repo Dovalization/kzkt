@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { forClass, mergeByClass } from "@/simulation/solver/by-class";
 
-import type { RetryPolicy } from "@/engine/schema";
+import type { RetryPolicy } from "@/design/design";
 
 /**
  * The write half of the `byClass` shape, which had no tests because it lived in

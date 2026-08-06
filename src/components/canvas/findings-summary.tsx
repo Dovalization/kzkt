@@ -10,7 +10,8 @@ import { useFindings } from "./findings-provider";
 import { useInteractionStore } from "./interaction-provider";
 import { StatusIcon } from "./status-icon";
 
-import type { Finding, FindingSubject, Severity } from "@/engine/schema";
+import type { Severity } from "@/registry/rule";
+import type { Finding, FindingSubject } from "@/simulation/output";
 
 /**
  * What the tool noticed, ranked, and collapsed until asked — now a stat in

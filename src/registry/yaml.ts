@@ -1,8 +1,10 @@
 import { parse as parseYaml } from "yaml";
 
-import { type ComponentDef, type Rule, type Scenario } from "@/engine/schema";
-
 import { RegistryError, validateComponent, validateRule, validateScenario } from "./validate";
+
+import type { ComponentDef } from "@/registry/component";
+import type { Rule } from "@/registry/rule";
+import type { Scenario } from "@/scenario/scenario";
 
 /**
  * YAML text in, validated document out. Build-time only — `scripts/build-registry.ts`

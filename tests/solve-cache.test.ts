@@ -4,7 +4,8 @@ import { loadComponentRegistry } from "@/registry/loader";
 import { createSolveCache } from "@/simulation/cache";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, SolveInput } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { SolveInput } from "@/simulation/output";
 
 const REGISTRY = loadComponentRegistry();
 

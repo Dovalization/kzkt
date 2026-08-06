@@ -1,7 +1,7 @@
 import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
 
 import type { Point } from "./projection";
-import type { Design, NodeInstance } from "@/engine/schema";
+import type { Design, NodeInstance } from "@/design/design";
 
 /**
  * A position for every node, because `design.layout` is sparse and drawing is

@@ -1,7 +1,8 @@
 import { EMPTY_SELECTION, type InteractionStore } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
-import type { Command, Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { Command } from "@/design/history";
 
 /**
  * Keys, translated into commands.

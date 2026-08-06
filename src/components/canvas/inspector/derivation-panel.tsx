@@ -6,7 +6,7 @@ import { formatRps } from "@/shared/lib/format";
 
 import { useInteractionStore } from "../interaction-provider";
 
-import type { Derivation } from "@/engine/schema";
+import type { Derivation } from "@/simulation/output";
 
 interface DerivationPanelProps {
   derivation: Derivation;

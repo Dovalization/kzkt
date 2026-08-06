@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { Archetype } from "@/engine/schema";
+import { Archetype } from "@/registry/component";
 import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/registry/yaml";
 

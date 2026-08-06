@@ -2,7 +2,7 @@ import { ratesAt, totalOf } from "./class-rates";
 import { interpolateP95 } from "./quantiles";
 
 import type { ClassRates } from "./class-rates";
-import type { NodeState, SolveResult } from "@/engine/schema";
+import type { NodeState, SolveResult } from "@/simulation/output";
 
 /**
  * The headline: one throughput, one latency curve, one availability.

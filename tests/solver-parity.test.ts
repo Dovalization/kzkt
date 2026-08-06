@@ -4,7 +4,9 @@ import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { ComponentDef, Design, Edge, NodeState, SolveInput } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { NodeState, SolveInput } from "@/simulation/output";
 
 /**
  * Pins today's solver output before Milestone 2 step 2 restructures the

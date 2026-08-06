@@ -1,6 +1,7 @@
 import { solve, solveKey } from "@/simulation/solver";
 
-import type { ComponentDef, SolveInput, SolveResult } from "@/engine/schema";
+import type { ComponentDef } from "@/registry/component";
+import type { SolveInput, SolveResult } from "@/simulation/output";
 
 /**
  * Answers already computed, kept so the history timeline does not re-derive an

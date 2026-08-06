@@ -6,7 +6,8 @@ import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 

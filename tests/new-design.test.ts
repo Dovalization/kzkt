@@ -6,7 +6,7 @@ import {
   SCENARIO_ENTRY_NODE_ID,
 } from "@/design/new-design";
 
-import type { Scenario } from "@/engine/schema";
+import type { Scenario } from "@/scenario/scenario";
 
 const SCENARIO: Scenario = {
   schema: "sdc/scenario@1",

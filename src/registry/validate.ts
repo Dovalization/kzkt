@@ -1,6 +1,8 @@
 import { type z } from "zod";
 
-import { ComponentDef, Rule, Scenario } from "@/engine/schema";
+import { ComponentDef } from "@/registry/component";
+import { Rule } from "@/registry/rule";
+import { Scenario } from "@/scenario/scenario";
 
 /**
  * The registry trust boundary.

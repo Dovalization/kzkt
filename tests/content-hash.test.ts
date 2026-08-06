@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canonicalDesignForm, hashDesign, shortHash } from "@/design/content-hash";
 import { createSeedDesign } from "@/design/new-design";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 const designWith = (overrides: Partial<Design>): Design => ({
   ...createSeedDesign(() => crypto.randomUUID(), "Fixed"),

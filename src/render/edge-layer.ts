@@ -20,7 +20,9 @@ import {
 import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
 
 import type { DrawableNode } from "./graph-layer";
-import type { Design, EdgeState, Finding, Severity, SolveResult } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { Severity } from "@/registry/rule";
+import type { EdgeState, Finding, SolveResult } from "@/simulation/output";
 
 /**
  * Edges, their flow and their arrowheads.

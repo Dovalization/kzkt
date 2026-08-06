@@ -4,7 +4,7 @@ import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design"
 import { loadScenarioRegistry } from "@/registry/loader";
 import { shouldWithholdFindings } from "@/scenario/findings-gate";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 /**
  * The gate, tested where it can be: on the predicate rather than on the tree.

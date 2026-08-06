@@ -16,7 +16,8 @@ import { type DesignStore } from "@/design/store";
 import { hoveredAt } from "./hover-target";
 
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { ComponentDef, Finding, SolveResult } from "@/engine/schema";
+import type { ComponentDef } from "@/registry/component";
+import type { Finding, SolveResult } from "@/simulation/output";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and

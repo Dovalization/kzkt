@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Container, Edge } from "@/engine/schema";
+import { Container, Edge } from "@/design/design";
 import { NodeStatus, SchemaFileBase } from "@/shared/lib/primitives";
 import { TrafficClass } from "@/simulation/workload";
 

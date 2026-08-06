@@ -1,6 +1,6 @@
 import { canonicalJson } from "./content-hash";
 
-import type { Container, Design, Edge, EdgePatch, NodeInstance } from "@/engine/schema";
+import type { Container, Design, Edge, EdgePatch, NodeInstance } from "@/design/design";
 import type { SolveResult } from "@/simulation/output";
 import type { WorkloadSpec } from "@/simulation/workload";
 

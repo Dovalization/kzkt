@@ -1,4 +1,5 @@
-import type { Edge, EdgeState } from "@/engine/schema";
+import type { Edge } from "@/design/design";
+import type { EdgeState } from "@/simulation/output";
 
 /**
  * WHICH marks an edge carries, in the order they are drawn.

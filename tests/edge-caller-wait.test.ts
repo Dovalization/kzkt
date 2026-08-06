@@ -4,7 +4,8 @@ import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, Edge, SolveInput } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { SolveInput } from "@/simulation/output";
 
 /**
  * `EdgeState.callerWaitMs`, and whether it is honest.

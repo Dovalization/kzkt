@@ -9,7 +9,8 @@ import {
   simpleWorkloadOf,
 } from "@/simulation/workload";
 
-import type { Design, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 

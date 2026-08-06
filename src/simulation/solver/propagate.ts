@@ -2,7 +2,7 @@ import { type ClassRates, ratesAt, totalAt, totalOf } from "./class-rates";
 import { type DesignIndex, servedFrom } from "./design-index";
 import { advanceRound, resolveRoundFacts } from "./resolve";
 
-import type { Divergence, ErrorBreakdown, LatencySplit, SolveOutcome } from "@/engine/schema";
+import type { Divergence, ErrorBreakdown, LatencySplit, SolveOutcome } from "@/simulation/output";
 
 /**
  * Load propagates until it stops changing, rather than in one topological

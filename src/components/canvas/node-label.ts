@@ -1,4 +1,5 @@
-import type { ComponentDef, Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * What to call a node on screen: its own label, then what the registry calls

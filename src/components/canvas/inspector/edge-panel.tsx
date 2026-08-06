@@ -13,7 +13,9 @@ import { useSolvedDesign } from "../solution-provider";
 import { FieldSelect } from "./field-select";
 import { Readout } from "./readout";
 
-import type { Edge, EdgePatch, EdgeState, RetryPolicy, TrafficClass } from "@/engine/schema";
+import type { Edge, EdgePatch, RetryPolicy } from "@/design/design";
+import type { EdgeState } from "@/simulation/output";
+import type { TrafficClass } from "@/simulation/workload";
 
 interface EdgePanelProps {
   edge: Edge;

@@ -6,7 +6,8 @@ import { type Point, type Projector } from "@/board/projection";
 
 import type { Hovered } from "@/board/hovered";
 import type { WorldRect } from "@/board/node-geometry";
-import type { ComponentDef, Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * A hit, turned into hover state — which means resolving where the thing IS.

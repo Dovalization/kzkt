@@ -8,7 +8,10 @@ import { solve } from "@/simulation/solver";
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
 
-import type { Design, Scenario, SolveInput, SolveResult, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { Scenario } from "@/scenario/scenario";
+import type { SolveInput, SolveResult } from "@/simulation/output";
+import type { WorkloadSpec } from "@/simulation/workload";
 import type { ReactNode } from "react";
 
 /**

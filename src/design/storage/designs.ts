@@ -5,8 +5,9 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 
 import { hashDesign } from "@/design/content-hash";
-import { Design, WorkloadSpec } from "@/engine/schema";
+import { Design } from "@/design/design";
 import { getPrisma } from "@/shared/infra/prisma";
+import { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * Design persistence.

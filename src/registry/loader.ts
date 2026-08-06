@@ -1,5 +1,3 @@
-import { type ComponentDef, type Rule, type Scenario } from "@/engine/schema";
-
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
   checkSupersession,
@@ -8,6 +6,10 @@ import {
   validateRule,
   validateScenario,
 } from "./validate";
+
+import type { ComponentDef } from "@/registry/component";
+import type { Rule } from "@/registry/rule";
+import type { Scenario } from "@/scenario/scenario";
 
 /**
  * The runtime registry. Reads the documents the build emitted and validates

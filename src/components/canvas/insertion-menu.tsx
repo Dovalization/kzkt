@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { Archetype, ComponentDef } from "@/engine/schema";
+import type { Archetype, ComponentDef } from "@/registry/component";
 
 /**
  * What to add, after an edge is dragged onto empty board.

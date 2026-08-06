@@ -8,7 +8,7 @@ import {
 import { createSeedDesign } from "@/design/new-design";
 import { loadComponentRegistry } from "@/registry/loader";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 const REGISTRY = loadComponentRegistry();
 

@@ -6,7 +6,8 @@ import { evaluateRules } from "@/simulation/rules/evaluate";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, Edge, WorkloadSpec } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The shipped rules, against designs built to trip them and the same designs

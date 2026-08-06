@@ -8,7 +8,8 @@ import { loadComponentRegistry } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { Design, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * IndexedDB in memory. Mocking the storage rather than the module under test

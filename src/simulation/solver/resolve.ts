@@ -5,7 +5,8 @@ import { type DesignIndex, servedFrom } from "./design-index";
 import { attemptMultiplier, combineFailures, residualFailure } from "./failure";
 import { exceedance, maxOfN } from "./quantiles";
 
-import type { Edge, ErrorBreakdown, LatencySplit, RetryPolicy } from "@/engine/schema";
+import type { Edge, RetryPolicy } from "@/design/design";
+import type { ErrorBreakdown, LatencySplit } from "@/simulation/output";
 
 /**
  * One round of the fixed point: the post-order walk that derives latency,

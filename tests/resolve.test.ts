@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { edgeTimeoutRate, fanoutAmplifiedFailure, waitMsFor } from "@/simulation/solver/resolve";
 
-import type { Edge } from "@/engine/schema";
+import type { Edge } from "@/design/design";
 
 /**
  * Direct tests of the two formulas step 5 (docs/MILESTONE-2.md) adds to the

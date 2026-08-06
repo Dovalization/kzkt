@@ -6,7 +6,8 @@ import { isEmpty, matchSubjects } from "@/simulation/rules/matcher";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, Edge, Matcher } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { Matcher } from "@/registry/rule";
 
 /**
  * Set algebra. The leaves have their own suite; nothing here is about whether a

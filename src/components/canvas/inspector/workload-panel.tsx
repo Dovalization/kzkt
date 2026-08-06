@@ -14,7 +14,7 @@ import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
-import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
+import type { TrafficClass, WorkloadSpec } from "@/simulation/workload";
 import type { SimpleWorkload } from "@/simulation/workload";
 
 /**

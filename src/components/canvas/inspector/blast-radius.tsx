@@ -15,7 +15,7 @@ import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { NodeInstance } from "@/engine/schema";
+import type { NodeInstance } from "@/design/design";
 import type { NodeImpact } from "@/simulation/counterfactual";
 
 /**

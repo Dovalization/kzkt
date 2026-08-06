@@ -26,7 +26,10 @@ import { type Container, Graphics } from "pixi.js";
 import { PALETTE } from "@/shared/lib/palette";
 
 import type { Point } from "@/board/projection";
-import type { Archetype, ComponentDef, NodeState, NodeStatus, Severity } from "@/engine/schema";
+import type { Archetype, ComponentDef } from "@/registry/component";
+import type { Severity } from "@/registry/rule";
+import type { NodeStatus } from "@/shared/lib/primitives";
+import type { NodeState } from "@/simulation/output";
 
 /**
  * What a node IS, as an icon rather than a word.

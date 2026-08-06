@@ -5,7 +5,7 @@ import { breakingPoints, TRAFFIC_LADDER } from "@/simulation/counterfactual";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, Edge } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
 
 /**
  * Where a design gives way, and in what order.

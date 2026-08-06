@@ -8,7 +8,7 @@ import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 import { loadComponentRegistry } from "@/registry/loader";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();

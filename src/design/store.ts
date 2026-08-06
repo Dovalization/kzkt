@@ -9,7 +9,9 @@ import {
   wholeDesignDirty,
 } from "@/design/commands";
 
-import type { Command, Design, HistoryEntry, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { Command, HistoryEntry } from "@/design/history";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The document, its history, and what the renderer still owes a repaint.

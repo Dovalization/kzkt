@@ -17,7 +17,9 @@ import { ParamField } from "./param-field";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { ComponentDef, NodeInstance, NodeState } from "@/engine/schema";
+import type { NodeInstance } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { NodeState } from "@/simulation/output";
 
 interface NodePanelProps {
   node: NodeInstance;

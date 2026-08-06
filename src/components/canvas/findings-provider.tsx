@@ -9,7 +9,7 @@ import { collectFindings } from "@/simulation/rules/evaluate";
 
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
-import type { Finding } from "@/engine/schema";
+import type { Finding } from "@/simulation/output";
 import type { ReactNode } from "react";
 
 /**

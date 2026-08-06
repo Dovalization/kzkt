@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { resolveCapacity } from "@/simulation/solver/resolve-capacity";
 
-import type { ComponentDef, NodeInstance, ParamSpec, SolverField } from "@/engine/schema";
+import type { NodeInstance } from "@/design/design";
+import type { ComponentDef, ParamSpec, SolverField } from "@/registry/component";
 
 const numberParam = (key: string, affects: SolverField[]): ParamSpec => ({
   key,

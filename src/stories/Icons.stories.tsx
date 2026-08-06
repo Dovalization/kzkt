@@ -17,8 +17,8 @@ import {
   toCssColour,
 } from "@/shared/lib/palette";
 
-import type { NodeStatus } from "@/engine/schema";
 import type { IconNode, ResolvedIcon } from "@/render/type-icons";
+import type { NodeStatus } from "@/shared/lib/primitives";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ComponentType, JSX, ReactNode } from "react";
 

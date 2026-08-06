@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 
 import { FieldSelect } from "./field-select";
 
-import type { ParamSpec } from "@/engine/schema";
+import type { ParamSpec } from "@/registry/component";
 import type { ReactNode } from "react";
 
 type ParamValue = number | string | boolean;

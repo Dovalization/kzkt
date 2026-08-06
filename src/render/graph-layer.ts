@@ -20,7 +20,9 @@ import { type Point, type Projector } from "@/board/projection";
 import { isFailing } from "@/shared/lib/format";
 import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
-import type { ComponentDef, Design, Finding, NodeState, SolveResult } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { Finding, NodeState, SolveResult } from "@/simulation/output";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges

@@ -8,7 +8,7 @@ import {
   divergenceAt,
 } from "@/simulation/solver/propagate";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 const REGISTRY = loadComponentRegistry();
 

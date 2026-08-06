@@ -1,4 +1,6 @@
-import type { Design, NodeStatus, SolveResult } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { NodeStatus } from "@/shared/lib/primitives";
+import type { SolveResult } from "@/simulation/output";
 
 /**
  * Asking the board a question, by solving a design that does not exist.

@@ -12,7 +12,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useScenario, useSolution } from "./solution-provider";
 
-import type { Slo } from "@/engine/schema";
+import type { Slo } from "@/scenario/scenario";
 import type { SloReading } from "@/scenario/slo";
 
 /**

@@ -1,4 +1,5 @@
-import type { Design, WorkloadSpec } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The scenes, and where each one lives.

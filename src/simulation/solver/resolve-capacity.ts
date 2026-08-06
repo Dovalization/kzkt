@@ -1,4 +1,5 @@
-import type { CapacitySpec, ComponentDef, NodeInstance, SolverField } from "@/engine/schema";
+import type { NodeInstance } from "@/design/design";
+import type { CapacitySpec, ComponentDef, SolverField } from "@/registry/component";
 
 /**
  * The solver's view of a component: every field present, every default already

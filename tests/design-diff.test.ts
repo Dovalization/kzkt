@@ -4,7 +4,8 @@ import { applyCommand } from "@/design/commands";
 import { canonicalDesignForm } from "@/design/content-hash";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 
-import type { Command, Design, Edge } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { Command } from "@/design/history";
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

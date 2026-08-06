@@ -4,7 +4,7 @@ import { simpleWorkloadOf } from "@/simulation/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
 
-import type { Scenario } from "@/engine/schema";
+import type { Scenario } from "@/scenario/scenario";
 import type { ReactNode } from "react";
 
 interface ScenarioWorkloadPanelProps {

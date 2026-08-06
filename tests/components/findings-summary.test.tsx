@@ -8,7 +8,7 @@ import { createScenarioSeedDesign } from "@/design/new-design";
 import { loadScenarioRegistry } from "@/registry/loader";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 /**
  * The behaviour the gate leans on.

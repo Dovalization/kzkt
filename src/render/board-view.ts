@@ -31,7 +31,9 @@ import {
 } from "./type-icons";
 
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { ComponentDef, Design, Finding, SolveResult } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { Finding, SolveResult } from "@/simulation/output";
 
 /**
  * The canvas lifecycle and the frame loop.

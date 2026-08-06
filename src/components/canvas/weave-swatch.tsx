@@ -2,7 +2,7 @@
 
 import { READ_DASH, WRITE_DASH } from "@/render/flow-dashes";
 
-import type { TrafficClassKind } from "@/engine/schema";
+import type { TrafficClassKind } from "@/simulation/workload";
 
 interface WeaveSwatchProps {
   kind: TrafficClassKind;

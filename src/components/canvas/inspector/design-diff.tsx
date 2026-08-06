@@ -17,8 +17,8 @@ import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { nodeLabel } from "../node-label";
 import { useSolution, useSolveInput } from "../solution-provider";
 
+import type { Design } from "@/design/design";
 import type { DesignDiff } from "@/design/diff";
-import type { Design } from "@/engine/schema";
 
 /**
  * Two points in the log, one pinned workload, side by side.

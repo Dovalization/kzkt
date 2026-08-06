@@ -7,7 +7,9 @@ import { collectFindings, evaluateRules, worstFindingBySubject } from "@/simulat
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design, Edge, Finding, Matcher, Rule } from "@/engine/schema";
+import type { Design, Edge } from "@/design/design";
+import type { Matcher, Rule } from "@/registry/rule";
+import type { Finding } from "@/simulation/output";
 
 /**
  * Rules to findings, and both lists ranked as one.

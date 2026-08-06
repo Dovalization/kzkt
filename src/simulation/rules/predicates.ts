@@ -1,17 +1,10 @@
 import { declaredValues } from "../solver/by-class";
 
 import type { RuleContext } from "./context";
-import type {
-  ComponentDef,
-  Container,
-  Edge,
-  EdgePredicate,
-  NodeInstance,
-  NodePredicate,
-  NumericPredicate,
-  ParamSpec,
-  TrafficClassKind,
-} from "@/engine/schema";
+import type { Container, Edge, NodeInstance } from "@/design/design";
+import type { ComponentDef, ParamSpec } from "@/registry/component";
+import type { EdgePredicate, NodePredicate, NumericPredicate } from "@/registry/rule";
+import type { TrafficClassKind } from "@/simulation/workload";
 
 /**
  * The leaves of the matcher: does this one node, or this one edge, satisfy this

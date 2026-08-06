@@ -36,8 +36,9 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { Camera } from "@/board/projection";
 import type { Gesture } from "@/board/store";
+import type { Design } from "@/design/design";
 import type { DesignStore } from "@/design/store";
-import type { ComponentDef, Design } from "@/engine/schema";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`

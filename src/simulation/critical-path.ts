@@ -1,4 +1,5 @@
-import type { Design, EdgeState } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { EdgeState } from "@/simulation/output";
 
 /**
  * The chain of calls the system's p99 is actually waiting on.

@@ -4,7 +4,8 @@ import { canonicalDesignForm } from "@/design/content-hash";
 import { canRedo, canUndo, createDesignStore, designAt } from "@/design/store";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";
+import type { Design, Edge, NodeInstance } from "@/design/design";
+import type { Command } from "@/design/history";
 
 /**
  * The store drives headlessly — no React, no canvas. That is the point of

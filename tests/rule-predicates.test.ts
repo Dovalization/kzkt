@@ -6,14 +6,9 @@ import { matchesEdge, matchesNode, matchesPredicate } from "@/simulation/rules/p
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type {
-  Design,
-  Edge,
-  EdgePredicate,
-  NodeInstance,
-  NodePredicate,
-  WorkloadSpec,
-} from "@/engine/schema";
+import type { Design, Edge, NodeInstance } from "@/design/design";
+import type { EdgePredicate, NodePredicate } from "@/registry/rule";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The leaves, in isolation. Set algebra belongs to the matcher's own suite.

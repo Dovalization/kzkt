@@ -1,7 +1,8 @@
 import { isEmpty, matchSubjects } from "./matcher";
 
 import type { RuleContext } from "./context";
-import type { Finding, FindingSubject, Rule, Severity } from "@/engine/schema";
+import type { Rule, Severity } from "@/registry/rule";
+import type { Finding, FindingSubject } from "@/simulation/output";
 
 /**
  * Rules in, findings out — then both lists ranked as one.

@@ -8,8 +8,8 @@
  */
 
 import type { WorkloadSpec } from "./workload";
-import type { Design } from "@/engine/schema";
-import type { Severity } from "@/engine/schema";
+import type { Design } from "@/design/design";
+import type { Severity } from "@/registry/rule";
 import type { NodeStatus, Unit } from "@/shared/lib/primitives";
 
 /**

@@ -1,11 +1,12 @@
 import {
-  type Command,
   type Design,
   Edge,
   type EdgePatch,
   type LayoutHint,
   type NodeInstance,
-} from "@/engine/schema";
+} from "@/design/design";
+
+import type { Command } from "@/design/history";
 
 /**
  * Which objects the renderer has to repaint.

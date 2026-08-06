@@ -1,11 +1,12 @@
 import { del, get, set } from "idb-keyval";
 import { z } from "zod";
 
+import { Design } from "@/design/design";
 import { findIntegrityProblems } from "@/design/integrity";
-import { Design, WorkloadSpec } from "@/engine/schema";
+import { WorkloadSpec } from "@/simulation/workload";
 
 import type { DesignStore } from "@/design/store";
-import type { ComponentDef } from "@/engine/schema";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * Local-first persistence.

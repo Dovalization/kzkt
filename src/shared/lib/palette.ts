@@ -1,5 +1,5 @@
 import type { BadgeLevel } from "@/board/node-badges";
-import type { Severity } from "@/engine/schema";
+import type { Severity } from "@/registry/rule";
 
 /**
  * Board colours in one place, because a hex literal repeated across three

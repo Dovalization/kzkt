@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { Slo } from "@/engine/schema";
+import { Slo } from "@/scenario/scenario";
 import { gradeSlo, gradeSlos } from "@/scenario/slo";
 
-import type { SolveResult } from "@/engine/schema";
+import type { SolveResult } from "@/simulation/output";
 
 /**
  * The risk is a factor of a hundred: `solve()` reports rates as fractions and

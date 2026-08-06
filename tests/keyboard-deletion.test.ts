@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { deletionFor } from "@/board/interaction/keyboard-controls";
 import { applyCommand } from "@/design/commands";
 
-import type { Design } from "@/engine/schema";
+import type { Design } from "@/design/design";
 
 /**
  * What Delete dispatches, given a selection.

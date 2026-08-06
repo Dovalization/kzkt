@@ -8,7 +8,9 @@ import {
 
 import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
 
-import type { Finding, NodeState, NodeStatus, Severity } from "@/engine/schema";
+import type { Severity } from "@/registry/rule";
+import type { NodeStatus } from "@/shared/lib/primitives";
+import type { Finding, NodeState } from "@/simulation/output";
 
 /**
  * The marks UNDER a card, and how bad each one is.
