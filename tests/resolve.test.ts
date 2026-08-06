@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeTimeoutRate, fanoutAmplifiedFailure, waitMsFor } from "@/engine/solver/resolve";
+import { edgeTimeoutRate, fanoutAmplifiedFailure, waitMsFor } from "@/simulation/solver/resolve";
 
 import type { Edge } from "@/engine/schema";
 

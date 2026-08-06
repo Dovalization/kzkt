@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { hashDesign } from "@/engine/content-hash";
-import { compareSolves, withNodeDown } from "@/engine/counterfactual";
-import { solve } from "@/engine/solver";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
+import { compareSolves, withNodeDown } from "@/simulation/counterfactual";
+import { solve } from "@/simulation/solver";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, SolveInput } from "@/engine/schema";
 

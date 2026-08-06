@@ -7,15 +7,15 @@ import { Activity, Eye, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/engine/format";
-import { classEntryRates, classesForRatio, simpleWorkloadOf } from "@/engine/workload";
 import { cn } from "@/lib/utils";
+import { classEntryRates, classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
-import type { ClassEntryRate } from "@/engine/workload";
+import type { ClassEntryRate } from "@/simulation/workload";
 
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };

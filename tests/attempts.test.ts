@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { attemptsSlot } from "@/app/scenes";
 import { type Attempt, solveInputOf } from "@/engine/attempt";
 import { createScenarioSeedDesign } from "@/engine/new-design";
-import { solve } from "@/engine/solver";
 import { loadAttempts, recordAttempt } from "@/lib/attempts";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { solve } from "@/simulation/solver";
 
 /**
  * Storage in memory, the same shape `autosave.test.ts` uses and for the same

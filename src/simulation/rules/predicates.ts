@@ -1,5 +1,6 @@
 import { declaredValues } from "../solver/by-class";
 
+import type { RuleContext } from "./context";
 import type {
   ComponentDef,
   Container,
@@ -10,8 +11,7 @@ import type {
   NumericPredicate,
   ParamSpec,
   TrafficClassKind,
-} from "../schema";
-import type { RuleContext } from "./context";
+} from "@/engine/schema";
 
 /**
  * The leaves of the matcher: does this one node, or this one edge, satisfy this

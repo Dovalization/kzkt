@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ruleContext } from "@/engine/rules/context";
-import { collectFindings, evaluateRules, worstFindingBySubject } from "@/engine/rules/evaluate";
-import { solve } from "@/engine/solver";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
 import { checkSupersession } from "@/lib/registry-validate";
+import { ruleContext } from "@/simulation/rules/context";
+import { collectFindings, evaluateRules, worstFindingBySubject } from "@/simulation/rules/evaluate";
+import { solve } from "@/simulation/solver";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, Finding, Matcher, Rule } from "@/engine/schema";
 

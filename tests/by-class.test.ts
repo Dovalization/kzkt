@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forClass, mergeByClass } from "@/engine/solver/by-class";
+import { forClass, mergeByClass } from "@/simulation/solver/by-class";
 
 import type { RetryPolicy } from "@/engine/schema";
 

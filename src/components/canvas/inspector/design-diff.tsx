@@ -4,12 +4,12 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { compareSolves } from "@/engine/counterfactual";
 import { diffDesigns, isEmptyDiff } from "@/engine/design-diff";
 import { formatErrorRate, formatLatency } from "@/engine/format";
-import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
+import { compareSolves } from "@/simulation/counterfactual";
+import { solve } from "@/simulation/solver";
 import { designAt } from "@/store/design-store";
 
 import { useDesign } from "../design-provider";

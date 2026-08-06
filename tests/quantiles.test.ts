@@ -7,7 +7,7 @@ import {
   meanOf,
   normalCdf,
   normalQuantile,
-} from "@/engine/solver/quantiles";
+} from "@/simulation/solver/quantiles";
 
 /**
  * The one fitted distribution, pinned at the properties the model rests on.

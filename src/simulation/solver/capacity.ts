@@ -1,5 +1,5 @@
-import type { Derivation, NodeInstance } from "../schema";
 import type { ResolvedCapacity } from "./resolve-capacity";
+import type { Derivation, NodeInstance } from "@/engine/schema";
 
 /**
  * What a node can absorb, and how a shard skew eats into it.

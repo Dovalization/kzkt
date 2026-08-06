@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ruleContext } from "@/engine/rules/context";
-import { evaluateRules } from "@/engine/rules/evaluate";
-import { solve } from "@/engine/solver";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry, loadRuleRegistry } from "@/lib/registry";
+import { ruleContext } from "@/simulation/rules/context";
+import { evaluateRules } from "@/simulation/rules/evaluate";
+import { solve } from "@/simulation/solver";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, WorkloadSpec } from "@/engine/schema";
 

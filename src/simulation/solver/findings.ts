@@ -1,5 +1,5 @@
-import type { Finding, FindingSubject, Severity } from "../schema";
 import type { Flow } from "./propagate";
+import type { Finding, FindingSubject, Severity } from "@/engine/schema";
 
 /**
  * Facts about the ITERATION, and nothing else.

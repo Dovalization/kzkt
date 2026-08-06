@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canonicalDesignForm } from "@/engine/content-hash";
-import { createDefaultWorkload } from "@/engine/workload";
+import { createDefaultWorkload } from "@/simulation/workload";
 import { canRedo, canUndo, createDesignStore, designAt } from "@/store/design-store";
 
 import type { Command, Design, Edge, NodeInstance } from "@/engine/schema";

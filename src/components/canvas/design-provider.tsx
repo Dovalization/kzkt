@@ -6,10 +6,10 @@ import { useStore } from "zustand";
 
 import { autosaveSlot } from "@/app/scenes";
 import { createScenarioSeedDesign, createSeedDesign } from "@/engine/new-design";
-import { createDefaultWorkload } from "@/engine/workload";
 import { restoreDocument, startAutosave } from "@/lib/autosave";
 import { getEnv } from "@/lib/env";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/lib/registry";
+import { createDefaultWorkload } from "@/simulation/workload";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/store/design-store";
 
 import type { CanvasScene } from "@/app/scenes";

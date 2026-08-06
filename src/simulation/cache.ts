@@ -1,4 +1,4 @@
-import { solve, solveKey } from "@/engine/solver";
+import { solve, solveKey } from "@/simulation/solver";
 
 import type { ComponentDef, SolveInput, SolveResult } from "@/engine/schema";
 

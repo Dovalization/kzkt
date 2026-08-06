@@ -1,6 +1,6 @@
-import { canonicalDesignForm } from "../content-hash";
+import { canonicalDesignForm } from "@/engine/content-hash";
 
-import type { RegistrySnapshot, SolveInput } from "../schema";
+import type { RegistrySnapshot, SolveInput } from "@/engine/schema";
 
 /**
  * The solve cache key: design ⊕ workload ⊕ registry ⊕ traffic.

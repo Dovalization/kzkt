@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { solve } from "@/engine/solver";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
+import { solve } from "@/simulation/solver";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { ComponentDef, Design, Edge, NodeState, SolveInput } from "@/engine/schema";
 

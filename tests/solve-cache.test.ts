@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
-import { createSolveCache } from "@/lib/solve-cache";
+import { createSolveCache } from "@/simulation/cache";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, SolveInput } from "@/engine/schema";
 

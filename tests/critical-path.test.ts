@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { criticalPathEdges } from "@/engine/critical-path";
+import { criticalPathEdges } from "@/simulation/critical-path";
 
 import type { Design, EdgeState } from "@/engine/schema";
 

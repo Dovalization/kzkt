@@ -1,6 +1,6 @@
 import { declaredValues } from "./by-class";
 
-import type { Edge, RetryPolicy } from "../schema";
+import type { Edge, RetryPolicy } from "@/engine/schema";
 
 /**
  * What the solver does not model about a given edge.

@@ -7,7 +7,7 @@ import type {
   SolveResult,
   TrafficClassKind,
   WorkloadSpec,
-} from "../schema";
+} from "@/engine/schema";
 
 /**
  * Everything a predicate is allowed to read.

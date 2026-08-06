@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDesignIndex } from "@/engine/solver/design-index";
-import { classifyStalledOutcome, detectOscillation, divergenceAt } from "@/engine/solver/propagate";
 import { loadComponentRegistry } from "@/lib/registry";
+import { buildDesignIndex } from "@/simulation/solver/design-index";
+import {
+  classifyStalledOutcome,
+  detectOscillation,
+  divergenceAt,
+} from "@/simulation/solver/propagate";
 
 import type { Design } from "@/engine/schema";
 

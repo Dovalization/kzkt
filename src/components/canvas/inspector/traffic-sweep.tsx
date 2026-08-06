@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/engine/counterfactual";
 import { formatUtilisation } from "@/engine/format";
-import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/simulation/counterfactual";
+import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
 import { useSolveInput } from "../solution-provider";

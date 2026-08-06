@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attemptMultiplier, combineFailures, residualFailure } from "@/engine/solver/failure";
+import { attemptMultiplier, combineFailures, residualFailure } from "@/simulation/solver/failure";
 
 /**
  * The whole of Phase 2's retry arithmetic, pinned before anything consumes it.

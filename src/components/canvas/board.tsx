@@ -3,13 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fitCamera } from "@/engine/camera";
-import { criticalPathEdges } from "@/engine/critical-path";
 import { edgeMarksFor } from "@/engine/edge-marks";
 import { designBounds, resolvePositions } from "@/engine/layout";
 import { type ScreenRect, screenRectFrom } from "@/engine/picking";
 import { portAnchors } from "@/engine/port-geometry";
-import { worstFindingBySubject } from "@/engine/rules/evaluate";
-import { sourceNodeIdsOf, writeClassIdsOf } from "@/engine/workload";
 import { attachKeyboardControls } from "@/interaction/keyboard-controls";
 import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
@@ -19,6 +16,9 @@ import {
   createBoardView,
   type PendingConnection,
 } from "@/render/board-view";
+import { criticalPathEdges } from "@/simulation/critical-path";
+import { worstFindingBySubject } from "@/simulation/rules/evaluate";
+import { sourceNodeIdsOf, writeClassIdsOf } from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { EdgeHoverTooltip } from "./edge-hover-tooltip";

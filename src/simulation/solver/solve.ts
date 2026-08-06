@@ -8,6 +8,9 @@ import { type Flow, propagate } from "./propagate";
 import { meanOf } from "./quantiles";
 import { systemMetrics } from "./system-metrics";
 
+import type { Capacity } from "./capacity";
+import type { ClassRates } from "./class-rates";
+import type { ResolvedCapacity } from "./resolve-capacity";
 import type {
   Archetype,
   ComponentDef,
@@ -19,10 +22,7 @@ import type {
   NodeState,
   SolveInput,
   SolveResult,
-} from "../schema";
-import type { Capacity } from "./capacity";
-import type { ClassRates } from "./class-rates";
-import type { ResolvedCapacity } from "./resolve-capacity";
+} from "@/engine/schema";
 
 /**
  * The assembly point.

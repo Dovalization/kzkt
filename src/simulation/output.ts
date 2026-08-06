@@ -7,10 +7,10 @@
  * than stylistic — and they keep exact optionals, which `z.infer` would widen.
  */
 
-import type { Design, EdgePatch } from "./design";
-import type { Severity } from "./rule";
-import type { NodeStatus, Unit } from "./shared";
 import type { WorkloadSpec } from "./workload";
+import type { Design, EdgePatch } from "@/engine/schema";
+import type { Severity } from "@/engine/schema";
+import type { NodeStatus, Unit } from "@/shared/primitives";
 
 /**
  * `solve` MUST be pure: same input, same output, no ambient state, no clock,

@@ -1,4 +1,90 @@
-import type { TrafficClass, TrafficClassKind, WorkloadSpec } from "./schema";
+import { z } from "zod";
+
+import { NumericValue } from "@/shared/primitives";
+
+/**
+ * The load a design is asked to carry, and the questions asked about it.
+ *
+ * The shape and its operations in one module. They were two files — the schema
+ * under `engine/schema/` and the helpers beside the solver — which put
+ * `WorkloadSpec` next to `Scenario` purely because both were parsed from YAML.
+ * That is a filing system, not a boundary: a scenario DECLARES a workload, and
+ * the workload is what `solve()` consumes. Invariant 4 already says the
+ * workload is not part of the design; it is not part of the scenario either.
+ */
+
+export const TrafficClass = z.object({
+  id: z.string(),
+  label: z.string(),
+
+  /**
+   * Where this class ENTERS the graph — any node, not just the front door.
+   *
+   * This is the part that's easy to miss: batch and analytics traffic almost
+   * never arrives via the client. It comes from a scheduler, a worker, a
+   * replication process. If load could only enter at a single entry point,
+   * you couldn't express the most common third class even after adding it.
+   */
+  source: z.string(),
+
+  /**
+   * A share of `rps` (scales with the traffic slider) or an absolute rate
+   * (independent of it). User read/write splits are shares; batch is absolute.
+   */
+  rate: z.union([z.object({ share: z.number() }), z.object({ rps: NumericValue })]),
+
+  /**
+   * What this class does to the data, for the archetypes whose behaviour
+   * depends on it.
+   *
+   * A closed pair, unlike `id`, and deliberately: this is not a label, it is
+   * the discriminator a cache reads to decide whether it can absorb a request
+   * at all. `"batch"` or `"analytics"` are not missing values — they describe
+   * where traffic comes from, which `source` and `rate` already say.
+   *
+   * Optional, and absent means read. Every workload in existence predates it,
+   * and requiring it would invalidate every stored row to state what they all
+   * already mean.
+   */
+  kind: z.enum(["read", "write"]).optional(),
+
+  payloadBytes: NumericValue.optional(),
+  /** Legend colour on the canvas. */
+  color: z.string().optional(),
+});
+export type TrafficClass = z.infer<typeof TrafficClass>;
+/** Resolved — `kind` is optional on the class and absent means read. */
+export type TrafficClassKind = NonNullable<TrafficClass["kind"]>;
+
+export const WorkloadSpec = z.object({
+  /**
+   * Headline user-facing traffic figure. The traffic slider multiplies this,
+   * so share-based classes scale with it and absolute ones don't — which is
+   * the correct behaviour: turning up user traffic doesn't speed up your
+   * nightly batch job.
+   */
+  rps: NumericValue,
+
+  /**
+   * Traffic classes. An open set, not an enum — a scenario declares whatever
+   * it needs. Two (read/write) covers most cases; the point is that a third
+   * doesn't require a schema change.
+   */
+  classes: z.array(TrafficClass),
+
+  /** Named presets the user can flip between. */
+  profiles: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        rps: NumericValue,
+        classes: z.array(TrafficClass.partial()).optional(),
+      }),
+    )
+    .optional(),
+});
+export type WorkloadSpec = z.infer<typeof WorkloadSpec>;
 
 /**
  * The workload a new design starts with.

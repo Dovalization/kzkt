@@ -4,19 +4,19 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { compareSolves, type SolveComparison, withNodeDown } from "@/engine/counterfactual";
 import { formatRps } from "@/engine/format";
-import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
 import { cn } from "@/lib/utils";
+import { compareSolves, type SolveComparison, withNodeDown } from "@/simulation/counterfactual";
+import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { NodeImpact } from "@/engine/counterfactual";
 import type { NodeInstance } from "@/engine/schema";
+import type { NodeImpact } from "@/simulation/counterfactual";
 
 /**
  * Interrogation rather than advisory: you ask, and the board answers.

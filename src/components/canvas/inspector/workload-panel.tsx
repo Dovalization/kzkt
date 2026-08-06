@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { classesForRatio, simpleWorkloadOf } from "@/engine/workload";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { classesForRatio, simpleWorkloadOf } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -15,7 +15,7 @@ import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
 import type { TrafficClass, WorkloadSpec } from "@/engine/schema";
-import type { SimpleWorkload } from "@/engine/workload";
+import type { SimpleWorkload } from "@/simulation/workload";
 
 /**
  * Where a traffic class comes from.

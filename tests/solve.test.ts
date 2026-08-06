@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/engine/solver";
-import { combineFailures } from "@/engine/solver/failure";
-import { solveKey } from "@/engine/solver/solve-key";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
+import { modelLimitsOf, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
+import { combineFailures } from "@/simulation/solver/failure";
+import { solveKey } from "@/simulation/solver/solve-key";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type {
   ComponentDef,

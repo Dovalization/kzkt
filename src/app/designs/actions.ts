@@ -7,9 +7,9 @@ import { z } from "zod";
 import { currentUser } from "@/auth";
 import { createSeedDesign } from "@/engine/new-design";
 import { Design, WorkloadSpec } from "@/engine/schema";
-import { createDefaultWorkload } from "@/engine/workload";
 import * as designs from "@/lib/designs";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/lib/result";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
 const DesignId = z.string().min(1);

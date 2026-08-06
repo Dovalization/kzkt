@@ -5,8 +5,8 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/engine/format";
 import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/lib/registry";
-import { createSolveCache } from "@/lib/solve-cache";
 import { cn } from "@/lib/utils";
+import { createSolveCache } from "@/simulation/cache";
 import { designAt } from "@/store/design-store";
 
 import { useDesign } from "./design-provider";

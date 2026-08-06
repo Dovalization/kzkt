@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { solve } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/lib/registry";
+import { solve } from "@/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";

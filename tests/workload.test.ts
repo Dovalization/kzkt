@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { solve } from "@/engine/solver";
+import { loadComponentRegistry } from "@/lib/registry";
+import { solve } from "@/simulation/solver";
 import {
   classEntryRates,
   classesForRatio,
   createDefaultWorkload,
   simpleWorkloadOf,
-} from "@/engine/workload";
-import { loadComponentRegistry } from "@/lib/registry";
+} from "@/simulation/workload";
 
 import type { Design, WorkloadSpec } from "@/engine/schema";
 

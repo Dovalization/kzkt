@@ -1,4 +1,4 @@
-import type { Design, NodeStatus, SolveResult } from "./schema";
+import type { Design, NodeStatus, SolveResult } from "@/engine/schema";
 
 /**
  * Asking the board a question, by solving a design that does not exist.

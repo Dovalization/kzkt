@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ruleContext } from "@/engine/rules/context";
-import { isEmpty, matchSubjects } from "@/engine/rules/matcher";
-import { solve } from "@/engine/solver";
-import { createDefaultWorkload } from "@/engine/workload";
 import { loadComponentRegistry } from "@/lib/registry";
+import { ruleContext } from "@/simulation/rules/context";
+import { isEmpty, matchSubjects } from "@/simulation/rules/matcher";
+import { solve } from "@/simulation/solver";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, Matcher } from "@/engine/schema";
 

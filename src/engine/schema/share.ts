@@ -1,8 +1,9 @@
 import { z } from "zod";
 
+import { WorkloadSpec } from "@/simulation/workload";
+
 import { componentDefBase } from "./component";
 import { Design } from "./design";
-import { WorkloadSpec } from "./workload";
 
 /** Only the components a design actually uses. Hundreds of bytes. */
 export const RegistrySnapshot = z.record(

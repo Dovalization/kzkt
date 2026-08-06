@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { autosaveSlot } from "@/app/scenes";
 import { createSeedDesign } from "@/engine/new-design";
-import { createDefaultWorkload } from "@/engine/workload";
 import { restoreDocument, startAutosave } from "@/lib/autosave";
 import { loadComponentRegistry } from "@/lib/registry";
+import { createDefaultWorkload } from "@/simulation/workload";
 import { createDesignStore } from "@/store/design-store";
 
 import type { CanvasScene } from "@/app/scenes";

@@ -4,8 +4,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/engine/format";
-import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/engine/solver";
 import { CLIENT_REGISTRY as REGISTRY } from "@/lib/registry";
+import { forClass, forClassOr, mergeByClass, modelLimitsOf } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";

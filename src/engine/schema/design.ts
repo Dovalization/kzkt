@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { byClass, NumericValue, SchemaFileBase } from "./shared";
+import { byClass, NumericValue, SchemaFileBase } from "@/shared/primitives";
 
 export const LayoutHint = z.looseObject({
   x: z.number(),

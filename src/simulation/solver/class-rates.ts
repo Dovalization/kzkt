@@ -1,8 +1,8 @@
 import { classEntryRates } from "../workload";
 import { forClassOr } from "./by-class";
 
-import type { ComponentDef, Edge, SolveInput } from "../schema";
 import type { ResolvedCapacity } from "./resolve-capacity";
+import type { ComponentDef, Edge, SolveInput } from "@/engine/schema";
 
 /**
  * Per-class request rates at a node — the vector this solver never collapses

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/engine/new-design";
 import { gradeSlos } from "@/engine/slo";
-import { solve } from "@/engine/solver";
-import { classEntryRates } from "@/engine/workload";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/lib/registry";
+import { solve } from "@/simulation/solver";
+import { classEntryRates } from "@/simulation/workload";
 
 /**
  * The scenario, solved end to end, against numbers worked out by hand.

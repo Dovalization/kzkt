@@ -1,6 +1,6 @@
 "use client";
 
-import { simpleWorkloadOf } from "@/engine/workload";
+import { simpleWorkloadOf } from "@/simulation/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
 
