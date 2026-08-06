@@ -2,8 +2,8 @@
 
 import { type RefObject } from "react";
 
+import { type StatusBadge, statusBadgeGroupsFor } from "@/board/node-badges";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { type StatusBadge, statusBadgeGroupsFor } from "@/engine/node-badges";
 import { capitaliseLabel } from "@/shared/lib/format";
 import { badgeLevelColour, toCssColour } from "@/shared/lib/palette";
 import { worstFindingBySubject } from "@/simulation/rules/evaluate";

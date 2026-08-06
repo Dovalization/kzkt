@@ -1,8 +1,8 @@
 import { type Graphics } from "pixi.js";
 
-import { placedNodes } from "@/engine/layout";
-import { statusBadgeGroupsFor } from "@/engine/node-badges";
-import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/engine/node-frame";
+import { placedNodes } from "@/board/layout";
+import { statusBadgeGroupsFor } from "@/board/node-badges";
+import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
 import {
   cardBodyLayout,
   nodeBounds,
@@ -13,10 +13,10 @@ import {
   utilisationBarBounds,
   utilisationFillBounds,
   type WorldRect,
-} from "@/engine/node-geometry";
-import { type ScreenRect } from "@/engine/picking";
-import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
-import { type Point, type Projector } from "@/engine/projection";
+} from "@/board/node-geometry";
+import { type ScreenRect } from "@/board/picking";
+import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
+import { type Point, type Projector } from "@/board/projection";
 import { isFailing } from "@/shared/lib/format";
 import { badgeLevelColour, PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 

@@ -1,19 +1,19 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import { EDGE_BADGE_RADIUS } from "@/engine/edge-geometry";
-import { type Hovered, hoveredNodeId } from "@/engine/hovered";
-import { statusBadgeGroupsFor } from "@/engine/node-badges";
-import { bodyRowsFor } from "@/engine/node-figures";
+import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
+import { type Hovered, hoveredNodeId } from "@/board/hovered";
+import { statusBadgeGroupsFor } from "@/board/node-badges";
+import { bodyRowsFor } from "@/board/node-figures";
 import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   TYPE_ICON_RADIUS,
   typeIconCentre,
-} from "@/engine/node-frame";
-import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/engine/node-geometry";
-import { type ScreenRect } from "@/engine/picking";
-import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+} from "@/board/node-frame";
+import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
+import { type ScreenRect } from "@/board/picking";
+import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { PALETTE } from "@/shared/lib/palette";
 
 import { drawBoard } from "./board-layer";
@@ -30,7 +30,7 @@ import {
   typeIconFor,
 } from "./type-icons";
 
-import type { EdgeMarkKind } from "@/engine/edge-marks";
+import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { ComponentDef, Design, Finding, SolveResult } from "@/engine/schema";
 
 /**

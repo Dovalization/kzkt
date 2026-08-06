@@ -6,9 +6,9 @@ import {
   edgeControlPoint,
   type EdgeEndpoint,
   edgeMarkCentre,
-} from "@/engine/edge-geometry";
-import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
-import { type Point, type Projector } from "@/engine/projection";
+} from "@/board/edge-geometry";
+import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/board/edge-marks";
+import { type Point, type Projector } from "@/board/projection";
 import {
   mixColour,
   MODE_COLOUR,

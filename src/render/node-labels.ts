@@ -1,9 +1,9 @@
 import { Text } from "pixi.js";
 
-import { bodyRowsFor, ROWS } from "@/engine/node-figures";
-import { nameAnchor } from "@/engine/node-frame";
-import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/engine/node-geometry";
-import { type Point, type Projector } from "@/engine/projection";
+import { bodyRowsFor, ROWS } from "@/board/node-figures";
+import { nameAnchor } from "@/board/node-frame";
+import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
+import { type Point, type Projector } from "@/board/projection";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 import { PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 

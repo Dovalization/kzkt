@@ -1,4 +1,4 @@
-import type { BadgeLevel } from "@/engine/node-badges";
+import type { BadgeLevel } from "@/board/node-badges";
 import type { Severity } from "@/engine/schema";
 
 /**

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/engine/edge-geometry";
-import { resolvePositions } from "@/engine/layout";
-import { NODE_FOOTPRINT } from "@/engine/node-geometry";
-import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
-import { PORT_RADIUS } from "@/engine/port-geometry";
-import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/engine/projection";
+import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
+import { resolvePositions } from "@/board/layout";
+import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
+import { PORT_RADIUS } from "@/board/port-geometry";
+import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 import { loadComponentRegistry } from "@/registry/loader";
 
 import type { Design } from "@/engine/schema";

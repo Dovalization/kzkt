@@ -6,7 +6,7 @@ import {
   formatUtilisation,
 } from "@/shared/lib/format";
 
-import type { Archetype, NodeState, NodeStatus } from "./schema";
+import type { Archetype, NodeState, NodeStatus } from "@/engine/schema";
 
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.

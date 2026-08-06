@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flowKindsOf, flowTracksOf } from "@/engine/edge-marks";
+import { flowKindsOf, flowTracksOf } from "@/board/edge-marks";
 
 import type { EdgeState } from "@/engine/schema";
 

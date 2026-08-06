@@ -2,7 +2,7 @@ import { portAnchors } from "./port-geometry";
 
 import type { WorldRect } from "./node-geometry";
 import type { Point } from "./projection";
-import type { ComponentDef, Edge } from "./schema";
+import type { ComponentDef, Edge } from "@/engine/schema";
 
 /**
  * Where an edge runs, on the ground.

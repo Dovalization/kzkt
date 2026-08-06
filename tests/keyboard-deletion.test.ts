@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { deletionFor } from "@/board/interaction/keyboard-controls";
 import { applyCommand } from "@/design/commands";
-import { deletionFor } from "@/interaction/keyboard-controls";
 
 import type { Design } from "@/engine/schema";
 

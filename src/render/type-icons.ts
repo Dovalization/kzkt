@@ -25,7 +25,7 @@ import { type Container, Graphics } from "pixi.js";
 
 import { PALETTE } from "@/shared/lib/palette";
 
-import type { Point } from "@/engine/projection";
+import type { Point } from "@/board/projection";
 import type { Archetype, ComponentDef, NodeState, NodeStatus, Severity } from "@/engine/schema";
 
 /**

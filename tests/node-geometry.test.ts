@@ -9,7 +9,7 @@ import {
   statusBadgeGroupBounds,
   TYPE_ICON_RADIUS,
   typeIconCentre,
-} from "@/engine/node-frame";
+} from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
   cardBodyLayout,
@@ -21,8 +21,8 @@ import {
   stepperLayout,
   utilisationBarBounds,
   utilisationFillBounds,
-} from "@/engine/node-geometry";
-import { PORT_RADIUS, portAnchors } from "@/engine/port-geometry";
+} from "@/board/node-geometry";
+import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
 
 const AT = { x: 0, y: 0 };
 

@@ -4,8 +4,8 @@ import { type RefObject } from "react";
 
 import { Eye, Pencil } from "lucide-react";
 
+import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { type FlowTrack, flowTracksOf } from "@/engine/edge-marks";
 import { trackLevel } from "@/render/edge-layer";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";

@@ -7,8 +7,8 @@ import {
   wheelZoomFactor,
   ZOOM_RANGE,
   zoomCamera,
-} from "@/engine/camera";
-import { type Camera, createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+} from "@/board/camera";
+import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 const SCREEN = { width: 1200, height: 800 };
 

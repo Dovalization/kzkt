@@ -1,11 +1,11 @@
-import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/engine/edge-geometry";
-import { resolvePositions } from "@/engine/layout";
-import { statusBadgeGroupBounds } from "@/engine/node-frame";
-import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/engine/picking";
-import { type Point, type Projector } from "@/engine/projection";
+import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/board/edge-geometry";
+import { resolvePositions } from "@/board/layout";
+import { statusBadgeGroupBounds } from "@/board/node-frame";
+import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/board/picking";
+import { type Point, type Projector } from "@/board/projection";
 
-import type { Hovered } from "@/engine/hovered";
-import type { WorldRect } from "@/engine/node-geometry";
+import type { Hovered } from "@/board/hovered";
+import type { WorldRect } from "@/board/node-geometry";
 import type { ComponentDef, Design } from "@/engine/schema";
 
 /**

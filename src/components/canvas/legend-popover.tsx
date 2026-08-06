@@ -4,12 +4,12 @@ import { type ReactNode } from "react";
 
 import { CircleHelp, Eye, Pencil } from "lucide-react";
 
+import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { STATUS_MEANING } from "@/engine/node-badges";
 import { STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
 
 import { WeaveSwatch } from "./weave-swatch";

@@ -151,14 +151,6 @@ export default defineConfig([
     ),
   },
   {
-    // The document is renderer-agnostic and headlessly mutable.
-    files: ["src/store/**/*.ts"],
-    rules: forbid(
-      ["app", "components", "render", "interaction", "shared/infra", "proxy"],
-      "store/ owns the document and must stay renderer-agnostic. Commands emit a dirty-set; the renderer consumes it.",
-    ),
-  },
-  {
     /**
      * The pure side of every bounded context, marked by exclusion.
      *
@@ -184,6 +176,7 @@ export default defineConfig([
       "src/registry/**/*.ts",
       "src/design/**/*.ts",
       "src/scenario/**/*.ts",
+      "src/board/**/*.ts",
     ],
     ignores: [
       // The named impure side. Two folder globs and two filename conventions,
@@ -251,7 +244,14 @@ export default defineConfig([
   },
   {
     // No `any` where the numbers live.
-    files: ["src/engine/**/*.ts", "src/store/**/*.ts"],
+    files: [
+      "src/board/**/*.ts",
+      "src/design/**/*.ts",
+      "src/registry/**/*.ts",
+      "src/scenario/**/*.ts",
+      "src/shared/**/*.ts",
+      "src/simulation/**/*.ts",
+    ],
     rules: { "@typescript-eslint/no-explicit-any": "error" },
   },
 ]);

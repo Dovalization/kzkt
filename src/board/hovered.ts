@@ -1,5 +1,5 @@
-import { type EdgeMarkKind } from "@/engine/edge-marks";
-import { type ScreenRect } from "@/engine/picking";
+import { type EdgeMarkKind } from "@/board/edge-marks";
+import { type ScreenRect } from "@/board/picking";
 
 /**
  * What the pointer is over, and the two questions everything asks about it.

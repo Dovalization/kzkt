@@ -4,12 +4,12 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
-import { getEnv } from "@/shared/infra/env";
 import {
   createInteractionStore,
   type InteractionState,
   type InteractionStore,
-} from "@/store/interaction-store";
+} from "@/board/store";
+import { getEnv } from "@/shared/infra/env";
 
 import type { ReactNode } from "react";
 

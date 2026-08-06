@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { fitCamera } from "@/engine/camera";
-import { edgeMarksFor } from "@/engine/edge-marks";
-import { designBounds, resolvePositions } from "@/engine/layout";
-import { type ScreenRect, screenRectFrom } from "@/engine/picking";
-import { portAnchors } from "@/engine/port-geometry";
-import { attachKeyboardControls } from "@/interaction/keyboard-controls";
-import { attachViewportControls, type InsertionRequest } from "@/interaction/viewport-controls";
+import { fitCamera } from "@/board/camera";
+import { edgeMarksFor } from "@/board/edge-marks";
+import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
+import {
+  attachViewportControls,
+  type InsertionRequest,
+} from "@/board/interaction/viewport-controls";
+import { designBounds, resolvePositions } from "@/board/layout";
+import { type ScreenRect, screenRectFrom } from "@/board/picking";
+import { portAnchors } from "@/board/port-geometry";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import {
   type BoardView,
@@ -31,10 +34,10 @@ import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
+import type { Camera } from "@/board/projection";
+import type { Gesture } from "@/board/store";
 import type { DesignStore } from "@/design/store";
-import type { Camera } from "@/engine/projection";
 import type { ComponentDef, Design } from "@/engine/schema";
-import type { Gesture } from "@/store/interaction-store";
 
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`

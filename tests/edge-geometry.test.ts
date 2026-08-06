@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { distanceToEdge, edgeApexPoint, edgeControlPoint } from "@/engine/edge-geometry";
+import { distanceToEdge, edgeApexPoint, edgeControlPoint } from "@/board/edge-geometry";
 
-import type { Point } from "@/engine/projection";
+import type { Point } from "@/board/projection";
 
 /**
  * Where a label on an edge goes.

@@ -1,6 +1,6 @@
 import { type Graphics } from "pixi.js";
 
-import { type Camera, type Point, type Projector, type ScreenSize } from "@/engine/projection";
+import { type Camera, type Point, type Projector, type ScreenSize } from "@/board/projection";
 import { PALETTE } from "@/shared/lib/palette";
 
 /**

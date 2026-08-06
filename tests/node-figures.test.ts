@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { statusBadgeGroupsFor, statusBadgesFor } from "@/engine/node-badges";
-import { bodyRowsFor } from "@/engine/node-figures";
+import { statusBadgeGroupsFor, statusBadgesFor } from "@/board/node-badges";
+import { bodyRowsFor } from "@/board/node-figures";
 
 import type { Archetype, Finding, NodeState } from "@/engine/schema";
 

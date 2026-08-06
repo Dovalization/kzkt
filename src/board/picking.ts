@@ -6,7 +6,7 @@ import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
-import type { ComponentDef, Design } from "./schema";
+import type { ComponentDef, Design } from "@/engine/schema";
 
 /**
  * Hit-testing, in world space.

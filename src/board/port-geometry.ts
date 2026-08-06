@@ -1,7 +1,7 @@
 import { nodeBounds, type WorldRect } from "./node-geometry";
 
 import type { Point } from "./projection";
-import type { ComponentDef } from "./schema";
+import type { ComponentDef } from "@/engine/schema";
 
 /**
  * Where a node's ports are, and how big a target each one is.

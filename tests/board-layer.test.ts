@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createProjector, DEFAULT_CAMERA } from "@/engine/projection";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { visibleRect } from "@/render/board-layer";
 
 const SCREEN = { width: 1900, height: 940 };

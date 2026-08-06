@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { type Hovered } from "@/engine/hovered";
-import { type Camera, DEFAULT_CAMERA, type Point } from "@/engine/projection";
+import { type Hovered } from "@/board/hovered";
+import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 
 /**
  * Everything about how you are looking at the document, and nothing that is the

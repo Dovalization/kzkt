@@ -1,21 +1,21 @@
-import { type DesignStore } from "@/design/store";
-import { panCamera, wheelZoomFactor, zoomCamera } from "@/engine/camera";
-import { hoveredNodeId, sameHovered } from "@/engine/hovered";
-import { resolvePositions } from "@/engine/layout";
-import { statusBadgeGroupsFor } from "@/engine/node-badges";
-import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/engine/picking";
-import { createProjector, type Point } from "@/engine/projection";
+import { panCamera, wheelZoomFactor, zoomCamera } from "@/board/camera";
+import { hoveredNodeId, sameHovered } from "@/board/hovered";
+import { resolvePositions } from "@/board/layout";
+import { statusBadgeGroupsFor } from "@/board/node-badges";
+import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
+import { createProjector, type Point } from "@/board/projection";
 import {
   EMPTY_SELECTION,
   type InteractionStore,
   selectEdge,
   selectNodes,
   toggledNode,
-} from "@/store/interaction-store";
+} from "@/board/store";
+import { type DesignStore } from "@/design/store";
 
 import { hoveredAt } from "./hover-target";
 
-import type { EdgeMarkKind } from "@/engine/edge-marks";
+import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { ComponentDef, Finding, SolveResult } from "@/engine/schema";
 
 /**

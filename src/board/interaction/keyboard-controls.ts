@@ -1,5 +1,5 @@
+import { EMPTY_SELECTION, type InteractionStore } from "@/board/store";
 import { type DesignStore } from "@/design/store";
-import { EMPTY_SELECTION, type InteractionStore } from "@/store/interaction-store";
 
 import type { Command, Design } from "@/engine/schema";
 

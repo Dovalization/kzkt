@@ -1,4 +1,4 @@
-import type { Point } from "@/engine/projection";
+import type { Point } from "@/board/projection";
 import type { Graphics } from "pixi.js";
 
 /**
