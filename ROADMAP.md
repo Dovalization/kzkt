@@ -315,22 +315,22 @@ quietly redefine what it shipped.
 
 ### Phase 4.5 — The submission gate, and an exercise set
 
-**Started.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-4.5.md`.
 
 Findings are withheld while you work a scenario; you submit; you get a verdict against its
 SLOs and against your own last attempt. Plus an exercise set to spend it on — which needs
 three components and a rule fix before it needs two scenarios.
 
-| Step                                        | State   |
-| ------------------------------------------- | ------- |
-| 0. The gate — findings withheld             | done    |
-| 1. Submit — an attempt is a design          | planned |
-| 2. The verdict                              | planned |
-| 3a. Three components — proxy, queue, stream | done    |
-| 3b. The cache arm leaves the SPOF rule      | done    |
-| 3c. Two more scenarios                      | done    |
-| 4. Corpus and tests                         | planned |
+| Step                                        | State |
+| ------------------------------------------- | ----- |
+| 0. The gate — findings withheld             | done  |
+| 1. Submit — an attempt is a design          | done  |
+| 2. The verdict                              | done  |
+| 3a. Three components — proxy, queue, stream | done  |
+| 3b. The cache arm leaves the SPOF rule      | done  |
+| 3c. Two more scenarios                      | done  |
+| 4. Corpus and tests                         | done  |
 
 The palette was what limited scenario variety, and it was a data gap rather than an engine
 one: the solver simulates seven archetypes and the registry shipped components for four.
@@ -365,7 +365,32 @@ which reuses the Phase 3 matcher instead of inventing a second vocabulary for th
 failures. `expect` and `lesson` stay prose, shown and never checked.
 
 Entry condition: beats are ready when three scenarios want them and that schema survives
-being written against all three. Two of those three arrive in this phase's step 3.
+being written against all three. **The count is met as of this phase — three scenarios
+ship — so the question is now whether they WANT them, which is the half the condition was
+really about.** `checkout.fan-out` has an obvious sequence (quiet, storm, resolved by a
+timeout) and `ingest.write-path` has two (the wait gives way, then the errors). Re-ask
+before Phase 5 rather than on a schedule.
+
+### Two things this phase did that it did not set out to do
+
+**React became testable.** Phase 4 named the gap and left it; `MILESTONE-4.5.md` listed it
+as a decision rather than a step, and the decision was taken:
+`@testing-library/react` over jsdom, as a second Vitest project so the node suite keeps its
+two-second run. Mounting the board stays out — Pixi touches `window` at import — and
+everything else is plain React. It is what let the gate be tested where it actually lives
+rather than only as a predicate.
+
+**`src/` was reorganised into bounded contexts.** Not scope creep so much as a debt this
+phase kept tripping over: `engine/` was 23 files of which 12 were board geometry, and
+`lib/` was six unrelated things in twelve. Six contexts now — Simulation, Design, Board,
+Render, Scenario, Registry — over a `shared/` that is not one, with `docs/strategic-ddd.md`
+as the canonical description and the boundaries enforced over packages as well as folders.
+
+The move paid for itself in defects rather than in tidiness: a renderer that appeared to
+read a store, a fence that would never have stopped `react` or `node:fs` and had never
+been tested by a violation, a palette five React components imported from inside the
+renderer, and a `DesignDiff` declared among the solver's output types. `DEVLOG.md` has the
+full list, including what it cost.
 
 ### Phase 5 — Circuit breakers, fallbacks, cost
 

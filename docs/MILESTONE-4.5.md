@@ -10,6 +10,11 @@ Read `docs/MILESTONE-4.md` first — this phase is the half its gate deferred, m
 **Entry gate: passed.** Phase 4 closed 2026-08-05. Everything this phase withholds,
 grades and records already exists and already works live.
 
+**Closed 2026-08-06.** All seven steps done. Two things landed that this scoping did not
+plan for and `ROADMAP.md` records: React became testable, and `src/` was reorganised into
+bounded contexts. Both were debts the phase kept tripping over — the first is why the gate
+could be tested where it lives rather than only as a predicate.
+
 ---
 
 ## Status

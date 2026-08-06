@@ -1272,3 +1272,79 @@ green.
 
 725 tests, up from 681. `src/` is `app board components design proxy.ts registry render
 scenario shared simulation`.
+
+## Phase 4.5 — The submission gate, and an exercise set
+
+A scenario stops being a demo. Findings are withheld while you work it, you submit, and you
+get a verdict against its own objectives and against your last attempt.
+
+### The split is the mechanic
+
+**SLOs say WHETHER you are failing; findings say WHY.** The quest log keeps grading live,
+the node faces keep their utilisation and their status words, the header keeps the p99. You
+can see the store is at 320%; you are not told a rule calls it a hot partition. Finding
+that out is the exercise.
+
+That made the gate one change rather than four. `FindingsProvider` yields nothing while a
+scenario is unsubmitted, and the board's marks, the bar's badge and both tooltips go quiet
+together — none of them branches on a mode, because none of them knows one exists.
+`FindingsSummary` had `if (findings.length === 0) return null` from the day it was written,
+which is the line the whole design leans on and which nothing had ever asserted.
+
+An attempt is a design, a workload, a traffic factor and a timestamp. **Never the solve
+output.** `solve()` is pure, so a stored design re-solves to the figures the reader saw,
+and storing the numbers would create the first place in this app where a saved figure and a
+computed one could disagree — with the saved one being the one nobody recomputes to check.
+Phase 3.5 settled the same thing for history; this is that decision applied again.
+
+### What the exercise set needed first
+
+Three-quarters of the phase, and none of it was the gate.
+
+**The palette was the constraint, and it was a data gap.** The solver has simulated seven
+archetypes since Phase 0 and the registry shipped components for four, so
+`spof.single-instance-store` named `queue` and `stream` in its match list with nothing that
+could satisfy them — the same defect `CLAUDE.md` keeps flagging on `inContainer`, where
+machinery nothing can invoke reads as coverage. Three YAML files and no engine change,
+which is invariant 9 working exactly as intended.
+
+**Filling them exposed a defect in the rule itself.** It told four archetypes that losing
+the node loses the data. True of a datastore, a queue and a stream; false of a cache, which
+is reconstructible from the source of truth — that is what makes it a cache. The corpus was
+already demonstrating it: `rule-corpus`'s shared `cache` fixture was `replicas: 1` and was
+the design the suite held up as CORRECT, and SPOF fired on it while every assertion named a
+different rule. `cache.single-instance` took the arm and got the real hazard, the origin
+absorbing what the cache was answering.
+
+It also needed a number rather than a topology — at 0.85 the origin sees near seven times
+its read load, at 0.3 it sees 1.4 — and `hitRate` was on `NodeState` and missing from
+`NodePredicate`, contradicting the totality comment directly above those arms. Then it
+moved again: as a node rule it fired on a cache with nothing behind it, where "it hands the
+reads to what is behind it" is a sentence about nothing. `EdgePredicate.from` takes a whole
+`NodePredicate` and exists for this, so the downstream condition came free with the match.
+
+**Scenarios gained a starter.** `ScenarioDesignStarter` — nodes, edges, optional layout —
+so a scenario opens on something that already runs and already misbehaves. That is the
+framing this tool claims and a blank board was the study aid it says it is not. It also
+made a check writable that had only been a test: a `TrafficClass.source` naming no node
+injects nothing and the solver answers a confident zero with every SLO passing, which is
+the worst kind of failure because it reads as working.
+
+Every figure in those scenarios was measured. The first draft of `ingest.write-path` failed
+its own p99 at 1x, which makes "it has held for a year" a lie, and both were solved through
+their intended repair to confirm they are winnable rather than merely hard.
+
+### Two things it did not set out to do
+
+React became testable, and `src/` became bounded contexts. Both have their own entries
+above; both were debts this phase kept tripping over rather than detours from it.
+
+### What kept being true
+
+Every time a claim in a comment was turned into a rule, the rule found something. "The
+renderer never reads a store" — it imported one, for a type. "The engine is pure" — nothing
+would have stopped it importing React. "The registry is bundled, not served" — nothing
+would have stopped a `node:fs`. None of those were bugs yet. All of them were habits being
+mistaken for guarantees, and the difference only shows up when something tests them.
+
+745 tests, up from 681. Phase 4.5 is closed.
