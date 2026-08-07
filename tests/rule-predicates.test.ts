@@ -310,6 +310,56 @@ describe("matchesNode", () => {
       true,
     );
   });
+
+  describe("inGroup", () => {
+    // Direct-membership only, per `groupFrom`'s own doc comment — none of
+    // these fixtures nest a group inside another, so that boundary is not
+    // what is under test here.
+    const grouped: Design = {
+      ...CHAIN,
+      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+    };
+    const groupedContext = contextFor(grouped);
+
+    it("matches a node listed in a group carrying the tag", () => {
+      expect(
+        matchesNode(
+          nodeIn(grouped, "db"),
+          { node: { inGroup: { tag: "deployment" } } },
+          groupedContext,
+        ),
+      ).toBe(true);
+    });
+
+    it("does not match a node the group does not name", () => {
+      expect(
+        matchesNode(
+          nodeIn(grouped, "api"),
+          { node: { inGroup: { tag: "deployment" } } },
+          groupedContext,
+        ),
+      ).toBe(false);
+    });
+
+    it("does not match a group that carries a different tag", () => {
+      const ownershipGroup: Design = {
+        ...CHAIN,
+        groups: [{ id: "team", label: "Team", tags: ["ownership"], children: ["db"] }],
+      };
+
+      expect(
+        matchesNode(
+          nodeIn(ownershipGroup, "db"),
+          { node: { inGroup: { tag: "deployment" } } },
+          contextFor(ownershipGroup),
+        ),
+      ).toBe(false);
+    });
+
+    it("does not match when the design has no groups at all", () => {
+      expect(match("db", { node: { inGroup: { tag: "deployment" } } })).toBe(false);
+    });
+  });
 });
 
 describe("matchesEdge", () => {
@@ -440,6 +490,60 @@ describe("matchesEdge", () => {
     expect(matchesEdge(subject, { edge: { carries: "writes" } }, contextFor(restricted))).toBe(
       false,
     );
+  });
+
+  describe("crossesGroup", () => {
+    it("matches when the two endpoints sit in different groups carrying the tag", () => {
+      const crossing: Design = {
+        ...CHAIN,
+        groups: [
+          { id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["api"] },
+          { id: "az-2", label: "AZ 2", tags: ["deployment"], children: ["db"] },
+        ],
+      };
+
+      expect(
+        matchesEdge(
+          edgeIn(crossing, "api-db"),
+          { edge: { crossesGroup: "deployment" } },
+          contextFor(crossing),
+        ),
+      ).toBe(true);
+    });
+
+    it("does not match when both endpoints share one group", () => {
+      const coLocated: Design = {
+        ...CHAIN,
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["api", "db"] }],
+      };
+
+      expect(
+        matchesEdge(
+          edgeIn(coLocated, "api-db"),
+          { edge: { crossesGroup: "deployment" } },
+          contextFor(coLocated),
+        ),
+      ).toBe(false);
+    });
+
+    it("matches when only one endpoint belongs to a tagged group", () => {
+      const halfIn: Design = {
+        ...CHAIN,
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+      };
+
+      expect(
+        matchesEdge(
+          edgeIn(halfIn, "api-db"),
+          { edge: { crossesGroup: "deployment" } },
+          contextFor(halfIn),
+        ),
+      ).toBe(true);
+    });
+
+    it("does not match when neither endpoint belongs to any group", () => {
+      expect(match("api-db", { edge: { crossesGroup: "deployment" } })).toBe(false);
+    });
   });
 });
 
