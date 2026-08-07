@@ -439,30 +439,42 @@ take the write off the device's clock) cost as differently as they perform.
 
 ### Phase 6 — Group authoring
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-6.md`.
 
-`Group` (called `Container` when this phase was first scoped) has been schema-only since
+`Group` (called `Container` when this phase was first scoped) had been schema-only since
 Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were implemented by the
-Phase 3 matcher and have been unreachable ever since, because no rule declares either and
-nothing in the UI creates a group or assigns a child to one. Scoping found the command
-layer, the diff and the content hash already treat a group as a first-class citizen —
-`setGroup` has been a working command since Phase 3.5, built for `DesignDiff` completeness
-rather than authoring. What's missing is almost entirely the board affordance, the render
-treatment, the inspector panel, and the one rule this was always for.
+Phase 3 matcher and sat unreachable, because no rule declared either and nothing in the UI
+created a group or assigned a child to one. Scoping found the command layer, the diff and
+the content hash already treated a group as a first-class citizen — `setGroup` had been a
+working command since Phase 3.5, built for `DesignDiff` completeness rather than
+authoring — so most of this phase was the board affordance, the render treatment and the
+inspector panel, not new schema.
 
-`Group.tags` replaced a closed `kind` enum before this phase started building: the same
-open/closed split `TrafficSegment` already draws between its free `id` and its closed
-`kind`, except a group needed the open half to be able to carry several at once — "trust
-zone" and "payments-team" both apply to the same box, which one closed `kind` could not
-express. `SUGGESTED_GROUP_TAGS` (`deployment`, `trust_zone`, `ownership`, `logical`) are
-what the authoring UI offers as starter chips, not an exhaustive list.
+| Step                                                          | State |
+| ------------------------------------------------------------- | ----- |
+| 0. Schema gaps — `removeGroup`, decide nesting for this phase | done  |
+| 1. Board — select, group, dissolve                            | done  |
+| 2. Render — the flat group panel                              | done  |
+| 3. Inspector — the group panel                                | done  |
+| 4. The rule — pick one, ship it                               | done  |
+| 5. Corpus and tests                                           | done  |
 
-The visual vocabulary needs a genuine correction, not just new code: the aesthetic used to
-call for "tilted group planes," another project-era copy from the pitched-camera era, and the
+Cmd/Ctrl+G groups two or more selected nodes; the board draws a rounded, flat panel
+behind the members — rounded is the one deliberate shape difference from a node's own
+square-cornered card, so a group's panel never reads as an oversized node under a camera
+with no side to extrude one into. `spof.replicas-share-deployment` is the first shipped
+rule to declare `inGroup`, closing the "implemented and never exercised" gap Phase 3
+left: a node with `replicas > 1` inside a `deployment`-tagged group, which needed no
+aggregation across siblings once the milestone's own phrase — "these replicas share a
+box" — was read literally as a claim about one node's own count.
+
+Nesting landed narrower than scoped: `setGroup` still accepts a group id in `children`,
+but no UI creates that shape, and the matcher stays direct-membership-only. `Group.tags`
+replaced a closed `kind` enum before this phase started building — see the entry above —
+and the visual vocabulary got a genuine correction to match: `CLAUDE.md` now says "flat
+group panels" rather than the pitched-camera-era "tilted group planes," since the
 square-on reversal (2026-08-03) made a tilted floor plane inexpressible on its own terms.
-`CLAUDE.md` now says "flat group panels" — a group is a region on the same z = 0 plane
-everything else already draws on, not a floor.
 
 ### Phase 7 — Async latency semantics
 
@@ -487,13 +499,31 @@ of tries first (`walkedOutEdges` leaned on `walkNode`'s own internal vocabulary;
 `isWaitEligible`), which is its own small lesson: a name earns its final shape by sitting
 next to what it pairs with, not in isolation.
 
+### Phase 8 — Import from Kubernetes manifests
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-8.md`. The first phase without a pre-existing scope to inherit — every
+phase through 7 was named by an earlier phase's own deferral or by the original product
+sketch, and this one is picked fresh from "Not scheduled" below, once that list stopped
+naming anything else more pressing.
+
+`NodeInstance`/`Edge` have carried a `provenance` sidecar since Phase 0, unused, with its
+own schema comment naming the reason: "import is post-v1." Of the three sources "Not
+scheduled" bundled together — a repo, IaC, OTel — Kubernetes manifests are the narrowest
+honest slice: the registry's seven components are a small enough surface that resource
+mapping is a lookup table, `Service` selectors give real structural edges Terraform mostly
+doesn't, and `yaml` is already a dependency. Terraform, OTel and source analysis all stay
+explicitly out of scope for this phase — see `docs/MILESTONE-8.md`'s own list.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
 - Team mode and the ownership layer — the paid version, and the least explored
-- Import from a repo, IaC or OTel — shapes the roadmap story more than the code
+- ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8:** Kubernetes
+  manifests first. Terraform, OTel and source analysis stay unscheduled — see
+  `docs/MILESTONE-8.md`
 - LLM narration and grading. Explains and grades only; it never touches numbers
 - ~~Registry validator CI~~ — landed early, as schema checks rather than a
   separate script. A contributor now sees the failure at build, not in review

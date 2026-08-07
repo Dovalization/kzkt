@@ -29,7 +29,12 @@ a number against reality.
 | `docs/MILESTONE-1.md`   | Phase 1 in detail — tasks and acceptance criteria. Closed.                     |
 | `docs/MILESTONE-2.md`   | Phase 2 in detail — retries and the fixed point. Closed.                       |
 | `docs/MILESTONE-3.md`   | Phase 3 in detail — rules, the matcher, interrogation. Closed.                 |
-| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Scoped.                  |
+| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Closed.                  |
+| `docs/MILESTONE-4.5.md` | Phase 4.5 in detail — the submission gate and an exercise set. Closed.         |
+| `docs/MILESTONE-5.md`   | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                     |
+| `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                   |
+| `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                           |
+| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Scoped.                  |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
