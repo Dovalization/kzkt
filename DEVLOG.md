@@ -1348,3 +1348,99 @@ would have stopped a `node:fs`. None of those were bugs yet. All of them were ha
 mistaken for guarantees, and the difference only shows up when something tests them.
 
 745 tests, up from 681. Phase 4.5 is closed.
+
+## Phase 6 — Group authoring, and the machinery that was already waiting for it
+
+A group stops being schema-only. Select two or more nodes, press Cmd/Ctrl+G, and they
+draw inside a panel; the inspector renames it, tags it, and adds or removes a child;
+Backspace/Delete on the group dissolves it; and `spof.replicas-share-deployment` is the
+first shipped rule to read a tag a person wrote down.
+
+### Most of this phase had already been built, by a phase that didn't need it
+
+`setGroup` was a working, tested command since Phase 3.5 — `DesignDiff` needed
+`groupsChanged` for its own completeness, and that is the only reason it exists.
+`NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were wired into the matcher
+since Phase 3. Content hash and integrity already treated a group as real. None of it
+had a caller. Scoping this phase mostly meant finding the one real gap in a command
+layer that looked finished — nothing deleted a group once created — and then building
+three surfaces (board, render, inspector) on top of machinery that had been sitting
+there, tested and unreachable, for three phases.
+
+### The rename that had to happen before this one could start
+
+`Container` collided with the real thing this tool's whole subject matter is about, and
+the collision was already visible in the codebase — `board-view.ts` imported PixiJS's
+own `Container` display-list class beside the unrelated design-schema type of the same
+name. `Group` is what every other diagramming tool already calls this. The closed
+`kind` enum opened into `Group.tags: string[]` at the same moment, on the same
+`TrafficSegment.id`/`kind` precedent: `SUGGESTED_GROUP_TAGS` are starter chips now, not
+an exhaustive list a group has to pick one from. Cheapest possible moment for both —
+nothing had ever authored either field, so no real design's data needed migrating.
+
+### Multi-node drag didn't exist, and group-drag needed it to
+
+`Gesture.move` carried a single `nodeId`. Grabbing a node already inside a
+multi-selection dragged only that one node out from under the others — a real, general
+gap flagged directly rather than discovered by testing groups. Widening `nodeId` to
+`nodeIds: readonly string[]` fixed both problems in one move: a marquee-selected group
+of nodes now drags together, and a board-drawn group's own region drags its members
+through the exact same gesture, resolved once at pointer-down via
+`groupMemberNodeIds` and handed to the same code path. Group-drag needed no dragging
+logic of its own because ordinary multi-select drag hadn't been finished yet.
+
+### Picking a group's region has to lose to everything drawn on top of it
+
+`groupAt` is the last thing `pickAt` checks, after every node and edge, because a group
+draws behind everything else — paint order and pick order have to agree, or clicking a
+node you can see hits the group hidden behind it instead. An early pass had this
+backwards. The same discipline caught a real gap one layer up: `groupBounds` and
+`groupMemberNodeIds` both recurse, because `Group.children` can name another group and
+`setGroup` validates a named `parent` exists but never that `children` stays acyclic — a
+hand-built or corrupted design can have A contain B contain A. Invariant 6 says every
+design stays renderable regardless, so both functions carry a `visited` set and return
+`null` / `[]` on re-entry rather than recursing forever, tested against exactly that
+cycle.
+
+### One shape decision, forced by a camera invariant from three phases ago
+
+The square-on camera has no side to extrude a group into — CLAUDE.md's aesthetic line
+used to say "tilted group planes," written when the board still had a pitched camera and
+a real vanishing point, and that phrase stopped being expressible the day the camera
+went square-on. A group is a flat, rounded, filled-and-outlined region at z = 0, and
+rounded is the one deliberate shape difference from a node's own square-cornered card —
+the thing that keeps a group's panel from reading as an oversized node once one sits
+behind several.
+
+### Selecting a group did not, at first, look like it addressed anything
+
+The panel highlighted on selection; its member nodes did not, and clicking a group read
+as a click that missed. `highlightedNodeIds` is a render-only union of the true node
+selection and every selected group's members, resolved in `board-view.ts`'s own frame
+loop and never written back into `InteractionState.selection.nodes` — the actual
+selection stays exactly what was clicked, so the inspector, Delete and the undo log
+never learn that a node was merely painted as addressed rather than selected. Two
+things that look like the same fact — "this is selected" and "this is drawn as
+selected" — turned out to need staying two facts.
+
+### The rule needed no counting, once the milestone's own phrase was read literally
+
+The matcher has no way to count siblings — `NodePredicate` sees one node at a time, on
+purpose, and "if a check can't be expressed here it probably belongs in the solver as a
+derived metric, not in a rule." The scoping note's own phrase was "these REPLICAS share
+a box," and read literally rather than as "these several components," that is a claim
+about one node's own `replicas` against its own group tag — no second node required,
+no aggregation, no solver work. `spof.replicas-share-deployment` fires on a node with
+`replicas > 1` inside a `deployment`-tagged group: the count that was supposed to buy
+availability is undermined by the box it was declared to share. It is deliberately
+disjoint from `spof.single-instance-store` (`replicas: { eq: 1 }` there,
+`{ gt: 1 }` here) rather than a stricter version of it, so the two never have to
+arbitrate which one a node's face should show. Shipping it also retired a stale claim:
+`groupFrom`'s own doc comment said no shipped rule would ever declare `inGroup`, and it
+was wrong the moment this one did.
+
+11 rules, up from 10. `tests/rule-predicates.test.ts` gained direct coverage of both
+`inGroup` and `crossesGroup`, in isolation, closing the "implemented and never
+exercised" gap independent of whether a shipped rule used either — which, now, one does.
+
+821 tests, up from 774. Phase 6 is closed.

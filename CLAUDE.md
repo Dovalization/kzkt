@@ -290,19 +290,22 @@ Don't resolve these silently — flag them.
   currency in `scenario/slo.ts`, which is already the unit-conversion seam. `solve()` never
   sees a currency, so the engine's claim stays comparative — which is the only claim it can
   honestly make. `docs/MILESTONE-5.md`
-- **Group authoring.** Groups are visual grouping only — nothing in the UI
-  creates one or assigns a child. `NodePredicate.inGroup` and
-  `EdgePredicate.crossesGroup` are implemented by the Phase 3 matcher and declared
-  by no rule for exactly that reason: a rule that matches nothing reads as coverage.
-  Half the interesting checks — what fails together, what crosses a trust boundary —
-  are waiting on this. `docs/MILESTONE-3.md` §2 (written when this was called
-  `Container` and `kind` was a closed enum — see `docs/MILESTONE-6.md` for both
-  renames). **Scoped as Phase 6, not yet started — `docs/MILESTONE-6.md`.** `Group.tags`
-  is an open set, the same split `TrafficSegment.id`/`kind` already draws — a group
-  carries any number of tags rather than exactly one of four, and
-  `SUGGESTED_GROUP_TAGS` (`deployment`, `trust_zone`, `ownership`, `logical`) are
-  starter suggestions, not an enum. Nesting semantics, and how tags relate to
-  `NodeInstance.owners`, stay open questions in the milestone doc, not settled here.
+- ~~**Group authoring.**~~ — **resolved (2026-08-06): Phase 6.** Selecting two or
+  more nodes and pressing Cmd/Ctrl+G groups them; the board draws a flat panel behind
+  the members (rounded, unlike a node's square-cornered card — the one deliberate
+  shape difference) and highlights every member when the group itself is selected;
+  the inspector renames the group, offers `SUGGESTED_GROUP_TAGS` as toggleable chips
+  plus free entry for anything else, and adds or removes a node child; Backspace/Delete
+  on a selected group dissolves it (`removeGroup` — organisational only, its children
+  survive, only ungrouped). Authoring only ever adds or removes NODE children — a
+  group can still name another group in `children` (nesting is schema-legal, and
+  `setGroup` accepts it), but no UI creates that shape, matching the decision to leave
+  the matcher direct-membership-only rather than build a picker for a question nobody
+  can ask through the UI yet. `spof.replicas-share-deployment` is the first shipped
+  rule to declare `inGroup`, closing the gap `docs/MILESTONE-3.md` §2 named: "the rule
+  that would say something new is most likely a container-shaped one." Reconciling
+  `Group.tags`'s `"ownership"` with `NodeInstance.owners` stays open, decided at the
+  Phase 6 gate to stay that way rather than being settled here. `docs/MILESTONE-6.md`
 - ~~**Multi-segment workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
   panel adds, edits and removes segments, `Edge.carries` has checkboxes, and
   `cache.on-write-path` ships — keyed on `TrafficSegment.kind` rather than on a

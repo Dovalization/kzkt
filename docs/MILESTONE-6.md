@@ -13,14 +13,14 @@ was always for.
 
 ## Status
 
-| Step                                                          | State   |
-| ------------------------------------------------------------- | ------- |
-| 0. Schema gaps — `removeGroup`, decide nesting for this phase | planned |
-| 1. Board — select, group, dissolve                            | planned |
-| 2. Render — the flat group panel                              | planned |
-| 3. Inspector — the group panel                                | planned |
-| 4. The rule — pick one, ship it                               | planned |
-| 5. Corpus and tests                                           | planned |
+| Step                                                          | State |
+| ------------------------------------------------------------- | ----- |
+| 0. Schema gaps — `removeGroup`, decide nesting for this phase | done  |
+| 1. Board — select, group, dissolve                            | done  |
+| 2. Render — the flat group panel                              | done  |
+| 3. Inspector — the group panel                                | done  |
+| 4. The rule — pick one, ship it                               | done  |
+| 5. Corpus and tests                                           | done  |
 
 ---
 
@@ -125,15 +125,15 @@ components share a deployment."
 
 ## Decisions to confirm at the gate
 
-Proposed, not settled.
+Confirmed at the Phase 6 gate. Four landed as proposed; nesting landed narrower.
 
-| Question                                                  | Proposed                                                                                                                         | Reasoning                                                                                                                                                                                                                                       |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nesting (`parent`, and what `inGroup` means transitively) | Authoring can set `parent` (create a group inside another); the matcher stays direct-membership-only, unchanged.                 | Matches Phase 3's own deferral exactly — decide transitivity once a real design has nesting in it to test against, which this phase is what finally creates. Authoring and matching are separable; shipping the first doesn't force the second. |
-| Which tag gets the first rule                             | `deployment`, via a co-location / blast-radius check.                                                                            | The most concrete of the four — "these replicas share a box" is a topology fact. `trust_zone` needs a judgement about what "crossing" means with no auth/encryption modelling anywhere in the schema to back it up.                             |
-| `owners` vs. an `"ownership"` tag                         | Keep both. Authoring treats `"ownership"` identically to any other suggested tag. Do not reconcile the two fields in this phase. | Reconciling now means answering "is ownership per-node or per-group" with zero real designs using either to learn from. Answering it here would be a product decision dressed as a schema cleanup.                                              |
-| Visual treatment                                          | Flat outlined/filled rounded region at z = 0, behind member nodes.                                                               | The camera invariant leaves no other option; the correction already landed in `CLAUDE.md` this session.                                                                                                                                         |
-| `removeGroup`                                             | New command, same shape as `removeNode` — evict, then delete.                                                                    | A real, independent gap: a group created today can never be deleted.                                                                                                                                                                            |
+| Question                                                  | Landed                                                                                                                                                                                                                                                      | Reasoning                                                                                                                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nesting (`parent`, and what `inGroup` means transitively) | Narrower than proposed: `setGroup` still accepts a group id in `children` (schema-legal), but no UI creates that shape — the inspector adds and removes NODE children only, and nothing sets `parent`. The matcher stays direct-membership-only, unchanged. | The picker this would need has nowhere else in the app to model after, and building one for an authoring path nothing else exposes would be UI for a question nobody can ask through the app yet — a stronger form of the same deferral Phase 3 made. |
+| Which tag gets the first rule                             | `deployment`, via `spof.replicas-share-deployment` — a node with `replicas > 1` inside a `deployment`-tagged group.                                                                                                                                         | The most concrete of the four — "these replicas share a box" is a topology fact, and it needed no aggregation across siblings: a node's own replica count against its own group tag says it.                                                          |
+| `owners` vs. an `"ownership"` tag                         | Keep both. Authoring treats `"ownership"` identically to any other suggested tag. Not reconciled.                                                                                                                                                           | Reconciling now means answering "is ownership per-node or per-group" with zero real designs using either to learn from. Answering it here would be a product decision dressed as a schema cleanup.                                                    |
+| Visual treatment                                          | Flat, rounded, filled-and-outlined region at z = 0, behind member nodes — rounded so a group's panel never reads as an oversized node, since a node's own card is traced with square corners.                                                               | The camera invariant leaves no other option; the correction already landed in `CLAUDE.md` this session.                                                                                                                                               |
+| `removeGroup`                                             | New command, same shape as `removeNode` — evict, then delete. Reachable from Backspace/Delete on a selected group; no button in the inspector, matching the node and edge panels, neither of which has one either.                                          | A real, independent gap: a group created today can never be deleted.                                                                                                                                                                                  |
 
 ---
 
