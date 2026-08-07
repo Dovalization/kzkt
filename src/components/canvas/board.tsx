@@ -264,6 +264,7 @@ export function Board() {
         camera: framed ?? camera,
         selection: selection.nodes,
         selectedEdges: selection.edges,
+        selectedGroups: selection.groups,
         edgeFindings: edgeFindingsRef.current,
         edgeMarks: edgeMarksRef.current,
         nodeFindings: nodeFindingsRef.current,
@@ -293,7 +294,11 @@ export function Board() {
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
       if (state.camera !== previous.camera) update({ camera: state.camera });
       if (state.selection !== previous.selection) {
-        update({ selection: state.selection.nodes, selectedEdges: state.selection.edges });
+        update({
+          selection: state.selection.nodes,
+          selectedEdges: state.selection.edges,
+          selectedGroups: state.selection.groups,
+        });
       }
       if (state.hovered !== previous.hovered) update({ hovered: state.hovered });
       // The predicate reads this itself, but only when a frame is already being

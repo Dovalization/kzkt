@@ -19,6 +19,7 @@ import { PALETTE } from "@/shared/lib/palette";
 import { drawBoard } from "./board-layer";
 import { drawEdges, edgeBadges } from "./edge-layer";
 import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
+import { drawGroups, highlightedNodeIds } from "./group-layer";
 import { drawLabels, type NodeLabels } from "./node-labels";
 import {
   asyncIcon,
@@ -77,6 +78,8 @@ export interface BoardViewState {
   selection: ReadonlySet<string>;
   /** Kept apart from `selection` because the inspector treats edges differently. */
   selectedEdges: ReadonlySet<string>;
+  /** Kept apart from `selection` for the same reason `selectedEdges` is. */
+  selectedGroups: ReadonlySet<string>;
   /**
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.
@@ -188,6 +191,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   // derives its own screen-space geometry from the projector instead.
   const world = new Container();
   const board = new Graphics();
+  const groups = new Graphics();
   const edges = new Graphics();
   const nodes = new Graphics();
   const icons = new Container();
@@ -207,7 +211,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, edges, nodes, icons, labels, overlay);
+  world.addChild(board, groups, edges, nodes, icons, labels, overlay);
   app.stage.addChild(world);
 
   const loop: LoopState = {
@@ -220,6 +224,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     pending: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
+    selectedGroups: new Set(),
     edgeFindings: new Map(),
     edgeMarks: new Map(),
     nodeFindings: new Map(),
@@ -261,6 +266,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const projector = createProjector(loop.camera, screen);
     drawBoard(board, projector, loop.camera, screen);
 
+    if (loop.design) drawGroups(groups, projector, loop.design, loop.selectedGroups);
+    else groups.clear();
+
     const drawables = loop.design
       ? drawableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
@@ -285,7 +293,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       nodes,
       projector,
       drawables,
-      loop.selection,
+      loop.design
+        ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
+        : loop.selection,
       hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
       loop.nodeFindings,

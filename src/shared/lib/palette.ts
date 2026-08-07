@@ -21,6 +21,17 @@ export const PALETTE = {
   nodeHeader: 0x1b2e42,
   nodeStroke: 0x2b6c8f,
   nodeSelected: 0x7dd3fc,
+  /**
+   * A group's flat panel — behind its member nodes on the z = 0 plane, so it
+   * has to read as a wash rather than a face. Between `field` and `nodeFill`
+   * rather than matching either: brighter than the field it sits on, dimmer
+   * than the nodes it sits behind, so the overlap never reads as a second
+   * node. `nodeSelected` doubles as a group's selected stroke too — one
+   * selection colour across the board, not a second one invented for a
+   * second kind of thing.
+   */
+  groupFill: 0x101c2c,
+  groupStroke: 0x2c5674,
   marquee: 0x38bdf8,
   stepperFill: 0x1c3348,
   stepperMark: 0x9fd8f2,
