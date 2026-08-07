@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+
+import { isK8sWorkload, parseManifests } from "@/design/kubernetes-import/manifest";
+
+/**
+ * Manifest reading, Phase 8 step 0. A manifest set is untrusted, user-supplied
+ * text arriving at runtime with no build-time gate ahead of it — the property
+ * under test throughout is that `parseManifests` never throws and always
+ * returns whatever it could recognize, rather than failing the whole upload
+ * over one bad or irrelevant document.
+ */
+
+const DEPLOYMENT = `
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-api
+  labels:
+    app: checkout-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: checkout-api
+  template:
+    metadata:
+      labels:
+        app: checkout-api
+    spec:
+      containers:
+        - name: checkout-api
+          image: example/checkout-api:1.2.3
+          env:
+            - name: ORDERS_DB_HOST
+              value: orders-db
+`;
+
+const STATEFUL_SET = `
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: orders-db
+spec:
+  replicas: 3
+  serviceName: orders-db
+  selector:
+    matchLabels:
+      app: orders-db
+  template:
+    metadata:
+      labels:
+        app: orders-db
+    spec:
+      containers:
+        - name: orders-db
+          image: postgres:16
+`;
+
+const SERVICE = `
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db
+spec:
+  selector:
+    app: orders-db
+  ports:
+    - port: 5432
+`;
+
+const INGRESS = `
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: checkout-ingress
+spec:
+  rules:
+    - host: checkout.example.com
+      http:
+        paths:
+          - backend:
+              service:
+                name: checkout-api
+`;
+
+const CONFIG_MAP = `
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feature-flags
+data:
+  new-checkout: "true"
+`;
+
+describe("parseManifests", () => {
+  it("parses a single Deployment", () => {
+    const resources = parseManifests(DEPLOYMENT);
+
+    expect(resources).toHaveLength(1);
+    expect(resources[0]).toMatchObject({ kind: "Deployment", metadata: { name: "checkout-api" } });
+  });
+
+  it("parses a StatefulSet, a Service and an Ingress", () => {
+    expect(parseManifests(STATEFUL_SET)[0]).toMatchObject({ kind: "StatefulSet" });
+    expect(parseManifests(SERVICE)[0]).toMatchObject({ kind: "Service" });
+    expect(parseManifests(INGRESS)[0]).toMatchObject({ kind: "Ingress" });
+  });
+
+  it("reads every `---`-separated document in one text", () => {
+    const bundle = [DEPLOYMENT, SERVICE, STATEFUL_SET].join("\n---\n");
+    const resources = parseManifests(bundle);
+
+    expect(resources.map((resource) => resource.kind)).toEqual([
+      "Deployment",
+      "Service",
+      "StatefulSet",
+    ]);
+  });
+
+  it("silently omits a kind this importer does not read", () => {
+    // Not a reportable skip — nothing here ever claimed to place a ConfigMap.
+    // Only a Deployment/StatefulSet unmappable to a component is reportable,
+    // and that happens a step later, once there is a component table.
+    const bundle = [CONFIG_MAP, DEPLOYMENT].join("\n---\n");
+
+    expect(parseManifests(bundle)).toHaveLength(1);
+  });
+
+  it("skips a malformed document but keeps reading the ones around it", () => {
+    const malformed = "kind: [this is not valid YAML {{";
+    const bundle = [DEPLOYMENT, malformed, SERVICE].join("\n---\n");
+
+    const resources = parseManifests(bundle);
+    expect(resources.map((resource) => resource.kind)).toEqual(["Deployment", "Service"]);
+  });
+
+  it("skips an empty document between separators", () => {
+    const bundle = `${DEPLOYMENT}\n---\n\n---\n${SERVICE}`;
+
+    expect(parseManifests(bundle).map((resource) => resource.kind)).toEqual([
+      "Deployment",
+      "Service",
+    ]);
+  });
+
+  it("tolerates fields this schema does not name", () => {
+    // StatefulSet's own `serviceName` above, and Deployment's `spec.strategy`
+    // here — real manifests carry far more than four kinds ever read.
+    const withExtraFields = DEPLOYMENT.replace(
+      "spec:\n  replicas: 3",
+      "spec:\n  replicas: 3\n  strategy:\n    type: RollingUpdate",
+    );
+
+    expect(parseManifests(withExtraFields)).toHaveLength(1);
+  });
+
+  it("never throws, even on text that is not YAML at all", () => {
+    expect(() => parseManifests("not yaml at all: {{{")).not.toThrow();
+    expect(() => parseManifests("")).not.toThrow();
+    expect(parseManifests("")).toEqual([]);
+  });
+
+  it("reads Kubernetes' own replica default as absent, not as 1", () => {
+    // Resolving "absent means 1" is a later step's job — this schema states
+    // only what the manifest actually says.
+    const noReplicas = DEPLOYMENT.replace("  replicas: 3\n", "");
+
+    const [deployment] = parseManifests(noReplicas);
+    expect(
+      deployment && isK8sWorkload(deployment) ? deployment.spec.replicas : undefined,
+    ).toBeUndefined();
+  });
+});
+
+describe("isK8sWorkload", () => {
+  it("is true for a Deployment and a StatefulSet", () => {
+    const [deployment] = parseManifests(DEPLOYMENT);
+    const [statefulSet] = parseManifests(STATEFUL_SET);
+    if (!deployment || !statefulSet) throw new Error("expected both fixtures to parse");
+
+    expect(isK8sWorkload(deployment)).toBe(true);
+    expect(isK8sWorkload(statefulSet)).toBe(true);
+  });
+
+  it("is false for a Service and an Ingress", () => {
+    const [service] = parseManifests(SERVICE);
+    const [ingress] = parseManifests(INGRESS);
+    if (!service || !ingress) throw new Error("expected both fixtures to parse");
+
+    expect(isK8sWorkload(service)).toBe(false);
+    expect(isK8sWorkload(ingress)).toBe(false);
+  });
+});
