@@ -24,7 +24,7 @@ import type { Command } from "@/design/history";
 export interface DirtySet {
   nodes: Set<string>;
   edges: Set<string>;
-  containers: Set<string>;
+  groups: Set<string>;
 }
 
 /**
@@ -52,7 +52,7 @@ type CommandOf<Op extends Command["op"]> = Extract<Command, { op: Op }>;
 const dirtySet = (parts: Partial<DirtySet>): DirtySet => ({
   nodes: parts.nodes ?? new Set(),
   edges: parts.edges ?? new Set(),
-  containers: parts.containers ?? new Set(),
+  groups: parts.groups ?? new Set(),
 });
 
 export const emptyDirty = (): DirtySet => dirtySet({});
@@ -62,13 +62,13 @@ export const wholeDesignDirty = (design: Design): DirtySet =>
   dirtySet({
     nodes: new Set(design.nodes.map((node) => node.id)),
     edges: new Set(design.edges.map((edge) => edge.id)),
-    containers: new Set((design.containers ?? []).map((container) => container.id)),
+    groups: new Set((design.groups ?? []).map((group) => group.id)),
   });
 
 export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
   nodes: new Set([...left.nodes, ...right.nodes]),
   edges: new Set([...left.edges, ...right.edges]),
-  containers: new Set([...left.containers, ...right.containers]),
+  groups: new Set([...left.groups, ...right.groups]),
 });
 
 const requireNode = (design: Design, op: Command["op"], nodeId: string): NodeInstance => {
@@ -145,18 +145,18 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
     (edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId,
   );
   const orphanedIds = new Set(orphaned.map((edge) => edge.id));
-  const containers = design.containers ?? [];
-  const evicted = containers.filter((container) => container.children.includes(command.nodeId));
+  const groups = design.groups ?? [];
+  const evicted = groups.filter((group) => group.children.includes(command.nodeId));
 
   const withoutNode: Design = {
     ...design,
     nodes: design.nodes.filter((node) => node.id !== command.nodeId),
     edges: design.edges.filter((edge) => !orphanedIds.has(edge.id)),
-    ...(design.containers
+    ...(design.groups
       ? {
-          containers: containers.map((container) => ({
-            ...container,
-            children: container.children.filter((child) => child !== command.nodeId),
+          groups: groups.map((group) => ({
+            ...group,
+            children: group.children.filter((child) => child !== command.nodeId),
           })),
         }
       : {}),
@@ -174,7 +174,7 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
         ...orphaned.flatMap((edge) => [edge.from.node, edge.to.node]),
       ]),
       edges: orphanedIds,
-      containers: new Set(evicted.map((container) => container.id)),
+      groups: new Set(evicted.map((group) => group.id)),
     }),
   };
 };
@@ -321,45 +321,45 @@ const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResu
   };
 };
 
-const setContainer = (design: Design, command: CommandOf<"setContainer">): CommandResult => {
-  const { container } = command;
-  const containers = design.containers ?? [];
+const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult => {
+  const { group } = command;
+  const groups = design.groups ?? [];
   const isNode = (id: string) => design.nodes.some((node) => node.id === id);
 
-  container.children.forEach((child) => {
-    if (isNode(child) || containers.some((candidate) => candidate.id === child)) return;
+  group.children.forEach((child) => {
+    if (isNode(child) || groups.some((candidate) => candidate.id === child)) return;
     throw new CommandError(
-      "setContainer",
-      `\`${container.id}\` claims a child \`${child}\` that is not in this design`,
+      "setGroup",
+      `\`${group.id}\` claims a child \`${child}\` that is not in this design`,
     );
   });
 
-  if (container.parent && !containers.some((candidate) => candidate.id === container.parent)) {
+  if (group.parent && !groups.some((candidate) => candidate.id === group.parent)) {
     throw new CommandError(
-      "setContainer",
-      `\`${container.id}\` names a parent \`${container.parent}\` that is not in this design`,
+      "setGroup",
+      `\`${group.id}\` names a parent \`${group.parent}\` that is not in this design`,
     );
   }
 
-  const existing = containers.find((candidate) => candidate.id === container.id);
+  const existing = groups.find((candidate) => candidate.id === group.id);
   const before = existing?.children ?? [];
   // A node draws differently inside a box than outside one, so anything that
   // joined or left repaints even though nothing about it changed.
   const moved = [
-    ...container.children.filter((child) => !before.includes(child)),
-    ...before.filter((child) => !container.children.includes(child)),
+    ...group.children.filter((child) => !before.includes(child)),
+    ...before.filter((child) => !group.children.includes(child)),
   ];
 
   return {
     design: {
       ...design,
-      containers: existing
-        ? containers.map((candidate) => (candidate.id === container.id ? container : candidate))
-        : [...containers, container],
+      groups: existing
+        ? groups.map((candidate) => (candidate.id === group.id ? group : candidate))
+        : [...groups, group],
     },
     dirty: dirtySet({
       nodes: new Set(moved.filter(isNode)),
-      containers: new Set([container.id, ...moved.filter((child) => !isNode(child))]),
+      groups: new Set([group.id, ...moved.filter((child) => !isNode(child))]),
     }),
   };
 };
@@ -409,8 +409,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return removeEdge(design, command);
     case "patchEdge":
       return patchEdge(design, command);
-    case "setContainer":
-      return setContainer(design, command);
+    case "setGroup":
+      return setGroup(design, command);
     case "move":
       return move(design, command);
     // A batch is a fold, which is what `applyCommands` already is. It is also

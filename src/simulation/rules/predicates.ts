@@ -1,7 +1,7 @@
 import { declaredValues } from "../solver/by-segment";
 
 import type { RuleContext } from "./context";
-import type { Container, Edge, NodeInstance } from "@/design/design";
+import type { Edge, Group, NodeInstance } from "@/design/design";
 import type { ComponentDef, ParamSpec } from "@/registry/component";
 import type { EdgePredicate, NodePredicate, NumericPredicate } from "@/registry/rule";
 import type { TrafficSegmentKind } from "@/simulation/workload";
@@ -102,22 +102,17 @@ const matchesParams = (
   });
 
 /**
- * Direct membership only — a node inside a container nested in a trust zone is
+ * Direct membership only — a node inside a group nested in a trust zone is
  * not treated as being in the trust zone.
  *
- * Unreachable today and honest about it: nothing in the UI creates a container
- * or assigns a child, so no shipped rule declares `inContainer`, and a
+ * Unreachable today and honest about it: nothing in the UI creates a group
+ * or assigns a child, so no shipped rule declares `inGroup`, and a
  * transitive walk here would be untested machinery answering a question nobody
- * can ask yet. When container authoring lands, decide nesting then — with a
+ * can ask yet. When group authoring lands, decide nesting then — with a
  * design that has nesting in it to decide against.
  */
-const containerOf = (
-  nodeId: string,
-  kind: Container["kind"],
-  containers: Container[],
-): string | undefined =>
-  containers.find((container) => container.kind === kind && container.children.includes(nodeId))
-    ?.id;
+const groupFrom = (nodeId: string, tag: string, groups: Group[]): string | undefined =>
+  groups.find((group) => group.tags.includes(tag) && group.children.includes(nodeId))?.id;
 
 export const matchesNode = (
   node: NodeInstance,
@@ -147,8 +142,8 @@ export const matchesNode = (
     ifStated(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
-      where.inContainer,
-      (want) => containerOf(node.id, want.kind, context.design.containers ?? []) !== undefined,
+      where.inGroup,
+      (want) => groupFrom(node.id, want.tag, context.design.groups ?? []) !== undefined,
     )
   );
 };
@@ -214,7 +209,7 @@ export const matchesEdge = (
   context: RuleContext,
 ): boolean => {
   const where = predicate.edge;
-  const containers = context.design.containers ?? [];
+  const groups = context.design.groups ?? [];
   // Absent for an edge the solver did not reach. `matchesPredicate` never matches
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.
@@ -237,10 +232,8 @@ export const matchesEdge = (
     ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
     ifStated(
-      where.crossesContainer,
-      (kind) =>
-        containerOf(edge.from.node, kind, containers) !==
-        containerOf(edge.to.node, kind, containers),
+      where.crossesGroup,
+      (tag) => groupFrom(edge.from.node, tag, groups) !== groupFrom(edge.to.node, tag, groups),
     ) &&
     matchesEndpoint(edge.from.node, where.from, context) &&
     matchesEndpoint(edge.to.node, where.to, context)

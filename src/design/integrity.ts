@@ -45,8 +45,8 @@ const duplicateProblems = (design: Design): IntegrityProblem[] =>
   [
     ...duplicates(design.nodes.map((node) => node.id)).map((id) => ["node", id] as const),
     ...duplicates(design.edges.map((edge) => edge.id)).map((id) => ["edge", id] as const),
-    ...duplicates((design.containers ?? []).map((container) => container.id)).map(
-      (id) => ["container", id] as const,
+    ...duplicates((design.groups ?? []).map((group) => group.id)).map(
+      (id) => ["group", id] as const,
     ),
   ].map(([kind, id]) => ({
     subject: id,
@@ -117,25 +117,25 @@ const edgeProblems = (design: Design): IntegrityProblem[] => {
   );
 };
 
-const containerProblems = (design: Design): IntegrityProblem[] => {
-  const containers = design.containers ?? [];
+const groupProblems = (design: Design): IntegrityProblem[] => {
+  const groups = design.groups ?? [];
   const known = new Set([
     ...design.nodes.map((node) => node.id),
-    ...containers.map((container) => container.id),
+    ...groups.map((group) => group.id),
   ]);
 
-  return containers.flatMap((container) => [
-    ...container.children
+  return groups.flatMap((group) => [
+    ...group.children
       .filter((child) => !known.has(child))
       .map((child) => ({
-        subject: container.id,
+        subject: group.id,
         detail: `claims a child \`${child}\` that is not in this design`,
       })),
-    ...(container.parent && !known.has(container.parent)
+    ...(group.parent && !known.has(group.parent)
       ? [
           {
-            subject: container.id,
-            detail: `names a parent \`${container.parent}\` that is not in this design`,
+            subject: group.id,
+            detail: `names a parent \`${group.parent}\` that is not in this design`,
           },
         ]
       : []),
@@ -158,7 +158,7 @@ export function findIntegrityProblems(
     ...nodeProblems(design, components),
     ...edgeProblems(design),
     ...portProblems(design, components),
-    ...containerProblems(design),
+    ...groupProblems(design),
   ];
 }
 

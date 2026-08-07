@@ -78,8 +78,8 @@ describe("applyCommand", () => {
       { op: "addNode", node: node("queue", "storage.nosql") },
       { op: "addEdge", edge: edge("api-queue", "api", "queue") },
       {
-        op: "setContainer",
-        container: { id: "zone", label: "Backend", kind: "trust_zone", children: ["api", "db"] },
+        op: "setGroup",
+        group: { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "db" },
     );
@@ -117,18 +117,18 @@ describe("removeNode", () => {
     expect([...dirty.edges].sort()).toEqual(["api-db", "client-api"]);
   });
 
-  it("evicts it from any container holding it", () => {
+  it("evicts it from any group holding it", () => {
     const { design, dirty } = apply(
       chain(),
       {
-        op: "setContainer",
-        container: { id: "zone", label: "Backend", kind: "trust_zone", children: ["api", "db"] },
+        op: "setGroup",
+        group: { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "api" },
     );
 
-    expect(design.containers?.[0]?.children).toEqual(["db"]);
-    expect([...dirty.containers]).toEqual(["zone"]);
+    expect(design.groups?.[0]?.children).toEqual(["db"]);
+    expect([...dirty.groups]).toEqual(["zone"]);
   });
 
   it("leaves no layout entry behind, and no empty layout either", () => {
@@ -258,35 +258,35 @@ describe("patchEdge", () => {
   });
 });
 
-describe("setContainer", () => {
+describe("setGroup", () => {
   const zone = {
     id: "zone",
     label: "Backend",
-    kind: "trust_zone" as const,
+    tags: ["trust_zone"],
     children: ["api", "db"],
   };
 
   it("dirties the members that joined, not just the box", () => {
-    const { dirty } = apply(chain(), { op: "setContainer", container: zone });
+    const { dirty } = apply(chain(), { op: "setGroup", group: zone });
 
-    expect([...dirty.containers]).toEqual(["zone"]);
+    expect([...dirty.groups]).toEqual(["zone"]);
     expect([...dirty.nodes].sort()).toEqual(["api", "db"]);
   });
 
   it("dirties the members that left when the same box is rewritten", () => {
     const { design, dirty } = apply(
       chain(),
-      { op: "setContainer", container: zone },
-      { op: "setContainer", container: { ...zone, children: ["api"] } },
+      { op: "setGroup", group: zone },
+      { op: "setGroup", group: { ...zone, children: ["api"] } },
     );
 
-    expect(design.containers).toHaveLength(1);
+    expect(design.groups).toHaveLength(1);
     expect([...dirty.nodes].sort()).toEqual(["api", "db"]);
   });
 
   it("refuses a child that is not in the design", () => {
     expect(() =>
-      apply(chain(), { op: "setContainer", container: { ...zone, children: ["ghost"] } }),
+      apply(chain(), { op: "setGroup", group: { ...zone, children: ["ghost"] } }),
     ).toThrow(/child `ghost`/);
   });
 });

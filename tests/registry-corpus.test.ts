@@ -39,7 +39,7 @@ describe("registry/components", () => {
     // engine implements and the palette cannot reach — which is the gap this
     // corpus carried until Phase 4.5: seven simulated, four placeable, and
     // `spof.single-instance-store` naming two archetypes that could not exist.
-    // The same reasoning `CLAUDE.md` applies to `inContainer`: machinery
+    // The same reasoning `CLAUDE.md` applies to `inGroup`: machinery
     // nothing can invoke reads as coverage.
     const covered = new Set([...registry.values()].map((component) => component.archetype));
 

@@ -499,7 +499,7 @@ describe("what the rules deliberately do not say", () => {
  * Phase 3, and until Phase 4.5 `queue` and `stream` named nothing a design could
  * contain — the registry shipped four archetypes of the seven the solver
  * simulates. A matcher arm no component can satisfy is the defect `CLAUDE.md`
- * keeps flagging on `inContainer`: it reads as coverage and tests as nothing.
+ * keeps flagging on `inGroup`: it reads as coverage and tests as nothing.
  *
  * Filling them cost the rule its fourth arm. The two archetypes just made
  * reachable are the two its message fits best, which left `cache` as the only

@@ -91,9 +91,9 @@ const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] 
     ...diff.edgesChanged.map(
       ({ edgeId, patch }) => `${edgeIn(after, now)(edgeId)} — ${Object.keys(patch).join(", ")}`,
     ),
-    ...diff.containersAdded.map((id) => `grouped ${id}`),
-    ...diff.containersRemoved.map((id) => `ungrouped ${id}`),
-    ...diff.containersChanged.map((id) => `regrouped ${id}`),
+    ...diff.groupsAdded.map((id) => `grouped ${id}`),
+    ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),
+    ...diff.groupsChanged.map((id) => `regrouped ${id}`),
   ];
 };
 

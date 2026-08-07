@@ -99,32 +99,32 @@ describe("diffDesigns", () => {
     expect(isEmptyDiff(diffDesigns(CHAIN, nudged))).toBe(true);
   });
 
-  it("reports a container, which no UI can create and the reducer can", () => {
+  it("reports a group, which no UI can create and the reducer can", () => {
     const grouped = after({
-      op: "setContainer",
-      container: { id: "zone", label: "Trust zone", kind: "trust_zone", children: ["db"] },
+      op: "setGroup",
+      group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], children: ["db"] },
     });
 
-    expect(diffDesigns(CHAIN, grouped).containersAdded).toEqual(["zone"]);
+    expect(diffDesigns(CHAIN, grouped).groupsAdded).toEqual(["zone"]);
     expect(
       diffDesigns(
         grouped,
         after(
           {
-            op: "setContainer",
-            container: { id: "zone", label: "Trust zone", kind: "trust_zone", children: ["db"] },
+            op: "setGroup",
+            group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], children: ["db"] },
           },
           {
-            op: "setContainer",
-            container: {
+            op: "setGroup",
+            group: {
               id: "zone",
               label: "Trust zone",
-              kind: "trust_zone",
+              tags: ["trust_zone"],
               children: ["db", "api"],
             },
           },
         ),
-      ).containersChanged,
+      ).groupsChanged,
     ).toEqual(["zone"]);
   });
 });
@@ -135,7 +135,7 @@ describe("diffDesigns", () => {
  * `canonicalDesignForm` is what the storage layer calls "a different design", so
  * a diff reporting nothing about two designs that hash differently is a diff
  * that contradicts the thing deciding identity. This is also what caught the
- * missing container coverage — `setContainer` is a working command with no UI,
+ * missing group coverage — `setGroup` is a working command with no UI,
  * so nobody would have remembered it.
  */
 describe("completeness against the canonical form", () => {
@@ -160,10 +160,10 @@ describe("completeness against the canonical form", () => {
       command: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
     },
     {
-      label: "setContainer",
+      label: "setGroup",
       command: {
-        op: "setContainer",
-        container: { id: "zone", label: "Zone", kind: "deployment", children: ["api"] },
+        op: "setGroup",
+        group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
       },
     },
   ];
@@ -197,7 +197,7 @@ describe("completeness against the canonical form", () => {
       "addEdge",
       "removeEdge",
       "patchEdge",
-      "setContainer",
+      "setGroup",
       "move",
       "batch",
     ];

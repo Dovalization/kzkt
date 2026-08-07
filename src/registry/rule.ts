@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Container, Edge } from "@/design/design";
+import { Edge } from "@/design/design";
 import { NodeStatus, SchemaFileBase } from "@/shared/lib/primitives";
 import { TrafficSegment } from "@/simulation/workload";
 
@@ -97,7 +97,8 @@ export const NodePredicate = z.object({
      */
     hitRate: NumericPredicate.optional(),
 
-    inContainer: z.object({ kind: Container.shape.kind }).optional(),
+    /** Matches if the node belongs to a group carrying this tag. */
+    inGroup: z.object({ tag: z.string() }).optional(),
   }),
 });
 export type NodePredicate = z.infer<typeof NodePredicate>;
@@ -127,7 +128,12 @@ export const EdgePredicate = z.object({
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
-    crossesContainer: Container.shape.kind.optional(),
+    /**
+     * Matches if the edge's two endpoints are on opposite sides of a group
+     * carrying this tag — one has it (through a group it belongs to), the
+     * other does not, or they belong to different groups that both carry it.
+     */
+    crossesGroup: z.string().optional(),
 
     /**
      * Solver output — `EdgeState.amplification`, attempted over base. `1` is a

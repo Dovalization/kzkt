@@ -1,6 +1,6 @@
 import { canonicalJson } from "./content-hash";
 
-import type { Container, Design, Edge, EdgePatch, NodeInstance } from "@/design/design";
+import type { Design, Edge, EdgePatch, Group, NodeInstance } from "@/design/design";
 import type { SolveResult } from "@/simulation/output";
 import type { WorkloadSpec } from "@/simulation/workload";
 
@@ -113,7 +113,7 @@ const changedPairs = <T extends { id: string }>(
  * different is worse than no diff, because the whole point is deciding whether
  * an edit did anything.
  *
- * That property is what added `containersChanged`. `setContainer` has been a
+ * That property is what added `groupsChanged`. `setGroup` has been a
  * working command since Phase 0 — no UI reaches it, but the reducer and its
  * tests do — so a diff without it had a reachable hole, and the property found
  * it rather than someone remembering.
@@ -129,9 +129,9 @@ export interface DesignDiff {
   edgesAdded: string[];
   edgesRemoved: string[];
   edgesChanged: { edgeId: string; patch: EdgePatch }[];
-  containersAdded: string[];
-  containersRemoved: string[];
-  containersChanged: string[];
+  groupsAdded: string[];
+  groupsRemoved: string[];
+  groupsChanged: string[];
   /** Both sides solved under one pinned workload. This is the payoff. */
   impact?: {
     workload: WorkloadSpec;
@@ -145,8 +145,8 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
   const afterNodes = byId(after.nodes);
   const beforeEdges = byId(before.edges);
   const afterEdges = byId(after.edges);
-  const beforeContainers = byId<Container>(before.containers ?? []);
-  const afterContainers = byId<Container>(after.containers ?? []);
+  const beforeGroups = byId<Group>(before.groups ?? []);
+  const afterGroups = byId<Group>(after.groups ?? []);
 
   // Nodes present on both sides, so a change is a change rather than an
   // addition wearing one.
@@ -174,11 +174,9 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
       patch: edgePatchFor(previous, current),
     })),
 
-    containersAdded: addedIds(beforeContainers, afterContainers),
-    containersRemoved: removedIds(beforeContainers, afterContainers),
-    containersChanged: changedPairs(beforeContainers, afterContainers).map(
-      ({ current }) => current.id,
-    ),
+    groupsAdded: addedIds(beforeGroups, afterGroups),
+    groupsRemoved: removedIds(beforeGroups, afterGroups),
+    groupsChanged: changedPairs(beforeGroups, afterGroups).map(({ current }) => current.id),
   };
 }
 
@@ -200,6 +198,6 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.edgesAdded.length === 0 &&
   diff.edgesRemoved.length === 0 &&
   diff.edgesChanged.length === 0 &&
-  diff.containersAdded.length === 0 &&
-  diff.containersRemoved.length === 0 &&
-  diff.containersChanged.length === 0;
+  diff.groupsAdded.length === 0 &&
+  diff.groupsRemoved.length === 0 &&
+  diff.groupsChanged.length === 0;

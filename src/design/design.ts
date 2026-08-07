@@ -202,19 +202,35 @@ export type Edge = z.infer<typeof Edge>;
 export const EdgePatch = Edge.partial();
 export type EdgePatch = z.infer<typeof EdgePatch>;
 
-export const Container = z.object({
+/**
+ * Suggested, not exhaustive — offered by the UI as starter chips, never
+ * enforced by the schema. `Group.tags` is an open set, the same shape
+ * `TrafficSegment.id` already is: a rule can match reliably on one of these
+ * because most designs will use them, not because nothing else is legal.
+ * Kept as a plain array rather than a `z.enum`, so adding a fifth suggestion
+ * is a one-line UI change, never a schema migration.
+ */
+export const SUGGESTED_GROUP_TAGS = ["deployment", "trust_zone", "ownership", "logical"] as const;
+
+export const Group = z.object({
   id: z.string(),
   label: z.string(),
   /**
-   * Typed, deliberately. An untyped group is a rectangle; a typed one
-   * lets you ask "what fails together", "what crosses a trust boundary",
-   * "which team owns this". Half the interesting checks need this field.
+   * Open, deliberately — the same split `TrafficSegment` already draws
+   * between an open `id` and a closed `kind`, except here it's one field
+   * doing both jobs at once: a user names whatever they want
+   * ("payments-team", "us-east-1"), and `SUGGESTED_GROUP_TAGS` are the
+   * ones a rule can lean on because most designs will reach for them.
+   * A group can carry several at once — "trust_zone" and "payments-team"
+   * both apply to the same box — which a single closed `kind` could not
+   * express. Untagged (`[]`) is what "just a visual grouping, no specific
+   * story" looks like now; no `"logical"` sentinel is required to say it.
    */
-  kind: z.enum(["deployment", "trust_zone", "ownership", "logical"]),
+  tags: z.array(z.string()),
   children: z.array(z.string()),
   parent: z.string().optional(),
 });
-export type Container = z.infer<typeof Container>;
+export type Group = z.infer<typeof Group>;
 
 /**
  * A new design is seeded with a single `client` node.
@@ -235,7 +251,7 @@ export const Design = SchemaFileBase.extend({
   title: z.string(),
   nodes: z.array(NodeInstance),
   edges: z.array(Edge),
-  containers: z.array(Container).optional(),
+  groups: z.array(Group).optional(),
   /**
    * Positions live apart from semantics so a second renderer (isometric
    * pixel grid, dense vector) can keep its own hints without forking the

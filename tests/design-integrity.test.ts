@@ -102,10 +102,10 @@ describe("references", () => {
     expect(problems(wired)).toEqual([]);
   });
 
-  it("catches a container claiming something that is not in the design", () => {
+  it("catches a group claiming something that is not in the design", () => {
     const design: Design = {
       ...base(),
-      containers: [{ id: "zone", label: "Backend", kind: "trust_zone", children: ["ghost"] }],
+      groups: [{ id: "zone", label: "Backend", tags: ["trust_zone"], children: ["ghost"] }],
     };
 
     expect(problems(design)).toEqual([
