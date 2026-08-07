@@ -34,7 +34,7 @@ a number against reality.
 | `docs/MILESTONE-5.md`   | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                     |
 | `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                   |
 | `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                           |
-| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Scoped.                  |
+| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                  |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |

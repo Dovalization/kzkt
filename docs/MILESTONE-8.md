@@ -15,14 +15,14 @@ one of the three, and picking the narrowest honest slice of it, is this doc's ac
 
 ## Status
 
-| Step                                                | State   |
-| --------------------------------------------------- | ------- |
-| 0. Manifest reading — a small YAML subset           | planned |
-| 1. Resource → component mapping table               | planned |
-| 2. Edge inference from `Service` selectors          | planned |
-| 3. `Design` construction, `Provenance`, skip report | planned |
-| 4. Entry point — alongside "new design"             | planned |
-| 5. Corpus and tests                                 | planned |
+| Step                                                | State |
+| --------------------------------------------------- | ----- |
+| 0. Manifest reading — a small YAML subset           | done  |
+| 1. Resource → component mapping table               | done  |
+| 2. Edge inference from `Service` selectors          | done  |
+| 3. `Design` construction, `Provenance`, skip report | done  |
+| 4. Entry point — alongside "new design"             | done  |
+| 5. Corpus and tests                                 | done  |
 
 ---
 
@@ -146,15 +146,19 @@ mechanically, since the importer controls id minting the same way `createSeedDes
 
 ## Decisions to confirm at the gate
 
-Proposed, not settled.
+Confirmed. All five landed as proposed.
 
-| Question                              | Proposed                                                                       | Reasoning                                                                                                                                                                                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An unmapped resource kind             | Skip it, and surface what was skipped to the user after import.                | No "unknown" archetype exists, and inventing one contradicts invariant 9. A silent drop reads as coverage the corpus test discipline already warns against; a visible one is the honest version of the same gap.                                  |
-| New design, or merge into an open one | Always a brand-new `Design`.                                                   | Merging risks id collisions and silently rewrites a document mid-edit. A fresh design with its own undo history is the same guarantee every other entry point already gives.                                                                      |
-| Where the entry point lives           | Beside `new-design-button.tsx`'s existing "new design" affordance.             | Import is a different way to start a design, not a canvas gesture — it belongs where starting a design already happens, not folded into board interaction.                                                                                        |
-| Signed-out support                    | Yes — the importer itself is pure and client-safe, same as `createSeedDesign`. | Invariant 12: the engine works signed out. Only the OPTION to save to an account needs auth; building the design from a manifest does not.                                                                                                        |
-| Manual cleanup expected after import  | Yes, and that's the point, not a gap.                                          | Invariant 6 requires the result to run, not to be complete. Fixing a mis-inferred edge or connecting a skipped resource by hand is the same workflow as building up from a blank client node — import gives a head start, not a finished diagram. |
+| Question                              | Landed                                                                                                                                                                           | Reasoning                                                                                                                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An unmapped resource kind             | Skip it, and surface what was skipped to the user after import.                                                                                                                  | No "unknown" archetype exists, and inventing one contradicts invariant 9. A silent drop reads as coverage the corpus test discipline already warns against; a visible one is the honest version of the same gap.                                  |
+| New design, or merge into an open one | Always a brand-new `Design`.                                                                                                                                                     | Merging risks id collisions and silently rewrites a document mid-edit. A fresh design with its own undo history is the same guarantee every other entry point already gives.                                                                      |
+| Where the entry point lives           | Beside `new-design-button.tsx`'s existing "new design" affordance — a `StartCard` on `/` and a new `/import` route, with `createDesignFrom` as `createDesign`'s generic sibling. | Import is a different way to start a design, not a canvas gesture — it belongs where starting a design already happens, not folded into board interaction.                                                                                        |
+| Signed-out support                    | Yes — the importer itself is pure and client-safe, same as `createSeedDesign`.                                                                                                   | Invariant 12: the engine works signed out. Only the OPTION to save to an account needs auth; building the design from a manifest does not.                                                                                                        |
+| Manual cleanup expected after import  | Yes, and that's the point, not a gap.                                                                                                                                            | Invariant 6 requires the result to run, not to be complete. Fixing a mis-inferred edge or connecting a skipped resource by hand is the same workflow as building up from a blank client node — import gives a head start, not a finished diagram. |
+
+One entry-point detail the central design left open got settled during Step 3: which workload the synthesized client connects to when a manifest set has no `Ingress` at all. Resolved as "every workload with no incoming inferred edge" — nothing else in the set calls it, so external traffic is the only thing left that could reach it. An `Ingress` naming a Service, where one exists, wins outright over that fallback rather than merely agreeing with it.
+
+Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. `DEVLOG.md` has the full account.
 
 ---
 
