@@ -73,6 +73,7 @@ const store = (replicas: number, params?: Record<string, number>) => ({
   replicas,
   ...(params ? { params } : {}),
 });
+const sqlStore = (replicas: number) => ({ id: "db", component: "storage.sql", replicas });
 
 const chain = (
   apiReplicas: number,
@@ -312,11 +313,50 @@ const CASES: RuleCase[] = [
       trafficFactor: 0,
     },
   },
+  {
+    ruleId: "ownership.crosses-into-datastore",
+    // The tag is the claim, so the repair is correcting it rather than
+    // deleting the check: the caller genuinely belongs to the same team as
+    // the store once the repair lands, the same way `spof.replicas
+    // -share-deployment`'s repair changes what the design says about its
+    // own deployment topology rather than hiding the group entirely.
+    //
+    // storage.sql here rather than storage.nosql, deliberately — this rule
+    // is archetype-level (any datastore), and using the newer component
+    // gives it a real solve() through the same corpus the older store's
+    // rules already exercise.
+    repair: "record the caller as belonging to the datastore's own ownership group",
+    trips: {
+      design: {
+        ...design(
+          [CLIENT, api(1), sqlStore(1)],
+          [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+        ),
+        groups: [
+          { id: "team-checkout", label: "Checkout", tags: ["ownership"], children: ["api"] },
+          { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["db"] },
+        ],
+      },
+      trafficFactor: 0,
+    },
+    repaired: {
+      design: {
+        ...design(
+          [CLIENT, api(1), sqlStore(1)],
+          [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+        ),
+        groups: [
+          { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api", "db"] },
+        ],
+      },
+      trafficFactor: 0,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships eleven rules, not sixty", () => {
-    expect(RULES).toHaveLength(11);
+  it("ships twelve rules, not sixty", () => {
+    expect(RULES).toHaveLength(12);
   });
 
   it("tests every rule it ships", () => {
@@ -535,6 +575,47 @@ describe("what the rules deliberately do not say", () => {
     };
 
     expect(firedOn(ownershipGroup, 0)).not.toContain("spof.replicas-share-deployment");
+  });
+
+  it("crosses-into-datastore: nothing when the caller shares the store's own ownership group", () => {
+    const sameTeam: Design = {
+      ...design(
+        [CLIENT, api(1), sqlStore(1)],
+        [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+      ),
+      groups: [
+        { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api", "db"] },
+      ],
+    };
+
+    expect(firedOn(sameTeam, 0)).not.toContain("ownership.crosses-into-datastore");
+  });
+
+  it("crosses-into-datastore: nothing when neither node carries an ownership tag at all", () => {
+    expect(
+      firedOn(
+        design(
+          [CLIENT, api(1), sqlStore(1)],
+          [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+        ),
+        0,
+      ),
+    ).not.toContain("ownership.crosses-into-datastore");
+  });
+
+  it("crosses-into-datastore: nothing when the crossing lands on a service, not a datastore", () => {
+    // The claim is specifically about a datastore's own contract being
+    // skipped — crossing into another team's app server is a different
+    // question this rule does not ask.
+    const intoService: Design = {
+      ...design([CLIENT, api(1)], [edge("client-api", "client", "api")]),
+      groups: [
+        { id: "team-checkout", label: "Checkout", tags: ["ownership"], children: ["client"] },
+        { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api"] },
+      ],
+    };
+
+    expect(firedOn(intoService, 0)).not.toContain("ownership.crosses-into-datastore");
   });
 });
 

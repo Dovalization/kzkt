@@ -1,0 +1,62 @@
+schema: sdc/component@1
+id: storage.sql
+name: SQL Store
+archetype: datastore
+category: Storage
+summary: >-
+  A single-writer relational store — transactions and joins, at a per-request
+  cost a document store does not pay. No sharding: capacity here scales with
+  replicas the way any unsharded component's does, not by splitting the
+  keyspace.
+
+doesNot:
+  - Does NOT shard across machines — scaling further means a bigger box or
+    read replicas, not splitting the keyspace the way storage.nosql can
+  - Does NOT make a join or a multi-row transaction cheap the way a flexible
+    document schema often avoids needing either — that expressiveness is
+    what the extra latency below is paying for
+  - Does NOT absorb read load the way a cache does; every read costs capacity
+
+icon: database
+
+ports:
+  in:
+    - key: queries
+      label: Queries
+      required: true
+      accepts: [service, cache]
+
+params:
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, index strategy, replication topology...
+
+capacity:
+  rpsPerReplica: 4000
+  serviceTimeMs:
+    p50: 6
+    p99: 32
+  concurrency: 128
+  queueDepth: 512
+  shedAbove: 0.9
+  baseErrorRate: 0.0001
+  costUnits: 3
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        Small, indexed OLTP transactions on modest hardware. Generic across
+        engines on purpose — this is a reasoning tool, not a sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        A transaction's round trip, not a single point read — the join and
+        commit cost storage.nosql's point-lookup latency does not carry.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Priced above storage.nosql's per-replica weight: the same throughput
+        usually needs a bigger box here, since sharding is not on the table
+        for spreading load across smaller ones instead.
