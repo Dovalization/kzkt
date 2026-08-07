@@ -1,45 +1,43 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
+import { createSeedDesign } from "@/design/new-design";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
 /**
  * The whole mechanic, end to end: withheld, submitted, revealed, closed again.
  *
- * `tests/verdict.test.ts` grades an attempt and `tests/attempts.test.ts` stores
- * one; neither can say whether clicking the button does either, nor whether the
- * gate actually reopens. That is this file, and it is the only place the
- * milestone's "a second attempt shows both, and starting a fresh attempt closes
- * the gate again" is checked as a sequence rather than as three properties.
+ * `tests/verdict.test.ts` grades an attempt and `tests/db/attempts.db.test.ts`
+ * stores one; neither can say whether clicking the button does either, nor
+ * whether the gate actually reopens. That is this file, and it is the only
+ * place the milestone's "a second attempt shows both, and starting a fresh
+ * attempt closes the gate again" is checked as a sequence rather than as
+ * three properties.
  */
-
-const stored = new Map<string, unknown>();
-
-vi.mock("idb-keyval", () => ({
-  get: (key: string) => Promise.resolve(stored.get(key)),
-  set: (key: string, value: unknown) => {
-    stored.set(key, value);
-    return Promise.resolve();
-  },
-  del: (key: string) => {
-    stored.delete(key);
-    return Promise.resolve();
-  },
-}));
 
 /** The findings that reached a consumer, so the gate is observed and not inferred. */
 function FindingsProbe() {
   return <output data-testid="findings">{useFindings().length}</output>;
 }
 
+/**
+ * `isSignedIn={false}` on purpose: this file is about the verdict/UI
+ * sequencing a scenario runs on its own, not about persistence — that's
+ * `tests/db/attempts.db.test.ts`'s job. The stateless-preview path
+ * (`docs/MILESTONE-9.md`) still computes and shows a verdict synchronously,
+ * appending to `attempts` in memory, which is exactly the sequence this file
+ * checks. Signed in, submitting goes through a Server Action this suite has
+ * no session for, and every assertion below would be racing a promise that
+ * resolves to `unauthorized()`.
+ */
 const mount = () =>
   render(
-    <CanvasProviders scene={FIXTURE_SCENARIO}>
+    <CanvasProviders scene={FIXTURE_SCENARIO} isSignedIn={false}>
       <ScenarioLog />
       <FindingsProbe />
     </CanvasProviders>,
@@ -47,10 +45,6 @@ const mount = () =>
 
 const findingCount = () => screen.getByTestId("findings").textContent;
 const open = () => userEvent.click(screen.getByRole("button", { name: /the checkout that/i }));
-
-beforeEach(() => {
-  stored.clear();
-});
 
 describe("submitting a scenario", () => {
   it("withholds until you submit, then reveals", async () => {
@@ -101,9 +95,11 @@ describe("submitting a scenario", () => {
     expect(screen.getByText(/attempt 1 met|same as attempt 1/i)).toBeInTheDocument();
   });
 
-  it("says nothing about attempts on a draft", () => {
+  it("says nothing about attempts on a plain design", () => {
     render(
-      <CanvasProviders scene={{ name: "draft" }}>
+      <CanvasProviders
+        scene={{ name: "design", design: { id: "x", design: createSeedDesign(() => "x") } }}
+      >
         <ScenarioLog />
       </CanvasProviders>,
     );

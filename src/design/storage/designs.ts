@@ -79,9 +79,15 @@ const parseRow = (row: {
 const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
+/**
+ * `scenarioId: null` excludes the rows Phase 9's scenario continuity writes —
+ * those are scratch state for a scenario a user never chose to save under a
+ * name, not something "Your designs" should list. See `getScenarioDesign`/
+ * `saveScenarioDesign` below.
+ */
 export async function listDesigns(userId: string): Promise<DesignSummary[]> {
   return getPrisma().design.findMany({
-    where: { userId },
+    where: { userId, scenarioId: null },
     select: { id: true, title: true, contentHash: true, updatedAt: true },
     orderBy: { updatedAt: "desc" },
   });
@@ -131,4 +137,53 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
 export async function deleteDesign(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
   return count > 0;
+}
+
+export interface SaveScenarioDesignInput {
+  userId: string;
+  scenarioId: string;
+  design: Design;
+  workload?: WorkloadSpec | null;
+}
+
+/**
+ * The design a signed-in visitor is mid-attempt on for one scenario — the
+ * `Design` row `@@unique([userId, scenarioId])` guarantees is unique, not a
+ * new storage shape (`docs/MILESTONE-9.md`).
+ */
+export async function getScenarioDesign(
+  userId: string,
+  scenarioId: string,
+): Promise<DesignRecord | null> {
+  const row = await getPrisma().design.findUnique({
+    where: { userId_scenarioId: { userId, scenarioId } },
+  });
+  return row === null ? null : parseRow(row);
+}
+
+/**
+ * Upsert rather than the create/update split `saveDesign` makes, because the
+ * caller never knows in advance whether this scenario already has a row —
+ * unlike a named design, there is no id to pass. The unique constraint is
+ * what makes "insert or update the one row for this (user, scenario)" a
+ * single statement rather than a read-then-write race.
+ */
+export async function saveScenarioDesign(input: SaveScenarioDesignInput): Promise<DesignRecord> {
+  const design = Design.parse(input.design);
+  const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
+
+  const record = {
+    title: design.title,
+    design: toJsonValue(design),
+    workload: workload === null ? Prisma.JsonNull : toJsonValue(workload),
+    contentHash: await hashDesign(design),
+  };
+
+  const saved = await getPrisma().design.upsert({
+    where: { userId_scenarioId: { userId: input.userId, scenarioId: input.scenarioId } },
+    create: { ...record, userId: input.userId, scenarioId: input.scenarioId },
+    update: record,
+  });
+
+  return parseRow(saved);
 }

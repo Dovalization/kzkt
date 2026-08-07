@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
@@ -25,12 +25,6 @@ import type { Design } from "@/design/design";
  * this exercises the arrangement that ships. A hand-rolled copy would prove
  * only that its own ordering works.
  */
-
-vi.mock("idb-keyval", () => ({
-  get: () => Promise.resolve(undefined),
-  set: () => Promise.resolve(),
-  del: () => Promise.resolve(),
-}));
 
 const SCENARIO_ID = FIXTURE_SCENARIO_ID;
 

@@ -4,21 +4,16 @@ import type { WorkloadSpec } from "@/simulation/workload";
 /**
  * The scenes, and where each one lives.
  *
- * A scene is a screen you are on. There are four, and the App Router is the
- * manager that switches between them — this module is what it switches
- * *between*: the names, the payload each carries, and the one table of routes
- * they answer to.
+ * A scene is a screen you are on. There are three now — `docs/MILESTONE-9.md`
+ * removed `"draft"` along with the local-only canvas it named, since every
+ * document lives in Postgres and there is no signed-out mode. The App Router
+ * is the manager that switches between the ones that remain — this module is
+ * what it switches *between*: the names, the payload each carries, and the
+ * one table of routes they answer to.
  *
  * `Scene` used to be the name of the document the user draws. That is a
  * `Design` now, for the reason this file exists: a scene is where you are, not
  * what you made. `docs/SCHEMA.md` records the swap.
- *
- * In `app/` rather than `lib/` because a scene IS a route, and routes are what
- * `app/` is. It sat in `lib/` only so `autosave` could import `CanvasScene` for
- * `autosaveSlot` — and that dependency ran the wrong way: `lib/` is
- * infrastructure, and infrastructure should not know the app's screens.
- * `autosaveSlot` came here with the type, and `autosave` now takes a slot
- * string like everything else in it already did.
  */
 
 /**
@@ -41,17 +36,12 @@ export interface OpenDesign {
  */
 export type Scene =
   | { name: "menu" }
-  | { name: "draft" }
   | { name: "scenario"; scenarioId: string }
   | { name: "design"; design: OpenDesign };
 
 /**
- * The three that are a canvas. `menu` is the one that is not, and saying so in
+ * The two that are a canvas. `menu` is the one that is not, and saying so in
  * the type is what stops `Workspace` being handed a screen it cannot draw.
- *
- * They differ in more than provenance: a draft belongs to the browser, a design
- * to an account, a scenario to the registry — so they seed differently, key
- * different autosave slots, and answer "is this yours to save" differently.
  */
 export type CanvasScene = Exclude<Scene, { name: "menu" }>;
 
@@ -64,34 +54,8 @@ export type CanvasScene = Exclude<Scene, { name: "menu" }>;
  */
 export const sceneHref = {
   menu: () => "/",
-  draft: () => "/draft",
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   designs: () => "/designs",
   design: (designId: string) => `/designs/${designId}`,
 } as const;
-
-/** The draft's slot. Every other scene keys off an id; this one is the singleton. */
-const DRAFT_SLOT = "sdc:design";
-
-/**
- * One slot per document, not one slot for "the canvas".
- *
- * They shared a key until the browser caught it: opening a cloud design wrote
- * over the anonymous draft, and going back then showed the cloud design *as*
- * your draft. Two documents, one key, and the second silently ate the first.
- *
- * A scenario namespaces apart from both for that reason and one of its own: the
- * work you do inside a problem has to survive leaving and coming back without
- * being what `/draft` shows.
- */
-export function autosaveSlot(scene: CanvasScene): string {
-  switch (scene.name) {
-    case "draft":
-      return DRAFT_SLOT;
-    case "design":
-      return `sdc:design:${scene.design.id}`;
-    case "scenario":
-      return `sdc:scenario:${scene.scenarioId}`;
-  }
-}

@@ -1,9 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
+import { createSeedDesign } from "@/design/new-design";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
@@ -17,22 +18,19 @@ import type { CanvasScene } from "@/app/scenes";
  * nothing, an SLO row that stops showing what it actually measured.
  */
 
-vi.mock("idb-keyval", () => ({
-  get: () => Promise.resolve(undefined),
-  set: () => Promise.resolve(),
-  del: () => Promise.resolve(),
-}));
-
 const mount = (scene: CanvasScene = FIXTURE_SCENARIO) =>
   render(
-    <CanvasProviders scene={scene}>
+    <CanvasProviders scene={scene} isSignedIn={false}>
       <ScenarioLog />
     </CanvasProviders>,
   );
 
 describe("the quest log", () => {
   it("shows nothing at all outside a scenario", () => {
-    const { container } = mount({ name: "draft" });
+    const { container } = mount({
+      name: "design",
+      design: { id: "x", design: createSeedDesign(() => "x") },
+    });
 
     expect(container).toBeEmptyDOMElement();
   });

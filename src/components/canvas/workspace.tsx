@@ -2,12 +2,9 @@
 
 import dynamic from "next/dynamic";
 
-import { Separator } from "@/components/ui/separator";
-
 import { CanvasProviders } from "./canvas-providers";
 import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
-import { SaveButton } from "./save-button";
 import { TrafficBar } from "./traffic-bar";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -34,11 +31,17 @@ interface WorkspaceProps {
   account: ReactNode;
   /** Which of the three canvases this is — see `CanvasScene`. */
   scene: CanvasScene;
+  /**
+   * Defaults `true`: every scene but `"scenario"` is already behind
+   * `proxy.ts`'s gate by the time this renders. Only `ScenarioPage` passes a
+   * real value — see `CanvasProviders`.
+   */
+  isSignedIn?: boolean;
 }
 
-export function Workspace({ account, scene }: WorkspaceProps) {
+export function Workspace({ account, scene, isSignedIn = true }: WorkspaceProps) {
   return (
-    <CanvasProviders scene={scene}>
+    <CanvasProviders scene={scene} isSignedIn={isSignedIn}>
       <div className="workspace">
         <Board />
         <HistoryTimeline />
@@ -58,14 +61,6 @@ export function Workspace({ account, scene }: WorkspaceProps) {
             anything" this file can ask before committing to render a divider.
           */}
           <div className="border-b border-border p-4 empty:hidden">{account}</div>
-          {scene.name === "design" && (
-            <>
-              <div className="p-4">
-                <SaveButton designId={scene.design.id} />
-              </div>
-              <Separator />
-            </>
-          )}
           <Inspector />
         </aside>
       </div>

@@ -31,7 +31,6 @@
     "@prisma/client": "^7.9.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "idb-keyval": "^6.3.0",
     "lucide": "^1.28.0",
     "lucide-react": "^1.28.0",
     "lz-string": "^1.5.0",

@@ -113,40 +113,52 @@ Three axes remain, in descending order of defensibility:
 ### Open source
 
 Not an acquisition lever — most users never look at the repo, and it lets a competitor
-read your simulation model while you can't read theirs. It _is_ worth doing for two
-reasons:
+read your simulation model while you can't read theirs.
 
-- Credibility and portfolio value.
-- **The schema-as-standard play.** If component definitions, rules and scenarios are
-  declarative files, contributors extend the tool without touching the engine, and the
-  format itself becomes the thing people build on. A closed product with a hardcoded
-  component list can't be extended by anyone. That's a moat that doesn't depend on
-  out-executing a stranger.
+~~It _is_ worth doing for two reasons: credibility/portfolio value, and the
+schema-as-standard play — declarative files let contributors extend the tool without
+touching the engine, and the format itself becomes the thing people build on.~~
 
-#### The moat argument, three phases of evidence later — 2026-08-02
+**Schema-as-standard is dropped — decided 2026-08-07, alongside registry-as-moat
+below.** It was always the weaker of the two claims: registry-as-moat only needed
+strangers to contribute files, where schema-as-standard needed strangers to adopt the
+file format in tooling of their own — a higher bar, presupposing a level of traction
+nothing here has yet, and never subjected to a corpus test the way `Expr` or
+`Matcher.path` were. Whatever open-sourcing is worth doing now rests on credibility and
+portfolio value alone. **Whether that's still reason enough is open** — see
+`CLAUDE.md`, "Open, deliberately".
 
-**It is not being borne out, and the registry stays anyway.** Recorded rather than
-edited away, because the reasoning is what matters.
+#### The moat argument, three phases of evidence later — 2026-08-02, closed 2026-08-07
 
-The claim is that declarative files let contributors extend the tool without touching
-the engine. Every rule shipped so far has needed an engine change to be expressible.
+**It was not being borne out, and the registry stayed anyway, on a narrower
+justification.** Recorded rather than edited away, because the reasoning is what
+matters.
+
+The claim was that declarative files let contributors extend the tool without touching
+the engine. Every rule shipped so far needed an engine change to be expressible.
 Phase 3 widened `NodePredicate` from one field to six — _"the rule language could see
 less than the user could"_. The second math audit added `NodeState.skewPenalty` so
 `datastore.hot-partition` could say what it meant. `cache.on-write-path` needed
-`EdgePredicate.carriesKind`, `RuleContext.segmentKinds` and `segmentKindsFrom`. **Zero rules
-have been added as pure data.** That is what you would expect early — a predicate
-vocabulary converges — but "eventually" is not evidence, and the moat should not be
-quoted as though it were working.
+`EdgePredicate.carriesKind`, `RuleContext.segmentKinds` and `segmentKindsFrom`. **Zero
+rules were ever added as pure data.**
 
-Asked directly at this point and answered: **keep rules as YAML, on a narrower
-justification that does not depend on contributors ever existing.** `message` and
-`explain` are prose, the corpus holds them to an editorial standard (`explain` teaches
-rather than scolds, and is longer than `message`, which a test checks), and YAML is a
-better place to write and review prose than a TypeScript string literal.
+Asked at the 2026-08-02 gate: keep rules as YAML anyway, on a justification that does
+not depend on contributors ever existing. `message` and `explain` are prose, the corpus
+holds them to an editorial standard (`explain` teaches rather than scolds, and is
+longer than `message`, which a test checks), and YAML is a better place to write and
+review prose than a TypeScript string literal. That justification survives on its own;
+calling it a moat did not.
 
-What that buys is smaller than a moat, and it is honest. The alternative was costed:
-cutting the DSL removes ~500 lines of `engine/rules/` and turns eight rules into eight
-functions. Re-ask if the vocabulary is still moving when there are twenty rules.
+**Closed 2026-08-07: registry-as-moat is dropped, not re-asked at twenty rules.** The
+2026-08-02 note left the question open pending more evidence; three phases at zero
+pure-data rules is the evidence, and waiting for seventeen more to confirm the same
+result delays saying so without changing the answer. Dropping the moat claim leaves
+invariant 9 untouched — `ComponentDef` params set numbers, never behaviour, is a safety
+and reviewability call independent of who's contributing. What it does change: no
+future effort goes toward making the registry format friendly to strangers — no public
+contribution guide, no schema export, no contribution CLI — since neither the registry
+nor the schema is carried as a growth lever anymore. That effort is better spent on the
+axis §2 already ranks first: your own system, your own numbers.
 
 ---
 

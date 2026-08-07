@@ -175,7 +175,9 @@ Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignPr
   hand-edited afterward, the same field reads `"stated"` by the existing absence/presence
   convention — `Provenance`'s first real caller.
 - Import is reachable signed out, producing a design the local IndexedDB path can save
-  exactly like any other new design.
+  exactly like any other new design. _(No longer true as of Phase 9 — invariant 12 was
+  reversed, and this criterion is superseded, not retroactively edited. See
+  `docs/MILESTONE-9.md`.)_
 - `pnpm check` is green with a corpus of representative manifest fixtures — one clean
   multi-tier app, one with an unmapped resource to exercise the skip path, one with no
   discoverable `Service` edges to exercise invariant 6's always-simulable guarantee on a

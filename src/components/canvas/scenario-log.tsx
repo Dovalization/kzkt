@@ -79,7 +79,7 @@ export function ScenarioLog() {
   const solution = useSolution();
   const interaction = useInteractionStore();
   const costRate = useInteraction((state) => state.costRate);
-  const { verdict, isRevealed, submit, startFresh } = useAttempts();
+  const { verdict, isRevealed, isSignedIn, submit, startFresh, saveAndSignIn } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -192,9 +192,21 @@ export function ScenarioLog() {
               {verdict && <VerdictSummary verdict={verdict} />}
 
               {isRevealed ? (
-                <Button variant="outline" size="sm" onClick={startFresh}>
-                  Start a fresh attempt
-                </Button>
+                <>
+                  <Button variant="outline" size="sm" onClick={startFresh}>
+                    Start a fresh attempt
+                  </Button>
+                  {/* Interaction is free — the verdict above already computed
+                      and showed without an account. Persisting it is the one
+                      thing that needs a session, so this is the only place a
+                      signed-out visitor is offered one — never forced into it
+                      by submitting itself. */}
+                  {!isSignedIn && (
+                    <Button variant="outline" size="sm" onClick={saveAndSignIn}>
+                      Sign in to save this attempt
+                    </Button>
+                  )}
+                </>
               ) : (
                 <Button size="sm" onClick={submit}>
                   {verdict ? "Submit again" : "Submit"}

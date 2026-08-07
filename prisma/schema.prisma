@@ -43,6 +43,7 @@ model User {
   accounts Account[]
   sessions Session[]
   designs  Design[]
+  attempts Attempt[]
 
   @@map("users")
 }
@@ -104,10 +105,20 @@ model VerificationToken {
  * The index is `[userId, updatedAt]` rather than `[userId]` because every read
  * of this table is "my designs, most recent first" — a plain userId index would
  * still sort in memory.
+ *
+ * `scenarioId` is null for every design a user names and organises themselves,
+ * and set for the one row that holds "the design they're mid-attempt on" for a
+ * given scenario (`docs/MILESTONE-9.md`, Phase 9). It isn't a new shape: a
+ * scenario's in-progress state IS a design, just not one the user chose to
+ * save under that name — `@@unique([userId, scenarioId])` gives it exactly one
+ * row per user per scenario (Postgres treats each `NULL` as distinct, so this
+ * places no limit on ordinary designs). `listDesigns` filters it out — it is
+ * scratch state for a scenario, not something to show in "Your designs".
  */
 model Design {
   id          String   @id @default(uuid())
   userId      String   @map("user_id")
+  scenarioId  String?  @map("scenario_id")
   title       String
   design      Json
   workload    Json?
@@ -117,6 +128,36 @@ model Design {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, scenarioId])
   @@index([userId, updatedAt])
   @@map("designs")
+}
+
+/**
+ * One submission of a scenario — a design, its workload, its traffic factor,
+ * frozen at the moment someone submitted it (`src/scenario/attempt.ts`).
+ *
+ * Its own table rather than a column on `Design`, on purpose: an attempt is
+ * never updated once written, where the in-progress `Design` row beside it is
+ * overwritten on every debounced save. One table serving both would turn each
+ * of those saves into a rewrite of the whole attempt history — the exact
+ * failure mode this file's own predecessor (`scenario/storage/attempts.ts`'s
+ * IndexedDB version) was already built to avoid, carried into Postgres rather
+ * than dropped along with it.
+ *
+ * `attempt` is the whole `Attempt` document as one JSON blob, matching
+ * `Design.design` — nothing here needs to query inside it, only list a user's
+ * attempts for one scenario, oldest first.
+ */
+model Attempt {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  scenarioId String   @map("scenario_id")
+  attempt    Json
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scenarioId, createdAt])
+  @@map("attempts")
 }

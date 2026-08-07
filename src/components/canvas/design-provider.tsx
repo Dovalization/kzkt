@@ -1,15 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import { useStore } from "zustand";
 
-import { autosaveSlot } from "@/app/scenes";
+import { saveDesign as saveDesignAction } from "@/app/designs/actions";
+import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { restoreDocument, startAutosave } from "@/design/storage/autosave";
-import { takePendingImport } from "@/design/storage/pending-import";
+import { startCloudAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
+import { CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
 import { getEnv } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
@@ -38,6 +38,13 @@ declare global {
 interface DesignProviderProps {
   children: ReactNode;
   scene: CanvasScene;
+  /**
+   * Defaults `true` because `"design"` is already behind `proxy.ts`'s gate by
+   * the time this mounts. Only `ScenarioPage` ever passes `false`: a scenario
+   * is the one route exempt from that gate (`docs/MILESTONE-9.md`), and this
+   * is what makes the difference visible here rather than only in routing.
+   */
+  isSignedIn?: boolean;
 }
 
 /**
@@ -46,14 +53,9 @@ interface DesignProviderProps {
  * A design brings its own. A scenario is seeded with the fixed entry node id
  * its `workload.segments[].source` was written against, and takes the
  * scenario's workload rather than a default — that is what makes the traffic
- * panel read the problem's split from the first frame.
- *
- * A pending import is deliberately NOT handled here — see the effect below.
- * This value only ever seeds the store's INITIAL state, and the store's own
- * autosave subscription only fires on a CHANGE relative to that initial
- * state. A pending import has to arrive through `load()` after the store
- * already exists, or it would render once and then vanish on the next
- * reload, having never actually reached IndexedDB.
+ * panel read the problem's split from the first frame. Whether a signed-in
+ * visitor actually has progress beyond this starter is resolved later, by the
+ * effect below — this only ever supplies the STARTING point.
  */
 const initialDocument = (scene: CanvasScene) => {
   if (scene.name === "design") {
@@ -64,21 +66,19 @@ const initialDocument = (scene: CanvasScene) => {
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  if (scene.name === "scenario") {
-    const scenario = SCENARIOS.get(scene.scenarioId);
-    if (scenario) {
-      return {
-        design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
-        workload: scenario.workload,
-      };
-    }
+  const scenario = SCENARIOS.get(scene.scenarioId);
+  if (scenario) {
+    return {
+      design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
+      workload: scenario.workload,
+    };
   }
 
   const design = createSeedDesign(() => crypto.randomUUID());
   return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
-export function DesignProvider({ children, scene }: DesignProviderProps) {
+export function DesignProvider({ children, scene, isSignedIn = true }: DesignProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
@@ -87,82 +87,62 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     return createDesignStore(design, workload);
   });
 
-  // Each document autosaves to its own slot. Sharing one meant opening a design
-  // overwrote the anonymous draft; see `autosaveSlot`.
-  const slot = autosaveSlot(scene);
-
-  // Whether a pending import has already been consumed and applied once for
-  // this mount. `takePendingImport` is synchronous and self-clearing, with no
-  // promise for an `active` guard to cancel — so without this, Strict Mode's
-  // second effect run would find `sessionStorage` already empty (the first
-  // run cleared it), fall through to `restoreDocument`, and silently
-  // overwrite the just-applied import with whatever the draft slot held
-  // BEFORE it, all before the first run's debounced autosave ever reaches
-  // IndexedDB. Scoped narrowly to this one branch rather than guarding the
-  // whole effect, so `restoreDocument`'s own existing double-invoke handling
-  // — the `active` flag below, which lets only the LATEST run's resolved
-  // promise apply — is untouched.
-  const hasAppliedPendingImport = useRef(false);
-
+  /**
+   * A signed-in visitor's progress on this scenario, loaded once on mount.
+   *
+   * Signed out, this does nothing at all — `initialDocument` already seeded
+   * the scenario's own starter, and the stateless-preview decision in
+   * `docs/MILESTONE-9.md` is exactly that nothing here should try to reach
+   * Postgres with no `userId` to scope it by. `"design"` scenes don't need
+   * this at all: the server already sent the current row as `scene.design`.
+   */
   useEffect(() => {
-    // A cloud design loads what the server sent, because that is what was asked
-    // for by name. Its slot is still written below, so a crash mid-edit does not
-    // lose the work — but nothing reads it back yet, so unsaved local changes
-    // are recoverable rather than surfaced. Choosing between a newer local copy
-    // and a newer server one needs a prompt, and that is not this step.
-    //
-    // A scenario DOES restore: its slot is the only copy there is, so leaving
-    // and coming back to a problem has to find the work where you left it.
-    if (scene.name === "design") return;
+    if (scene.name !== "scenario" || !isSignedIn) return;
 
-    // `restoreDesign` is async and this effect runs twice under Strict Mode, so
-    // a resolved restore can land after the component has moved on. Same guard
-    // as `board.tsx` uses for `createBoardView`, and for the same reason.
+    const { scenarioId } = scene;
     const active = { current: true };
 
-    // A pending import wins outright over whatever the draft slot already
-    // held — importing IS choosing to replace it, confirmed on `/import`
-    // before this ever runs — and it goes through `load()` rather than
-    // `initialDocument` precisely so this counts as a CHANGE the autosave
-    // subscription can see and persist, not a value the store merely opened
-    // with.
-    const pending =
-      scene.name === "draft" && !hasAppliedPendingImport.current ? takePendingImport() : null;
-    if (pending) {
-      hasAppliedPendingImport.current = true;
-      // Deferred a tick rather than called inline. Effects run in declaration
-      // order within one commit, and `startAutosave` (the next one down) has
-      // not subscribed yet at this exact point — calling `load()` here would
-      // mutate the store before anything is listening, the same silent-loss
-      // shape this whole guard exists to prevent. `restoreDocument` below
-      // never hits this: its own `.then()` callback is inherently async, so
-      // it always resolves after every effect in this commit has already run
-      // and subscribed. `queueMicrotask` gives this branch that same
-      // ordering on purpose, not a workaround for one.
-      queueMicrotask(() => {
-        store
-          .getState()
-          .load(
-            pending.design,
-            pending.workload ?? createDefaultWorkload(pending.design.nodes[0]?.id ?? ""),
-          );
-      });
-      return;
-    }
-    if (hasAppliedPendingImport.current) return;
+    void getScenarioProgress(scenarioId).then((result) => {
+      if (!active.current || !result.success || !result.data) return;
 
-    void restoreDocument(slot, REGISTRY).then((restored) => {
-      if (!active.current || !restored) return;
-
-      store.getState().load(restored.design, restored.workload);
+      const { design, workload } = result.data;
+      store.getState().load(design, workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""));
     });
 
     return () => {
       active.current = false;
     };
-  }, [store, scene, slot]);
+  }, [store, scene, isSignedIn]);
 
-  useEffect(() => startAutosave(store, slot), [store, slot]);
+  /**
+   * Cloud autosave — for a `"design"` scene, a debounced call to the same
+   * Server Action `SaveButton` used to trigger manually. There is no manual
+   * button anymore (`docs/MILESTONE-9.md`): once autosave writes to Postgres
+   * automatically, a button whose only job is triggering what already
+   * happens on its own has nothing left to add.
+   *
+   * For a signed-in `"scenario"` visit, the sink is `saveScenarioProgress`
+   * instead — same `startCloudAutosave`, a different `save` function, which
+   * is the whole reason it takes one as a parameter.
+   */
+  useEffect(() => {
+    if (scene.name === "design") {
+      const { id } = scene.design;
+      return startCloudAutosave(store, async (design, workload) => {
+        const result = await saveDesignAction(id, design, workload);
+        if (!result.success) console.warn(`Autosave failed for design ${id}: ${result.message}`);
+      });
+    }
+
+    if (scene.name === "scenario" && isSignedIn) {
+      const { scenarioId } = scene;
+      return startCloudAutosave(store, (design, workload) =>
+        saveScenarioProgress(scenarioId, design, workload).then(() => {}),
+      );
+    }
+
+    return undefined;
+  }, [store, scene, isSignedIn]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;

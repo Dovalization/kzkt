@@ -6,21 +6,13 @@ import { useRouter } from "next/navigation";
 import { createDesignFrom } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
-import { stashPendingImport } from "@/design/storage/pending-import";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { ImportedDesign } from "@/design/kubernetes-import/create-imported-design";
 
-interface ImportFormProps {
-  /** Decides what "open on the canvas" does — save a new design, or replace
-   *  the local draft. Read once, server-side, in `/import/page.tsx`. */
-  isSignedIn: boolean;
-}
-
 interface ImportPreviewProps {
   preview: ImportedDesign;
   isPending: boolean;
-  isSignedIn: boolean;
   onConfirm: () => void;
   onStartOver: () => void;
 }
@@ -28,12 +20,15 @@ interface ImportPreviewProps {
 /**
  * Paste a Kubernetes manifest set, preview what it becomes, then commit.
  *
- * Two steps rather than one. Confirming replaces the local draft when signed
- * out — `load` is how that content arrives, not a `Command`, so it is not
- * on the undo stack — and a wrong paste silently overwriting the one thing a
- * signed-out session has is worse than one extra click.
+ * Two steps rather than one, still: confirming a preview that turned out
+ * wrong is one extra click, cheaper than fixing an import already saved.
+ * There used to be a second reason — confirming replaced the local draft
+ * when signed out, and a wrong paste silently overwriting the one thing a
+ * signed-out session had was worse than the click. `/import` requires a
+ * session now (`docs/MILESTONE-9.md`), so that branch is gone; the click
+ * stayed because the first reason was never about auth.
  */
-export function ImportForm({ isSignedIn }: ImportFormProps) {
+export function ImportForm() {
   const router = useRouter();
   const [manifestText, setManifestText] = useState("");
   const [preview, setPreview] = useState<ImportedDesign | null>(null);
@@ -78,18 +73,12 @@ export function ImportForm({ isSignedIn }: ImportFormProps) {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
       const workload = createDefaultWorkload(entryNodeId);
 
-      if (isSignedIn) {
-        const created = await createDesignFrom(preview.design, workload);
-        if (!created.success) {
-          setError(created.message);
-          return;
-        }
-        router.push(sceneHref.design(created.data.id));
+      const created = await createDesignFrom(preview.design, workload);
+      if (!created.success) {
+        setError(created.message);
         return;
       }
-
-      stashPendingImport({ design: preview.design, workload });
-      router.push(sceneHref.draft());
+      router.push(sceneHref.design(created.data.id));
     });
   };
 
@@ -133,7 +122,6 @@ export function ImportForm({ isSignedIn }: ImportFormProps) {
         <ImportPreview
           preview={preview}
           isPending={isPending}
-          isSignedIn={isSignedIn}
           onConfirm={onConfirm}
           onStartOver={() => {
             setPreview(null);
@@ -146,13 +134,7 @@ export function ImportForm({ isSignedIn }: ImportFormProps) {
   );
 }
 
-function ImportPreview({
-  preview,
-  isPending,
-  isSignedIn,
-  onConfirm,
-  onStartOver,
-}: ImportPreviewProps) {
+function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPreviewProps) {
   // The synthesized client node is never itself something a manifest set
   // described — placed rather than counted, the same node.label ?? component
   // convention the inspector already reads it by.
@@ -180,11 +162,7 @@ function ImportPreview({
 
       <div className="flex gap-2">
         <Button size="sm" disabled={isPending} onClick={onConfirm}>
-          {isPending
-            ? "Opening…"
-            : isSignedIn
-              ? "Save and open"
-              : "Open on the canvas (replaces your draft)"}
+          {isPending ? "Opening…" : "Save and open"}
         </Button>
         <Button size="sm" variant="outline" disabled={isPending} onClick={onStartOver}>
           Start over

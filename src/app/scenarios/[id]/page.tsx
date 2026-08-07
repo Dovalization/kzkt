@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
+import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
 
@@ -26,10 +27,14 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
 /**
  * A scenario, opened as a canvas.
  *
- * Local, and deliberately so: a scenario is registry content, the same for
- * everyone, and working through one needs no account and no row. It autosaves
- * to a slot of its own, so leaving and coming back finds the work where you
- * left it without that work being what `/draft` shows.
+ * The one route exempt from `proxy.ts`'s gate (`docs/MILESTONE-9.md`, Phase
+ * 9): a scenario is registry content, the same for everyone, and a stateless
+ * preview needs no account. Signed in, it's more than a preview — progress
+ * and attempts persist in Postgres, scoped by `userId` + `scenarioId`
+ * (`design/storage/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`,
+ * `scenario/storage/attempts.ts`) — so leaving and coming back finds the work
+ * where it was left. Signed out, nothing survives leaving at all; that's the
+ * decision, not a gap.
  *
  * Only the id crosses to the client — the registry is bundled there too
  * (invariant 12), so `DesignProvider` looks the scenario up rather than having
@@ -41,5 +46,13 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
-  return <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id }} />;
+  const user = await currentUser();
+
+  return (
+    <Workspace
+      account={<AccountPanel />}
+      scene={{ name: "scenario", scenarioId: id }}
+      isSignedIn={user !== null}
+    />
+  );
 }

@@ -9,8 +9,8 @@ import { signIn, signOut } from "@/shared/infra/auth";
  * Next catches, so control never comes back to the caller. That is why they
  * return `void` and why nothing downstream should await a result from them.
  */
-export async function signInWithGitHub(): Promise<void> {
-  await signIn("github", { redirectTo: "/" });
+export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
+  await signIn("github", { redirectTo });
 }
 
 export async function signOutOfAccount(): Promise<void> {

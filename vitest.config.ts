@@ -19,6 +19,11 @@ export default defineConfig({
       // See tests/stubs/server-only.ts for why this is an alias rather than a
       // `resolve.conditions` entry.
       "server-only": fileURLToPath(new URL("./tests/stubs/server-only.ts", import.meta.url)),
+      // See tests/stubs/auth.ts. Our own module rather than `next-auth` itself:
+      // the failure comes from deep inside the package (`next-auth/lib/env.js`
+      // resolving `next/server`), so aliasing the package's entry point alone
+      // would not reach it.
+      "@/shared/infra/auth": fileURLToPath(new URL("./tests/stubs/auth.ts", import.meta.url)),
     },
   },
   test: {

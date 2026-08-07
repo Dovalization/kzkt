@@ -38,14 +38,16 @@ import type { ReactNode } from "react";
 interface CanvasProvidersProps {
   children: ReactNode;
   scene: CanvasScene;
+  /** Threaded to `DesignProvider` and `AttemptProvider`, the two that persist. */
+  isSignedIn?: boolean;
 }
 
-export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
+export function CanvasProviders({ children, scene, isSignedIn = true }: CanvasProvidersProps) {
   return (
-    <DesignProvider scene={scene}>
+    <DesignProvider scene={scene} isSignedIn={isSignedIn}>
       <InteractionProvider>
         <SolutionProvider>
-          <AttemptProvider>
+          <AttemptProvider isSignedIn={isSignedIn}>
             <FindingsProvider>{children}</FindingsProvider>
           </AttemptProvider>
         </SolutionProvider>

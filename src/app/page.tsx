@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PencilRuler, Target, Upload } from "lucide-react";
+import { FolderOpen, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -27,11 +27,13 @@ interface StartCardProps {
 }
 
 /**
- * The way in: the two things you can start, and what you have already saved.
+ * The way in: what you can start, and what you have already saved.
  *
- * Both cards go to a canvas that needs no account — a draft and a scenario are
- * local, and the account only ever adds saving across devices. The designs list
- * below is the part that appears when there is one.
+ * There used to be a "Draft" card here — a blank canvas needing no account,
+ * back when one was optional (invariant 12, reversed 2026-08-07,
+ * `docs/MILESTONE-9.md`). `/designs` is what replaced it: everyone reaching
+ * this page already has a session, by way of `proxy.ts`, so starting blank is
+ * `NewDesignButton` there rather than a route of its own here.
  */
 export default async function MenuPage() {
   const scenarios = [...loadScenarioRegistry().values()];
@@ -56,10 +58,10 @@ export default async function MenuPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StartCard
-          href={sceneHref.draft()}
-          title="Draft"
-          blurb="A blank canvas. Build anything; nothing is graded."
-          icon={PencilRuler}
+          href={sceneHref.designs()}
+          title="Designs"
+          blurb="Start a new one, or open something you saved."
+          icon={FolderOpen}
         />
         <StartCard
           href={sceneHref.scenarios()}
@@ -75,9 +77,8 @@ export default async function MenuPage() {
         />
       </div>
 
-      {/* Only when there is something to list. A permanent empty "Designs"
-          panel over a signed-out canvas would advertise an account as the
-          point, which invariant 12 says it is not. */}
+      {/* Only when there is something to list — an empty panel on a brand
+          new account is noise the "Designs" card above already covers. */}
       {designs.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm tracking-wide text-muted-foreground uppercase">Your designs</h2>

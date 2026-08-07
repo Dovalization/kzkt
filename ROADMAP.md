@@ -51,7 +51,28 @@ rather than editing it away, because the reasoning matters more than the state:
   and that is the one piece worth building once against the real target.
 - **Invariant 12 survived intact** and is now enforced rather than documented —
   see the locked entry below. Had the migration required a login to draw a box,
-  it would have been the wrong trade at any career value.
+  it would have been the wrong trade at any career value. _(Invariant 12 itself was
+  reversed later — see the entry immediately below.)_
+
+**"The account is an enhancement, never a gate" is no longer true, reversed
+2026-08-07.** An account is now required for every route; IndexedDB and the local
+draft are gone from the codebase entirely.
+
+The product is a daily-use team tool now, not a practice tool opened rarely by
+strangers — see the interview-prep pivot in `docs/DESIGN.md` §2 — and nearly
+everything ahead (import, ownership rollups, eventual collaboration) assumes an
+account exists anyway. A fully parallel signed-out path was buying an experience for a
+shrinking slice of real usage, and it was a real bug surface rather than just extra
+code: the Phase 8 `DesignProvider` autosave-subscription defect came directly from
+keeping local-store seeding and cloud loading as two paths that had to stay in sync.
+One backend removes the class of bug, not an instance of it.
+
+Cost, named rather than left implicit: the signed-out `/draft` flow is gone, Phase 8's
+signed-out import branch ("replaces the local draft... after an explicit confirm
+step") is dead code the moment the migration lands, and "works fully offline, an
+account is an enhancement" — claimed in this file, `CLAUDE.md` and `docs/DESIGN.md` —
+is retracted rather than merely updated. **Open:** whether a share link still needs to
+work for a recipient with no account. See `CLAUDE.md`, "Open, deliberately".
 
 - **Real systems, not interview prep.** The practice-with-AI-feedback wedge is
   occupied by a free product with a working simulator. Scenarios survive as
@@ -90,11 +111,10 @@ rather than editing it away, because the reasoning matters more than the state:
   bounded contexts on 2026-08-05; the decision did not change, and the shape it
   is stated in is stronger — see `docs/strategic-ddd.md`. The earlier form named
   `engine/` and `store/`, which no longer exist.)_
-- **The account is an enhancement, never a gate.** The canvas loads, runs and
-  saves locally with no account and no network. Signing in adds cloud save and
-  nothing else. Enforced rather than documented: with no auth variables set the
-  app runs and the sign-in button is absent. Turning this into a login gate
-  would be a different product and must be an explicit decision.
+- ~~The account is an enhancement, never a gate.~~ **An account is required —
+  reversed 2026-08-07.** Every design lives in Postgres; there is no signed-out
+  canvas, no local draft, and no offline path. See "Reopened once, on the record"
+  above.
 - **The schema is canonical, and it is Zod** for everything parsed from outside
   the process. Solver output stays plain interfaces — nothing parses it, and it
   is emitted per node per solve. A rule the shape cannot express belongs on the
@@ -533,6 +553,43 @@ not a change the subscription can see. Invisible until something needed to load 
 DURING an existing session rather than at the moment a fresh store was created — which
 nothing had, before this. `DEVLOG.md` has the full account.
 
+### Phase 9 — Account required, and the end of local-only mode
+
+**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-9.md`. Direct implementation of the invariant 12 reversal above, not a pick
+from "Not scheduled" — the strategic reasoning lives in "Reopened once, on the record"; this
+phase is the "how."
+
+| Step                                                                                 | State                 |
+| ------------------------------------------------------------------------------------ | --------------------- |
+| 0. Route gate — `proxy.ts` through `auth.config`, `/scenarios*` exempted             | done                  |
+| 1. Scenario continuity and attempts move to Postgres                                 | done                  |
+| 2. Delete the local design path — `/draft`, local autosave                           | done                  |
+| 3. Import simplifies — drop the signed-out branch                                    | done                  |
+| 4. Scenario preview runs unauthenticated and stateless; share-link decision recorded | done                  |
+| 5. Corpus and tests — remove signed-out fixtures, add exemption tests                | done, folded into 1–3 |
+
+Step 4 shipped in two passes, and the second one corrected the first rather than merely
+finishing it: submitting a scenario while signed out still computes and shows a verdict for
+free — an immediate forced redirect the moment Submit is clicked would have contradicted
+"interaction is free" for the one interaction most worth seeing before anything is asked of
+the visitor. Signing in is offered explicitly once the verdict is showing, as a "Sign in to
+save this attempt" action, and bridges the attempt across the OAuth round trip the same way
+`pending-import.ts` bridged import → creation before it was deleted in steps 2–3. Every item
+in `docs/MILESTONE-9.md`'s "Done when" list is verified, including that `idb-keyval` is gone
+from the codebase entirely — not just unimported, removed as a dependency.
+
+All four gate questions in `docs/MILESTONE-9.md` are confirmed (2026-08-07). Two rest on one
+governing rule — **"account required gates persistence, not interaction"** — scenarios stay
+reachable signed out, narrower than before, as a stateless unsaved preview rather than the
+local-draft continuity IndexedDB currently provides; share links, once built, will be
+viewable with no account, with forking one into your own account as the action that requires
+sign-in. The remaining storage question corrected the original proposal rather than
+confirming it as written: in-progress scenario state becomes a `Design` row (a nullable
+`scenarioId` column on the existing table) instead of a new store, and submitted attempts get
+their own append-only table — splitting them the same way `scenario/storage/attempts.ts`
+already split them from local autosave, and for the same reason.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
@@ -550,4 +607,8 @@ are not mistaken for oversights.
 - Sync and conflict resolution. Cloud save is explicit save/open, last write
   wins, and there is deliberately no CRDT
 - Sharing a design _to_ an account, as opposed to via a link
-- Open-sourcing the schema as a format others build on
+- ~~Open-sourcing the schema as a format others build on~~ — **declined, 2026-08-07.**
+  The schema-as-standard bet needed external adoption of the file format itself — a
+  higher bar than registry-as-moat, whose evidence was already negative three phases in.
+  See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility/portfolio
+  value alone, stays open — see `CLAUDE.md`, "Open, deliberately"

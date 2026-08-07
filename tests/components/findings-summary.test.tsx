@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { FindingsSummary } from "@/components/canvas/findings-summary";
@@ -21,12 +21,6 @@ import type { Design } from "@/design/design";
  * nothing has ever asserted it — so the gate's "no consumer branches on
  * practice" claim rested on a line a refactor could have taken out.
  */
-
-vi.mock("idb-keyval", () => ({
-  get: () => Promise.resolve(undefined),
-  set: () => Promise.resolve(),
-  del: () => Promise.resolve(),
-}));
 
 const SCENARIO_ID = FIXTURE_SCENARIO_ID;
 

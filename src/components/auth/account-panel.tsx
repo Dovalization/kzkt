@@ -1,7 +1,7 @@
 import { signInWithGitHub } from "@/app/actions";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
-import { sessionStatus } from "@/shared/infra/auth";
+import { currentUser } from "@/shared/infra/auth";
 
 /**
  * The account strip at the top of the sidebar.
@@ -11,20 +11,17 @@ import { sessionStatus } from "@/shared/infra/auth";
  * workspace as a prop rather than imported by it, because the workspace is a
  * Client Component and a client module cannot import a server one.
  *
- * Renders nothing at all when auth is unconfigured. That is the local-first
- * contract made visible: no dead sign-in button promising an account that
- * cannot exist.
+ * Only reachable from an exempt route now (`/scenarios*`) — everywhere else,
+ * `proxy.ts` has already redirected an unauthenticated visitor to `/sign-in`
+ * before this could render its signed-out branch at all.
  */
 export async function AccountPanel() {
-  const session = await sessionStatus();
-  if (session.status === "unconfigured") return null;
+  const user = await currentUser();
 
-  if (session.status === "unauthenticated") {
+  if (!user) {
     return (
-      <form action={signInWithGitHub} className="flex flex-col gap-2">
-        <p className="text-sm leading-snug text-muted-foreground">
-          Designs are saved in this browser. Sign in to keep them across devices.
-        </p>
+      <form action={signInWithGitHub.bind(null, "/")} className="flex flex-col gap-2">
+        <p className="text-sm leading-snug text-muted-foreground">Sign in to save your work.</p>
         <Button type="submit" size="sm" variant="outline">
           Sign in with GitHub
         </Button>
@@ -34,9 +31,7 @@ export async function AccountPanel() {
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="truncate text-sm text-muted-foreground">
-        {session.user.name ?? session.user.email}
-      </span>
+      <span className="truncate text-sm text-muted-foreground">{user.name ?? user.email}</span>
       <SignOutButton />
     </div>
   );

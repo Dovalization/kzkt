@@ -10,7 +10,7 @@ import { segmentEntryRatesFrom } from "@/simulation/workload";
  * The scenario, solved end to end, against numbers worked out by hand.
  *
  * Every other scenario test checks one link: the YAML parses, the seed design
- * has the right node, `autosaveSlot` namespaces it. This one runs the chain —
+ * has the right node. This one runs the chain —
  * registry to seeded design to `solve()` — because each link can hold while the
  * chain does nothing, and the way that happens is silent. A workload whose
  * `source` names no node in the design injects no traffic at all, and the

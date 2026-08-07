@@ -35,6 +35,7 @@ a number against reality.
 | `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                   |
 | `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                           |
 | `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                  |
+| `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.          |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
@@ -73,24 +74,31 @@ disagreement, it's rework.
     boundary sharp is what stops LLM plausibility leaking into the numbers.
 11. **The content hash covers the canonical semantic form, `layout` excluded.** Moving a
     node must not change a design's identity.
-12. **The deterministic engine runs client-side, and the tool works signed out.** There
-    is a server now — auth, and designs saved to an account — but nothing the engine
-    does depends on it. The canvas loads, runs and saves locally with no account and no
-    network. An account is an enhancement, exactly as AI narration is.
+12. **An account is required; there is no signed-out mode.** Every design lives in
+    Postgres from the start — there is no local draft, no anonymous canvas, and
+    IndexedDB is gone from the codebase. `proxy.ts` gates every route rather than
+    merely enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
+    reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
+    once, on the record".)_
 
-    This survived the Next.js move rather than being weakened by it, and the code
-    enforces it: with no auth variables set the app runs and the sign-in button is
-    absent, not disabled. The registry is bundled at build time rather than served for
-    the same reason. **Do not quietly turn this into a login gate** — that is a
-    different product, and it should be an explicit decision if it ever happens.
+    The rule is narrower than "no browser storage" — it's **no Design data is durable
+    anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one
+    action is not what this bans: `pending-import.ts`'s sessionStorage handoff between
+    `/import` and wherever the design lands gets simpler under this invariant, not
+    removed — it loses its signed-out branch but keeps the handoff itself, since both
+    ends already require a session. Same for non-Design UI state — which panel is
+    open, theme, and the like. The test: would this storage let someone use the tool
+    across a reload without ever having an account? If yes, it's the kind that's gone.
+    If no — it dies with the tab, or it isn't Design data at all — it was never the
+    problem.
 
 ## Stack
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
 - **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
-- **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — for accounts and cloud
-  save only. See invariant 12: the engine never touches either
-- IndexedDB for local persistence, compressed URL for sharing
+- **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — every design lives
+  here now; there is no local-only path. See invariant 12
+- Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML
   overlay of per-node controls was built and removed: anything anchored to a world
@@ -260,6 +268,15 @@ matches nothing enforces nothing, silently.
 Don't resolve these silently — flag them.
 
 - Project name
+- Whether open-sourcing is still worth doing at all, now that schema-as-standard is
+  dropped (`docs/DESIGN.md` §2, 2026-08-07) and the only reason left is
+  credibility/portfolio value — a career reason, not a product one, the same shape as
+  the Phase 1.5 auth/Postgres call.
+- ~~Whether a share link still has to work for a recipient with no account~~ —
+  **resolved (2026-08-07): yes, viewing does; forking one into your own account is the
+  action that requires sign-in.** `docs/MILESTONE-9.md` has the reasoning — decoding a
+  `ShareBundle` is a pure client-side operation with no database read, matching what it
+  was designed to be. Not built yet; the decision is recorded for whenever it is.
 - ~~Whether the `Expr` escape hatch should exist at all~~ — **asked and declined at the
   Phase 2 gate (2026-08-01).** Stays removed. Phase 2 applies no pressure to it: retries
   and timeouts are plain numbers on edges, not capacity formulas, so no archetype gap

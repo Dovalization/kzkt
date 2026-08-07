@@ -1,7 +1,29 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
+
+/**
+ * `next/navigation`'s hooks assert an App Router context exists — real
+ * outside a test, since `page.tsx` always renders under one, but a plain
+ * `render()` here mounts no router at all. `attempt-provider.tsx`'s
+ * `saveAndSignIn` (`docs/MILESTONE-9.md`, Phase 9) is the first thing in the
+ * canvas provider stack to call `useRouter`, and every test that mounts
+ * `CanvasProviders` mounts it too, whether or not that particular test ever
+ * exercises the redirect. A global stub here is the fix, not a per-file mock
+ * repeated everywhere `CanvasProviders` is: the router itself is not what any
+ * of those tests are about.
+ */
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: () => {},
+    replace: () => {},
+    refresh: () => {},
+    back: () => {},
+    forward: () => {},
+    prefetch: () => {},
+  }),
+}));
 
 /**
  * What jsdom does not ship, and what Testing Library assumes.

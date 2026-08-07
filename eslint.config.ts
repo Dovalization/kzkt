@@ -189,7 +189,6 @@ export default defineConfig([
           "zustand",
           "zustand/*",
           "@prisma/client",
-          "idb-keyval",
           "server-only",
           // Invariant 12: the registry is bundled at build time, not served, and
           // the engine runs client-side. A `node:fs` in here would break the

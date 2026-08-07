@@ -1,69 +1,50 @@
-import { get, set } from "idb-keyval";
-import { z } from "zod";
+import "server-only";
 
 import { Attempt } from "@/scenario/attempt";
+import { getPrisma } from "@/shared/infra/prisma";
+
+import type { Prisma } from "@prisma/client";
 
 /**
- * Attempt persistence.
+ * Attempt persistence — Postgres, not local (`docs/MILESTONE-9.md`, Phase 9).
  *
- * Local like the autosave beside it, on the same reasoning: a scenario is
- * reachable signed out, so finishing one has to be too. No account, no network,
- * no cloud fallback — invariant 12.
+ * The IndexedDB version this replaced was local "on the same reasoning" as
+ * `design/storage/autosave.ts`: a scenario was reachable signed out, so
+ * finishing one had to be too — invariant 12. That invariant is reversed;
+ * this file's own shape is not. It still takes `userId` and `scenarioId`
+ * without knowing what a scenario means — `scenario/attempt.ts` owns that —
+ * and it still keeps append-only history apart from the mutable in-progress
+ * design beside it (`design/storage/designs.ts`'s `getScenarioDesign`/
+ * `saveScenarioDesign`), for the same reason the two were split before: a
+ * frequently-overwritten draft and a never-overwritten history are different
+ * access patterns, and one table serving both would make every debounced
+ * save a rewrite of the whole attempt list.
  *
- * Takes a slot string and does not know what a scenario is, which is the split
- * `autosaveSlot` already made when it moved to `app/scenes.ts`: infrastructure
- * should not know the app's screens. What an attempt MEANS is `engine/attempt.ts`;
- * which key it lives under is `app/scenes.ts`; this file is the bytes.
+ * No "is this even an array" validation on the way out, unlike the IndexedDB
+ * version — `findMany` already guarantees an array. What storage still
+ * cannot guarantee is that each row's JSON still matches `Attempt`, which is
+ * what's actually parsed below.
  */
 
 /**
- * Where a scenario's submitted attempts live.
+ * A user's attempts at one scenario, oldest first.
  *
- * Here rather than beside `autosaveSlot`, which the two only looked alike
- * enough to share. `autosaveSlot` switches on which SCREEN you are on and so
- * belongs with the scenes; this takes an id and answers a question about
- * storage, which is this file. They are also kept apart because the
- * work in progress is overwritten every few seconds; an attempt is never
- * overwritten at all. One key holding both would make every debounced save a
- * rewrite of the whole history.
+ * Per record rather than all-or-nothing, deliberately: this is a list of past
+ * attempts, and refusing all of them because one no longer parses would throw
+ * away the rest that still do.
  */
-export function attemptsSlot(scenarioId: string): string {
-  return `sdc:attempts:${scenarioId}`;
-}
+export async function loadAttempts(userId: string, scenarioId: string): Promise<Attempt[]> {
+  const rows = await getPrisma().attempt.findMany({
+    where: { userId, scenarioId },
+    orderBy: { createdAt: "asc" },
+    select: { attempt: true },
+  });
 
-/** A list, so one bad record cannot make the shape unreadable. */
-const StoredAttempts = z.array(z.unknown());
-
-/**
- * The attempts in this slot, oldest first.
- *
- * Parsed on the way out because storage guarantees nothing — an older schema, a
- * half-written record, a design naming a component the registry has dropped.
- *
- * Per record rather than all-or-nothing, which is the opposite of what
- * `restoreDocument` does and deliberately so: that function is loading the work
- * you have open, where dropping one silently would lose what you were doing.
- * This is a list of past attempts, and refusing all five because the first no
- * longer parses would throw away four that still do.
- *
- * The drops are counted and warned about rather than swallowed. Losing history
- * quietly is how you find out much later that it was never being kept.
- */
-export async function loadAttempts(slot: string): Promise<Attempt[]> {
-  const stored = await get(slot);
-  if (stored === undefined) return [];
-
-  const list = StoredAttempts.safeParse(stored);
-  if (!list.success) {
-    console.warn(`Ignored the attempts in \`${slot}\` — not a list.`);
-    return [];
-  }
-
-  const parsed = list.data.map((record) => Attempt.safeParse(record));
+  const parsed = rows.map((row) => Attempt.safeParse(row.attempt));
   const dropped = parsed.filter((attempt) => !attempt.success).length;
   if (dropped > 0) {
     console.warn(
-      `Dropped ${dropped.toString()} unreadable attempt(s) from \`${slot}\` — they no longer match the schema.`,
+      `Dropped ${dropped.toString()} unreadable attempt(s) for scenario ${scenarioId} — they no longer match the schema.`,
     );
   }
 
@@ -71,21 +52,31 @@ export async function loadAttempts(slot: string): Promise<Attempt[]> {
 }
 
 /**
- * Append an attempt and hand back the list it joined.
+ * Append an attempt and hand back the full list it joined.
  *
- * Read-modify-write, which is safe here for a reason worth stating rather than
- * assuming: submitting is a click, one tab owns the slot, and nothing else
- * writes this key. It would not be safe for the autosave slot, which is written
- * on a timer.
- *
- * Unbounded, and that is a decision rather than an oversight. An attempt is a
- * design and a design is small, submitting is deliberate, and a cap would need
- * a rule for which end to drop — the first attempt is the one worth comparing
- * against, so "keep the last N" throws away the most interesting record.
- * Revisit if a slot ever actually grows.
+ * A plain insert rather than the read-modify-write the IndexedDB version
+ * needed: Postgres, unlike one `idb-keyval` record, does not require reading
+ * the whole history just to add a row to it. Unbounded, same reasoning as
+ * before — an attempt is a design, submitting is deliberate, and "keep the
+ * last N" would throw away the first attempt, usually the most interesting
+ * one to compare against.
  */
-export async function recordAttempt(slot: string, attempt: Attempt): Promise<Attempt[]> {
-  const attempts = [...(await loadAttempts(slot)), attempt];
-  await set(slot, attempts);
-  return attempts;
+export async function recordAttempt(
+  userId: string,
+  scenarioId: string,
+  attempt: Attempt,
+): Promise<Attempt[]> {
+  await getPrisma().attempt.create({
+    data: {
+      userId,
+      scenarioId,
+      // Same round trip `design/storage/designs.ts`'s `toJsonValue` does: a
+      // Zod-parsed object is already plain data, and this is what proves it
+      // to Prisma's `InputJsonValue`, which does not accept an arbitrary
+      // typed object directly.
+      attempt: JSON.parse(JSON.stringify(attempt)) as Prisma.InputJsonValue,
+    },
+  });
+
+  return loadAttempts(userId, scenarioId);
 }
