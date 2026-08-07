@@ -36,7 +36,7 @@ spec:
 
 describe("componentIdFor", () => {
   it("maps a recognized datastore image regardless of kind", () => {
-    expect(componentIdFor(workload("StatefulSet", "postgres:16"))).toBe("storage.nosql");
+    expect(componentIdFor(workload("StatefulSet", "postgres:16"))).toBe("storage.sql");
     expect(componentIdFor(workload("Deployment", "mongo:7"))).toBe("storage.nosql");
   });
 
@@ -50,7 +50,7 @@ describe("componentIdFor", () => {
 
   it("matches an image hint case-insensitively and as a substring", () => {
     expect(componentIdFor(workload("Deployment", "MyRegistry/POSTGRES-custom:1.0"))).toBe(
-      "storage.nosql",
+      "storage.sql",
     );
   });
 

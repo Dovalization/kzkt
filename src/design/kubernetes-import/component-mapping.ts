@@ -3,13 +3,27 @@ import type { K8sWorkloadResource } from "./manifest";
 /**
  * Which registry component a workload becomes, or none at all.
  *
- * The registry ships exactly one component per archetype — `storage.nosql`,
- * `cache.redis`, `queue.broker`, `stream.log`, `compute.app_server` — so this
- * is a short lookup table rather than a vendor catalog, matched against a
- * container's own image name. `traffic.client` and `net.load_balancer` are
- * never returned here: the former is always the synthesized entry point, the
- * latter (if this pipeline ever needs it) comes from an `Ingress`, which
- * names no container image to match against.
+ * The registry's datastore archetype now ships two components —
+ * `storage.sql` and `storage.nosql`, since the SQL store landed after this
+ * table was first written — plus `cache.redis`, `queue.broker`,
+ * `stream.log`, `compute.app_server`. Still a short lookup table rather than
+ * a vendor catalog, matched against a container's own image name.
+ * `traffic.client` and `net.load_balancer` are never returned here: the
+ * former is always the synthesized entry point, the latter (if this pipeline
+ * ever needs it) comes from an `Ingress`, which names no container image to
+ * match against.
+ *
+ * `storage.sql`/`storage.nosql` were one bucket here until Phase 10's own
+ * research into `db.system` semantic conventions (`docs/MILESTONE-10.md`)
+ * surfaced that every relational engine in the list — postgres, mysql,
+ * mariadb — had been resolving to `storage.nosql` since before that
+ * component existed, and nothing had updated this table when it landed.
+ * Split to match the registry's own distinction: `storage.sql` doesn't
+ * shard, `storage.nosql` doesn't give cross-shard transactions
+ * (`registry/components/sql-store.yaml`/`nosql-store.yaml`). `cockroach`
+ * stays under `storage.nosql` on the same call the table already made —
+ * CockroachDB is distributed SQL and fits neither component's `doesNot`
+ * claims perfectly, and this isn't the phase relitigating that.
  */
 
 interface ImageMapping {
@@ -19,19 +33,10 @@ interface ImageMapping {
 }
 
 const IMAGE_MAPPINGS: readonly ImageMapping[] = [
+  { componentId: "storage.sql", hints: ["postgres", "mysql", "mariadb"] },
   {
     componentId: "storage.nosql",
-    hints: [
-      "postgres",
-      "mysql",
-      "mariadb",
-      "mongo",
-      "cassandra",
-      "cockroach",
-      "dynamodb",
-      "elasticsearch",
-      "opensearch",
-    ],
+    hints: ["mongo", "cassandra", "cockroach", "dynamodb", "elasticsearch", "opensearch"],
   },
   { componentId: "cache.redis", hints: ["redis", "memcached"] },
   { componentId: "stream.log", hints: ["kafka", "kinesis", "pulsar"] },

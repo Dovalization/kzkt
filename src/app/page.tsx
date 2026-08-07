@@ -72,7 +72,7 @@ export default async function MenuPage() {
         <StartCard
           href="/import"
           title="Import"
-          blurb="Start from a Kubernetes manifest set instead of an empty canvas."
+          blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
           icon={Upload}
         />
       </div>

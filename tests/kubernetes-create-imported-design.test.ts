@@ -103,7 +103,7 @@ describe("createImportedDesign", () => {
     const app = nodeByLabel(design, "checkout-api");
     const db = nodeByLabel(design, "orders-db");
     expect(app?.component).toBe("compute.app_server");
-    expect(db?.component).toBe("storage.nosql");
+    expect(db?.component).toBe("storage.sql");
 
     const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
     expect(design.edges).toEqual(

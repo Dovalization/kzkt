@@ -6,9 +6,62 @@ import { useRouter } from "next/navigation";
 import { createDesignFrom } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/shared/utils/cn";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { ImportedDesign } from "@/design/kubernetes-import/create-imported-design";
+
+/**
+ * The two things this form can turn into a `Design` — `createImportedDesign`
+ * (`kubernetes-import/`) and `createOtelImportedDesign` (`otel-import/`)
+ * return the identical `{ design, skipped }` shape (`ImportedDesign` is
+ * reused as the state type for both, rather than a second identical
+ * interface), so everything past the parse call — preview, confirm, save —
+ * is source-agnostic already. Only the parse call itself, and the label
+ * around the text box, need to know which source is selected.
+ */
+type ImportSource = "kubernetes" | "otel";
+
+interface SourceConfig {
+  label: string;
+  fileAccept: string;
+  placeholder: string;
+  parse: (manifestText: string) => Promise<ImportedDesign>;
+}
+
+const SOURCES: Record<ImportSource, SourceConfig> = {
+  kubernetes: {
+    label: "Manifest set (YAML)",
+    fileAccept: ".yaml,.yml",
+    placeholder: "apiVersion: apps/v1\nkind: Deployment\n...",
+    parse: async (manifestText) => {
+      // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
+      // every page load, only to whoever actually opens this form with this
+      // source selected.
+      const { createImportedDesign } =
+        await import("@/design/kubernetes-import/create-imported-design");
+      return createImportedDesign(
+        () => crypto.randomUUID(),
+        () => new Date().toISOString(),
+        manifestText,
+      );
+    },
+  },
+  otel: {
+    label: "Trace export (JSON)",
+    fileAccept: ".json",
+    placeholder: '{ "resourceSpans": [ ... ] }',
+    parse: async (traceJsonText) => {
+      const { createOtelImportedDesign } =
+        await import("@/design/otel-import/create-imported-design");
+      return createOtelImportedDesign(
+        () => crypto.randomUUID(),
+        () => new Date().toISOString(),
+        traceJsonText,
+      );
+    },
+  },
+};
 
 interface ImportPreviewProps {
   preview: ImportedDesign;
@@ -17,8 +70,16 @@ interface ImportPreviewProps {
   onStartOver: () => void;
 }
 
+interface SourceButtonProps {
+  current: ImportSource;
+  value: ImportSource;
+  label: string;
+  onSelect: (value: ImportSource) => void;
+}
+
 /**
- * Paste a Kubernetes manifest set, preview what it becomes, then commit.
+ * Paste a manifest set or a trace export, preview what it becomes, then
+ * commit.
  *
  * Two steps rather than one, still: confirming a preview that turned out
  * wrong is one extra click, cheaper than fixing an import already saved.
@@ -30,10 +91,21 @@ interface ImportPreviewProps {
  */
 export function ImportForm() {
   const router = useRouter();
+  const [source, setSource] = useState<ImportSource>("kubernetes");
   const [manifestText, setManifestText] = useState("");
   const [preview, setPreview] = useState<ImportedDesign | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const config = SOURCES[source];
+
+  const onSourceChange = (next: ImportSource) => {
+    if (next === source) return;
+    setSource(next);
+    setManifestText("");
+    setPreview(null);
+    setError(null);
+  };
 
   const onFileChosen = (file: File | undefined) => {
     if (!file) return;
@@ -51,17 +123,7 @@ export function ImportForm() {
   const onPreview = () => {
     setError(null);
     startTransition(async () => {
-      // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
-      // every page load, only to whoever actually opens this form.
-      const { createImportedDesign } =
-        await import("@/design/kubernetes-import/create-imported-design");
-      setPreview(
-        createImportedDesign(
-          () => crypto.randomUUID(),
-          () => new Date().toISOString(),
-          manifestText,
-        ),
-      );
+      setPreview(await config.parse(manifestText));
     });
   };
 
@@ -84,11 +146,26 @@ export function ImportForm() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex gap-2" role="radiogroup" aria-label="Import source">
+        <SourceButton
+          current={source}
+          value="kubernetes"
+          label="Kubernetes"
+          onSelect={onSourceChange}
+        />
+        <SourceButton
+          current={source}
+          value="otel"
+          label="OpenTelemetry trace"
+          onSelect={onSourceChange}
+        />
+      </div>
+
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Manifest set (YAML)</span>
+        <span className="text-sm text-muted-foreground">{config.label}</span>
         <textarea
           className="h-64 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          placeholder="apiVersion: apps/v1&#10;kind: Deployment&#10;..."
+          placeholder={config.placeholder}
           value={manifestText}
           onChange={(event) => {
             onManifestTextChange(event.target.value);
@@ -99,8 +176,9 @@ export function ImportForm() {
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Or upload a file</span>
         <input
+          key={source}
           type="file"
-          accept=".yaml,.yml"
+          accept={config.fileAccept}
           onChange={(event) => {
             onFileChosen(event.target.files?.[0]);
           }}
@@ -134,8 +212,31 @@ export function ImportForm() {
   );
 }
 
+function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
+  const isSelected = current === value;
+
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={isSelected}
+      onClick={() => {
+        onSelect(value);
+      }}
+      className={cn(
+        "rounded-lg border px-3 py-1.5 text-sm transition-colors",
+        isSelected
+          ? "border-primary bg-primary/10 text-foreground"
+          : "border-border text-muted-foreground hover:border-primary/50",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPreviewProps) {
-  // The synthesized client node is never itself something a manifest set
+  // The synthesized client node is never itself something the source
   // described — placed rather than counted, the same node.label ?? component
   // convention the inspector already reads it by.
   const placedNodeCount = preview.design.nodes.length - 1;

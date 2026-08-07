@@ -1627,3 +1627,89 @@ not just out of the import graph. The exact test count at this phase's close was
 recorded on its own — Phase 10 was scoped and built directly on top of the same
 uncommitted tree, so 906, verified at Phase 10's close, is these two phases' combined
 count, not Phase 9's alone. Phase 9 is closed.
+
+## Phase 10 — Import from OpenTelemetry traces
+
+Picked up the other half of Phase 8's own bundle — "import from a repo, IaC or OTel" —
+the day after Phase 8 and Phase 9 both closed. Phase 8's doc had already named OTel "the
+stronger long-term story and the wrong first bet," worth building only once a
+Design-construction pipeline existed to plug a second source into. It did now, so this
+phase is mostly that pipeline's second instantiation rather than new ground.
+
+### The pitch overclaimed, and the correction changed the scope before a line was written
+
+OTel import had been recommended, a few turns before this was scoped, as "the first
+source that upgrades a `rule_of_thumb` capacity number to `measured`." That doesn't
+survive contact with where confidence actually lives: `ComponentDef.capacity.confidence`
+is a registry-wide default shared by every instance of a component, not a per-node field
+a single imported trace could override, and even if it were, a service observed running
+comfortably below its ceiling has measured its own traffic, never its capacity. What a
+trace honestly gives that a Kubernetes manifest can't is real edges — service-to-service
+calls actually observed, not declared config — and a real fanout ratio per edge, which
+became `Edge.fanout`'s first `measured` provenance entries. Capacity, replica counts, and
+`WorkloadSpec.rps` all stayed out of scope for the same reason, named in the doc before
+any code existed rather than discovered partway through and quietly dropped.
+
+### One flat parent lookup, and a proof that lives in a comment instead of a guard
+
+`parseTraces` flattens a batch of OTLP `resourceSpans` into one span list tagged with
+each resource's `service.name`, tolerantly — a resource with no `service.name` at all is
+silently absent, the same posture Phase 8's `parseManifests` already takes toward a YAML
+document that isn't one of its four kinds. `inferEdges` draws a caller → callee edge
+wherever a span's parent resolves, inside the same batch, to a span belonging to a
+different service; a parent naming a span this export never captured is a real call this
+pipeline simply didn't see both ends of, not a plausible one to invent — invariant 6 needs
+two real nodes, not a guessed one. Fanout is calls-into-callee divided by
+calls-into-caller, both counted the same way: a root span, an unresolvable-parent span,
+and a cross-service-parent span all count as "entered from outside," since all three mean
+the same thing from inside the caller.
+
+That denominator's proof of never being zero for a pair `inferEdges` actually returns
+lives in the function's own comment: any chain of same-service parents is finite and must
+ground out at a span that counts as an invocation, so a pair naming a caller can only
+exist once that caller already has one. The first draft still carried a defensive `?? 1`
+fallback anyway, contradicting the comment sitting directly above it. Removed in favor of
+a descriptive `throw` — matching the project's own `saveOrFail` precedent for a
+type-forced `undefined` the house style won't paper over with a non-null assertion — on
+the theory that a proof worth writing down is worth actually trusting.
+
+### Two corrections, caught by checking rather than assuming
+
+Building the `db.system`/`messaging.system` → component lookup surfaced a real,
+pre-existing bug one layer over: `kubernetes-import/component-mapping.ts` had
+`postgres`/`mysql`/`mariadb` all resolving to `storage.nosql`, stale since before
+`storage.sql` existed as its own component and never revisited when it landed. Fixed
+there too, with its own test updates, rather than shipping Phase 10 with the correct SQL
+split while Phase 8's importer kept disagreeing about the same image names.
+
+The second correction caught something before it shipped rather than after. The first
+`db.system` value table was written from recollection and flagged as such in its own
+comment — a versioned, evolving spec is exactly the kind of fact this project treats as a
+confidence tier rather than a stated one. Checked against the current OpenTelemetry
+semantic-conventions registry: `db.system` was renamed to `db.system.name` between
+semconv v1.24.0 and v1.33.0, and several values moved to a `<vendor>.<product>` pattern in
+the same change (`oracle` → `oracle.db`, `dynamodb` → `aws.dynamodb`, SQL Server is
+`microsoft.sql_server`, never the `mssql` the first draft shipped with). The deprecated
+name "still exists as an older alias" per that same registry, and real instrumentation
+adopts a rename over years rather than on the spec's release date — so the fix reads both
+attribute keys and both value vocabularies, not just the current one. `messaging.system`
+turned out to already be correct, though OTel still rates that whole enum "Development"
+stability rather than "Stable," worth rechecking if a value there ever moves.
+
+### One form, a picker, and nothing new to build past it
+
+`ImportForm` gained a `SourceConfig` lookup keyed by `"kubernetes" | "otel"`, each entry
+naming its label, file extension, placeholder, and a `parse` function that dynamically
+imports its own `create*ImportedDesign` module — so the YAML parser Kubernetes needs never
+ships to a page load that ends up choosing OTel, or the reverse. Everything past the parse
+call — preview, confirm, save — was already source-agnostic, since `createImportedDesign`
+and `createOtelImportedDesign` return the identical `{ design, skipped }` shape; the
+picker only ever had to decide which `parse` to call. Closing the phase meant proving the
+"Done when" list's three named fixtures actually existed end to end rather than only at
+the unit level — a clean multi-service chain and an unrecognized `db.system` already did,
+from the step that built the pipeline; a partial capture, where a span's parent names
+something outside the batch, was proven at the unit level in `inferEdges`'s own tests but
+not through the full `createOtelImportedDesign` pipeline. One fixture closed that gap.
+
+906 tests — the combined count with Phase 9, per that entry's own note. Phase 10 is
+closed.

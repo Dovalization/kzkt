@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+
+import { entryServiceFor, inferEdges, invocationCountsFor } from "@/design/otel-import/edges";
+
+import type { OtelSpan } from "@/design/otel-import/trace";
+
+/**
+ * Edge inference, Phase 10 step 1. A span's parent, when that parent belongs
+ * to a different service, is a structural fact a trace states outright — the
+ * property under test throughout is that `inferEdges` reads exactly that,
+ * counts what it actually saw, and never invents an edge for a parent this
+ * batch didn't capture.
+ */
+
+const span = (
+  spanId: string,
+  serviceName: string,
+  parentSpanId?: string,
+  attributes: Record<string, string> = {},
+): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes });
+
+describe("inferEdges", () => {
+  it("finds a single cross-service call", () => {
+    const spans = [span("root", "checkout"), span("child", "inventory", "root")];
+
+    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 1 }]);
+  });
+
+  it("does not report a same-service parent as an edge", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("internal", "checkout", "root"),
+      span("db-call", "checkout", "internal"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([]);
+  });
+
+  it("does not invent an edge for a parent outside the batch", () => {
+    // `orphan`'s parent was never captured — a real call this pipeline simply
+    // didn't see both ends of, not a plausible one to guess (invariant 6).
+    const spans = [span("orphan", "inventory", "missing-parent")];
+
+    expect(inferEdges(spans)).toEqual([]);
+  });
+
+  it("computes fanout as calls-to-callee per invocation-of-caller", () => {
+    // Ten requests to checkout, each fanning out to inventory three times.
+    const spans = Array.from({ length: 10 }, (_, index) => {
+      const root = span(`root-${String(index)}`, "checkout");
+      const calls = Array.from({ length: 3 }, (_, callIndex) =>
+        span(`call-${String(index)}-${String(callIndex)}`, "inventory", root.spanId),
+      );
+      return [root, ...calls];
+    }).flat();
+
+    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 3 }]);
+  });
+
+  it("counts a root span as one invocation, the same as a cross-service one", () => {
+    // checkout is entered once from outside (the root span) and calls
+    // inventory twice within that one invocation — fanout is 2, not 1.
+    const spans = [
+      span("root", "checkout"),
+      span("call-1", "inventory", "root"),
+      span("call-2", "inventory", "root"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 2 }]);
+  });
+
+  it("keeps two service pairs apart", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("a", "inventory", "root"),
+      span("b", "pricing", "root"),
+    ];
+
+    const edges = inferEdges(spans);
+    expect(edges).toHaveLength(2);
+    expect(edges).toContainEqual({ from: "checkout", to: "inventory", fanout: 1 });
+    expect(edges).toContainEqual({ from: "checkout", to: "pricing", fanout: 1 });
+  });
+
+  it("counts a caller's invocation even when its own entry span is buried in the batch", () => {
+    // "checkout" appears here only as an internal span nested under its own
+    // root, which nests under nothing this batch captured at all. The chain
+    // still grounds out at a real "checkout" span with no resolvable parent,
+    // so it still counts as one invocation — proving the denominator a call
+    // pair depends on is never actually missing, not just guarded against.
+    const spans = [
+      span("root", "checkout", "uncaptured-ancestor"),
+      span("internal", "checkout", "root"),
+      span("call", "inventory", "internal"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 1 }]);
+  });
+
+  it("never throws on an empty span list", () => {
+    expect(() => inferEdges([])).not.toThrow();
+    expect(inferEdges([])).toEqual([]);
+  });
+});
+
+describe("invocationCountsFor", () => {
+  it("counts a root span and a cross-service-parented span identically", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("a", "inventory", "root"),
+      span("b", "inventory", "root"),
+    ];
+
+    const counts = invocationCountsFor(spans);
+    expect(counts.get("checkout")).toBe(1);
+    expect(counts.get("inventory")).toBe(2);
+  });
+
+  it("does not count an internal, same-service span", () => {
+    const spans = [span("root", "checkout"), span("internal", "checkout", "root")];
+
+    expect(invocationCountsFor(spans).get("checkout")).toBe(1);
+  });
+});
+
+describe("entryServiceFor", () => {
+  it("picks the service with the most spans entered from outside the batch", () => {
+    const spans = [
+      span("root-1", "checkout"),
+      span("root-2", "checkout"),
+      span("call", "inventory", "root-1"),
+    ];
+
+    expect(entryServiceFor(spans)).toBe("checkout");
+  });
+
+  it("does not count a cross-service call as evidence of being the entry point", () => {
+    // "inventory" is entered once, but from "checkout" — a real edge this
+    // batch already captured, not a sign inventory is where traffic starts.
+    const spans = [span("root", "checkout"), span("call", "inventory", "root")];
+
+    expect(entryServiceFor(spans)).toBe("checkout");
+  });
+
+  it("is undefined for an empty batch", () => {
+    expect(entryServiceFor([])).toBeUndefined();
+  });
+});

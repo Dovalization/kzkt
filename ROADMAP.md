@@ -590,15 +590,57 @@ confirming it as written: in-progress scenario state becomes a `Design` row (a n
 their own append-only table — splitting them the same way `scenario/storage/attempts.ts`
 already split them from local autosave, and for the same reason.
 
+### Phase 10 — Import from OpenTelemetry traces
+
+**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-10.md`. Picked from "Not scheduled" the same way Phase 8 was — the two
+were bundled together there from the start ("Import from a repo, IaC or OTel"), and Phase
+8's own doc named OTel as "the stronger long-term story and the wrong first bet," worth
+returning to once the Design-construction pipeline existed. It does now.
+
+| Step                                                                       | State |
+| -------------------------------------------------------------------------- | ----- |
+| 0. Parse a batch of OTLP trace JSON into a flat, resource-tagged span list | done  |
+| 1. Cross-service edge inference from parent/child span pairs               | done  |
+| 2. Component mapping from `db.system`/`messaging.system`, not image names  | done  |
+| 3. `Design` construction, `Provenance`, skip report                        | done  |
+| 4. Entry point — beside Kubernetes import, one form, a source picker       | done  |
+| 5. Corpus and tests                                                        | done  |
+
+**Scoped narrower than it was first pitched, and the correction is on the record.** OTel
+import was recommended, three turns before this was scoped, as the source that would
+"upgrade a `rule_of_thumb` capacity number to `measured`." That overclaimed what a service
+graph can honestly support — confidence tiers live on the registry component, not a single
+imported node, and even a per-node capacity override would be stating a ceiling that
+observed-below-capacity traffic never measured. What a trace export actually, honestly
+gives that Kubernetes manifests can't: real edges from observed calls rather than declared
+config, and real per-edge fanout ratios — `Edge.fanout`'s first `measured` provenance
+entries. Capacity, replica counts, and workload volume all stay out of scope, for reasons
+`docs/MILESTONE-10.md` states plainly rather than glossing over.
+
+Two corrections surfaced and fixed during implementation, both recorded in
+`docs/MILESTONE-10.md` rather than silently patched: `kubernetes-import/component-mapping.ts`
+had `postgres`/`mysql`/`mariadb` all resolving to `storage.nosql`, stale since before
+`storage.sql` existed as its own component — fixed there too, so Phase 8's importer and
+Phase 10's don't disagree about the same image names. And the first `db.system` value
+table was recollection flagged as unverified in its own comment; checked against the
+current OpenTelemetry semantic-conventions registry, which had renamed `db.system` to
+`db.system.name` with several values moved to a `<vendor>.<product>` pattern — the fix
+reads both the old and current attribute keys and value vocabularies rather than assuming
+every export already speaks the latest spelling. Every item in `docs/MILESTONE-10.md`'s
+"Done when" list is verified, including the three corpus fixtures step 5 named: a clean
+multi-service chain, an unrecognized `db.system`, and a partial capture — a span whose
+parent falls outside the batch — exercising invariant 6 end to end.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
 - Team mode and the ownership layer — the paid version, and the least explored
-- ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8:** Kubernetes
-  manifests first. Terraform, OTel and source analysis stay unscheduled — see
-  `docs/MILESTONE-8.md`
+- ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8** (Kubernetes
+  manifests) **and Phase 10** (OTel traces), both closed. Terraform and source analysis
+  stay unscheduled — see `docs/MILESTONE-8.md` and `docs/MILESTONE-10.md`
 - LLM narration and grading. Explains and grades only; it never touches numbers
 - ~~Registry validator CI~~ — landed early, as schema checks rather than a
   separate script. A contributor now sees the failure at build, not in review

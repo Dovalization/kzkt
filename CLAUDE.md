@@ -36,6 +36,7 @@ a number against reality.
 | `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                           |
 | `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                  |
 | `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.          |
+| `docs/MILESTONE-10.md`  | Phase 10 in detail — import from OpenTelemetry traces. Closed.                 |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
