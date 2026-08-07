@@ -72,7 +72,7 @@ rather than editing it away, because the reasoning matters more than the state:
   one mechanism, not three.
 - **`accepts` ranks, never forbids.** It sorts the insertion menu; it cannot
   block a connection. Gates contradict always-simulable.
-- **Inspector is a sidebar, selection-driven** — nodes, edges and containers.
+- **Inspector is a sidebar, selection-driven** — nodes, edges and groups.
   Never a modal: you cannot occlude the system while someone pokes it.
 - **Drag-from-port is the primary insertion affordance**, with `/` as the
   accelerator and the full palette closed by default.
@@ -358,7 +358,7 @@ re-solves to the same numbers.
 
 **`beats` came out**, and not for scheduling reasons. `TeachingBeat` has been declared and
 unused since Phase 0, and building it against a corpus where no scenario declares one is
-what `NodePredicate.inContainer` already did — a rule that matches nothing reads as
+what `NodePredicate.inGroup` already did — a rule that matches nothing reads as
 coverage. The shape is decided rather than deferred undecided: a beat points at a rule, so
 "the beat arrived" is that rule firing and "it was resolved" is that rule going quiet,
 which reuses the Phase 3 matcher instead of inventing a second vocabulary for the same
@@ -437,24 +437,31 @@ did gain a fourth objective, `costMonthly ≤ $1000` — the one scenario whose 
 turns cost into a live tradeoff, since its two candidate fixes (scale the chain in place, or
 take the write off the device's clock) cost as differently as they perform.
 
-### Phase 6 — Container authoring
+### Phase 6 — Group authoring
 
 **Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-6.md`.
 
-Containers have been schema-only since Phase 0: `NodePredicate.inContainer` and
-`EdgePredicate.crossesContainer` were implemented by the Phase 3 matcher and have been
-unreachable ever since, because no rule declares either and nothing in the UI creates a
-container or assigns a child to one. Scoping found the command layer, the diff and the
-content hash already treat a container as a first-class citizen — `setContainer` has been
-a working command since Phase 3.5, built for `DesignDiff` completeness rather than
-authoring. What's missing is almost entirely the board affordance, the render treatment,
-the inspector panel, and the one rule this was always for.
+`Group` (called `Container` when this phase was first scoped) has been schema-only since
+Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were implemented by the
+Phase 3 matcher and have been unreachable ever since, because no rule declares either and
+nothing in the UI creates a group or assigns a child to one. Scoping found the command
+layer, the diff and the content hash already treat a group as a first-class citizen —
+`setGroup` has been a working command since Phase 3.5, built for `DesignDiff` completeness
+rather than authoring. What's missing is almost entirely the board affordance, the render
+treatment, the inspector panel, and the one rule this was always for.
+
+`Group.tags` replaced a closed `kind` enum before this phase started building: the same
+open/closed split `TrafficSegment` already draws between its free `id` and its closed
+`kind`, except a group needed the open half to be able to carry several at once — "trust
+zone" and "payments-team" both apply to the same box, which one closed `kind` could not
+express. `SUGGESTED_GROUP_TAGS` (`deployment`, `trust_zone`, `ownership`, `logical`) are
+what the authoring UI offers as starter chips, not an exhaustive list.
 
 The visual vocabulary needs a genuine correction, not just new code: the aesthetic used to
 call for "tilted group planes," another project-era copy from the pitched-camera era, and the
 square-on reversal (2026-08-03) made a tilted floor plane inexpressible on its own terms.
-`CLAUDE.md` now says "flat group panels" — a container is a region on the same z = 0 plane
+`CLAUDE.md` now says "flat group panels" — a group is a region on the same z = 0 plane
 everything else already draws on, not a floor.
 
 ### Phase 7 — Async latency semantics

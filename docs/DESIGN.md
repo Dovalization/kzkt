@@ -244,9 +244,9 @@ Notable decisions:
   layer and the language layer. The grader reads them; the maths ignores them. Keeping
   that boundary sharp stops LLM plausibility leaking into the numbers.
 - **`keySkew`** on sharded datastores — makes "just add replicas" visibly fail.
-- **Containers are typed** (`deployment | trust_zone | ownership | logical`). An untyped
-  group is a rectangle. Half the interesting checks need this and it can't be inferred
-  later.
+- **Groups carry tags** (`deployment`, `trust_zone`, `ownership`, `logical` suggested,
+  never exhaustive). An untagged group is a rectangle. Half the interesting checks need
+  this and it can't be inferred later.
 - **`owners`** on nodes — unused by the solver, carried anyway. Bus factor, unowned
   services, boundaries that cut across teams. One optional field now; a migration later.
 - **Layout is a sidecar.** Test: deleting `layout` entirely must leave a valid, simulable
@@ -376,7 +376,7 @@ simulator it's disqualifying. The reason to touch a parameter is to watch what i
 everything else — another project's own screenshots show the hit-rate slider covering the graph while
 the DB drops 169% → 92%. You cannot occlude the system while the user pokes it.
 
-- **Selection-driven, not node-driven.** Nodes, _edges_, and containers all get the same
+- **Selection-driven, not node-driven.** Nodes, _edges_, and groups all get the same
   panel with different contents. Edges matter more here than anywhere else — timeouts,
   retries, breakers, fan-out and traffic segment all live on them. another project's edges appear to
   have no properties at all.

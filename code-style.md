@@ -47,8 +47,8 @@ component       the definition of a block, from registry/components/*.yaml
 archetype       one of the seven behaviours the solver simulates
 node            an instance of a component on a board
 edge            a connection, and where the failure model lives
-container       a typed grouping — deployment, trust zone, ownership, logical
-scene           the document: nodes, edges, containers
+group           a typed grouping — deployment, trust zone, ownership, logical
+scene           the document: nodes, edges, groups
 workload        rps and traffic segments, deliberately not part of the scene
 traffic segment read, write, batch, analytics — an open set
 solve           the pure function from scene to result

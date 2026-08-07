@@ -144,10 +144,13 @@ plausibility from leaking into your numbers.
 **`keySkew` on sharded datastores.** The parameter that makes "just add replicas"
 visibly fail to fix a hot partition. Worth having on day one.
 
-**Containers are typed.** `deployment | trust_zone | ownership | logical`. An
-untyped group is a rectangle. A typed one lets you ask what fails together, what
-crosses a trust boundary, who owns this. Half the interesting checks need the field,
-and it cannot be inferred later.
+**Groups carry tags.** An open set — `deployment`, `trust_zone`, `ownership` and
+`logical` are suggested starters (`SUGGESTED_GROUP_TAGS`), not an exhaustive enum, the
+same open/closed split `TrafficSegment.id`/`kind` already draws. A group can carry
+several at once ("trust_zone" and "payments-team" both apply to the same box), which a
+single closed `kind` could not express. Tagged, it lets you ask what fails together,
+what crosses a trust boundary, who owns this. Untagged, it is a rectangle. Half the
+interesting checks need the field, and it cannot be inferred later.
 
 **`owners` on nodes.** Unused by the solver. Carried anyway, because a graph that
 knows which team owns which service can answer questions no other tool in this space

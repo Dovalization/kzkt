@@ -116,7 +116,7 @@ disagreement, it's rework.
 - Dark spatial vector aesthetic — grid background, flat group panels, a frame that
   collapses to a contextual bar. Not isometric, not pixel art. _("Tilted group planes" was
   the phrase here through the pitched-camera era; the square-on reversal below makes a
-  tilted floor plane inexpressible, so containers are scoped as a flat treatment — see
+  tilted floor plane inexpressible, so groups are scoped as a flat treatment — see
   `docs/MILESTONE-6.md`.)_
 - **Square-on camera. Pan and zoom, never rotate or tilt.** _(DECIDED 2026-08-03,
   reversing the pitched camera — see `ROADMAP.md`, "Reopened once, on the record".)_ The
@@ -290,14 +290,19 @@ Don't resolve these silently — flag them.
   currency in `scenario/slo.ts`, which is already the unit-conversion seam. `solve()` never
   sees a currency, so the engine's claim stays comparative — which is the only claim it can
   honestly make. `docs/MILESTONE-5.md`
-- **Container authoring.** Containers are visual grouping only — nothing in the UI
-  creates one or assigns a child. `NodePredicate.inContainer` and
-  `EdgePredicate.crossesContainer` are implemented by the Phase 3 matcher and declared
+- **Group authoring.** Groups are visual grouping only — nothing in the UI
+  creates one or assigns a child. `NodePredicate.inGroup` and
+  `EdgePredicate.crossesGroup` are implemented by the Phase 3 matcher and declared
   by no rule for exactly that reason: a rule that matches nothing reads as coverage.
   Half the interesting checks — what fails together, what crosses a trust boundary —
-  are waiting on this. `docs/MILESTONE-3.md` §2. **Scoped as Phase 6, not yet started —
-  `docs/MILESTONE-6.md`.** Nesting semantics, the `Container.kind` split, and how it
-  relates to `NodeInstance.owners` stay open questions there, not settled here.
+  are waiting on this. `docs/MILESTONE-3.md` §2 (written when this was called
+  `Container` and `kind` was a closed enum — see `docs/MILESTONE-6.md` for both
+  renames). **Scoped as Phase 6, not yet started — `docs/MILESTONE-6.md`.** `Group.tags`
+  is an open set, the same split `TrafficSegment.id`/`kind` already draws — a group
+  carries any number of tags rather than exactly one of four, and
+  `SUGGESTED_GROUP_TAGS` (`deployment`, `trust_zone`, `ownership`, `logical`) are
+  starter suggestions, not an enum. Nesting semantics, and how tags relate to
+  `NodeInstance.owners`, stay open questions in the milestone doc, not settled here.
 - ~~**Multi-segment workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
   panel adds, edits and removes segments, `Edge.carries` has checkboxes, and
   `cache.on-write-path` ships — keyed on `TrafficSegment.kind` rather than on a
