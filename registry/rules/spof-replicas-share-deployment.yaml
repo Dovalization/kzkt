@@ -1,0 +1,28 @@
+schema: sdc/rule@1
+id: spof.replicas-share-deployment
+severity: warn
+title: Replicas that share a deployment
+
+message: >-
+  Every replica sits in one deployment group — losing that group loses all of
+  them together, not one at a time.
+
+explain: >-
+  Replica count buys availability only if a replica can fail without its
+  siblings failing with it. A `deployment` tag says the opposite: whatever
+  takes the group down — a bad rollout, a rack, an availability zone — takes
+  every node inside it down with it, so four replicas fail exactly like one.
+
+  Nothing here reasons about racks or zones. This reads a tag someone chose
+  to write down, so the finding is only as true as the tag is — the same
+  honesty every rule that touches a group owes its reader. The sibling for
+  the case that needs no group at all is `spof.single-instance-store`: a
+  single replica has nowhere to fail over to regardless of where it sits.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: [datastore, queue, stream]
+      replicas: { gt: 1 }
+      inGroup: { tag: deployment }

@@ -290,11 +290,33 @@ const CASES: RuleCase[] = [
       trafficFactor: 8,
     },
   },
+  {
+    ruleId: "spof.replicas-share-deployment",
+    // The model has no per-replica group membership — a `NodeInstance` is one
+    // object with a count, not N objects each assignable to their own box —
+    // so the only honest repair this schema can express is the design-level
+    // fact that made the claim true in the first place: stop declaring every
+    // replica in the same `deployment` group. That is a topology change, the
+    // same way `spof.single-instance-store`'s repair is, not a workaround
+    // that hides the claim without changing what the design says about itself.
+    repair: "split the replicas across more than one deployment group",
+    trips: {
+      design: {
+        ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+      },
+      trafficFactor: 0,
+    },
+    repaired: {
+      design: design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
+      trafficFactor: 0,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships ten rules, not sixty", () => {
-    expect(RULES).toHaveLength(10);
+  it("ships eleven rules, not sixty", () => {
+    expect(RULES).toHaveLength(11);
   });
 
   it("tests every rule it ships", () => {
@@ -489,6 +511,30 @@ describe("what the rules deliberately do not say", () => {
     // Attempts alone are not a storm. The claim is about retried load arriving
     // at a node that cannot take it.
     expect(firedOn(chain(6, 8, { retry: { attempts: 3 } }), 1)).not.toContain("solve.retry-storm");
+  });
+
+  it("replicas-share-deployment: nothing about a single replica, even inside a deployment group", () => {
+    // `replicas: { eq: 1 }` is `spof.single-instance-store`'s own territory — a
+    // lone instance has nowhere to fail over to regardless of what box it
+    // sits in. This rule's claim is specifically about REPLICATION being
+    // undermined, which a single replica has none of to undermine.
+    const soloInGroup: Design = {
+      ...design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
+      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+    };
+
+    expect(firedOn(soloInGroup, 0)).not.toContain("spof.replicas-share-deployment");
+  });
+
+  it("replicas-share-deployment: nothing about replicas in a group carrying an unrelated tag", () => {
+    // The tag is what makes the group mean "deployment unit" at all — a group
+    // tagged `ownership` says who is on the hook, not what fails together.
+    const ownershipGroup: Design = {
+      ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
+      groups: [{ id: "team-payments", label: "Payments", tags: ["ownership"], children: ["db"] }],
+    };
+
+    expect(firedOn(ownershipGroup, 0)).not.toContain("spof.replicas-share-deployment");
   });
 });
 

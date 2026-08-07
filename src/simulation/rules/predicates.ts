@@ -105,11 +105,12 @@ const matchesParams = (
  * Direct membership only — a node inside a group nested in a trust zone is
  * not treated as being in the trust zone.
  *
- * Unreachable today and honest about it: nothing in the UI creates a group
- * or assigns a child, so no shipped rule declares `inGroup`, and a
- * transitive walk here would be untested machinery answering a question nobody
- * can ask yet. When group authoring lands, decide nesting then — with a
- * design that has nesting in it to decide against.
+ * Settled at the Phase 6 gate, once group authoring actually existed to
+ * decide it against: `docs/MILESTONE-6.md`'s decision table keeps this
+ * direct-membership-only on purpose, even though authoring can now set
+ * `parent` and nest one group inside another. A transitive walk stays
+ * unwritten until a rule actually needs to ask that question, rather than
+ * being untested machinery answering one nobody has asked yet.
  */
 const groupFrom = (nodeId: string, tag: string, groups: Group[]): string | undefined =>
   groups.find((group) => group.tags.includes(tag) && group.children.includes(nodeId))?.id;
