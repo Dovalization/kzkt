@@ -5,6 +5,7 @@ import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { useDesign } from "./design-provider";
 import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
+import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
@@ -38,7 +39,14 @@ export function Inspector() {
     nodeId ? state.design.nodes.find((each) => each.id === nodeId) : undefined,
   );
 
+  const [groupId] = [...selection.groups];
+  const group = useDesign((state) =>
+    groupId ? state.design.groups?.find((each) => each.id === groupId) : undefined,
+  );
+
   if (edge) return <EdgePanel edge={edge} state={solution.edges[edge.id]} />;
+
+  if (group) return <GroupPanel key={group.id} group={group} />;
 
   const component = node ? REGISTRY.get(node.component) : undefined;
   if (node && component) {
