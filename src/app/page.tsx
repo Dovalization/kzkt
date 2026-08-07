@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PencilRuler, Target } from "lucide-react";
+import { PencilRuler, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -54,7 +54,7 @@ export default async function MenuPage() {
         </div>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <StartCard
           href={sceneHref.draft()}
           title="Draft"
@@ -66,6 +66,12 @@ export default async function MenuPage() {
           title="Scenarios"
           blurb="Start from a real problem, with objectives that grade live."
           icon={Target}
+        />
+        <StartCard
+          href="/import"
+          title="Import"
+          blurb="Start from a Kubernetes manifest set instead of an empty canvas."
+          icon={Upload}
         />
       </div>
 

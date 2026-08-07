@@ -55,6 +55,43 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
 }
 
 /**
+ * A new design from a document the caller already built — `createDesign`'s
+ * sibling for an entry point that starts from something other than a bare
+ * seed. Kubernetes import is the first caller; nothing here is specific to
+ * it, so a second importer needs no new action.
+ *
+ * `design`/`workload` are `unknown` for the same reason `saveDesign`'s are: a
+ * client is not a trust boundary, and typing a parameter `Design` at one
+ * asserts exactly what has not been checked yet. No `assertDesignIntegrity`
+ * beyond the schema check — the same trust `createDesign`'s own seed and
+ * `saveDesign`'s hand-edited documents already get, since every command that
+ * can reach here goes through this same gate.
+ */
+export async function createDesignFrom(
+  design: unknown,
+  workload: unknown,
+): Promise<Result<{ id: string }>> {
+  const userId = await requireUserId();
+  if (!userId) return unauthorized();
+
+  const parsedDesign = Design.safeParse(design);
+  if (!parsedDesign.success) return fail("That does not look like a design.", 400);
+
+  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
+
+  const created = await designs.saveDesign({
+    userId,
+    design: parsedDesign.data,
+    workload: parsedWorkload.data,
+  });
+  if (created === null) return fail("Could not create the design.", 500);
+
+  revalidatePath("/designs");
+  return succeed({ id: created.id });
+}
+
+/**
  * Explicit save, last write wins.
  *
  * No sync, no merge, no CRDT — two tabs editing one design is a race, and the

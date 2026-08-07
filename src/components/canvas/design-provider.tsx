@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { useStore } from "zustand";
 
 import { autosaveSlot } from "@/app/scenes";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { restoreDocument, startAutosave } from "@/design/storage/autosave";
+import { takePendingImport } from "@/design/storage/pending-import";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
 import { getEnv } from "@/shared/infra/env";
@@ -46,6 +47,13 @@ interface DesignProviderProps {
  * its `workload.segments[].source` was written against, and takes the
  * scenario's workload rather than a default — that is what makes the traffic
  * panel read the problem's split from the first frame.
+ *
+ * A pending import is deliberately NOT handled here — see the effect below.
+ * This value only ever seeds the store's INITIAL state, and the store's own
+ * autosave subscription only fires on a CHANGE relative to that initial
+ * state. A pending import has to arrive through `load()` after the store
+ * already exists, or it would render once and then vanish on the next
+ * reload, having never actually reached IndexedDB.
  */
 const initialDocument = (scene: CanvasScene) => {
   if (scene.name === "design") {
@@ -83,6 +91,19 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
   // overwrote the anonymous draft; see `autosaveSlot`.
   const slot = autosaveSlot(scene);
 
+  // Whether a pending import has already been consumed and applied once for
+  // this mount. `takePendingImport` is synchronous and self-clearing, with no
+  // promise for an `active` guard to cancel — so without this, Strict Mode's
+  // second effect run would find `sessionStorage` already empty (the first
+  // run cleared it), fall through to `restoreDocument`, and silently
+  // overwrite the just-applied import with whatever the draft slot held
+  // BEFORE it, all before the first run's debounced autosave ever reaches
+  // IndexedDB. Scoped narrowly to this one branch rather than guarding the
+  // whole effect, so `restoreDocument`'s own existing double-invoke handling
+  // — the `active` flag below, which lets only the LATEST run's resolved
+  // promise apply — is untouched.
+  const hasAppliedPendingImport = useRef(false);
+
   useEffect(() => {
     // A cloud design loads what the server sent, because that is what was asked
     // for by name. Its slot is still written below, so a crash mid-edit does not
@@ -98,6 +119,37 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     // a resolved restore can land after the component has moved on. Same guard
     // as `board.tsx` uses for `createBoardView`, and for the same reason.
     const active = { current: true };
+
+    // A pending import wins outright over whatever the draft slot already
+    // held — importing IS choosing to replace it, confirmed on `/import`
+    // before this ever runs — and it goes through `load()` rather than
+    // `initialDocument` precisely so this counts as a CHANGE the autosave
+    // subscription can see and persist, not a value the store merely opened
+    // with.
+    const pending =
+      scene.name === "draft" && !hasAppliedPendingImport.current ? takePendingImport() : null;
+    if (pending) {
+      hasAppliedPendingImport.current = true;
+      // Deferred a tick rather than called inline. Effects run in declaration
+      // order within one commit, and `startAutosave` (the next one down) has
+      // not subscribed yet at this exact point — calling `load()` here would
+      // mutate the store before anything is listening, the same silent-loss
+      // shape this whole guard exists to prevent. `restoreDocument` below
+      // never hits this: its own `.then()` callback is inherently async, so
+      // it always resolves after every effect in this commit has already run
+      // and subscribed. `queueMicrotask` gives this branch that same
+      // ordering on purpose, not a workaround for one.
+      queueMicrotask(() => {
+        store
+          .getState()
+          .load(
+            pending.design,
+            pending.workload ?? createDefaultWorkload(pending.design.nodes[0]?.id ?? ""),
+          );
+      });
+      return;
+    }
+    if (hasAppliedPendingImport.current) return;
 
     void restoreDocument(slot, REGISTRY).then((restored) => {
       if (!active.current || !restored) return;
