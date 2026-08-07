@@ -87,13 +87,16 @@ export const hoveredAt = (
   showing: BoardShowing,
 ): Hovered | undefined => {
   const hit = pickAt(design, components, projector, point, showing);
-  if (!hit) return undefined;
+  // `Hovered` has no group arm yet — a group's bare region has nothing of its
+  // own to show, the same reading an empty patch of board gets.
+  if (!hit || hit.kind === "group") return undefined;
 
   return resolve(hit, design, components, projector, point, showing);
 };
 
 const resolve = (
-  hit: Hit,
+  // Never a group — `hoveredAt` filters that arm out before calling this.
+  hit: Exclude<Hit, { kind: "group" }>,
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,

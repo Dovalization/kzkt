@@ -1,7 +1,7 @@
 import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
 
 import type { Point } from "./projection";
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, Group, NodeInstance } from "@/design/design";
 
 /**
  * A position for every node, because `design.layout` is sparse and drawing is
@@ -88,4 +88,101 @@ export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRec
       maxY: Math.max(bounds.maxY, node.maxY),
     };
   }, labelledBounds(first.position));
+}
+
+const unionOf = (bounds: readonly WorldRect[]): WorldRect | null => {
+  const [first, ...rest] = bounds;
+  if (!first) return null;
+
+  return rest.reduce<WorldRect>(
+    (accumulated, each) => ({
+      minX: Math.min(accumulated.minX, each.minX),
+      maxX: Math.max(accumulated.maxX, each.maxX),
+      minY: Math.min(accumulated.minY, each.minY),
+      maxY: Math.max(accumulated.maxY, each.maxY),
+    }),
+    first,
+  );
+};
+
+/**
+ * One grid cell of breathing room around a group's contents. The value, not
+ * the constant, matches `board-layer.ts`'s own `GRID_MINOR_STEP` — `board/`
+ * cannot import from `render/`, so this stays a value kept in step by eye
+ * rather than a shared import, the same way `NODE_FOOTPRINT` and the meter's
+ * own height are kept in step by the throw in `node-geometry.ts`.
+ */
+const GROUP_PADDING = 48;
+
+/**
+ * A group has no `x`/`y`/`width`/`height` of its own — its region is always
+ * derived from where its members currently sit, recursing into any child that
+ * is itself a group (`setGroup` permits a group id in `children`, not only
+ * node ids).
+ *
+ * `visited` guards a cycle nothing at the command layer rejects: `setGroup`
+ * checks that a named `parent` exists, never that `children` is acyclic, so a
+ * hand-crafted or corrupted design can have A contain B contain A. Every
+ * design must stay renderable regardless (invariant 6), so this returns
+ * `null` for the group that would re-enter itself rather than recursing
+ * forever.
+ */
+export function groupBounds(
+  design: Pick<Design, "nodes" | "layout" | "groups">,
+  group: Group,
+  visited: ReadonlySet<string> = new Set(),
+): WorldRect | null {
+  if (visited.has(group.id)) return null;
+  const seen = new Set(visited).add(group.id);
+
+  const positions = new Map(placedNodes(design).map(({ node, position }) => [node.id, position]));
+  const groupsById = new Map((design.groups ?? []).map((each) => [each.id, each]));
+
+  const childBounds = group.children.flatMap((childId) => {
+    const position = positions.get(childId);
+    if (position) return [nodeBounds(position)];
+
+    const childGroup = groupsById.get(childId);
+    const nested = childGroup ? groupBounds(design, childGroup, seen) : null;
+    return nested ? [nested] : [];
+  });
+
+  const bounds = unionOf(childBounds);
+  if (!bounds) return null;
+
+  return {
+    minX: bounds.minX - GROUP_PADDING,
+    maxX: bounds.maxX + GROUP_PADDING,
+    minY: bounds.minY - GROUP_PADDING,
+    maxY: bounds.maxY + GROUP_PADDING,
+  };
+}
+
+/**
+ * Every node id under a group, recursing into any child that is itself a
+ * group — the same reasoning `groupBounds` recurses for, and the same cycle
+ * guard for the same reason: `setGroup` validates a named `parent` exists,
+ * never that `children` is acyclic.
+ *
+ * What dragging a group's own region moves: `viewport-controls` resolves this
+ * once at the start of the gesture and feeds it straight into the same
+ * multi-node `move` gesture a marquee selection already drives, so a group
+ * needs no dragging logic of its own.
+ */
+export function groupMemberNodeIds(
+  design: Pick<Design, "nodes" | "groups">,
+  group: Group,
+  visited: ReadonlySet<string> = new Set(),
+): string[] {
+  if (visited.has(group.id)) return [];
+  const seen = new Set(visited).add(group.id);
+
+  const nodeIds = new Set(design.nodes.map((node) => node.id));
+  const groupsById = new Map((design.groups ?? []).map((each) => [each.id, each]));
+
+  return group.children.flatMap((childId) => {
+    if (nodeIds.has(childId)) return [childId];
+    const childGroup = groupsById.get(childId);
+    return childGroup ? groupMemberNodeIds(design, childGroup, seen) : [];
+  });
 }

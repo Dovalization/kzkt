@@ -152,6 +152,7 @@ export function FindingsSummary() {
       edges: new Set(
         finding.subjects.filter((subject) => subject.kind === "edge").map((subject) => subject.id),
       ),
+      groups: new Set(),
     });
   };
 

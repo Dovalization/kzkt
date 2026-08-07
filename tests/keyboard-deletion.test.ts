@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { deletionFor } from "@/board/interaction/keyboard-controls";
+import { deletionFor, groupingFor } from "@/board/interaction/keyboard-controls";
 import { applyCommand } from "@/design/commands";
 
 import type { Design } from "@/design/design";
 
 /**
- * What Delete dispatches, given a selection.
+ * What Delete and Cmd/Ctrl+G dispatch, given a selection.
  *
- * The listener itself is `window` plumbing and the suite runs with no DOM, so
- * the decision is pure and tested here while the wiring is not. That split is
- * the point rather than a workaround: the two rules that can actually go wrong
- * — the ordering, and the stale filter — are both decisions about a design.
+ * The listeners themselves are `window` plumbing and the suite runs with no
+ * DOM, so the decisions are pure and tested here while the wiring is not.
+ * That split is the point rather than a workaround: the rules that can
+ * actually go wrong — ordering, the stale filter, the two-node minimum — are
+ * all decisions about a design, not about an event listener.
  */
 
 const design = (): Design => ({
@@ -27,11 +28,13 @@ const design = (): Design => ({
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
     { id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 },
   ],
+  groups: [{ id: "zone", label: "Zone", tags: [], children: ["api", "db"] }],
 });
 
-const selection = (nodes: string[], edges: string[]) => ({
+const selection = (nodes: string[], edges: string[], groups: string[] = []) => ({
   nodes: new Set(nodes),
   edges: new Set(edges),
+  groups: new Set(groups),
 });
 
 describe("deletionFor", () => {
@@ -99,5 +102,65 @@ describe("deletionFor", () => {
     expect(deletionFor(design(), selection(["api", "db"], ["api-db"]))?.label).toBe(
       "deleted 2 nodes · 1 edge",
     );
+  });
+
+  it("dissolves a selected group rather than deleting it", () => {
+    const deletion = deletionFor(design(), selection([], [], ["zone"]));
+
+    expect(deletion?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
+    expect(deletion?.label).toBe("dissolved 1 group");
+  });
+
+  it("words a mixed selection with both verbs", () => {
+    const deletion = deletionFor(design(), selection(["api"], [], ["zone"]));
+
+    expect(deletion?.label).toBe("deleted 1 node, dissolved 1 group");
+  });
+
+  it("drops a stale group id the same way it drops stale nodes and edges", () => {
+    const deletion = deletionFor(design(), selection([], [], ["ghost"]));
+
+    expect(deletion).toBeUndefined();
+  });
+});
+
+describe("groupingFor", () => {
+  it("names nothing for fewer than two nodes", () => {
+    expect(groupingFor(design(), selection(["api"], []), "new-group")).toBeUndefined();
+    expect(groupingFor(design(), selection([], []), "new-group")).toBeUndefined();
+  });
+
+  it("boxes two or more selected nodes into a new group", () => {
+    const grouping = groupingFor(design(), selection(["client", "api"], []), "new-group");
+
+    expect(grouping).toEqual({
+      command: {
+        op: "setGroup",
+        group: { id: "new-group", label: "New group", tags: [], children: ["client", "api"] },
+      },
+      groupId: "new-group",
+      label: "grouped 2 nodes",
+    });
+  });
+
+  it("drops ids the design no longer has before counting", () => {
+    const grouping = groupingFor(design(), selection(["client", "api", "ghost"], []), "new-group");
+
+    expect(grouping?.command).toEqual({
+      op: "setGroup",
+      group: { id: "new-group", label: "New group", tags: [], children: ["client", "api"] },
+    });
+  });
+
+  it("produces a command `setGroup` accepts", () => {
+    const grouping = groupingFor(design(), selection(["client", "api"], []), "new-group");
+    if (!grouping) throw new Error("expected a grouping");
+
+    const applied = applyCommand(design(), grouping.command).design;
+
+    expect(applied.groups?.find((group) => group.id === "new-group")?.children).toEqual([
+      "client",
+      "api",
+    ]);
   });
 });

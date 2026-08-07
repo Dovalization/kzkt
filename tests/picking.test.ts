@@ -375,3 +375,50 @@ describe("the mode disc on an edge", () => {
     ).toMatchObject({ mark: "async" });
   });
 });
+
+describe("group hit-testing", () => {
+  const grouped = (): Design => ({
+    ...board(),
+    groups: [{ id: "zone", label: "Zone", tags: [], children: ["left", "middle"] }],
+  });
+
+  it("is the group, well inside its region but away from any node", () => {
+    const design = grouped();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    // Between `left` (-320,0) and `middle` (0,0), clear of both footprints
+    // (each 192 wide) — inside the group's padded bounds, on neither node.
+    const between = { x: -160, y: -100 };
+
+    expect(pickAt(design, REGISTRY, projector, projector.project(between))).toEqual({
+      kind: "group",
+      groupId: "zone",
+    });
+  });
+
+  it("prefers a node over the group behind it, same as it prefers a node over an edge", () => {
+    const design = grouped();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const positions = resolvePositions(design);
+    const middle = positions.get("middle");
+    if (!middle) throw new Error("the fixture lost `middle`");
+
+    expect(pickNodeAt(design, projector, projector.project(middle))).toBe("middle");
+  });
+
+  it("is nothing outside every group's region", () => {
+    const design = grouped();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    // `right` (320,0) is not in `zone`'s children, and sits well clear of
+    // `left`/`middle`'s padded bounds.
+    const farAway = { x: 900, y: 900 };
+
+    expect(pickAt(design, REGISTRY, projector, projector.project(farAway))).toBeUndefined();
+  });
+
+  it("has no node id, unlike every other hit kind", () => {
+    const design = grouped();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+    expect(pickNodeAt(design, projector, projector.project({ x: -160, y: -100 }))).toBeUndefined();
+  });
+});

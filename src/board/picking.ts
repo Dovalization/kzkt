@@ -1,6 +1,6 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
-import { placedNodes, resolvePositions } from "./layout";
+import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
@@ -99,7 +99,12 @@ export type Hit =
    * them is both simpler and stable.
    */
   | { kind: "edgeBadge"; edgeId: string; mark: EdgeMarkKind }
-  | { kind: "edge"; edgeId: string };
+  | { kind: "edge"; edgeId: string }
+  /**
+   * A group's own region, away from any node or edge — groups draw BEHIND
+   * everything else, so this is the last thing checked, not the first.
+   */
+  | { kind: "group"; groupId: string };
 
 /**
  * The node a hit is ON, or nothing for the two kinds that name an edge.
@@ -115,8 +120,25 @@ export type Hit =
  * that one deliberately answers YES for a badge, because hovering a mark
  * addresses its node, and a hit on a mark is a click on the mark.
  */
-export const hitNodeId = (hit: Hit | undefined): string | undefined =>
-  hit && hit.kind !== "edge" && hit.kind !== "edgeBadge" ? hit.nodeId : undefined;
+export const hitNodeId = (hit: Hit | undefined): string | undefined => {
+  if (!hit) return undefined;
+
+  switch (hit.kind) {
+    case "node":
+    case "replicas":
+    case "badge":
+    case "port":
+      return hit.nodeId;
+    case "edge":
+    case "edgeBadge":
+    case "group":
+      return undefined;
+    default: {
+      const exhaustive: never = hit;
+      return exhaustive;
+    }
+  }
+};
 
 /**
  * Ports, then the body — the order they sit in on the face. The pointer has to
@@ -223,9 +245,31 @@ export function pickAt(
   // line's own tolerance is more than twice the disc's radius.
   return (
     edgeMarkAt(design, components, positions, world, showing.edgeMarks) ??
-    nearestEdge(design, components, positions, world)
+    nearestEdge(design, components, positions, world) ??
+    groupAt(design, world)
   );
 }
+
+/**
+ * A group's own region, checked last of all — groups draw BEHIND everything
+ * else on the board, so a node or edge anywhere near one still wins the
+ * pointer over it, the same reading `pickAt`'s own doc comment gives every
+ * other overlap.
+ *
+ * First match wins when two groups' regions overlap — a nested group's bounds
+ * sit inside its parent's, so this favours whichever was declared first
+ * rather than the more specific one. Nesting stays an open question this
+ * phase does not resolve (`docs/MILESTONE-6.md`); pick-priority among nested
+ * groups is part of that, not decided here either.
+ */
+const groupAt = (design: Design, world: Point): Hit | undefined => {
+  const hit = (design.groups ?? []).find((group) => {
+    const bounds = groupBounds(design, group);
+    return bounds ? containsPoint(bounds, world) : false;
+  });
+
+  return hit ? { kind: "group", groupId: hit.id } : undefined;
+};
 
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
 const edgeSpan = (

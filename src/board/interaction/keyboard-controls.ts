@@ -1,4 +1,4 @@
-import { EMPTY_SELECTION, type InteractionStore } from "@/board/store";
+import { EMPTY_SELECTION, type InteractionStore, selectGroup } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
 import type { Design } from "@/design/design";
@@ -45,14 +45,24 @@ const isTyping = (target: EventTarget | null): boolean =>
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement);
 
-/** "deleted 2 nodes · 1 edge" — what the history entry is called. */
-const deletionLabel = (nodes: number, edges: number): string => {
-  const parts = [
+/**
+ * "deleted 2 nodes · 1 edge" — what the history entry is called. A group is
+ * worded separately ("dissolved", not "deleted") because `removeGroup` is
+ * organisational only — its children survive, only ungrouped — and a shared
+ * verb would claim otherwise.
+ */
+const deletionLabel = (nodes: number, edges: number, groups: number): string => {
+  const removed = [
     nodes > 0 ? `${String(nodes)} node${nodes === 1 ? "" : "s"}` : "",
     edges > 0 ? `${String(edges)} edge${edges === 1 ? "" : "s"}` : "",
   ].filter(Boolean);
 
-  return `deleted ${parts.join(" · ")}`;
+  const parts = [
+    removed.length > 0 ? `deleted ${removed.join(" · ")}` : "",
+    groups > 0 ? `dissolved ${String(groups)} group${groups === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+
+  return parts.join(", ");
 };
 
 /**
@@ -73,18 +83,53 @@ const deletionLabel = (nodes: number, edges: number): string => {
  */
 export const deletionFor = (
   design: Design,
-  selection: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> },
+  selection: {
+    nodes: ReadonlySet<string>;
+    edges: ReadonlySet<string>;
+    groups: ReadonlySet<string>;
+  },
 ): { commands: Command[]; label: string } | undefined => {
   const edgeIds = [...selection.edges].filter((id) => design.edges.some((edge) => edge.id === id));
   const nodeIds = [...selection.nodes].filter((id) => design.nodes.some((node) => node.id === id));
-  if (edgeIds.length === 0 && nodeIds.length === 0) return undefined;
+  const groupIds = [...selection.groups].filter((id) =>
+    (design.groups ?? []).some((group) => group.id === id),
+  );
+  if (edgeIds.length === 0 && nodeIds.length === 0 && groupIds.length === 0) return undefined;
 
   return {
     commands: [
       ...edgeIds.map((edgeId): Command => ({ op: "removeEdge", edgeId })),
       ...nodeIds.map((nodeId): Command => ({ op: "removeNode", nodeId })),
+      ...groupIds.map((groupId): Command => ({ op: "removeGroup", groupId })),
     ],
-    label: deletionLabel(nodeIds.length, edgeIds.length),
+    label: deletionLabel(nodeIds.length, edgeIds.length, groupIds.length),
+  };
+};
+
+/**
+ * What grouping the selection dispatches, or nothing if there is nothing to
+ * group. Pure, for the same reason `deletionFor` is.
+ *
+ * Requires two or more nodes, matching `docs/MILESTONE-6.md`'s own "done
+ * when": a box around one node says nothing that selecting the node alone
+ * doesn't already. `setGroup` itself enforces no minimum — this is a board
+ * affordance's choice, not a schema rule.
+ */
+export const groupingFor = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string> },
+  groupId: string,
+): { command: Command; groupId: string; label: string } | undefined => {
+  const nodeIds = [...selection.nodes].filter((id) => design.nodes.some((node) => node.id === id));
+  if (nodeIds.length < 2) return undefined;
+
+  return {
+    command: {
+      op: "setGroup",
+      group: { id: groupId, label: "New group", tags: [], children: nodeIds },
+    },
+    groupId,
+    label: `grouped ${String(nodeIds.length)} nodes`,
   };
 };
 
@@ -109,6 +154,16 @@ export function attachKeyboardControls({
     setSelection(EMPTY_SELECTION);
   };
 
+  /** The selected nodes, boxed into a freshly minted group and selected. */
+  const groupSelection = () => {
+    const { selection, setSelection } = interaction.getState();
+    const grouping = groupingFor(design.getState().design, selection, crypto.randomUUID());
+    if (!grouping) return;
+
+    design.getState().dispatch(grouping.command, grouping.label);
+    setSelection(selectGroup(grouping.groupId));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (isTyping(event.target)) return;
 
@@ -128,6 +183,12 @@ export function attachKeyboardControls({
     if (isAccel && event.key.toLowerCase() === "y") {
       event.preventDefault();
       design.getState().redo();
+      return;
+    }
+
+    if (isAccel && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      groupSelection();
       return;
     }
 

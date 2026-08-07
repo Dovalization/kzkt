@@ -26,11 +26,21 @@ export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreen: Point }
   /**
-   * Dragging a node. `lastWorld` rather than `lastScreen`, because the whole
-   * point is that the node follows the ground under the cursor — the same
-   * reason `panCamera` is written as a world constraint.
+   * Dragging one or more nodes. `lastWorld` rather than `lastScreen`, because
+   * the whole point is that the nodes follow the ground under the cursor —
+   * the same reason `panCamera` is written as a world constraint.
+   *
+   * `nodeIds`, not a single id: grabbing a node that is already part of a
+   * multi-selection drags the whole selection, not just the one under the
+   * pointer — every id moves by the same world delta each frame.
    */
-  | { kind: "move"; nodeId: string; lastWorld: Point; moved: boolean; coalesceKey: string }
+  | {
+      kind: "move";
+      nodeIds: readonly string[];
+      lastWorld: Point;
+      moved: boolean;
+      coalesceKey: string;
+    }
   /**
    * Pulling an edge out of an output port. Held until release, which is what
    * decides whether it becomes a connection or an insertion.
@@ -51,25 +61,35 @@ export type Gesture =
 /**
  * What is selected, split by kind rather than a bare id set.
  *
- * The inspector renders different things for a node and an edge, and an id on
- * its own cannot say which — edges are first-class here, so "the selection" has
- * to carry that distinction rather than have every reader re-derive it.
+ * The inspector renders different things for a node, an edge and a group, and
+ * an id on its own cannot say which — edges are first-class here, so "the
+ * selection" has to carry that distinction rather than have every reader
+ * re-derive it.
  */
 export interface Selection {
   nodes: ReadonlySet<string>;
   edges: ReadonlySet<string>;
+  groups: ReadonlySet<string>;
 }
 
-export const EMPTY_SELECTION: Selection = { nodes: new Set(), edges: new Set() };
+export const EMPTY_SELECTION: Selection = { nodes: new Set(), edges: new Set(), groups: new Set() };
 
 export const selectNodes = (ids: Iterable<string>): Selection => ({
   nodes: new Set(ids),
   edges: new Set(),
+  groups: new Set(),
 });
 
 export const selectEdge = (id: string): Selection => ({
   nodes: new Set(),
   edges: new Set([id]),
+  groups: new Set(),
+});
+
+export const selectGroup = (id: string): Selection => ({
+  nodes: new Set(),
+  edges: new Set(),
+  groups: new Set([id]),
 });
 
 export interface InteractionState {
@@ -167,5 +187,5 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 export const toggledNode = (selection: Selection, id: string): Selection => {
   const nodes = new Set(selection.nodes);
   if (!nodes.delete(id)) nodes.add(id);
-  return { nodes, edges: selection.edges };
+  return { nodes, edges: selection.edges, groups: selection.groups };
 };

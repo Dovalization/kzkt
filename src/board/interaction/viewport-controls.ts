@@ -4,18 +4,15 @@ import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupsFor } from "@/board/node-badges";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
-import {
-  EMPTY_SELECTION,
-  type InteractionStore,
-  selectEdge,
-  selectNodes,
-  toggledNode,
-} from "@/board/store";
+import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
+import { clickOutcome } from "./click-target";
 import { hoveredAt } from "./hover-target";
 
+import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
+import type { Command } from "@/design/history";
 import type { ComponentDef } from "@/registry/component";
 import type { Finding, SolveResult } from "@/simulation/output";
 
@@ -244,46 +241,60 @@ export function attachViewportControls({
       return;
     }
 
-    const { selection, setSelection, setGesture } = interaction.getState();
-    setSelection(event.shiftKey ? toggledNode(selection, hit.nodeId) : selectNodes([hit.nodeId]));
+    // A node (or a badge/inward port, which address their node the same way
+    // `hitNodeId` already reads them) or a group: what either does to
+    // selection and the drag that follows is worked out in `clickOutcome`,
+    // since it is genuinely decision logic rather than a one-line dispatch
+    // like every hit kind above it.
+    const nodeId = hitNodeId(hit);
+    const target: ClickTarget | undefined =
+      hit.kind === "group"
+        ? { kind: "group", groupId: hit.groupId }
+        : nodeId !== undefined
+          ? { kind: "node", nodeId }
+          : undefined;
+    if (!target) return;
 
-    const world = projector().unprojectGround(point);
-    if (world) {
-      setGesture({
-        kind: "move",
-        nodeId: hit.nodeId,
-        lastWorld: world,
-        moved: false,
-        // One key per gesture, so the whole drag is one history entry.
-        coalesceKey: crypto.randomUUID(),
-      });
-    }
+    const { selection, setSelection, setGesture } = interaction.getState();
+    const outcome = clickOutcome(
+      target,
+      design.getState().design,
+      selection,
+      event.shiftKey,
+      projector().unprojectGround(point),
+      // One key per gesture, so the whole drag is one history entry.
+      crypto.randomUUID(),
+    );
+    setSelection(outcome.selection);
+    if (outcome.gesture) setGesture(outcome.gesture);
   };
 
-  const dragNode = (
+  const dragNodes = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "move" }>,
     point: Point,
   ) => {
     const world = projector().unprojectGround(point);
     if (!world) return;
 
-    const position = resolvePositions(design.getState().design).get(gesture.nodeId);
-    if (!position) return;
+    const positions = resolvePositions(design.getState().design);
+    // By the world delta rather than snapping each node's centre to the
+    // cursor, so a node grabbed by its corner keeps that grip — and every
+    // dragged node keeps its own offset from the others.
+    const deltaX = world.x - gesture.lastWorld.x;
+    const deltaY = world.y - gesture.lastWorld.y;
 
-    design.getState().dispatch(
-      {
-        op: "move",
-        nodeId: gesture.nodeId,
-        // By the world delta rather than snapping the node's centre to the
-        // cursor, so a node grabbed by its corner keeps that grip.
-        to: {
-          x: position.x + world.x - gesture.lastWorld.x,
-          y: position.y + world.y - gesture.lastWorld.y,
-        },
-      },
-      "moved node",
-      { coalesceKey: gesture.coalesceKey },
-    );
+    const moves: Command[] = gesture.nodeIds.flatMap((nodeId) => {
+      const position = positions.get(nodeId);
+      return position
+        ? [{ op: "move" as const, nodeId, to: { x: position.x + deltaX, y: position.y + deltaY } }]
+        : [];
+    });
+    if (moves.length === 0) return;
+
+    const label = moves.length > 1 ? "moved nodes" : "moved node";
+    design.getState().dispatch({ op: "batch", label, commands: moves }, label, {
+      coalesceKey: gesture.coalesceKey,
+    });
 
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
@@ -321,7 +332,7 @@ export function attachViewportControls({
     }
 
     if (gesture.kind === "move") {
-      dragNode(gesture, point);
+      dragNodes(gesture, point);
       return;
     }
 
@@ -392,6 +403,7 @@ export function attachViewportControls({
     setSelection({
       nodes: new Set([...gesture.base.nodes, ...inside]),
       edges: gesture.base.edges,
+      groups: gesture.base.groups,
     });
   };
 
