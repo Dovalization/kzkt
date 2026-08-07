@@ -26,6 +26,10 @@ const CHAIN: Design = {
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+  // A pre-existing group, so `removeGroup` has something to remove as a
+  // standalone command in `EVERY_COMMAND` below — every other row there
+  // starts from CHAIN as given, and this one is no exception.
+  groups: [{ id: "existing", label: "Existing", tags: [], children: ["db"] }],
 };
 
 const after = (...commands: Command[]): Design =>
@@ -166,6 +170,7 @@ describe("completeness against the canonical form", () => {
         group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
       },
     },
+    { label: "removeGroup", command: { op: "removeGroup", groupId: "existing" } },
   ];
 
   it.each(EVERY_COMMAND)(
@@ -198,6 +203,7 @@ describe("completeness against the canonical form", () => {
       "removeEdge",
       "patchEdge",
       "setGroup",
+      "removeGroup",
       "move",
       "batch",
     ];

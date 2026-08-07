@@ -26,6 +26,7 @@ export type Command =
   | { op: "removeEdge"; edgeId: string }
   | { op: "patchEdge"; edgeId: string; patch: EdgePatch }
   | { op: "setGroup"; group: Group }
+  | { op: "removeGroup"; groupId: string }
   | { op: "move"; nodeId: string; to: LayoutHint }
   | { op: "batch"; label: string; commands: Command[] };
 
@@ -44,6 +45,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("patchEdge"), edgeId: z.string(), patch: EdgePatch }),
     z.object({ op: z.literal("setGroup"), group: Group }),
+    z.object({ op: z.literal("removeGroup"), groupId: z.string() }),
     z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),

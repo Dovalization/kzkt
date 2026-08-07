@@ -291,6 +291,54 @@ describe("setGroup", () => {
   });
 });
 
+describe("removeGroup", () => {
+  const zone = { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] };
+
+  it("leaves its children in the design, only ungrouped", () => {
+    const { design } = apply(
+      chain(),
+      { op: "setGroup", group: zone },
+      { op: "removeGroup", groupId: "zone" },
+    );
+
+    expect(design.groups).toEqual([]);
+    expect(design.nodes.map((each) => each.id)).toEqual(["client", "api", "db"]);
+  });
+
+  it("evicts it from any group nesting it as a child", () => {
+    const { design, dirty } = apply(
+      chain(),
+      { op: "setGroup", group: zone },
+      { op: "setGroup", group: { id: "region", label: "Region", tags: [], children: ["zone"] } },
+      { op: "removeGroup", groupId: "zone" },
+    );
+
+    expect(design.groups?.find((each) => each.id === "region")?.children).toEqual([]);
+    expect([...dirty.groups].sort()).toEqual(["region", "zone"]);
+  });
+
+  it("reparents to top level any group naming it as parent", () => {
+    const { design, dirty } = apply(
+      chain(),
+      { op: "setGroup", group: zone },
+      {
+        op: "setGroup",
+        group: { id: "inner", label: "Inner", tags: [], children: [], parent: "zone" },
+      },
+      { op: "removeGroup", groupId: "zone" },
+    );
+
+    expect(design.groups?.find((each) => each.id === "inner")?.parent).toBeUndefined();
+    expect([...dirty.groups].sort()).toEqual(["inner", "zone"]);
+  });
+
+  it("refuses a group that is not in the design", () => {
+    expect(() => apply(chain(), { op: "removeGroup", groupId: "ghost" })).toThrow(
+      /no group `ghost`/,
+    );
+  });
+});
+
 describe("move", () => {
   it("repaints the node without changing what the design is", () => {
     // Identity and repaint are different questions, and this is the command

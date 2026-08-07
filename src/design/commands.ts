@@ -2,6 +2,7 @@ import {
   type Design,
   Edge,
   type EdgePatch,
+  type Group,
   type LayoutHint,
   type NodeInstance,
 } from "@/design/design";
@@ -81,6 +82,12 @@ const requireEdge = (design: Design, op: Command["op"], edgeId: string): Edge =>
   const edge = design.edges.find((candidate) => candidate.id === edgeId);
   if (!edge) throw new CommandError(op, `this design has no edge \`${edgeId}\``);
   return edge;
+};
+
+const requireGroup = (design: Design, op: Command["op"], groupId: string): Group => {
+  const group = (design.groups ?? []).find((candidate) => candidate.id === groupId);
+  if (!group) throw new CommandError(op, `this design has no group \`${groupId}\``);
+  return group;
 };
 
 const mapNode = (
@@ -365,6 +372,50 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
 };
 
 /**
+ * Deleting a group deletes nothing else — its children stay in the design
+ * exactly as they were, only ungrouped. Organisational, not structural:
+ * unlike an edge's endpoints, nothing about a node depends on which group,
+ * if any, contains it, so there is no invalid state to cascade away from.
+ *
+ * A group can reference another two ways — as a `children` entry (nested
+ * inside it) or by naming it `parent` (`setGroup` validates both) — and
+ * both need clearing here, the same asymmetry `removeNode` draws for
+ * edges: a reference is dropped, not the group holding it.
+ */
+const removeGroup = (design: Design, command: CommandOf<"removeGroup">): CommandResult => {
+  requireGroup(design, "removeGroup", command.groupId);
+  const groups = design.groups ?? [];
+
+  const evicted = groups.filter((group) => group.children.includes(command.groupId));
+  const reparented = groups.filter((group) => group.parent === command.groupId);
+
+  const withoutDeletedGroup = (group: Group): Group => {
+    const evictedChildren = group.children.includes(command.groupId)
+      ? { ...group, children: group.children.filter((child) => child !== command.groupId) }
+      : group;
+
+    if (evictedChildren.parent !== command.groupId) return evictedChildren;
+    const reparentedToTop = { ...evictedChildren };
+    delete reparentedToTop.parent;
+    return reparentedToTop;
+  };
+
+  return {
+    design: {
+      ...design,
+      groups: groups.filter((group) => group.id !== command.groupId).map(withoutDeletedGroup),
+    },
+    dirty: dirtySet({
+      groups: new Set([
+        command.groupId,
+        ...evicted.map((group) => group.id),
+        ...reparented.map((group) => group.id),
+      ]),
+    }),
+  };
+};
+
+/**
  * The one command whose effect is outside the content hash but inside the dirty
  * set. Identity and repaint are different questions — nudging a node four
  * pixels changes what is on screen without changing what was designed — and
@@ -411,6 +462,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return patchEdge(design, command);
     case "setGroup":
       return setGroup(design, command);
+    case "removeGroup":
+      return removeGroup(design, command);
     case "move":
       return move(design, command);
     // A batch is a fold, which is what `applyCommands` already is. It is also
