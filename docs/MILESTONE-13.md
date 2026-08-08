@@ -19,7 +19,7 @@ same continuation Phase 3.5 was to Phase 3.
 | Step                                                                                 | State       |
 | ------------------------------------------------------------------------------------ | ----------- |
 | 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                                | not started |
+| 1. `datastore.hot-partition` — closed-form, no search                                | done        |
 | 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
 | 3. `solve.retry-storm` — the one real search loop                                    | not started |
 | 4. Corpus and tests                                                                  | not started |
@@ -192,10 +192,46 @@ Both new `replicas`-targeting branches (`resolveFix`'s `target.kind === "node"` 
 just as much as `datastore.hot-partition`'s bare `field: replicas` does) throw honestly for
 any `valueFrom.kind` other than `undefined` — Tier 1a's own "read the boundary from `match`"
 path — rather than silently computing a Tier 1a-shaped answer for a mechanism that doesn't
-exist yet. Proven by a new test that synthesizes a rule declaring `capacityForUtilisation`
-before any shipped rule does, since none will until step 1. 928 tests, up from 927.
-`pnpm check` green throughout, and the running app's behavior is unchanged — no rule ships a
-new `valueFrom.kind` yet, so this step is purely additive at the schema and type level.
+exist yet. Proven by a new test that synthesizes a rule declaring an unimplemented
+`valueFrom.kind` before any shipped rule does — `capacitySearch` once step 1 gave
+`capacityForUtilisation` a real implementation to fall through to instead. 928 tests, up from 927. `pnpm check` green throughout, and the running app's behavior is unchanged — no rule
+ships a new `valueFrom.kind` yet, so this step was purely additive at the schema and type
+level.
+
+## Step 1 — `datastore.hot-partition`, live
+
+`fix: { field: replicas, valueFrom: { kind: capacityForUtilisation } }` landed on the rule
+exactly as scoped. `capacityForUtilisation` (`src/design/fix.ts`) reads the node's currently
+solved `offeredRps` once, resolves its declared `rpsPerReplica`/`shardCount`/`keySkew` via
+`resolveCapacity`, and inverts `capacityFrom`'s own formula for the minimum `replicas` — or,
+past the leader bound, the minimum `replicas = shardCount = N` — that brings `utilisation`
+under the boundary the rule's own `match` states. `resolveFix`'s `target.kind === "node"`
+branch wires it in beside Tier 1a's `undefined`-`valueFrom` path, exactly the shape step 0
+prepared: one command when `replicas` alone clears it, a `[setReplicas, setParam(shardCount)]`
+pair — the first real use of the widened return type — when it doesn't.
+
+**A correction worth keeping on record, the same standard Phase 12 held Tier 1b's value
+source to.** The first version computed the leader-bound `N` as `Math.floor((1 − keySkew) /
+headroom) + 1` and stopped there, trusting the algebra. A test caught it wrong: for
+`keySkew: 0.3`, `shardCount` should have come out to `8`, and the raw arithmetic produced
+`7` — floating-point division landed `(1 − keySkew) / headroom` at `6.999999999999998`
+instead of the exact `7`, and flooring that short silently under-provisioned by one. `N = 7`
+does not clear the finding (confirmed by re-solving: `utilisation` lands at almost exactly
+`1`, still failing `< 1`). The fix is a bounded verification, not a search: `clearsWith`
+replays `capacityFrom`'s formula for a candidate, and `nudgedUntilItClears` checks up to four
+consecutive integers — a correction for representable-number error, not the iterative,
+whole-graph `solve()` loop step 3 is scoped for. Every fix this phase computes now gets this
+same closed-form verification before being returned, not just the leader-bound branch.
+
+Three new tests in `tests/resolve-fix.test.ts`, each verified by re-solving, not by the
+`Command` shape alone: `replicas` alone clearing it below the leader bound (`keySkew: 0.6`,
+`replicas` 1 → 2), the joint `replicas`/`shardCount` case above (`keySkew: 0.3`, both 4 → 8),
+and a case with no capacity fix at all — `keySkew: 0.6` at high enough load that
+`hottestShardShare`'s floor (`keySkew` itself, as `shardCount → ∞`) can never drop enough,
+throwing rather than returning a command that would not clear the finding. A fourth test on
+`resolveFixForFinding` confirms the flatten-then-dedupe step from step 0 actually absorbs a
+single subject's two-command fix into a real, applicable `batch` rather than only being
+exercised by the multi-subject case. 932 tests, up from 928.
 
 ---
 

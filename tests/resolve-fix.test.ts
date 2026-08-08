@@ -11,17 +11,20 @@ import { createDefaultWorkload } from "@/simulation/workload";
 import type { Design, Edge } from "@/design/design";
 import type { Command } from "@/design/history";
 import type { Rule } from "@/registry/rule";
-import type { Finding } from "@/simulation/output";
+import type { Finding, SolveResult } from "@/simulation/output";
 
 /**
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
  * clearing value is computable from their own `match`, nothing authored.
+ * Tier 1b, Phase 12 step 2 — the two rules that read a declared value
+ * instead. Phase 13 step 1 adds `datastore.hot-partition`'s closed-form
+ * capacity inversion, the first fix in the corpus to read solved state.
  *
  * Every case proves the same two things: the `Command`s `resolveFix` builds
- * match what `docs/MILESTONE-12.md` specified, and applying them to the
- * design that tripped the rule actually clears it — not assumed from the
- * `Command` shape looking right, but checked by re-solving and
- * re-evaluating the same rule against the result.
+ * match what the milestone doc specified, and applying them to the design
+ * that tripped the rule actually clears it — not assumed from the `Command`
+ * shape looking right, but checked by re-solving and re-evaluating the same
+ * rule against the result.
  */
 
 const COMPONENTS = loadComponentRegistry();
@@ -43,18 +46,24 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 });
 
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
- *  one today for every rule shipped so far, more once the leader bound
- *  forces `replicas` and `shardCount` to move together. */
+ *  one today for every Tier 1a/1b rule, two for `datastore.hot-partition`
+ *  once the leader bound forces `replicas` and `shardCount` to move
+ *  together. */
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
+
+const solveDesign = (design: Design, trafficFactor = 0): SolveResult => {
+  const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+  return solve(
+    { design, workload, registryVersion: "test", trafficFactor },
+    { components: COMPONENTS },
+  );
+};
 
 /** Findings for one rule against one design, at one traffic factor. */
 const findingsFor = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
   const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
-  const solution = solve(
-    { design, workload, registryVersion: "test", trafficFactor },
-    { components: COMPONENTS },
-  );
+  const solution = solveDesign(design, trafficFactor);
   return evaluateRules([rule], ruleContext(design, solution, COMPONENTS, workload));
 };
 
@@ -71,13 +80,14 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-db", "client", "db")],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "setReplicas",
         nodeId: "db",
@@ -85,7 +95,7 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -102,6 +112,7 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
@@ -109,7 +120,7 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
     expect(subject).toEqual({ kind: "edge", id: "cache-db" });
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "setReplicas",
         nodeId: "cache",
@@ -117,7 +128,7 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -134,13 +145,14 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     };
+    const solution = solveDesign(design, 8);
 
     const [finding] = findingsFor(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "patchEdge",
         edgeId: "api-db",
@@ -148,7 +160,7 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired, 8)).toEqual([]);
   });
 
@@ -169,13 +181,14 @@ describe("resolveFix", () => {
         { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
       ],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "patchEdge",
         edgeId: "api-downstream",
@@ -183,7 +196,7 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -202,13 +215,14 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-api", "client", "api", { retry: { attempts: 3 } })],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "patchEdge",
         edgeId: "client-api",
@@ -216,7 +230,7 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -236,13 +250,14 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     };
+    const solution = solveDesign(design, 8);
 
     const [finding] = findingsFor(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
       {
         op: "patchEdge",
         edgeId: "api-db",
@@ -250,37 +265,127 @@ describe("resolveFix", () => {
       },
     ]);
 
-    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
     expect(findingsFor(rule, repaired, 8)).toEqual([]);
+  });
+
+  it("datastore.hot-partition: bumps replicas alone, below the leader bound", () => {
+    // storage.nosql: rpsPerReplica 12000, default shardCount 4. At keySkew
+    // 0.6, hottestShardShare is 0.7, so one replica reaches only ~4286rps —
+    // trafficFactor 4 offers 8000, well within what two replicas can serve
+    // without shardCount needing to move at all.
+    const rule = ruleFor("datastore.hot-partition");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Hot key, room to grow",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    expect(subject).toEqual({ kind: "node", id: "db" });
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
+      { op: "setReplicas", nodeId: "db", replicas: 2 },
+    ]);
+
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
+    expect(findingsFor(rule, repaired, 4)).toEqual([]);
+  });
+
+  it("datastore.hot-partition: raises shardCount too, past the leader bound", () => {
+    // The default shardCount (4) caps effectiveRps at ~25263rps no matter
+    // how many replicas it has — trafficFactor 15 offers 30000, past that
+    // ceiling, so replicas alone cannot clear it; shardCount has to rise
+    // alongside it.
+    const rule = ruleFor("datastore.hot-partition");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Hot key, leader-bound",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const solution = solveDesign(design, 15);
+
+    const [finding] = findingsFor(rule, design, 15);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
+      { op: "setParam", nodeId: "db", key: "shardCount", value: 8 },
+    ]);
+
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
+    expect(findingsFor(rule, repaired, 15)).toEqual([]);
+  });
+
+  it("datastore.hot-partition: throws rather than returning a fix that would not clear it", () => {
+    // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shardCount
+    // can cross (hottestShardShare approaches keySkew, never below it) —
+    // trafficFactor 30 offers well past that ceiling, so no capacity fix
+    // exists at all.
+    const rule = ruleFor("datastore.hot-partition");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Hot key, no fix reachable",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const solution = solveDesign(design, 30);
+
+    const [finding] = findingsFor(rule, design, 30);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution)).toThrow(
+      /no capacity fix within reach/,
+    );
   });
 
   it("throws rather than guessing when a rule declares no fix", () => {
     const rule = ruleFor("ownership.crosses-into-datastore");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Empty",
+      nodes: [],
+      edges: [],
+    };
+    const solution = solveDesign(design);
+
     expect(() =>
-      resolveFix(
-        rule,
-        { kind: "edge", id: "whatever" },
-        {
-          schema: "sdc/design@1",
-          id: "design-1",
-          title: "Empty",
-          nodes: [],
-          edges: [],
-        },
-        COMPONENTS,
-      ),
+      resolveFix(rule, { kind: "edge", id: "whatever" }, design, COMPONENTS, solution),
     ).toThrow(/declares no fix/);
   });
 
   it("throws rather than guessing when a replicas fix names a value source not wired yet", () => {
-    // docs/MILESTONE-13.md schemas three new `valueFrom.kind`s — capacity
-    // inversion for two rules, a real search loop for a third — before any
-    // of the three is implemented. No shipped rule declares one yet, so the
-    // case is synthesized by overriding a shipped rule's `fix` rather than
-    // waiting for step 1.
+    // docs/MILESTONE-13.md schemas three new `valueFrom.kind`s at its own
+    // step 0 — capacity inversion for two rules, a real search loop for a
+    // third. `capacityForTimeoutRate` and `capacitySearch` aren't built
+    // yet, and no shipped rule declares either, so the case is synthesized
+    // by overriding a shipped rule's `fix`.
     const rule: Rule = {
       ...ruleFor("spof.single-instance-store"),
-      fix: { field: "replicas", valueFrom: { kind: "capacityForUtilisation" } },
+      fix: { field: "replicas", valueFrom: { kind: "capacitySearch" } },
     };
     const design: Design = {
       schema: "sdc/design@1",
@@ -292,10 +397,11 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-db", "client", "db")],
     };
+    const solution = solveDesign(design);
 
-    expect(() => resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS)).toThrow(
-      /"capacityForUtilisation" value source, which resolveFix cannot build a command for yet/,
-    );
+    expect(() =>
+      resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution),
+    ).toThrow(/"capacitySearch" value source, which resolveFix cannot build a command for yet/);
   });
 });
 
@@ -321,12 +427,13 @@ describe("resolveFixForFinding", () => {
         edge("cache-b", "cache", "store-b"),
       ],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    expect(resolveFixForFinding(rule, finding, design, COMPONENTS)).toEqual({
+    expect(resolveFixForFinding(rule, finding, design, COMPONENTS, solution)).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
@@ -346,12 +453,13 @@ describe("resolveFixForFinding", () => {
       ],
       edges: [edge("client-db1", "client", "db1"), edge("client-db2", "client", "db2")],
     };
+    const solution = solveDesign(design);
 
     const [finding] = findingsFor(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS);
+    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -363,5 +471,41 @@ describe("resolveFixForFinding", () => {
 
     const { design: repaired } = applyCommand(design, command);
     expect(findingsFor(rule, repaired)).toEqual([]);
+  });
+
+  it("flattens a subject's own multi-command fix into the same list a batch would produce", () => {
+    // datastore.hot-partition's leader-bound case returns two Commands for
+    // its one subject — this proves resolveFixForFinding's flatMap absorbs
+    // that into a real, applicable batch rather than nesting one Command
+    // inside another.
+    const rule = ruleFor("datastore.hot-partition");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Hot key, leader-bound",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const solution = solveDesign(design, 15);
+
+    const [finding] = findingsFor(rule, design, 15);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    expect(finding.subjects).toHaveLength(1);
+
+    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution);
+    expect(command).toEqual({
+      op: "batch",
+      label: rule.title,
+      commands: [
+        { op: "setReplicas", nodeId: "db", replicas: 8 },
+        { op: "setParam", nodeId: "db", key: "shardCount", value: 8 },
+      ],
+    });
+
+    const { design: repaired } = applyCommand(design, command);
+    expect(findingsFor(rule, repaired, 15)).toEqual([]);
   });
 });

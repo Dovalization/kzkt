@@ -4,7 +4,7 @@ import type { Design } from "./design";
 import type { Command } from "./history";
 import type { ComponentDef } from "@/registry/component";
 import type { Fix, NumericPredicate, Rule } from "@/registry/rule";
-import type { Finding, FindingSubject } from "@/simulation/output";
+import type { Finding, FindingSubject, SolveResult } from "@/simulation/output";
 
 /**
  * Resolves a `Rule.fix` against one subject of a fired finding into the
@@ -23,12 +23,15 @@ import type { Finding, FindingSubject } from "@/simulation/output";
  *
  * Pure and headless, matching `diff.ts`'s own precedent one file over:
  * nothing here calls `solve()` or `evaluateRules` — the caller already has a
- * fired `Finding` in hand, and only needs the `Command`s that would clear
- * it. `resolveCapacity` is the one exception to "no solver import" — it
- * resolves a node's DECLARED capacity from its params, the identical pure
- * lookup `matchesNode` already does for every solved-state predicate, never
- * a `solve()` call. `docs/MILESTONE-13.md`'s `capacitySearch` kind will be
- * the first to break "no `solve()` call" — not yet wired.
+ * fired `Finding` and its `SolveResult` in hand, and only needs the
+ * `Command`s that would clear it. `resolveCapacity` is one exception to "no
+ * solver import" — it resolves a node's DECLARED capacity from its params,
+ * the identical pure lookup `matchesNode` already does for every
+ * solved-state predicate, never a `solve()` call.
+ * `capacityForUtilisation` is the other: it reads the `solution` argument's
+ * already-computed `offeredRps` once, still no `solve()` call of its own.
+ * `docs/MILESTONE-13.md`'s `capacitySearch` kind will be the first to
+ * actually call `solve()` — not yet wired.
  */
 
 const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
@@ -112,6 +115,138 @@ const clearingNumericValue = (value: unknown, field: string): number => {
 };
 
 /**
+ * The boundary a `NumericPredicate` states, for a caller doing its own
+ * algebra to approach it from below — distinct from `clearingNumericValue`,
+ * which names the next DISCRETE value past a static boundary. `utilisation`
+ * is a continuous ratio: there is no "next value," only the threshold
+ * itself. Only `gte`/`gt` exist across every rule this reads today.
+ */
+const upperBoundOf = (value: unknown, field: string): number => {
+  if (typeof value !== "object" || value === null) {
+    throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
+  }
+  const bounds = value as Exclude<NumericPredicate, number>;
+  if (bounds.gte !== undefined) return bounds.gte;
+  if (bounds.gt !== undefined) return bounds.gt;
+
+  throw new Error(
+    `resolveFix: "${field}"'s predicate isn't a shape this mechanism can invert yet (only gte/gt are handled)`,
+  );
+};
+
+/**
+ * Inverts `capacityFrom`'s closed-form arithmetic (`src/simulation/solver
+ * /node.ts`) for the minimum `replicas` — and, past the leader bound,
+ * `shardCount` too — that brings a node's `utilisation` under the boundary
+ * its own rule states. Reads the currently solved `offeredRps` once, safe
+ * here unlike Tier 1b's rejected solved-p99 idea: `offeredRps` is
+ * upstream-determined, not inflated by this node's own saturation.
+ * `docs/MILESTONE-13.md` has the derivation.
+ *
+ * `skewPenalty` never enters this: it reduces to `1 + keySkew ×
+ * (shardCount − 1)`, independent of `replicas` entirely, so capacity can
+ * only ever clear the `utilisation` conjunct — never the `skewPenalty` one,
+ * which `keySkew` alone moves, and `keySkew` is off-limits as a fix
+ * (asserted the same way `hitRate` is).
+ *
+ * Below the leader bound, `replicas` alone suffices. Past it,
+ * `effectiveRps` cannot rise without `shardCount` also rising — and raising
+ * `shardCount` changes `hottestShardShare` too (a bigger key space dilutes
+ * the hot key's share toward `keySkew`, never below it), so both move
+ * together as `replicas = shardCount = N` rather than as two independent
+ * searches. If even an unbounded `N` cannot clear it — `keySkew` alone
+ * already exceeds what the offered load needs — there is no capacity fix,
+ * and this says so rather than returning one that would not clear the
+ * finding.
+ */
+const capacityForUtilisation = (
+  rule: Rule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
+): { replicas: number; shardCount?: number } => {
+  if (subject.kind !== "node") {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
+    );
+  }
+  const node = design.nodes.find((candidate) => candidate.id === subject.id);
+  if (!node) {
+    throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
+  }
+  const offeredRps = solution.nodes[subject.id]?.offeredRps;
+  if (offeredRps === undefined) {
+    throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
+  }
+
+  const boundary = upperBoundOf(predicateValueFor(rule, "utilisation"), "utilisation");
+  const resolved = resolveCapacity(node, components.get(node.component));
+  const { shardCount, keySkew } = resolved.sharding;
+  const evenShare = 1 / shardCount;
+  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
+
+  // `effectiveRps` to exceed — `utilisation = offeredRps / effectiveRps`
+  // clears its boundary the instant `effectiveRps` passes this.
+  const target = offeredRps / boundary;
+
+  // `capacityFrom`'s own formula, replayed for a hypothetical `replicas`/
+  // `shardCount` rather than the node's current ones — used only to verify
+  // a candidate the closed-form algebra below already computed. Floating-
+  // point division can land a fraction of a unit short of the exact integer
+  // the algebra means (`(1 − keySkew) / headroom` computing `6.999999…`
+  // instead of `7`), and flooring that short silently under-provisions by
+  // one. This nudges past it: a bounded correction for representable-number
+  // error, not a search — at most a handful of integers, never a re-solve.
+  const hottestShareAt = (n: number): number => 1 / n + keySkew * (1 - 1 / n);
+  const clearsWith = (replicas: number, atShardCount: number): boolean => {
+    const evenKeyRps = Math.min(replicas, atShardCount) * resolved.rpsPerReplica;
+    const effectiveRps = evenKeyRps / (atShardCount * hottestShareAt(atShardCount));
+    return offeredRps / effectiveRps < boundary;
+  };
+  const MAX_ROUNDING_CORRECTION = 4;
+  const nudgedUntilItClears = (
+    start: number,
+    shardCountFor: (candidate: number) => number,
+  ): number => {
+    const candidates = Array.from(
+      { length: MAX_ROUNDING_CORRECTION },
+      (_, offset) => start + offset,
+    );
+    const cleared = candidates.find((candidate) => clearsWith(candidate, shardCountFor(candidate)));
+    if (cleared === undefined) {
+      throw new Error(
+        `resolveFix: "${rule.id}"'s capacityForUtilisation could not confirm a clearing value near ${start} for "${subject.id}" — the closed-form algebra and the verification disagree by more than rounding`,
+      );
+    }
+    return cleared;
+  };
+
+  // `effectiveRps(replicas) = replicas × rpsPerReplica / (shardCount ×
+  // hottestShardShare)` below the leader bound — `capacityFrom`'s own
+  // formula, solved for `replicas`.
+  const rawReplicas = (target * shardCount * hottestShardShare) / resolved.rpsPerReplica;
+  const candidateReplicas = Math.floor(rawReplicas) + 1;
+  if (candidateReplicas <= shardCount) {
+    return { replicas: nudgedUntilItClears(candidateReplicas, () => shardCount) };
+  }
+
+  // Past the leader bound: `replicas = shardCount = N`, so `effectiveRps(N)
+  // = rpsPerReplica / hottestShardShare(N)` and `hottestShardShare(N) =
+  // keySkew + (1 − keySkew) / N`. Solved for the smallest `N` clearing it.
+  const capNeeded = resolved.rpsPerReplica / target;
+  const headroom = capNeeded - keySkew;
+  if (headroom <= 0) {
+    throw new Error(
+      `resolveFix: "${rule.id}" has no capacity fix within reach for "${subject.id}" — offered load exceeds what any shard count can serve at this keySkew`,
+    );
+  }
+  const candidateShardCount = Math.floor((1 - keySkew) / headroom) + 1;
+  const neededShardCount = nudgedUntilItClears(candidateShardCount, (n) => n);
+  return { replicas: neededShardCount, shardCount: neededShardCount };
+};
+
+/**
  * The one value source Tier 1b needs — the edge's `to` node's own DECLARED
  * `serviceTimeMs`, never solved state. A saturated callee's SOLVED p99 is
  * exactly what this rule fires on, so deriving a protective timeout from it
@@ -184,6 +319,7 @@ export const resolveFix = (
   subject: FindingSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
 ): readonly Command[] => {
   const { fix } = rule;
   if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
@@ -197,24 +333,43 @@ export const resolveFix = (
         `resolveFix: "${rule.id}" fixes node field "${bareField}", which resolveFix cannot build a command for yet`,
       );
     }
+
     // `undefined` is Tier 1a: the clearing value comes straight off this
-    // rule's own `match` boundary. The three `docs/MILESTONE-13.md` kinds
-    // name a real mechanism each, none built yet — an honest "not yet
-    // wired" rather than falling through to a Tier 1a read that would
-    // silently ignore the authored `valueFrom` and compute the wrong number.
-    if (fix.valueFrom !== undefined) {
-      throw new Error(
-        `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
-      );
+    // rule's own `match` boundary.
+    if (fix.valueFrom === undefined) {
+      const rawPredicateValue = predicateValueFor(rule, fix.field);
+      return [
+        {
+          op: "setReplicas",
+          nodeId: target.nodeId,
+          replicas: clearingNumericValue(rawPredicateValue, fix.field),
+        },
+      ];
     }
-    const rawPredicateValue = predicateValueFor(rule, fix.field);
-    return [
-      {
-        op: "setReplicas",
-        nodeId: target.nodeId,
-        replicas: clearingNumericValue(rawPredicateValue, fix.field),
-      },
-    ];
+
+    if (fix.valueFrom.kind === "capacityForUtilisation") {
+      const capacity = capacityForUtilisation(rule, subject, design, components, solution);
+      const commands: Command[] = [
+        { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
+      ];
+      if (capacity.shardCount !== undefined) {
+        commands.push({
+          op: "setParam",
+          nodeId: target.nodeId,
+          key: "shardCount",
+          value: capacity.shardCount,
+        });
+      }
+      return commands;
+    }
+
+    // The remaining two `docs/MILESTONE-13.md` kinds name a real mechanism
+    // each, neither built yet — an honest "not yet wired" rather than
+    // falling through to a Tier 1a read that would silently ignore the
+    // authored `valueFrom` and compute the wrong number.
+    throw new Error(
+      `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+    );
   }
 
   if (bareField === "mode") {
@@ -290,10 +445,11 @@ export const resolveFixForFinding = (
   finding: Pick<Finding, "subjects">,
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
 ): Command => {
   const seen = new Set<string>();
   const commands = finding.subjects
-    .flatMap((subject) => resolveFix(rule, subject, design, components))
+    .flatMap((subject) => resolveFix(rule, subject, design, components, solution))
     .filter((command) => {
       const key = JSON.stringify(command);
       if (seen.has(key)) return false;

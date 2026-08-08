@@ -38,3 +38,12 @@ match:
       archetype: datastore
       utilisation: { gte: 1 }
       skewPenalty: { gte: 1.5 }
+
+# Capacity clears `utilisation`, never `skewPenalty` — that one reduces to
+# `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely.
+# `keySkew` itself is off-limits as a fix: it is asserted the same way
+# `hitRate` is, and turning it down would be the identical non-fix the
+# corpus already rejected for that field. docs/MILESTONE-13.md.
+fix:
+  field: replicas
+  valueFrom: { kind: capacityForUtilisation }

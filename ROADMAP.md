@@ -782,7 +782,7 @@ action can never clear the finding it's attached to.
 | Step                                                                                 | State       |
 | ------------------------------------------------------------------------------------ | ----------- |
 | 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                                | not started |
+| 1. `datastore.hot-partition` — closed-form, no search                                | done        |
 | 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
 | 3. `solve.retry-storm` — the one real search loop                                    | not started |
 | 4. Corpus and tests                                                                  | not started |
@@ -797,9 +797,19 @@ absorbed it by changing `.map` to `.flatMap` and nothing else — flattening bef
 means a rule that batches internally and a rule that fires on several subjects land in the
 same flat list. Both new `replicas`-targeting paths throw honestly for any `valueFrom.kind`
 without an implementation yet, rather than silently computing a Tier 1a-shaped answer for a
-mechanism that isn't built — proven by a test that synthesizes a rule declaring
-`capacityForUtilisation` before any shipped rule does. 928 tests, up from 927; the running
-app's behavior is unchanged, since no rule ships a new `valueFrom.kind` yet.
+mechanism that isn't built — proven by a test that synthesizes a rule declaring an
+unimplemented kind. 928 tests, up from 927; the running app's behavior is unchanged, since no
+rule ships a new `valueFrom.kind` yet.
+
+Step 1 shipped `datastore.hot-partition`'s fix on the mechanism step 0 prepared:
+`capacityForUtilisation` reads the node's currently solved `offeredRps` once and inverts
+`capacityFrom`'s own formula for the minimum `replicas` — or, past the leader bound, the
+minimum `replicas = shardCount = N` — that clears `utilisation`'s own stated boundary. A test
+caught the first version wrong: floating-point division landed a leader-bound case one short
+of the exact integer the algebra meant, silently under-provisioning by one and not actually
+clearing the finding. The fix is a bounded verification against the same closed-form formula
+— up to four candidate integers, never a re-solve — not the real search loop step 3 is
+scoped for; every fix this phase computes now carries it. 932 tests, up from 928.
 
 ## Not scheduled
 
