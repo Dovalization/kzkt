@@ -261,16 +261,49 @@ export const Fix = z.object({
    * protective timeout from it would set the bound to "however slow it is
    * while broken." The declared number is the callee's healthy latency,
    * independent of current load, and needs no `solve()` to read.
+   *
+   * The other three kinds all clear a conjunct that IS solved state, by
+   * inverting the closed-form arithmetic behind it rather than by
+   * guessing — `docs/MILESTONE-13.md` has the derivations.
+   * `capacityForUtilisation` and `capacityForTimeoutRate` still need no
+   * `solve()` beyond the one already sitting in `context.solution`;
+   * `capacitySearch` is the one kind that calls `solve()` again, because
+   * what it inverts — retry amplification — is a fixed-point output with
+   * no algebraic shortcut through it.
    */
   valueFrom: z
-    .object({
-      kind: z.literal("calleeServiceTime"),
-      percentile: z.enum(["p50", "p99"]),
-      /** Multiplier over the declared percentile. A judgement call — argue
-       *  with it in the rule file that sets it, the same way `datastore
-       *  .hot-partition`'s 1.5 skew threshold argues for itself. */
-      margin: z.number(),
-    })
+    .discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("calleeServiceTime"),
+        percentile: z.enum(["p50", "p99"]),
+        /** Multiplier over the declared percentile. A judgement call — argue
+         *  with it in the rule file that sets it, the same way `datastore
+         *  .hot-partition`'s 1.5 skew threshold argues for itself. */
+        margin: z.number(),
+      }),
+      /**
+       * Inverts `skewPenalty`/`utilisation`'s closed-form capacity formula
+       * for the minimum `replicas` (and `shardCount`, past the leader
+       * bound) that clears a node-kind rule's own stated boundary. No
+       * authored number: the boundary comes from `match` itself, and the
+       * offered load comes from the solve already in hand.
+       */
+      z.object({ kind: z.literal("capacityForUtilisation") }),
+      /**
+       * Inverts `edgeTimeoutRate`'s exceedance formula, through the same
+       * capacity arithmetic, for the minimum `replicas` on an edge's `to`
+       * node that clears the edge's own stated `timeoutRate` boundary.
+       */
+      z.object({ kind: z.literal("capacityForTimeoutRate") }),
+      /**
+       * The one kind that calls `solve()` more than once: bisects
+       * `replicas` (and `shardCount`, past the leader bound) on an edge's
+       * `to` node until the edge's own `amplification` clears its stated
+       * boundary — a genuine fixed-point output with no closed form to
+       * invert.
+       */
+      z.object({ kind: z.literal("capacitySearch") }),
+    ])
     .optional(),
 });
 export type Fix = z.infer<typeof Fix>;

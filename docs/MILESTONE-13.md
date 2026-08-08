@@ -18,7 +18,7 @@ same continuation Phase 3.5 was to Phase 3.
 
 | Step                                                                                 | State       |
 | ------------------------------------------------------------------------------------ | ----------- |
-| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | not started |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
 | 1. `datastore.hot-partition` — closed-form, no search                                | not started |
 | 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
 | 3. `solve.retry-storm` — the one real search loop                                    | not started |
@@ -162,6 +162,40 @@ exactly as pure as Phase 12 left it.
 | Does `breaker.would-be-tripping`'s message need fixing regardless of a `fix` shipping? | **Yes.** It names an action (`openFraction`) that cannot clear the finding it's attached to — a real defect, independent of this phase.                                                                                                                  |
 | Is the `all` composition in `breaker.would-be-tripping` worth simplifying?             | **Yes, confirmed rather than assumed** — both fields live on one `EdgePredicate`, and another rule already proves multi-field edge matches work. Collapsing it means `resolveFix` never needs `all`/`any`/`none` support at all.                         |
 | Is a whole phase still worth it for what might be one rule needing real search?        | **Yes, scoped as three rules, three mechanisms** — two closed-form inversions and one real search loop, not three copies of the same thing.                                                                                                              |
+
+---
+
+## Step 0 — the fix mechanism, confirmed
+
+`Fix.valueFrom` (`src/registry/rule.ts`) widened from a single object to a `z.discriminatedUnion`
+carrying four kinds: `calleeServiceTime` unchanged from Phase 12, plus `capacityForUtilisation`,
+`capacityForTimeoutRate` and `capacitySearch` — schema'd now, none implemented yet. All three
+new kinds take no authored parameters: every number they need is either the boundary `match`
+already states or a value already sitting in `context.solution`, the same "nothing authored"
+property Tier 1a had.
+
+The bigger change is `resolveFix`'s own return type: `Command` widened to `readonly Command[]`.
+The leader bound forces this — `datastore.hot-partition`'s fix needs `shardCount` to rise
+alongside `replicas` once `replicas` alone can't clear the leader-bound cap, two mutations for
+one subject, which no existing shape could express without either nesting a `batch` inside a
+`batch` or teaching `resolveFixForFinding` two different code paths. Neither was necessary:
+`resolveFixForFinding`'s dedup step changed from `.map` to `.flatMap` and nothing else about
+it did — the flatten happens before dedup, so a rule that batches internally and a rule that
+fires on several subjects land in the exact same flat, deduplicated list. All six shipped
+Tier 1a/1b rules return a one-element array today; nothing about their behavior changed,
+confirmed by re-running `tests/resolve-fix.test.ts` with every assertion updated to expect an
+array and every `applyCommand` call site replaced by a small `applyFix` helper that reduces
+over however many commands come back.
+
+Both new `replicas`-targeting branches (`resolveFix`'s `target.kind === "node"` path, which
+`breaker.would-be-tripping`'s and `solve.retry-storm`'s `field: to.replicas` resolve through
+just as much as `datastore.hot-partition`'s bare `field: replicas` does) throw honestly for
+any `valueFrom.kind` other than `undefined` — Tier 1a's own "read the boundary from `match`"
+path — rather than silently computing a Tier 1a-shaped answer for a mechanism that doesn't
+exist yet. Proven by a new test that synthesizes a rule declaring `capacityForUtilisation`
+before any shipped rule does, since none will until step 1. 928 tests, up from 927.
+`pnpm check` green throughout, and the running app's behavior is unchanged — no rule ships a
+new `valueFrom.kind` yet, so this step is purely additive at the schema and type level.
 
 ---
 

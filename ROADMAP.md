@@ -756,7 +756,7 @@ findings badge disappearing rather than by the preview alone.
 
 ### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Scoped, in progress.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-13.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
 search loop, no static conjunct available... own future phase" —
 `breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
@@ -778,6 +778,28 @@ live on the same `EdgePredicate` and collapse into one `kind: edge` match, and i
 suggests asserting `circuitBreaker.openFraction` — which `docs/MILESTONE-5.md` already
 established does not change the `timeoutRate` this rule actually fires on, so the suggested
 action can never clear the finding it's attached to.
+
+| Step                                                                                 | State       |
+| ------------------------------------------------------------------------------------ | ----------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
+| 1. `datastore.hot-partition` — closed-form, no search                                | not started |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
+| 3. `solve.retry-storm` — the one real search loop                                    | not started |
+| 4. Corpus and tests                                                                  | not started |
+
+Step 0 widened `Fix.valueFrom` (`src/registry/rule.ts`) to a discriminated union of four
+kinds — `calleeServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
+and `capacitySearch`, schema'd now and implemented in steps 1–3 — and widened `resolveFix`'s
+own return type from one `Command` to `readonly Command[]`, which the leader bound forces:
+`datastore.hot-partition`'s fix needs `shardCount` to rise alongside `replicas` once `replicas`
+alone can't clear the leader-bound cap, two mutations for one subject. `resolveFixForFinding`
+absorbed it by changing `.map` to `.flatMap` and nothing else — flattening before deduplicating
+means a rule that batches internally and a rule that fires on several subjects land in the
+same flat list. Both new `replicas`-targeting paths throw honestly for any `valueFrom.kind`
+without an implementation yet, rather than silently computing a Tier 1a-shaped answer for a
+mechanism that isn't built — proven by a test that synthesizes a rule declaring
+`capacityForUtilisation` before any shipped rule does. 928 tests, up from 927; the running
+app's behavior is unchanged, since no rule ships a new `valueFrom.kind` yet.
 
 ## Not scheduled
 

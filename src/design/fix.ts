@@ -8,22 +8,27 @@ import type { Finding, FindingSubject } from "@/simulation/output";
 
 /**
  * Resolves a `Rule.fix` against one subject of a fired finding into the
- * `Command` that clears it.
+ * `Command`s that clear it — more than one only when a single subject needs
+ * more than one field changed, which the leader bound forces on a sharded
+ * datastore (`docs/MILESTONE-13.md`): `replicas` alone cannot clear
+ * `utilisation` past `shardCount × rpsPerReplica` no matter how high it
+ * goes, so the fix raises `shardCount` too.
  *
  * Deliberately narrow: only `replicas` on a node and `mode`/`fanout`/
  * `timeoutMs` on an edge are wired, because those are the only fields the
- * six rules with a `fix` name (`docs/MILESTONE-12.md`). A fix naming
+ * six rules with a `fix` name as of `docs/MILESTONE-12.md`. A fix naming
  * anything else throws rather than guessing a `Command` shape for it — the
  * same posture `kubernetes-import`'s `componentIdFor` already takes toward a
  * resource it cannot confidently map.
  *
  * Pure and headless, matching `diff.ts`'s own precedent one file over:
  * nothing here calls `solve()` or `evaluateRules` — the caller already has a
- * fired `Finding` in hand, and only needs the `Command` that would clear it.
- * `resolveCapacity` is the one exception to "no solver import" — it resolves
- * a node's DECLARED capacity from its params, the identical pure lookup
- * `matchesNode` already does for every solved-state predicate, never a
- * `solve()` call.
+ * fired `Finding` in hand, and only needs the `Command`s that would clear
+ * it. `resolveCapacity` is the one exception to "no solver import" — it
+ * resolves a node's DECLARED capacity from its params, the identical pure
+ * lookup `matchesNode` already does for every solved-state predicate, never
+ * a `solve()` call. `docs/MILESTONE-13.md`'s `capacitySearch` kind will be
+ * the first to break "no `solve()` call" — not yet wired.
  */
 
 const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
@@ -118,7 +123,7 @@ const clearingNumericValue = (value: unknown, field: string): number => {
  * why this replaced the solved-p99 idea the doc first proposed.
  */
 const calleeServiceTime = (
-  valueFrom: NonNullable<Fix["valueFrom"]>,
+  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "calleeServiceTime" }>,
   rule: Rule,
   subject: FindingSubject,
   design: Design,
@@ -179,7 +184,7 @@ export const resolveFix = (
   subject: FindingSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
-): Command => {
+): readonly Command[] => {
   const { fix } = rule;
   if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
 
@@ -192,12 +197,24 @@ export const resolveFix = (
         `resolveFix: "${rule.id}" fixes node field "${bareField}", which resolveFix cannot build a command for yet`,
       );
     }
+    // `undefined` is Tier 1a: the clearing value comes straight off this
+    // rule's own `match` boundary. The three `docs/MILESTONE-13.md` kinds
+    // name a real mechanism each, none built yet — an honest "not yet
+    // wired" rather than falling through to a Tier 1a read that would
+    // silently ignore the authored `valueFrom` and compute the wrong number.
+    if (fix.valueFrom !== undefined) {
+      throw new Error(
+        `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+      );
+    }
     const rawPredicateValue = predicateValueFor(rule, fix.field);
-    return {
-      op: "setReplicas",
-      nodeId: target.nodeId,
-      replicas: clearingNumericValue(rawPredicateValue, fix.field),
-    };
+    return [
+      {
+        op: "setReplicas",
+        nodeId: target.nodeId,
+        replicas: clearingNumericValue(rawPredicateValue, fix.field),
+      },
+    ];
   }
 
   if (bareField === "mode") {
@@ -205,20 +222,24 @@ export const resolveFix = (
     if (rawPredicateValue !== "sync" && rawPredicateValue !== "async") {
       throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
     }
-    return {
-      op: "patchEdge",
-      edgeId: target.edgeId,
-      patch: { mode: rawPredicateValue === "sync" ? "async" : "sync" },
-    };
+    return [
+      {
+        op: "patchEdge",
+        edgeId: target.edgeId,
+        patch: { mode: rawPredicateValue === "sync" ? "async" : "sync" },
+      },
+    ];
   }
 
   if (bareField === "fanout") {
     const rawPredicateValue = predicateValueFor(rule, fix.field);
-    return {
-      op: "patchEdge",
-      edgeId: target.edgeId,
-      patch: { fanout: clearingNumericValue(rawPredicateValue, fix.field) },
-    };
+    return [
+      {
+        op: "patchEdge",
+        edgeId: target.edgeId,
+        patch: { fanout: clearingNumericValue(rawPredicateValue, fix.field) },
+      },
+    ];
   }
 
   if (bareField === "timeoutMs") {
@@ -227,11 +248,18 @@ export const resolveFix = (
         `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
       );
     }
-    return {
-      op: "patchEdge",
-      edgeId: target.edgeId,
-      patch: { timeoutMs: calleeServiceTime(fix.valueFrom, rule, subject, design, components) },
-    };
+    if (fix.valueFrom.kind !== "calleeServiceTime") {
+      throw new Error(
+        `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+      );
+    }
+    return [
+      {
+        op: "patchEdge",
+        edgeId: target.edgeId,
+        patch: { timeoutMs: calleeServiceTime(fix.valueFrom, rule, subject, design, components) },
+      },
+    ];
   }
 
   throw new Error(
@@ -247,10 +275,15 @@ export const resolveFix = (
  * or edge at once (`findings-pipeline.ts`'s own "a rule firing on four edges
  * marks all four") — the claim is one rule, not one subject, so the fix is
  * one history entry too, wrapped in `batch` rather than applied as N
- * separate edits a single undo would only half reverse. Deduplicated first:
- * `cache.single-instance` firing on two edges out of the same
- * under-replicated cache resolves to the identical `setReplicas` twice, and
- * applying it once is the honest description of what happened.
+ * separate edits a single undo would only half reverse. Flattened before
+ * deduplicating, not just mapped: `resolveFix` itself returns more than one
+ * `Command` for a single subject when the leader bound forces both
+ * `replicas` and `shardCount` to move (`docs/MILESTONE-13.md`), and those
+ * belong in the same flat, deduplicated list a two-subject finding already
+ * produces — not nested inside it. `cache.single-instance` firing on two
+ * edges out of the same under-replicated cache resolves to the identical
+ * `setReplicas` twice, and applying it once is the honest description of
+ * what happened.
  */
 export const resolveFixForFinding = (
   rule: Rule,
@@ -260,7 +293,7 @@ export const resolveFixForFinding = (
 ): Command => {
   const seen = new Set<string>();
   const commands = finding.subjects
-    .map((subject) => resolveFix(rule, subject, design, components))
+    .flatMap((subject) => resolveFix(rule, subject, design, components))
     .filter((command) => {
       const key = JSON.stringify(command);
       if (seen.has(key)) return false;

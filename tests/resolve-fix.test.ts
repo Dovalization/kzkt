@@ -9,6 +9,7 @@ import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge } from "@/design/design";
+import type { Command } from "@/design/history";
 import type { Rule } from "@/registry/rule";
 import type { Finding } from "@/simulation/output";
 
@@ -16,8 +17,8 @@ import type { Finding } from "@/simulation/output";
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
  * clearing value is computable from their own `match`, nothing authored.
  *
- * Every case proves the same two things: the `Command` `resolveFix` builds
- * matches what `docs/MILESTONE-12.md` specified, and applying it to the
+ * Every case proves the same two things: the `Command`s `resolveFix` builds
+ * match what `docs/MILESTONE-12.md` specified, and applying them to the
  * design that tripped the rule actually clears it — not assumed from the
  * `Command` shape looking right, but checked by re-solving and
  * re-evaluating the same rule against the result.
@@ -40,6 +41,12 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
   fanout: 1,
   ...rest,
 });
+
+/** Applies every `Command` `resolveFix` returned for one subject, in order —
+ *  one today for every rule shipped so far, more once the leader bound
+ *  forces `replicas` and `shardCount` to move together. */
+const applyFix = (design: Design, commands: readonly Command[]): Design =>
+  commands.reduce((current, command) => applyCommand(current, command).design, design);
 
 /** Findings for one rule against one design, at one traffic factor. */
 const findingsFor = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
@@ -70,16 +77,15 @@ describe("resolveFix", () => {
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "setReplicas",
-      nodeId: "db",
-      replicas: 2,
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "setReplicas",
+        nodeId: "db",
+        replicas: 2,
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -103,16 +109,15 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
     expect(subject).toEqual({ kind: "edge", id: "cache-db" });
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "setReplicas",
-      nodeId: "cache",
-      replicas: 2,
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "setReplicas",
+        nodeId: "cache",
+        replicas: 2,
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -135,16 +140,15 @@ describe("resolveFix", () => {
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "patchEdge",
-      edgeId: "api-db",
-      patch: { fanout: 1 },
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-db",
+        patch: { fanout: 1 },
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired, 8)).toEqual([]);
   });
 
@@ -171,16 +175,15 @@ describe("resolveFix", () => {
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "patchEdge",
-      edgeId: "api-downstream",
-      patch: { mode: "async" },
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-downstream",
+        patch: { mode: "async" },
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -205,16 +208,15 @@ describe("resolveFix", () => {
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "patchEdge",
-      edgeId: "client-api",
-      patch: { timeoutMs: 90 }, // 45 * 2.0 margin
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "client-api",
+        patch: { timeoutMs: 90 }, // 45 * 2.0 margin
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
@@ -240,16 +242,15 @@ describe("resolveFix", () => {
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
-    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual({
-      op: "patchEdge",
-      edgeId: "api-db",
-      patch: { timeoutMs: 36 }, // 18 * 2.0 margin
-    });
+    expect(resolveFix(rule, subject, design, COMPONENTS)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-db",
+        patch: { timeoutMs: 36 }, // 18 * 2.0 margin
+      },
+    ]);
 
-    const { design: repaired } = applyCommand(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS),
-    );
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS));
     expect(findingsFor(rule, repaired, 8)).toEqual([]);
   });
 
@@ -269,6 +270,32 @@ describe("resolveFix", () => {
         COMPONENTS,
       ),
     ).toThrow(/declares no fix/);
+  });
+
+  it("throws rather than guessing when a replicas fix names a value source not wired yet", () => {
+    // docs/MILESTONE-13.md schemas three new `valueFrom.kind`s — capacity
+    // inversion for two rules, a real search loop for a third — before any
+    // of the three is implemented. No shipped rule declares one yet, so the
+    // case is synthesized by overriding a shipped rule's `fix` rather than
+    // waiting for step 1.
+    const rule: Rule = {
+      ...ruleFor("spof.single-instance-store"),
+      fix: { field: "replicas", valueFrom: { kind: "capacityForUtilisation" } },
+    };
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Solo store",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+
+    expect(() => resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS)).toThrow(
+      /"capacityForUtilisation" value source, which resolveFix cannot build a command for yet/,
+    );
   });
 });
 
