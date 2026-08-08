@@ -36,3 +36,11 @@ supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-settling
+
+# The only rule whose fix calls solve() — amplification is a genuine
+# fixed-point output (retried load raising offered load raising failure rate
+# raising more retries), with no algebraic shortcut through a cycle the
+# solver builds for exactly that reason. docs/MILESTONE-13.md.
+fix:
+  field: to.replicas
+  valueFrom: { kind: capacitySearch }

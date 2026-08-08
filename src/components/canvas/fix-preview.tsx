@@ -59,7 +59,7 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
   const [preview, setPreview] = useState<Preview | undefined>(undefined);
 
   const run = () => {
-    const command = resolveFixForFinding(rule, finding, input.design, REGISTRY, solution);
+    const command = resolveFixForFinding(rule, finding, input.design, REGISTRY, solution, input);
     const { design: candidate } = applyCommand(input.design, command);
     const after = solve({ ...input, design: candidate }, { components: REGISTRY });
     const candidateFindings = collectFindings(

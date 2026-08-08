@@ -756,7 +756,7 @@ findings badge disappearing rather than by the preview alone.
 
 ### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
 
-**Scoped, in progress.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-13.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
 search loop, no static conjunct available... own future phase" —
 `breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
@@ -779,13 +779,13 @@ suggests asserting `circuitBreaker.openFraction` — which `docs/MILESTONE-5.md`
 established does not change the `timeoutRate` this rule actually fires on, so the suggested
 action can never clear the finding it's attached to.
 
-| Step                                                                               | State       |
-| ---------------------------------------------------------------------------------- | ----------- |
-| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                              | done        |
-| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done        |
-| 3. `solve.retry-storm` — the one real search loop                                  | not started |
-| 4. Corpus and tests                                                                | not started |
+| Step                                                                               | State                 |
+| ---------------------------------------------------------------------------------- | --------------------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done                  |
+| 1. `datastore.hot-partition` — closed-form, no search                              | done                  |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done                  |
+| 3. `solve.retry-storm` — the one real search loop                                  | done                  |
+| 4. Corpus and tests                                                                | done, folded into 1–3 |
 
 Step 0 widened `Fix.valueFrom` (`src/registry/rule.ts`) to a discriminated union of four
 kinds — `calleeServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
@@ -824,6 +824,23 @@ beyond 1, unreachable for `datastore.hot-partition` (whose rule structurally exc
 preconditions throw rather than guess: the callee must have no downstream call of its own,
 and the edge must declare no retry, both ways the "offered load stays fixed" assumption could
 otherwise quietly break. 938 tests, up from 932.
+
+Step 3 shipped `solve.retry-storm`'s fix — the shortest of the three to build, since it
+delegates almost everything to code the other two steps already wrote. `capacitySearch`
+builds a candidate `Design` through the same `Command`s the other fixes issue
+(`applyCommands`), calls the real `solve()` on it, and reuses `searchCapacity` unmodified;
+the only new code reads `amplification` back out and compares it to the rule's boundary.
+Neither of the other two fixes' preconditions survived contact with this rule: "no downstream
+wait" existed because a local formula cannot walk past one node, and a real `solve()` call
+walks the whole graph correctly on its own; "no retry" existed to protect a fixed-`offeredRps`
+assumption `solve()` doesn't need, and retries are the entire reason this rule fires.
+Monotonicity — the one thing left unverified since the gate — is confirmed by a test
+re-solving the same design at three replica counts and checking `amplification` strictly
+decreases across all three, rather than assumed. A "no fix within reach" case isn't
+constructible for this rule against the current registry (no component exposes a settable
+`baseErrorRate`), so the give-up path is exercised through the identical shared
+`smallestClearing` helper `datastore.hot-partition`'s own test already proves it against.
+941 tests, up from 938.
 
 ## Not scheduled
 

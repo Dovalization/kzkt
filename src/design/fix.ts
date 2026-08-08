@@ -1,11 +1,14 @@
+import { solve } from "@/simulation/solver";
 import { exceedance, isWaitEligible } from "@/simulation/solver/edge";
 import { queueingFactor, resolveCapacity } from "@/simulation/solver/node";
+
+import { applyCommands } from "./commands";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
 import type { ComponentDef } from "@/registry/component";
 import type { Fix, NumericPredicate, Rule } from "@/registry/rule";
-import type { Finding, FindingSubject, SolveResult } from "@/simulation/output";
+import type { Finding, FindingSubject, SolveInput, SolveResult } from "@/simulation/output";
 import type { ResolvedCapacity } from "@/simulation/solver/node";
 
 /**
@@ -23,20 +26,21 @@ import type { ResolvedCapacity } from "@/simulation/solver/node";
  * same posture `kubernetes-import`'s `componentIdFor` already takes toward a
  * resource it cannot confidently map.
  *
- * Pure and headless, matching `diff.ts`'s own precedent one file over:
- * nothing here calls `solve()` or `evaluateRules` — the caller already has a
- * fired `Finding` and its `SolveResult` in hand, and only needs the
- * `Command`s that would clear it. `resolveCapacity` is one exception to "no
- * solver import" — it resolves a node's DECLARED capacity from its params,
+ * Pure and headless, matching `diff.ts`'s own precedent one file over: the
+ * caller already has a fired `Finding` in hand, and every mechanism here
+ * reads only what it needs to compute the `Command`s that would clear it —
+ * never `evaluateRules`. Most of it also never calls `solve()`.
+ * `resolveCapacity` resolves a node's DECLARED capacity from its params,
  * the identical pure lookup `matchesNode` already does for every
- * solved-state predicate, never a `solve()` call.
- * `capacityForUtilisation`/`capacityForTimeoutRate` are the other: both read
- * the `solution` argument's already-computed `offeredRps` once, then search
- * a LOCAL, pure capacity formula for the minimum `replicas` that clears the
- * boundary — evaluating that formula many times is not the same thing as
- * calling `solve()` once; nothing here re-solves the graph.
- * `docs/MILESTONE-13.md`'s `capacitySearch` kind will be the first to
- * actually call `solve()` — not yet wired.
+ * solved-state predicate. `capacityForUtilisation`/`capacityForTimeoutRate`
+ * read the `solution` argument's already-computed `offeredRps` once, then
+ * search a LOCAL, pure capacity formula for the minimum `replicas` that
+ * clears the boundary — evaluating that formula many times is not the same
+ * thing as calling `solve()` once. `capacitySearch` is the one exception:
+ * `amplification` is a genuine fixed-point output with no local formula to
+ * search instead, so it builds a candidate `Design` through the real
+ * `Command`s this fix would issue and calls `solve()` on it directly, once
+ * per candidate the search tries.
  */
 
 const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
@@ -400,6 +404,84 @@ const capacityForTimeoutRate = (
 };
 
 /**
+ * The minimum `replicas` on an edge's `to` node — and, past the leader
+ * bound, `shardCount` too — that brings the edge's own `amplification`
+ * under the boundary its rule states.
+ *
+ * The one `valueFrom` kind that calls `solve()`. `amplification`
+ * (`src/simulation/solver/edge.ts`, `attemptedRps / baseRps`) is a genuine
+ * fixed-point output: retried load raises offered load, which raises
+ * failure rate, which raises retries. There is no algebraic shortcut and no
+ * local formula to search instead — through a cycle Phase 2 built
+ * specifically because it doesn't have one. So `clearsAt` builds a
+ * candidate `Design` through the exact `Command`s this fix would issue
+ * (`applyCommands`, the same mutation path a hand-made edit takes) and
+ * calls the real `solve()` on it, reusing `searchCapacity`'s shardCount-aware
+ * three-phase search shape unchanged — only how a candidate is evaluated
+ * differs from the other two capacity fixes, not where the search looks.
+ *
+ * Assumed monotonic — more capacity on the saturated callee strictly
+ * reduces its own failure rate, hence the retries landing back on it, hence
+ * `amplification` — confirmed by a test against real solved numbers, not
+ * asserted here. A candidate that leaves the solve unsettled (still
+ * converging, oscillating, or growing without bound) is never treated as
+ * clearing: `amplification` at an unsettled solve is the last pass, not a
+ * fixed point, the same reasoning the rule's own `supersededBy` already
+ * applies to the un-searched case.
+ *
+ * Neither precondition the other two capacity fixes need applies here. "No
+ * downstream wait on the callee" existed because a hand-rolled local
+ * formula cannot attribute latency past one node — a real `solve()` call
+ * walks the whole graph correctly regardless of how deep the callee's own
+ * dependencies go. "No retry on the fixed edge" existed to keep a
+ * local formula's fixed-`offeredRps` assumption valid — `solve()` has no
+ * such assumption to protect, and retries are the entire reason this rule
+ * fires in the first place.
+ */
+const capacitySearch = (
+  rule: Rule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  input: SolveInput,
+): { replicas: number; shardCount?: number } => {
+  if (subject.kind !== "edge") {
+    throw new Error(`resolveFix: "${rule.id}"'s capacitySearch value source needs an edge subject`);
+  }
+  const edge = design.edges.find((candidate) => candidate.id === subject.id);
+  if (!edge) {
+    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
+  }
+  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
+  if (!callee) {
+    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
+  }
+
+  const boundary = upperBoundOf(predicateValueFor(rule, "amplification"), "amplification");
+  const resolved = resolveCapacity(callee, components.get(callee.component));
+
+  const clearsAt = (replicas: number, atShardCount: number): boolean => {
+    const commands: Command[] = [{ op: "setReplicas", nodeId: callee.id, replicas }];
+    if (atShardCount !== resolved.sharding.shardCount) {
+      commands.push({
+        op: "setParam",
+        nodeId: callee.id,
+        key: "shardCount",
+        value: atShardCount,
+      });
+    }
+    const { design: candidateDesign } = applyCommands(design, commands);
+    const candidateSolution = solve({ ...input, design: candidateDesign }, { components });
+    if (candidateSolution.outcome !== "settled") return false;
+
+    const amplification = candidateSolution.edges[subject.id]?.amplification;
+    return amplification !== undefined && amplification < boundary;
+  };
+
+  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
+};
+
+/**
  * The one value source Tier 1b needs — the edge's `to` node's own DECLARED
  * `serviceTimeMs`, never solved state. A saturated callee's SOLVED p99 is
  * exactly what this rule fires on, so deriving a protective timeout from it
@@ -473,6 +555,7 @@ export const resolveFix = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
+  input: SolveInput,
 ): readonly Command[] => {
   const { fix } = rule;
   if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
@@ -500,35 +583,36 @@ export const resolveFix = (
       ];
     }
 
-    if (
-      fix.valueFrom.kind === "capacityForUtilisation" ||
-      fix.valueFrom.kind === "capacityForTimeoutRate"
-    ) {
-      const capacity =
-        fix.valueFrom.kind === "capacityForUtilisation"
-          ? capacityForUtilisation(rule, subject, design, components, solution)
-          : capacityForTimeoutRate(rule, subject, design, components, solution);
-      const commands: Command[] = [
-        { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
-      ];
-      if (capacity.shardCount !== undefined) {
-        commands.push({
-          op: "setParam",
-          nodeId: target.nodeId,
-          key: "shardCount",
-          value: capacity.shardCount,
-        });
+    const capacity = ((): { replicas: number; shardCount?: number } => {
+      switch (fix.valueFrom.kind) {
+        case "capacityForUtilisation":
+          return capacityForUtilisation(rule, subject, design, components, solution);
+        case "capacityForTimeoutRate":
+          return capacityForTimeoutRate(rule, subject, design, components, solution);
+        case "capacitySearch":
+          return capacitySearch(rule, subject, design, components, input);
+        default:
+          // `calleeServiceTime` is the only remaining kind, and it names
+          // `timeoutMs`, not `replicas` — a rule combining `field: replicas`
+          // with it is a rule this mechanism was never taught to clear.
+          throw new Error(
+            `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+          );
       }
-      return commands;
-    }
+    })();
 
-    // The remaining kind — `capacitySearch` — names a real mechanism, not
-    // built yet — an honest "not yet wired" rather than falling through to
-    // a Tier 1a read that would silently ignore the authored `valueFrom`
-    // and compute the wrong number.
-    throw new Error(
-      `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
-    );
+    const commands: Command[] = [
+      { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
+    ];
+    if (capacity.shardCount !== undefined) {
+      commands.push({
+        op: "setParam",
+        nodeId: target.nodeId,
+        key: "shardCount",
+        value: capacity.shardCount,
+      });
+    }
+    return commands;
   }
 
   if (bareField === "mode") {
@@ -605,10 +689,11 @@ export const resolveFixForFinding = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
+  input: SolveInput,
 ): Command => {
   const seen = new Set<string>();
   const commands = finding.subjects
-    .flatMap((subject) => resolveFix(rule, subject, design, components, solution))
+    .flatMap((subject) => resolveFix(rule, subject, design, components, solution, input))
     .filter((command) => {
       const key = JSON.stringify(command);
       if (seen.has(key)) return false;

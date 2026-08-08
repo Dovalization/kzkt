@@ -16,13 +16,13 @@ same continuation Phase 3.5 was to Phase 3.
 
 ## Status
 
-| Step                                                                               | State       |
-| ---------------------------------------------------------------------------------- | ----------- |
-| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                              | done        |
-| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done        |
-| 3. `solve.retry-storm` — the one real search loop                                  | not started |
-| 4. Corpus and tests                                                                | not started |
+| Step                                                                               | State                 |
+| ---------------------------------------------------------------------------------- | --------------------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done                  |
+| 1. `datastore.hot-partition` — closed-form, no search                              | done                  |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done                  |
+| 3. `solve.retry-storm` — the one real search loop                                  | done                  |
+| 4. Corpus and tests                                                                | done, folded into 1–3 |
 
 ---
 
@@ -153,20 +153,26 @@ genuine fixed-point output: retried load raises offered load, which raises failu
 raises retries. There is no algebraic shortcut through a cycle Phase 2 built specifically
 because it doesn't have one.
 
-**What "search" means here, concretely:** bisect an integer `replicas` (jointly with
-`shardCount` past the leader bound — the same coupling as the other two rules) between the
-current value and a bound, calling the real `solve()` at each candidate and checking whether
-`amplification` on the firing edge has dropped under the rule's own threshold (1.5). Assumed
-monotonic — more capacity strictly reduces saturation, hence retries, hence amplification —
-confirmed by a test during step 3, not asserted here. Stops at the smallest `replicas` that
-clears it, which is also the cheapest in `costUnits` — no separate cheapest-vs-first-fix
-decision needed, bisection-to-a-boundary gives the cheapest fix for free. Give-up bound:
-decided in step 3, not before it — plausibly a small multiple of `shardCount`, or a fixed
-iteration cap, whichever a real design shows is the more honest limit.
+**What "search" means here, concretely:** reuse `searchCapacity`/`smallestClearing` unchanged
+— the exact same shardCount-aware three-phase shape steps 1–2 already built — but with a
+`clearsAt` that builds a candidate `Design` through the real `Command`s this fix would issue
+(`applyCommands`) and calls the real `solve()` on it, checking whether `amplification` on the
+firing edge has dropped under the rule's own threshold (1.5). Assumed monotonic — more
+capacity strictly reduces saturation, hence retries, hence amplification — confirmed by a test
+against real solved numbers at three replica counts, not asserted. Stops at the smallest
+`replicas` that clears it, which is also the cheapest in `costUnits` — no separate
+cheapest-vs-first-fix decision needed, bisection-to-a-boundary gives the cheapest fix for
+free. Give-up bound: the same `CAPACITY_SEARCH_GIVE_UP_AT` (100,000) steps 1–2 already use,
+not a smaller one — doubling reaches it in under twenty evaluations regardless of cost per
+evaluation, and a real `solve()` call measured in low single-digit milliseconds against the
+designs this phase tests, so the "small multiple of `shardCount`" this doc first floated
+turned out to be an unneeded optimization rather than a real constraint.
 
 **Mechanism:** `field: to.replicas`, `valueFrom.kind: capacitySearch` — the one `valueFrom`
 kind in this phase whose resolution calls `solve()`. Everywhere else in `resolveFix` stays
-exactly as pure as Phase 12 left it.
+exactly as pure as Phase 12 left it. Neither of the other two capacity fixes' preconditions
+applies: no "leaf callee" guard, since a real `solve()` walks recursive latency correctly on
+its own; no "no retry" guard, since retries are the entire reason this rule fires.
 
 ---
 
@@ -306,6 +312,49 @@ guards — a callee with its own downstream call, a declared retry, and a per-se
 `timeoutMs` — each throwing rather than returning a fix that might not hold. 938 tests, up
 from 932.
 
+## Step 3 — `solve.retry-storm`, live
+
+`fix: { field: to.replicas, valueFrom: { kind: capacitySearch } }` landed on the rule exactly
+as scoped. `capacitySearch` (`src/design/fix.ts`) is the shortest of the three mechanisms to
+read, because it delegates almost everything to code that already existed: `applyCommands`
+builds a candidate `Design` through the same `setReplicas`/`setParam` pair the other two
+capacity fixes already issue, `solve()` runs it for real, and `searchCapacity` — unmodified
+from steps 1–2 — bisects over `clearsAt` exactly as it does for the other two rules. The only
+new code is the roughly ten lines connecting those three pieces and reading
+`candidateSolution.edges[edgeId].amplification` back out.
+
+**Neither of the other two fixes' preconditions survived contact with this rule, and for
+good reason.** "No downstream wait on the callee" existed specifically because a hand-rolled
+local formula cannot walk past one node; a real `solve()` call walks the whole graph
+correctly by construction, so the precondition has nothing left to protect against. "No
+retry on the fixed edge" existed to keep a local formula's fixed-`offeredRps` assumption
+valid; `solve()` has no such assumption, and retries are the reason `amplification` exists as
+a field at all — requiring their absence would make this rule's own fix inapplicable to
+every case the rule fires on. Both gaps close themselves once the mechanism stops
+approximating and starts calling the real solver.
+
+**Monotonicity, confirmed rather than assumed**, closing the one thing `docs/MILESTONE-13.md`
+left unverified since the gate: a new test re-solves the same design at `replicas` 1, 2 and 3
+and asserts `amplification` strictly decreases across all three — 2.61 → 2.10 → 1.0005 in the
+concrete numbers the test pins, the last value being the asymptotic floor once retries are no
+longer needed at all. Two more tests confirm the search itself: an unsharded callee clearing
+on `replicas` alone (1 → 3), and a sharded one needing the joint leader-bound case (4 → 5,
+`replicas` and `shardCount` together) — the same shape `datastore.hot-partition` and
+`breaker.would-be-tripping` each needed, now proven a third time against a genuinely
+fixed-point quantity rather than a local formula. Every `resolveFix` call in these tests
+completed in single-digit milliseconds, confirming the give-up bound discussion above rather
+than merely asserting it.
+
+A "no capacity fix within reach" case is not among them — unlike the other two rules, one
+isn't constructible against the current registry. No shipped component exposes a settable
+`baseErrorRate`, and `amplification`'s asymptotic floor as capacity grows is bounded by that
+field alone; every registry component's default is low enough that the floor sits barely
+above `1.0`, well under this rule's `1.5` boundary. The give-up path itself is not
+unexercised, though — `datastore.hot-partition`'s own "no fix within reach" test already
+proves `smallestClearing`'s bound-exhaustion behavior against the identical shared helper.
+
+Three new tests in `tests/resolve-fix.test.ts`. 941 tests, up from 938.
+
 ---
 
 ## Explicitly out of scope
@@ -323,14 +372,21 @@ from 932.
 
 ## Done when
 
-- `datastore.hot-partition` and `breaker.would-be-tripping` clear by algebra alone — a test
-  changing the underlying formula's inputs and confirming the fix still tracks the boundary,
-  not today's numbers, the same standard Phase 12 held Tier 1a to.
+- `datastore.hot-partition` and `breaker.would-be-tripping` clear without ever calling
+  `solve()` — a test changing the underlying formula's inputs and confirming the fix still
+  tracks the boundary, not today's numbers, the same standard Phase 12 held Tier 1a to. (Both
+  ended up resolved by a local search over a pure formula rather than one-shot algebra —
+  `docs/MILESTONE-13.md`'s own step 2 write-up records why — but "no `solve()` call" is the
+  property that actually mattered, and it held for both.)
 - `breaker.would-be-tripping`'s match is one `kind: edge` clause, and its message names the
   action that actually clears the finding.
-- `solve.retry-storm`'s search is proven monotonic before being relied on, not assumed, and
-  reports "no fix found" honestly when a bound is exhausted rather than returning a command
-  that doesn't clear the finding.
+- `solve.retry-storm`'s search is proven monotonic before being relied on, not assumed — a
+  test re-solving the same design at three replica counts and confirming `amplification`
+  strictly decreases. Give-up-honestly is proven too, against the identical shared search
+  helper rather than a retry-storm-specific case: no registry component exposes a settable
+  `baseErrorRate`, so a genuinely unreachable fix isn't constructible for this rule, and
+  `datastore.hot-partition`'s own "no fix within reach" test already exercises the same
+  `smallestClearing` bound-exhaustion path both rules share.
 - `resolveFix`'s widened per-subject return type is exercised by both branches — the ordinary
   single-`Command` case every earlier rule already took, and the new multi-command case the
   leader bound forces.
