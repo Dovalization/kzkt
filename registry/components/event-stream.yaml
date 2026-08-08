@@ -8,7 +8,7 @@ summary: >-
   reading does not remove — so a slow consumer falls behind rather than holding
   anyone else up, and adding a second reader costs the writers nothing.
 
-doesNot:
+caveats:
   - Does NOT remove on read — a slow consumer builds lag, it does not block the others
   - Does NOT reorder across partitions; ordering is per key, and only per key
   - Does NOT replace a queue for work that must be done exactly once by exactly one worker

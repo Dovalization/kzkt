@@ -1,0 +1,96 @@
+schema: sdc/component@1
+id: net.api_gateway
+name: API Gateway
+archetype: proxy
+category: Traffic & Edge
+summary: >-
+  Routes and enforces policy per request — authentication, rate limiting,
+  request transformation — at a real per-request cost a plain load balancer
+  never pays. Still a proxy: it forwards, it adds a hop, and its own failure
+  takes everything behind it with it.
+
+caveats:
+  - Does NOT replace application-level authorization — it checks that a
+    caller is who they say they are, not what they are allowed to do
+  - Does NOT cache responses — every request still reaches whatever sits
+    behind it (that is `cache.cdn`'s job, not this one's)
+  - Does NOT survive being a single instance any better than a load
+    balancer does
+
+icon: proxy
+
+ports:
+  in:
+    - key: requests
+      label: Requests
+      required: true
+      accepts: [client, proxy, service]
+  out:
+    - key: upstream
+      label: Upstream
+      accepts: [service, proxy, datastore, cache]
+
+params:
+  - key: serviceTimeMs
+    label: Added latency (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 200
+    step: 1
+    default: 6
+    affects: [serviceTimeMs]
+    help: >-
+      Its own work only — auth checks, rate-limit lookups, request
+      transformation. Real CPU-bound work a plain load balancer's hop
+      doesn't do, which is why this defaults well above one.
+
+  - key: concurrency
+    label: Connections per replica
+    kind: number
+    min: 64
+    max: 65536
+    step: 64
+    scale: log
+    default: 4096
+    affects: [concurrency]
+    help: >-
+      Lower than a load balancer's by default — more CPU-bound per
+      connection, since policy evaluation costs real work per request.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Auth scheme, rate-limit policy, request/response transforms...
+
+capacity:
+  rpsPerReplica: 15000
+  serviceTimeMs:
+    p50: 6
+    p99: 20
+  concurrency: 4096
+  queueDepth: 8192
+  shedAbove: 0.97
+  baseErrorRate: 0.0002
+  costUnits: 0.5
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        Well below `net.load_balancer`'s ceiling — auth and policy checks
+        cost real CPU per request that pure L4/L7 forwarding never pays.
+        Generic across vendors on purpose, this is a reasoning tool, not a
+        sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        The policy-evaluation cost, not the hop — three times
+        `net.load_balancer`'s default, reflecting real per-request work
+        rather than forwarding alone.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Priced above a plain load balancer — a managed API gateway is
+        usually billed closer to a lightweight compute service than to a
+        forwarding-only appliance.

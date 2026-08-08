@@ -28,6 +28,15 @@ describe("dependencyMappingFor", () => {
     });
   });
 
+  it("maps a recognized search-index db.system to storage.search, not storage.nosql", () => {
+    expect(dependencyMappingFor({ "db.system": "elasticsearch" })).toMatchObject({
+      componentId: "storage.search",
+    });
+    expect(dependencyMappingFor({ "db.system.name": "opensearch" })).toMatchObject({
+      componentId: "storage.search",
+    });
+  });
+
   it("maps redis as a db.system, not a messaging.system", () => {
     expect(dependencyMappingFor({ "db.system": "redis" })).toEqual({
       system: "redis",

@@ -50,6 +50,27 @@ interface SystemMapping {
  * database, not in separate tables — a lookup by value doesn't care which
  * vocabulary a given export happens to speak, only that this table
  * recognizes it.
+ *
+ * `elasticsearch`/`opensearch` moved to their own `storage.search` entry in
+ * Phase 11 — both were already verified registered `db.system.name` values
+ * (`opensearch` confirmed separately from `elasticsearch`, not an alias of
+ * it), the move is about which registry component they resolve to, not
+ * whether the values themselves are trustworthy. `storage.search`'s
+ * `caveats` — no ACID transactions, near-real-time indexing, not a source
+ * of truth — say something neither `storage.sql` nor `storage.nosql` does.
+ *
+ * No `storage.vector` entry exists here, on purpose. Checked against the
+ * current registry the same way every other value in this table was: no
+ * vector database (Milvus, Weaviate, Qdrant, Pinecone, Chroma, pgvector) has
+ * a registered `db.system.name` value. The enum is documented as
+ * extensible — a custom value is allowed for anything unregistered — but a
+ * custom string has no spec behind its spelling the way every value below
+ * does, unlike `kubernetes-import/component-mapping.ts`'s image hints,
+ * which trade on a real, observable convention (a project's own published
+ * Docker image name) rather than a guess at what an arbitrary
+ * instrumentation library might have chosen to emit. Revisit if one of
+ * these ever registers a value, or if real trace data turns up a
+ * consistent custom spelling worth trusting.
  */
 const DB_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
   {
@@ -74,12 +95,11 @@ const DB_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
       "dynamodb",
       "aws.dynamodb",
       "couchbase",
-      "elasticsearch",
-      "opensearch",
       "neo4j",
       "hbase",
     ],
   },
+  { componentId: "storage.search", systems: ["elasticsearch", "opensearch"] },
   // Redis calls are instrumented as database calls, not messaging ones —
   // `db.system(.name): redis` is the real signal, not a `messaging.system`
   // value.

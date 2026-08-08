@@ -1,0 +1,82 @@
+schema: sdc/component@1
+id: storage.vector
+name: Vector Store
+archetype: datastore
+category: Storage
+summary: >-
+  Approximate nearest-neighbor search over high-dimensional embeddings.
+  Capacity scales with shard count the way any sharded datastore's does, but
+  the query itself is a graph or cluster walk, not a key lookup — heavier
+  and more variable per call than either existing datastore component pays.
+
+caveats:
+  - Does NOT give exact results — approximate nearest-neighbor search trades
+    recall for speed by design, not by accident
+  - Does NOT give you relational structure — no joins, no schema beyond a
+    vector and whatever metadata rides alongside it
+  - Does NOT stay cheap as index size or dimensionality grows — holding
+    recall steady at scale costs replicas or a coarser index, not neither
+
+icon: database
+
+ports:
+  in:
+    - key: queries
+      label: Queries
+      required: true
+      accepts: [service, cache]
+
+params:
+  - key: shardCount
+    label: Shards
+    kind: number
+    min: 1
+    max: 1024
+    step: 1
+    scale: log
+    default: 4
+    affects: [shardCount]
+    help: >-
+      Vector indexes are commonly sharded across nodes for scale the same
+      way a document store is — this is that dial, not a recall setting.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, index type (HNSW, IVF...), dimensionality...
+
+capacity:
+  rpsPerReplica: 1500
+  serviceTimeMs:
+    p50: 10
+    p99: 60
+  concurrency: 64
+  queueDepth: 512
+  shedAbove: 0.9
+  baseErrorRate: 0.0002
+  sharding:
+    shardCount: 4
+    strategy: hash
+    keySkew: 0
+  costUnits: 4
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A single approximate-nearest-neighbor query against a warm,
+        moderately-sized index. Index type and dimensionality swing this by
+        an order of magnitude in practice — generic across engines on
+        purpose, this is a reasoning tool, not a sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        A graph or cluster walk, not a point lookup — costs more than
+        `storage.search`'s term match and varies more, since query cost
+        depends on how far the walk has to go for the requested recall.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The most expensive datastore in the corpus — these indexes are
+        typically memory-resident in full, which prices closer to RAM than
+        to disk the way every other datastore here does.

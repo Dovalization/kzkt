@@ -167,7 +167,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    *
    * Because the two say opposite things about what to do. Low usage invites you to add
    * replicas; a hot partition is precisely the failure adding replicas cannot fix, and
-   * the store's own `doesNot` summary says so — "Does NOT get faster by adding replicas
+   * the store's own `caveats` summary says so — "Does NOT get faster by adding replicas
    * when one partition is hot". Putting the invitation above the contradiction would
    * have the card recommend the wrong fix first.
    *

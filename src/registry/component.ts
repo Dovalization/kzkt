@@ -15,10 +15,10 @@ import { NumericValue, SchemaFileBase, Unit } from "@/shared/lib/primitives";
  */
 export const Archetype = z.enum([
   "client", // traffic source; has no capacity
-  "proxy", // LB / gateway / WAF / CDN — forwards, cheap, can shed
+  "proxy", // LB / gateway / WAF — forwards, cheap, can shed
   "service", // app server / worker / auth — does work, has concurrency
   "datastore", // SQL / NoSQL / object store — capacity, optional sharding
-  "cache", // hit rate, TTL, absorbs reads only
+  "cache", // hit rate, TTL, absorbs reads only — Memcached, Varnish, a CDN
   "queue", // bounded buffer, decouples, produces backpressure
   "stream", // pub/sub — fans one message out to N consumers
 ]);
@@ -217,7 +217,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * plausible-sounding nonsense: "It does NOT help writes" teaches more
    * per word than three paragraphs of what a cache is.
    */
-  doesNot: z.array(z.string()).optional(),
+  caveats: z.array(z.string()).optional(),
 
   icon: z.string().optional(),
 

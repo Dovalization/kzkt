@@ -99,12 +99,12 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
       <BlastRadius node={node} hasCapacity={(component.capacity.rpsPerReplica ?? 0) > 0} />
 
-      {component.doesNot && component.doesNot.length > 0 && (
+      {component.caveats && component.caveats.length > 0 && (
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
             <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Does not</h3>
-            {component.doesNot.map((claim) => (
+            {component.caveats.map((claim) => (
               <p key={claim} className="text-sm leading-relaxed text-muted-foreground">
                 {claim}
               </p>

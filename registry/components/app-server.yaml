@@ -8,7 +8,7 @@ summary: >-
   and queues behind whatever it calls. Most of what saturates in a first design
   saturates here or behind here.
 
-doesNot:
+caveats:
   - Does NOT hold state between requests — scaling out is a replica count, not a migration
   - Does NOT absorb downstream latency; it inherits it and queues
   - Does NOT shed load gracefully without a bounded queue and a shed threshold

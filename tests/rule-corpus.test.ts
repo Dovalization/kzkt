@@ -239,7 +239,7 @@ const CASES: RuleCase[] = [
     // Replicas relieve skew only up to the leader bound — one machine per
     // shard. This repair works because the store started at one replica;
     // past `shardCount` of them the lever stops moving, which is the claim
-    // the component's own `doesNot` makes.
+    // the component's own `caveats` makes.
     repair: "scale the store, which relieves skew until the leader bound",
     trips: {
       design: design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
@@ -352,11 +352,50 @@ const CASES: RuleCase[] = [
       trafficFactor: 0,
     },
   },
+  {
+    ruleId: "network.cross-zone-sync-call",
+    // Pure data, no schema or engine change behind it — `trust_zone` and
+    // `crossesGroup`/`mode` all already existed for
+    // `ownership.crosses-into-datastore` and `spof.replicas-share-deployment`
+    // to use. The repair makes the call stop paying for a boundary it does
+    // not control, rather than erasing the boundary — the same shape every
+    // group-tag rule's repair already takes.
+    repair: "make the call async, so the crossing stops being on the caller's budget",
+    trips: {
+      design: {
+        ...design(
+          [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+          [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
+        ),
+        groups: [
+          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+        ],
+      },
+      trafficFactor: 0,
+    },
+    repaired: {
+      design: {
+        ...design(
+          [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+          [
+            edge("client-api", "client", "api"),
+            edge("api-downstream", "api", "downstream", { mode: "async" }),
+          ],
+        ),
+        groups: [
+          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+        ],
+      },
+      trafficFactor: 0,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twelve rules, not sixty", () => {
-    expect(RULES).toHaveLength(12);
+  it("ships thirteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(13);
   });
 
   it("tests every rule it ships", () => {
@@ -616,6 +655,55 @@ describe("what the rules deliberately do not say", () => {
     };
 
     expect(firedOn(intoService, 0)).not.toContain("ownership.crosses-into-datastore");
+  });
+
+  it("cross-zone-sync-call: nothing once the crossing edge is async", () => {
+    // The same crossing as the trips case, mode alone changed — isolating
+    // that `mode` is actually load-bearing in the match, not `crossesGroup`
+    // firing on its own.
+    const asyncCrossing: Design = {
+      ...design(
+        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-downstream", "api", "downstream", { mode: "async" }),
+        ],
+      ),
+      groups: [
+        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+      ],
+    };
+
+    expect(firedOn(asyncCrossing, 0)).not.toContain("network.cross-zone-sync-call");
+  });
+
+  it("cross-zone-sync-call: nothing when both ends share the same trust zone", () => {
+    const sameZone: Design = {
+      ...design(
+        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
+      ),
+      groups: [
+        {
+          id: "zone-a",
+          label: "Zone A",
+          tags: ["trust_zone"],
+          children: ["client", "api", "downstream"],
+        },
+      ],
+    };
+
+    expect(firedOn(sameZone, 0)).not.toContain("network.cross-zone-sync-call");
+  });
+
+  it("cross-zone-sync-call: nothing when neither node carries a trust_zone tag at all", () => {
+    const untagged = design(
+      [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+      [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
+    );
+
+    expect(firedOn(untagged, 0)).not.toContain("network.cross-zone-sync-call");
   });
 });
 

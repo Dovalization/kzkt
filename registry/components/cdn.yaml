@@ -1,0 +1,89 @@
+schema: sdc/component@1
+id: cache.cdn
+name: CDN
+archetype: cache
+category: Traffic & Edge
+summary: >-
+  Caches responses at the network edge, close to the client, before a request
+  ever reaches the origin. Same absorption mechanism as an application cache
+  — hits are served locally, misses continue on — positioned at the front of
+  the whole system rather than in front of a single datastore.
+
+caveats:
+  - Does NOT help writes or personalized, per-request responses — anything
+    that varies by caller bypasses the cache and reaches origin every time
+  - Does NOT guarantee freshness — a stale hit is a hit until a TTL or an
+    invalidation catches up with it
+  - Does NOT fix an origin that is already overloaded — it only helps the
+    fraction of traffic that was cacheable in the first place
+
+icon: cache
+
+ports:
+  in:
+    - key: reads
+      label: Reads
+      required: true
+      accepts: [client]
+  out:
+    - key: misses
+      label: Misses
+      accepts: [proxy, service]
+
+params:
+  - key: hitRate
+    label: Hit rate
+    kind: number
+    min: 0
+    max: 0.99
+    step: 0.01
+    default: 0.6
+    affects: [hitRate]
+    help: >-
+      Fraction of requests served at the edge. Lower than an application
+      cache's by default — a real system's traffic is rarely all static or
+      all cacheable the way a datastore's read pattern often is.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Provider, cache-control policy, invalidation strategy...
+
+capacity:
+  rpsPerReplica: 200000
+  serviceTimeMs:
+    p50: 1
+    p99: 6
+  concurrency: 16384
+  queueDepth: 8192
+  shedAbove: 0.98
+  baseErrorRate: 0.0001
+  hitRate: 0.6
+  costUnits: 0.2
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        One edge point of presence rather than one machine — a CDN's whole
+        premise is aggregate throughput no single origin server could match.
+        Generic across providers on purpose, this is a reasoning tool, not a
+        sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        A hit served from the point of presence nearest the client. A miss's
+        real cost is the origin hop, which is whatever sits behind this
+        node's `misses` port, not this component's own number.
+    hitRate:
+      tier: estimate
+      note: >-
+        Depends entirely on how much of the traffic is actually cacheable —
+        a mostly-static site and a mostly-dynamic API sit at opposite ends
+        of this dial. Set per design, the same as `cache.redis`'s own.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The cheapest unit in the corpus — CDN bandwidth is a commodity
+        priced at massive scale, well below what running the compute
+        yourself would cost per request served.

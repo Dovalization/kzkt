@@ -37,6 +37,7 @@ a number against reality.
 | `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                  |
 | `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.          |
 | `docs/MILESTONE-10.md`  | Phase 10 in detail — import from OpenTelemetry traces. Closed.                 |
+| `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.       |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
@@ -245,7 +246,7 @@ matches nothing enforces nothing, silently.
   malformed files, which live in `tests/fixtures/broken/` — a corpus that fails to
   load is not a corpus. Note the `examples/` folder the design docs
   refer to was not part of the handoff — the three seed components were authored fresh
-- Component summaries use the `doesNot` field honestly. "A cache does NOT help writes"
+- Component summaries use the `caveats` field honestly. "A cache does NOT help writes"
   teaches more per word than three paragraphs of definition
 
 ## Do not

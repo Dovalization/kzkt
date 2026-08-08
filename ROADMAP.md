@@ -632,6 +632,54 @@ every export already speaks the latest spelling. Every item in `docs/MILESTONE-1
 multi-service chain, an unrecognized `db.system`, and a partial capture — a span whose
 parent falls outside the batch — exercising invariant 6 end to end.
 
+### Phase 11 — A richer registry, and the first free rule
+
+**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-11.md`. Not picked from "Not scheduled" — this one came out of a live
+competitive walkthrough of another project on 2026-08-07, the same day Phase 10
+closed. another project's canvas palette carries 44 named component types against this registry's 8;
+read closely, almost none of that is engine breadth, and at least two of its categories
+are decorative — boxes with no capacity math. The phase took the registry-content depth
+that actually earned its place and turned the one load-bearing idea in another project's decorative
+"Network" category into a rule instead of a static box.
+
+| Step                                              | State                 |
+| ------------------------------------------------- | --------------------- |
+| 0. Candidate list confirmed at the gate           | done                  |
+| 1. New `ComponentDef`s authored                   | done                  |
+| 2. Import-table corrections and additions         | done                  |
+| 3. `network.cross-zone-sync-call` — the free rule | done                  |
+| 4. Corpus and tests                               | done, folded into 1–3 |
+
+Five components shipped, not four: the CDN archetype question resolved cleanly by
+checking `cache.redis`'s actual mechanism rather than guessing (its `hitRate` absorption
+is exactly CDN behavior; a `proxy` has no absorption mechanism at all), which unblocked
+both `cache.cdn` and `net.api_gateway` at once rather than picking one. Registry: 13
+components, up from 8; 13 rules, up from 12.
+
+Worth flagging on its own: `network.cross-zone-sync-call` is the first rule this project
+has ever shipped as pure data — no schema change, no engine change, just
+`SUGGESTED_GROUP_TAGS`'s existing `"trust_zone"` tag against `EdgePredicate`'s existing
+`mode`/`crossesGroup` fields, the exact composition `docs/DESIGN.md`'s moat post-mortem
+said had never happened once in eight rules. Doesn't reopen registry-as-moat — one
+data-only rule after the claim was already dropped is a data point, not a reversal — but
+worth having on record given how flatly that post-mortem stated the opposite.
+
+Three corrections along the way, all recorded in `docs/MILESTONE-11.md` rather than
+silently made: `doesNot` was renamed to `caveats` across the schema, all thirteen
+component files, the inspector UI and every living doc, mid-phase, on direct request;
+`src/registry/component.ts`'s `Archetype` enum carried an inline comment listing CDN under
+`proxy`, contradicting the file's own docblock four lines above it, fixed as a same-file
+consistency correction; and `storage.vector` shipped with Kubernetes image hints but
+deliberately no OTel `db.system` mapping — checked against the current semantic-conventions
+registry rather than assumed, and confirmed no vector database has a registered value to
+match against, so none was guessed.
+
+A larger, related idea from the same conversation — a Rule finding carrying a `Command` it
+can preview as a diff and apply on confirm — is explicitly not this phase; it touches the
+Command system and findings UI, not the registry, and is noted in `docs/MILESTONE-11.md`
+for its own gate.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they

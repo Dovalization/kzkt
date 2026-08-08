@@ -9,7 +9,7 @@ summary: >-
   replicas the way any unsharded component's does, not by splitting the
   keyspace.
 
-doesNot:
+caveats:
   - Does NOT shard across machines — scaling further means a bigger box or
     read replicas, not splitting the keyspace the way storage.nosql can
   - Does NOT make a join or a multi-row transaction cheap the way a flexible

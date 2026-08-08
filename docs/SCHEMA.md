@@ -128,9 +128,10 @@ Cap iterations (~50) and treat the cap as divergence rather than failure.
 
 ## Notes on specific decisions
 
-**`doesNot` on components.** A list of what the thing does _not_ do — "a cache does
+**`caveats` on components.** A list of what the thing does _not_ do — "a cache does
 NOT help writes". Cheapest known defence against fluent nonsense, and it teaches
-more per word than three paragraphs of definition.
+more per word than three paragraphs of definition. Named `doesNot` until the Phase 11
+rename; the field's job never changed, just its name.
 
 **`affects` on params.** Every parameter declares which solver inputs it feeds.
 Params affecting nothing are annotation only. This keeps the simulation honest:

@@ -248,8 +248,9 @@ against it which parse, validate, and do nothing.
 
 Notable decisions:
 
-- **`doesNot`** on components — what the thing does _not_ do. Cheapest known defence
-  against fluent nonsense. Stolen from another project.
+- **`caveats`** on components — what the thing does _not_ do. Cheapest known defence
+  against fluent nonsense. Stolen from another project. Named `doesNot` until renamed at the Phase 11
+  gate; same field, same job.
 - **`affects`** on params — every parameter declares which solver inputs it feeds. Params
   affecting nothing are annotation only, and honestly labelled as such.
 - **Text params never touch the solver.** Implementation notes bridge the deterministic
@@ -394,7 +395,7 @@ the DB drops 169% → 92%. You cannot occlude the system while the user pokes it
   have no properties at all.
 - **Show the derivation, not just the inputs.** `320%` is a claim.
   `38.4k rps ÷ (4 replicas × 3k) = 320%`, with contributing upstream edges listed and
-  clickable, is an argument. Same anti-fortune-cookie principle as `doesNot`, applied to
+  clickable, is an argument. Same anti-fortune-cookie principle as `caveats`, applied to
   UI. This is what makes people trust the numbers.
 - **Insertion.** _(RESOLVED 30 Jul.)_ Drag from a node's output port and release on empty
   canvas → a menu filtered by that port's `accepts`. Primary affordance. `/` command

@@ -1,0 +1,91 @@
+schema: sdc/component@1
+id: compute.worker
+name: Worker
+archetype: service
+category: Compute
+summary: >-
+  Does work pulled from a queue or a stream. Structurally different from an
+  app server, not just relabeled — nothing external calls it directly, so it
+  can never be an entry point, only ever a consumer.
+
+caveats:
+  - Does NOT accept client-facing requests — it has no route in from
+    outside; everything it does starts from a queue or a stream
+  - Does NOT get freed from a latency budget just by sitting behind async
+    work — an edge into it marked `awaited` still counts against the caller
+  - Does NOT scale by adding replicas if what feeds it is the actual
+    bottleneck — check the queue or stream in front of it first
+
+icon: server
+
+ports:
+  in:
+    - key: work
+      label: Work
+      required: true
+      accepts: [queue, stream]
+  out:
+    - key: calls
+      label: Downstream calls
+      accepts: [datastore, cache, service, queue, stream]
+
+params:
+  - key: serviceTimeMs
+    label: Service time (p50)
+    kind: number
+    unit: ms
+    min: 1
+    max: 5000
+    step: 1
+    default: 50
+    affects: [serviceTimeMs]
+    help: >-
+      Own work only, excluding time spent waiting on downstream calls.
+      Background jobs tend to do more per unit of work than a request
+      handler does, which is why this defaults well above an app server's.
+
+  - key: concurrency
+    label: Concurrency per replica
+    kind: number
+    min: 1
+    max: 4096
+    step: 1
+    scale: log
+    default: 64
+    affects: [concurrency]
+    help: Max in-flight jobs per replica.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Runtime, job framework, retry/backoff policy...
+
+capacity:
+  rpsPerReplica: 500
+  serviceTimeMs:
+    p50: 50
+    p99: 220
+  concurrency: 64
+  queueDepth: 256
+  shedAbove: 0.95
+  baseErrorRate: 0.0005
+  costUnits: 1.2
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A single worker replica doing heavier, batch-shaped work than a
+        request handler — deliberately conservative, and varies by job type
+        far more than an app server's own number does.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        Placeholder until benchmarked, the same honest label
+        `compute.app_server` carries for the same reason.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Slightly above the app server it otherwise resembles — background
+        workers are often sized for occasional heavier jobs rather than the
+        steady light load a request handler is tuned for.

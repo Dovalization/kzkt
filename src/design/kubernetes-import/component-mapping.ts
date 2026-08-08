@@ -3,15 +3,19 @@ import type { K8sWorkloadResource } from "./manifest";
 /**
  * Which registry component a workload becomes, or none at all.
  *
- * The registry's datastore archetype now ships two components —
- * `storage.sql` and `storage.nosql`, since the SQL store landed after this
- * table was first written — plus `cache.redis`, `queue.broker`,
- * `stream.log`, `compute.app_server`. Still a short lookup table rather than
- * a vendor catalog, matched against a container's own image name.
- * `traffic.client` and `net.load_balancer` are never returned here: the
- * former is always the synthesized entry point, the latter (if this pipeline
- * ever needs it) comes from an `Ingress`, which names no container image to
- * match against.
+ * The registry's datastore archetype now ships four components —
+ * `storage.sql`, `storage.nosql`, `storage.search` and `storage.vector`,
+ * since the last two landed in Phase 11 — plus `cache.redis`,
+ * `queue.broker`, `stream.log`, `compute.app_server`. Still a short lookup
+ * table rather than a vendor catalog, matched against a container's own
+ * image name. `traffic.client` and `net.load_balancer` are never returned
+ * here: the former is always the synthesized entry point, the latter (if
+ * this pipeline ever needs it) comes from an `Ingress`, which names no
+ * container image to match against. `compute.worker`, `cache.cdn` and
+ * `net.api_gateway` are hand-placement only for the same reason — nothing
+ * about a container image or a resource kind distinguishes a worker from
+ * any other Deployment, or names an edge component at all
+ * (`docs/MILESTONE-11.md`).
  *
  * `storage.sql`/`storage.nosql` were one bucket here until Phase 10's own
  * research into `db.system` semantic conventions (`docs/MILESTONE-10.md`)
@@ -22,8 +26,19 @@ import type { K8sWorkloadResource } from "./manifest";
  * shard, `storage.nosql` doesn't give cross-shard transactions
  * (`registry/components/sql-store.yaml`/`nosql-store.yaml`). `cockroach`
  * stays under `storage.nosql` on the same call the table already made —
- * CockroachDB is distributed SQL and fits neither component's `doesNot`
+ * CockroachDB is distributed SQL and fits neither component's `caveats`
  * claims perfectly, and this isn't the phase relitigating that.
+ *
+ * `elasticsearch`/`opensearch` moved out of `storage.nosql` in Phase 11, to
+ * the same `storage.search` component the OTel importer's `db.system(.name)`
+ * table routes them to — a search index isn't a document store, and
+ * `storage.search`'s own `caveats` (no ACID transactions, near-real-time
+ * indexing, not a source of truth) say something neither existing datastore
+ * component does. `storage.vector`'s hints (`weaviate`, `milvus`, `qdrant`,
+ * `chroma`) are new in the same phase — common self-hosted image names for
+ * projects with no OTel semantic-convention value to match against instead
+ * (`otel-import/component-mapping.ts` has the reasoning for why that
+ * pipeline doesn't attempt the same mapping).
  */
 
 interface ImageMapping {
@@ -36,8 +51,10 @@ const IMAGE_MAPPINGS: readonly ImageMapping[] = [
   { componentId: "storage.sql", hints: ["postgres", "mysql", "mariadb"] },
   {
     componentId: "storage.nosql",
-    hints: ["mongo", "cassandra", "cockroach", "dynamodb", "elasticsearch", "opensearch"],
+    hints: ["mongo", "cassandra", "cockroach", "dynamodb"],
   },
+  { componentId: "storage.search", hints: ["elasticsearch", "opensearch"] },
+  { componentId: "storage.vector", hints: ["weaviate", "milvus", "qdrant", "chroma"] },
   { componentId: "cache.redis", hints: ["redis", "memcached"] },
   { componentId: "stream.log", hints: ["kafka", "kinesis", "pulsar"] },
   { componentId: "queue.broker", hints: ["rabbitmq", "activemq", "sqs", "nats", "beanstalkd"] },

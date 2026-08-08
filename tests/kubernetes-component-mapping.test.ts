@@ -48,6 +48,24 @@ describe("componentIdFor", () => {
     );
   });
 
+  it("maps a recognized search index image to storage.search, not storage.nosql", () => {
+    expect(componentIdFor(workload("StatefulSet", "elasticsearch:8.11.0"))).toBe("storage.search");
+    expect(componentIdFor(workload("StatefulSet", "opensearchproject/opensearch:2.11.0"))).toBe(
+      "storage.search",
+    );
+  });
+
+  it("maps a recognized vector store image to storage.vector", () => {
+    expect(componentIdFor(workload("StatefulSet", "semitechnologies/weaviate:1.23.0"))).toBe(
+      "storage.vector",
+    );
+    expect(componentIdFor(workload("StatefulSet", "milvusdb/milvus:v2.3.0"))).toBe(
+      "storage.vector",
+    );
+    expect(componentIdFor(workload("StatefulSet", "qdrant/qdrant:v1.7.0"))).toBe("storage.vector");
+    expect(componentIdFor(workload("StatefulSet", "chromadb/chroma:0.4.0"))).toBe("storage.vector");
+  });
+
   it("matches an image hint case-insensitively and as a substring", () => {
     expect(componentIdFor(workload("Deployment", "MyRegistry/POSTGRES-custom:1.0"))).toBe(
       "storage.sql",

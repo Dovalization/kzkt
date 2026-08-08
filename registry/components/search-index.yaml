@@ -1,0 +1,91 @@
+schema: sdc/component@1
+id: storage.search
+name: Search Index
+archetype: datastore
+category: Storage
+summary: >-
+  A sharded inverted index built for full-text and faceted queries, kept in
+  sync with a source of truth elsewhere rather than being one. Query cost
+  scales with what the query actually does — a term match is cheap, scoring
+  and aggregation are not.
+
+caveats:
+  - Does NOT give ACID transactions — no multi-document commits, no rollback
+  - Does NOT index in real time — a write is searchable after a refresh
+    interval, not the instant it lands
+  - Does NOT replace the datastore that owns the data — it is built and
+    rebuilt from a source of truth that lives somewhere else
+
+icon: database
+
+ports:
+  in:
+    - key: queries
+      label: Queries
+      required: true
+      accepts: [service, cache]
+
+params:
+  - key: shardCount
+    label: Shards
+    kind: number
+    min: 1
+    max: 1024
+    step: 1
+    scale: log
+    default: 4
+    affects: [shardCount]
+
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 0
+    max: 0.9
+    step: 0.01
+    default: 0
+    affects: [keySkew]
+    help: >-
+      Fraction of query volume landing on the hottest shard beyond an even
+      split — a hot document ID or a hot facet value, not a hot write key.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, refresh interval, index/query separation...
+
+capacity:
+  rpsPerReplica: 2000
+  serviceTimeMs:
+    p50: 15
+    p99: 90
+  concurrency: 128
+  queueDepth: 1024
+  shedAbove: 0.9
+  baseErrorRate: 0.0002
+  sharding:
+    shardCount: 4
+    strategy: hash
+    keySkew: 0
+  costUnits: 3.5
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        A simple term-match query on a warm index. Scoring, aggregations and
+        faceting all cost more than this and are not modelled separately —
+        generic across engines on purpose, this is a reasoning tool, not a
+        sizing tool.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        Higher and far more variable than a point lookup — a search query
+        does real scoring work `storage.nosql`'s `serviceTimeMs` never pays
+        for, and p99 reflects how much a complex query can cost over a
+        simple one.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Priced above `storage.nosql` — an index this shape usually needs
+        more memory and CPU per document held than a plain key-value store
+        does, on top of whatever holds the actual source of truth.

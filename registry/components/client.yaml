@@ -8,7 +8,7 @@ summary: >-
   and a new design is seeded with one of these because contextual insertion
   cannot place the first node.
 
-doesNot:
+caveats:
   - Does NOT have a capacity ceiling — a client is a source, never a bottleneck
   - Does NOT retry on its own; retry policy lives on the edge
   - Does NOT appear in the latency budget as a hop
