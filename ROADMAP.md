@@ -682,7 +682,7 @@ for its own gate.
 
 ### Phase 12 — Apply a rule's fix, for the rules that can prove it
 
-**Scoped, in progress.** Full task breakdown, decisions and acceptance criteria in
+**Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-12.md`. The idea `docs/MILESTONE-11.md` deferred, picked up the same day:
 a Rule finding that can preview its own fix as a diff and apply it as a real `Command` on
 confirm, rather than only printing a sentence about what to do.
@@ -753,6 +753,31 @@ pattern exists anywhere in this codebase. Verified live in the browser against t
 issued a real `Command` that set both segments' timeout to 36ms — `storage.nosql`'s declared
 p99 (18) × the rule's margin (2.0) — and cleared the finding for real, confirmed by the
 findings badge disappearing rather than by the preview alone.
+
+### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-13.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
+search loop, no static conjunct available... own future phase" —
+`breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
+Phase 12 closed.
+
+Scoped as three different problems rather than the one "joint capacity search" Phase 12's own
+text guessed at. Reading the actual formulas behind each rule found `skewPenalty` (`node.ts`)
+reduces to `1 + keySkew × (shardCount − 1)`, a function of two declared fields with nothing
+solved in it at all, and `edgeTimeoutRate` is `exceedance(p50, p99, timeoutMs)`, a closed-form,
+invertible log-normal survival function — neither is a fixed-point output the way
+`amplification` genuinely is. So `datastore.hot-partition` and `breaker.would-be-tripping` get
+a new, still-search-free "invert the capacity formula, reading one already-solved value"
+mechanism, and `solve.retry-storm` is the only rule of the three — of all thirteen, so far —
+that actually needs to call `solve()` more than once to compute its own fix.
+
+Two small, unrelated defects surfaced scoping `breaker.would-be-tripping` and are folded into
+its step rather than fixed separately: its match is a needless `all` of two clauses that both
+live on the same `EdgePredicate` and collapse into one `kind: edge` match, and its message
+suggests asserting `circuitBreaker.openFraction` — which `docs/MILESTONE-5.md` already
+established does not change the `timeoutRate` this rule actually fires on, so the suggested
+action can never clear the finding it's attached to.
 
 ## Not scheduled
 

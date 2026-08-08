@@ -1,0 +1,194 @@
+# Milestone 13 — Closed-form capacity fixes, and the one rule that needs to search
+
+**Goal:** carry `Rule.fix` onto the three rules `docs/MILESTONE-12.md` deferred —
+`breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — all three gating
+on solved state rather than a declared field, which is why Phase 12 left them for "an actual
+re-solve search loop." Real investigation of the solver's own formulas at this phase's gate
+found that guess wrong in an interesting way: two of the three invert in closed form with no
+search at all, and only one genuinely needs to call `solve()` more than once.
+
+**Entry gate: named at the Phase 12 gate, scoped the same day.** `docs/MILESTONE-12.md`
+explicitly deferred these three — "needs an actual re-solve search loop, no static conjunct
+available... own future phase." Picked up immediately rather than left in "Not scheduled," the
+same continuation Phase 3.5 was to Phase 3.
+
+---
+
+## Status
+
+| Step                                                                                 | State       |
+| ------------------------------------------------------------------------------------ | ----------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | not started |
+| 1. `datastore.hot-partition` — closed-form, no search                                | not started |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
+| 3. `solve.retry-storm` — the one real search loop                                    | not started |
+| 4. Corpus and tests                                                                  | not started |
+
+---
+
+## Why this isn't the "search-loop phase" `MILESTONE-12.md` named it
+
+Phase 12 split every rule's conjuncts into "declared" and "solved," and assumed everything
+solved would need the same treatment as everything else solved — pick a candidate, re-solve,
+check, repeat. That assumption didn't survive reading the actual formulas behind these three
+rules. `skewPenalty` and `edgeTimeoutRate` are both closed-form functions the solver computes
+in one pass, not fixed-point outputs. The one thing among the three that actually is a
+fixed-point output is `amplification`, because retried load raising offered load raising
+failure rate raising more retries is the specific cyclic structure Phase 2 built the iteration
+to handle. Everything else that looks solved here is either that cycle or a one-way walk, and
+a one-way walk inverts without ever calling `solve()` twice.
+
+---
+
+## The three rules, resolved
+
+### `datastore.hot-partition` — closed-form, no search
+
+`capacityFrom` (`src/simulation/solver/node.ts:253`) gives `skewPenalty = evenKeyRps /
+effectiveRps`, which reduces algebraically to
+
+```
+skewPenalty = 1 + keySkew × (shardCount − 1)
+```
+
+— a function of two **declared** fields, no offered load, no queueing, nothing solved at all.
+The rule's two conjuncts (`utilisation: {gte:1}`, `skewPenalty: {gte:1.5}`) only need one to
+flip, same as every Tier 1a rule in Phase 12.
+
+**`keySkew` is not the lever.** It is asserted the identical way `hitRate` is — "the model
+cannot know it, the user supplies it" (`docs/MILESTONE-5.md`) — and patching it down to
+silence the rule is the exact non-fix the corpus already rejected once, for a different rule:
+"Turning the hit rate down would also silence the rule and would be the non-fix — that changes
+what the design claims about itself, not what happens when [it fails]"
+(`tests/rule-corpus.test.ts`, `cache.single-instance`). Capacity is the only legitimate lever
+left.
+
+**Capacity inverts too, without a search.** `utilisation = offeredRps / effectiveRps(replicas)`,
+and `effectiveRps` is piecewise-linear in `replicas` up to the leader bound (`shardCount ×
+rpsPerReplica`) and flat beyond it (`node.ts:244-263`). Reading the node's currently-solved
+`offeredRps` once — safe here, not the Tier 1b trap, because `offeredRps` is
+upstream-determined rather than inflated by this node's own saturation — gives an exact
+minimum `replicas` algebraically. Past the leader bound, `replicas` alone cannot clear it and
+`shardCount` has to rise too, which the `ROOMY_STORE` fixture already demonstrates is a real,
+tested repair shape (`tests/rule-corpus.test.ts:97`, its own comment on why shards move with
+replicas).
+
+**Mechanism:** `field: replicas`, `valueFrom: { kind: capacityForUtilisation }` — a new
+`valueFrom.kind` computing the closed-form inverse above, reading the boundary each conjunct
+already states in `match` (1 and 1.5) the same way Tier 1a already does, plus the node's
+current `offeredRps` from `context.solution`. When the leader bound blocks a `replicas`-only
+fix, the resolved fix is a `batch` of `setReplicas` + `setParam(shardCount)` — the same
+`batch` shape `resolveFixForFinding` already builds across subjects, needed here **within one
+subject** for the first time. `resolveFix`'s per-subject return type widens to allow more than
+one `Command`; `resolveFixForFinding`'s flatten-then-dedupe step absorbs it without changing
+its own contract.
+
+### `breaker.would-be-tripping` — a rule correction, then the same shape of inversion
+
+Two defects surfaced at the gate, unrelated to search, worth fixing regardless of the rest of
+this phase:
+
+- **The match is a needless `all` of two edge clauses that collapses into one.**
+  `hasCircuitBreaker` and `timeoutRate` are both fields on the same `EdgePredicate`
+  (`src/registry/rule.ts:130,164`), and `retry-storm.yaml`'s own match already proves several
+  edge fields combine fine in one `kind: edge` clause. Simplifying removes the only rule in the
+  corpus whose match isn't `node` or `edge` — not just for this phase, for good: `resolveFix`
+  never needs to learn `all`/`any`/`none` at all.
+- **The message names an action that cannot clear this finding.** "Assert how often with an
+  open fraction" is honest advice about making the OTHER numbers (latency, error breakdown)
+  reflect a tripping breaker — `docs/MILESTONE-5.md` already settled that `openFraction` does
+  not change `timeoutRate`. The message conflates "is the model honest about this?" with "is
+  this a structural problem?" and only answers the first. Reworded to point at capacity, the
+  thing that actually clears the finding.
+
+The clearing mechanism is close in shape to `hot-partition`'s, one step longer.
+`edgeTimeoutRate` (`src/simulation/solver/edge.ts:434`) is `exceedance(p50, p99, timeoutMs)`, a
+log-normal survival function — `P(X>T) = Φ(−ln(T/m)/σ)` — smooth, monotonic, and invertible in
+closed form. Composing its inverse with `queueingFactor`'s inverse (`1/(1−u)`, trivially
+invertible) and the same capacity formula `hot-partition` uses gives a target `replicas` on the
+callee without ever calling `solve()` more than the one time already sitting in
+`context.solution`.
+
+**Raising `timeoutMs` is ruled out, for the same reason a solved value was ruled out in Phase 12.** The callee's `p50`/`p99` feeding `exceedance` are inflated by the very saturation this
+rule fires on; deriving a new threshold from them repeats the Tier 1b mistake this project
+already corrected once — and taken far enough, it stops being a timeout at all, which is the
+failure mode `retry.without-timeout` exists to flag elsewhere.
+
+**Open, not closed at the gate:** a callee's total latency can include latency from its own
+downstream calls (the walk is recursive). "Give the callee room" may mean capacity on a node
+further down the chain, not the immediate callee — still a one-way DAG walk, not a fixed
+point, but a longer derivation than this scoping pass has chased to the end. Settled during
+step 2, not before it, the same posture Phase 12 took toward the Tier 1b value source before
+correcting it.
+
+**Mechanism:** `field: to.replicas`, a new `valueFrom.kind: capacityForTimeoutRate` — reusing
+the existing dotted-path convention (`from.`/`to.`) rather than inventing anything, since the
+fixable value already lives on the edge's `to` node exactly the way `cache.single-instance`'s
+`from.replicas` does today.
+
+### `solve.retry-storm` — the one real search loop
+
+The corpus's own comment already says why nothing else works: "A retry budget is the real
+answer and this model has no term for one, so the repair the model can actually show is the
+other one the rule names" (`tests/rule-corpus.test.ts:286`) — capacity on the saturated
+callee. `amplification` (`src/simulation/solver/edge.ts:720`, `attemptedRps / baseRps`) is a
+genuine fixed-point output: retried load raises offered load, which raises failure rate, which
+raises retries. There is no algebraic shortcut through a cycle Phase 2 built specifically
+because it doesn't have one.
+
+**What "search" means here, concretely:** bisect an integer `replicas` (jointly with
+`shardCount` past the leader bound — the same coupling as the other two rules) between the
+current value and a bound, calling the real `solve()` at each candidate and checking whether
+`amplification` on the firing edge has dropped under the rule's own threshold (1.5). Assumed
+monotonic — more capacity strictly reduces saturation, hence retries, hence amplification —
+confirmed by a test during step 3, not asserted here. Stops at the smallest `replicas` that
+clears it, which is also the cheapest in `costUnits` — no separate cheapest-vs-first-fix
+decision needed, bisection-to-a-boundary gives the cheapest fix for free. Give-up bound:
+decided in step 3, not before it — plausibly a small multiple of `shardCount`, or a fixed
+iteration cap, whichever a real design shows is the more honest limit.
+
+**Mechanism:** `field: to.replicas`, `valueFrom.kind: capacitySearch` — the one `valueFrom`
+kind in this phase whose resolution calls `solve()`. Everywhere else in `resolveFix` stays
+exactly as pure as Phase 12 left it.
+
+---
+
+## Open questions, resolved at the gate
+
+| Question                                                                               | Resolution                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Is reducing `keySkew` a legitimate fix?                                                | **No.** Asserted the same way `hitRate` is; patching it down is the non-fix the corpus already rejected once, for a different rule.                                                                                                                      |
+| Is reading solved `offeredRps` once, then inverting, the Tier 1b mistake again?        | **No.** `offeredRps` is upstream-determined, not inflated by this node's own saturation — an input, not the contaminated output the p99 case was. Even where retries could inflate it, the bias is toward MORE provisioned capacity, the safe direction. |
+| Does `breaker.would-be-tripping`'s message need fixing regardless of a `fix` shipping? | **Yes.** It names an action (`openFraction`) that cannot clear the finding it's attached to — a real defect, independent of this phase.                                                                                                                  |
+| Is the `all` composition in `breaker.would-be-tripping` worth simplifying?             | **Yes, confirmed rather than assumed** — both fields live on one `EdgePredicate`, and another rule already proves multi-field edge matches work. Collapsing it means `resolveFix` never needs `all`/`any`/`none` support at all.                         |
+| Is a whole phase still worth it for what might be one rule needing real search?        | **Yes, scoped as three rules, three mechanisms** — two closed-form inversions and one real search loop, not three copies of the same thing.                                                                                                              |
+
+---
+
+## Explicitly out of scope
+
+- `service.blocked-not-busy` — still needs a "which node is this blocked on" mechanism before
+  a fix is even well-posed; untouched by anything found here.
+- The three structural "never" rules from Phase 12 — unchanged.
+- Any rule whose fix would require walking a call chain more than one hop deep for a capacity
+  target — if `breaker.would-be-tripping`'s recursive-latency question forces that, it is named
+  honestly rather than approximated.
+- A generic "search any field to clear any solved-state predicate" engine. Every mechanism in
+  this phase is named for the one formula it inverts, the same posture `resolveFix` already
+  takes toward everything Phase 12 shipped — narrow and descriptive-on-failure, not a
+  path-walker.
+
+## Done when
+
+- `datastore.hot-partition` and `breaker.would-be-tripping` clear by algebra alone — a test
+  changing the underlying formula's inputs and confirming the fix still tracks the boundary,
+  not today's numbers, the same standard Phase 12 held Tier 1a to.
+- `breaker.would-be-tripping`'s match is one `kind: edge` clause, and its message names the
+  action that actually clears the finding.
+- `solve.retry-storm`'s search is proven monotonic before being relied on, not assumed, and
+  reports "no fix found" honestly when a bound is exhausted rather than returning a command
+  that doesn't clear the finding.
+- `resolveFix`'s widened per-subject return type is exercised by both branches — the ordinary
+  single-`Command` case every earlier rule already took, and the new multi-command case the
+  leader bound forces.
+- `pnpm check` is green throughout.
