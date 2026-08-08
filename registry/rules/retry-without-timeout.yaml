@@ -23,3 +23,14 @@ match:
     edge:
       hasRetry: true
       hasTimeout: false
+
+# hasTimeout is a presence check, not a threshold — there is no boundary in
+# `match` to derive a timeout from, unlike Tier 1a's fixes. The value is the
+# callee's own declared p99, comfortably exceeded, so a timeout bounds this
+# edge without being an arbitrary constant. docs/MILESTONE-12.md.
+fix:
+  field: timeoutMs
+  valueFrom:
+    kind: calleeServiceTime
+    percentile: p99
+    margin: 2.0

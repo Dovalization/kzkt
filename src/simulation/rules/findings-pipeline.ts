@@ -143,3 +143,31 @@ export const worstFindingBySubject = (
     });
     return worst;
   }, new Map());
+
+/** What changed between two lists of findings — `compareSolves`'s counterpart
+ *  for the claims a ruleset makes rather than the numbers the solver does. */
+export interface FindingsComparison {
+  cleared: readonly Finding[];
+  appeared: readonly Finding[];
+}
+
+/**
+ * By `ruleId` rather than by subject — `evaluateRules`' own shape is one
+ * finding per rule, so "did this claim stop/start being true" is the
+ * question a fix preview actually asks, not "did the exact same subject set
+ * survive." A rule whose subjects shrank from three to one still cleared for
+ * the one that dropped out and still holds for the reader, correctly, as
+ * neither cleared nor newly appeared.
+ */
+export const compareFindings = (
+  before: readonly Finding[],
+  after: readonly Finding[],
+): FindingsComparison => {
+  const afterIds = new Set(after.map((finding) => finding.ruleId));
+  const beforeIds = new Set(before.map((finding) => finding.ruleId));
+
+  return {
+    cleared: before.filter((finding) => !afterIds.has(finding.ruleId)),
+    appeared: after.filter((finding) => !beforeIds.has(finding.ruleId)),
+  };
+};

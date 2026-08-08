@@ -24,3 +24,9 @@ match:
     edge:
       mode: sync
       crossesGroup: trust_zone
+
+# The other value of a two-valued enum — no `awaited` needed alongside it:
+# absent already means fire-and-forget, which is the async repair this
+# rule's own explain names. docs/MILESTONE-12.md.
+fix:
+  field: mode

@@ -682,7 +682,7 @@ for its own gate.
 
 ### Phase 12 — Apply a rule's fix, for the rules that can prove it
 
-**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+**Scoped, in progress.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-12.md`. The idea `docs/MILESTONE-11.md` deferred, picked up the same day:
 a Rule finding that can preview its own fix as a diff and apply it as a real `Command` on
 confirm, rather than only printing a sentence about what to do.
@@ -704,13 +704,13 @@ prose-only indefinitely — `cache.on-write-path`, `ownership.crosses-into-datas
 `spof.replicas-share-deployment` — all structural, all genuinely ambiguous about which
 topology change is "the" fix.
 
-| Step                                                                         | State       |
-| ---------------------------------------------------------------------------- | ----------- |
-| 0. Fix-declaration schema and the Tier 1b value source confirmed at the gate | not started |
-| 1. Tier 1a — four rules, zero new authored data                              | not started |
-| 2. Tier 1b — two rules, the value-source decision applied                    | not started |
-| 3. The UI — preview, findings-diff, apply                                    | not started |
-| 4. Corpus and tests                                                          | not started |
+| Step                                                                         | State                 |
+| ---------------------------------------------------------------------------- | --------------------- |
+| 0. Fix-declaration schema and the Tier 1b value source confirmed at the gate | done                  |
+| 1. Tier 1a — four rules, zero new authored data                              | done                  |
+| 2. Tier 1b — two rules, the value-source decision applied                    | done                  |
+| 3. The UI — preview, findings-diff, apply                                    | done                  |
+| 4. Corpus and tests                                                          | done, folded into 1–3 |
 
 Confirmed already, not assumed: the Command system has exactly the primitives this needs
 (`setReplicas`, `setParam`, `patchEdge`) with nothing new to build at the mutation layer,
@@ -724,6 +724,35 @@ the two co-firing on the most common real shape (a sync edge, retries declared, 
 into a saturated store) — fixed with an explanatory sentence rather than a blanket
 `supersededBy`, since the two name genuinely different mechanisms (blocking propagation vs.
 retry amplification) and the first is real even with zero retries declared.
+
+The fix schema settled smaller than step 0 first drafted it: a separate `target` classifier
+(`node | edge | fromNode | toNode`) every rule had to fill in collapsed into one concept —
+`field` is a path spelled the way `EdgePredicate` already nests things (`from.replicas`),
+so only `cache.single-instance` needs anything past a bare field name, and it reuses the
+identical nesting its own `match` already wrote rather than a second vocabulary. Step 1
+shipped all four Tier 1a rules on that schema — `src/design/fix.ts`'s `resolveFix` builds
+the exact `Command` for each, proven by re-solving after applying it, not just by the
+`Command` shape looking right. 919 tests, up from 906.
+
+Step 2 shipped both Tier 1b rules on the value-source decision recorded above —
+`resolveFix` reads a callee's DECLARED `serviceTimeMs` via `resolveCapacity`, the same pure
+function every solved-state predicate's resolution already goes through, never `solve()`.
+Proven against real registry numbers, not a mock: `compute.app_server`'s declared p99 (45)
+producing a 90ms timeout, `storage.nosql`'s (18) producing 36ms, the second case built with
+the callee actually saturated to confirm the fix reads the healthy declared number rather
+than the elevated solved one sitting next to it in the same solve. Both tiers are now live
+with no re-solve loop anywhere in `resolveFix`. 921 tests, up from 906.
+
+Step 3 shipped the affordance itself: `compareFindings()`, the findings-side counterpart to
+`compareSolves()`; `resolveFixForFinding()`, which lifts `resolveFix` from one subject to a
+whole finding, deduped and batched into one undo entry; and `fix-preview.tsx`, which follows
+`blast-radius.tsx`'s own non-committal preview shape rather than a new one — no Dialog
+pattern exists anywhere in this codebase. Verified live in the browser against the
+"checkout that retries itself down" scenario, whose starter design already trips
+`retry.without-timeout`: preview computed the correct metrics and findings delta, and apply
+issued a real `Command` that set both segments' timeout to 36ms — `storage.nosql`'s declared
+p99 (18) × the rule's margin (2.0) — and cleared the finding for real, confirmed by the
+findings badge disappearing rather than by the preview alone.
 
 ## Not scheduled
 

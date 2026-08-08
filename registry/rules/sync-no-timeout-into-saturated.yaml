@@ -29,3 +29,14 @@ match:
       to:
         node:
           status: saturated
+
+# Same value source as retry.without-timeout, for the same reason — the
+# callee's own declared p99 is its healthy latency, independent of the
+# saturation this rule fires on, unlike the callee's SOLVED p99 which is
+# exactly what saturation inflates. docs/MILESTONE-12.md.
+fix:
+  field: timeoutMs
+  valueFrom:
+    kind: calleeServiceTime
+    percentile: p99
+    margin: 2.0

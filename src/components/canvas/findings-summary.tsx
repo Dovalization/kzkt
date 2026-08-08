@@ -4,9 +4,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CLIENT_RULES as RULES } from "@/registry/loader";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
+import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
 import { StatusIcon } from "./status-icon";
 
@@ -214,6 +216,8 @@ export function FindingsSummary() {
 }
 
 function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
+  const rule = RULES.find((candidate) => candidate.id === finding.ruleId);
+
   return (
     <div className="border-b border-border/60 last:border-b-0">
       <button
@@ -242,9 +246,13 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
         row would make every finding four lines tall and the ranking pointless.
       */}
       {isExpanded && (
-        <p className="px-4 pb-3 pl-8 text-sm leading-relaxed text-muted-foreground">
-          {finding.explain}
-        </p>
+        <div className="px-4 pb-3 pl-8">
+          <p className="text-sm leading-relaxed text-muted-foreground">{finding.explain}</p>
+          {/* Absent for a rule with no `fix` — most of the corpus still only
+              has a sentence to offer, and that stays true rather than showing
+              a button that would error. docs/MILESTONE-12.md. */}
+          {rule?.fix && <FixPreview finding={finding} rule={rule} />}
+        </div>
       )}
     </div>
   );

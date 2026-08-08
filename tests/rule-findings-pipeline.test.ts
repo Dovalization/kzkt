@@ -5,6 +5,7 @@ import { checkSupersession } from "@/registry/validate";
 import { ruleContext } from "@/simulation/rules/context";
 import {
   collectFindings,
+  compareFindings,
   evaluateRules,
   worstFindingBySubject,
 } from "@/simulation/rules/findings-pipeline";
@@ -388,5 +389,50 @@ describe("worstFindingBySubject", () => {
       );
       expect(worst).toBe(first);
     });
+  });
+});
+
+/**
+ * Phase 12's fix preview needs this: not "does the exact subject set
+ * survive" but "did this rule's claim stop or start being true" — by
+ * `ruleId`, the same unit `evaluateRules` itself produces one finding per.
+ */
+describe("compareFindings", () => {
+  const finding = (ruleId: string, edges: string[] = ["a"]): Finding => ({
+    ruleId,
+    severity: "warn",
+    subjects: edges.map((id) => ({ kind: "edge", id })),
+    title: ruleId,
+    message: `${ruleId} fired`,
+    explain: `why ${ruleId} fired`,
+  });
+
+  it("names a finding cleared when its ruleId is gone after", () => {
+    const result = compareFindings([finding("gone")], []);
+    expect(result.cleared.map((each) => each.ruleId)).toEqual(["gone"]);
+    expect(result.appeared).toEqual([]);
+  });
+
+  it("names a finding appeared when its ruleId is new after", () => {
+    const result = compareFindings([], [finding("new")]);
+    expect(result.appeared.map((each) => each.ruleId)).toEqual(["new"]);
+    expect(result.cleared).toEqual([]);
+  });
+
+  it("names neither when a ruleId's subject set merely shrank", () => {
+    // The claim is the rule, not the exact subject list — a rule still firing
+    // for one of its two original subjects has neither cleared nor appeared.
+    const result = compareFindings(
+      [finding("still-here", ["a", "b"])],
+      [finding("still-here", ["a"])],
+    );
+    expect(result.cleared).toEqual([]);
+    expect(result.appeared).toEqual([]);
+  });
+
+  it("names neither when nothing changed", () => {
+    const result = compareFindings([finding("same")], [finding("same")]);
+    expect(result.cleared).toEqual([]);
+    expect(result.appeared).toEqual([]);
   });
 });

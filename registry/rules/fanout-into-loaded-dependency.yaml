@@ -22,3 +22,10 @@ match:
       to:
         node:
           utilisation: { gte: 0.8 }
+
+# Clearing value comes from the `gt: 1` above — 1 is pass-through, the
+# boundary that no longer satisfies it. Scaling the callee instead is a real
+# repair too, but it needs a re-solve search this fix does not do yet.
+# docs/MILESTONE-12.md.
+fix:
+  field: fanout

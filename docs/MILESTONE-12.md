@@ -19,13 +19,13 @@ rules that this phase's scope turned out to depend on.
 
 ## Status
 
-| Step                                                                         | State       |
-| ---------------------------------------------------------------------------- | ----------- |
-| 0. Fix-declaration schema and the Tier 1b value source confirmed at the gate | not started |
-| 1. Tier 1a — four rules, zero new authored data                              | not started |
-| 2. Tier 1b — two rules, the value-source decision applied                    | not started |
-| 3. The UI — preview, findings-diff, apply                                    | not started |
-| 4. Corpus and tests                                                          | not started |
+| Step                                                                         | State                 |
+| ---------------------------------------------------------------------------- | --------------------- |
+| 0. Fix-declaration schema and the Tier 1b value source confirmed at the gate | done                  |
+| 1. Tier 1a — four rules, zero new authored data                              | done                  |
+| 2. Tier 1b — two rules, the value-source decision applied                    | done                  |
+| 3. The UI — preview, findings-diff, apply                                    | done                  |
+| 4. Corpus and tests                                                          | done, folded into 1–3 |
 
 ---
 
@@ -150,6 +150,169 @@ genuinely ambiguous about which topology change is "the" fix, the same reasoning
   reusing `design-diff.tsx`'s own "two topologies, one pinned workload" presentation) →
   confirm issues the real Command, entering undo/diff/history exactly like a hand-made
   edit.
+
+---
+
+## Step 0 — the fix schema, confirmed
+
+`Finding.subjects` turned out not to help: an edge-kind rule's subjects are only the edge id
+(`matcher.ts`) even when the match reaches into `edge.from.node` — `cache.single-instance`'s
+own finding never names the cache node it is about. A fix needs its own way to point at
+where the fixable field lives relative to the match, not a reuse of what the finding already
+reports.
+
+The first draft used a separate `target` classifier (`node | edge | fromNode | toNode`)
+every rule had to fill in. Dropped in favor of one concept instead of two:
+
+```yaml
+fix:
+  field: mode
+  valueFrom: # Tier 1b only — omitted means "derive from this rule's own match predicate on `field`"
+    kind: calleeServiceTime
+    percentile: p99
+    margin: 2.0
+```
+
+`field` is a **path**, spelled exactly the way `EdgePredicate` already nests things in
+`match` — bare (`mode`, `replicas`, `fanout`, `timeoutMs`) for the ordinary case, where the
+fixable value lives on the same thing the rule matched; dotted (`from.replicas`) only when
+it lives on one of an edge's two endpoint nodes instead, mirroring the identical
+`edge.from.node...` nesting `cache.single-instance`'s own `match` already uses. No second
+field to learn — the one exception is a longer string in the same slot everyone else fills
+with a short one, not a different shape. Reshaping the rule's own `match` to avoid even
+that (e.g. combining a node clause and an edge clause under `kind: all`) was considered and
+rejected: `cache.single-instance` is edge-kind on purpose, specifically so it cannot fire
+vacuously on a disconnected cache with nothing behind it (its own in-file comment), and an
+`all` matcher's node-set and edge-set are independent — nothing would still tie the
+qualifying cache to a real outgoing edge. Simplifying the fix schema is not worth
+reintroducing that bug.
+
+Applied to all six:
+
+| Rule                             | field           | value                          |
+| -------------------------------- | --------------- | ------------------------------ |
+| `spof.single-instance-store`     | `replicas`      | derived: `{eq:1}` → `2`        |
+| `cache.single-instance`          | `from.replicas` | derived: `{eq:1}` → `2`        |
+| `fanout.into-loaded-dependency`  | `fanout`        | derived: `{gt:1}` → `1`        |
+| `network.cross-zone-sync-call`   | `mode`          | derived: the other enum value  |
+| `retry.without-timeout`          | `timeoutMs`     | `valueFrom: calleeServiceTime` |
+| `sync.no-timeout-into-saturated` | `timeoutMs`     | `valueFrom: calleeServiceTime` |
+
+**The Tier 1b value source changed from what this doc first proposed, and the correction is
+worth keeping on record.** The original idea — derive the timeout from the callee's
+_solved_ p99 — is wrong: under the exact conditions that trigger these two rules (a
+saturated callee), the solved p99 is already elevated by queueing delay, so the derived
+timeout would be "however slow it currently is while broken," which barely protects the
+caller at all. The value source is instead the callee's **declared**
+`capacity.serviceTimeMs.p99` — the component's own healthy service time, sitting on
+`context.components` with no solve needed at all. "Comfortably exceed how long this call
+takes when nothing is wrong, then give up" is what a timeout is for, and reading a declared
+number keeps this phase's whole `fix` mechanism — Tier 1a and 1b both — free of any
+re-solve loop, one step further than this doc originally scoped. The margin (`2.0`, i.e.
+double the declared p99) is a judgement call recorded here and, once authored into the rule
+files themselves, held to the same in-file justification standard
+`datastore.hot-partition`'s 1.5 skew threshold already carries — a number that can be
+argued with, not a bare literal.
+
+## Step 1 — Tier 1a, live
+
+`Fix` landed on `Rule` (`src/registry/rule.ts`) exactly as specified — `field` plus an
+optional `valueFrom` neither of these four rules sets. `src/design/fix.ts`'s `resolveFix`
+takes a rule, one subject of a finding it fired, and the design, and returns the `Command`
+that clears it: `setReplicas` for a bare `replicas`/`from.replicas`, `patchEdge` for
+`mode`/`fanout`. It is deliberately narrow rather than a fully generic path-walker — those
+are the only fields these four rules name, and anything else throws a descriptive error
+rather than guessing a `Command` shape for it, the same posture `kubernetes-import`'s
+`componentIdFor` already takes toward a resource it cannot confidently map. Living in
+`design/`, not `simulation/`, on the same precedent `diff.ts` already sets one file over:
+pure and headless, reading `Finding`/`Rule` types without ever calling `solve()` or
+`evaluateRules()` itself — the caller already has a fired finding in hand.
+
+All four rules carry `fix:` now — `spof.single-instance-store` and `cache.single-instance`
+both derive `2` from their shared `replicas: { eq: 1 }`, `fanout.into-loaded-dependency`
+derives `1` from `fanout: { gt: 1 }`, `network.cross-zone-sync-call` derives `async` as the
+other value of `mode`'s two-valued enum. `tests/resolve-fix.test.ts` checks both halves for
+each: the exact `Command` `resolveFix` builds, and — applying it and re-solving — that the
+rule it targeted no longer fires. All five tests (four rules plus a no-fix-declared error
+case) passed on the first run. 919 tests, up from 914.
+
+## Step 2 — Tier 1b, live
+
+`resolveFix` gained `components: ReadonlyMap<string, ComponentDef>` as a fourth argument and
+a `calleeServiceTime` value source: given the edge a fix targets, resolve its `to` node's
+`ComponentDef` and call `resolveCapacity(node, component)` — the identical pure function
+`matchesNode` already uses to resolve every DECLARED capacity field, never `solve()` — read
+`.serviceTimeMs[percentile]`, multiply by `margin`, round. `resolveCapacity` accounting for
+a node's own `params` override (and the p50/p99 ratio it preserves,
+`solver/node.ts`'s `scaleServiceTime`) came for free from reusing it rather than reading
+`ComponentDef.capacity` directly, which would have silently ignored a per-node override.
+
+Both rules carry `fix: { field: timeoutMs, valueFrom: { kind: calleeServiceTime, percentile:
+p99, margin: 2.0 } }` now. `tests/resolve-fix.test.ts` added two cases proving the exact
+computed value against real registry numbers rather than a mocked capacity —
+`compute.app_server`'s declared p99 of 45 producing a 90ms timeout for
+`retry.without-timeout`, `storage.nosql`'s declared p99 of 18 producing 36ms for
+`sync.no-timeout-into-saturated`, the second case deliberately built with the callee
+actually saturated (`trafficFactor: 8`) to prove the fix reads the declared number and not
+the elevated solved one sitting right next to it in the same solve. All seven tests (six
+rules plus the no-fix-declared case) passed on the first run. 921 tests, up from 919.
+
+Both Tier 1a and Tier 1b are now live with no re-solve loop anywhere in `resolveFix` —
+confirming the step 0 correction (deriving from declared capacity, not solved state) held
+up under real numbers, not just the reasoning that motivated it.
+
+## Step 3 — the UI, live
+
+Two additions closed the gap between "`resolveFix` returns the right `Command`" and "a
+person can act on it." `compareFindings(before, after)`
+(`src/simulation/rules/findings-pipeline.ts`) is the findings-side counterpart to
+`compareSolves()` the design docs above already called for — it diffs two `Finding[]` lists
+by `ruleId` into `{cleared, appeared}`, the same shape a fix preview needs to say what it
+clears and whether it introduces anything new. `resolveFixForFinding(rule, finding, design,
+components)` (`src/design/fix.ts`) is `resolveFix` lifted from one subject to a whole
+finding: it maps every subject a finding names, dedupes identical commands (two edges out
+of the same under-replicated cache resolve to the same `setReplicas` twice), and wraps two
+or more distinct commands in `{op: "batch", label: rule.title, commands}` so applying a
+multi-subject fix is one undo entry, matching `board.tsx`'s own `insertComponent`
+convention of a `batch.label` identical to the `dispatch()` label.
+
+`fix-preview.tsx` is the affordance itself, following `blast-radius.tsx`'s exact
+non-committal shape rather than inventing a new one — there is no Dialog/modal pattern
+anywhere in this codebase, and a fix preview is a counterfactual question in the same sense
+a blast radius is: compute on click, hold in local `useState`, never touch the store until
+confirmed. "Preview fix" resolves the command, applies it to a candidate design in memory,
+solves the candidate, and shows both `compareSolves()` and `compareFindings()` against the
+live solution and findings; "Apply fix" dispatches the exact previewed command through
+`designStore.getState().dispatch(command, `applied fix: ${rule.title}`)`, the same real
+`Command` path a hand-made edit takes. `findings-summary.tsx`'s expanded finding row renders
+it beside the existing `explain` paragraph, gated on `rule?.fix` — absent for the seven
+rules with no fix, so nothing here changes what a prose-only finding looks like.
+
+Verified live in the browser, not only headlessly, per this project's own standard for UI
+changes: the scenario "The checkout that retries itself down" ships a starter design that
+already triggers `retry.without-timeout` (three retry attempts, no timeout, on the App
+Server → NoSQL Store edge). After submitting the scenario (findings are withheld
+pre-submission — `shouldWithholdFindings`, expected behavior, not a bug), the finding
+appeared, "Preview fix" computed "p99 +0 ms / errors +0.0% / Clears: Retrying a call that
+can wait forever," and "Apply fix" produced a real history entry ("applied fix: Retrying a
+call that can wait forever"), set both segments' `Timeout (ms)` to `36` — `storage.nosql`'s
+declared p99 (18) × the rule's `margin` (2.0), confirming `calleeServiceTime` correctly
+resolved the edge's `to` node rather than its `from` node — and the findings badge
+disappeared entirely, confirming the finding cleared for real rather than only in the
+preview. (Separately, this session hit a pre-existing `PrismaClientValidationError` —
+`design.findUnique`/`.upsert` calling a `userId_scenarioId` compound key the generated
+Prisma client doesn't recognize, breaking scenario-attempt persistence — unrelated to this
+phase and not touched; `resolveFixForFinding`'s own effect is local Zustand state, which is
+why the fix applied and cleared correctly despite it.)
+
+`tests/resolve-fix.test.ts` gained a `describe("resolveFixForFinding")` block: one test
+proving the dedup case (`cache.single-instance` firing on two edges out of one cache
+resolves to a single `setReplicas`, not two), one proving the batch case (`
+spof.single-instance-store` firing on two unrelated solo stores resolves to a `batch` of two
+distinct commands, and applying it clears both). `tests/rule-findings-pipeline.test.ts`
+gained a `describe("compareFindings")` block — cleared, appeared, a finding whose subject
+set shrank but whose `ruleId` survived, and the unchanged case. All new tests passed
+alongside the full suite; `pnpm check` stayed green throughout.
 
 ---
 

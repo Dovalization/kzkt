@@ -44,3 +44,9 @@ match:
           # multiplier is small enough that headroom for ordinary growth covers
           # it, and a warning would be noise on a cache doing little.
           hitRate: { gte: 0.8 }
+
+# `from.replicas`, not `replicas` — the fixable value lives on the cache node
+# at this edge's `from`, not on the edge itself. Same `eq: 1` boundary as
+# spof.single-instance-store's own fix. docs/MILESTONE-12.md.
+fix:
+  field: from.replicas

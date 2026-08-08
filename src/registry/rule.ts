@@ -232,6 +232,49 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
 export const Severity = z.enum(["info", "warn", "error"]);
 export type Severity = z.infer<typeof Severity>;
 
+/**
+ * What clears this rule's own finding, expressed against the same `match` it
+ * already declared rather than as a second, independent claim.
+ *
+ * `field` is a path spelled the way `EdgePredicate` already nests things —
+ * bare (`"replicas"`, `"mode"`) when the fixable value lives on whatever
+ * `match` matched directly; dotted (`"from.replicas"`) only when it lives on
+ * one of an edge's two endpoint nodes instead, mirroring the identical
+ * `edge.from.node...` nesting a rule like that already wrote in its own
+ * `match`. One concept, not two: there is no separate field naming "which
+ * kind of thing this is," because the ordinary case needs nothing beyond a
+ * field name and the exception is a longer string in the same slot.
+ *
+ * Omitting `valueFrom` means the clearing value is computable from `match`
+ * itself — a `NumericPredicate`'s boundary, or the other value of a
+ * two-valued enum — so most fixes carry no authored number at all. `docs
+ * /MILESTONE-12.md` has the full reasoning and the tier split it produced.
+ */
+export const Fix = z.object({
+  field: z.string(),
+  /**
+   * Present only when `field` names something absent rather than out of
+   * range — a boolean presence check like `hasTimeout` has no boundary to
+   * derive a replacement from. `calleeServiceTime` reads the edge's `to`
+   * node's own DECLARED `capacity.serviceTimeMs`, never solved state: the
+   * solved p99 is exactly what a saturated callee inflates, so deriving a
+   * protective timeout from it would set the bound to "however slow it is
+   * while broken." The declared number is the callee's healthy latency,
+   * independent of current load, and needs no `solve()` to read.
+   */
+  valueFrom: z
+    .object({
+      kind: z.literal("calleeServiceTime"),
+      percentile: z.enum(["p50", "p99"]),
+      /** Multiplier over the declared percentile. A judgement call — argue
+       *  with it in the rule file that sets it, the same way `datastore
+       *  .hot-partition`'s 1.5 skew threshold argues for itself. */
+      margin: z.number(),
+    })
+    .optional(),
+});
+export type Fix = z.infer<typeof Fix>;
+
 export const Rule = SchemaFileBase.extend({
   schema: z.literal("sdc/rule@1"),
   severity: Severity,
@@ -242,5 +285,8 @@ export const Rule = SchemaFileBase.extend({
   match: Matcher,
   /** Suppress when another rule already fired — avoids nagging pile-ups. */
   supersededBy: z.array(z.string()).optional(),
+  /** Absent means this finding has no fix a contributor could author yet —
+   *  see `docs/MILESTONE-12.md` for which rules do and why the rest don't. */
+  fix: Fix.optional(),
 });
 export type Rule = z.infer<typeof Rule>;
