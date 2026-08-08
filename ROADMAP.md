@@ -680,6 +680,51 @@ can preview as a diff and apply on confirm — is explicitly not this phase; it 
 Command system and findings UI, not the registry, and is noted in `docs/MILESTONE-11.md`
 for its own gate.
 
+### Phase 12 — Apply a rule's fix, for the rules that can prove it
+
+**Scoped, not started.** Full task breakdown, decisions and acceptance criteria in
+`docs/MILESTONE-12.md`. The idea `docs/MILESTONE-11.md` deferred, picked up the same day:
+a Rule finding that can preview its own fix as a diff and apply it as a real `Command` on
+confirm, rather than only printing a sentence about what to do.
+
+Scoped narrower than "auto-fix every rule." Every `match` clause is an AND of independent
+conditions, so flipping any one conjunct false clears the whole finding — and when that
+conjunct is a static, declared field rather than solved state, the fix is provably correct
+without ever calling `solve()` again. That line splits the 13 shipped rules into four
+groups: 4 rules where the clearing value is computable directly from the rule's own
+`match` with nothing authored (`spof.single-instance-store`, `cache.single-instance`,
+`fanout.into-loaded-dependency`, `network.cross-zone-sync-call`); 2 more that still need no
+re-solve loop but do need a value from somewhere since they gate on a field's absence, not
+a threshold (`retry.without-timeout`, `sync.no-timeout-into-saturated`); 3 that gate purely
+on solved state and need an actual capacity search, correctly left for a future phase
+(`breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm`); and one,
+`service.blocked-not-busy`, whose real lever sits on a downstream node its own `match`
+never names, so it isn't a search problem yet, it's a missing mechanism. Three more stay
+prose-only indefinitely — `cache.on-write-path`, `ownership.crosses-into-datastore`,
+`spof.replicas-share-deployment` — all structural, all genuinely ambiguous about which
+topology change is "the" fix.
+
+| Step                                                                         | State       |
+| ---------------------------------------------------------------------------- | ----------- |
+| 0. Fix-declaration schema and the Tier 1b value source confirmed at the gate | not started |
+| 1. Tier 1a — four rules, zero new authored data                              | not started |
+| 2. Tier 1b — two rules, the value-source decision applied                    | not started |
+| 3. The UI — preview, findings-diff, apply                                    | not started |
+| 4. Corpus and tests                                                          | not started |
+
+Confirmed already, not assumed: the Command system has exactly the primitives this needs
+(`setReplicas`, `setParam`, `patchEdge`) with nothing new to build at the mutation layer,
+and `compareSolves()` already backs both `blast-radius.tsx` and `design-diff.tsx` for the
+metrics half of a preview — though it diffs solver metrics only, not findings, so a fix
+preview needs one small addition to also diff which findings clear.
+
+A rule audit run alongside this scoping (2026-08-08) found one real defect fixed the same
+day: `sync.no-timeout-into-saturated` had no cross-reference to `solve.retry-storm` despite
+the two co-firing on the most common real shape (a sync edge, retries declared, no timeout,
+into a saturated store) — fixed with an explanatory sentence rather than a blanket
+`supersededBy`, since the two name genuinely different mechanisms (blocking propagation vs.
+retry amplification) and the first is real even with zero retries declared.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they

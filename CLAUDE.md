@@ -18,29 +18,30 @@ a number against reality.
 
 ## Documents
 
-| File                    | Authority                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.      |
-| the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel. |
-| `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                  |
-| `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                      |
-| `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                         |
-| `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                     |
-| `docs/MILESTONE-1.md`   | Phase 1 in detail — tasks and acceptance criteria. Closed.                     |
-| `docs/MILESTONE-2.md`   | Phase 2 in detail — retries and the fixed point. Closed.                       |
-| `docs/MILESTONE-3.md`   | Phase 3 in detail — rules, the matcher, interrogation. Closed.                 |
-| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Closed.                  |
-| `docs/MILESTONE-4.5.md` | Phase 4.5 in detail — the submission gate and an exercise set. Closed.         |
-| `docs/MILESTONE-5.md`   | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                     |
-| `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                   |
-| `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                           |
-| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                  |
-| `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.          |
-| `docs/MILESTONE-10.md`  | Phase 10 in detail — import from OpenTelemetry traces. Closed.                 |
-| `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.       |
-| `registry/`             | Real files that parse. Keep them valid — they're the test corpus.              |
-| `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.             |
-| `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.               |
+| File                    | Authority                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.                      |
+| the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel.                 |
+| `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                                  |
+| `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                                      |
+| `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                                         |
+| `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                                     |
+| `docs/MILESTONE-1.md`   | Phase 1 in detail — tasks and acceptance criteria. Closed.                                     |
+| `docs/MILESTONE-2.md`   | Phase 2 in detail — retries and the fixed point. Closed.                                       |
+| `docs/MILESTONE-3.md`   | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                 |
+| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Closed.                                  |
+| `docs/MILESTONE-4.5.md` | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                         |
+| `docs/MILESTONE-5.md`   | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                     |
+| `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                                   |
+| `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                                           |
+| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                                  |
+| `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.                          |
+| `docs/MILESTONE-10.md`  | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                 |
+| `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.                       |
+| `docs/MILESTONE-12.md`  | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Scoped, not started. |
+| `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                              |
+| `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                             |
+| `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                               |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
