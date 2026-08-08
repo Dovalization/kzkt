@@ -14,6 +14,12 @@ explain: >-
   and its callers queue behind that. This is the shape a single overloaded
   dependency uses to take down everything upstream of it.
 
+  Retries can make this worse — `solve.retry-storm` is the sharper claim once
+  they are actually amplifying load onto the same saturated node — but they
+  are not the cause. This finding fires with no retry declared at all,
+  because the caller blocks on this exact call either way; the repair is a
+  timeout regardless of what a retry policy says.
+
 match:
   kind: edge
   where:
