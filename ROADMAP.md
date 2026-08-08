@@ -779,13 +779,13 @@ suggests asserting `circuitBreaker.openFraction` — which `docs/MILESTONE-5.md`
 established does not change the `timeoutRate` this rule actually fires on, so the suggested
 action can never clear the finding it's attached to.
 
-| Step                                                                                 | State       |
-| ------------------------------------------------------------------------------------ | ----------- |
-| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                                | done        |
-| 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
-| 3. `solve.retry-storm` — the one real search loop                                    | not started |
-| 4. Corpus and tests                                                                  | not started |
+| Step                                                                               | State       |
+| ---------------------------------------------------------------------------------- | ----------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done        |
+| 1. `datastore.hot-partition` — closed-form, no search                              | done        |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done        |
+| 3. `solve.retry-storm` — the one real search loop                                  | not started |
+| 4. Corpus and tests                                                                | not started |
 
 Step 0 widened `Fix.valueFrom` (`src/registry/rule.ts`) to a discriminated union of four
 kinds — `calleeServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
@@ -810,6 +810,20 @@ of the exact integer the algebra meant, silently under-provisioning by one and n
 clearing the finding. The fix is a bounded verification against the same closed-form formula
 — up to four candidate integers, never a re-solve — not the real search loop step 3 is
 scoped for; every fix this phase computes now carries it. 932 tests, up from 928.
+
+Step 2 shipped `breaker.would-be-tripping`'s two rule corrections and its fix. Its
+`edgeTimeoutRate` math turned out to have no clean symbolic inverse — a node's own latency is
+a bounded-queue cap, piecewise, before the log-normal survival function that turns it into a
+timeout rate — so `capacityForTimeoutRate` searches a local, pure formula rather than
+inverting one, evaluating the real `queueingFactor`/`exceedance`/`capacityFrom` arithmetic a
+handful of times instead of once. Still never calls `solve()`. Refactoring step 1's fix onto
+the same shared search helpers surfaced a real latent bug in the process: its `effectiveRps`
+formula capped an unsharded component's capacity at one replica's worth for any `replicas`
+beyond 1, unreachable for `datastore.hot-partition` (whose rule structurally excludes
+`shardCount: 1`) but not for a plain service — fixed for both fixes at once. Two new
+preconditions throw rather than guess: the callee must have no downstream call of its own,
+and the edge must declare no retry, both ways the "offered load stays fixed" assumption could
+otherwise quietly break. 938 tests, up from 932.
 
 ## Not scheduled
 

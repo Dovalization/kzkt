@@ -16,13 +16,13 @@ same continuation Phase 3.5 was to Phase 3.
 
 ## Status
 
-| Step                                                                                 | State       |
-| ------------------------------------------------------------------------------------ | ----------- |
-| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops   | done        |
-| 1. `datastore.hot-partition` — closed-form, no search                                | done        |
-| 2. `breaker.would-be-tripping` — rule simplified, message corrected, closed-form fix | not started |
-| 3. `solve.retry-storm` — the one real search loop                                    | not started |
-| 4. Corpus and tests                                                                  | not started |
+| Step                                                                               | State       |
+| ---------------------------------------------------------------------------------- | ----------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done        |
+| 1. `datastore.hot-partition` — closed-form, no search                              | done        |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done        |
+| 3. `solve.retry-storm` — the one real search loop                                  | not started |
+| 4. Corpus and tests                                                                | not started |
 
 ---
 
@@ -37,6 +37,18 @@ fixed-point output is `amplification`, because retried load raising offered load
 failure rate raising more retries is the specific cyclic structure Phase 2 built the iteration
 to handle. Everything else that looks solved here is either that cycle or a one-way walk, and
 a one-way walk inverts without ever calling `solve()` twice.
+
+**The axis that actually matters is "needs `solve()`," not "closed-form vs. search," and step 2
+sharpened that distinction.** `datastore.hot-partition`'s formula was clean enough to invert
+symbolically in one shot; `breaker.would-be-tripping`'s isn't — a node's own latency is a
+bounded-queue cap composed with a log-normal survival function, piecewise rather than one
+expression. Both ended up implemented as a **local, bounded search over a pure formula** —
+step 1 for a different reason (a floating-point correction on top of the algebra), step 2
+because no clean algebraic inverse exists at all. Neither ever calls `solve()`; both evaluate
+the same kind of cheap, local, already-declared-or-already-solved arithmetic a handful of times
+instead of once. That's the property this phase's title is actually claiming for these two
+rules — "closed-form" undersold it slightly, since the mechanism itself turned out to be
+"local search over closed-form arithmetic" for both, not just one.
 
 ---
 
@@ -83,7 +95,7 @@ subject** for the first time. `resolveFix`'s per-subject return type widens to a
 one `Command`; `resolveFixForFinding`'s flatten-then-dedupe step absorbs it without changing
 its own contract.
 
-### `breaker.would-be-tripping` — a rule correction, then the same shape of inversion
+### `breaker.would-be-tripping` — a rule correction, then a bounded search
 
 Two defects surfaced at the gate, unrelated to search, worth fixing regardless of the rest of
 this phase:
@@ -101,13 +113,14 @@ this phase:
   this a structural problem?" and only answers the first. Reworded to point at capacity, the
   thing that actually clears the finding.
 
-The clearing mechanism is close in shape to `hot-partition`'s, one step longer.
 `edgeTimeoutRate` (`src/simulation/solver/edge.ts:434`) is `exceedance(p50, p99, timeoutMs)`, a
-log-normal survival function — `P(X>T) = Φ(−ln(T/m)/σ)` — smooth, monotonic, and invertible in
-closed form. Composing its inverse with `queueingFactor`'s inverse (`1/(1−u)`, trivially
-invertible) and the same capacity formula `hot-partition` uses gives a target `replicas` on the
-callee without ever calling `solve()` more than the one time already sitting in
-`context.solution`.
+log-normal survival function — `P(X>T) = Φ(−ln(T/m)/σ)` — smooth, monotonic, and individually
+invertible. What isn't clean is what feeds it: a node's own latency is `min(serviceTime ×
+congestion, serviceTime + drainTime)`, a bounded-queue cap on top of `queueingFactor`'s
+congestion multiplier, piecewise rather than one expression. Composing three invertible stages
+symbolically through a `min()` case-split turned out to be the wrong amount of hand-derivation
+to trust — step 2 searches instead, still without ever calling `solve()` more than the one time
+already sitting in `context.solution`. See step 2 below for what shipped and why.
 
 **Raising `timeoutMs` is ruled out, for the same reason a solved value was ruled out in Phase 12.** The callee's `p50`/`p99` feeding `exceedance` are inflated by the very saturation this
 rule fires on; deriving a new threshold from them repeats the Tier 1b mistake this project
@@ -119,7 +132,11 @@ downstream calls (the walk is recursive). "Give the callee room" may mean capaci
 further down the chain, not the immediate callee — still a one-way DAG walk, not a fixed
 point, but a longer derivation than this scoping pass has chased to the end. Settled during
 step 2, not before it, the same posture Phase 12 took toward the Tier 1b value source before
-correcting it.
+correcting it. **Resolved narrow rather than chased to the end:** step 2 guards on it —
+`isWaitEligible` on the callee's own outgoing edges — and throws rather than attempt a fix
+whose latency it cannot attribute. Retries on the fixed edge itself turned out to be a second,
+independent way the same "offered load stays fixed" assumption can break, caught while
+implementing rather than at the gate; step 2 guards on that too.
 
 **Mechanism:** `field: to.replicas`, a new `valueFrom.kind: capacityForTimeoutRate` — reusing
 the existing dotted-path convention (`from.`/`to.`) rather than inventing anything, since the
@@ -232,6 +249,62 @@ throwing rather than returning a command that would not clear the finding. A fou
 `resolveFixForFinding` confirms the flatten-then-dedupe step from step 0 actually absorbs a
 single subject's two-command fix into a real, applicable `batch` rather than only being
 exercised by the multi-subject case. 932 tests, up from 928.
+
+## Step 2 — `breaker.would-be-tripping`, live
+
+The rule shipped both corrections named at the gate. `match` is one `kind: edge` clause
+naming `hasCircuitBreaker` and `timeoutRate` together, not an `all` of two — `resolveFix`
+still never needs to learn `all`/`any`/`none`. `message` no longer suggests `openFraction`;
+it states the finding plainly, and `explain` gained a closing sentence naming capacity as
+what actually clears it, right after the existing paragraph on what `openFraction` does and
+doesn't do.
+
+**The mechanism turned out to need a search, not an inversion — reframing step 1 along with
+it.** Composing `exceedance`'s log-normal survival function with the bounded-queue latency
+model (`min(serviceTime × congestion, serviceTime + drainTime)`, from `walkNode` in
+`graph.ts`) has no clean symbolic inverse — each stage is easy to evaluate forward and hard
+to invert as one expression, and the drain-time cap makes the whole thing piecewise besides.
+Since the composed function stays monotonic (more capacity never raises a timeout rate), a
+local bisection over integer `replicas` finds the same answer algebra would have, evaluating
+the real forward arithmetic — `queueingFactor`, `exceedance`, and `capacityFrom`'s own
+shedding/leader-bound formulas — a handful of times instead of deriving one expression. Two
+new shared helpers carry this: `smallestClearing` (an unbounded exponential-then-bisect
+search over a monotonic predicate) and `searchCapacity` (the shardCount-aware three-phase
+shape — unbounded, below the leader bound, jointly past it — every capacity fix in this file
+needs). Never calls `solve()`; every input is a value already declared or already sitting in
+`context.solution`, same guarantee step 1 shipped, just reached by evaluating the formula
+several times rather than once.
+
+**`capacityForUtilisation` was refactored onto the same two helpers, and it fixed a real,
+latent bug in the process.** The closed-form algebra's `effectiveRps` computation applied
+`min(replicas, shardCount)` unconditionally; for an unsharded component (`shardCount: 1`),
+that caps capacity at one replica's worth forever, since `min(replicas, 1)` is `1` no matter
+how large `replicas` gets. `datastore.hot-partition` never exercised this — `skewPenalty`
+cannot reach its `1.5` boundary on a `shardCount: 1` node in the first place, so the rule
+structurally excludes the case the bug lived in. `capacityForTimeoutRate`'s callee can be any
+archetype, unsharded ones included, and would have hit it on the first ordinary service. The
+shared `effectiveRpsFor` now branches on `shardCount > 1` exactly the way the real
+`capacityFrom` does, closing the gap for both fixes at once. Step 1's four existing tests
+passed unchanged after the refactor, confirming the search reproduces the old algebra's
+answers exactly where the algebra was already correct.
+
+Two preconditions keep `offeredRps` valid across every candidate the search tries, both
+throwing rather than guessing: the callee must have no wait-eligible outgoing edge of its own
+(`isWaitEligible`, reused directly rather than re-derived — a callee waiting on something
+downstream has latency this fix cannot attribute), and the edge must declare no retry (a
+retried edge's offered load falls as its failure rate falls, exactly the feedback loop
+`solve.retry-storm` is scoped to search over instead). A third, narrower precondition also
+throws: `timeoutMs` must be declared uniformly, not per segment, since the solved
+`timeoutRate` this rule reads is attempt-weighted across segments and inverting that against
+several different thresholds at once isn't built.
+
+Six new tests in `tests/resolve-fix.test.ts`, every clearing case verified by re-solving:
+`replicas` alone clearing it with an unsharded callee (`compute.app_server`, 1 → 6), the
+joint `replicas`/`shardCount` case with a sharded callee (`storage.nosql`, 4 → 5), a
+`timeoutMs` tighter than the callee's own baseline latency can ever clear, and the three
+guards — a callee with its own downstream call, a declared retry, and a per-segment
+`timeoutMs` — each throwing rather than returning a fix that might not hold. 938 tests, up
+from 932.
 
 ---
 

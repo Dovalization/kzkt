@@ -1,10 +1,12 @@
-import { resolveCapacity } from "@/simulation/solver/node";
+import { exceedance, isWaitEligible } from "@/simulation/solver/edge";
+import { queueingFactor, resolveCapacity } from "@/simulation/solver/node";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
 import type { ComponentDef } from "@/registry/component";
 import type { Fix, NumericPredicate, Rule } from "@/registry/rule";
 import type { Finding, FindingSubject, SolveResult } from "@/simulation/output";
+import type { ResolvedCapacity } from "@/simulation/solver/node";
 
 /**
  * Resolves a `Rule.fix` against one subject of a fired finding into the
@@ -28,8 +30,11 @@ import type { Finding, FindingSubject, SolveResult } from "@/simulation/output";
  * solver import" — it resolves a node's DECLARED capacity from its params,
  * the identical pure lookup `matchesNode` already does for every
  * solved-state predicate, never a `solve()` call.
- * `capacityForUtilisation` is the other: it reads the `solution` argument's
- * already-computed `offeredRps` once, still no `solve()` call of its own.
+ * `capacityForUtilisation`/`capacityForTimeoutRate` are the other: both read
+ * the `solution` argument's already-computed `offeredRps` once, then search
+ * a LOCAL, pure capacity formula for the minimum `replicas` that clears the
+ * boundary — evaluating that formula many times is not the same thing as
+ * calling `solve()` once; nothing here re-solves the graph.
  * `docs/MILESTONE-13.md`'s `capacitySearch` kind will be the first to
  * actually call `solve()` — not yet wired.
  */
@@ -135,29 +140,125 @@ const upperBoundOf = (value: unknown, field: string): number => {
 };
 
 /**
- * Inverts `capacityFrom`'s closed-form arithmetic (`src/simulation/solver
- * /node.ts`) for the minimum `replicas` — and, past the leader bound,
- * `shardCount` too — that brings a node's `utilisation` under the boundary
- * its own rule states. Reads the currently solved `offeredRps` once, safe
- * here unlike Tier 1b's rejected solved-p99 idea: `offeredRps` is
- * upstream-determined, not inflated by this node's own saturation.
- * `docs/MILESTONE-13.md` has the derivation.
+ * `capacityFrom`'s own effectiveRps formula (`src/simulation/solver
+ * /node.ts`), replayed for a hypothetical `replicas`/`shardCount` rather
+ * than a node's declared ones — the one piece of capacity arithmetic every
+ * capacity-based fix in this file evaluates a candidate against. Never calls
+ * `solve()`: every input is either declared capacity or a value already
+ * read from the current solution.
+ *
+ * The `shardCount > 1` branch matters on its own: an unsharded component
+ * (`shardCount: 1`) scales linearly with `replicas` forever, no leader
+ * bound at all. Capping `evenKeyRps` at `min(replicas, shardCount) ×
+ * rpsPerReplica` unconditionally — an earlier version of this file did —
+ * silently caps an ordinary service's capacity at one replica's worth for
+ * any `replicas` beyond 1, since `min(replicas, 1)` is `1` regardless of
+ * how large `replicas` gets. `datastore.hot-partition` never exercises this
+ * gap (`skewPenalty` structurally cannot fire on a `shardCount: 1` node —
+ * see below), which is how it shipped unnoticed; `capacityForTimeoutRate`,
+ * whose callee is any archetype at all, would have hit it immediately.
+ */
+const effectiveRpsFor = (
+  resolved: ResolvedCapacity,
+  replicas: number,
+  shardCount: number,
+): number => {
+  const { keySkew } = resolved.sharding;
+  const evenShare = 1 / shardCount;
+  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
+  const nominalRps = replicas * resolved.rpsPerReplica;
+  const evenKeyRps =
+    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
+  return evenKeyRps / (shardCount * hottestShardShare);
+};
+
+/**
+ * The smallest integer `n ≥ from` for which `clears(n)` holds, given
+ * `clears` is monotonic — false up to some point, true from then on, which
+ * every capacity-based fix in this file satisfies: more replicas never
+ * makes latency or utilisation worse. Doubles to find an upper bound, then
+ * bisects within it — local and pure, no `solve()` anywhere in it, unlike
+ * the search `docs/MILESTONE-13.md` scopes for `solve.retry-storm`.
+ * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
+ * a fix genuinely out of capacity's reach, not a failure of the search.
+ */
+const smallestClearing = (
+  from: number,
+  clears: (candidate: number) => boolean,
+  giveUpAt: number,
+): number | undefined => {
+  if (clears(from)) return from;
+
+  const upperBound = (candidate: number): number =>
+    candidate >= giveUpAt || clears(candidate) ? candidate : upperBound(candidate * 2);
+  const upper = upperBound(from * 2);
+  if (!clears(upper)) return undefined;
+
+  const bisect = (low: number, high: number): number => {
+    if (high - low <= 1) return high;
+    const mid = Math.floor((low + high) / 2);
+    return clears(mid) ? bisect(low, mid) : bisect(mid, high);
+  };
+  return bisect(from, upper);
+};
+
+/** Large enough that reaching it means a fix is genuinely out of capacity's
+ *  reach, not that the search gave up early — `smallestClearing`'s doubling
+ *  gets here in under twenty evaluations regardless of the starting point. */
+const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
+
+/**
+ * The search shape every capacity-based fix in this file shares: unbounded
+ * if the node isn't sharded at all, `replicas` alone below the leader
+ * bound, `replicas = shardCount = N` jointly past it — raising `shardCount`
+ * changes `hottestShardShare` too (a bigger key space dilutes the hot key's
+ * share toward `keySkew`, never below it), so both move together rather
+ * than as two independent searches. `clearsAt(replicas, atShardCount)` is
+ * the one thing that differs between fixes; everything about WHERE to
+ * search is identical.
+ */
+const searchCapacity = (
+  rule: Rule,
+  subjectId: string,
+  shardCount: number,
+  clearsAt: (replicas: number, atShardCount: number) => boolean,
+): { replicas: number; shardCount?: number } => {
+  const noFixWithinReach = (): Error =>
+    new Error(
+      `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
+    );
+
+  if (shardCount <= 1) {
+    const unbounded = smallestClearing(
+      1,
+      (n) => clearsAt(n, shardCount),
+      CAPACITY_SEARCH_GIVE_UP_AT,
+    );
+    if (unbounded === undefined) throw noFixWithinReach();
+    return { replicas: unbounded };
+  }
+
+  const belowLeaderBound = smallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
+  if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
+
+  const joint = smallestClearing(shardCount + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
+  if (joint === undefined) throw noFixWithinReach();
+  return { replicas: joint, shardCount: joint };
+};
+
+/**
+ * The minimum `replicas` — and, past the leader bound, `shardCount` too —
+ * that brings a node's `utilisation` under the boundary its own rule
+ * states. Reads the currently solved `offeredRps` once, safe here unlike
+ * Tier 1b's rejected solved-p99 idea: `offeredRps` is upstream-determined,
+ * not inflated by this node's own saturation. `docs/MILESTONE-13.md` has
+ * the derivation.
  *
  * `skewPenalty` never enters this: it reduces to `1 + keySkew ×
  * (shardCount − 1)`, independent of `replicas` entirely, so capacity can
  * only ever clear the `utilisation` conjunct — never the `skewPenalty` one,
  * which `keySkew` alone moves, and `keySkew` is off-limits as a fix
  * (asserted the same way `hitRate` is).
- *
- * Below the leader bound, `replicas` alone suffices. Past it,
- * `effectiveRps` cannot rise without `shardCount` also rising — and raising
- * `shardCount` changes `hottestShardShare` too (a bigger key space dilutes
- * the hot key's share toward `keySkew`, never below it), so both move
- * together as `replicas = shardCount = N` rather than as two independent
- * searches. If even an unbounded `N` cannot clear it — `keySkew` alone
- * already exceeds what the offered load needs — there is no capacity fix,
- * and this says so rather than returning one that would not clear the
- * finding.
  */
 const capacityForUtilisation = (
   rule: Rule,
@@ -182,68 +283,120 @@ const capacityForUtilisation = (
 
   const boundary = upperBoundOf(predicateValueFor(rule, "utilisation"), "utilisation");
   const resolved = resolveCapacity(node, components.get(node.component));
-  const { shardCount, keySkew } = resolved.sharding;
-  const evenShare = 1 / shardCount;
-  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
+  const clearsAt = (replicas: number, atShardCount: number): boolean =>
+    offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < boundary;
 
-  // `effectiveRps` to exceed — `utilisation = offeredRps / effectiveRps`
-  // clears its boundary the instant `effectiveRps` passes this.
-  const target = offeredRps / boundary;
+  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
+};
 
-  // `capacityFrom`'s own formula, replayed for a hypothetical `replicas`/
-  // `shardCount` rather than the node's current ones — used only to verify
-  // a candidate the closed-form algebra below already computed. Floating-
-  // point division can land a fraction of a unit short of the exact integer
-  // the algebra means (`(1 − keySkew) / headroom` computing `6.999999…`
-  // instead of `7`), and flooring that short silently under-provisions by
-  // one. This nudges past it: a bounded correction for representable-number
-  // error, not a search — at most a handful of integers, never a re-solve.
-  const hottestShareAt = (n: number): number => 1 / n + keySkew * (1 - 1 / n);
-  const clearsWith = (replicas: number, atShardCount: number): boolean => {
-    const evenKeyRps = Math.min(replicas, atShardCount) * resolved.rpsPerReplica;
-    const effectiveRps = evenKeyRps / (atShardCount * hottestShareAt(atShardCount));
-    return offeredRps / effectiveRps < boundary;
-  };
-  const MAX_ROUNDING_CORRECTION = 4;
-  const nudgedUntilItClears = (
-    start: number,
-    shardCountFor: (candidate: number) => number,
-  ): number => {
-    const candidates = Array.from(
-      { length: MAX_ROUNDING_CORRECTION },
-      (_, offset) => start + offset,
-    );
-    const cleared = candidates.find((candidate) => clearsWith(candidate, shardCountFor(candidate)));
-    if (cleared === undefined) {
-      throw new Error(
-        `resolveFix: "${rule.id}"'s capacityForUtilisation could not confirm a clearing value near ${start} for "${subject.id}" — the closed-form algebra and the verification disagree by more than rounding`,
-      );
-    }
-    return cleared;
-  };
-
-  // `effectiveRps(replicas) = replicas × rpsPerReplica / (shardCount ×
-  // hottestShardShare)` below the leader bound — `capacityFrom`'s own
-  // formula, solved for `replicas`.
-  const rawReplicas = (target * shardCount * hottestShardShare) / resolved.rpsPerReplica;
-  const candidateReplicas = Math.floor(rawReplicas) + 1;
-  if (candidateReplicas <= shardCount) {
-    return { replicas: nudgedUntilItClears(candidateReplicas, () => shardCount) };
-  }
-
-  // Past the leader bound: `replicas = shardCount = N`, so `effectiveRps(N)
-  // = rpsPerReplica / hottestShardShare(N)` and `hottestShardShare(N) =
-  // keySkew + (1 − keySkew) / N`. Solved for the smallest `N` clearing it.
-  const capNeeded = resolved.rpsPerReplica / target;
-  const headroom = capNeeded - keySkew;
-  if (headroom <= 0) {
+/**
+ * The minimum `replicas` on an edge's `to` node — and, past the leader
+ * bound, `shardCount` too — that brings the edge's own `timeoutRate` under
+ * the boundary its rule states.
+ *
+ * Unlike `capacityForUtilisation`, there is no one clean formula to invert:
+ * a node's own latency is `min(serviceTime × congestion, serviceTime +
+ * drainTime)` — a bounded queue's drain-time cap, piecewise — before
+ * `exceedance`'s log-normal survival function turns that into a timeout
+ * rate. `docs/MILESTONE-13.md` has the reasoning for searching this rather
+ * than inverting it symbolically: every stage is easy to evaluate FORWARD,
+ * hard to invert as one expression, and the composed function is still
+ * monotonic — more capacity never raises a timeout rate — so
+ * `smallestClearing` finds the answer the same way bisection finds a root
+ * with no formula for one.
+ *
+ * Two preconditions keep the currently-solved `offeredRps` valid across
+ * every candidate this searches — the same reasoning that kept a saturated
+ * callee's SOLVED p99 out of Tier 1b's timeout fix, generalized to two ways
+ * a fixed `offeredRps` can quietly stop being true:
+ *
+ * - The callee must have no wait-eligible outgoing edge of its own
+ *   (`isWaitEligible`). A callee that itself waits on something downstream
+ *   has latency this fix cannot attribute — capacity here might not be
+ *   where it is needed.
+ * - The edge must declare no retry. A retried edge's offered load falls as
+ *   the callee's failure rate falls, which is exactly the feedback loop
+ *   `solve.retry-storm` is scoped to search over instead.
+ *
+ * Both throw rather than guess. A third precondition is narrower but real:
+ * `timeoutMs` must be declared uniformly, not per segment — the solved
+ * `timeoutRate` this rule reads is attempt-weighted across segments, and
+ * inverting that against several different declared thresholds at once
+ * is not built.
+ */
+const capacityForTimeoutRate = (
+  rule: Rule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
+): { replicas: number; shardCount?: number } => {
+  if (subject.kind !== "edge") {
     throw new Error(
-      `resolveFix: "${rule.id}" has no capacity fix within reach for "${subject.id}" — offered load exceeds what any shard count can serve at this keySkew`,
+      `resolveFix: "${rule.id}"'s capacityForTimeoutRate value source needs an edge subject`,
     );
   }
-  const candidateShardCount = Math.floor((1 - keySkew) / headroom) + 1;
-  const neededShardCount = nudgedUntilItClears(candidateShardCount, (n) => n);
-  return { replicas: neededShardCount, shardCount: neededShardCount };
+  const edge = design.edges.find((candidate) => candidate.id === subject.id);
+  if (!edge) {
+    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
+  }
+  if (edge.retry !== undefined) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — a declared retry makes its offered load depend on the very capacity this fix would change`,
+    );
+  }
+  if (typeof edge.timeoutMs !== "number") {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — its timeoutMs is declared per segment, not as one uniform value`,
+    );
+  }
+  const timeoutMs = edge.timeoutMs;
+
+  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
+  if (!callee) {
+    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
+  }
+  const hasDownstreamWait = design.edges.some(
+    (candidate) => candidate.from.node === callee.id && isWaitEligible(candidate),
+  );
+  if (hasDownstreamWait) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${callee.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
+    );
+  }
+
+  const offeredRps = solution.nodes[callee.id]?.offeredRps;
+  if (offeredRps === undefined) {
+    throw new Error(`resolveFix: node "${callee.id}" has no solved state to read offeredRps from`);
+  }
+
+  const boundary = upperBoundOf(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
+  const resolved = resolveCapacity(callee, components.get(callee.component));
+
+  // `capacityFrom`'s own capacity math feeds `queueingFactor`'s congestion
+  // multiplier and the drain-time cap `walkNode` (`graph.ts`) computes for a
+  // bounded queue, replayed here for a candidate rather than for the
+  // callee's declared numbers. `shedAbove` still applies: a shedding node's
+  // SERVED rate — not its offered one — sets the operating point, exactly
+  // as it does in the real walk.
+  const clearsAt = (replicas: number, atShardCount: number): boolean => {
+    const effectiveRps = effectiveRpsFor(resolved, replicas, atShardCount);
+    if (effectiveRps <= 0) return false;
+    const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
+    const congestion = queueingFactor(servedRps / effectiveRps);
+    const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
+    const ownP99 = Math.min(
+      resolved.serviceTimeMs.p99 * congestion,
+      resolved.serviceTimeMs.p99 + drainMs,
+    );
+    const ownP50 = Math.min(
+      resolved.serviceTimeMs.p50 * congestion,
+      resolved.serviceTimeMs.p50 + drainMs,
+    );
+    return exceedance(ownP50, ownP99, timeoutMs) < boundary;
+  };
+
+  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
 };
 
 /**
@@ -347,8 +500,14 @@ export const resolveFix = (
       ];
     }
 
-    if (fix.valueFrom.kind === "capacityForUtilisation") {
-      const capacity = capacityForUtilisation(rule, subject, design, components, solution);
+    if (
+      fix.valueFrom.kind === "capacityForUtilisation" ||
+      fix.valueFrom.kind === "capacityForTimeoutRate"
+    ) {
+      const capacity =
+        fix.valueFrom.kind === "capacityForUtilisation"
+          ? capacityForUtilisation(rule, subject, design, components, solution)
+          : capacityForTimeoutRate(rule, subject, design, components, solution);
       const commands: Command[] = [
         { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
       ];
@@ -363,10 +522,10 @@ export const resolveFix = (
       return commands;
     }
 
-    // The remaining two `docs/MILESTONE-13.md` kinds name a real mechanism
-    // each, neither built yet — an honest "not yet wired" rather than
-    // falling through to a Tier 1a read that would silently ignore the
-    // authored `valueFrom` and compute the wrong number.
+    // The remaining kind — `capacitySearch` — names a real mechanism, not
+    // built yet — an honest "not yet wired" rather than falling through to
+    // a Tier 1a read that would silently ignore the authored `valueFrom`
+    // and compute the wrong number.
     throw new Error(
       `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
     );

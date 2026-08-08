@@ -4,10 +4,9 @@ severity: warn
 title: This breaker would be tripping
 
 message: >-
-  A fifth of the calls on this edge are timing out, and it declares a circuit
-  breaker — so in a real system this one would be opening. Assert how often
-  with an open fraction, or these numbers still show every call reaching the
-  callee.
+  A fifth of the calls on this edge are timing out — in a real system, the
+  circuit breaker it declares would be open. These numbers assume it never
+  trips.
 
 explain: >-
   A breaker is a thing that happens over TIME: it trips after enough failures
@@ -23,15 +22,22 @@ explain: >-
   trips, because that is the case being drawn. Either way, the tripping
   itself, the half-open probes and the recovery stay unreachable — that needs
   a clock this solver does not have.
+  None of that lowers the timeout rate itself, though — an open fraction only
+  makes the OTHER numbers honest about a breaker that is already tripping.
+  What actually clears this finding is capacity: room on the callee brings
+  its latency back under the timeout, which is what the fix below computes.
 
 match:
-  kind: all
-  of:
-    - kind: edge
-      where:
-        edge:
-          hasCircuitBreaker: true
-    - kind: edge
-      where:
-        edge:
-          timeoutRate: { gte: 0.2 }
+  kind: edge
+  where:
+    edge:
+      hasCircuitBreaker: true
+      timeoutRate: { gte: 0.2 }
+
+# Provably correct only when the callee's own latency explains the whole
+# timeout rate — a callee that itself waits on something further downstream
+# needs capacity there instead, which this fix cannot see, and it throws
+# rather than guess. docs/MILESTONE-13.md.
+fix:
+  field: to.replicas
+  valueFrom: { kind: capacityForTimeoutRate }

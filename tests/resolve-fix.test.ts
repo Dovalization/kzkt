@@ -333,6 +333,182 @@ describe("resolveFix", () => {
     expect(findingsFor(rule, repaired, 15)).toEqual([]);
   });
 
+  const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
+
+  it("breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Timing out",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [edge("client-api", "client", "api", { timeoutMs: 40, circuitBreaker: BREAKER })],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    expect(subject).toEqual({ kind: "edge", id: "client-api" });
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
+      { op: "setReplicas", nodeId: "api", replicas: 6 },
+    ]);
+
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
+    expect(findingsFor(rule, repaired, 4)).toEqual([]);
+  });
+
+  it("breaker.would-be-tripping: raises shardCount too, past the leader bound", () => {
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Timing out, sharded callee",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "db", component: "storage.nosql", replicas: 4 },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { fanout: 3, timeoutMs: 40, circuitBreaker: BREAKER }),
+      ],
+    };
+    const solution = solveDesign(design, 8);
+
+    const [finding] = findingsFor(rule, design, 8);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    expect(subject).toEqual({ kind: "edge", id: "api-db" });
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution)).toEqual([
+      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setParam", nodeId: "db", key: "shardCount", value: 5 },
+    ]);
+
+    const repaired = applyFix(design, resolveFix(rule, subject, design, COMPONENTS, solution));
+    expect(findingsFor(rule, repaired, 8)).toEqual([]);
+  });
+
+  it("breaker.would-be-tripping: throws rather than returning a fix that would not clear it", () => {
+    // A 2ms timeout is tighter than compute.app_server's own baseline p50
+    // (12ms) — no amount of capacity brings latency below the threshold.
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Timeout tighter than baseline latency",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [edge("client-api", "client", "api", { timeoutMs: 2, circuitBreaker: BREAKER })],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution)).toThrow(
+      /no capacity fix within reach/,
+    );
+  });
+
+  it("breaker.would-be-tripping: throws when the callee waits on something of its own", () => {
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Callee has its own downstream call",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "downstream", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 40, circuitBreaker: BREAKER }),
+        edge("api-downstream", "api", "downstream"),
+      ],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution)).toThrow(
+      /waits on something of its own/,
+    );
+  });
+
+  it("breaker.would-be-tripping: throws when the edge itself declares a retry", () => {
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Retried edge",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", {
+          timeoutMs: 40,
+          circuitBreaker: BREAKER,
+          retry: { attempts: 3 },
+        }),
+      ],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution)).toThrow(
+      /a declared retry makes its offered load depend/,
+    );
+  });
+
+  it("breaker.would-be-tripping: throws when timeoutMs is declared per segment", () => {
+    const rule = ruleFor("breaker.would-be-tripping");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Per-segment timeout",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", {
+          timeoutMs: { bySegment: { default: 40 } },
+          circuitBreaker: BREAKER,
+        }),
+      ],
+    };
+    const solution = solveDesign(design, 4);
+
+    const [finding] = findingsFor(rule, design, 4);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(() => resolveFix(rule, subject, design, COMPONENTS, solution)).toThrow(
+      /declared per segment/,
+    );
+  });
+
   it("datastore.hot-partition: throws rather than returning a fix that would not clear it", () => {
     // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shardCount
     // can cross (hottestShardShare approaches keySkew, never below it) —
