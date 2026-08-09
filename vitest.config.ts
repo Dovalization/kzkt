@@ -87,6 +87,12 @@ export default defineConfig({
           // delete a row another file's test just created. Sequential file
           // execution is what a truncate-and-own-the-table fixture needs.
           fileParallelism: false,
+          // Points `getPrisma()` at `.env.test`'s DATABASE_URL instead of
+          // `.env`'s, and refuses to run at all if the two are the same or
+          // `.env.test` is missing — see tests/setup-db.ts. Once, before
+          // this existed, this project's own dev database was the thing
+          // getting truncated.
+          setupFiles: ["tests/setup-db.ts"],
         },
       },
     ],

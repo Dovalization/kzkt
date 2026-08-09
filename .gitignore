@@ -8,3 +8,4 @@ storybook-static/
 *.local
 .env*.local
 .env
+.env.test
