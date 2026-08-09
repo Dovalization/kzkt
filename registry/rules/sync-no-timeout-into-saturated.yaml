@@ -14,11 +14,13 @@ explain: >-
   and its callers queue behind that. This is the shape a single overloaded
   dependency uses to take down everything upstream of it.
 
-  Retries can make this worse — `solve.retry-storm` is the sharper claim once
-  they are actually amplifying load onto the same saturated node — but they
-  are not the cause. This finding fires with no retry declared at all,
-  because the caller blocks on this exact call either way; the repair is a
-  timeout regardless of what a retry policy says.
+  Retries can make this worse — if one is declared here, `retry.without-timeout`
+  already names the unbounded-wait cost of that on its own, and
+  `solve.retry-storm` is the sharper claim still once retries are actually
+  amplifying load onto the same saturated node. But retries are not the
+  cause. This finding fires with no retry declared at all, because the
+  caller blocks on this exact call either way; the repair is a timeout
+  regardless of what a retry policy says.
 
 match:
   kind: edge
@@ -29,6 +31,14 @@ match:
       to:
         node:
           status: saturated
+
+# The callee's own status is a last-pass number at an unsettled solve, the
+# same reasoning `solve.retry-storm` already applies to its own solved-state
+# field.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
 
 # Same value source as retry.without-timeout, for the same reason — the
 # callee's own declared p99 is its healthy latency, independent of the

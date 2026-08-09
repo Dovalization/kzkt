@@ -535,6 +535,23 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(chain(6, 1), 8)).not.toContain("service.blocked-not-busy");
   });
 
+  it("blocked-not-busy: fires on a proxy holding synchronous calls open too, not just a service", () => {
+    // The rule shipped in Phase 3 against `archetype: service` alone, before
+    // `net.load_balancer` existed as a concurrency-bound proxy — same shape
+    // as the CASES entry above, a load balancer standing in for the app
+    // server it pins low on concurrency.
+    const proxyBlocked = design(
+      [
+        CLIENT,
+        { id: "lb", component: "net.load_balancer", replicas: 20, params: { concurrency: 32 } },
+        store(1),
+      ],
+      [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
+    );
+
+    expect(firedOn(proxyBlocked, 8)).toContain("service.blocked-not-busy");
+  });
+
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {
     // The discriminator. Without it this is another way of saying "busy".
     const even = design([CLIENT, store(1, { keySkew: 0 })], [edge("client-db", "client", "db")]);

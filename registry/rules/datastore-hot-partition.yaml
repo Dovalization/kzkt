@@ -39,6 +39,14 @@ match:
       utilisation: { gte: 1 }
       skewPenalty: { gte: 1.5 }
 
+# `utilisation` and `skewPenalty` are both last-pass numbers at an unsettled
+# solve, the same reasoning `solve.retry-storm` already applies to its own
+# solved-state field.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
+
 # Capacity clears `utilisation`, never `skewPenalty` — that one reduces to
 # `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely.
 # `keySkew` itself is off-limits as a fix: it is asserted the same way

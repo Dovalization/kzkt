@@ -27,12 +27,27 @@ explain: >-
   What actually clears this finding is capacity: room on the callee brings
   its latency back under the timeout, which is what the fix below computes.
 
+# Real breaker defaults trip around a 50% error rate (Hystrix, resilience4j);
+# latency-sensitive configs commonly go lower, 20-25%. 0.2 sits at the
+# sensitive end of that real range deliberately: this rule's own message
+# already hedges ("these numbers assume it never trips") rather than
+# asserting failure, so firing early — before every real config would agree
+# it tripped — is more useful than waiting for a threshold a lenient breaker
+# wouldn't reach.
 match:
   kind: edge
   where:
     edge:
       hasCircuitBreaker: true
       timeoutRate: { gte: 0.2 }
+
+# timeoutRate at an unsettled solve is the last pass, not a fixed point, the
+# same reasoning `solve.retry-storm` already applies to its own solved-state
+# field.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
 
 # Provably correct only when the callee's own latency explains the whole
 # timeout rate — a callee that itself waits on something further downstream

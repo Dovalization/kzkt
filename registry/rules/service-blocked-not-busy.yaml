@@ -4,7 +4,7 @@ severity: warn
 title: Blocked, not busy
 
 message: >-
-  This service is queueing while its own utilisation is low — its workers are
+  This node is queueing while its own utilisation is low — its workers are
   waiting, not working.
 
 explain: >-
@@ -14,10 +14,31 @@ explain: >-
   room. The number to read is not this node's percentage — it is what this
   node is waiting on.
 
+# `statusFrom` (src/simulation/solver/node.ts) marks a node `queueing` on
+# `utilisation >= 0.7 OR inFlightRatio >= 1` — two independent causes,
+# throughput and concurrency occupancy. Requiring `utilisation < 0.5` here
+# isolates the concurrency-bound case with a clean margin below that 0.7
+# ambiguity line, which is what makes "queueing" and "low utilisation" read
+# as a paradox rather than a contradiction — a node can only get here via
+# the concurrency branch.
+#
+# `archetype: [service, proxy]` because both model bounded `concurrency` the
+# same way — a proxy holding synchronous calls open exhibits the identical
+# symptom a service does. This rule shipped in Phase 3 against `service`
+# alone, before `net.api_gateway`/`net.load_balancer` existed as
+# concurrency-bound nodes; the match had gone stale as the registry grew.
 match:
   kind: node
   where:
     node:
-      archetype: service
+      archetype: [service, proxy]
       status: queueing
       utilisation: { lt: 0.5 }
+
+# This node's own utilisation and status are last-pass numbers at an
+# unsettled solve, the same reasoning `solve.retry-storm` already applies to
+# its own solved-state field.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
