@@ -43,6 +43,18 @@ import type { ResolvedCapacity } from "@/simulation/solver/node";
  * per candidate the search tries.
  */
 
+/**
+ * Thrown only for "the search exhausted its bound without clearing" — every
+ * other throw in this file means a rule declares a `fix` shape `resolveFix`
+ * was never taught to build, an authoring bug in the rule itself. This one
+ * means the mechanism worked and correctly found nothing capacity can do,
+ * `docs/MILESTONE-13.md`'s own tested case for both `datastore.hot-partition`
+ * and `breaker.would-be-tripping`. A caller resolving a fix on a user's
+ * behalf — `fix-preview.tsx` — needs to tell those apart: one is a message
+ * worth showing, the other is a bug worth crashing loudly over.
+ */
+export class FixUnreachable extends Error {}
+
 const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
   if (field.startsWith("from."))
     return { endpoint: "from", bareField: field.slice("from.".length) };
@@ -228,7 +240,7 @@ const searchCapacity = (
   clearsAt: (replicas: number, atShardCount: number) => boolean,
 ): { replicas: number; shardCount?: number } => {
   const noFixWithinReach = (): Error =>
-    new Error(
+    new FixUnreachable(
       `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
     );
 

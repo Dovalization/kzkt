@@ -14,7 +14,7 @@ import { solve } from "@/simulation/solver";
 
 import { useDesign } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
-import { nodeLabel } from "../node-label";
+import { edgeLabel, nodeLabel } from "../node-label";
 import { useSolution, useSolveInput } from "../solution-provider";
 
 import type { Design } from "@/design/design";
@@ -65,31 +65,26 @@ const MATERIAL = { p99Ms: 0.5, errorRate: 0.0005 };
  * it up there would print a truncated id for the one case the line is about.
  */
 const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] => {
-  const nameIn = (design: Design) => (id: string) => nodeLabel(id, design, REGISTRY);
-  const was = nameIn(before);
-  const now = nameIn(after);
-
-  const edgeIn = (design: Design, name: (id: string) => string) => (edgeId: string) => {
-    const edge = design.edges.find((each) => each.id === edgeId);
-    return edge ? `${name(edge.from.node)} → ${name(edge.to.node)}` : edgeId.slice(0, 8);
-  };
+  const labelBefore = (id: string) => nodeLabel(id, before, REGISTRY);
+  const labelAfter = (id: string) => nodeLabel(id, after, REGISTRY);
 
   return [
-    ...diff.nodesAdded.map((id) => `added ${now(id)}`),
-    ...diff.nodesRemoved.map((id) => `removed ${was(id)}`),
+    ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
+    ...diff.nodesRemoved.map((id) => `removed ${labelBefore(id)}`),
     ...diff.replicasChanged.map(
-      ({ nodeId, from, to }) => `${now(nodeId)} ×${from.toString()} → ×${to.toString()}`,
+      ({ nodeId, from, to }) => `${labelAfter(nodeId)} ×${from.toString()} → ×${to.toString()}`,
     ),
     ...diff.paramsChanged.map(
       ({ nodeId, key, from, to }) =>
-        `${now(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
+        `${labelAfter(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
           to === undefined ? "default" : String(to)
         }`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${edgeIn(after, now)(id)}`),
-    ...diff.edgesRemoved.map((id) => `disconnected ${edgeIn(before, was)(id)}`),
+    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, REGISTRY)}`),
+    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, REGISTRY)}`),
     ...diff.edgesChanged.map(
-      ({ edgeId, patch }) => `${edgeIn(after, now)(edgeId)} — ${Object.keys(patch).join(", ")}`,
+      ({ edgeId, patch }) =>
+        `${edgeLabel(edgeId, after, REGISTRY)} — ${Object.keys(patch).join(", ")}`,
     ),
     ...diff.groupsAdded.map((id) => `grouped ${id}`),
     ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),

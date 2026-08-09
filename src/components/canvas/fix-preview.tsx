@@ -3,8 +3,16 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { applyCommand } from "@/design/commands";
-import { resolveFixForFinding } from "@/design/fix";
+import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
 import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/registry/loader";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
@@ -14,11 +22,14 @@ import { solve } from "@/simulation/solver";
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { Readout } from "./inspector/readout";
+import { edgeLabel, nodeLabel } from "./node-label";
 import { useSolution, useSolveInput } from "./solution-provider";
 
+import type { Design, EdgePatch } from "@/design/design";
 import type { Command } from "@/design/history";
+import type { ComponentDef } from "@/registry/component";
 import type { Rule } from "@/registry/rule";
-import type { Finding } from "@/simulation/output";
+import type { Finding, FindingSubject } from "@/simulation/output";
 import type { FindingsComparison } from "@/simulation/rules/findings-pipeline";
 import type { SolveComparison } from "@/simulation/solve-diff";
 
@@ -29,9 +40,27 @@ import type { SolveComparison } from "@/simulation/solve-diff";
  * resolves to — `docs/MILESTONE-12.md`.
  *
  * Runs on click, not on render, and never touches the store until "Apply" —
- * the same non-committal shape `blast-radius.tsx` already uses for a
- * counterfactual question. This is not a counterfactual: confirming issues
- * a real `Command`, entering undo/diff/history exactly like a hand edit.
+ * the same non-committal property `blast-radius.tsx`'s own counterfactual
+ * already has. This is not a counterfactual: confirming issues a real
+ * `Command`, entering undo/diff/history exactly like a hand edit.
+ *
+ * Shown in a `Dialog` — the first one in this codebase. Every other preview
+ * here renders inline, and node properties were explicitly kept OUT of a
+ * modal twice over (`CLAUDE.md`, "Do not put node properties in a modal" —
+ * a popover and a toggling card were both built and both removed for that
+ * surface). Neither precedent quite fits here: a fix's own content — a full
+ * sentence, two readouts, two lists of cleared/introduced findings, and a
+ * real commit action — outgrew a findings-popover row expanding in place,
+ * and unlike a node's properties, a preview is one transient decision, not
+ * a workspace someone leaves open while working. Re-examine if a future
+ * preview needs the same weight; this is not a precedent for reaching for a
+ * modal elsewhere by default.
+ *
+ * `resolveFixForFinding` can throw `FixUnreachable` — a capacity search that
+ * genuinely found nothing, not a bug (`docs/MILESTONE-13.md`). `run` catches
+ * only that one type and shows its message in place of the numeric preview;
+ * anything else `resolveFix` throws is a rule authoring bug and still
+ * crashes loudly, on purpose.
  */
 
 interface FixPreviewProps {
@@ -45,76 +74,242 @@ interface Preview {
   findings: FindingsComparison;
 }
 
+/** What clicking "Preview fix" found — a resolved preview, or the message a
+ *  caught `FixUnreachable` carries. */
+type Outcome = { kind: "preview"; preview: Preview } | { kind: "unreachable"; message: string };
+
 const signed = (value: number, magnitude: string): string =>
   `${value >= 0 ? "+" : "−"}${magnitude}`;
 
 const signedFixed = (value: number, unit: string, digits = 0): string =>
   signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
 
+/** A param's own authored label ("Shards", "Key skew") rather than its raw
+ *  camelCase key — the same text the inspector already shows for this field. */
+const paramLabel = (
+  nodeId: string,
+  key: string,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string => {
+  const node = design.nodes.find((candidate) => candidate.id === nodeId);
+  const component = node ? components.get(node.component) : undefined;
+  return component?.params.find((param) => param.key === key)?.label ?? key;
+};
+
+/**
+ * A `patchEdge`'s one changed field, phrased in full — a lookup rather than
+ * an if-chain, since each field reads differently ("makes X asynchronous"
+ * vs. "sets the timeout on X to Yms") and a shared template would fit none
+ * of them well.
+ */
+const EDGE_PATCH_PHRASES: Record<string, (target: string, value: unknown) => string> = {
+  mode: (target, value) => `makes ${target} ${value === "async" ? "asynchronous" : "synchronous"}`,
+  timeoutMs: (target, value) => `sets the timeout on ${target} to ${String(value)}ms`,
+  fanout: (target, value) => `sets fan-out on ${target} to ${String(value)}`,
+};
+
+/** For any field a fix hasn't used yet — a plain description rather than
+ *  silence, so a future fix that patches something new still says what it did. */
+const describeUnknownPatchField = (key: string, target: string, value: unknown): string =>
+  `sets ${key} on ${target} to ${String(value)}`;
+
+const describeEdgePatch = (patch: EdgePatch, target: string): string => {
+  const [key, value] = Object.entries(patch)[0] ?? [];
+  if (key === undefined) return `changes ${target}`;
+
+  const phrase = EDGE_PATCH_PHRASES[key];
+  return phrase ? phrase(target, value) : describeUnknownPatchField(key, target, value);
+};
+
+/**
+ * One `Command` this file's fixes ever build, as a sentence someone can read
+ * without knowing what a `Command` is. Deliberately narrower than
+ * `design-diff.tsx`'s `changeLines`: that one reads a structural DIFF, whose
+ * `edgesChanged` carries only the field NAMES that moved, not their values
+ * (`EdgePatch` is minimal by construction — `src/design/diff.ts` — so there is
+ * no "from" to show). A fix's own `Command` already carries the exact new
+ * value, so describing it directly says more than re-deriving a diff would.
+ */
+const describeMutation = (
+  command: Command,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string => {
+  switch (command.op) {
+    case "setReplicas": {
+      const target = nodeLabel(command.nodeId, design, components);
+      return `sets replicas on ${target} to ${command.replicas}`;
+    }
+    case "setParam": {
+      const target = nodeLabel(command.nodeId, design, components);
+      const field = paramLabel(command.nodeId, command.key, design, components);
+      return `sets ${field} on ${target} to ${String(command.value)}`;
+    }
+    case "patchEdge": {
+      const target = edgeLabel(command.edgeId, design, components);
+      return describeEdgePatch(command.patch, target);
+    }
+    // The three cases above are the only ops a fix ever builds — everything
+    // else in `Command`'s union is a real op elsewhere in the app, just not
+    // one this file's `describeMutation` needs to have an opinion about.
+    default:
+      return "applies a change";
+  }
+};
+
+const describeCommand = (
+  command: Command,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string => {
+  const clauses =
+    command.op === "batch"
+      ? command.commands.map((sub) => describeMutation(sub, design, components))
+      : [describeMutation(command, design, components)];
+  const sentence = clauses.join(", and ");
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+};
+
+const subjectLabel = (
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string =>
+  subject.kind === "node"
+    ? nodeLabel(subject.id, design, components)
+    : edgeLabel(subject.id, design, components);
+
+/**
+ * `FixUnreachable`'s own message names its subject by raw id — accurate for
+ * a stack trace, unreadable in a dialog. Every `searchCapacity` caller shares
+ * the identical "why" tail, so this rebuilds the sentence from the finding's
+ * own subjects (already in hand — `resolveFixForFinding` was called with the
+ * same `finding`) resolved through the same `nodeLabel`/`edgeLabel` chain
+ * every other label in this file goes through, rather than parsing the
+ * thrown string.
+ */
+const describeUnreachable = (
+  finding: Pick<Finding, "subjects">,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string => {
+  const labels = finding.subjects.map((subject) => subjectLabel(subject, design, components));
+  return `No amount of capacity on ${labels.join(", ")} clears this — the offered load exceeds what any amount of capacity here can serve.`;
+};
+
 export function FixPreview({ finding, rule }: FixPreviewProps) {
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
   const designStore = useDesignStore();
-  const [preview, setPreview] = useState<Preview | undefined>(undefined);
+  const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
 
   const run = () => {
-    const command = resolveFixForFinding(rule, finding, input.design, REGISTRY, solution, input);
-    const { design: candidate } = applyCommand(input.design, command);
-    const after = solve({ ...input, design: candidate }, { components: REGISTRY });
-    const candidateFindings = collectFindings(
-      RULES,
-      ruleContext(candidate, after, REGISTRY, input.workload),
-    );
+    try {
+      const command = resolveFixForFinding(rule, finding, input.design, REGISTRY, solution, input);
+      const { design: candidate } = applyCommand(input.design, command);
+      const after = solve({ ...input, design: candidate }, { components: REGISTRY });
+      const candidateFindings = collectFindings(
+        RULES,
+        ruleContext(candidate, after, REGISTRY, input.workload),
+      );
 
-    setPreview({
-      command,
-      solves: compareSolves(solution, after),
-      findings: compareFindings(currentFindings, candidateFindings),
-    });
+      setOutcome({
+        kind: "preview",
+        preview: {
+          command,
+          solves: compareSolves(solution, after),
+          findings: compareFindings(currentFindings, candidateFindings),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof FixUnreachable)) throw error;
+      setOutcome({
+        kind: "unreachable",
+        message: describeUnreachable(finding, input.design, REGISTRY),
+      });
+    }
   };
 
   const apply = () => {
-    if (!preview) return;
-    designStore.getState().dispatch(preview.command, `applied fix: ${rule.title}`);
-    setPreview(undefined);
+    if (outcome?.kind !== "preview") return;
+    designStore.getState().dispatch(outcome.preview.command, `applied fix: ${rule.title}`);
+    setOutcome(undefined);
+  };
+
+  // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards
+  // the outcome rather than leaving a stale one behind for the dialog's next
+  // open. Named rather than inlined onto `onOpenChange`: `Dialog` calls it
+  // with `open` on every transition, not just on close.
+  const discardOutcomeIfClosed = (open: boolean): void => {
+    if (!open) setOutcome(undefined);
   };
 
   return (
-    <div className="flex flex-col gap-2 pt-1">
-      <Button variant="outline" size="sm" className="self-start" onClick={run}>
-        {preview ? "Preview again" : "Preview fix"}
+    <>
+      <Button variant="outline" size="sm" className="mt-1 self-start" onClick={run}>
+        Preview fix
       </Button>
 
-      {preview && (
-        <div className="flex flex-col gap-1">
-          <Readout
-            label="p99"
-            value={signedFixed(preview.solves.p99Ms, " ms")}
-            isWorse={preview.solves.p99Ms > 0}
-          />
-          <Readout
-            label="errors"
-            value={signedFixed(preview.solves.errorRate * 100, "%", 1)}
-            isWorse={preview.solves.errorRate > 0}
-          />
+      <Dialog open={outcome !== undefined} onOpenChange={discardOutcomeIfClosed}>
+        {outcome?.kind === "preview" && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{rule.title}</DialogTitle>
+            </DialogHeader>
 
-          {preview.findings.cleared.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              Clears: {preview.findings.cleared.map((cleared) => cleared.title).join(", ")}
+            <p className="text-sm text-foreground">
+              {describeCommand(outcome.preview.command, input.design, REGISTRY)}
             </p>
-          )}
-          {preview.findings.appeared.length > 0 && (
-            <p className="text-sm text-destructive">
-              Introduces: {preview.findings.appeared.map((appeared) => appeared.title).join(", ")}
-            </p>
-          )}
 
-          <Button size="sm" className="mt-1 self-start" onClick={apply}>
-            Apply fix
-          </Button>
-        </div>
-      )}
-    </div>
+            <div className="flex flex-col gap-1">
+              <Readout
+                label="p99"
+                value={signedFixed(outcome.preview.solves.p99Ms, " ms")}
+                isWorse={outcome.preview.solves.p99Ms > 0}
+              />
+              <Readout
+                label="errors"
+                value={signedFixed(outcome.preview.solves.errorRate * 100, "%", 1)}
+                isWorse={outcome.preview.solves.errorRate > 0}
+              />
+            </div>
+
+            {outcome.preview.findings.cleared.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Clears:{" "}
+                {outcome.preview.findings.cleared.map((cleared) => cleared.title).join(", ")}
+              </p>
+            )}
+            {outcome.preview.findings.appeared.length > 0 && (
+              <p className="text-sm text-destructive">
+                Introduces:{" "}
+                {outcome.preview.findings.appeared.map((appeared) => appeared.title).join(", ")}
+              </p>
+            )}
+
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+              <Button onClick={apply}>Apply fix</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+
+        {outcome?.kind === "unreachable" && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{rule.title}</DialogTitle>
+            </DialogHeader>
+
+            <p className="text-sm text-foreground">{outcome.message}</p>
+
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
   );
 }
