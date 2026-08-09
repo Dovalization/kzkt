@@ -10,6 +10,7 @@ import { readWriteSegmentsFrom, simpleWorkloadFrom } from "@/simulation/workload
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
 import { useScenario } from "../solution-provider";
+import { useTextBuffer } from "../use-text-buffer";
 import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
@@ -51,6 +52,11 @@ interface SimpleWorkloadFieldsProps {
   sourceOptions: readonly { id: string; label: string }[];
   onSourceChange: (source: string) => void;
   onCustomize: () => void;
+}
+
+interface HeadlineRpsFieldProps {
+  workload: WorkloadSpec;
+  onCommit: (next: WorkloadSpec) => void;
 }
 
 const RATE_OPTIONS = [
@@ -153,22 +159,7 @@ export function WorkloadPanel() {
 
   return (
     <section className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">Headline rps</span>
-        <Input
-          type="number"
-          className="font-mono"
-          min={0}
-          step={100}
-          value={typeof workload.rps === "number" ? workload.rps : 0}
-          onChange={(event) => {
-            commit({ ...workload, rps: Number(event.target.value) });
-          }}
-        />
-        <span className="text-sm text-muted-foreground/70">
-          What the slider multiplies. Share-based segments scale with it; fixed ones do not.
-        </span>
-      </label>
+      <HeadlineRpsField workload={workload} onCommit={commit} />
 
       {useAdvanced ? (
         <>
@@ -240,6 +231,43 @@ export function WorkloadPanel() {
 }
 
 /**
+ * Its own component, not an `<Input>` inline in `WorkloadPanel`, because
+ * `useTextBuffer` is a hook: `WorkloadPanel` returns early for a scenario's
+ * workload above this field's JSX, and a hook called after a conditional
+ * return breaks React's rule that every render call the same hooks in the
+ * same order.
+ */
+function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
+  const resolved = typeof workload.rps === "number" ? workload.rps : 0;
+  const { text, setText } = useTextBuffer(String(resolved));
+
+  const handleChange = (raw: string): void => {
+    setText(raw);
+    const parsed = Number(raw);
+    if (raw !== "" && !Number.isNaN(parsed)) onCommit({ ...workload, rps: parsed });
+  };
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Headline rps</span>
+      <Input
+        type="number"
+        className="font-mono"
+        min={0}
+        step={100}
+        value={text}
+        onChange={(event) => {
+          handleChange(event.target.value);
+        }}
+      />
+      <span className="text-sm text-muted-foreground/70">
+        What the slider multiplies. Share-based segments scale with it; fixed ones do not.
+      </span>
+    </label>
+  );
+}
+
+/**
  * The common case: one entry point, one number, and a read/write split that
  * lives in the traffic bar now — beside the slider that scales the same load,
  * rather than behind a selection you have to clear first. What is left here is
@@ -281,14 +309,6 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
     });
   };
 
-  const setRateAmount = (raw: string) => {
-    const amount = Number(raw);
-    onChange(index, {
-      ...trafficSegment,
-      rate: isShare ? { share: amount / 100 } : { rps: amount },
-    });
-  };
-
   const setKind = (value: string) => {
     onChange(index, { ...trafficSegment, kind: value === "write" ? "write" : "read" });
   };
@@ -296,6 +316,19 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
   const rateAmount = (): number => {
     if ("share" in trafficSegment.rate) return Math.round(trafficSegment.rate.share * 100);
     return typeof trafficSegment.rate.rps === "number" ? trafficSegment.rate.rps : 0;
+  };
+
+  const { text: rateText, setText: setRateText } = useTextBuffer(String(rateAmount()));
+
+  const handleRateAmountChange = (raw: string): void => {
+    setRateText(raw);
+    const amount = Number(raw);
+    if (raw !== "" && !Number.isNaN(amount)) {
+      onChange(index, {
+        ...trafficSegment,
+        rate: isShare ? { share: amount / 100 } : { rps: amount },
+      });
+    }
   };
 
   return (
@@ -366,9 +399,9 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
             className="font-mono"
             min={0}
             step={isShare ? 5 : 100}
-            value={rateAmount()}
+            value={rateText}
             onChange={(event) => {
-              setRateAmount(event.target.value);
+              handleRateAmountChange(event.target.value);
             }}
           />
         </label>

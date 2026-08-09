@@ -3,6 +3,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 
+import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 
 import type { ParamSpec } from "@/registry/component";
@@ -16,6 +17,8 @@ interface ParamFieldProps {
   value: ParamValue | undefined;
   onChange: (value: ParamValue) => void;
 }
+
+type NumberSpec = Extract<ParamSpec, { kind: "number" }>;
 
 /**
  * One parameter, rendered by its `kind`.
@@ -32,19 +35,7 @@ const FIELDS: {
     onChange: (value: ParamValue) => void;
   }) => ReactNode;
 } = {
-  number: ({ spec, value, onChange }) => (
-    <Input
-      type="number"
-      className="font-mono"
-      min={spec.min}
-      max={spec.max}
-      step={spec.step ?? 1}
-      value={typeof value === "number" ? value : spec.default}
-      onChange={(event) => {
-        onChange(Number(event.target.value));
-      }}
-    />
-  ),
+  number: NumberField,
 
   enum: ({ spec, value, onChange }) => (
     <FieldSelect
@@ -90,5 +81,38 @@ export function ParamField({ spec, value, onChange }: ParamFieldProps) {
       <Field spec={spec} value={value} onChange={onChange} />
       {spec.help && <span className="text-sm text-muted-foreground/70">{spec.help}</span>}
     </label>
+  );
+}
+
+function NumberField({
+  spec,
+  value,
+  onChange,
+}: {
+  spec: NumberSpec;
+  value: ParamValue | undefined;
+  onChange: (value: ParamValue) => void;
+}) {
+  const resolved = typeof value === "number" ? value : spec.default;
+  const { text, setText } = useTextBuffer(String(resolved));
+
+  const handleChange = (raw: string): void => {
+    setText(raw);
+    const parsed = Number(raw);
+    if (raw !== "" && !Number.isNaN(parsed)) onChange(parsed);
+  };
+
+  return (
+    <Input
+      type="number"
+      className="font-mono"
+      min={spec.min}
+      max={spec.max}
+      step={spec.step ?? 1}
+      value={text}
+      onChange={(event) => {
+        handleChange(event.target.value);
+      }}
+    />
   );
 }

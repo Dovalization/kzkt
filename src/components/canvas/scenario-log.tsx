@@ -14,11 +14,11 @@ import { cn } from "@/shared/utils/cn";
 import { useAttempts } from "./attempt-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution } from "./solution-provider";
+import { useTextBuffer } from "./use-text-buffer";
 
 import type { Slo } from "@/scenario/scenario";
 import type { SloReading } from "@/scenario/slo";
 import type { Verdict } from "@/scenario/verdict";
-import type { ChangeEvent } from "react";
 
 /**
  * The problem you are working on, pinned to the corner of the board.
@@ -74,6 +74,11 @@ interface ObjectiveRowProps {
   reading: SloReading;
 }
 
+interface CostRateFieldProps {
+  costRate: number | undefined;
+  onCostRateChange: (value: number | undefined) => void;
+}
+
 export function ScenarioLog() {
   const scenario = useScenario();
   const solution = useSolution();
@@ -89,11 +94,6 @@ export function ScenarioLog() {
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;
   const hasCostObjective = scenario.slos.some((slo) => slo.metric === "costMonthly");
-
-  const handleCostRateChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.valueAsNumber;
-    interaction.getState().setCostRate(Number.isNaN(value) ? undefined : value);
-  };
 
   return (
     <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg border border-border bg-card/80 backdrop-blur-sm">
@@ -163,20 +163,12 @@ export function ScenarioLog() {
                     is what makes the row below read `not modelled` rather than
                     a rate nobody chose. */}
                 {hasCostObjective && (
-                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <DollarSign aria-hidden className="size-3.5 shrink-0" />
-                    <span className="flex-1">per cost unit·mo</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={costRate ?? ""}
-                      placeholder="rate"
-                      aria-label="Dollars per cost unit, per month"
-                      onChange={handleCostRateChange}
-                      className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground tabular-nums"
-                    />
-                  </label>
+                  <CostRateField
+                    costRate={costRate}
+                    onCostRateChange={(value) => {
+                      interaction.getState().setCostRate(value);
+                    }}
+                  />
                 )}
 
                 {readings.map((reading) => (
@@ -217,6 +209,46 @@ export function ScenarioLog() {
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Its own component, not an `<input>` inline in `ScenarioLog`, because
+ * `useTextBuffer` is a hook: `ScenarioLog` returns early for no scenario
+ * above this field's JSX, and a hook called after a conditional return
+ * breaks React's rule that every render call the same hooks in the same
+ * order.
+ */
+function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
+  const { text, setText } = useTextBuffer(String(costRate ?? ""));
+
+  const handleChange = (raw: string): void => {
+    setText(raw);
+    if (raw === "") {
+      onCostRateChange(undefined);
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isNaN(parsed)) onCostRateChange(parsed);
+  };
+
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      <DollarSign aria-hidden className="size-3.5 shrink-0" />
+      <span className="flex-1">per cost unit·mo</span>
+      <input
+        type="number"
+        min={0}
+        step={1}
+        value={text}
+        placeholder="rate"
+        aria-label="Dollars per cost unit, per month"
+        onChange={(event) => {
+          handleChange(event.target.value);
+        }}
+        className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground tabular-nums"
+      />
+    </label>
   );
 }
 

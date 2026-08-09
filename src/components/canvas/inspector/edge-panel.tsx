@@ -8,8 +8,9 @@ import { formatRps } from "@/shared/lib/format";
 import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
-import { nodeLabel } from "../node-label";
+import { edgeLabel, nodeLabel } from "../node-label";
 import { useSolvedDesign } from "../solution-provider";
+import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { Readout } from "./readout";
 
@@ -32,6 +33,11 @@ interface EdgePanelProps {
 interface SegmentFieldSpec {
   label: string;
   min: number;
+  /** Whole numbers everywhere except a field whose own domain is fractional
+   *  — `Share (%)`, kept to two decimal places below. Chrome's native
+   *  `<input type="number">` rejects a typed "." outright when `step` is a
+   *  whole number, so this is a real input constraint, not a display nicety. */
+  step?: number;
   hint: string;
   placeholder?: string;
   valueFor: (segmentId: string) => number | "";
@@ -193,6 +199,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
        */
       label: "Share (%)",
       min: 0,
+      step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
       valueFor: (segmentId) =>
         Math.round(forSegmentOr<number>(edge.share, segmentId, 1) * 10000) / 100,
@@ -227,10 +234,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-base">{edge.label ?? "Edge"}</h2>
         {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
-        <p className="text-sm text-muted-foreground">
-          {nodeLabel(edge.from.node, design, REGISTRY)} →{" "}
-          {nodeLabel(edge.to.node, design, REGISTRY)}
-        </p>
+        <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, REGISTRY)}</p>
       </header>
 
       <Separator />
@@ -358,6 +362,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 }
 
 function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldProps) {
+  const { text, setText } = useTextBuffer(String(field.valueFor(trafficSegment.id)));
+
+  const handleChange = (raw: string): void => {
+    setText(raw);
+    field.onValueChange(trafficSegment.id, raw);
+  };
+
   return (
     <label className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">
@@ -368,11 +379,11 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
         type="number"
         className="font-mono"
         min={field.min}
-        step={1}
+        step={field.step ?? 1}
         placeholder={field.placeholder ?? ""}
-        value={field.valueFor(trafficSegment.id)}
+        value={text}
         onChange={(event) => {
-          field.onValueChange(trafficSegment.id, event.target.value);
+          handleChange(event.target.value);
         }}
       />
       <span className="text-sm text-muted-foreground/70">{field.hint}</span>
