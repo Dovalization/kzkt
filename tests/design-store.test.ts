@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { canonicalDesignForm } from "@/design/content-hash";
 import { canRedo, canUndo, createDesignStore, designAt } from "@/design/store";
@@ -58,6 +58,28 @@ describe("dispatch", () => {
     design.getState().dispatch({ op: "addNode", node: node("cache") }, "added cache");
 
     expect(seen).toEqual([3]);
+  });
+
+  it("rejects a command that does not hold against the design, rather than crashing", () => {
+    // `commands.ts` throws `CommandError` for exactly this — a stale node id,
+    // the kind a race between two dispatches could produce. Uncaught, this
+    // would propagate out of the event handler that called `dispatch` and
+    // crash the whole page, the same way `FixUnreachable` once did
+    // (`fix-preview.tsx`) before that got its own handling.
+    const design = store();
+    const designBefore = design.getState().design;
+    const loggedError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const scaleAGhost: Command = { op: "setReplicas", nodeId: "ghost", replicas: 4 };
+
+    expect(() => {
+      design.getState().dispatch(scaleAGhost, "scaled a node that isn't there");
+    }).not.toThrow();
+
+    expect(design.getState().design).toBe(designBefore);
+    expect(design.getState().history).toHaveLength(0);
+    expect(loggedError).toHaveBeenCalledOnce();
+
+    loggedError.mockRestore();
   });
 });
 

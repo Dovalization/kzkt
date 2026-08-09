@@ -161,47 +161,61 @@ export function createDesignStore(
 
     dispatch: (command, label, options = {}) => {
       const state = get();
-      const result = applyCommand(state.design, command);
 
-      // Editing after an undo discards what was undone. The alternative is a
-      // history tree, which is a real design and not this one: it needs a way
-      // to show branches and choose between them, and nobody asked to.
-      const kept = state.history.slice(0, state.cursor + 1);
+      // A thrown `CommandError` means the caller dispatched a command that
+      // does not hold against the current design — a stale reference from a
+      // race, or a genuine bug, never a reachable domain outcome the way
+      // `FixUnreachable` is (`fix-preview.tsx`). Loud rather than silent,
+      // since a swallowed bug is worse than a visible one, but scoped to
+      // this one dispatch rather than the whole page: the throw happens
+      // before `set` below ever runs, so catching it here means
+      // design/history/cursor are exactly what they were before this
+      // dispatch was attempted — nothing to roll back.
+      try {
+        const result = applyCommand(state.design, command);
 
-      // A drag is one edit, not forty. Without this a single node drag left a
-      // history entry per frame, so undoing it took as many presses as the
-      // drag took to make. The key is minted per gesture by the caller, so two
-      // drags of the same node never fold into each other.
-      const isSameGestureAsLast =
-        options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
-      // Nothing was discarded, so the entry about to be folded into is the one
-      // the last dispatch wrote. After an undo it is not — that entry is still
-      // ahead of the cursor, and folding into it would rewrite a future the
-      // user stepped back from.
-      const isAtHistoryTip = kept.length === state.history.length;
-      const hasSomethingToFoldInto = kept.length > 0;
+        // Editing after an undo discards what was undone. The alternative is
+        // a history tree, which is a real design and not this one: it needs
+        // a way to show branches and choose between them, and nobody asked to.
+        const kept = state.history.slice(0, state.cursor + 1);
 
-      const shouldFoldIntoPrevious =
-        isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
+        // A drag is one edit, not forty. Without this a single node drag left
+        // a history entry per frame, so undoing it took as many presses as
+        // the drag took to make. The key is minted per gesture by the
+        // caller, so two drags of the same node never fold into each other.
+        const isSameGestureAsLast =
+          options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
+        // Nothing was discarded, so the entry about to be folded into is the
+        // one the last dispatch wrote. After an undo it is not — that entry
+        // is still ahead of the cursor, and folding into it would rewrite a
+        // future the user stepped back from.
+        const isAtHistoryTip = kept.length === state.history.length;
+        const hasSomethingToFoldInto = kept.length > 0;
 
-      const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
-      const seq = base.length + 1;
+        const shouldFoldIntoPrevious =
+          isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
 
-      const entry: HistoryEntry = {
-        seq,
-        at: now(),
-        command,
-        label,
-        ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
-      };
+        const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
+        const seq = base.length + 1;
 
-      set({
-        design: result.design,
-        history: [...base, entry],
-        cursor: base.length,
-        coalesceKey: options.coalesceKey,
-        dirty: mergeDirty(state.dirty, result.dirty),
-      });
+        const entry: HistoryEntry = {
+          seq,
+          at: now(),
+          command,
+          label,
+          ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
+        };
+
+        set({
+          design: result.design,
+          history: [...base, entry],
+          cursor: base.length,
+          coalesceKey: options.coalesceKey,
+          dirty: mergeDirty(state.dirty, result.dirty),
+        });
+      } catch (error) {
+        console.error(`dispatch: "${label}" rejected —`, error);
+      }
     },
 
     undo: () => {
