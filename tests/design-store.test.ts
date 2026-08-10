@@ -421,3 +421,76 @@ describe("load", () => {
     expect([...design.getState().dirty.nodes].sort()).toEqual(["api", "client", "worker"]);
   });
 });
+
+describe("readOnly", () => {
+  const readOnlyStore = (design: Design = chain()) =>
+    createDesignStore(design, createDefaultWorkload("client"), {
+      now: () => "2026-01-01T00:00:00.000Z",
+      readOnly: true,
+    });
+
+  it("ignores a dispatch instead of applying it", () => {
+    const design = readOnlyStore();
+    design.getState().dispatch(scale(4), "scaled api to 4");
+
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+    expect(design.getState().history).toEqual([]);
+  });
+
+  it("leaves undo and redo as no-ops", () => {
+    // A read-only store can never actually accumulate history — `dispatch`
+    // above is what would, and it's already blocked — so this exercises the
+    // guard's safety (no throw, no state change) rather than a scenario the
+    // app itself can reach.
+    const design = readOnlyStore();
+
+    design.getState().undo();
+    design.getState().redo();
+
+    expect(design.getState().history).toEqual([]);
+    expect(design.getState().cursor).toBe(-1);
+  });
+
+  it("ignores setWorkload", () => {
+    const design = readOnlyStore();
+    const before = design.getState().workload;
+
+    design.getState().setWorkload(createDefaultWorkload("api"));
+
+    expect(design.getState().workload).toBe(before);
+  });
+
+  it("still allows load, since that is how the document is seeded at all", () => {
+    const design = readOnlyStore();
+    const replacement: Design = { ...chain(), title: "Replacement" };
+
+    design.getState().load(replacement);
+
+    expect(design.getState().design.title).toBe("Replacement");
+  });
+
+  it("starts with no rejection to report", () => {
+    expect(readOnlyStore().getState().readOnlyRejection).toBeNull();
+  });
+
+  it("records a rejection with the label of what was attempted", () => {
+    const design = readOnlyStore();
+
+    design.getState().dispatch(scale(4), "scaled api to 4");
+
+    expect(design.getState().readOnlyRejection).toEqual({
+      label: "scaled api to 4",
+      seq: 1,
+    });
+  });
+
+  it("bumps seq on every rejection, even a repeat of the same label", () => {
+    const design = readOnlyStore();
+
+    design.getState().undo();
+    design.getState().undo();
+    design.getState().redo();
+
+    expect(design.getState().readOnlyRejection).toEqual({ label: "redo", seq: 3 });
+  });
+});

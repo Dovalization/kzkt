@@ -72,6 +72,26 @@ export interface DesignStoreState {
   /** Accumulates across dispatches until the renderer takes it. */
   dirty: DirtySet;
 
+  /**
+   * Fixed for the store's lifetime — a viewer's role, threaded in once at
+   * creation from the server-computed `designRoleFor`. `dispatch`/`undo`/
+   * `redo`/`setWorkload` all no-op under it rather than the UI hiding every
+   * control that would call them: a stray dispatch from anywhere in the
+   * tree stays inert, which hiding controls alone cannot promise.
+   */
+  readOnly: boolean;
+  /**
+   * Set whenever a gated method above is rejected for being read-only — a
+   * signal for a React-layer listener to show, e.g. a toast, not a value this
+   * store interprets itself. Deliberately not a toast call from in here: this
+   * module has to stay driveable with no React and no UI library mounted at
+   * all (headless tests, a future CLI), so it can describe a rejection but
+   * never decide how one is shown. `seq` rather than a boolean so the same
+   * label rejected twice in a row is still two distinct events a `useEffect`
+   * keyed on it will fire for.
+   */
+  readOnlyRejection: { label: string; seq: number } | null;
+
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
@@ -87,6 +107,8 @@ export type DesignStore = StoreApi<DesignStoreState>;
 export interface DesignStoreOptions {
   /** Injected because `HistoryEntry.at` is a clock, and a clock in a test is a flake. */
   now?: () => string;
+  /** Defaults `false` — every caller but a viewer-role design page. */
+  readOnly?: boolean;
 }
 
 /**
@@ -149,141 +171,172 @@ export function createDesignStore(
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
+  const readOnly = options.readOnly ?? false;
 
-  return createStore<DesignStoreState>()((set, get) => ({
-    base: initial,
-    design: initial,
-    workload: initialWorkload,
-    history: [],
-    cursor: -1,
-    coalesceKey: undefined,
-    dirty: emptyDirty(),
+  return createStore<DesignStoreState>()((set, get) => {
+    /** The one place `readOnly` is reported — see `readOnlyRejection`'s own doc comment. */
+    const rejectReadOnly = (label: string) => {
+      console.warn(`${label}: ignored — this design is read-only`);
+      set((state) => ({
+        readOnlyRejection: { label, seq: (state.readOnlyRejection?.seq ?? 0) + 1 },
+      }));
+    };
 
-    dispatch: (command, label, options = {}) => {
-      const state = get();
+    return {
+      base: initial,
+      design: initial,
+      workload: initialWorkload,
+      history: [],
+      cursor: -1,
+      coalesceKey: undefined,
+      dirty: emptyDirty(),
+      readOnly,
+      readOnlyRejection: null,
 
-      // A thrown `CommandError` means the caller dispatched a command that
-      // does not hold against the current design — a stale reference from a
-      // race, or a genuine bug, never a reachable domain outcome the way
-      // `FixUnreachable` is (`fix-preview.tsx`). Loud rather than silent,
-      // since a swallowed bug is worse than a visible one, but scoped to
-      // this one dispatch rather than the whole page: the throw happens
-      // before `set` below ever runs, so catching it here means
-      // design/history/cursor are exactly what they were before this
-      // dispatch was attempted — nothing to roll back.
-      try {
-        const result = applyCommand(state.design, command);
+      dispatch: (command, label, options = {}) => {
+        const state = get();
+        if (state.readOnly) {
+          rejectReadOnly(label);
+          return;
+        }
 
-        // Editing after an undo discards what was undone. The alternative is
-        // a history tree, which is a real design and not this one: it needs
-        // a way to show branches and choose between them, and nobody asked to.
-        const kept = state.history.slice(0, state.cursor + 1);
+        // A thrown `CommandError` means the caller dispatched a command that
+        // does not hold against the current design — a stale reference from a
+        // race, or a genuine bug, never a reachable domain outcome the way
+        // `FixUnreachable` is (`fix-preview.tsx`). Loud rather than silent,
+        // since a swallowed bug is worse than a visible one, but scoped to
+        // this one dispatch rather than the whole page: the throw happens
+        // before `set` below ever runs, so catching it here means
+        // design/history/cursor are exactly what they were before this
+        // dispatch was attempted — nothing to roll back.
+        try {
+          const result = applyCommand(state.design, command);
 
-        // A drag is one edit, not forty. Without this a single node drag left
-        // a history entry per frame, so undoing it took as many presses as
-        // the drag took to make. The key is minted per gesture by the
-        // caller, so two drags of the same node never fold into each other.
-        const isSameGestureAsLast =
-          options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
-        // Nothing was discarded, so the entry about to be folded into is the
-        // one the last dispatch wrote. After an undo it is not — that entry
-        // is still ahead of the cursor, and folding into it would rewrite a
-        // future the user stepped back from.
-        const isAtHistoryTip = kept.length === state.history.length;
-        const hasSomethingToFoldInto = kept.length > 0;
+          // Editing after an undo discards what was undone. The alternative is
+          // a history tree, which is a real design and not this one: it needs
+          // a way to show branches and choose between them, and nobody asked to.
+          const kept = state.history.slice(0, state.cursor + 1);
 
-        const shouldFoldIntoPrevious =
-          isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
+          // A drag is one edit, not forty. Without this a single node drag left
+          // a history entry per frame, so undoing it took as many presses as
+          // the drag took to make. The key is minted per gesture by the
+          // caller, so two drags of the same node never fold into each other.
+          const isSameGestureAsLast =
+            options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
+          // Nothing was discarded, so the entry about to be folded into is the
+          // one the last dispatch wrote. After an undo it is not — that entry
+          // is still ahead of the cursor, and folding into it would rewrite a
+          // future the user stepped back from.
+          const isAtHistoryTip = kept.length === state.history.length;
+          const hasSomethingToFoldInto = kept.length > 0;
 
-        const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
-        const seq = base.length + 1;
+          const shouldFoldIntoPrevious =
+            isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
 
-        const entry: HistoryEntry = {
-          seq,
-          at: now(),
-          command,
-          label,
-          ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
-        };
+          const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
+          const seq = base.length + 1;
+
+          const entry: HistoryEntry = {
+            seq,
+            at: now(),
+            command,
+            label,
+            ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
+          };
+
+          set({
+            design: result.design,
+            history: [...base, entry],
+            cursor: base.length,
+            coalesceKey: options.coalesceKey,
+            dirty: mergeDirty(state.dirty, result.dirty),
+          });
+        } catch (error) {
+          console.error(`dispatch: "${label}" rejected —`, error);
+        }
+      },
+
+      undo: () => {
+        const state = get();
+        if (state.readOnly) {
+          rejectReadOnly("undo");
+          return;
+        }
+        const undone = state.history[state.cursor];
+        if (!undone) return;
+
+        const previous = designAt(state, state.cursor - 1);
+
+        set({
+          design: previous,
+          cursor: state.cursor - 1,
+          // What an undo repaints is exactly what the command touched, so
+          // re-applying it to the design underneath recovers the set. Cheaper
+          // than carrying a dirty set on `HistoryEntry`, which is a persisted
+          // schema type and has no business holding a rendering concern.
+          dirty: mergeDirty(state.dirty, applyCommand(previous, undone.command).dirty),
+        });
+      },
+
+      redo: () => {
+        const state = get();
+        if (state.readOnly) {
+          rejectReadOnly("redo");
+          return;
+        }
+        const next = state.history[state.cursor + 1];
+        if (!next) return;
+
+        const result = applyCommand(state.design, next.command);
 
         set({
           design: result.design,
-          history: [...base, entry],
-          cursor: base.length,
-          coalesceKey: options.coalesceKey,
+          cursor: state.cursor + 1,
           dirty: mergeDirty(state.dirty, result.dirty),
         });
-      } catch (error) {
-        console.error(`dispatch: "${label}" rejected —`, error);
-      }
-    },
+      },
 
-    undo: () => {
-      const state = get();
-      const undone = state.history[state.cursor];
-      if (!undone) return;
+      setWorkload: (workload) => {
+        if (get().readOnly) {
+          rejectReadOnly("change the traffic model");
+          return;
+        }
+        set({ workload });
+      },
 
-      const previous = designAt(state, state.cursor - 1);
+      load: (design, workload) => {
+        // A workload names its source node, so a design arriving from anywhere
+        // else can leave that name pointing at nothing — and a dangling source
+        // injects no traffic at all, which reads as a broken solver rather
+        // than a broken reference. Re-point rather than refuse: the traffic
+        // model is not the document, and losing it to a reload would be worse.
+        //
+        // Re-pointed whether the workload came WITH the design or was already
+        // here. An incoming one used to be taken verbatim, which was safe only
+        // while no incoming one existed: both storage paths now carry a workload,
+        // so a design saved before a node was deleted arrives naming it.
+        const incoming = workload ?? get().workload;
 
-      set({
-        design: previous,
-        cursor: state.cursor - 1,
-        // What an undo repaints is exactly what the command touched, so
-        // re-applying it to the design underneath recovers the set. Cheaper
-        // than carrying a dirty set on `HistoryEntry`, which is a persisted
-        // schema type and has no business holding a rendering concern.
-        dirty: mergeDirty(state.dirty, applyCommand(previous, undone.command).dirty),
-      });
-    },
+        set({
+          workload: repointedWorkload(incoming, design),
+          base: design,
+          design,
+          history: [],
+          cursor: -1,
+          coalesceKey: undefined,
+          // A whole document arriving means everything on screen is stale,
+          // including whatever the outgoing design had drawn.
+          dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
+        });
+      },
 
-    redo: () => {
-      const state = get();
-      const next = state.history[state.cursor + 1];
-      if (!next) return;
-
-      const result = applyCommand(state.design, next.command);
-
-      set({
-        design: result.design,
-        cursor: state.cursor + 1,
-        dirty: mergeDirty(state.dirty, result.dirty),
-      });
-    },
-
-    setWorkload: (workload) => set({ workload }),
-
-    load: (design, workload) => {
-      // A workload names its source node, so a design arriving from anywhere
-      // else can leave that name pointing at nothing — and a dangling source
-      // injects no traffic at all, which reads as a broken solver rather
-      // than a broken reference. Re-point rather than refuse: the traffic
-      // model is not the document, and losing it to a reload would be worse.
-      //
-      // Re-pointed whether the workload came WITH the design or was already
-      // here. An incoming one used to be taken verbatim, which was safe only
-      // while no incoming one existed: both storage paths now carry a workload,
-      // so a design saved before a node was deleted arrives naming it.
-      const incoming = workload ?? get().workload;
-
-      set({
-        workload: repointedWorkload(incoming, design),
-        base: design,
-        design,
-        history: [],
-        cursor: -1,
-        coalesceKey: undefined,
-        // A whole document arriving means everything on screen is stale,
-        // including whatever the outgoing design had drawn.
-        dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
-      });
-    },
-
-    takeDirty: () => {
-      const { dirty } = get();
-      set({ dirty: emptyDirty() });
-      return dirty;
-    },
-  }));
+      takeDirty: () => {
+        const { dirty } = get();
+        set({ dirty: emptyDirty() });
+        return dirty;
+      },
+    };
+  });
 }
 
 export const canUndo = (state: DesignStoreState): boolean => state.cursor >= 0;

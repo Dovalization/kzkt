@@ -603,6 +603,7 @@ const BOOLEAN_PROP_EXCEPTIONS = new Set([
   "passed",
   "pending",
   "published",
+  "readOnly",
   "required",
   "selected",
   "valid",

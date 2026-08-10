@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 
 import { saveDesign as saveDesignAction } from "@/app/designs/actions";
 import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
+import { toast } from "@/components/ui/toast";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { startCloudAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
@@ -45,6 +46,8 @@ interface DesignProviderProps {
    * is what makes the difference visible here rather than only in routing.
    */
   isSignedIn?: boolean;
+  /** Threaded straight to `createDesignStore` — see `DesignStoreState.readOnly`. */
+  readOnly?: boolean;
 }
 
 /**
@@ -78,13 +81,18 @@ const initialDocument = (scene: CanvasScene) => {
   return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
-export function DesignProvider({ children, scene, isSignedIn = true }: DesignProviderProps) {
+export function DesignProvider({
+  children,
+  scene,
+  isSignedIn = true,
+  readOnly = false,
+}: DesignProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene);
-    return createDesignStore(design, workload);
+    return createDesignStore(design, workload, { readOnly });
   });
 
   /**
@@ -126,6 +134,11 @@ export function DesignProvider({ children, scene, isSignedIn = true }: DesignPro
    * is the whole reason it takes one as a parameter.
    */
   useEffect(() => {
+    // Nothing to flush: `dispatch`/`setWorkload` are no-ops on a read-only
+    // store, so the document never actually changes and this would only
+    // ever call a Server Action that's going to reject it anyway.
+    if (readOnly) return undefined;
+
     if (scene.name === "design") {
       const { id } = scene.design;
       return startCloudAutosave(store, async (design, workload) => {
@@ -142,7 +155,34 @@ export function DesignProvider({ children, scene, isSignedIn = true }: DesignPro
     }
 
     return undefined;
-  }, [store, scene, isSignedIn]);
+  }, [store, scene, isSignedIn, readOnly]);
+
+  /**
+   * Turns a rejected read-only mutation into visible feedback. The store
+   * itself only ever describes a rejection (`readOnlyRejection`) — it stays
+   * driveable with no React and no toast library mounted at all, which a
+   * headless test or a future CLI both need. This is the one place that
+   * decides what a rejection actually looks like.
+   *
+   * `store.subscribe` rather than `useDesign`: this effect needs the previous
+   * value to tell a new rejection from the one already handled, and a
+   * selector hook only ever hands a component the current one.
+   */
+  useEffect(() => {
+    if (!readOnly) return undefined;
+
+    return store.subscribe((state, previous) => {
+      const rejection = state.readOnlyRejection;
+      if (!rejection || rejection.seq === previous.readOnlyRejection?.seq) return;
+      // `rejection.label` names the specific action for the console warning
+      // the store itself already logged — a reader doesn't need "scaled to
+      // 2" spelled out here too, just that editing isn't available at all.
+      toast.add({
+        title: "You don't have permission to edit this design",
+        type: "error",
+      });
+    });
+  }, [store, readOnly]);
 
   useEffect(() => {
     if (!shouldExposeStoreOnWindow) return;

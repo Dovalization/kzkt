@@ -1,5 +1,7 @@
 import "./globals.css";
 
+import { Toaster } from "@/components/ui/toast";
+
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -25,7 +27,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

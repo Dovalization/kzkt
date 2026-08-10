@@ -40,11 +40,18 @@ interface CanvasProvidersProps {
   scene: CanvasScene;
   /** Threaded to `DesignProvider` and `AttemptProvider`, the two that persist. */
   isSignedIn?: boolean;
+  /** Threaded to `DesignProvider` alone — see `DesignStoreState.readOnly`. */
+  readOnly?: boolean;
 }
 
-export function CanvasProviders({ children, scene, isSignedIn = true }: CanvasProvidersProps) {
+export function CanvasProviders({
+  children,
+  scene,
+  isSignedIn = true,
+  readOnly = false,
+}: CanvasProvidersProps) {
   return (
-    <DesignProvider scene={scene} isSignedIn={isSignedIn}>
+    <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
       <InteractionProvider>
         <SolutionProvider>
           <AttemptProvider isSignedIn={isSignedIn}>
