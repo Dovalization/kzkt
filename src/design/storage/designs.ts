@@ -172,12 +172,19 @@ export async function deleteDesign(userId: string, id: string): Promise<boolean>
   return count > 0;
 }
 
+export interface DesignAccessCollaborator {
+  userId: string;
+  role: CollaboratorRole;
+  name: string | null;
+  email: string | null;
+}
+
 export interface DesignAccess {
   userId: string;
   title: string;
   visibility: DesignVisibility;
   publicRole: CollaboratorRole | null;
-  collaborators: { userId: string; role: CollaboratorRole }[];
+  collaborators: DesignAccessCollaborator[];
 }
 
 /**
@@ -188,19 +195,36 @@ export interface DesignAccess {
  * observable to the caller — this is what makes an unscoped read safe to hand
  * back even though the check that follows hasn't run yet. `title` rides along
  * because the one caller that needs to notify someone (`inviteCollaborator`)
- * would otherwise need a second query for it.
+ * would otherwise need a second query for it. `collaborators[].name`/`email`
+ * ride along the same way for `SharePanel`, which lists them by name — only
+ * `designRoleFor` reads `userId`/`role` off these, and it ignores the rest.
  */
 export async function getDesignAccess(id: string): Promise<DesignAccess | null> {
-  return getPrisma().design.findUnique({
+  const row = await getPrisma().design.findUnique({
     where: { id },
     select: {
       userId: true,
       title: true,
       visibility: true,
       publicRole: true,
-      collaborators: { select: { userId: true, role: true } },
+      collaborators: {
+        select: { userId: true, role: true, user: { select: { name: true, email: true } } },
+      },
     },
   });
+  if (row === null) return null;
+
+  return {
+    ...row,
+    // Prisma nests the joined row under `user`; flattened here so a caller
+    // never has to know a `DesignCollaborator` and a `User` are two tables.
+    collaborators: row.collaborators.map((collaborator) => ({
+      userId: collaborator.userId,
+      role: collaborator.role,
+      name: collaborator.user.name,
+      email: collaborator.user.email,
+    })),
+  };
 }
 
 /**

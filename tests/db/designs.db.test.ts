@@ -238,7 +238,9 @@ describe("sharing management", () => {
     expect(await addCollaborator(alice.id, hers.id, bob.id, "viewer")).toBe(true);
 
     const access = await getDesignAccess(hers.id);
-    expect(access?.collaborators).toEqual([{ userId: bob.id, role: "viewer" }]);
+    expect(access?.collaborators).toEqual([
+      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email },
+    ]);
   });
 
   it("re-inviting updates the role instead of duplicating a row", async () => {
@@ -253,7 +255,9 @@ describe("sharing management", () => {
     await addCollaborator(alice.id, hers.id, bob.id, "editor");
 
     const access = await getDesignAccess(hers.id);
-    expect(access?.collaborators).toEqual([{ userId: bob.id, role: "editor" }]);
+    expect(access?.collaborators).toEqual([
+      { userId: bob.id, role: "editor", name: bob.name, email: bob.email },
+    ]);
   });
 
   it("does not let a viewer invite another collaborator", async () => {
@@ -270,7 +274,7 @@ describe("sharing management", () => {
 
     expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(false);
     expect((await getDesignAccess(hers.id))?.collaborators).toEqual([
-      { userId: bob.id, role: "viewer" },
+      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email },
     ]);
   });
 
