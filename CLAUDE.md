@@ -271,7 +271,13 @@ matches nothing enforces nothing, silently.
 
 Don't resolve these silently — flag them.
 
-- Project name
+- ~~Project name~~ — **resolved (2026-08-10): KZKT** (read "Kaskat"). Chosen for the same
+  reason Sentry, Lighthouse and Notion read as legible names in their categories — a real
+  or near-real word, not an invented string that only means something once the product
+  fills it in. Spelled without vowels (same trick as Flickr/Tumblr, taken one step
+  further) specifically to clear `kaskat.com`, already held by an unrelated dairy-products
+  company. Not a signal about visual direction — the dark spatial vector aesthetic below
+  is unchanged; this was a naming decision only.
 - Whether open-sourcing is still worth doing at all, now that schema-as-standard is
   dropped (`docs/DESIGN.md` §2, 2026-08-07) and the only reason left is
   credibility/portfolio value — a career reason, not a product one, the same shape as
