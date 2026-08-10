@@ -7,7 +7,7 @@
     "dev": "next dev",
     "predev": "prisma generate && pnpm build:registry",
     "build": "next build",
-    "prebuild": "prisma generate && pnpm build:registry",
+    "prebuild": "prisma generate && prisma migrate deploy && pnpm build:registry",
     "build:registry": "tsx scripts/build-registry.ts",
     "start": "next start",
     "typecheck": "tsc --noEmit",
