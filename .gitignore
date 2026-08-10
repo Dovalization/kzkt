@@ -9,3 +9,5 @@ storybook-static/
 .env*.local
 .env
 .env.test
+.vercel
+.env*
