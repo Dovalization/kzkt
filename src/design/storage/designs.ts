@@ -93,8 +93,20 @@ export async function listDesigns(userId: string): Promise<DesignSummary[]> {
   });
 }
 
+/**
+ * Readable by the owner, an invited collaborator of any role, or anyone at
+ * all once `visibility` is `"public"` — that last branch does not check
+ * `publicRole`, because even a viewer-capped public link still has to read
+ * the design to view it. `publicRole` only gates the write path, in
+ * `saveDesign` below.
+ */
 export async function getDesign(userId: string, id: string): Promise<DesignRecord | null> {
-  const row = await getPrisma().design.findFirst({ where: { id, userId } });
+  const row = await getPrisma().design.findFirst({
+    where: {
+      id,
+      OR: [{ userId }, { collaborators: { some: { userId } } }, { visibility: "public" }],
+    },
+  });
   return row === null ? null : parseRow(row);
 }
 
@@ -125,15 +137,30 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
     return parseRow(created);
   }
 
+  // Writable by the owner, an editor-role collaborator, or a public link
+  // whose ceiling is `"editor"` — a viewer-capped public link falls through
+  // all three and updates zero rows, same as a stranger would.
   const { count } = await getPrisma().design.updateMany({
-    where: { id: input.id, userId: input.userId },
+    where: {
+      id: input.id,
+      OR: [
+        { userId: input.userId },
+        { collaborators: { some: { userId: input.userId, role: "editor" } } },
+        { visibility: "public", publicRole: "editor" },
+      ],
+    },
     data: record,
   });
 
   return count === 0 ? null : getDesign(input.userId, input.id);
 }
 
-/** False when the design is not the caller's, or does not exist. */
+/**
+ * False when the design is not the caller's, or does not exist. Owner-only,
+ * deliberately narrower than `saveDesign` — an invited or public editor can
+ * change a design's content but not remove the row entirely. Flagged as an
+ * assumption in the plan this shipped from, not a settled product decision.
+ */
 export async function deleteDesign(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
   return count > 0;

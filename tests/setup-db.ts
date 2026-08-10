@@ -45,3 +45,22 @@ if (testDatabaseUrl === liveDatabaseUrl) {
     ".env.test's DATABASE_URL is identical to .env's. tests/db/**/*.db.test.ts truncate `users`/`design` on every run, which would wipe the same database your dev server uses. Point .env.test at a separate database.",
   );
 }
+
+/**
+ * A different database *name* on the same `prisma dev` server is not enough
+ * — verified directly on 2026-08-10 that this local server does not actually
+ * isolate databases by name: a row written through one database name was
+ * immediately visible through another on the same port. The string check
+ * above would have passed anyway, since the two URLs differ in the path
+ * segment. Same port is what actually means "same underlying storage" on
+ * this tool, so that's the check that catches it. See .env.test.example for
+ * how to run .env.test's Postgres as a separate `prisma dev` server.
+ */
+if (
+  liveDatabaseUrl !== undefined &&
+  new URL(testDatabaseUrl).port === new URL(liveDatabaseUrl).port
+) {
+  throw new Error(
+    ".env.test's DATABASE_URL uses the same port as .env's. On this project's local prisma dev server, different database names on the same port do not actually isolate storage, so tests/db/**/*.db.test.ts's truncation would still reach .env's database. Run .env.test's Postgres as a separate `prisma dev --name <name> --port <port>` server — see .env.test.example.",
+  );
+}

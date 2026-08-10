@@ -111,6 +111,116 @@ describe("design ownership", () => {
     expect(await getDesign(alice.id, hers.id)).toBeNull();
   });
 
+  it("lets an invited collaborator read but not overwrite as a viewer", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await prisma.designCollaborator.create({
+      data: { designId: hers.id, userId: bob.id, role: "viewer" },
+    });
+
+    expect(await getDesign(bob.id, hers.id)).not.toBeNull();
+
+    const attempt = await saveDesign({
+      userId: bob.id,
+      id: hers.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Bob tried"),
+    });
+    expect(attempt).toBeNull();
+    expect((await getDesign(alice.id, hers.id))?.title).toBe("Alice's");
+  });
+
+  it("lets an invited editor read and overwrite", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await prisma.designCollaborator.create({
+      data: { designId: hers.id, userId: bob.id, role: "editor" },
+    });
+
+    const updated = await saveDesign({
+      userId: bob.id,
+      id: hers.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Bob edited"),
+    });
+
+    expect(updated?.title).toBe("Bob edited");
+    // Ownership does not transfer just because an editor saved it.
+    expect((await prisma.design.findUniqueOrThrow({ where: { id: hers.id } })).userId).toBe(
+      alice.id,
+    );
+  });
+
+  it("does not let an editor collaborator delete the design", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await prisma.designCollaborator.create({
+      data: { designId: hers.id, userId: bob.id, role: "editor" },
+    });
+
+    expect(await deleteDesign(bob.id, hers.id)).toBe(false);
+    expect(await getDesign(alice.id, hers.id)).not.toBeNull();
+  });
+
+  it("respects a public link's role ceiling for an uninvited caller", async () => {
+    const alice = await createUser("alice@example.test");
+    const stranger = await createUser("stranger@example.test");
+    const viewerLink = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Viewer link"),
+    });
+    await prisma.design.update({
+      where: { id: viewerLink.id },
+      data: { visibility: "public", publicRole: "viewer" },
+    });
+
+    expect(await getDesign(stranger.id, viewerLink.id)).not.toBeNull();
+    expect(
+      await saveDesign({
+        userId: stranger.id,
+        id: viewerLink.id,
+        design: createSeedDesign(() => crypto.randomUUID(), "Stranger tried"),
+      }),
+    ).toBeNull();
+
+    const editorLink = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Editor link"),
+    });
+    await prisma.design.update({
+      where: { id: editorLink.id },
+      data: { visibility: "public", publicRole: "editor" },
+    });
+
+    const edited = await saveDesign({
+      userId: stranger.id,
+      id: editorLink.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Stranger edited"),
+    });
+    expect(edited?.title).toBe("Stranger edited");
+  });
+
+  it("keeps a private design invisible to a stranger", async () => {
+    const alice = await createUser("alice@example.test");
+    const stranger = await createUser("stranger@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+
+    expect(await getDesign(stranger.id, hers.id)).toBeNull();
+  });
+
   it("lists only the caller's designs", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
