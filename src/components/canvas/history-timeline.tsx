@@ -9,6 +9,7 @@ import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
 
+import { DesignDiff } from "./design-diff";
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useSolveInput } from "./solution-provider";
@@ -132,6 +133,13 @@ export function HistoryTimeline() {
   const reading = points.find((point) => point.cursor === cursor);
 
   const pin = (at: number) => {
+    // The current point against itself is always "no change" — every number
+    // and the structural diff both agree on that before you click, so there is
+    // nothing a comparison could tell you. Left alone, `reading`'s label and
+    // the popover's trigger say the identical thing beside each other for no
+    // reason: "changed edge mode" next to "changed edge mode".
+    if (at === cursor) return;
+
     // Clicking the pinned point clears it. A comparison you cannot put down is
     // a mode, and this is a question.
     interaction.getState().setComparisonCursor(comparisonCursor === at ? undefined : at);
@@ -139,50 +147,74 @@ export function HistoryTimeline() {
 
   return (
     <section className="history-timeline flex flex-col gap-1 border-t border-border bg-card px-4 py-2">
-      <header className="flex items-baseline gap-3 text-sm text-muted-foreground">
-        <span className="shrink-0">Timeline</span>
-        {hidden > 0 && (
-          <span className="shrink-0 text-muted-foreground/70">
-            {`last ${points.length.toString()} of ${(history.length + 1).toString()}`}
-          </span>
-        )}
+      <header className="flex flex-col gap-1">
+        {/* A section label above its own row, matching "Where it gives way"
+            and "Compared with X" — everything else here answers to it, so it
+            reads as a heading rather than as one more item sharing the row
+            with the reading and the numbers it used to run into. */}
+        <span className="text-sm tracking-wide text-muted-foreground uppercase">Timeline</span>
 
-        {reading && (
-          <span className="min-w-0 truncate text-foreground">
-            {reading.label}
-            <span className="ml-2 font-mono text-muted-foreground">
-              {formatLatency(reading.p99)}
+        <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
+          {hidden > 0 && (
+            <span className="shrink-0 text-muted-foreground/70">
+              {`last ${points.length.toString()} of ${(history.length + 1).toString()}`}
             </span>
-            <span
-              className={cn(
-                "ml-2 font-mono",
-                reading.errorRate >= ERROR_FLOOR ? "text-destructive" : "text-muted-foreground",
+          )}
+
+          {reading && (
+            <span className="min-w-0 truncate text-foreground">
+              {/* One label or two joined by an arrow, never both side by
+                  side. "scaled to 2" pinned beside "scaled to 3" current used
+                  to read as the same word twice — both come from the
+                  timeline's own generic edit vocabulary — so the pin is
+                  folded into this span's own reading instead of sitting
+                  beside it as a second one. Unpinned, this is exactly the
+                  plain label it always was. */}
+              {comparisonCursor === undefined ? (
+                reading.label
+              ) : (
+                <DesignDiff currentLabel={reading.label} />
               )}
-            >
-              {`${formatErrorRate(reading.errorRate)} errors`}
+              <span className="ml-2 font-mono text-muted-foreground">
+                {formatLatency(reading.p99)}
+              </span>
+              <span
+                className={cn(
+                  "ml-2 font-mono",
+                  reading.errorRate >= ERROR_FLOOR ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {`${formatErrorRate(reading.errorRate)} errors`}
+              </span>
+              {/* Right beside the reading it qualifies, not pinned to the far
+                  edge — "5.1% errors @ 1.5×" is one sentence about one point,
+                  and the gap that used to separate them read as if the
+                  traffic factor were a fact about the whole strip rather than
+                  about this number. Says what the numbers are answers to,
+                  because they are not the numbers the board showed at the
+                  time. */}
+              <span className="ml-2 font-mono text-muted-foreground/70">
+                {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+                {isCatchingUp && " …"}
+              </span>
             </span>
-            {/* Right beside the reading it qualifies, not pinned to the far
-                edge — "5.1% errors @ 1.5×" is one sentence about one point,
-                and the gap that used to separate them read as if the traffic
-                factor were a fact about the whole strip rather than about
-                this number. Says what the numbers are answers to, because
-                they are not the numbers the board showed at the time. */}
-            <span className="ml-2 font-mono text-muted-foreground/70">
-              {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
-              {isCatchingUp && " …"}
-            </span>
-          </span>
-        )}
+          )}
 
-        {/* The same reading, unpinned from a point — reachable only when
-            `reading` itself is not: the cursor sits behind the `MAX_POINTS`
-            window this strip can show, so there is no label to be beside. */}
-        {!reading && (
-          <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
-            {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
-            {isCatchingUp && " …"}
-          </span>
-        )}
+          {/* The same reading, unpinned from a point — reachable only when
+              `reading` itself is not: the cursor sits behind the
+              `MAX_POINTS` window this strip can show, so there is no label to
+              be beside. A pin still needs somewhere to show itself here, with
+              no current label to join it to. */}
+          {!reading && (
+            <>
+              <DesignDiff />
+              <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
+                {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
+                {isCatchingUp && " …"}
+              </span>
+            </>
+          )}
+        </div>
       </header>
 
       {history.length === 0 ? (

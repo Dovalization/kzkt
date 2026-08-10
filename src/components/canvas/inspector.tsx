@@ -3,7 +3,6 @@
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 
 import { useDesign } from "./design-provider";
-import { DesignDiff } from "./inspector/design-diff";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
@@ -58,11 +57,5 @@ export function Inspector() {
     );
   }
 
-  // Renders nothing unless a timeline point is pinned.
-  return (
-    <div className="flex flex-col">
-      <DesignDiff />
-      <TrafficSweep />
-    </div>
-  );
+  return <TrafficSweep />;
 }

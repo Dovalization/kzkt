@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+
+import { GitCompare } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 import { designAt } from "@/design/store";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
@@ -17,10 +19,10 @@ import { cn } from "@/shared/utils/cn";
 import { compareSolves } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 
-import { useDesign } from "../design-provider";
-import { useInteraction, useInteractionStore } from "../interaction-provider";
-import { edgeLabel, nodeLabel } from "../node-label";
-import { useSolution, useSolveInput } from "../solution-provider";
+import { useDesign } from "./design-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { edgeLabel, nodeLabel } from "./node-label";
+import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design } from "@/design/design";
 import type { DesignDiff } from "@/design/diff";
@@ -42,7 +44,44 @@ import type { DesignDiff } from "@/design/diff";
  * Two questions, in the order they get asked. Did it help — the solved deltas,
  * first, because that is why anyone pinned a point. Then what changed, which is
  * the structural diff and the thing you act on.
+ *
+ * Lives beside the timeline rather than in the inspector's empty state now.
+ * The pin comes from a bar in the timeline, and the inspector is
+ * selection-driven — click a node mid-comparison and the sidebar used to swap
+ * to that node's panel, taking the comparison off screen while the pin stayed
+ * live in state. A popover anchored to the strip that made the pin stays
+ * reachable regardless of what else is selected, the same reasoning
+ * `findings-summary.tsx` moved on.
+ *
+ * **Two states, not one.** `comparisonCursor` is the pin and outlives the
+ * popover — it is store state, read by the timeline's own bars to draw the
+ * ring around whichever one is pinned. `isOpen` is only whether the detail is
+ * showing right now. Collapsing them was tried first and undid the reason
+ * this moved: an outside click closing the popover would have to mean either
+ * "closed, still pinned" or "unpinned", and `comparisonCursor` can only say
+ * one of those. Selecting a node is an outside click, so the version that
+ * cleared the pin on close unpinned the comparison the moment you clicked
+ * anything to inspect it — the exact loss this file exists to stop. `Clear`
+ * is the one control that unpins; the trigger and outside-click only ever
+ * toggle `isOpen`, which is why `handleOpenChange` is `setIsOpen` directly.
  */
+
+interface DesignDiffProps {
+  /**
+   * The timeline's own current-point label, folded into the trigger as
+   * "pinned → current" instead of sitting beside it as a second, separately
+   * rendered label. Two readings in the timeline's own header row — "scaled
+   * to 2" pinned, "scaled to 3" current — read as one repeated the moment
+   * they're adjacent, since both come from the same generic vocabulary of
+   * edit labels. The arrow is what a reader already parses as "these are two
+   * different points" everywhere else this shape appears — `DeltaRow` below,
+   * `changeLines`' own replica-count lines — so reusing it here costs nothing
+   * new to learn. Optional because the current point can fall outside
+   * `HistoryTimeline`'s own `MAX_POINTS` window, in which case there is no
+   * current label to join with and this prints alone.
+   */
+  currentLabel?: string;
+}
 
 interface DeltaRowProps {
   label: string;
@@ -94,7 +133,7 @@ const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] 
   ];
 };
 
-export function DesignDiff() {
+export function DesignDiff({ currentLabel }: DesignDiffProps) {
   const comparisonCursor = useInteraction((state) => state.comparisonCursor);
   const interaction = useInteractionStore();
 
@@ -124,15 +163,55 @@ export function DesignDiff() {
     };
   }, [comparisonCursor, base, history, input, solution]);
 
+  const [isOpen, setIsOpen] = useState(false);
+  // Which cursor `isOpen` last reacted to, so a fresh pin — including
+  // re-pinning a different bar while this one is showing — opens the popover
+  // without a second click, the same immediacy the sidebar version had for
+  // free. Adjusting state during render rather than `useEffect`: this only
+  // ever needs to happen before the JSX below reads `isOpen`, never after.
+  const [lastOpenedCursor, setLastOpenedCursor] = useState(comparisonCursor);
+  if (comparisonCursor !== lastOpenedCursor) {
+    setLastOpenedCursor(comparisonCursor);
+    if (comparisonCursor !== undefined) setIsOpen(true);
+  }
+
   if (!comparison) return null;
 
   const { diff, moved, system, label, before } = comparison;
   const lines = changeLines(diff, before, input.design);
 
+  const clearComparison = () => {
+    interaction.getState().setComparisonCursor(undefined);
+  };
+
   return (
-    <>
-      <Separator />
-      <section className="flex flex-col gap-3 p-4">
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={
+              currentLabel === undefined
+                ? `Compared with ${label} — click to view`
+                : `Compared with ${label}, now at ${currentLabel} — click to view`
+            }
+            className="inline-flex min-w-0 shrink-0 items-center gap-1.5 align-baseline text-muted-foreground hover:text-foreground"
+          />
+        }
+      >
+        <GitCompare aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">
+          {label}
+          {currentLabel !== undefined && (
+            <>
+              <span className="mx-1 text-muted-foreground/40">→</span>
+              {currentLabel}
+            </>
+          )}
+        </span>
+      </PopoverTrigger>
+
+      <PopoverContent side="top" align="start" sideOffset={8} className="w-96 max-w-none gap-3">
         <header className="flex items-baseline justify-between gap-2">
           <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
             {`Compared with ${label}`}
@@ -141,9 +220,7 @@ export function DesignDiff() {
             variant="ghost"
             size="xs"
             className="shrink-0 text-muted-foreground"
-            onClick={() => {
-              interaction.getState().setComparisonCursor(undefined);
-            }}
+            onClick={clearComparison}
           >
             Clear
           </Button>
@@ -194,8 +271,8 @@ export function DesignDiff() {
           <h4 className="text-sm text-muted-foreground/70">What changed</h4>
           <ChangeList diff={diff} lines={lines} />
         </div>
-      </section>
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }
 
