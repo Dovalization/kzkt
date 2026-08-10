@@ -1,0 +1,234 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { Toast as ToastPrimitive } from "@base-ui/react/toast";
+import { CircleCheck, Info, Loader2, OctagonX, TriangleAlert, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
+import { cn } from "@/shared/utils/cn";
+
+import type { ReactNode } from "react";
+
+/**
+ * Base UI's own Toast primitive rather than a third-party toast package —
+ * every other `ui/` file already builds on `@base-ui/react` (`popover.tsx`,
+ * `select.tsx`, …), and it ships its own toast queue, so a separate package
+ * would add a dependency for something already in the box.
+ *
+ * `toast` is Base UI's own "global manager" pattern: created once here and
+ * handed to `<Toaster/>`'s `Provider`, it's importable from anywhere —
+ * `design-provider.tsx`'s store subscription calls `toast.add(...)` with no
+ * hook and no component of its own.
+ *
+ * Colours, icon system and content structure are ported from shadcn's own
+ * `bases/base/ui/toast.tsx` registry source (fetched directly — the docs
+ * page doesn't render the full component). The transform/stacking math is
+ * NOT: that version anchors a bottom-right pile with a peek-behind effect
+ * and per-edge swipe-exit transforms, all of it oriented around toasts
+ * entering from below. This app centers a toast over the canvas and wants
+ * it fading in from above instead, so the motion is simpler and
+ * purpose-built rather than shadcn's multi-toast stacking arithmetic
+ * adapted to point the other way.
+ */
+export const toast = ToastPrimitive.createToastManager();
+
+/**
+ * Base UI's own `Provider` default, not overridden — mirrored here only so
+ * `ToastProgress`'s bar can't show a different duration than the actual
+ * dismiss for a toast added with no explicit `timeout`.
+ */
+const DEFAULT_TOAST_TIMEOUT_MS = 5000;
+
+function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+  return (
+    <ToastPrimitive.Viewport
+      data-slot="toast-viewport"
+      // Positioned in `globals.css` (`.toast-viewport`): centered on the
+      // canvas rather than the full viewport, same reasoning as the grid
+      // rule beside `.workspace`.
+      className={cn(
+        "toast-viewport pointer-events-none fixed top-4 z-50 flex w-full max-w-lg flex-col items-center gap-2 outline-hidden",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+  return (
+    <ToastPrimitive.Root
+      data-slot="toast"
+      className={cn(
+        // No separate `border`: a bare one defaults its color to
+        // `currentColor`, which against `text-popover-foreground` in a dark
+        // theme reads as a stark white outline. `popover.tsx` already
+        // settled this — a ring, not a border, is this app's convention for
+        // edge definition on floating dark chrome.
+        "pointer-events-auto relative w-fit max-w-md overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-hidden select-none",
+        "transition-[transform,opacity] duration-300 ease-out",
+        "data-starting-style:-translate-y-2 data-starting-style:opacity-0",
+        "data-ending-style:opacity-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * How long until this toast auto-dismisses, shrinking from full width — the
+ * real `Progress` primitive (`components/ui/progress.tsx`), not a hand-rolled
+ * bar. Base UI's own docs animate `Progress.Indicator` by giving it a
+ * `transition-[width]` class and just changing `value`; there's no built-in
+ * "count down to zero over N ms" mode, so this drives that itself: start at
+ * 100, flip to 0 one frame after mount so the transition has two distinct
+ * values to interpolate between, and set the transition's OWN duration to
+ * the toast's `timeout` inline, since a class can't carry a runtime value.
+ */
+function ToastProgress({ timeout }: { timeout: number }) {
+  const [value, setValue] = useState(100);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setValue(0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  if (timeout <= 0) return null;
+
+  return (
+    <Progress value={value} className="absolute inset-x-0 bottom-0">
+      <ProgressTrack className="h-1 rounded-none bg-transparent">
+        <ProgressIndicator
+          className="transition-[width] ease-linear"
+          style={{ transitionDuration: `${String(timeout)}ms` }}
+        />
+      </ProgressTrack>
+    </Progress>
+  );
+}
+
+function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
+  return (
+    <ToastPrimitive.Content
+      data-slot="toast-content"
+      className={cn("flex items-center gap-3 p-4", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
+  return (
+    <ToastPrimitive.Title
+      data-slot="toast-title"
+      className={cn("text-sm font-medium", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastDescription({ className, ...props }: ToastPrimitive.Description.Props) {
+  return (
+    <ToastPrimitive.Description
+      data-slot="toast-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastAction({
+  className,
+  render = <Button variant="outline" size="sm" />,
+  ...props
+}: ToastPrimitive.Action.Props) {
+  return (
+    <ToastPrimitive.Action
+      data-slot="toast-action"
+      render={render}
+      className={cn("shrink-0", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastClose({
+  className,
+  children,
+  render = <Button variant="ghost" size="icon-sm" />,
+  ...props
+}: ToastPrimitive.Close.Props) {
+  return (
+    <ToastPrimitive.Close
+      data-slot="toast-close"
+      aria-label="Close toast"
+      render={render}
+      className={cn(
+        "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
+        className,
+      )}
+      {...props}
+    >
+      {children ?? <X aria-hidden className="size-4" />}
+    </ToastPrimitive.Close>
+  );
+}
+
+const TOAST_ICON: Record<string, ReactNode> = {
+  success: <CircleCheck aria-hidden className="size-4" />,
+  info: <Info aria-hidden className="size-4" />,
+  warning: <TriangleAlert aria-hidden className="size-4" />,
+  error: <OctagonX aria-hidden className="size-4 text-destructive" />,
+  loading: <Loader2 aria-hidden className="size-4 animate-spin" />,
+};
+
+function ToastIcon({ type }: { type: string | undefined }) {
+  const icon = type ? TOAST_ICON[type] : undefined;
+  if (!icon) return null;
+
+  return (
+    <span data-slot="toast-icon" className="shrink-0">
+      {icon}
+    </span>
+  );
+}
+
+function ToastList() {
+  const { toasts } = ToastPrimitive.useToastManager();
+
+  return toasts.map((item) => (
+    <Toast key={item.id} toast={item}>
+      <ToastContent>
+        <ToastIcon type={item.type} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <ToastTitle className={item.type === "error" ? "text-destructive" : undefined} />
+          <ToastDescription />
+        </div>
+        <ToastAction />
+        <ToastClose />
+      </ToastContent>
+      <ToastProgress timeout={item.timeout ?? DEFAULT_TOAST_TIMEOUT_MS} />
+    </Toast>
+  ));
+}
+
+function Toaster({ toastManager = toast, ...props }: Partial<ToastPrimitive.Provider.Props>) {
+  return (
+    <ToastPrimitive.Provider toastManager={toastManager} {...props}>
+      <ToastPrimitive.Portal>
+        <ToastViewport>
+          <ToastList />
+        </ToastViewport>
+      </ToastPrimitive.Portal>
+    </ToastPrimitive.Provider>
+  );
+}
+
+export { Toaster };
