@@ -29,7 +29,6 @@ import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
-import { LegendPopover } from "./legend-popover";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
@@ -396,7 +395,6 @@ export function Board() {
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeStatusTooltip hostRef={hostRef} />
       <EdgeHoverTooltip hostRef={hostRef} />
-      <LegendPopover />
       <ScenarioLog />
       {insertion && (
         <InsertionMenu

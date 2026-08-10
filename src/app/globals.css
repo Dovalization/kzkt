@@ -53,6 +53,19 @@
   --input: oklch(0.91 0.022 240 / 14%);
   --ring: oklch(0.65 0.11 235 / 40%);
 
+  /*
+   * The inspector's own palette, for `components/ui/sidebar.tsx`. Aliased
+   * onto the existing card/border/accent tokens rather than given new
+   * values — the inspector already read as `bg-card` before it became a
+   * `Sidebar`, and this keeps it looking exactly the same.
+   */
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--card-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-ring: var(--ring);
+
   /* Canvas-side. The ground is darker than the chrome so the board recedes. */
   --canvas-field: #0a0f1a;
   --canvas-grid-major: #38bdf8;
@@ -95,6 +108,13 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+
   --color-canvas-field: var(--canvas-field);
 
   --font-sans: var(--font-sans);
@@ -124,28 +144,89 @@ body {
  * no JSX to put a class on, and a descendant selector is the only way to reach
  * it. Splitting the three rules that describe one layout across two systems to
  * avoid one plain-CSS block is the worse trade. Chrome uses Tailwind.
+ *
+ * One column, not two: the traffic bar, the board and the history timeline
+ * stack in it, and the inspector shares the board's cell rather than taking a
+ * column of its own. The page header is above all of it, outside this grid.
  */
 .workspace {
   display: grid;
-  grid-template-columns: 1fr var(--inspector-width);
-  /* The board, the traffic bar and the history timeline stack in column 1; the
-     inspector runs the full height beside all three. `minmax(0, 1fr)` rather
-     than `1fr` on the board's row because a grid track sized by content
-     refuses to shrink below it — the canvas would push the row taller than the
-     viewport and the whole page would scroll.
-
-     The traffic bar and the timeline are both `auto`, sized by their own
-     content and taking their height from the board rather than from the page.
-     Placement is explicit on every one of the four children rather than left
-     to auto-flow: with four children and two columns, auto-placement would
-     put the inspector where the traffic bar or the timeline belongs. */
+  /* Explicit rather than implicit, and `minmax(0, 1fr)` rather than `1fr`, for
+     the same reason as the board's row below: a track sized by its content
+     refuses to shrink under it, and the canvas would set a floor the column
+     could not go below. */
+  grid-template-columns: minmax(0, 1fr);
+  /* The traffic bar and the timeline are both `auto`, sized by their own
+     content; the board takes what is left. */
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
+  /* Fill the column under the header. */
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
 }
 
-.board {
+/* Placement is explicit on every child rather than left to auto-flow. With the
+   inspector claiming the board's cell, an auto-placed board finds it taken and
+   opens an implicit second column instead of stacking underneath it. */
+.workspace > * {
   grid-column: 1;
+}
+
+/*
+ * The inspector overlays the board and only the board.
+ *
+ * It shares the board's grid cell rather than being placed beside it, which
+ * buys both halves of what it has to do: it starts under the traffic bar and
+ * stops above the timeline without either height being written down anywhere,
+ * and the canvas keeps its full width whether the panel is open or shut. That
+ * second one is worth more here than in an ordinary app — a width change
+ * resizes the Pixi surface and redraws every node.
+ *
+ * The rules live here rather than on the component because they are about the
+ * *outer* element `Sidebar` renders, and `className` lands on the container
+ * inside it. `:not([data-mobile])` excludes the `Sheet` the mobile branch
+ * renders, which is a portalled overlay and never a child of this grid.
+ */
+.workspace > [data-slot="sidebar"]:not([data-mobile]) {
+  grid-row: 2;
+  position: relative;
+  /* Zero-width once the spacer below is gone, so it has to be pinned to the
+     cell's right edge rather than stretched across it. */
+  justify-self: end;
+}
+
+/* The spacer `Sidebar` reserves its width with, which is what would put the
+   panel *beside* the board. Gone, so the outer element above collapses to a
+   zero-width anchor for the container it positions. */
+[data-slot="sidebar-gap"] {
+  display: none;
+}
+
+/*
+ * Centering `.toast-viewport` (`components/ui/toast.tsx`) on the whole
+ * viewport would put it over the inspector as much as the canvas, so it
+ * centers on the canvas column instead — which is the viewport minus the
+ * inspector, but only while the inspector is open.
+ *
+ * `:has()` rather than a variable the workspace sets, because the toast
+ * portals to `body` and is not inside `SidebarProvider` to read one. The
+ * desktop sidebar is the only element carrying `data-state`; the mobile
+ * `Sheet` is excluded because it overlays the canvas rather than sitting
+ * beside it, so a toast is already centered correctly under it.
+ */
+.toast-viewport {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+body:has([data-slot="sidebar"][data-state="expanded"]:not([data-mobile])) .toast-viewport {
+  /* The panel plus the inset around it — `Workspace`'s `SIDEBAR_STYLE` widens
+     the slot by the same `1rem` for the same reason. */
+  left: calc((100% - var(--inspector-width) - 1rem) / 2);
+}
+
+.board {
   grid-row: 2;
   position: relative;
   overflow: hidden;
@@ -163,27 +244,13 @@ body {
 /* Above the board. The controls and the readout are the frame you read the
    canvas THROUGH — what the traffic is, what the system is doing about it —
    and putting them first means the numbers are in view before the picture they
-   describe rather than after it.
-
-   Column 1 only, so it reads as part of the board's own column rather than
-   spanning the inspector the way a page header would. */
+   describe rather than after it. */
 .traffic-bar {
-  grid-column: 1;
   grid-row: 1;
 }
 
 /* Still under the board: the timeline reads as part of it — a history of the
    same design — rather than as another control surface. */
 .history-timeline {
-  grid-column: 1;
   grid-row: 3;
-}
-
-/* Spans all three rows beside the board, so the timeline and the traffic bar
-   sit under the canvas and not under the inspector — the inspector is already
-   a full-height column and cutting it short to make room would move the
-   findings panel off the bottom. */
-.inspector-pane {
-  grid-column: 2;
-  grid-row: 1 / 4;
 }

@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
+import { SharePanel } from "@/components/canvas/share-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { getDesign } from "@/design/storage/designs";
+import { getDesign, getDesignAccess } from "@/design/storage/designs";
+import { designRoleFor } from "@/design/storage/permissions";
 import { loadComponentRegistry } from "@/registry/loader";
 import { currentUser } from "@/shared/infra/auth";
 
@@ -50,9 +52,30 @@ export default async function DesignPage({ params }: DesignPageProps) {
   const design = await getDesign(userId, id);
   if (!design) notFound();
 
+  // A second query rather than folding these fields into `getDesign`: most
+  // callers of a design's content have no reason to also fetch its
+  // collaborators, and `getDesignAccess` already exists for exactly this —
+  // computing the caller's role is the one thing `getDesign`'s own widened
+  // `where` cannot tell you, since a viewer and an editor pass it the same
+  // way.
+  const access = await getDesignAccess(id);
+  const role = access && designRoleFor(userId, access, access.collaborators);
+  if (!access || !role) notFound();
+
   return (
     <Workspace
       account={<AccountPanel />}
+      readOnly={role === "viewer"}
+      share={
+        role === "viewer" ? undefined : (
+          <SharePanel
+            designId={id}
+            visibility={access.visibility}
+            publicRole={access.publicRole}
+            collaborators={access.collaborators}
+          />
+        )
+      }
       scene={{
         name: "design",
         // `?? undefined` rather than passing the null through: the column is

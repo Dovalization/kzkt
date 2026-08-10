@@ -1,0 +1,63 @@
+import Link from "next/link";
+
+import { Eye } from "lucide-react";
+
+import { sceneHref } from "@/app/scenes";
+import { Badge } from "@/components/ui/badge";
+
+import { LegendPopover } from "./legend-popover";
+
+import type { ReactNode } from "react";
+
+interface WorkspaceHeaderProps {
+  /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
+  account: ReactNode;
+  /** `SharePanel`, absent for a viewer and for every scene but `"design"`. */
+  share?: ReactNode;
+  /** True when the viewer's role is `"viewer"` — see `designRoleFor`. */
+  readOnly: boolean;
+}
+
+/**
+ * The page header: where you are, who you are, and who else can see this.
+ *
+ * These used to be a strip inside the inspector, which meant collapsing the
+ * inspector took the account menu with it. They belong to the page rather than
+ * to the panel, so they sit above both it and the board.
+ *
+ * Opening the inspector is NOT here — that control belongs on the thing it
+ * opens, so it can stay in reach at the board's edge once the panel is gone.
+ * See `InspectorToggle`. With it went the last hook in this file, which is why
+ * there is no `"use client"`: it renders `account` and `share`, both already
+ * server-rendered nodes.
+ */
+export function WorkspaceHeader({ account, share, readOnly }: WorkspaceHeaderProps) {
+  return (
+    <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
+      <Link
+        href={sceneHref.menu()}
+        className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        System Design Canvas
+      </Link>
+
+      <div className="ml-auto flex items-center gap-2">
+        {/* A viewer sees why they can't edit; an owner/editor sees who else
+            can. Never both — the badge states a fact about the whole
+            document, `SharePanel` is a control for changing it. */}
+        {readOnly ? (
+          <Badge variant="outline" className="shrink-0 gap-1">
+            <Eye aria-hidden className="size-3" />
+            View only
+          </Badge>
+        ) : (
+          share
+        )}
+
+        <LegendPopover />
+
+        {account}
+      </div>
+    </header>
+  );
+}

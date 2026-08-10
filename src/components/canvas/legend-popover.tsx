@@ -16,8 +16,13 @@ import { WeaveSwatch } from "./weave-swatch";
 
 /**
  * Everything the board draws that has to be learned rather than read off a
- * label, plus the keyboard shortcuts — reachable from the canvas itself
- * rather than filed under a sidebar section.
+ * label, plus the keyboard shortcuts.
+ *
+ * In the page header rather than over the canvas, which is where it started.
+ * A control drawn on the board has to dodge whatever else is on that edge —
+ * it was displaced twice by the inspector alone — and this one is a reference
+ * about the whole board rather than about any part of it, so it has no
+ * position on the board to earn.
  *
  * A popover, not a tooltip: this answers "what do these discs mean" in
  * general, read once and referred back to, so it needs to stay open while a
@@ -32,14 +37,7 @@ export function LegendPopover() {
   return (
     <Popover>
       <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Legend and shortcuts"
-            className="absolute top-3 right-3 z-10 bg-card/80 backdrop-blur-sm"
-          />
-        }
+        render={<Button variant="ghost" size="icon-sm" aria-label="Legend and shortcuts" />}
       >
         <CircleHelp aria-hidden className="size-4" />
       </PopoverTrigger>

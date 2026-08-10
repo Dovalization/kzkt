@@ -1,10 +1,10 @@
 import { signInWithGitHub } from "@/app/actions";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AccountMenu } from "@/components/auth/account-menu";
 import { Button } from "@/components/ui/button";
 import { currentUser } from "@/shared/infra/auth";
 
 /**
- * The account strip at the top of the sidebar.
+ * The account control in the page header.
  *
  * A Server Component, so it reads the session directly and no session data
  * crosses to the client except what is rendered. It is passed *into* the
@@ -20,8 +20,7 @@ export async function AccountPanel() {
 
   if (!user) {
     return (
-      <form action={signInWithGitHub.bind(null, "/")} className="flex flex-col gap-2">
-        <p className="text-sm leading-snug text-muted-foreground">Sign in to save your work.</p>
+      <form action={signInWithGitHub.bind(null, "/")}>
         <Button type="submit" size="sm" variant="outline">
           Sign in with GitHub
         </Button>
@@ -29,10 +28,10 @@ export async function AccountPanel() {
     );
   }
 
+  // `?? null` at every position rather than passing the values through:
+  // Auth.js types all three as optionally absent, and `exactOptionalPropertyTypes`
+  // makes "missing" and "null" different things to a required prop.
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="truncate text-sm text-muted-foreground">{user.name ?? user.email}</span>
-      <SignOutButton />
-    </div>
+    <AccountMenu name={user.name ?? null} email={user.email ?? null} image={user.image ?? null} />
   );
 }

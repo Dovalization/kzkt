@@ -2,13 +2,17 @@
 
 import dynamic from "next/dynamic";
 
+import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
+
 import { CanvasProviders } from "./canvas-providers";
 import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
+import { InspectorToggle } from "./inspector-toggle";
 import { TrafficBar } from "./traffic-bar";
+import { WorkspaceHeader } from "./workspace-header";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * The client boundary.
@@ -37,33 +41,98 @@ interface WorkspaceProps {
    * real value — see `CanvasProviders`.
    */
   isSignedIn?: boolean;
+  /**
+   * The `SharePanel`, server-rendered by `[id]/page.tsx` the same way
+   * `account` is — absent for a viewer (nothing there for one to do) and for
+   * every scene but `"design"` (a scenario isn't a shared document).
+   */
+  share?: ReactNode;
+  /** Threaded to `CanvasProviders` — see `DesignStoreState.readOnly`. */
+  readOnly?: boolean;
 }
 
-export function Workspace({ account, scene, isSignedIn = true }: WorkspaceProps) {
+/**
+ * The slot the inspector occupies, which is wider than the inspector.
+ *
+ * `--inspector-width` is the app's own token and stays the source of truth for
+ * the panel; the extra `1rem` is the `p-2` the floating variant puts around it,
+ * counted once for each side. Sizing the slot rather than the panel is what
+ * keeps the margin from eating into the fields — 360px is the width the
+ * inspector was laid out at, with or without a gap around it.
+ */
+const SIDEBAR_STYLE = {
+  "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
+} as CSSProperties;
+
+export function Workspace({
+  account,
+  scene,
+  isSignedIn = true,
+  share,
+  readOnly = false,
+}: WorkspaceProps) {
   return (
-    <CanvasProviders scene={scene} isSignedIn={isSignedIn}>
-      <div className="workspace">
-        <Board />
-        <HistoryTimeline />
-        <TrafficBar />
-        {/*
-          One scrolling region now that the findings summary has moved to the
-          traffic bar — see `findings-summary.tsx` for why. `min-h-0` is still
-          what lets it shrink below its content instead of pushing the grid row
-          taller than the viewport.
-        */}
-        <aside className="inspector-pane flex min-h-0 flex-col overflow-y-auto border-l border-border bg-card">
+    <CanvasProviders scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
+      {/*
+        A column, not the provider's default row: the header spans the page,
+        and everything else is the workspace grid under it.
+
+        `min-h-svh` is the provider's own default and wrong here — the
+        workspace is a fixed-height shell whose board shrinks to fit rather
+        than a page that grows with its content, and a minimum taller than the
+        viewport would scroll the whole thing.
+      */}
+      <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
+        <WorkspaceHeader account={account} share={share} readOnly={readOnly} />
+
+        <div className="workspace">
+          <TrafficBar />
+          <Board />
+
           {/*
-            Still a plain border, not `<Separator />`: `account` is an opaque
-            `ReactNode` from a Server Component, and `empty:hidden` is a
-            post-render CSS check this div can make about ITS OWN children that
-            no sibling element could — there is no synchronous "did it render
-            anything" this file can ask before committing to render a divider.
+            A child of the grid, and placed into the board's own cell by
+            `globals.css` — which is what makes it overlay the canvas without
+            reaching the traffic bar above it or the timeline below.
+
+            `floating` for the same reason: a panel that hovers over the board
+            reads as being *about* what is under it, where one flush to three
+            edges reads as a wall the board stops at. It is also what supplies
+            the inset and the rounded corners — the variant's own `p-2` around
+            a `rounded-lg` inner card.
+
+            `offcanvas` rather than `icon`: an inspector has no meaningful
+            icon-only state — it is a stack of fields about a selection, not a
+            nav menu whose entries survive as glyphs.
+
+            `absolute h-full` replaces the `fixed … h-svh` the component ships
+            with, so it fills that cell rather than the viewport. No `!`
+            needed: both are single-value Tailwind groups, so the merge drops
+            the defaults outright instead of leaving two rules to fight.
           */}
-          <div className="border-b border-border p-4 empty:hidden">{account}</div>
-          <Inspector />
-        </aside>
-      </div>
+          <Sidebar
+            side="right"
+            variant="floating"
+            collapsible="offcanvas"
+            className="absolute h-full"
+          >
+            {/* Outside the scrolling region below, so it stays put rather
+                than scrolling away with the fields. */}
+            <InspectorToggle />
+
+            {/*
+              One scrolling region now that the findings summary has moved to
+              the traffic bar — see `findings-summary.tsx`. `min-h-0` is still
+              what lets it shrink below its content instead of growing the
+              panel.
+            */}
+            <SidebarContent className="min-h-0 overflow-y-auto">
+              <Inspector />
+            </SidebarContent>
+          </Sidebar>
+
+          <HistoryTimeline />
+        </div>
+      </SidebarProvider>
     </CanvasProviders>
   );
 }
