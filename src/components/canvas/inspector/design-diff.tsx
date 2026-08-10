@@ -7,7 +7,12 @@ import { Separator } from "@/components/ui/separator";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 import { designAt } from "@/design/store";
 import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
-import { formatErrorRate, formatLatency } from "@/shared/lib/format";
+import {
+  formatErrorRate,
+  formatLatency,
+  roundedErrorPercent,
+  roundedLatencyMs,
+} from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { compareSolves } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
@@ -52,9 +57,6 @@ interface ChangeListProps {
   diff: DesignDiff;
   lines: string[];
 }
-
-/** A hair either way is a re-solve, not a consequence. */
-const MATERIAL = { p99Ms: 0.5, errorRate: 0.0005 };
 
 /**
  * The structural changes, as lines someone can read.
@@ -152,14 +154,24 @@ export function DesignDiff() {
             label="p99"
             before={formatLatency(system.p99)}
             after={formatLatency(solution.system.p99)}
-            delta={Math.abs(moved.p99Ms) < MATERIAL.p99Ms ? 0 : moved.p99Ms}
+            // Rounded on both sides at the precision `formatLatency` prints,
+            // then subtracted — never the raw solve difference. That raw
+            // difference used to decide "changed" against a threshold tuned
+            // independently of the display rounding, so two values a hair
+            // apart could print different strings while this called them the
+            // same, or print the same string while this called them different.
+            delta={roundedLatencyMs(solution.system.p99) - roundedLatencyMs(system.p99)}
             format={(value) => `${value > 0 ? "+" : "−"}${formatLatency(Math.abs(value))}`}
           />
           <DeltaRow
             label="errors"
             before={formatErrorRate(system.errorRate)}
             after={formatErrorRate(solution.system.errorRate)}
-            delta={Math.abs(moved.errorRate) < MATERIAL.errorRate ? 0 : moved.errorRate}
+            delta={
+              (roundedErrorPercent(solution.system.errorRate) -
+                roundedErrorPercent(system.errorRate)) /
+              100
+            }
             format={(value) => `${value > 0 ? "+" : "−"}${Math.abs(value * 100).toFixed(1)} points`}
           />
         </div>

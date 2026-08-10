@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
+  formatErrorRate,
   formatLatency,
   formatRps,
   formatUtilisation,
   isFailing,
+  roundedErrorPercent,
+  roundedLatencyMs,
 } from "@/shared/lib/format";
 
 /**
@@ -100,6 +103,59 @@ describe("formatLatency", () => {
     // half-millisecond move used to inflate to `+1ms`, which overstated a
     // change the diff had already decided was barely material.
     expect(formatLatency(Math.abs(-0.6))).toBe("0.6ms");
+  });
+});
+
+/**
+ * `formatLatency` and `formatErrorRate` printed as numbers instead of
+ * strings, so a delta between two solves can subtract them at the same
+ * precision they are shown at. `design-diff.test.ts` cannot cover the panel
+ * itself — it is a client component — so the rounding it depends on is
+ * pinned here instead.
+ */
+describe("roundedLatencyMs", () => {
+  it("agrees with formatLatency's own rounding on both sides of the boundary", () => {
+    expect(roundedLatencyMs(74.8)).toBe(74.8);
+    expect(roundedLatencyMs(99.94)).toBe(99.9);
+    expect(roundedLatencyMs(100)).toBe(100);
+    expect(roundedLatencyMs(250.4)).toBe(250);
+  });
+});
+
+describe("roundedErrorPercent", () => {
+  it("agrees with formatErrorRate's own rounding on both sides of the boundary", () => {
+    expect(roundedErrorPercent(0.001)).toBe(0.1);
+    expect(roundedErrorPercent(0.0996)).toBe(10);
+    expect(roundedErrorPercent(0.2)).toBe(20);
+  });
+
+  it("is exactly what a reader would print, at the printed precision", () => {
+    // The bug this exists to stop: 0.06% and 0.04% print as "0.1%" and "0.0%"
+    // — visibly different — while their raw difference, 0.0002, is well under
+    // a threshold tuned independently of this rounding. Subtracting the
+    // rounded values instead means "no change" can never contradict what two
+    // `formatErrorRate` calls just printed.
+    const before = 0.0006;
+    const after = 0.0004;
+
+    expect(formatErrorRate(before)).toBe("0.1%");
+    expect(formatErrorRate(after)).toBe("0.0%");
+    expect(roundedErrorPercent(after) - roundedErrorPercent(before)).not.toBe(0);
+  });
+});
+
+describe("formatErrorRate", () => {
+  it("keeps a tenth below ten percent and none above", () => {
+    expect(formatErrorRate(0.012)).toBe("1.2%");
+    expect(formatErrorRate(0.1)).toBe("10%");
+    expect(formatErrorRate(0.32)).toBe("32%");
+  });
+
+  it("rounds the same way just below and just above the tenth boundary", () => {
+    // 9.96% is still in the one-decimal branch — `9.96.toFixed(1)` is `10.0`,
+    // not the no-decimal `10` a caller re-checking the ROUNDED value against
+    // the same threshold would print instead.
+    expect(formatErrorRate(0.0996)).toBe("10.0%");
   });
 });
 

@@ -65,6 +65,18 @@ export const shedFractionOf = (state: { offeredRps: number; servedRps: number })
   state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.servedRps) / state.offeredRps : 0;
 
 /**
+ * `formatLatency`'s rounding, as a number rather than a string.
+ *
+ * Exists so a caller comparing two latencies — `design-diff`'s delta row — can
+ * decide "did this change" at the same precision the two sides are printed
+ * at. Comparing raw, unrounded solves against a separately-tuned threshold let
+ * a panel print "199ms → 200ms" while calling it unchanged, or the reverse:
+ * two values a tenth apart that round to the same string labelled a change.
+ */
+export const roundedLatencyMs = (ms: number): number =>
+  ms >= 100 ? Math.round(ms) : Math.round(ms * 10) / 10;
+
+/**
  * A latency, at the precision the reader can act on.
  *
  * A tenth below 100ms and none above. Under a hundred the tenth is signal —
@@ -76,7 +88,17 @@ export const shedFractionOf = (state: { offeredRps: number; servedRps: number })
  * `rps` is a word and `ms` and `%` are not.
  */
 export const formatLatency = (ms: number): string =>
-  ms >= 100 ? `${Math.round(ms).toString()}ms` : `${ms.toFixed(1)}ms`;
+  ms >= 100 ? `${roundedLatencyMs(ms).toString()}ms` : `${roundedLatencyMs(ms).toFixed(1)}ms`;
+
+/**
+ * `formatErrorRate`'s rounding, as a percentage-point number rather than a
+ * string. See `roundedLatencyMs` for why a delta wants this instead of the
+ * raw fraction.
+ */
+export const roundedErrorPercent = (errorRate: number): number => {
+  const percent = errorRate * 100;
+  return percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent);
+};
 
 /**
  * An error rate for a surface with a width budget.
@@ -89,7 +111,8 @@ export const formatLatency = (ms: number): string =>
  */
 export const formatErrorRate = (errorRate: number): string => {
   const percent = errorRate * 100;
-  return `${percent < 10 ? percent.toFixed(1) : Math.round(percent).toString()}%`;
+  const rounded = roundedErrorPercent(errorRate);
+  return `${percent < 10 ? rounded.toFixed(1) : rounded.toString()}%`;
 };
 
 /**
