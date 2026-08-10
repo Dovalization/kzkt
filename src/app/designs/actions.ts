@@ -1,19 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 
 import { z } from "zod";
 
 import { Design } from "@/design/design";
 import { createSeedDesign } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
+import { designRoleFor } from "@/design/storage/permissions";
+import { findUserIdByEmail } from "@/shared/infra/accounts";
 import { currentUser } from "@/shared/infra/auth";
+import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import { WorkloadSpec } from "@/simulation/workload";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
 const DesignId = z.string().min(1);
+const CollaboratorRole = z.enum(["viewer", "editor"]);
+const Visibility = z.enum(["private", "restricted", "public"]);
 
 /**
  * Design mutations.
@@ -149,5 +155,148 @@ export async function removeDesign(id: unknown): Promise<Result<null>> {
   if (!deleted) return notFound();
 
   revalidatePath("/designs");
+  return succeed(null);
+}
+
+/**
+ * Access plus role, or `null` for anything that should read as `notFound()`
+ * to the caller — no row, or a role of neither `"owner"` nor `"editor"`.
+ * Shared by the three sharing-management actions below, all gated the same
+ * way per the plan this shipped from.
+ */
+async function requireEditorAccess(
+  callerId: string,
+  designId: string,
+): Promise<designs.DesignAccess | null> {
+  const access = await designs.getDesignAccess(designId);
+  if (access === null) return null;
+
+  const role = designRoleFor(callerId, access, access.collaborators);
+  return role === "owner" || role === "editor" ? access : null;
+}
+
+/** The scheme + host of the request that invoked this action. */
+async function requestOrigin(): Promise<string> {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") ?? "localhost:3000";
+  const protocol = host.startsWith("localhost") ? "http" : "https";
+  return `${protocol}://${host}`;
+}
+
+/**
+ * Invites an account to a design by email — v1 only ever resolves to an
+ * *existing* `User` row (`docs`/the plan this shipped from flag the
+ * pending-invite case as deliberately out of scope). Re-inviting an already
+ * -invited address updates their role rather than erroring.
+ */
+export async function inviteCollaborator(
+  designId: unknown,
+  email: unknown,
+  role: unknown,
+): Promise<Result<{ userId: string }>> {
+  const inviter = await currentUser();
+  if (!inviter?.id) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+  const parsedEmail = z.string().email().safeParse(email);
+  if (!parsedEmail.success) return fail("That does not look like an email address.", 400);
+  const parsedRole = CollaboratorRole.safeParse(role);
+  if (!parsedRole.success) return fail("That does not look like a role.", 400);
+
+  const access = await requireEditorAccess(inviter.id, parsedId.data);
+  if (access === null) return notFound();
+
+  if (parsedEmail.data === inviter.email) return fail("You already have access.", 400);
+
+  const invitedUserId = await findUserIdByEmail(parsedEmail.data);
+  if (invitedUserId === null) {
+    return fail("No account with that email exists yet.", 404);
+  }
+  if (invitedUserId === access.userId) return fail("They already own this design.", 400);
+
+  const invited = await designs.addCollaborator(
+    inviter.id,
+    parsedId.data,
+    invitedUserId,
+    parsedRole.data,
+  );
+  if (!invited) return notFound();
+
+  const origin = await requestOrigin();
+  await sendCollaboratorInviteEmail({
+    to: parsedEmail.data,
+    designTitle: access.title,
+    designUrl: `${origin}/designs/${parsedId.data}`,
+    invitedByName: inviter.name ?? inviter.email ?? "Someone",
+    role: parsedRole.data,
+  });
+
+  revalidatePath(`/designs/${parsedId.data}`);
+  return succeed({ userId: invitedUserId });
+}
+
+export async function removeCollaborator(
+  designId: unknown,
+  collaboratorUserId: unknown,
+): Promise<Result<null>> {
+  const callerId = await requireUserId();
+  if (!callerId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+  const parsedCollaboratorId = z.string().min(1).safeParse(collaboratorUserId);
+  if (!parsedCollaboratorId.success) return fail("That does not look like a user id.", 400);
+
+  const access = await requireEditorAccess(callerId, parsedId.data);
+  if (access === null) return notFound();
+
+  const removed = await designs.removeCollaborator(
+    callerId,
+    parsedId.data,
+    parsedCollaboratorId.data,
+  );
+  if (!removed) return notFound();
+
+  revalidatePath(`/designs/${parsedId.data}`);
+  return succeed(null);
+}
+
+export async function setDesignVisibility(
+  designId: unknown,
+  visibility: unknown,
+  publicRole?: unknown,
+): Promise<Result<null>> {
+  const callerId = await requireUserId();
+  if (!callerId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+  const parsedVisibility = Visibility.safeParse(visibility);
+  if (!parsedVisibility.success) return fail("That does not look like a visibility setting.", 400);
+
+  // `publicRole` is only meaningful alongside `"public"` — resolved to `null`
+  // for every other visibility regardless of what was passed, rather than
+  // trusting the caller to keep the two consistent (`prisma/schema.prisma`'s
+  // own doc comment on `DesignVisibility`).
+  const parsedPublicRole =
+    parsedVisibility.data === "public" ? CollaboratorRole.safeParse(publicRole) : undefined;
+  if (parsedPublicRole !== undefined && !parsedPublicRole.success) {
+    return fail("A public link needs a role — viewer or editor.", 400);
+  }
+  const resolvedPublicRole = parsedPublicRole?.success ? parsedPublicRole.data : null;
+
+  const access = await requireEditorAccess(callerId, parsedId.data);
+  if (access === null) return notFound();
+
+  const updated = await designs.setVisibility(
+    callerId,
+    parsedId.data,
+    parsedVisibility.data,
+    resolvedPublicRole,
+  );
+  if (!updated) return notFound();
+
+  revalidatePath(`/designs/${parsedId.data}`);
   return succeed(null);
 }

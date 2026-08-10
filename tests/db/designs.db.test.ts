@@ -2,14 +2,18 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import {
+  addCollaborator,
   deleteDesign,
   type DesignRecord,
   getDesign,
+  getDesignAccess,
   getScenarioDesign,
   listDesigns,
+  removeCollaborator,
   saveDesign,
   type SaveDesignInput,
   saveScenarioDesign,
+  setVisibility,
 } from "@/design/storage/designs";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { getPrisma } from "@/shared/infra/prisma";
@@ -220,7 +224,108 @@ describe("design ownership", () => {
 
     expect(await getDesign(stranger.id, hers.id)).toBeNull();
   });
+});
 
+describe("sharing management", () => {
+  it("lets the owner invite, and the invite is visible to designRoleFor's inputs", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+
+    expect(await addCollaborator(alice.id, hers.id, bob.id, "viewer")).toBe(true);
+
+    const access = await getDesignAccess(hers.id);
+    expect(access?.collaborators).toEqual([{ userId: bob.id, role: "viewer" }]);
+  });
+
+  it("re-inviting updates the role instead of duplicating a row", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+
+    await addCollaborator(alice.id, hers.id, bob.id, "viewer");
+    await addCollaborator(alice.id, hers.id, bob.id, "editor");
+
+    const access = await getDesignAccess(hers.id);
+    expect(access?.collaborators).toEqual([{ userId: bob.id, role: "editor" }]);
+  });
+
+  it("does not let a viewer invite another collaborator", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const carol = await createUser("carol@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await prisma.designCollaborator.create({
+      data: { designId: hers.id, userId: bob.id, role: "viewer" },
+    });
+
+    expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(false);
+    expect((await getDesignAccess(hers.id))?.collaborators).toEqual([
+      { userId: bob.id, role: "viewer" },
+    ]);
+  });
+
+  it("lets an editor collaborator invite, but not remove someone the owner added", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const carol = await createUser("carol@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await prisma.designCollaborator.create({
+      data: { designId: hers.id, userId: bob.id, role: "editor" },
+    });
+
+    expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(true);
+    expect(await removeCollaborator(bob.id, hers.id, carol.id)).toBe(true);
+  });
+
+  it("removes a collaborator's access", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+    await addCollaborator(alice.id, hers.id, bob.id, "editor");
+
+    expect(await removeCollaborator(alice.id, hers.id, bob.id)).toBe(true);
+    expect((await getDesignAccess(hers.id))?.collaborators).toEqual([]);
+    expect(await getDesign(bob.id, hers.id)).toBeNull();
+  });
+
+  it("lets the owner set visibility, and rejects a stranger doing the same", async () => {
+    const alice = await createUser("alice@example.test");
+    const stranger = await createUser("stranger@example.test");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
+    });
+
+    expect(await setVisibility(stranger.id, hers.id, "public", "viewer")).toBe(false);
+    expect(await setVisibility(alice.id, hers.id, "public", "viewer")).toBe(true);
+
+    const access = await getDesignAccess(hers.id);
+    expect(access?.visibility).toBe("public");
+    expect(access?.publicRole).toBe("viewer");
+  });
+
+  it("getDesignAccess returns null for a design that does not exist", async () => {
+    expect(await getDesignAccess(crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe("design listing", () => {
   it("lists only the caller's designs", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");

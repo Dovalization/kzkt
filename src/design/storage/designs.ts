@@ -2,7 +2,7 @@ import "server-only";
 
 // `Prisma` is both a namespace of types and a runtime value — `Prisma.JsonNull`
 // is the sentinel that distinguishes a JSON `null` from an absent column.
-import { Prisma } from "@prisma/client";
+import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
 
 import { hashDesign } from "@/design/content-hash";
 import { Design } from "@/design/design";
@@ -80,6 +80,20 @@ const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 /**
+ * The write-access condition shared by every mutation past creation: the
+ * owner, an editor-role collaborator, or a public link whose ceiling is
+ * `"editor"`. Factored out once a fourth caller needed the identical `OR`
+ * (`saveDesign`, `setVisibility`, `addCollaborator`, `removeCollaborator`).
+ */
+const writableBy = (userId: string): Prisma.DesignWhereInput => ({
+  OR: [
+    { userId },
+    { collaborators: { some: { userId, role: "editor" } } },
+    { visibility: "public", publicRole: "editor" },
+  ],
+});
+
+/**
  * `scenarioId: null` excludes the rows Phase 9's scenario continuity writes —
  * those are scratch state for a scenario a user never chose to save under a
  * name, not something "Your designs" should list. See `getScenarioDesign`/
@@ -137,18 +151,10 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
     return parseRow(created);
   }
 
-  // Writable by the owner, an editor-role collaborator, or a public link
-  // whose ceiling is `"editor"` — a viewer-capped public link falls through
-  // all three and updates zero rows, same as a stranger would.
+  // A viewer-capped public link matches none of `writableBy`'s three
+  // branches and updates zero rows, same as a stranger would.
   const { count } = await getPrisma().design.updateMany({
-    where: {
-      id: input.id,
-      OR: [
-        { userId: input.userId },
-        { collaborators: { some: { userId: input.userId, role: "editor" } } },
-        { visibility: "public", publicRole: "editor" },
-      ],
-    },
+    where: { id: input.id, ...writableBy(input.userId) },
     data: record,
   });
 
@@ -164,6 +170,104 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
 export async function deleteDesign(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
   return count > 0;
+}
+
+export interface DesignAccess {
+  userId: string;
+  title: string;
+  visibility: DesignVisibility;
+  publicRole: CollaboratorRole | null;
+  collaborators: { userId: string; role: CollaboratorRole }[];
+}
+
+/**
+ * The raw ingredients `designRoleFor` needs, for a design by id — deliberately
+ * not scoped to a caller, unlike every other query in this file. Every Server
+ * Action that calls this turns a `null` role into the same `notFound()` a
+ * missing row would get, so "exists but you have no role" never becomes
+ * observable to the caller — this is what makes an unscoped read safe to hand
+ * back even though the check that follows hasn't run yet. `title` rides along
+ * because the one caller that needs to notify someone (`inviteCollaborator`)
+ * would otherwise need a second query for it.
+ */
+export async function getDesignAccess(id: string): Promise<DesignAccess | null> {
+  return getPrisma().design.findUnique({
+    where: { id },
+    select: {
+      userId: true,
+      title: true,
+      visibility: true,
+      publicRole: true,
+      collaborators: { select: { userId: true, role: true } },
+    },
+  });
+}
+
+/**
+ * True on success. The caller must already hold `"owner"` or `"editor"` —
+ * checked again here via `writableBy` rather than trusted from the Server
+ * Action alone, matching every other mutation in this file.
+ */
+export async function setVisibility(
+  callerId: string,
+  id: string,
+  visibility: DesignVisibility,
+  publicRole: CollaboratorRole | null,
+): Promise<boolean> {
+  const { count } = await getPrisma().design.updateMany({
+    where: { id, ...writableBy(callerId) },
+    data: { visibility, publicRole },
+  });
+  return count > 0;
+}
+
+/**
+ * Invites or re-invites (upsert on the `[designId, userId]` unique
+ * constraint — a second invite updates the role rather than duplicating a
+ * row). `upsert` needs a unique where clause, which cannot also carry
+ * `writableBy`'s condition on the *design* row rather than the collaborator
+ * row being written — unlike this file's other mutations, permission and
+ * target are two different tables, so this is a find-then-write rather than
+ * one atomic statement. The window between them is a design's sharing
+ * settings changing between two calls a fraction of a second apart, which
+ * is not worth a transaction for an admin action like this one.
+ */
+export async function addCollaborator(
+  callerId: string,
+  designId: string,
+  collaboratorUserId: string,
+  role: CollaboratorRole,
+): Promise<boolean> {
+  const design = await getPrisma().design.findFirst({
+    where: { id: designId, ...writableBy(callerId) },
+    select: { id: true },
+  });
+  if (design === null) return false;
+
+  await getPrisma().designCollaborator.upsert({
+    where: { designId_userId: { designId, userId: collaboratorUserId } },
+    create: { designId, userId: collaboratorUserId, role },
+    update: { role },
+  });
+  return true;
+}
+
+/** Same find-then-write shape as `addCollaborator`, for the same reason. */
+export async function removeCollaborator(
+  callerId: string,
+  designId: string,
+  collaboratorUserId: string,
+): Promise<boolean> {
+  const design = await getPrisma().design.findFirst({
+    where: { id: designId, ...writableBy(callerId) },
+    select: { id: true },
+  });
+  if (design === null) return false;
+
+  await getPrisma().designCollaborator.deleteMany({
+    where: { designId, userId: collaboratorUserId },
+  });
+  return true;
 }
 
 export interface SaveScenarioDesignInput {
