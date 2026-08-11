@@ -934,6 +934,99 @@ gives it the board's exact vertical band with neither the traffic bar's height n
 timeline's written down anywhere. A backdrop-less `Sheet` was considered for the same job and
 declined: it portals unconditionally, so it cannot be a grid child at all.
 
+### Phase 15 — Undo becomes an inverse command
+
+**Scoped 2026-08-11, not started.** Full breakdown in `docs/MILESTONE-15.md`. Not a feature —
+a refactor that turns `undo` from a cursor move over a replayed log into what every other
+mutation already is: a forward `Command`, appended once. `history` becomes append-only;
+`cursor` and branch-truncation go away.
+
+It exists because scoping the realtime work found the current design cannot survive a second
+editor, for two reasons. **Undo has no wire representation** — it is `cursor -= 1` plus a
+recompute, so there is nothing to send, and inventing an "undo happened" message means a
+second path through the relay, locks, autosave and the timeline forever. And **truncation
+destroys concurrent work**: `dispatch` does `history.slice(0, cursor + 1)`, so with a second
+person's commands in that array, undoing and then typing does not hide their edit, it erases
+it, and the two clients diverge permanently. With inverses neither problem needs handling —
+they stop existing.
+
+Split out as its own phase deliberately: it is fully testable single-player, and going into
+realtime with a known-broken undo model is how that work sprawls.
+
+**It reverses a considered decision in two places, quoted rather than paraphrased in the
+milestone doc.** Invariant 8 warns that "an ad-hoc inverse-operation stack gets you undo and
+then two rewrites" — the reading here is that the warning is against an inverse stack
+_instead of_ a log, and this keeps the single log with the inverse _in_ it, so undo stops
+being the one mutation that is not a `Command`. And `removeNode`'s own comment already
+predicted this change and priced it: "under inverse-op undo this command would have to carry
+the edges it swallowed, which is exactly the bookkeeping replay avoids." That cost is paid
+deliberately; what changed is that the comment was written when one person edited one design.
+
+One gate question: `setParam`'s value is `number | string | boolean` with no way to say
+"remove this key", and invariant 3 forbids writing a resolved default — so the inverse of
+setting a param that was not there before needs an eleventh command (`unsetParam`, proposed)
+or a nullable value.
+
+### Phase 16 — Document history: persisted, authored, revertible
+
+**Scoped 2026-08-11, not started.** Full breakdown in `docs/MILESTONE-16.md`. Depends on
+Phase 15.
+
+Two mechanisms, deliberately not one. **Undo is personal** — Ctrl+Z touches your own commands,
+and Phase 15 owns it. **Document history is the record** — ordered, authored, shared,
+persistent, readable by anyone with access, and the owner can revert to any point regardless
+of who made the edits in between. Conflating the two is what made the realtime scoping hard;
+separating them is what made it tractable.
+
+Revert falls straight out of Phase 15 rather than needing a mechanism: it is a `batch` of
+inverses in reverse order, which is an ordinary forward command, so it lands in the record as
+its own authored entry and is itself revertible.
+
+**Sequenced before realtime on purpose.** Phase 14 already shipped collaborators, so two
+people can edit the same design today — sequentially, with no record of who changed what. The
+audit trail should exist before simultaneous editing makes edits collide.
+
+**It reverses "the session's edit history is not persisted"**, settled 2026-08-02 under
+`CLAUDE.md`'s "Open, deliberately" with a "revisit if it actually bites" attached. It bit:
+a shared document with no record of who changed it is a different product from a private
+scratchpad, and Phase 14 made it shared. Both original reasons return as the phase's actual
+work — the log needs a length bound, and the bound interacts with the 50-entry snapshot
+interval, since truncating without regard for snapshots strands entries whose replay would
+start from a `base` that is no longer the design the log begins at.
+
+### Phase 17 — Presence, live cursors, and one editor per node
+
+**Scoped 2026-08-11, not started.** Full breakdown in `docs/MILESTONE-17.md`. Depends on 15
+and 16. The realtime half of the plan Phase 14 came from.
+
+**The transport decision is settled: Vercel WebSockets with Upstash Redis for room state**,
+chosen 2026-08-11 over PartyKit/Durable Objects. A Durable Object _is_ a room — a
+single-threaded object where a lock is just a `Map`, correct by construction — and Redis
+behind Vercel rebuilds that guarantee out of parts. What won it is that auth stops being a
+problem at all: the WS route is the same Next app, so `auth()` and `designRoleFor` are the two
+calls `[id]/page.tsx` already makes, and the whole short-lived-JWT design — token route,
+`jose`, a secret shared across two deploy targets, an expiry to tune — evaporates. Three costs
+accepted up front rather than discovered: cursor frames are metered `PUBLISH`es (~72k commands
+per hour of active two-person movement at a throttled 10Hz), `maxDuration` caps the socket so
+reconnect-and-resync is early work, and there is no `onClose` guarantee when an instance dies,
+which is precisely why locks are TTL-based with refresh.
+
+Three things are settled by earlier phases and not reopened here: undo relays as an ordinary
+command (Phase 15), cursors are drawn in `render/` because N moving marks fail all three
+conditions of the single HTML-over-canvas exception, and a locked node refuses through Phase
+14's existing `readOnlyRejection` path.
+
+One structural question the doc answers rather than defers: `src/realtime/` matches none of
+the four patterns `eslint.config.ts` uses to name the impure side, and exempting the folder
+gives up the guard that design exists for. The socket and live state go in
+`src/realtime/store.ts`, pointer-driven code in `src/realtime/interaction/` — both already
+match, and the pure half stays fenced with no exemption.
+
+Five questions remain at the gate: what a lock locks and when it is acquired (proposal: by
+entity id, on first mutation rather than on selection, since this is a tool where people look
+far more than they edit), the cursor publish budget, where a relayed command's timestamp comes
+from, whether a viewer joins the room, and what the board does when the socket drops.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
