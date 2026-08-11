@@ -14,15 +14,15 @@ simultaneous editing starts creating collisions to audit.
 
 ## Status
 
-| Step                                           | State   |
-| ---------------------------------------------- | ------- |
-| 0. Gate — the five questions below             | open    |
-| 1. The WebSocket route, and the room behind it | pending |
-| 2. `src/realtime/` — the client seam           | pending |
-| 3. Presence and cursors, drawn in Pixi         | pending |
-| 4. Command relay                               | pending |
-| 5. Node locking                                | pending |
-| 6. Two-session verification                    | pending |
+| Step                                                  | State   |
+| ----------------------------------------------------- | ------- |
+| 0. Gate — the five questions below                    | open    |
+| 1. The WebSocket route, and the Redis state behind it | pending |
+| 2. `src/realtime/` — the client seam                  | pending |
+| 3. Presence and cursors, drawn in Pixi                | pending |
+| 4. Command relay                                      | pending |
+| 5. Node locking                                       | pending |
+| 6. Two-session verification                           | pending |
 
 ---
 
@@ -68,6 +68,49 @@ only while hovering. N continuously-moving cursors fail all three.
 already returns without touching the document and records `readOnlyRejection` for someone else
 to render. A lock is the same refusal with a narrower scope.
 
+**A denied lock rolls back by applying the inverse, not by restoring a snapshot.** Locks are
+acquired on first mutation, so the alternative is stalling the first keystroke on a Redis
+round trip — visible, and paid on every edit to buy safety in the rare case. Instead the
+client applies locally, requests the lock, and on denial applies the command's inverse. The
+command was never relayed, so nobody else saw it. This works only because Phase 15 makes
+every command invertible; before it, the rollback would have needed a mechanism of its own,
+which is a concrete example of why 15 is an entry gate rather than a preference.
+
+---
+
+## The message layer, because there is no room to hold it
+
+A Durable Object would have carried most of this implicitly — one object, one inbox, one
+counter, one membership list. Choosing Vercel plus Redis means each of those becomes a thing
+to design rather than a thing to inherit. That is the real cost of the transport decision,
+and it is cheaper to write down now than to discover in step 4.
+
+**One channel per design, carrying a discriminated union.** `design:{id}`, with every message
+tagged by kind — `cursor`, `presence`, `command`, `lock`. Not a channel per kind: a connection
+needs all four anyway, so N channels means N subscriptions per client and N times the
+subscribe cost, for a separation nothing benefits from. A discriminant is also how this
+codebase already models "several shapes, one slot" — `Command.op`, `ParamSpec.kind`,
+`Fix.valueFrom.kind` — so the message schema should be a Zod discriminated union parsed on
+arrival, like every other thing crossing a boundary.
+
+**Reconnect fetches a delta, not the document.** `maxDuration` caps the socket, so reconnects
+are routine rather than exceptional — a client that reloaded the whole design every few
+minutes would be both slow and a good way to lose in-flight local edits. Keep a capped list of
+recent commands per design (`LPUSH` then `LTRIM` to a fixed length); a reconnecting client
+sends its last-seen `seq` and receives everything after it.
+
+**And state the fallback, because a bounded buffer has one.** If the client's `seq` is older
+than the oldest entry still in the list, the delta cannot be served and it must reload the
+design in full. That path has to exist and be tested, not left as the case nobody hit locally.
+The list length is therefore a real parameter — long enough that a normal reconnect is always
+a delta, short enough to bound memory — and it should be chosen against measured
+`maxDuration` behaviour in step 1 rather than guessed here.
+
+**Cost accounting, since Upstash bills per command.** A relayed command now costs `INCR` +
+`LPUSH` + `LTRIM` + `PUBLISH`. Commands are orders of magnitude rarer than cursor frames, so
+this is not the budget risk — the 10Hz cursor stream still is — but the four should be issued
+as one pipeline or Lua script rather than four round trips, for latency as much as for price.
+
 ---
 
 ## The context fence, answered rather than deferred
@@ -95,13 +138,13 @@ in `components/canvas/`.
 
 ## Decisions to confirm at the gate
 
-| Question                                      | Proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What a lock locks, and when**               | By **entity id** — node, edge or group — because the inspector edits all three and `Command` subjects are already scoped that way. An edge between two locked nodes is fine; `patchEdge` does not touch them. Acquired on **first mutation, not on selection**: this is a tool where people look far more than they edit, and selecting-to-read would block others constantly. Presence shows selection softly; the lock enforces. The race window is one command wide, which is the guarantee autosave already gives. |
-| **The cursor publish budget**                 | Throttle to ~10Hz, coalesce to latest-position-wins rather than queueing frames, and publish nothing while the pointer is idle. Free under a Durable Object, metered here — so it is a number to commit to rather than tune later.                                                                                                                                                                                                                                                                                     |
-| **Where a relayed command's `at` comes from** | The room stamps both the sequence and `at`. It is the only clock two clients agree on, and `now()` is already injectable on the store, so the seam exists.                                                                                                                                                                                                                                                                                                                                                             |
-| **Whether a viewer joins the room**           | Yes — cursor and presence both. Seeing who is reviewing your design is most of presence's value. A viewer cannot acquire a lock, and the room rejects command messages from a viewer-role connection: defence in depth behind the Server Action that already refuses the write.                                                                                                                                                                                                                                        |
-| **What happens when the socket drops**        | The board stays fully editable (invariant 6), but **presence must not lie** — hide cursors and the roster rather than leaving stale ghosts. Edits made while disconnected land through autosave under last-write-wins, which is what `saveDesign`'s own doc comment already documents.                                                                                                                                                                                                                                 |
+| Question                                       | Proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What a lock locks, and when**                | By **entity id** — node, edge or group — because the inspector edits all three and `Command` subjects are already scoped that way. An edge between two locked nodes is fine; `patchEdge` does not touch them. Acquired on **first mutation, not on selection**: this is a tool where people look far more than they edit, and selecting-to-read would block others constantly. Presence shows selection softly; the lock enforces. The race window is one command wide, which is the guarantee autosave already gives.                          |
+| **The cursor publish budget**                  | Throttle to ~10Hz, coalesce to latest-position-wins rather than queueing frames, and publish nothing while the pointer is idle. Free under a Durable Object, metered here — so it is a number to commit to rather than tune later.                                                                                                                                                                                                                                                                                                              |
+| **Where a relayed command's order comes from** | `seq` from a Redis `INCR` on a per-design key. There is no room process to hold a counter, so the only total order two clients can agree on is one an atomic operation hands out. `at` is stamped by whichever function instance handles the message and is **descriptive only** — Fluid Compute runs many instances, their clocks can skew, and nothing may ever sort by it. Order is `seq`; `at` is for display. An earlier draft of this doc said "the room stamps both", which was left over from the PartyKit design and is not true here. |
+| **Whether a viewer joins the room**            | Yes — cursor and presence both. Seeing who is reviewing your design is most of presence's value. A viewer cannot acquire a lock, and the room rejects command messages from a viewer-role connection: defence in depth behind the Server Action that already refuses the write.                                                                                                                                                                                                                                                                 |
+| **What happens when the socket drops**         | The board stays fully editable (invariant 6), but **presence must not lie** — hide cursors and the roster rather than leaving stale ghosts. Edits made while disconnected land through autosave under last-write-wins, which is what `saveDesign`'s own doc comment already documents.                                                                                                                                                                                                                                                          |
 
 ---
 
@@ -114,6 +157,12 @@ in `components/canvas/`.
 - A node being edited by one person visibly cannot be edited by the other, and the refusal is
   the same shape a read-only refusal already is.
 - An ungraceful disconnect does not leave a stuck lock.
+- A lock denied after an optimistic local apply rolls back through the command's inverse, and
+  the rolled-back command never reached the other client.
+- A reconnect inside the buffer window resumes from a delta rather than reloading, and a
+  reconnect outside it falls back to a full reload — both exercised, not just the happy one.
+- Two clients that dispatch concurrently agree on the order, and that order is `seq`; no code
+  path sorts by `at`.
 - A viewer's session behaves as the gate decided, and a connection cannot be opened against a
   design the holder has no role on.
 - Losing the socket leaves the board usable and the presence UI honest.

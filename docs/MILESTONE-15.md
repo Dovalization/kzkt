@@ -17,13 +17,14 @@ are Phases 16 and 17, and both depend on this one.
 
 ## Status
 
-| Step                                              | State   |
-| ------------------------------------------------- | ------- |
-| 0. Gate — how a param is unset, confirmed         | open    |
-| 1. `CommandResult.inverse`, and the ten inverses  | pending |
-| 2. Append-only history; `undo`/`redo` append      | pending |
-| 3. The timeline, which now has undo entries in it | pending |
-| 4. Verification                                   | pending |
+| Step                                                | State   |
+| --------------------------------------------------- | ------- |
+| 0. Gate — how a param is unset                      | settled |
+| 1. `unsetParam`, and normalisation at dispatch      | pending |
+| 2. `CommandResult.inverse`, and the eleven inverses | pending |
+| 3. Append-only history; `undo`/`redo` append        | pending |
+| 4. The timeline, which now has undo entries in it   | pending |
+| 5. Verification                                     | pending |
 
 ---
 
@@ -80,16 +81,19 @@ cheaper than the second relay path replay would now force.
 
 ---
 
-## The ten inverses
+## The eleven inverses
 
 `applyCommand` already receives the pre-state and returns `{design, dirty}`. It returns
-`{design, dirty, inverse}`, and every inverse is computable from the argument it already has.
+`{design, dirty, inverse}`, and every inverse is computable from the argument it already
+has — **without the registry**, which step 0 explains is the constraint that shaped the
+whole design.
 
 | Command       | Inverse                                                             | Needs pre-state |
 | ------------- | ------------------------------------------------------------------- | --------------- |
 | `addNode`     | `removeNode(id)`                                                    | no              |
 | `removeNode`  | `batch`: re-add the node, its cascaded edges, its group memberships | **yes**         |
-| `setParam`    | `setParam(previous)` — or **unset**, if there was no previous       | **yes**         |
+| `setParam`    | `setParam(previous)`, or `unsetParam(key)` if there was no previous | **yes**         |
+| `unsetParam`  | `setParam(the removed value)`                                       | **yes**         |
 | `setReplicas` | `setReplicas(previous)`                                             | yes (one field) |
 | `addEdge`     | `removeEdge(id)`                                                    | no              |
 | `removeEdge`  | `addEdge(the whole edge)`                                           | **yes**         |
@@ -108,7 +112,7 @@ started from. Worth a test with three non-commuting members.
 
 ---
 
-## Step 0 — the one thing to settle before writing code
+## Step 0 — settled 2026-08-11
 
 **How does an inverse unset a param?**
 
@@ -118,18 +122,95 @@ what the user touched, and _"never write a resolved default into a design."_ So 
 of setting a param that was **not previously there** cannot be "set it to the default" — it
 has to remove the key.
 
-Two ways, and the gate picks one:
+**Decided: a twelfth command variant, `unsetParam`, plus normalisation at the dispatch
+boundary.** Three candidates were weighed and the reasoning for each is kept, because the
+losing two are both plausible enough to be proposed again.
 
-- **An eleventh command, `unsetParam`.** Keeps `value` non-nullable, and reads honestly in a
-  history timeline that a person looks at — "cleared Service time" is a real thing a user
-  did. Costs one more command variant, and every exhaustive `switch` over `Command` grows a
-  case.
-- **`setParam` with a nullable value**, where `null` means delete. No new variant, but it
-  overloads a value slot with an absence, which is the shape of bug the sparse-params rule
-  exists to avoid in the first place.
+### Rejected — `setParam` with a nullable value, `null` meaning delete
 
-**Proposal: `unsetParam`.** It is the honest model of what happened, and this codebase has
-consistently preferred a named thing over a sentinel.
+No new variant, but it overloads a value slot with an operation, which is the shape of bug
+sparse params exist to avoid in the first place.
+
+The argument for this being out of character is narrower than "this codebase avoids
+sentinels" — it does not. `designs.ts` uses `Prisma.JsonNull` deliberately, because Prisma
+forces one to distinguish a JSON `null` from an absent column. The pattern that actually
+holds is that **`null` has only ever meant genuine absence here, never a verb**:
+`publicRole` when a design is not public, `readOnlyRejection` when nothing was refused,
+`workload` on a row predating it. Operations live in a discriminant — `Command.op`,
+`Fix.valueFrom.kind`, `ParamSpec.kind`. `null`-as-delete would be the first place a value
+slot carried an instruction.
+
+### Rejected — normalising inside `applyCommand`
+
+The tempting option: have `setParam` write the key when the value differs from the resolved
+default and delete it when it matches. Sparseness stops being a convention the UI has to
+remember and becomes a property of the document, enforced at the single mutation point. No
+new variant, and the inverse of a first-touch `setParam` falls out as
+`setParam(key, default)`.
+
+Rejected for two reasons, the second decisive.
+
+**It needs the registry inside `applyCommand`.** The pure-side fence states the rule
+directly — _"Definitions arrive as arguments; nothing here loads them"_ — so a
+`CLIENT_REGISTRY` import in `commands.ts` is out, and note that ESLint would **not** catch
+it, since `registry` is not in the forbidden `layers` list. The sanctioned shape is
+threading `components` as a parameter, which `fix.ts` already does. That is legitimate but
+touches `applyCommand`/`applyCommands` at six call sites (`store.ts` ×4, `fix.ts`,
+`fix-preview.tsx`) plus tests.
+
+**It makes replay depend on the registry version.** `applyCommand` is registry-free today,
+and that is a property worth naming: a command's effect is a pure function of the document,
+not of what the registry happened to say when it ran. Normalisation at apply time breaks it:
+
+1. The log records `setParam(hitRate, 0.85)`. The registry default is `0.9`, so the key is
+   written.
+2. Someone later tunes the registry default to `0.85`.
+3. Replay now sees `0.85 === default` and deletes the key. **Same log, different design,
+   different content hash.**
+
+Phase 16 is built directly on this — `designAt` replays a persisted log, and owner revert
+replays it to a chosen point. A revert whose result depends on when you press it is not a
+revert. That registry drift is real is already conceded elsewhere: `REGISTRY_VERSION` exists
+precisely so the solve cache can notice it.
+
+### Chosen — `unsetParam`, with normalisation at dispatch
+
+These are not alternatives. Normalisation **requires** an unset command as its output:
+
+| User sets a value | Key was          | Result                                  |
+| ----------------- | ---------------- | --------------------------------------- |
+| ≠ default         | absent or any    | `setParam(key, value)`                  |
+| = default         | absent           | no command at all — nothing changed     |
+| = default         | present, differs | **`unsetParam(key)`** — the key must go |
+
+That third row is why "just normalise" cannot stand alone.
+
+What it buys, together:
+
+- **Densification is fixed.** Today the inspector renders absence as the resolved default
+  with no visual distinction, so re-picking the shown enum option or retyping the shown
+  number dispatches `setParam` with the registry default — invariant 3 violated live, on a
+  no-op edit. Row 2 stops producing a command at all. Because `params` is inside the content
+  hash, this is not cosmetic: densifying moves a design's identity while its behaviour
+  stands still.
+- **The inverse stays registry-free.** Absent → `unsetParam(key)`; present →
+  `setParam(key, previous)`. `applyCommand`'s signature never changes.
+- **Replay stays deterministic.** Normalisation happens once, at authoring time, and is
+  baked into whichever command was recorded.
+
+The cost is the one already named: every exhaustive `switch` over `Command` grows a case.
+Accepted — and the honest-timeline argument survives into Phase 16, where "cleared Key skew"
+is a real thing a person did and should read that way in an authored log.
+
+**Where normalisation lives.** A pure `normaliseParamCommand(command, spec): Command | null`
+in `design/` — the spec arrives as an argument, so it stays fenced — called from `store.ts`'s
+`dispatch`, which is on the impure side and may hold the registry. Deliberately not in the
+inspector: a Phase 17 relayed command would bypass it there, whereas everything local and
+remote passes through `dispatch`.
+
+One consequence accepted deliberately: `unsetParam` on an already-absent key is a no-op that
+still appends a history entry. Dropping it would make the inverse of a dropped command
+ambiguous, and it costs nothing.
 
 ---
 
@@ -163,6 +244,11 @@ wrong, and the existing drag tests should catch it.
 - A `batch` inverts in reverse order.
 - Undoing a param that had no previous value removes the key rather than writing a default,
   so invariant 3 still holds after an undo.
+- Setting a param to its resolved default produces **no** history entry when the key was
+  absent, and an `unsetParam` when it was present — so no design ever stores a resolved
+  default, and a no-op edit no longer moves the content hash.
+- Replaying a log yields the same design after a registry default changes underneath it,
+  pinned by a test that replays against a mutated default rather than argued from the code.
 - `pnpm check` is green, and the history timeline still scrubs and compares.
 
 ## Explicitly out of scope
@@ -173,3 +259,12 @@ wrong, and the existing drag tests should catch it.
 - **A history tree.** Editing after an undo still discards the redo branch. The existing
   comment's reasoning holds: a tree needs a way to show branches and choose between them, and
   nobody has asked for one.
+- **The param defects the step 0 survey turned up.** Scoping this gate meant reading every
+  reader and writer of `node.params`, which found four live bugs — `stream.log`'s `keySkew`
+  authored as a 1–20 ratio against a solver that clamps to a 0–1 fraction, `fix.ts` writing
+  the literal param key `"shardCount"` at a component that spells it `partitions`, a number
+  field that clamps nothing and so can put `Infinity` in a design and silently break
+  autosave, and the absence of any corpus check relating a param to the `SolverField` it
+  `affects`. Only the densification half belongs here, because normalisation is the
+  mechanism this phase already needs. The rest are their own work, and the `keySkew` fix is a
+  solver number move needing sign-off and a parity-test note.

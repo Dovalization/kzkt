@@ -962,10 +962,28 @@ predicted this change and priced it: "under inverse-op undo this command would h
 the edges it swallowed, which is exactly the bookkeeping replay avoids." That cost is paid
 deliberately; what changed is that the comment was written when one person edited one design.
 
-One gate question: `setParam`'s value is `number | string | boolean` with no way to say
-"remove this key", and invariant 3 forbids writing a resolved default — so the inverse of
-setting a param that was not there before needs an eleventh command (`unsetParam`, proposed)
-or a nullable value.
+**The gate is settled (2026-08-11).** `setParam`'s value is `number | string | boolean` with
+no way to say "remove this key", and invariant 3 forbids writing a resolved default — so the
+inverse of setting a param that was not there before has to remove the key. It gets a twelfth
+command variant, `unsetParam`, plus normalisation at the dispatch boundary, which turns a
+no-op edit into no command at all and a set-to-default over an existing key into an
+`unsetParam`.
+
+The candidate that had to be argued down was normalising inside `applyCommand` — delete the
+key whenever the value equals the resolved default — which is tidier and wrong. It needs the
+registry on the pure side, where the fence says _"definitions arrive as arguments"_, and more
+seriously it makes replay a function of registry version: the same log yields a different
+design once a default moves underneath it, which Phase 16's owner revert cannot tolerate.
+Keeping `applyCommand` registry-free is the property being protected.
+
+Scoping that gate meant reading every reader and writer of `node.params`, which turned up
+four live defects — `stream.log`'s `keySkew` authored as a 1–20 ratio against a solver that
+clamps to a 0–1 fraction (costing the component 92% of its declared throughput), `fix.ts`
+writing a literal `"shardCount"` key at a component that spells it `partitions`, a number
+field clamping nothing so `Infinity` can reach the content hash and silently kill autosave,
+and no corpus check anywhere relating a param to the `SolverField` it `affects`. Only the
+densification half is Phase 15's; the rest is separate work, and the `keySkew` correction is
+a solver number move.
 
 ### Phase 16 — Document history: persisted, authored, revertible
 
