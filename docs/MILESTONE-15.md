@@ -23,7 +23,7 @@ are Phases 16 and 17, and both depend on this one.
 | 1. `unsetParam`, and normalisation at dispatch        | done    |
 | 2. `CommandResult.inverse`, and the thirteen inverses | done    |
 | 3. Append-only history; `undo`/`redo` append          | done    |
-| 4. The timeline, which now has undo entries in it     | pending |
+| 4. The timeline, which now has undo entries in it     | done    |
 | 5. Verification                                       | pending |
 
 ---
@@ -311,6 +311,43 @@ turned out to need no rule at all: recomputing from the pre-state gives it, sinc
 entry's pre-state IS the design before the gesture. Undo also clears `coalesceKey`, so a
 gesture cannot fold across one; that replaced the old `isAtHistoryTip` guard, which existed
 only because the cursor could sit behind entries that were still in the array.
+
+---
+
+## Step 4 — the timeline, 2026-08-11
+
+Smaller than scoped, because most of it was forced by step 3 and landed with it: the strip
+runs on log positions, `0` is the design as opened, the `-1` sentinel is gone, and so is the
+branch for a current point outside the `MAX_POINTS` window — the tip is always the newest, so
+it is always in view.
+
+What was left is the question this step's title actually asks. **A reversal is a point like
+any other and is shown as one.** The alternative — filtering undo presses out of the strip —
+was rejected: the design at a reversal is a real design, pinnable and comparable, and hiding
+some points breaks the only thing the strip promises, which is that a bar is somewhere the
+document has been.
+
+So they need to be distinguishable, and the free channel is the one the removal of
+redoable-dimming vacated. Height is p99 and the track below is errors; the p99 bar's **fill**
+was decorative, so a reversal takes a muted fill and an edit keeps the primary one. Muted
+rather than dimmed, deliberately: a reversal at the tip IS where the document stands, and
+fading the current point would say the opposite — which is exactly what the old
+`isRedoable && "opacity-40"` meant and no longer can.
+
+`undoesLogPosition` is what the strip reads to know. That is the field earning its place in
+this phase rather than only in Phase 16 — and it is why the strip asks the entry instead of
+sniffing an `"undid "` prefix off a label that a caller is free to write however it likes.
+
+Two consequences accepted rather than solved. Reversals count against `MAX_POINTS`, so a long
+stretch of undo and redo can push real edits out of the window; the alternative is a window
+that counts some entries and not others, which makes "last 24 of 60" a sentence nobody can
+check. And `isCurrent` is now a constant predicate — always the rightmost bar — kept because
+"the strip is chronological and right-anchored" is something a reader is told once.
+
+No test. The change is which class a bar carries, and asserting Tailwind class names would
+pin the implementation rather than the behaviour. Verified in the browser instead, which is
+the honest verification for a visual change: three edits, an undo, a redo, and another undo,
+with the fills reading correctly against a design whose p99 actually moves.
 
 ---
 

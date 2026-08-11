@@ -22,6 +22,16 @@ import { useSolveInput } from "./solution-provider";
  * so re-deriving one is exact rather than remembered. Nothing is stored per
  * point — the numbers below were never written down.
  *
+ * **Undo presses are points too, and that is deliberate.** Phase 15 made the log
+ * append-only, so an undo is an entry carrying an inverse rather than a cursor
+ * stepping back over entries that stay in the array. The consequence here is
+ * that the strip stopped having a future in it — no dimmed bars ahead of where
+ * you are — and grew reversals in their place, which are past. They are worth
+ * showing rather than filtering: the design at one is a real design, it is
+ * pinnable and comparable like any other, and hiding them would break the
+ * one thing this strip promises, that a bar is somewhere the document has been.
+ * What they get is their own fill, so a press is not mistaken for an edit.
+ *
  * **Attributable, not faithful.** Every point is solved under TODAY'S workload
  * and traffic factor, not the ones in force when the edit was made. So a
  * difference between two points is a difference in the DESIGN, which is the
@@ -37,6 +47,11 @@ import { useSolveInput } from "./solution-provider";
  * Announced rather than silent when it bites — see the header below. A strip
  * that quietly drops the first eighty edits reads as a complete history, and
  * being wrong about how far back you can see is worse than being told.
+ *
+ * Reversals count against it, so a long stretch of undo and redo can push real
+ * edits out of the window. Left that way on purpose: the alternative is a
+ * window that counts some entries and not others, which makes "last 24 of 60"
+ * a sentence nobody can check.
  */
 const MAX_POINTS = 24;
 
@@ -47,6 +62,12 @@ interface TimelinePoint {
   /** Position in the log; `0` is the design before any command. */
   logPosition: number;
   label: string;
+  /**
+   * This point exists because someone pressed undo or redo, rather than because
+   * they changed something. Read off `undoesLogPosition` — the field that makes
+   * an entry say so, instead of the strip inferring it from a label prefix.
+   */
+  isReversal: boolean;
   p99: number;
   errorRate: number;
 }
@@ -104,6 +125,7 @@ export function HistoryTimeline() {
 
     return positions.map((logPosition) => {
       const design = designAt({ base, history }, logPosition);
+      const entry = history[logPosition - 1];
       const solution = cache.solve({
         design,
         workload,
@@ -113,7 +135,8 @@ export function HistoryTimeline() {
 
       return {
         logPosition,
-        label: logPosition === 0 ? "opened" : (history[logPosition - 1]?.label ?? "edit"),
+        label: logPosition === 0 ? "opened" : (entry?.label ?? "edit"),
+        isReversal: entry?.undoesLogPosition !== undefined,
         p99: solution.system.p99,
         errorRate: solution.system.errorRate,
       };
@@ -265,11 +288,22 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBar
           isPinned && "ring-1 ring-foreground",
         )}
       >
-        {/* p99, relative to the tallest in view. */}
+        {/* p99, relative to the tallest in view — and in the one channel undo
+            entries left free. Height is p99 and the track below is errors, so
+            an undo cannot be told from an edit by either; the fill was
+            decorative, and it is the channel the removed redoable-dimming
+            vacated. Muted rather than dimmed, because a reversal at the tip IS
+            where the document stands and fading the current point would say
+            the opposite. */}
         <span className="flex h-9 w-full items-end">
           <span
             style={{ height: `${heightPercent.toString()}%` }}
-            className="w-full rounded-t-sm bg-primary/40 transition-colors group-hover:bg-primary/80"
+            className={cn(
+              "w-full rounded-t-sm transition-colors",
+              point.isReversal
+                ? "bg-muted-foreground/25 group-hover:bg-muted-foreground/50"
+                : "bg-primary/40 group-hover:bg-primary/80",
+            )}
           />
         </span>
 
@@ -282,10 +316,15 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBar
           className="h-1 w-full rounded-sm"
         />
 
-        {/* Which one is "now". A mark rather than a fill, because fill already
-            means health — and when the two shared it, `twMerge` resolved the
-            conflict in favour of the current point, so the one bar you most
-            need to see failing was the only one that could not go red. */}
+        {/* Which one is "now" — always the rightmost since the log became
+            append-only, so this marks a convention rather than tracking a
+            cursor that moves. Still drawn: "the strip is chronological and
+            right-anchored" is something a reader has to be told once, and the
+            pin ring is the only other mark competing for the answer. A mark
+            rather than a fill, because fill is spoken for above — and when the
+            two shared it, `twMerge` resolved the conflict in favour of the
+            current point, so the one bar you most need to see failing was the
+            only one that could not go red. */}
         <span className={cn("h-0.5 w-full rounded-full", isCurrent && "bg-foreground")} />
       </TooltipTrigger>
 
