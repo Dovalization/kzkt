@@ -10,7 +10,7 @@ import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
-import { useRegistry } from "../registry-provider";
+import { components } from "../registry";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
@@ -80,7 +80,6 @@ const withNodeDown = (design: Design, nodeId: string): Design => ({
 });
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
-  const { components } = useRegistry();
   const input = useSolveInput();
   const solution = useSolution();
   const [comparison, setComparison] = useState<SolveComparison | undefined>(undefined);

@@ -28,7 +28,7 @@ import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { components } from "./registry";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
@@ -53,6 +53,8 @@ import type { ComponentDef } from "@/registry/component";
  * is what keeps `render/` drivable from a fixture and the document drivable
  * with no canvas at all.
  */
+
+const componentList = [...components.values()];
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
@@ -98,8 +100,6 @@ const fitToDesign = (camera: Camera, design: Design, host: HTMLElement): Camera 
 
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
-  const { components } = useRegistry();
-  const componentList = useMemo(() => [...components.values()], [components]);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
@@ -348,7 +348,7 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, onInsertRequested, components]);
+  }, [designStore, interaction, onInsertRequested]);
 
   const insertComponent = (component: ComponentDef, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();

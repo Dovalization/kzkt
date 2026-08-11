@@ -8,7 +8,7 @@ import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "@/sim
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
-import { useRegistry } from "../registry-provider";
+import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
@@ -68,7 +68,6 @@ const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefi
  * on the same object and land here as they get modelled.
  */
 export function EdgePanel({ edge, state }: EdgePanelProps) {
-  const { components } = useRegistry();
   const store = useDesignStore();
   const workload = useDesign((storeState) => storeState.workload);
   // The solved design, not a fresh subscription: naming the endpoints needs the

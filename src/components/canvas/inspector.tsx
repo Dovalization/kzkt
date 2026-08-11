@@ -6,7 +6,7 @@ import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { components } from "./registry";
 import { useSolution } from "./solution-provider";
 
 /**
@@ -20,7 +20,6 @@ import { useSolution } from "./solution-provider";
  * has quietly decided they matter less.
  */
 export function Inspector() {
-  const { components } = useRegistry();
   const selection = useInteraction((state) => state.selection);
   const solution = useSolution();
 

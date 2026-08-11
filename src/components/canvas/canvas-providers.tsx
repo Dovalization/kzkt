@@ -4,7 +4,6 @@ import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { InteractionProvider } from "./interaction-provider";
-import { RegistryProvider } from "./registry-provider";
 import { SolutionProvider } from "./solution-provider";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -22,7 +21,6 @@ import type { ReactNode } from "react";
  * **The order is load-bearing and the nesting is the dependency graph.** Each
  * layer reads the one outside it and none reads inward:
  *
- *   Registry     the definitions — outermost, since Design seeds from them
  *   Design       the document, and the store that mutates it
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
@@ -31,7 +29,7 @@ import type { ReactNode } from "react";
  *                submitting freezes the solve input, so it reads Solution
  *   Findings     rules over the solution, gated by Attempt
  *
- * They stay six rather than collapsing, and each split has its reason recorded
+ * They stay five rather than collapsing, and each split has its reason recorded
  * where it lives. Briefly: the two stores have different lifetimes, since the
  * document is persisted and undone and the camera is neither; rules are not
  * solver output, so hiding them behind a name that promises the solver's answer
@@ -42,6 +40,12 @@ import type { ReactNode } from "react";
  * one shared value would re-render every findings reader — the board included —
  * on each character typed into it. The split is buying render isolation, not
  * tidiness.
+ *
+ * The registry is deliberately NOT one of these. It was briefly a sixth
+ * provider; it held a module constant, so it bought nothing at runtime and cost
+ * seven dependency arrays that had to list values which never change.
+ * `registry.ts` is the single import site instead, and `eslint.config.ts`
+ * enforces that.
  */
 interface CanvasProvidersProps {
   children: ReactNode;
@@ -59,16 +63,14 @@ export function CanvasProviders({
   readOnly = false,
 }: CanvasProvidersProps) {
   return (
-    <RegistryProvider>
-      <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
-        <InteractionProvider>
-          <SolutionProvider>
-            <AttemptProvider isSignedIn={isSignedIn}>
-              <FindingsProvider>{children}</FindingsProvider>
-            </AttemptProvider>
-          </SolutionProvider>
-        </InteractionProvider>
-      </DesignProvider>
-    </RegistryProvider>
+    <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
+      <InteractionProvider>
+        <SolutionProvider>
+          <AttemptProvider isSignedIn={isSignedIn}>
+            <FindingsProvider>{children}</FindingsProvider>
+          </AttemptProvider>
+        </SolutionProvider>
+      </InteractionProvider>
+    </DesignProvider>
   );
 }

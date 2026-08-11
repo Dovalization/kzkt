@@ -13,7 +13,7 @@ import { createDesignStore, type DesignStore, type DesignStoreState } from "@/de
 import { getEnv } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import { useRegistry } from "./registry-provider";
+import { scenarios } from "./registry";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Scenario } from "@/scenario/scenario";
@@ -89,7 +89,6 @@ export function DesignProvider({
   isSignedIn = true,
   readOnly = false,
 }: DesignProviderProps) {
-  const { scenarios } = useRegistry();
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 

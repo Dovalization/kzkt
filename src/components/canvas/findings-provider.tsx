@@ -7,7 +7,7 @@ import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings } from "@/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
-import { useRegistry } from "./registry-provider";
+import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
 import type { Finding } from "@/simulation/output";
@@ -38,7 +38,6 @@ interface FindingsProviderProps {
 }
 
 export function FindingsProvider({ children }: FindingsProviderProps) {
-  const { components, rules } = useRegistry();
   const design = useSolvedDesign();
   const solution = useSolution();
   // For `carriesKind` — which segments are writes. The RESOLVED workload —
@@ -71,7 +70,7 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
       shouldWithholdFindings(design, isRevealed)
         ? []
         : collectFindings(rules, ruleContext(design, solution, components, workload)),
-    [design, solution, workload, isRevealed, components, rules],
+    [design, solution, workload, isRevealed],
   );
 
   return <FindingsContext value={findings}>{children}</FindingsContext>;

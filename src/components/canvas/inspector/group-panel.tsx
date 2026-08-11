@@ -10,7 +10,7 @@ import { SUGGESTED_GROUP_TAGS } from "@/design/design";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
-import { useRegistry } from "../registry-provider";
+import { components } from "../registry";
 import { FieldSelect } from "./field-select";
 
 import type { Group } from "@/design/design";
@@ -39,7 +39,6 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
  * a group" as the group case of that one gesture.
  */
 export function GroupPanel({ group }: GroupPanelProps) {
-  const { components } = useRegistry();
   const store = useDesignStore();
   const nodes = useDesign((state) => state.design.nodes);
   const [tagDraft, setTagDraft] = useState("");

@@ -21,7 +21,7 @@ import { solve } from "@/simulation/solver";
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { edgeLabel, nodeLabel } from "./node-label";
-import { useRegistry } from "./registry-provider";
+import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design } from "@/design/design";
@@ -140,7 +140,6 @@ const changeLines = (
 };
 
 export function DesignDiff({ currentLabel }: DesignDiffProps) {
-  const { components } = useRegistry();
   const comparisonCursor = useInteraction((state) => state.comparisonCursor);
   const interaction = useInteractionStore();
 
@@ -168,7 +167,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
           ? "opened"
           : (history[comparisonCursor]?.label ?? "an earlier edit"),
     };
-  }, [comparisonCursor, base, history, input, solution, components]);
+  }, [comparisonCursor, base, history, input, solution]);
 
   const [isOpen, setIsOpen] = useState(false);
   // Which cursor `isOpen` last reacted to, so a fresh pin — including

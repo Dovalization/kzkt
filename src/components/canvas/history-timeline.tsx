@@ -11,7 +11,7 @@ import { createSolveCache } from "@/simulation/cache";
 import { DesignDiff } from "./design-diff";
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { components, registryVersion } from "./registry";
 import { useSolveInput } from "./solution-provider";
 
 /**
@@ -62,7 +62,6 @@ interface PointBarProps {
 }
 
 export function HistoryTimeline() {
-  const { components, version: registryVersion } = useRegistry();
   const base = useDesign((state) => state.base);
   const history = useDesign((state) => state.history);
   const cursor = useDesign((state) => state.cursor);
@@ -122,7 +121,7 @@ export function HistoryTimeline() {
         errorRate: solution.system.errorRate,
       };
     });
-  }, [base, history, workload, settledTraffic, cache, registryVersion]);
+  }, [base, history, workload, settledTraffic, cache]);
 
   const tallest = Math.max(...points.map((point) => point.p99), 1);
   const hidden = history.length + 1 - points.length;

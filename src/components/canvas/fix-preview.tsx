@@ -22,7 +22,7 @@ import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { Readout } from "./inspector/readout";
 import { edgeLabel, nodeLabel } from "./node-label";
-import { useRegistry } from "./registry-provider";
+import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design, EdgePatch } from "@/design/design";
@@ -199,7 +199,6 @@ const describeUnreachable = (
 };
 
 export function FixPreview({ finding, rule }: FixPreviewProps) {
-  const { components, rules } = useRegistry();
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();

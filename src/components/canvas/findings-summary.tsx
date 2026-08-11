@@ -9,7 +9,7 @@ import { cn } from "@/shared/utils/cn";
 import { useFindings } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { rules } from "./registry";
 import { StatusIcon } from "./status-icon";
 
 import type { Severity } from "@/registry/rule";
@@ -216,7 +216,6 @@ export function FindingsSummary() {
 }
 
 function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
-  const { rules } = useRegistry();
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
 
   return (

@@ -10,7 +10,7 @@ import { stashPendingAttempt, takePendingAttempt } from "@/scenario/storage/pend
 import { type Verdict, verdictFor } from "@/scenario/verdict";
 
 import { useInteraction } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { components } from "./registry";
 import { useScenario, useSolveInput } from "./solution-provider";
 
 import type { ReactNode } from "react";
@@ -61,7 +61,6 @@ interface AttemptProviderProps {
 }
 
 export function AttemptProvider({ children, isSignedIn = true }: AttemptProviderProps) {
-  const { components } = useRegistry();
   const scenario = useScenario();
   const input = useSolveInput();
   const router = useRouter();
@@ -181,17 +180,7 @@ export function AttemptProvider({ children, isSignedIn = true }: AttemptProvider
       startFresh,
       saveAndSignIn,
     };
-  }, [
-    scenario,
-    attempts,
-    isRevealed,
-    isSignedIn,
-    submit,
-    startFresh,
-    saveAndSignIn,
-    costRate,
-    components,
-  ]);
+  }, [scenario, attempts, isRevealed, isSignedIn, submit, startFresh, saveAndSignIn, costRate]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

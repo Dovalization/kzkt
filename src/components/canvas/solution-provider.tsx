@@ -6,7 +6,7 @@ import { solve } from "@/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
-import { useRegistry } from "./registry-provider";
+import { components, registryVersion, scenarios } from "./registry";
 
 import type { Design } from "@/design/design";
 import type { Scenario } from "@/scenario/scenario";
@@ -95,7 +95,6 @@ interface SolutionProviderProps {
 }
 
 export function SolutionProvider({ children }: SolutionProviderProps) {
-  const { components, scenarios, version: registryVersion } = useRegistry();
   const design = useDesign((state) => state.design);
   const storeWorkload = useDesign((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
@@ -122,7 +121,7 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
       trafficFactor,
     };
     return { input, solution: solve(input, { components }), scenario };
-  }, [design, workload, trafficFactor, scenario, components, registryVersion]);
+  }, [design, workload, trafficFactor, scenario]);
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }

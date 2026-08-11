@@ -8,7 +8,7 @@ import { solve } from "@/simulation/solver";
 import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/simulation/traffic-sweep";
 
 import { nodeLabel } from "../node-label";
-import { useRegistry } from "../registry-provider";
+import { components } from "../registry";
 import { useSolveInput } from "../solution-provider";
 import { STATUS_VERB } from "./status";
 
@@ -30,7 +30,6 @@ interface BreakingPointRowProps {
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
 
 export function TrafficSweep() {
-  const { components } = useRegistry();
   const input = useSolveInput();
   const [hasAsked, setHasAsked] = useState(false);
 
@@ -58,7 +57,7 @@ export function TrafficSweep() {
         ),
       })),
     );
-  }, [hasAsked, design, workload, registryVersion, components]);
+  }, [hasAsked, design, workload, registryVersion]);
 
   return (
     <section className="flex flex-col gap-2 p-4">
