@@ -40,6 +40,19 @@ params:
       Vector indexes are commonly sharded across nodes for scale the same
       way a document store is — this is that dial, not a recall setting.
 
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 0
+    max: 0.9
+    step: 0.01
+    default: 0
+    affects: [keySkew]
+    help: >-
+      Fraction of queries landing on the hottest shard beyond an even split.
+      A clustered embedding space concentrates nearest-neighbour lookups the
+      same way a hot document id does.
+
   - key: notes
     label: Implementation notes
     kind: text

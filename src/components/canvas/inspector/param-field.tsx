@@ -21,6 +21,22 @@ interface ParamFieldProps {
 type NumberSpec = Extract<ParamSpec, { kind: "number" }>;
 
 /**
+ * `ParamSpec.unit` was declared and rendered nowhere, which made it a field a
+ * contributor could set with no way to tell it did nothing.
+ *
+ * Exhaustive over the schema's own union, so adding a unit fails to compile
+ * here rather than rendering `undefined` — `count` is excluded by the schema
+ * itself, for the reason recorded there.
+ */
+const UNIT_SUFFIX: Record<NonNullable<NumberSpec["unit"]>, string> = {
+  rps: "req/s",
+  ms: "ms",
+  bytes: "B",
+  percent: "%",
+  usd_month: "$/mo",
+};
+
+/**
  * One parameter, rendered by its `kind`.
  *
  * `ParamSpec` is a discriminated union precisely so this is a lookup rather
@@ -75,9 +91,17 @@ export function ParamField({ spec, value, onChange }: ParamFieldProps) {
     onChange: (value: ParamValue) => void;
   }) => ReactNode;
 
+  // Beside the label rather than inside the field: `type="number"` draws native
+  // spinners at its right edge, and a suffix positioned there collides with
+  // them at a width that differs per browser.
+  const unit = spec.kind === "number" && spec.unit ? UNIT_SUFFIX[spec.unit] : undefined;
+
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">{spec.label}</span>
+      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+        {spec.label}
+        {unit && <span className="font-mono text-muted-foreground/70">{unit}</span>}
+      </span>
       <Field spec={spec} value={value} onChange={onChange} />
       {spec.help && <span className="text-sm text-muted-foreground/70">{spec.help}</span>}
     </label>

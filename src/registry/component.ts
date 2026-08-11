@@ -111,7 +111,14 @@ export const ParamSpec = z.discriminatedUnion("kind", [
   z.object({
     ...paramBase,
     kind: z.literal("number"),
-    unit: Unit.optional(),
+    /**
+     * A suffix the inspector prints inside the field. `count` is excluded
+     * rather than merely unmapped: "12 count" beside a label already reading
+     * "Partitions" is worse than no suffix, so a unit that would render
+     * nothing should not be declarable. It stays in the shared `Unit` enum
+     * because `Derivation.terms` uses it, where a bare number does want naming.
+     */
+    unit: Unit.exclude(["count"]).optional(),
     min: z.number(),
     max: z.number(),
     step: z.number().optional(),

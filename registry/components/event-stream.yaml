@@ -30,7 +30,6 @@ params:
   - key: partitions
     label: Partitions
     kind: number
-    unit: count
     min: 1
     max: 1024
     step: 1

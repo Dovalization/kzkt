@@ -31,7 +31,6 @@ params:
   - key: queueDepth
     label: Max depth
     kind: number
-    unit: count
     min: 100
     max: 10000000
     step: 100
