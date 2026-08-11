@@ -1,6 +1,6 @@
 # Milestone 16 — Document history: persisted, authored, revertible
 
-**Scoped 2026-08-11. Not started.**
+**Scoped 2026-08-11. In progress — gate settled 2026-08-11.**
 
 **Goal:** a design gets a record of what happened to it and who did it, surviving a reload,
 readable by anyone with access. The owner can revert the document to any point in that
@@ -19,7 +19,7 @@ The audit trail should exist before simultaneous editing makes edits collide, no
 
 | Step                                                       | State   |
 | ---------------------------------------------------------- | ------- |
-| 0. Gate — retention, and what a revert is allowed to reach | open    |
+| 0. Gate — retention, and what a revert is allowed to reach | settled |
 | 1. Schema and storage for a persisted, authored log        | pending |
 | 2. Writing to it, without slowing the canvas down          | pending |
 | 3. The history panel — who did what, when                  | pending |
@@ -65,16 +65,94 @@ it shared.
 
 ---
 
-## Step 0 — what has to be settled first
+## Step 0 — settled 2026-08-11
 
-| Question                                        | Why it decides the shape                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Retention**                                   | Keep everything, keep N entries, or keep a time window. "Everything" is simplest and honest for a tool with no scale problem yet; a bound needs a rule for what happens to the oldest entries and how `base` moves when they go.                                    |
-| **What `base` means once the log is truncated** | Today `base` is the design the log starts from. Dropping the oldest entries means folding them into `base` and rewriting it — which is fine, but it means `base` is no longer "the design as created" and anything assuming otherwise has to be found.              |
-| **How far back a revert may reach**             | To any entry, or only within retention? These are the same question if retention is "everything".                                                                                                                                                                   |
-| **Whether the log is the source of truth**      | The `design` column stays authoritative for loading, with the log as a parallel record — or the design is derived by replaying the log. The first is much less work and keeps load fast; the second removes a way for the two to disagree. **Proposal: the first.** |
-| **Write cadence**                               | Every command, or batched on the same debounce autosave already uses? Every command is a write per keystroke-ish action; the debounce risks losing the tail of a session. **Proposal: batched, flushed on the same trigger autosave already flushes on.**           |
-| **Who can read it**                             | Anyone with access, or editors and up? A viewer seeing who changed what seems right and matches the "View only" framing, but it is a real disclosure decision, not an obvious default.                                                                              |
+| Question                                        | Decision                                                                                                                           |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Retention**                                   | **Keep everything.** Cap the read, not the write.                                                                                  |
+| **What `base` means once the log is truncated** | Moot. Nothing truncates, so `base` keeps meaning "the design as created".                                                          |
+| **How far back a revert may reach**             | Any entry.                                                                                                                         |
+| **Whether the log is the source of truth**      | No — the `design` column stays authoritative for loading. But the two are written in **one transaction**, so they cannot disagree. |
+| **Write cadence**                               | Batched, on autosave's existing flush, in that same transaction.                                                                   |
+| **Who can read it**                             | Everyone with access reads **what** happened. Only editors and the owner read **who**.                                             |
+
+### Retention — keep everything
+
+Measured rather than estimated: a `setReplicas` command serialises to 81 bytes, `setParam` to
+97, `move` to 89, `addNode` to 142, and `removeNode`'s inverse batch on a node with one edge
+to 314. With row overhead an entry is around 500 bytes, so ten thousand edits is about five
+megabytes. Storage is not the constraint and pretending otherwise would buy three real
+complications — `base` stops meaning "as created" and has to be rewritten, revert loses its
+reach, and truncation has to respect the snapshot interval or strand entries with nothing to
+replay from.
+
+**What actually bites first is the read**, and it bites whatever the retention rule is: loading
+ten thousand rows to render a panel, and holding them in a store whose `history` array is
+copied on every dispatch. So the bound goes there instead — the panel pages, and the store
+holds a window (below). Revisit when a real design's log crosses a few thousand rows, or when
+the design page's load time moves.
+
+### Disclosure — the record for everyone, the names for editors
+
+The new disclosure is not "what changed" — a viewer can already reconstruct that from the
+timeline strip, which reads the log and has been shipping since Phase 4. It is **who**.
+
+The sharp edge is `visibility: "public"`. Serving authorship to anyone who can open the design
+means publishing the name and email of everyone who ever edited it to anyone with the URL. So
+the server omits author identity below `editor`, in the query rather than in the component: a
+viewer's payload does not contain the names, so no UI mistake can leak them.
+
+---
+
+## Three questions the gate did not ask, and had to
+
+All three came out of working the chosen shape through, and each one changes the schema or the
+store.
+
+### `logPosition` has to be continuous per document, and Phase 15's is per session
+
+The store starts each session with `history: []` and assigns `logPosition = history.length + 1`.
+Persisted, a position has to identify one entry for the document's life — so a second session
+would start numbering at 1 again and collide with everything already there.
+
+**Resolved by seeding the store's `history` from the persisted log on load.** Session positions
+then _are_ persisted positions, and `undoesLogPosition` needs no translation — which is the
+half that would otherwise get ugly, since an undo can reference an entry written in a previous
+session by a different person.
+
+`@@unique([designId, logPosition])` backs it: two sequential editors who both loaded at
+position 200 collide on the constraint rather than silently interleaving. That is a failed
+write and a reload, which is the right outcome for this phase. Concurrent assignment is
+Phase 17's problem, and this constraint is what makes it a visible one.
+
+### Seeding the whole log would make the canvas slower
+
+`history` is copied on every dispatch, and the timeline's `useMemo` keys on it. Seeding ten
+thousand entries means a ten-thousand-element copy per keystroke — the exact thing the
+Done-when list forbids.
+
+**So the store seeds a window, not the log**: the entries back to the snapshot at or before the
+last N, with `base` set to that snapshot. `designAt` stays correct inside the window, and
+positions stay real. This is where the 2026-08-02 decision's "the bound interacts with the
+snapshot interval" objection actually lands — not on truncation, which is gone, but on how much
+of the log a client holds.
+
+It does mean `designAt` stops being able to assume `history[0]` is position 1. That index
+arithmetic is step 2's work.
+
+### Revert therefore has to be computed server-side
+
+If the client only holds a window, it cannot build the inverse batch for a target outside it.
+**The Server Action computes the batch and hands it back; the client dispatches it.** Revert
+stays an ordinary forward command that lands in the log as its own authored entry — the whole
+point of doing it with inverses — and it works regardless of what the client happens to hold.
+
+### And one consequence worth stating rather than discovering
+
+**Undo still does not survive a reload, and that is correct.** Seeding `history` restores the
+record, not the personal stacks: `undoable` and `redoable` stay empty, so Ctrl+Z after a reload
+does nothing. That is Google Docs' behaviour and it is the two-mechanisms split paying off —
+undo is personal and per-session, the record belongs to the document.
 
 ---
 

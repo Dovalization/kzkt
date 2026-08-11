@@ -45,6 +45,7 @@ model User {
   designs       Design[]
   attempts      Attempt[]
   collaborating DesignCollaborator[]
+  authored      DesignRevision[]
 
   @@map("users")
 }
@@ -155,10 +156,54 @@ model Design {
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   collaborators DesignCollaborator[]
+  revisions     DesignRevision[]
 
   @@unique([userId, scenarioId])
   @@index([userId, updatedAt])
   @@map("designs")
+}
+
+/**
+ * One entry in a design's history — the persisted form of `HistoryEntry`
+ * (`src/design/history.ts`), which Phase 15 built in memory and this phase
+ * gives a life beyond the session (`docs/MILESTONE-16.md`).
+ * A table rather than a JSON array column on `Design`, because appending to an
+ * array column is a read-modify-write of the whole history on every save, and
+ * the row grows without bound. Append-only rows are what a table is for.
+ * `logPosition` is 1-based and continuous **per design**, not per session —
+ * `@@unique([designId, logPosition])` is what enforces that, and is deliberately
+ * the constraint two sequential editors collide on rather than silently
+ * interleaving. Concurrent assignment is Phase 17's; this makes it visible.
+ * `authorId` is nullable with `SetNull` rather than `Cascade`. Deleting an
+ * account already takes that account's own designs with it, but a revision they
+ * authored on SOMEONE ELSE'S design has to survive — cascading would punch
+ * holes in a document history that is not theirs to shorten.
+ * `createdAt` is the database's clock, not the client's. `HistoryEntry` carries
+ * a client-stamped one for entries not yet written, and this is what replaces it
+ * on the way in; Phase 15's own note predicted the move and this is it.
+ * `snapshot` holds a full `Design` every 50 entries, the same interval the store
+ * uses, so a client can seed a window of the log without replaying from the
+ * beginning of the document.
+ */
+model DesignRevision {
+  id                String   @id @default(uuid())
+  designId          String   @map("design_id")
+  logPosition       Int      @map("log_position")
+  authorId          String?  @map("author_id")
+  command           Json
+  label             String
+  undoesLogPosition Int?     @map("undoes_log_position")
+  snapshot          Json?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  design Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  // No separate index on `designId`: the unique below already leads with it,
+  // and every read here is "this design's log, in order".
+  @@unique([designId, logPosition])
+  @@index([authorId])
+  @@map("design_revisions")
 }
 
 /**
