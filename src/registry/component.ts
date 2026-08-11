@@ -75,12 +75,16 @@ export type SolverField = z.infer<typeof SolverField>;
  * comparing a param to its capacity counterpart would have caught it — the
  * component shipped serving 8% of its declared throughput.
  *
- * Three consumers, deliberately: `ComponentDef`'s `superRefine` rejects a param
- * whose range leaves the domain, `withSolverDefaults` clamps to it so the
- * arithmetic downstream can just be arithmetic, and the inspector's number
- * field clamps to it so an out-of-range value never enters a design at all.
- * One table means the check and the clamp cannot disagree, which is what went
- * wrong when the clamp was the only one of the three that existed.
+ * Two readers, and they are the two that used to disagree: `ComponentDef`'s
+ * `superRefine` rejects a param whose range leaves the domain, and
+ * `withSolverDefaults` clamps to it so the arithmetic downstream can just be
+ * arithmetic. Sharing a source is the point — the clamp knew `keySkew` was a
+ * fraction and the registry did not, and nothing compared them.
+ *
+ * The inspector is a third beneficiary but NOT a reader: `param-field.tsx`
+ * clamps to the param's own `[min, max]`, which is the tighter bound, and the
+ * check above is what guarantees that range sits inside the domain. So the UI
+ * inherits the property through the check rather than by consulting this.
  *
  * `shedAbove` and `costUnits` are absent because no `SolverField` maps to
  * them — they are registry facts with no param, so there is no user-supplied
