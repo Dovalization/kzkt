@@ -18,7 +18,22 @@ import { Design, Edge, EdgePatch, Group, LayoutHint, NodeInstance } from "./desi
  * under `exactOptionalPropertyTypes`.
  */
 export type Command =
-  | { op: "addNode"; node: NodeInstance; layout?: LayoutHint | undefined }
+  /**
+   * `index` puts the node back where it was; absent appends, which is what
+   * every forward caller does. It exists because `removeNode`'s inverse has to
+   * restore position, not just presence: `placedNodes` falls back to
+   * `fallbackPosition(index)` for a node with no layout hint, so appending a
+   * restored node visibly reshuffles the auto-layout row — and every node in an
+   * imported design is unpositioned, since neither importer writes layout.
+   * `addEdge` and `setGroup` carry it for the same reason, one step subtler:
+   * `edge-layer` and `graph-layer` both draw in array order.
+   */
+  | {
+      op: "addNode";
+      node: NodeInstance;
+      layout?: LayoutHint | undefined;
+      index?: number | undefined;
+    }
   | { op: "removeNode"; nodeId: string }
   | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
   /**
@@ -33,10 +48,10 @@ export type Command =
    */
   | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
-  | { op: "addEdge"; edge: Edge }
+  | { op: "addEdge"; edge: Edge; index?: number | undefined }
   | { op: "removeEdge"; edgeId: string }
   | { op: "patchEdge"; edgeId: string; patch: EdgePatch }
-  | { op: "setGroup"; group: Group }
+  | { op: "setGroup"; group: Group; index?: number | undefined }
   | { op: "removeGroup"; groupId: string }
   | { op: "move"; nodeId: string; to: LayoutHint }
   /**
@@ -55,7 +70,12 @@ export type Command =
 
 export const Command: z.ZodType<Command> = z.lazy(() =>
   z.discriminatedUnion("op", [
-    z.object({ op: z.literal("addNode"), node: NodeInstance, layout: LayoutHint.optional() }),
+    z.object({
+      op: z.literal("addNode"),
+      node: NodeInstance,
+      layout: LayoutHint.optional(),
+      index: z.number().optional(),
+    }),
     z.object({ op: z.literal("removeNode"), nodeId: z.string() }),
     z.object({
       op: z.literal("setParam"),
@@ -65,10 +85,10 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     }),
     z.object({ op: z.literal("unsetParam"), nodeId: z.string(), key: z.string() }),
     z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
-    z.object({ op: z.literal("addEdge"), edge: Edge }),
+    z.object({ op: z.literal("addEdge"), edge: Edge, index: z.number().optional() }),
     z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("patchEdge"), edgeId: z.string(), patch: EdgePatch }),
-    z.object({ op: z.literal("setGroup"), group: Group }),
+    z.object({ op: z.literal("setGroup"), group: Group, index: z.number().optional() }),
     z.object({ op: z.literal("removeGroup"), groupId: z.string() }),
     z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
     z.object({ op: z.literal("unsetLayout"), nodeId: z.string() }),

@@ -96,6 +96,25 @@ settings.sound_enabled;
 
 Derived values should use frontend predicate names.
 
+### Say Where A Number Starts Counting
+
+Ordinal numbers use the suffix to declare their base, so two of them sitting next to each other cannot be silently swapped.
+
+- **`…Index` is 0-based.** It indexes an array, the way JavaScript does.
+- **`…Position` is 1-based.** It counts occurrences, the way a person does.
+
+```ts
+// 0-based: the third node is at 2
+const nodeIndex = design.nodes.findIndex((node) => node.id === nodeId);
+
+// 1-based: the third entry logged is 3
+const logPosition = base.length + 1;
+```
+
+`HistoryEntry.logPosition` is the reason this is written down. It sat beside a 0-based `cursor` covering the same entries, `cursor === logPosition - 1`, and nothing in either name said so — mixing them lands one command off, which shows up as a design that looks almost right rather than as an error.
+
+Prefer keeping a number in the base its source hands you rather than converting for tidiness. `logPosition` stays 1-based partly because Phase 17 sources it from a Redis `INCR`, which returns 1 on its first call.
+
 ### Name Complex Conditions
 
 Name complex booleans before JSX or branching.

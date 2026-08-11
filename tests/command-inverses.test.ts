@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { applyCommand } from "@/design/commands";
-import { canonicalDesignForm } from "@/design/content-hash";
 
 import type { Design, Edge, Group, NodeInstance } from "@/design/design";
 import type { Command } from "@/design/history";
@@ -58,24 +57,23 @@ const roundTrip = (start: Design, command: Command): Design => {
 };
 
 /**
- * Two assertions, because "the same design" is two questions here.
+ * `toStrictEqual` on the whole design, which is the strongest form of this and
+ * the one the milestone asks for.
  *
- * `canonicalDesignForm` answers the one that matters: identity. It is
- * order-independent since Phase 15 sorted id-bearing arrays, which is exactly
- * what lets an inverse re-add a node by appending without the design becoming a
- * different document. Comparing raw objects instead would fail on that append
- * while claiming a problem that is not one.
+ * It survives array ORDER, which an earlier draft of these tests had to give up
+ * on: the inverses carry an `index` so a restored node, edge or group goes back
+ * where it was. That is not pedantry about object shape — `placedNodes` falls
+ * back to `fallbackPosition(index)` for a node with no layout hint, and every
+ * node in an imported design is unpositioned, so appending on restore visibly
+ * reshuffles the board.
  *
- * `layout` is checked separately because the canonical form drops it — it is a
- * sidecar, outside identity — and an inverse that forgot to restore a position,
- * or pinned a node that had never been pinned, would otherwise pass unnoticed.
+ * It also catches the two absences `toEqual` forgives and this phase turns on:
+ * `params: {}` where `params` was gone, and a `layout` key that came back
+ * pinned when the node had never been pinned.
  */
 const itRoundTrips = (what: string, start: Design, command: Command) => {
   it(what, () => {
-    const back = roundTrip(start, command);
-
-    expect(canonicalDesignForm(back)).toBe(canonicalDesignForm(start));
-    expect(back.layout).toStrictEqual(start.layout);
+    expect(roundTrip(start, command)).toStrictEqual(start);
   });
 };
 

@@ -102,6 +102,18 @@ const requireGroup = (design: Design, op: Command["op"], groupId: string): Group
   return group;
 };
 
+/**
+ * Put `item` back at `index`, or append when there is none.
+ *
+ * Array position is not semantic — `canonicalDesignForm` sorts id-bearing
+ * arrays precisely because it is not — but it IS visible: `placedNodes` falls
+ * back to `fallbackPosition(index)` for an unpositioned node, and both layers
+ * draw in array order. So an inverse that restores presence without position
+ * reshuffles the board, which is a regression replay-based undo never had.
+ */
+const insertedAt = <T>(items: readonly T[], item: T, index: number | undefined): T[] =>
+  index === undefined ? [...items, item] : [...items.slice(0, index), item, ...items.slice(index)];
+
 const mapNode = (
   design: Design,
   nodeId: string,
@@ -148,7 +160,10 @@ const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult =
     throw new CommandError("addNode", `node \`${command.node.id}\` is already in this design`);
   }
 
-  const withNode: Design = { ...design, nodes: [...design.nodes, command.node] };
+  const withNode: Design = {
+    ...design,
+    nodes: insertedAt(design.nodes, command.node, command.index),
+  };
 
   return {
     design: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
@@ -202,9 +217,14 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
   };
 
   const layout = design.layout?.[command.nodeId];
+  const nodeIndex = design.nodes.findIndex((candidate) => candidate.id === command.nodeId);
   const restore: Command[] = [
-    { op: "addNode", node, ...(layout ? { layout } : {}) },
-    ...orphaned.map((edge): Command => ({ op: "addEdge", edge })),
+    { op: "addNode", node, index: nodeIndex, ...(layout ? { layout } : {}) },
+    ...orphaned.map((edge): Command => ({
+      op: "addEdge",
+      edge,
+      index: design.edges.findIndex((candidate) => candidate.id === edge.id),
+    })),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
   ];
 
@@ -324,7 +344,7 @@ const addEdge = (design: Design, command: CommandOf<"addEdge">): CommandResult =
   requireNode(design, "addEdge", command.edge.to.node);
 
   return {
-    design: { ...design, edges: [...design.edges, command.edge] },
+    design: { ...design, edges: insertedAt(design.edges, command.edge, command.index) },
     dirty: edgeDirty(command.edge),
     inverse: { op: "removeEdge", edgeId: command.edge.id },
   };
@@ -339,7 +359,11 @@ const removeEdge = (design: Design, command: CommandOf<"removeEdge">): CommandRe
       edges: design.edges.filter((candidate) => candidate.id !== command.edgeId),
     },
     dirty: edgeDirty(edge),
-    inverse: { op: "addEdge", edge },
+    inverse: {
+      op: "addEdge",
+      edge,
+      index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
+    },
   };
 };
 
@@ -455,7 +479,7 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
       ...design,
       groups: existing
         ? groups.map((candidate) => (candidate.id === group.id ? group : candidate))
-        : [...groups, group],
+        : insertedAt(groups, group, command.index),
     },
     dirty: dirtySet({
       nodes: new Set(moved.filter(isNode)),
@@ -504,8 +528,9 @@ const removeGroup = (design: Design, command: CommandOf<"removeGroup">): Command
   const referring = [
     ...new Map([...evicted, ...reparented].map((group) => [group.id, group])).values(),
   ];
+  const removedIndex = groups.findIndex((group) => group.id === command.groupId);
   const restore: Command[] = [
-    { op: "setGroup", group: removed },
+    { op: "setGroup", group: removed, index: removedIndex },
     ...referring.map((group): Command => ({ op: "setGroup", group })),
   ];
 
