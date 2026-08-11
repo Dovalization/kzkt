@@ -28,7 +28,7 @@ the only entry there that named this exact axis.
 | 8. `.env.example`                                                        | done, alongside step 9 |
 | 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                   |
 
-975 tests, up from 948 at the phase's start. Six new files under `tests/`:
+976 tests, up from 948 at the phase's start. Six new files under `tests/`:
 `permissions.test.ts` (7 cases, pure), `db/accounts.db.test.ts`, `db/designs.db.test.ts`
 (the widened access queries against a real database), `components/share-panel.test.tsx`,
 `components/design-provider.test.tsx`, and the read-only half of `design-store.test.ts`.

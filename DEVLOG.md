@@ -1795,3 +1795,345 @@ the old name, since that's what the field was actually called when those phases 
 
 Registry: 13 components, up from 8. 13 rules, up from 12. 914 tests, up from 906. Phase 11
 is closed.
+
+## Phase 12 — Apply a rule's fix, for the rules that can prove it
+
+_Phases 12 and 13 are written up after the fact, on 2026-08-10, from `ROADMAP.md`, the
+milestone docs and the commits — both closed on 2026-08-08 and neither got an entry at the
+time. Everything below is checkable against those; what a contemporaneous entry would have
+added is the dead ends that left no trace, and those are gone. Phase 14 below was logged as
+it happened._
+
+Not a backlog item. `docs/MILESTONE-11.md` deferred the idea and Phase 12 picked it up the
+same day Phase 11 closed: a Rule finding that previews its own fix as a diff and applies it
+as a real `Command`, rather than only printing a sentence about what to do.
+
+### The observation that scoped the whole phase
+
+Every rule's `match` is an AND of independent conditions, so flipping any **one** conjunct
+false clears the finding. And when the conjunct you flip is a **declared** field rather than
+solved state, the fix is provably correct without ever calling `solve()` again — nothing
+downstream can move the number you just set.
+
+That one line sorts all 13 shipped rules. Four are free, with no authored data at all
+(`spof.single-instance-store`, `cache.single-instance`, `fanout.into-loaded-dependency`,
+`network.cross-zone-sync-call`) — the clearing value falls straight out of the rule's own
+predicate: `{eq: 1}` means 2, `{gt: 1}` means 1, an enum means the other member. Two more
+need a value from somewhere, because they gate on a field being _absent_ rather than on a
+threshold (`retry.without-timeout`, `sync.no-timeout-into-saturated`). Three gate purely on
+solved state and were left for Phase 13. Three stay prose-only indefinitely — all
+structural, all genuinely ambiguous about which topology change is "the" fix.
+
+The thirteenth is the interesting one. `service.blocked-not-busy`'s real lever sits on a
+downstream node its own `match` never names, so it is not a search problem waiting for a
+bigger hammer — it is a missing mechanism, and saying so was worth more than filing it with
+the search group and discovering that later.
+
+### `Finding.subjects` looked like the answer and wasn't
+
+The obvious way to point a fix at a field is to reuse what the finding already reports. It
+doesn't work: an edge-kind rule's subjects are only the edge id, even when the match reaches
+into `edge.from.node`. `cache.single-instance`'s finding never names the cache node it is
+actually about. A fix needs its own way to say where the fixable field lives _relative to
+the match_.
+
+The first draft answered that with a separate `target` classifier — `node | edge | fromNode
+| toNode`, filled in by every rule. It collapsed into one concept instead of two: `field` is
+a **path**, spelled exactly the way `EdgePredicate` already nests things in `match`. Bare
+for the ordinary case, dotted (`from.replicas`) only when the value lives on one of an
+edge's endpoints. Five of the six rules write a short string in that slot and one writes a
+longer one; nobody learns a second vocabulary.
+
+Reshaping `cache.single-instance`'s own `match` to avoid even that was considered and
+rejected. It is edge-kind on purpose, so it cannot fire vacuously on a disconnected cache
+with nothing behind it, and an `all` matcher's node-set and edge-set are independent —
+nothing would still tie the qualifying cache to a real outgoing edge. Simplifying a schema
+is not worth reintroducing a bug the rule was deliberately shaped to avoid.
+
+### The Tier 1b correction, which inverted the value source
+
+The first proposal derived a timeout from the callee's **solved** p99. That is wrong, and
+wrong in a way that only shows up if you check it against the conditions the rule fires
+under: these two rules trigger on a _saturated_ callee, whose solved p99 is already inflated
+by queueing delay. The derived timeout would have been "however slow it currently is while
+broken" — a number that barely protects the caller at all, computed with great precision.
+
+The value source is the callee's **declared** `capacity.serviceTimeMs.p99` instead — its
+healthy service time, sitting on `context.components` with no solve needed. "Comfortably
+exceed how long this call takes when nothing is wrong, then give up" is what a timeout is
+for. The correction also bought something the phase hadn't scoped: with Tier 1b reading a
+declared number, `resolveFix` has no re-solve loop anywhere in it, for either tier.
+
+### The UI had no pattern to copy, and that was the answer
+
+There is no Dialog or modal pattern anywhere in this codebase — a fact that reads as a gap
+until you notice `blast-radius.tsx` already solves the same problem. A fix preview is a
+counterfactual question in exactly the sense a blast radius is: compute on click, hold it in
+local state, never touch the store until confirmed. `fix-preview.tsx` follows that shape
+rather than inventing one.
+
+Two supporting pieces: `compareFindings()`, the findings-side counterpart to the
+`compareSolves()` that already backed blast radius and design diff, and
+`resolveFixForFinding()`, which lifts `resolveFix` from one subject to a whole finding —
+deduping identical commands (two edges out of the same under-replicated cache resolve to the
+same `setReplicas` twice) and batching distinct ones into a single undo entry.
+
+Verified in the browser rather than only headlessly, per this project's own standard.
+"The checkout that retries itself down" ships a starter design already tripping
+`retry.without-timeout`; apply set both segments' timeout to 36ms — `storage.nosql`'s
+declared p99 of 18 times the rule's margin of 2.0, which also confirms `calleeServiceTime`
+resolved the edge's `to` node and not its `from` — and the findings badge disappeared. The
+badge is the part that matters: the preview agreeing with itself proves nothing.
+
+A rule audit run alongside the scoping found one real defect the same day.
+`sync.no-timeout-into-saturated` had no cross-reference to `solve.retry-storm` despite the
+two co-firing on the most common real shape. Fixed with an explanatory sentence rather than
+a blanket `supersededBy` — they name genuinely different mechanisms, and the first is real
+even with zero retries declared.
+
+927 tests. Phase 12 is closed.
+
+## Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
+
+Also 2026-08-08, straight after 12, picking up the three rules it deferred to "an actual
+re-solve search loop... own future phase."
+
+### The phase Phase 12 named was not the phase this turned out to be
+
+Phase 12 sorted conjuncts into "declared" and "solved," then assumed everything solved would
+need the same treatment: pick a candidate, re-solve, check, repeat. That assumption did not
+survive reading the actual formulas.
+
+`skewPenalty` reduces to `1 + keySkew × (shardCount − 1)` — a function of two declared
+fields with nothing solved in it at all. `edgeTimeoutRate` is `exceedance(p50, p99,
+timeoutMs)`, a closed-form log-normal survival function. Neither is a fixed-point output.
+Exactly one of the three is: `amplification`, because retried load raising offered load
+raising failure rate raising more retries is the specific cyclic structure Phase 2 built the
+iteration to handle. Everything else that _looked_ solved was a one-way walk, and a one-way
+walk inverts without calling `solve()` twice.
+
+So the axis that matters is **"needs `solve()`"**, not "closed-form versus search" — and
+step 2 sharpened that further. `datastore.hot-partition`'s formula inverted symbolically in
+one shot; `breaker.would-be-tripping`'s did not, because a node's own latency is a
+bounded-queue cap composed with a log-normal survival function, piecewise rather than one
+expression. Both shipped as a **local bounded search over a pure formula** — evaluating
+cheap already-declared arithmetic a handful of times instead of once, never touching
+`solve()`. The phase title undersells its own mechanism slightly, which is recorded rather
+than retitled.
+
+### Two bugs the work surfaced, neither of them the work
+
+Step 1's first version was wrong by one. Floating-point division landed a leader-bound case
+just short of the exact integer the algebra meant, silently under-provisioning and not
+actually clearing the finding — the failure mode where the fix applies, the number changes,
+and the badge stays. Caught by a test, and fixed with a bounded verification against the
+same closed-form formula: up to four candidate integers, never a re-solve. Every fix in the
+phase carries it now.
+
+Step 2 found a latent one while refactoring step 1 onto shared helpers. `effectiveRps`
+applied `min(replicas, shardCount)` unconditionally, so an unsharded component's capacity
+was capped at one replica's worth forever — `min(replicas, 1)` is `1` however large
+`replicas` grows. `datastore.hot-partition` never exercised it, because `skewPenalty` cannot
+reach its boundary on a `shardCount: 1` node, so the rule structurally excludes the case the
+bug lived in. `breaker.would-be-tripping`'s callee can be any archetype, and would have hit
+it on the first ordinary service. Refactoring is what found it: the bug was invisible for as
+long as only one caller existed.
+
+Two small rule corrections rode along in step 2 rather than being fixed separately: a
+needless `all` of two clauses that both live on the same `EdgePredicate` collapsing into one
+edge match, and a `message` suggesting `circuitBreaker.openFraction` — which
+`docs/MILESTONE-5.md` had already established does not change the `timeoutRate` the rule
+fires on, making it a suggested action that can never clear its own finding.
+
+### The one real search, and the preconditions that dissolved
+
+`solve.retry-storm` is the only rule of the thirteen that needs to call `solve()` more than
+once to compute its own fix. It is also the shortest of the three to read, because almost
+everything was already built: `applyCommands` makes the candidate design, `solve()` runs it,
+and `searchCapacity` bisects unmodified from steps 1 and 2. The new code is about ten lines
+reading `amplification` back out.
+
+Neither of the other two fixes' preconditions survived contact with it, and both for the
+same reason. "No downstream wait on the callee" existed because a hand-rolled local formula
+cannot walk past one node — a real `solve()` walks the whole graph by construction. "No
+retry on the fixed edge" existed to protect a local formula's fixed-`offeredRps` assumption,
+and retries are the entire reason `amplification` exists as a field; requiring their absence
+would have made the fix inapplicable to every case its own rule fires on. Both guards close
+themselves the moment the mechanism stops approximating.
+
+Monotonicity was the one thing left unverified since the gate, and it is now a test rather
+than an assumption: the same design re-solved at 1, 2 and 3 replicas, asserting
+`amplification` strictly decreases — 2.61 → 2.10 → 1.0005, the last being the asymptotic
+floor once retries are no longer needed.
+
+One case is not tested, and the absence is recorded rather than papered over: "no fix within
+reach" is not constructible for this rule against the current registry, because no shipped
+component exposes a settable `baseErrorRate` and the floor sits well under the rule's
+boundary. The give-up path itself is not unexercised — `datastore.hot-partition`'s own test
+proves the identical shared helper.
+
+941 tests, up from 927. Phase 13 is closed.
+
+## Phase 14 — Permissioned designs, and sharing to an account
+
+Off the "Not scheduled" list, where it read "Sharing a design _to_ an account, as opposed to
+via a link" — the only entry there naming this axis. A design stops being single-owner: the
+same `/designs/[id]` URL opens for an invited viewer or editor, and for anyone at all once
+its owner makes it public.
+
+### An infrastructure chain that was scoped in full and then deleted
+
+The realtime half was planned first, as a self-hosted Python service. What followed is worth
+writing down because every link in it was locally sensible.
+
+A self-hosted service cannot reach a managed Postgres without a stable egress IP, so
+Postgres was to move onto a VPS. It cannot verify an Auth.js session without reimplementing
+its JWE format, so Auth.js was to be replaced with custom OAuth. Next.js then followed onto
+the same box to keep the deployment coherent. Four infrastructure decisions, each existing
+only to support the one before it.
+
+Undoing the root collapsed all of them at once. What was actually on the table was one
+person maintaining an auth implementation, a database, two deploy targets and a service in a
+second language, indefinitely, for a capability a managed provider already sells. Nothing
+about hosting changed in the end — Next.js on Vercel, Postgres managed, Auth.js intact. The
+permission model never depended on the answer either way, which is the tell that the whole
+chain was orthogonal to the phase.
+
+### The storage layer needed no restructuring, which is why the phase was small
+
+`design/storage/designs.ts` already took a `userId` in every function and filtered on it,
+and already used `updateMany`/`deleteMany` so the ownership filter and the write are one
+statement. A role check is therefore a longer `OR`, not a new access layer. The one addition
+is `writableBy(userId)`, factored out once a fourth caller needed the identical three
+branches.
+
+`deleteDesign` deliberately does not use it. An editor can change every field of a design
+and the history timeline makes that recoverable; removing the row is recoverable by nothing.
+
+The authorization itself is pure — `designRoleFor` takes the design's owner/visibility/
+publicRole and the caller's collaborator row, touches no database, and returns the caller's
+ceiling rather than two booleans, because `editor` is a strict superset of `viewer`
+everywhere it is consumed. Every branch is a unit test rather than an integration test.
+
+### A read-only board is the same board
+
+`createDesignStore` takes `readOnly`, and `dispatch`/`undo`/`redo`/`setWorkload` return
+without touching the document. The store _describes_ the rejection rather than acting on it
+— `readOnlyRejection` carries the attempted action and a monotonic `seq` — so it stays
+driveable with no React and no toast library mounted at all. `DesignProvider` is the single
+place that decides what a rejection looks like.
+
+No second rendering path. Invariant 6 says incompleteness lowers confidence and never
+availability; a viewer running the simulation exactly as an editor does is that invariant
+applied to people instead of documents. A separate read-only renderer would also be a second
+thing to keep in step with every future board change.
+
+### The chrome was not the goal and took the most iterations
+
+A "View only" badge and a share control need somewhere to live that does not vanish when the
+inspector is collapsed, so the account controls left the inspector's top strip for a page
+header, and the inspector became a collapsible `Sidebar`. It **overlays** the board rather
+than displacing it: a width change resizes the Pixi surface and redraws every node, so a
+panel that displaces makes opening the inspector cost a full re-render.
+
+It shares the board's grid cell, which is what gives it the board's exact vertical band with
+neither the traffic bar's height nor the timeline's written down anywhere. Placement had to
+become explicit on every `.workspace` child in the process — with the panel claiming the
+board's cell, an auto-placed board finds it taken and silently opens a second column.
+
+A backdrop-less `Sheet` was considered for the same job and declined. Modality is not the
+obstacle (`modal={false}` exists); the portal is. `SheetContent` portals unconditionally, so
+it cannot be a grid child at all, and everything above depends on it being one.
+
+### The registry overwrite that broke every separator in the app
+
+Installing shadcn primitives through the real CLI rather than hand-porting them was the
+right call and cost two regressions worth recording. `tooltip.tsx` lost the
+`anchor`/`disableAnchorTracking`/`arrowClassName` props this app had added on top of it —
+caught immediately by typecheck, since four virtual-anchor call sites over the canvas depend
+on them.
+
+`separator.tsx` was the quiet one. The registry version keys on `data-horizontal:`; Base UI
+1.6.0's `Separator` declares no custom style-hook mapping, so its state reaches the DOM as
+`data-orientation="horizontal"` and the shorthand matches nothing. Not a rule that looks
+wrong — a rule with no height. Every separator in the application became a zero-height div,
+in the inspector, the legend popover and everywhere else, and nothing failed: not typecheck,
+not lint, not 971 tests. It surfaced only as "the separators need some work" while looking
+at the share panel.
+
+### The last acceptance criterion was stuck, so the phase grew a feature
+
+Verifying the permission model needs a second account, and requiring a second _GitHub_
+account made that needlessly expensive. Auth.js gained a magic-link provider over Resend,
+reusing the transport the collaborator invite already had. `VerificationToken` was already
+in the schema from the original Auth.js scaffold, so no migration.
+
+It is declared in `auth.ts` and never in `auth.config.ts`, which is load-bearing: an email
+provider needs an adapter to store its token, Auth.js throws `MissingAdapter` without one,
+and `proxy.ts` builds its own instance from the edge-safe config that has no adapter by
+design. Putting the provider there would have taken the middleware down on every request
+rather than failing at build.
+
+With Resend unconfigured the link prints to the dev console — the same branch the invite
+email already took. That is the whole point rather than a fallback: a second local account
+needs no mail server, no key and no second GitHub account.
+
+### The verification, and the two things it found
+
+`localhost` and `127.0.0.1` are different cookie hosts, so one dev server holds two
+independent sessions. Five assertions, each confirmed in the server log and in Postgres
+rather than only on screen: an uninvited signed-in account gets 404 and not 403; a viewer
+renders and simulates the board behind a "View only" badge with no share control; a viewer's
+edit is refused with a toast and writes nothing; the same edit succeeds once promoted to
+editor and reaches the database; removing the collaborator returns them to 404.
+
+It cost one dev-config change. Next blocks client chunks for a dev request whose origin it
+does not recognise, so `127.0.0.1` served the page and then never mounted anything behind a
+`dynamic(..., { ssr: false })` — the board, here. Full chrome around an empty canvas, nothing
+in the console.
+
+Two findings came out of the run. Re-inviting an existing collaborator with a different role
+**upserts** rather than erroring, which is what made "promote to editor" possible at all and
+is entirely undocumented in the panel. And a viewer is still shown the replica stepper on a
+node's face — harmless, since the store refuses the command, but an affordance whose only
+outcome is a refusal. Both recorded in the milestone doc rather than patched: hiding
+affordances per role means the board renders differently for different people, which is the
+second rendering path already ruled out above.
+
+### Sharing became a dialog, and the reason is a misclick
+
+`SharePanel` shipped as a Popover, matching `traffic-control.tsx` and
+`findings-summary.tsx`. Wrong convention: those two hover beside the board because you
+adjust them _while watching it react_, and sharing says nothing about the canvas. It is also
+the one surface where a slip grants a stranger write access.
+
+The first version committed visibility on the radio's own change event, which made a misclick
+on "Public" instantly a live public link. Visibility is now a draft until Save. Inviting and
+removing still commit immediately — each already has its own button; the control that needed
+confirming was the one acting on mere selection.
+
+The role chip became a button that toggles viewer and editor, and it deliberately does not
+re-invite. Both end at the same upsert, but inviting _notifies_, and being promoted is not a
+second "someone shared a design with you" email.
+
+### Three toast bugs, all found by looking rather than by tests
+
+The toast was 188px left of centre — an offset added when the inspector displaced the board
+and the canvas really was narrower than the window, still compensating for a layout that no
+longer existed.
+
+It rendered _behind_ an open dialog's backdrop. Everything in `ui/` sat at `z-50`, and at an
+equal z-index paint order falls to DOM order: `Dialog` portals to the end of `<body>`, the
+toast viewport mounts in the root layout. The toasts this hid were the worst possible ones —
+confirmations that the dialog's own action succeeded, since inviting and changing a role both
+leave it open. Only the Save path looked right, and only because Save closes the dialog
+first.
+
+And they laid out as a list rather than a stack. All three were invisible to typecheck, lint
+and the whole suite; all three were obvious on screen.
+
+`.env.example` was in the plan from the start and simply did not get done — no `RESEND_*`
+keys, a stale pointer at "Vercel Postgres". It was caught by writing the milestone doc, which
+is an argument for writing the doc.
+
+976 tests, up from 948 at the phase's start. Phase 14 is closed, verification included.

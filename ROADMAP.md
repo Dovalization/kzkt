@@ -877,7 +877,7 @@ branch is a unit test rather than an integration test.
 | 8. `.env.example`                                                        | done, alongside step 9 |
 | 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                   |
 
-975 tests, up from 948 at the phase's start. Step 7 ran against two real sessions on
+976 tests, up from 948 at the phase's start. Step 7 ran against two real sessions on
 2026-08-10 — `localhost` and `127.0.0.1` are different cookie hosts, so one dev server holds
 two at once. Five assertions, each confirmed in the server log and in Postgres rather than
 only on screen: an uninvited signed-in account gets 404 (not 403); a viewer renders and
