@@ -173,7 +173,7 @@ export function DesignProvider({
 
     return store.subscribe((state, previous) => {
       const rejection = state.readOnlyRejection;
-      if (!rejection || rejection.seq === previous.readOnlyRejection?.seq) return;
+      if (!rejection || rejection.occurrence === previous.readOnlyRejection?.occurrence) return;
       // `rejection.label` names the specific action for the console warning
       // the store itself already logged — a reader doesn't need "scaled to
       // 2" spelled out here too, just that editing isn't available at all.

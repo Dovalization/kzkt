@@ -137,7 +137,7 @@ describe("createImportedDesign", () => {
     const { design } = createImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout-api")?.provenance).toEqual({
-      replicas: { source: "derived", at: "2026-08-06T00:00:00.000Z" },
+      replicas: { source: "derived", createdAt: "2026-08-06T00:00:00.000Z" },
     });
   });
 

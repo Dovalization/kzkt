@@ -45,7 +45,7 @@ const measuredEdge = (
   // The schema's first `measured` provenance entry (`docs/MILESTONE-10.md`) —
   // every other imported field to date, Kubernetes' replica counts
   // included, has been `derived`, never observed directly.
-  provenance: { fanout: { source: "measured", at: now() } },
+  provenance: { fanout: { source: "measured", createdAt: now() } },
 });
 
 const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: string): Edge => ({

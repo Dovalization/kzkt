@@ -82,15 +82,15 @@ it shared.
 
 1. **A `DesignRevision` table**, not a JSON column on `Design`. Append-only rows are exactly
    what a table is for; a JSON array column means read-modify-write on every append and a row
-   that grows without bound. `designId`, `seq`, `authorId`, `at`, `command`, `label`, optional
-   `snapshot`, with `@@unique([designId, seq])` and `@@index([designId])`. Foreign keys cascade
+   that grows without bound. `designId`, `logPosition`, `authorId`, `createdAt`, `command`, `label`, optional
+   `snapshot`, with `@@unique([designId, logPosition])` and `@@index([designId])`. Foreign keys cascade
    from `Design` so deleting a design takes its history with it.
 2. **`HistoryEntry` gains `author`.** In-memory and persisted. Phase 15 deliberately left this
    out so that phase stayed a pure refactor.
 3. **Writes go through a Server Action** scoped by the same `writableBy` the design's own
    saves use — the log must not be writable by someone who cannot edit the design.
 4. **The history panel** reads the log rather than the in-memory array: who, what, when, and
-   for undo entries, what they undid (Phase 15's `undoesSeq` is what makes that legible).
+   for undo entries, what they undid (Phase 15's `undoesLogPosition` is what makes that legible).
 5. **Revert is a `batch` of inverses**, in reverse order, from the tip back to the chosen
    entry — an ordinary forward command, so it lands in the log as its own authored entry and
    is itself revertible. No new mechanism, no state restore, no special path.

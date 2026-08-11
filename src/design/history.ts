@@ -52,8 +52,18 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
 );
 
 export const HistoryEntry = z.object({
-  seq: z.number(),
-  at: z.string(),
+  /** Where this entry sits in the log, 1-based — so it is the timeline's
+   *  0-based `cursor` plus one, and the two are not interchangeable. Not
+   *  called an index for exactly that reason. */
+  logPosition: z.number(),
+  /**
+   * When this entry was created, ISO 8601. Written from the dispatching
+   * client's wall clock today and read by nothing — `logPosition` is what
+   * orders the log, and the timeline indexes by position. Phase 16 makes it
+   * visible and Phase 17 moves the stamp server-side, where a user's clock
+   * stops being trusted; neither changes what the field means.
+   */
+  createdAt: z.string(),
   command: Command,
   /** Human label for the history timeline: "added cache", "scaled DB to 9". */
   label: z.string(),

@@ -105,8 +105,8 @@ export function HistoryTimeline() {
       -MAX_POINTS,
     );
 
-    return cursors.map((at) => {
-      const design = designAt({ base, history }, at);
+    return cursors.map((pointCursor) => {
+      const design = designAt({ base, history }, pointCursor);
       const solution = cache.solve({
         design,
         workload,
@@ -115,8 +115,8 @@ export function HistoryTimeline() {
       });
 
       return {
-        cursor: at,
-        label: at === -1 ? "opened" : (history[at]?.label ?? "edit"),
+        cursor: pointCursor,
+        label: pointCursor === -1 ? "opened" : (history[pointCursor]?.label ?? "edit"),
         p99: solution.system.p99,
         errorRate: solution.system.errorRate,
       };
@@ -132,17 +132,19 @@ export function HistoryTimeline() {
   // way to the one you wanted.
   const reading = points.find((point) => point.cursor === cursor);
 
-  const pin = (at: number) => {
+  const pin = (targetCursor: number) => {
     // The current point against itself is always "no change" — every number
     // and the structural diff both agree on that before you click, so there is
     // nothing a comparison could tell you. Left alone, `reading`'s label and
     // the popover's trigger say the identical thing beside each other for no
     // reason: "changed edge mode" next to "changed edge mode".
-    if (at === cursor) return;
+    if (targetCursor === cursor) return;
 
     // Clicking the pinned point clears it. A comparison you cannot put down is
     // a mode, and this is a question.
-    interaction.getState().setComparisonCursor(comparisonCursor === at ? undefined : at);
+    interaction
+      .getState()
+      .setComparisonCursor(comparisonCursor === targetCursor ? undefined : targetCursor);
   };
 
   return (

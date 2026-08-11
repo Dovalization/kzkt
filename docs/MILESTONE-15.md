@@ -217,7 +217,7 @@ ambiguous, and it costs nothing.
 ## What else changes
 
 **`history` becomes append-only.** `cursor` goes, `slice(0, cursor + 1)` goes. Redo needs
-different bookkeeping: an entry that is an undo names what it undid — `undoesSeq?: number` —
+different bookkeeping: an entry that is an undo names what it undid — `undoesLogPosition?: number` —
 so "my next undoable command" is my latest entry that is neither an undo nor already named by
 one, and "my next redoable" is my latest undo not itself undone. This self-describes, which
 is what lets the timeline say "undid: scaled to 2" rather than showing a bare inverse.

@@ -910,7 +910,7 @@ Step 5 is the decision with the longest reach. A read-only design is the same bo
 `dispatch` disabled, not a second rendering path — invariant 6's "incompleteness lowers
 confidence, never availability" applied to people rather than to documents, so a viewer runs
 the simulation exactly as an editor does. The store only ever _describes_ a rejection
-(`readOnlyRejection`, a label and a monotonic `seq`) rather than acting on one, which keeps it
+(`readOnlyRejection`, a label and a monotonic `occurrence`) rather than acting on one, which keeps it
 driveable with no React and no toast library mounted; `DesignProvider` is the single place
 that decides what a rejection looks like.
 

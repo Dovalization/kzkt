@@ -86,11 +86,12 @@ export interface DesignStoreState {
    * store interprets itself. Deliberately not a toast call from in here: this
    * module has to stay driveable with no React and no UI library mounted at
    * all (headless tests, a future CLI), so it can describe a rejection but
-   * never decide how one is shown. `seq` rather than a boolean so the same
-   * label rejected twice in a row is still two distinct events a `useEffect`
-   * keyed on it will fire for.
+   * never decide how one is shown. `occurrence` counts rejections rather than
+   * flagging one, so the same label rejected twice in a row is still two
+   * distinct events a `useEffect` keyed on it will fire for. Not a position in
+   * anything — it exists only to be unequal to the previous value.
    */
-  readOnlyRejection: { label: string; seq: number } | null;
+  readOnlyRejection: { label: string; occurrence: number } | null;
 
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
@@ -105,7 +106,7 @@ export interface DesignStoreState {
 export type DesignStore = StoreApi<DesignStoreState>;
 
 export interface DesignStoreOptions {
-  /** Injected because `HistoryEntry.at` is a clock, and a clock in a test is a flake. */
+  /** Injected because `HistoryEntry.createdAt` is a clock, and a clock in a test is a flake. */
   now?: () => string;
   /** Defaults `false` — every caller but a viewer-role design page. */
   readOnly?: boolean;
@@ -178,7 +179,10 @@ export function createDesignStore(
     const rejectReadOnly = (label: string) => {
       console.warn(`${label}: ignored — this design is read-only`);
       set((state) => ({
-        readOnlyRejection: { label, seq: (state.readOnlyRejection?.seq ?? 0) + 1 },
+        readOnlyRejection: {
+          label,
+          occurrence: (state.readOnlyRejection?.occurrence ?? 0) + 1,
+        },
       }));
     };
 
@@ -234,14 +238,14 @@ export function createDesignStore(
             isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
 
           const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
-          const seq = base.length + 1;
+          const logPosition = base.length + 1;
 
           const entry: HistoryEntry = {
-            seq,
-            at: now(),
+            logPosition,
+            createdAt: now(),
             command,
             label,
-            ...(seq % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
+            ...(logPosition % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
           };
 
           set({

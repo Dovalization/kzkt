@@ -14,7 +14,7 @@ import type { Design, Edge, NodeInstance } from "@/design/design";
  *
  * `now` is a parameter for the same reason `idFactory` is: invariant 1's
  * no-ambient-state discipline extends past `solve()` to anything meant to be
- * deterministic given its inputs, and a `Provenance.at` timestamp is the one
+ * deterministic given its inputs, and a `Provenance.createdAt` timestamp is the one
  * other piece of ambient state this pipeline needs. A fixed clock makes the
  * whole function trivially testable the same way a fixed id sequence already
  * does.
@@ -109,7 +109,7 @@ export function createImportedDesign(
       // Kubernetes' own default when a Deployment/StatefulSet omits it.
       replicas: workload.spec.replicas ?? 1,
       label: workload.metadata.name,
-      provenance: { replicas: { source: "derived", at: now() } },
+      provenance: { replicas: { source: "derived", createdAt: now() } },
     });
   });
 

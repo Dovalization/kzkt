@@ -164,7 +164,7 @@ collaborators)` returns `"owner" | "editor" | "viewer" | null` and touches no da
    path.** `createDesignStore` takes `readOnly`, and `dispatch`/`undo`/`redo`/`setWorkload`
    return without touching the document. The store _describes_ the rejection rather than
    acting on it — `readOnlyRejection` carries the attempted action's label and a monotonic
-   `seq` — so it stays driveable with no React and no toast library mounted at all.
+   `occurrence` — so it stays driveable with no React and no toast library mounted at all.
    `DesignProvider` is the single place that turns a rejection into something a person sees.
 8. **`SharePanel` is a centered Dialog**, deliberately not the Popover convention
    `traffic-control.tsx` and `findings-summary.tsx` follow. Those two are adjusted _while

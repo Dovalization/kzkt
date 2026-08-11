@@ -120,7 +120,7 @@ describe("createOtelImportedDesign", () => {
 
     expect(edge?.fanout).toEqual({ bySegment: { default: 1 } });
     expect(edge?.provenance).toEqual({
-      fanout: { source: "measured", at: "2026-08-07T00:00:00.000Z" },
+      fanout: { source: "measured", createdAt: "2026-08-07T00:00:00.000Z" },
     });
   });
 

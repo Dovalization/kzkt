@@ -26,8 +26,11 @@ const Provenance = z.record(
      *  observed p99). Calling that `measured` would be a lie. */
     source: z.enum(["measured", "derived"]),
     /** A number imported three months ago is not one from this morning.
-     *  Lets the UI grey out stale values instead of overstating them. */
-    at: z.string().optional(),
+     *  Lets the UI grey out stale values instead of overstating them.
+     *  When the import ran, not when the value was observed — both importers
+     *  stamp `now()`, so a `measured` number dates from its import rather than
+     *  from the trace it came out of. */
+    createdAt: z.string().optional(),
   }),
 );
 

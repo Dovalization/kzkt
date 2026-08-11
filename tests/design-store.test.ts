@@ -47,7 +47,7 @@ describe("dispatch", () => {
     expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(4);
     expect(design.getState().history).toHaveLength(1);
     expect(design.getState().history[0]?.label).toBe("scaled api to 4");
-    expect(design.getState().history[0]?.seq).toBe(1);
+    expect(design.getState().history[0]?.logPosition).toBe(1);
   });
 
   it("notifies subscribers, which is how the renderer hears about edits", () => {
@@ -341,7 +341,7 @@ describe("snapshots", () => {
     const withSnapshot = longSession()
       .getState()
       .history.filter((entry) => entry.snapshot !== undefined)
-      .map((entry) => entry.seq);
+      .map((entry) => entry.logPosition);
 
     expect(withSnapshot).toEqual([50, 100]);
   });
@@ -480,17 +480,17 @@ describe("readOnly", () => {
 
     expect(design.getState().readOnlyRejection).toEqual({
       label: "scaled api to 4",
-      seq: 1,
+      occurrence: 1,
     });
   });
 
-  it("bumps seq on every rejection, even a repeat of the same label", () => {
+  it("bumps occurrence on every rejection, even a repeat of the same label", () => {
     const design = readOnlyStore();
 
     design.getState().undo();
     design.getState().undo();
     design.getState().redo();
 
-    expect(design.getState().readOnlyRejection).toEqual({ label: "redo", seq: 3 });
+    expect(design.getState().readOnlyRejection).toEqual({ label: "redo", occurrence: 3 });
   });
 });

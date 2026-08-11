@@ -51,8 +51,9 @@ export type Slo = z.infer<typeof Slo>;
 
 export const TeachingBeat = z.object({
   id: z.string(),
-  /** Condition that triggers the beat, e.g. traffic ≥ 4x. */
-  at: z.object({
+  /** Condition that triggers the beat, e.g. traffic ≥ 4x. Not a time — it was
+   *  called `at`, which read as a timestamp beside two fields that are one. */
+  trigger: z.object({
     trafficFactor: z.number().optional(),
     afterBeat: z.string().optional(),
   }),
