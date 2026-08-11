@@ -1311,7 +1311,7 @@ describe("param overrides", () => {
 
   it("changes the solve key when a node's params differ", () => {
     const withParams: SolveInput = { ...at(1), design: withDbParams({ shardCount: 8 }) };
-    expect(solveKey(at(1), {})).not.toBe(solveKey(withParams, {}));
+    expect(solveKey(at(1), {}, REGISTRY)).not.toBe(solveKey(withParams, {}, REGISTRY));
   });
 });
 
@@ -1319,11 +1319,54 @@ describe("solveKey", () => {
   const snapshot = {};
 
   it("changes when the traffic does, unlike the content hash", () => {
-    expect(solveKey(at(1), snapshot)).not.toBe(solveKey(at(8), snapshot));
+    expect(solveKey(at(1), snapshot, REGISTRY)).not.toBe(solveKey(at(8), snapshot, REGISTRY));
   });
 
   it("is stable for the same inputs", () => {
-    expect(solveKey(at(2), snapshot)).toBe(solveKey(at(2), snapshot));
+    expect(solveKey(at(2), snapshot, REGISTRY)).toBe(solveKey(at(2), snapshot, REGISTRY));
+  });
+
+  /**
+   * Invariant 10 says text never reaches the solver, so a design differing only
+   * in a `notes` field has the same answer and has to share a cache entry.
+   * Before this it did not: every keystroke in that textarea was a new key, a
+   * guaranteed miss, and a full re-solve — twenty-five of them with the history
+   * timeline open.
+   */
+  const withNodeParams = (nodeId: string, params: Record<string, string | number>): Design => ({
+    ...chain(),
+    nodes: chain().nodes.map((node) => (node.id === nodeId ? { ...node, params } : node)),
+  });
+
+  it("ignores a text param, which the solver never reads", () => {
+    const noted = { ...at(1), design: withNodeParams("db", { notes: "sharded by tenant" }) };
+    const differently = { ...at(1), design: withNodeParams("db", { notes: "rewritten" }) };
+
+    // The property that matters: EDITING a note never moves the key, so typing
+    // in that textarea is not a re-solve per keystroke.
+    expect(solveKey(noted, snapshot, REGISTRY)).toBe(solveKey(differently, snapshot, REGISTRY));
+  });
+
+  it("leaves one extra entry for the first note on an otherwise untouched node", () => {
+    // Stripping the only param leaves `params: {}`, which does not hash as
+    // absent. Pinned rather than fixed: the cost is one entry per annotated
+    // design, where the bug this replaced cost one per keystroke.
+    const noted = { ...at(1), design: withNodeParams("db", { notes: "anything" }) };
+
+    expect(solveKey(noted, snapshot, REGISTRY)).not.toBe(solveKey(at(1), snapshot, REGISTRY));
+  });
+
+  it("still separates a numeric param the solver does read", () => {
+    const sharded = { ...at(1), design: withNodeParams("db", { shardCount: 8 }) };
+    const alsoNoted = {
+      ...at(1),
+      design: withNodeParams("db", { shardCount: 8, notes: "irrelevant" }),
+    };
+
+    expect(solveKey(sharded, snapshot, REGISTRY)).not.toBe(solveKey(at(1), snapshot, REGISTRY));
+    // The note rides along on a node that also has a real override — the
+    // numeric half must survive the strip.
+    expect(solveKey(alsoNoted, snapshot, REGISTRY)).toBe(solveKey(sharded, snapshot, REGISTRY));
   });
 });
 

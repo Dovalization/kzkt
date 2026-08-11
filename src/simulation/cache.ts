@@ -74,7 +74,7 @@ export function createSolveCache(
       // `input.registryVersion`, and a snapshot is what a SHARE LINK pins.
       // Nothing on this path serves one, and folding the whole registry into
       // every key to say so would cost more than it tells us.
-      const key = solveKey(input, {});
+      const key = solveKey(input, {}, components);
       const cached = state.entries.get(key);
 
       if (cached) {
