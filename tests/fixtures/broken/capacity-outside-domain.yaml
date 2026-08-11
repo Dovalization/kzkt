@@ -1,0 +1,27 @@
+# The other half of the `keySkew` mistake. A param's range is checked against
+# its field's domain; this is the capacity value that param overrides, authored
+# in the same units and wrong the same way — `hitRate` as a percentage. Left
+# unchecked it does not fail, it is silently clamped to 1, and the cache absorbs
+# every read while the store behind it sees nothing.
+schema: sdc/component@1
+id: broken.capacity_outside_domain
+name: Broken
+archetype: cache
+category: Data
+summary: States a capacity number outside the domain of the field it feeds.
+ports:
+  in:
+    - key: reads
+      label: Read by
+params: []
+capacity:
+  rpsPerReplica: 100000
+  hitRate: 5
+  costUnits: 0.4
+  confidence:
+    rpsPerReplica:
+      tier: estimate
+    hitRate:
+      tier: estimate
+    costUnits:
+      tier: estimate

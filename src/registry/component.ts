@@ -246,6 +246,45 @@ export type CapacitySpec = z.infer<typeof CapacitySpec>;
  */
 const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "costUnits"] as const;
 
+/**
+ * Where each solver field's value sits on a `CapacitySpec`, for reading.
+ *
+ * Checking a param's range against its field's domain guards one side of the
+ * bridge. This guards the other: the capacity value that param overrides is
+ * authored in the same units and can be wrong the same way. `keySkew` was wrong
+ * on BOTH sides — a 1–20 param range and `sharding.keySkew: 1` — and only the
+ * param half would have been caught.
+ *
+ * Left unchecked, an out-of-domain capacity value does not fail; it is silently
+ * corrected by `withSolverDefaults`. A cache authored `hitRate: 5` by someone
+ * thinking in percent clamps to `1` and absorbs every read, with the store
+ * behind it seeing nothing and no error anywhere.
+ *
+ * Three of the eight do not map by name — `errorRate` lives at `baseErrorRate`,
+ * and the two sharding fields are nested — which is why the paths are spelled
+ * out rather than derived. The write-side twin is `applyField` in
+ * `simulation/solver/node.ts`; both are exhaustive over `SolverField`, so a
+ * ninth field fails to compile in both places.
+ */
+const capacityValuesFor: Record<
+  SolverField,
+  (capacity: CapacitySpec) => { path: string[]; value: number | undefined }[]
+> = {
+  rpsPerReplica: (capacity) => [{ path: ["rpsPerReplica"], value: capacity.rpsPerReplica }],
+  serviceTimeMs: (capacity) => [
+    { path: ["serviceTimeMs", "p50"], value: capacity.serviceTimeMs?.p50 },
+    { path: ["serviceTimeMs", "p99"], value: capacity.serviceTimeMs?.p99 },
+  ],
+  concurrency: (capacity) => [{ path: ["concurrency"], value: capacity.concurrency }],
+  queueDepth: (capacity) => [{ path: ["queueDepth"], value: capacity.queueDepth }],
+  errorRate: (capacity) => [{ path: ["baseErrorRate"], value: capacity.baseErrorRate }],
+  hitRate: (capacity) => [{ path: ["hitRate"], value: capacity.hitRate }],
+  shardCount: (capacity) => [
+    { path: ["sharding", "shardCount"], value: capacity.sharding?.shardCount },
+  ],
+  keySkew: (capacity) => [{ path: ["sharding", "keySkew"], value: capacity.sharding?.keySkew }],
+};
+
 export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("sdc/component@1"),
   /** Stable id used by designs: "storage.nosql", "cache.redis". */
@@ -324,6 +363,20 @@ export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
         message: `cites a confidence tier for capacity.${field}, which this component does not set`,
       }),
     );
+
+  SolverField.options.forEach((field) => {
+    const { min, max } = SOLVER_FIELD_DOMAIN[field];
+
+    capacityValuesFor[field](component.capacity).forEach(({ path, value }) => {
+      if (value === undefined || (value >= min && value <= max)) return;
+
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacity", ...path],
+        message: `capacity.${path.join(".")} is ${String(value)}, outside the [${String(min)}, ${String(max)}] "${field}" is defined on — the solver clamps to its own domain, so this number is not the one that would be used`,
+      });
+    });
+  });
 
   component.params.forEach((spec, index) => {
     const affects = spec.affects ?? [];

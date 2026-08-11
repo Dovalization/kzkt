@@ -143,6 +143,16 @@ describe("a malformed component", () => {
     );
   });
 
+  it("rejects a capacity number outside the domain of the field it feeds", () => {
+    // The param half of this was already guarded; the capacity half was not,
+    // and `keySkew` was wrong on both. An unchecked capacity value does not
+    // fail — `withSolverDefaults` silently clamps it — so the number the
+    // registry states stops being the number the solver uses.
+    expect(() => parseBroken("capacity-outside-domain.yaml")).toThrow(
+      /capacity\.hitRate[\s\S]*is 5, outside the \[0, 1\]/,
+    );
+  });
+
   it("rejects `affects` on a param kind the solver never reads", () => {
     expect(() => parseBroken("affects-on-text-param.yaml")).toThrow(
       /params\.0\.affects[\s\S]*only a number param reaches the solver/,
