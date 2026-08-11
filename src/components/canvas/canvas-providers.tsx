@@ -31,11 +31,17 @@ import type { ReactNode } from "react";
  *                submitting freezes the solve input, so it reads Solution
  *   Findings     rules over the solution, gated by Attempt
  *
- * They stay five rather than collapsing, and each split has its reason recorded
+ * They stay six rather than collapsing, and each split has its reason recorded
  * where it lives. Briefly: the two stores have different lifetimes, since the
  * document is persisted and undone and the camera is neither; rules are not
  * solver output, so hiding them behind a name that promises the solver's answer
  * would misdescribe both; and what has been submitted outlives any one solve.
+ *
+ * Attempt and Findings look mergeable and are not. `AttemptState` folds in
+ * `costRate`, which a keystroke-buffered field in `scenario-log.tsx` moves, so
+ * one shared value would re-render every findings reader — the board included —
+ * on each character typed into it. The split is buying render isolation, not
+ * tidiness.
  */
 interface CanvasProvidersProps {
   children: ReactNode;
