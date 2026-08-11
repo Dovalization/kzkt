@@ -65,6 +65,41 @@ export const SolverField = z.enum([
 ]);
 export type SolverField = z.infer<typeof SolverField>;
 
+/**
+ * What each solver field is actually defined on, in one place.
+ *
+ * The unit a field is measured in used to live only in prose, and drifted:
+ * `keySkew` is a FRACTION of traffic beyond an even split, and `event-stream`
+ * authored it as a 1–20 ratio ("how much busier the hottest partition is").
+ * Both numbers agreed with each other and both were wrong, so no check
+ * comparing a param to its capacity counterpart would have caught it — the
+ * component shipped serving 8% of its declared throughput.
+ *
+ * Three consumers, deliberately: `ComponentDef`'s `superRefine` rejects a param
+ * whose range leaves the domain, `withSolverDefaults` clamps to it so the
+ * arithmetic downstream can just be arithmetic, and the inspector's number
+ * field clamps to it so an out-of-range value never enters a design at all.
+ * One table means the check and the clamp cannot disagree, which is what went
+ * wrong when the clamp was the only one of the three that existed.
+ *
+ * `shedAbove` and `costUnits` are absent because no `SolverField` maps to
+ * them — they are registry facts with no param, so there is no user-supplied
+ * value for a domain to defend against.
+ */
+export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number }> = {
+  rpsPerReplica: { min: 0, max: Infinity },
+  serviceTimeMs: { min: 0, max: Infinity },
+  concurrency: { min: 0, max: Infinity },
+  queueDepth: { min: 0, max: Infinity },
+  /** A rate, not a percentage. */
+  errorRate: { min: 0, max: 1 },
+  hitRate: { min: 0, max: 1 },
+  /** One shard is unsharded; zero shards is not a thing. */
+  shardCount: { min: 1, max: Infinity },
+  /** Share of traffic on the hottest shard BEYOND an even split. Not a ratio. */
+  keySkew: { min: 0, max: 1 },
+};
+
 const paramBase = {
   key: z.string(),
   label: z.string(),
@@ -278,5 +313,34 @@ export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
         message: `cites a confidence tier for capacity.${field}, which this component does not set`,
       }),
     );
+
+  component.params.forEach((spec, index) => {
+    const affects = spec.affects ?? [];
+
+    // `affects` sits on `paramBase`, so the schema accepts it on all four
+    // kinds while `overriddenCapacity` honours it on exactly one. Declaring it
+    // anywhere else is inert, and inert is the failure nobody notices.
+    if (affects.length > 0 && spec.kind !== "number") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "affects"],
+        message: `param "${spec.key}" is a ${spec.kind} param declaring affects — only a number param reaches the solver`,
+      });
+      return;
+    }
+
+    if (spec.kind !== "number") return;
+
+    affects.forEach((field) => {
+      const domain = SOLVER_FIELD_DOMAIN[field];
+      if (spec.min >= domain.min && spec.max <= domain.max) return;
+
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index],
+        message: `param "${spec.key}" ranges [${String(spec.min)}, ${String(spec.max)}] but affects "${field}", which is defined on [${String(domain.min)}, ${String(domain.max)}] — the solver clamps to its own domain, so values outside it are silently discarded`,
+      });
+    });
+  });
 });
 export type ComponentDef = z.infer<typeof ComponentDef>;

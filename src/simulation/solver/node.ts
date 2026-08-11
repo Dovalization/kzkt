@@ -1,3 +1,5 @@
+import { SOLVER_FIELD_DOMAIN } from "@/registry/component";
+
 import { ratesAt, type SegmentRates } from "./by-segment";
 import { edgeContribution, meanFrom } from "./edge";
 
@@ -101,25 +103,44 @@ const overriddenCapacity = (node: NodeInstance, component: ComponentDef): Capaci
     );
   }, component.capacity);
 
+const clampToSolverFieldDomain = (field: SolverField, value: number): number => {
+  const { min, max } = SOLVER_FIELD_DOMAIN[field];
+  return Math.min(Math.max(value, min), max);
+};
+
 /**
  * Every default the solver used to restate at its call sites, in one list.
  *
- * The clamps live here too, for the same reason: `shardCount` below one and
- * `keySkew` outside `[0, 1]` are nonsense the arithmetic downstream should not
- * have to keep defending against, and `capacityFrom` was the only thing doing so.
+ * The clamps live here too, and they are the last line rather than the only
+ * one: this is the single point both sources of a number pass through — the
+ * registry's own `capacity`, and a user's `params` override merged over it by
+ * `overriddenCapacity` — so one clamp here defends against both.
+ *
+ * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
+ * They used to be spelled here, for `shardCount` and `keySkew` only, and that
+ * was exactly the problem: the clamp knew `keySkew` was a fraction and the
+ * registry did not, so `event-stream.yaml` authored a 1–20 ratio that silently
+ * pinned to 1 and cost the component 92% of its throughput. Now the clamp and
+ * the registry check read the same table and cannot disagree.
+ *
+ * `shedAbove` and `costUnits` stay unclamped: no `SolverField` maps to either,
+ * so no param can reach them and the registry is their only author.
  */
 const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
-  rpsPerReplica: capacity.rpsPerReplica ?? 0,
-  serviceTimeMs: { p50: capacity.serviceTimeMs?.p50 ?? 0, p99: capacity.serviceTimeMs?.p99 ?? 0 },
-  concurrency: capacity.concurrency ?? 0,
-  queueDepth: capacity.queueDepth ?? Infinity,
+  rpsPerReplica: clampToSolverFieldDomain("rpsPerReplica", capacity.rpsPerReplica ?? 0),
+  serviceTimeMs: {
+    p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
+    p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
+  },
+  concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
+  queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
   shedAbove: capacity.shedAbove ?? 1,
-  baseErrorRate: capacity.baseErrorRate ?? 0,
-  hitRate: capacity.hitRate ?? 0,
+  baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
+  hitRate: clampToSolverFieldDomain("hitRate", capacity.hitRate ?? 0),
   costUnits: capacity.costUnits ?? 0,
   sharding: {
-    shardCount: Math.max(1, capacity.sharding?.shardCount ?? 1),
-    keySkew: Math.min(Math.max(capacity.sharding?.keySkew ?? 0, 0), 1),
+    shardCount: clampToSolverFieldDomain("shardCount", capacity.sharding?.shardCount ?? 1),
+    keySkew: clampToSolverFieldDomain("keySkew", capacity.sharding?.keySkew ?? 0),
   },
 });
 

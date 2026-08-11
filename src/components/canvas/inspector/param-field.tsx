@@ -96,10 +96,28 @@ function NumberField({
   const resolved = typeof value === "number" ? value : spec.default;
   const { text, setText } = useTextBuffer(String(resolved));
 
+  /**
+   * `min`/`max` are also passed to the input below, but an HTML attribute only
+   * styles validity and bounds the steppers — it does not stop a typed value,
+   * so the clamp has to happen here or an out-of-range number reaches the
+   * design. Clamping to the spec rather than to `SOLVER_FIELD_DOMAIN` is the
+   * tighter of the two, and the registry check now guarantees the spec's range
+   * sits inside its field's domain.
+   *
+   * `Number.isFinite` rather than `!Number.isNaN`: a numeric input accepts
+   * exponent notation, so `1e999` parses to `Infinity` and sails past a NaN
+   * guard. It then reaches `hashDesign`, which refuses to hash a non-finite
+   * number, inside `saveDesign` — and `startCloudAutosave` swallows failures
+   * by design. The whole design stops persisting with nothing shown anywhere.
+   */
   const handleChange = (raw: string): void => {
     setText(raw);
+    if (raw === "") return;
+
     const parsed = Number(raw);
-    if (raw !== "" && !Number.isNaN(parsed)) onChange(parsed);
+    if (!Number.isFinite(parsed)) return;
+
+    onChange(Math.min(Math.max(parsed, spec.min), spec.max));
   };
 
   return (

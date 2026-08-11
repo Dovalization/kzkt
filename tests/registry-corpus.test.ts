@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { Archetype } from "@/registry/component";
+import { Archetype, SOLVER_FIELD_DOMAIN } from "@/registry/component";
 import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/registry/yaml";
 
@@ -32,6 +32,28 @@ describe("registry/components", () => {
 
   it("ships a seed corpus", () => {
     expect(registry.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("keeps every affecting param inside the domain of the field it feeds", () => {
+    // `ComponentDef` already rejects this at load, so the corpus cannot
+    // currently violate it — the value here is that the assertion is stated
+    // over the real corpus rather than only over a broken fixture, and it
+    // fails loudly if the check is ever weakened or removed. `keySkew` was
+    // wrong in `event-stream.yaml` for five phases with nothing to catch it.
+    const escapes = [...registry.values()].flatMap((component) =>
+      component.params.flatMap((spec) =>
+        spec.kind !== "number"
+          ? []
+          : (spec.affects ?? [])
+              .filter((field) => {
+                const domain = SOLVER_FIELD_DOMAIN[field];
+                return spec.min < domain.min || spec.max > domain.max;
+              })
+              .map((field) => `${component.id}.${spec.key} affects ${field}`),
+      ),
+    );
+
+    expect(escapes).toEqual([]);
   });
 
   it("gives every archetype the solver simulates something to place", () => {
@@ -108,6 +130,23 @@ describe("a malformed component", () => {
 
   it("rejects a component with no ports", () => {
     expect(() => parseBroken("no-ports.yaml")).toThrow(/ports[\s\S]*declares no ports/);
+  });
+
+  it("rejects a param whose range leaves the domain of the field it affects", () => {
+    // `event-stream.yaml` shipped exactly this for five phases: `keySkew`
+    // authored as a 1–20 ratio against a solver that defines it as a fraction
+    // and clamps to [0, 1], so the component served 8% of its declared
+    // throughput. The param agreed with its own capacity entry, so only a
+    // check that knows the field's units could see it.
+    expect(() => parseBroken("param-domain-escape.yaml")).toThrow(
+      /params\.0[\s\S]*ranges \[1, 20\][\s\S]*defined on \[0, 1\]/,
+    );
+  });
+
+  it("rejects `affects` on a param kind the solver never reads", () => {
+    expect(() => parseBroken("affects-on-text-param.yaml")).toThrow(
+      /params\.0\.affects[\s\S]*only a number param reaches the solver/,
+    );
   });
 });
 

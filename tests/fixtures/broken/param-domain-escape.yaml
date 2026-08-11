@@ -1,0 +1,28 @@
+# The exact `event-stream.yaml` mistake, preserved: `keySkew` is a FRACTION of
+# traffic beyond an even split, and this authors it as a 1–20 ratio. The param
+# and a matching `capacity.sharding.keySkew` would agree with each other and be
+# wrong together, so no param-vs-capacity check finds it — only one that knows
+# what the field is defined on.
+schema: sdc/component@1
+id: broken.param_domain_escape
+name: Broken
+archetype: stream
+category: Async
+summary: Declares a param whose range leaves its solver field's domain.
+ports:
+  in:
+    - key: produce
+      label: Produced by
+params:
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 1
+    max: 20
+    default: 1
+    affects: [keySkew]
+capacity:
+  rpsPerReplica: 40000
+  confidence:
+    rpsPerReplica:
+      tier: estimate

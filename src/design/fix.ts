@@ -6,7 +6,7 @@ import { applyCommands } from "./commands";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
-import type { ComponentDef } from "@/registry/component";
+import type { ComponentDef, SolverField } from "@/registry/component";
 import type { Fix, NumericPredicate, Rule } from "@/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "@/simulation/output";
 import type { ResolvedCapacity } from "@/simulation/solver/node";
@@ -224,6 +224,36 @@ const smallestClearing = (
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
 
 /**
+ * What a capacity search concluded. The param key travels with the shard
+ * count rather than being re-derived where the command is built, because it
+ * is the thing that had to exist before the search was allowed to propose a
+ * shard move at all.
+ */
+interface CapacityFix {
+  replicas: number;
+  shard?: { paramKey: string; count: number };
+}
+
+/**
+ * The param key that feeds a solver field on this component, or `undefined`
+ * if none does.
+ *
+ * A `setParam` command names a PARAM key, and `affects` is the only thing that
+ * says which key feeds which solver field. Both shard-raising sites here used
+ * to spell the literal `"shardCount"` — correct for three of the four sharded
+ * components and wrong for `stream.log`, whose dial is `partitions`. Since
+ * `overriddenCapacity` only walks keys the component declares, that literal
+ * would have written a param nobody reads: a fix that reports success and
+ * changes nothing.
+ */
+const paramKeyAffecting = (
+  component: ComponentDef | undefined,
+  field: SolverField,
+): string | undefined =>
+  component?.params.find((spec) => spec.kind === "number" && (spec.affects ?? []).includes(field))
+    ?.key;
+
+/**
  * The search shape every capacity-based fix in this file shares: unbounded
  * if the node isn't sharded at all, `replicas` alone below the leader
  * bound, `replicas = shardCount = N` jointly past it — raising `shardCount`
@@ -232,13 +262,26 @@ const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
  * than as two independent searches. `clearsAt(replicas, atShardCount)` is
  * the one thing that differs between fixes; everything about WHERE to
  * search is identical.
+ *
+ * `shardParamKey` is what makes the joint branch legal. Every sharded
+ * component in the corpus does expose a param reaching `shardCount` today, so
+ * this guard is defensive rather than load-bearing — but nothing requires one,
+ * and a component that declares `capacity.sharding` with no such param would
+ * otherwise get a proposal it has no way to apply. Past the leader bound with
+ * no key, the honest answer is that there is no fix within reach, which is the
+ * same answer the search already gives when the numbers cannot clear.
+ *
+ * The bug that motivated this was the key itself, not the absence of one:
+ * `stream.log` spells its dial `partitions`, and a hardcoded `"shardCount"`
+ * wrote a param it does not declare.
  */
 const searchCapacity = (
   rule: Rule,
   subjectId: string,
   shardCount: number,
+  shardParamKey: string | undefined,
   clearsAt: (replicas: number, atShardCount: number) => boolean,
-): { replicas: number; shardCount?: number } => {
+): CapacityFix => {
   const noFixWithinReach = (): Error =>
     new FixUnreachable(
       `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
@@ -257,9 +300,11 @@ const searchCapacity = (
   const belowLeaderBound = smallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
   if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
 
+  if (shardParamKey === undefined) throw noFixWithinReach();
+
   const joint = smallestClearing(shardCount + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
   if (joint === undefined) throw noFixWithinReach();
-  return { replicas: joint, shardCount: joint };
+  return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
 };
 
 /**
@@ -282,7 +327,7 @@ const capacityForUtilisation = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
-): { replicas: number; shardCount?: number } => {
+): CapacityFix => {
   if (subject.kind !== "node") {
     throw new Error(
       `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
@@ -298,11 +343,18 @@ const capacityForUtilisation = (
   }
 
   const boundary = upperBoundOf(predicateValueFor(rule, "utilisation"), "utilisation");
-  const resolved = resolveCapacity(node, components.get(node.component));
+  const component = components.get(node.component);
+  const resolved = resolveCapacity(node, component);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
     offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < boundary;
 
-  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
+  return searchCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    paramKeyAffecting(component, "shardCount"),
+    clearsAt,
+  );
 };
 
 /**
@@ -346,7 +398,7 @@ const capacityForTimeoutRate = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
-): { replicas: number; shardCount?: number } => {
+): CapacityFix => {
   if (subject.kind !== "edge") {
     throw new Error(
       `resolveFix: "${rule.id}"'s capacityForTimeoutRate value source needs an edge subject`,
@@ -412,7 +464,13 @@ const capacityForTimeoutRate = (
     return exceedance(ownP50, ownP99, timeoutMs) < boundary;
   };
 
-  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
+  return searchCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    paramKeyAffecting(components.get(callee.component), "shardCount"),
+    clearsAt,
+  );
 };
 
 /**
@@ -456,7 +514,7 @@ const capacitySearch = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   input: SolveInput,
-): { replicas: number; shardCount?: number } => {
+): CapacityFix => {
   if (subject.kind !== "edge") {
     throw new Error(`resolveFix: "${rule.id}"'s capacitySearch value source needs an edge subject`);
   }
@@ -470,15 +528,17 @@ const capacitySearch = (
   }
 
   const boundary = upperBoundOf(predicateValueFor(rule, "amplification"), "amplification");
-  const resolved = resolveCapacity(callee, components.get(callee.component));
+  const component = components.get(callee.component);
+  const resolved = resolveCapacity(callee, component);
+  const shardParamKey = paramKeyAffecting(component, "shardCount");
 
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const commands: Command[] = [{ op: "setReplicas", nodeId: callee.id, replicas }];
-    if (atShardCount !== resolved.sharding.shardCount) {
+    if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shardCount) {
       commands.push({
         op: "setParam",
         nodeId: callee.id,
-        key: "shardCount",
+        key: shardParamKey,
         value: atShardCount,
       });
     }
@@ -490,7 +550,7 @@ const capacitySearch = (
     return amplification !== undefined && amplification < boundary;
   };
 
-  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, clearsAt);
+  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, shardParamKey, clearsAt);
 };
 
 /**
@@ -595,7 +655,7 @@ export const resolveFix = (
       ];
     }
 
-    const capacity = ((): { replicas: number; shardCount?: number } => {
+    const capacity = ((): CapacityFix => {
       switch (fix.valueFrom.kind) {
         case "capacityForUtilisation":
           return capacityForUtilisation(rule, subject, design, components, solution);
@@ -616,12 +676,12 @@ export const resolveFix = (
     const commands: Command[] = [
       { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
     ];
-    if (capacity.shardCount !== undefined) {
+    if (capacity.shard) {
       commands.push({
         op: "setParam",
         nodeId: target.nodeId,
-        key: "shardCount",
-        value: capacity.shardCount,
+        key: capacity.shard.paramKey,
+        value: capacity.shard.count,
       });
     }
     return commands;
