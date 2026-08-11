@@ -14,8 +14,8 @@ import type { Command } from "@/design/history";
  * distinctions that matter most here are exactly the ones `toEqual` forgives:
  * `params: {}` where `params` was absent, and a `layout` key that came back
  * pinned when it should have gone. Both are "equivalent" designs and neither is
- * the same design — the first moves the content hash, which would make undo
- * change a document's identity.
+ * the same design — the first changes `canonicalDesignForm`, so undo would move
+ * what the diff and the solve cache both treat as the document's identity.
  */
 
 const node = (id: string, extra: Partial<NodeInstance> = {}): NodeInstance => ({
@@ -56,6 +56,9 @@ const roundTrip = (start: Design, command: Command): Design => {
   return applyCommand(forward.design, forward.inverse).design;
 };
 
+/** Which ops the cases below actually exercise — see the coverage test. */
+const roundTripped = new Set<Command["op"]>();
+
 /**
  * `toStrictEqual` on the whole design, which is the strongest form of this and
  * the one the milestone asks for.
@@ -72,6 +75,7 @@ const roundTrip = (start: Design, command: Command): Design => {
  * pinned when the node had never been pinned.
  */
 const itRoundTrips = (what: string, start: Design, command: Command) => {
+  roundTripped.add(command.op);
   it(what, () => {
     expect(roundTrip(start, command)).toStrictEqual(start);
   });
@@ -286,5 +290,44 @@ describe("a batch inverts in reverse order", () => {
         ],
       },
     ],
+  });
+});
+
+/**
+ * What makes "proven per command" a rule rather than a habit.
+ *
+ * Two gates, and a fourteenth command has to pass both. The compiler is the
+ * first: `Record<Command["op"], true>` cannot be built without a key per arm,
+ * so adding an op to the union breaks this file until it is named here. The
+ * second is below — naming it is not enough, it has to have been round-tripped.
+ *
+ * Written out rather than read off the Zod schema, which would need a cast
+ * through `z.lazy`'s internals to reach the union's options. This says the same
+ * thing to the same standard, in the type system rather than at runtime.
+ *
+ * Safe to run last despite `roundTripped` being filled during collection: every
+ * `describe` body has already run by the time any `it` body does.
+ */
+describe("coverage", () => {
+  it("has a case for every command in the union", () => {
+    const everyOp: Record<Command["op"], true> = {
+      addNode: true,
+      removeNode: true,
+      setParam: true,
+      unsetParam: true,
+      setReplicas: true,
+      addEdge: true,
+      removeEdge: true,
+      patchEdge: true,
+      setGroup: true,
+      removeGroup: true,
+      move: true,
+      unsetLayout: true,
+      batch: true,
+    };
+
+    const missing = Object.keys(everyOp).filter((op) => !roundTripped.has(op as Command["op"]));
+
+    expect(missing).toEqual([]);
   });
 });

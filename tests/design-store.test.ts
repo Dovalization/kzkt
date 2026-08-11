@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { applyCommands } from "@/design/commands";
 import { canonicalDesignForm } from "@/design/content-hash";
+import { normaliseParamCommand } from "@/design/param-command";
 import { canRedo, canUndo, createDesignStore, designAt } from "@/design/store";
 import { loadComponentRegistry } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, NodeInstance } from "@/design/design";
 import type { Command } from "@/design/history";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * The store drives headlessly — no React, no canvas. That is the point of
@@ -56,7 +59,11 @@ const normalisingStore = (design: Design = chain()) =>
 const paramsOf = (store: ReturnType<typeof normalisingStore>, nodeId = "api") =>
   store.getState().design.nodes.find((each) => each.id === nodeId)?.params;
 
-const setParam = (key: string, value: number): Command => ({
+/**
+ * Narrower than `Command` on purpose: `normaliseParamCommand` only accepts the
+ * `setParam` arm, and every other use here widens to `Command` for free.
+ */
+const setParam = (key: string, value: number): Extract<Command, { op: "setParam" }> => ({
   op: "setParam",
   nodeId: "api",
   key,
@@ -132,6 +139,98 @@ describe("param normalisation at dispatch", () => {
       .dispatch({ op: "setParam", nodeId: "api", key: "notes", value: "" }, "set notes");
 
     expect(paramsOf(design)).toEqual({ notes: "" });
+  });
+});
+
+/**
+ * The same corpus with one number moved, standing in for a contributor tuning a
+ * default months after somebody's log was written.
+ */
+const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDef> => {
+  const original = COMPONENTS.get("compute.app_server");
+  if (!original) throw new Error("the corpus no longer has compute.app_server");
+
+  return new Map(COMPONENTS).set("compute.app_server", {
+    ...original,
+    params: original.params.map((spec) =>
+      spec.key === "concurrency" && spec.kind === "number" ? { ...spec, default: value } : spec,
+    ),
+  });
+};
+
+/**
+ * Why normalisation lives at dispatch and not inside `applyCommand`
+ * (`docs/MILESTONE-15.md` step 0), pinned rather than argued from the code.
+ *
+ * `applyCommand` is registry-free, so a command's effect is a pure function of
+ * the document. Normalising at apply time would break that: the same log would
+ * replay to a different design once a default moved underneath it, and Phase
+ * 16's revert — which is a replay to a chosen point — would depend on when you
+ * pressed it. The registry does drift; `REGISTRY_VERSION` exists because the
+ * solve cache has to notice.
+ */
+describe("replay does not depend on the registry", () => {
+  /** The spec a contributor left behind, at whatever default is in force. */
+  const concurrencySpecAt = (value: number) =>
+    withConcurrencyDefault(value)
+      .get("compute.app_server")
+      ?.params.find((spec) => spec.key === "concurrency");
+
+  it("yields the same design after a default moves onto the recorded value", () => {
+    const design = normalisingStore();
+    // 256 differs from the authored default of 128, so the key is written.
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+
+    const { base, history, design: authored } = design.getState();
+    expect(paramsOf(design)).toEqual({ concurrency: 256 });
+
+    const replayed = applyCommands(
+      base,
+      history.map((entry) => entry.command),
+    ).design;
+
+    expect(canonicalDesignForm(replayed)).toBe(canonicalDesignForm(authored));
+    expect(replayed.nodes.find((each) => each.id === "api")?.params).toEqual({ concurrency: 256 });
+  });
+
+  /**
+   * What the test above cannot show on its own, and the reason it is worth
+   * having: `applyCommands` takes no registry, so there is nothing to inject
+   * and nothing to make drift — which reads as a test that could not fail.
+   *
+   * This is the counterfactual that gives it teeth. `normaliseParamCommand` is
+   * the rule itself, pure and taking the spec as an argument, so it can be
+   * asked what it would decide with the drifted default in hand. It answers
+   * `null` — write nothing — where the log says `setParam(256)`. That is the
+   * divergence in one line: same log, same base, a design missing the key,
+   * and a Phase 16 revert whose result depends on when you pressed it.
+   *
+   * The shipped design avoids it by WHERE this is called, not by what it does.
+   */
+  it("would have diverged had the same rule run at apply time", () => {
+    const recorded = setParam("concurrency", 256);
+
+    expect(normaliseParamCommand(recorded, concurrencySpecAt(128), chain())).toEqual(recorded);
+    expect(normaliseParamCommand(recorded, concurrencySpecAt(256), chain())).toBeNull();
+  });
+
+  /**
+   * The other half of the same decision. Normalisation is not gone, it has
+   * moved to authoring time — so the registry in force decides what gets
+   * WRITTEN, once, and the entry then means one thing for the life of the log.
+   */
+  it("records a different command when the default has already moved", () => {
+    const drifted = createDesignStore(chain(), createDefaultWorkload("client"), {
+      now: () => "2026-01-01T00:00:00.000Z",
+      components: withConcurrencyDefault(256),
+    });
+
+    drifted.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+
+    expect(drifted.getState().history).toHaveLength(0);
+    expect(
+      drifted.getState().design.nodes.find((each) => each.id === "api")?.params,
+    ).toBeUndefined();
   });
 });
 
@@ -406,6 +505,29 @@ describe("undo", () => {
 
     design.getState().undo();
     expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+  });
+
+  /**
+   * Invariant 3 after an undo, through the whole path rather than at
+   * `applyCommand` alone: the key was never there, so putting it back means
+   * removing it — and `params` goes with it rather than being left `{}`.
+   *
+   * This is the one the twelfth command exists for. Without `unsetParam` the
+   * only expressible inverse writes the resolved default into the design, which
+   * is the sparseness violation the phase set out to make impossible.
+   */
+  it("removes a param key it had to invent, rather than writing the default back", () => {
+    const design = normalisingStore();
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+
+    design.getState().undo();
+
+    expect(paramsOf(design)).toBeUndefined();
+    expect(design.getState().history.at(-1)?.command).toEqual({
+      op: "unsetParam",
+      nodeId: "api",
+      key: "concurrency",
+    });
   });
 
   it("does nothing at the start of history", () => {

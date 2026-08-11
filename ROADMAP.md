@@ -961,7 +961,7 @@ declined: it portals unconditionally, so it cannot be a grid child at all.
 
 ### Phase 15 — Undo becomes an inverse command
 
-**Scoped 2026-08-11, not started.** Full breakdown in `docs/MILESTONE-15.md`. Not a feature —
+**Scoped and closed 2026-08-11.** Full breakdown in `docs/MILESTONE-15.md`. Not a feature —
 a refactor that turns `undo` from a cursor move over a replayed log into what every other
 mutation already is: a forward `Command`, appended once. `history` becomes append-only;
 `cursor` and branch-truncation go away.
@@ -1009,6 +1009,32 @@ field clamping nothing so `Infinity` can reach the content hash and silently kil
 and no corpus check anywhere relating a param to the `SolverField` it `affects`. Only the
 densification half is Phase 15's; the rest is separate work, and the `keySkew` correction is
 a solver number move.
+
+**What shipped, and the two places this scope was wrong.**
+
+The milestone prescribed deriving undo/redo state from the log by following
+`undoesLogPosition`. Building it found **both halves of that rule fail** — the first kills
+undo outright the moment you press redo, and the second offers to redo an edit long after a
+new one buried it. Reproducing today's behaviour by derivation needs an entry's polarity, the
+set of entries not reversed by a live reversal, and a scan of the trailing run; what shipped
+is the classic pair of stacks holding log positions, in the store rather than in the log,
+since which entries are in force is a question about a session and not about a document. The
+counterexamples are written into the milestone, because the rule that does not work is the
+plausible one.
+
+Eleven inverses became **thirteen**, both from the table under-specifying. `move`'s inverse is
+not "one field": `layout` is sparse the way `params` is, so undoing the first drag on a node
+has to remove a key — `unsetLayout`, `unsetParam`'s twin, and reachable on every node of every
+imported design. And the add-shaped commands needed an `index`, because restoring presence
+without position visibly reshuffles a board whose unpositioned nodes fall back to
+`fallbackPosition(index)`.
+
+Two Done-when criteria were **amended rather than met**, and are recorded that way.
+"No code path truncates `history`" is not what shipped — coalescing still rewrites the tip
+entry in place, which is a rewrite by definition and a behaviour this phase kept; what holds
+is the narrower claim that no entry which was ever a separate action is discarded. And "a
+no-op edit no longer moves the content hash" outlived the content hash, which was dropped
+mid-phase; `canonicalDesignForm` stands in its place.
 
 ### Phase 16 — Document history: persisted, authored, revertible
 

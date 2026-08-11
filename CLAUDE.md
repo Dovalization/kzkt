@@ -41,7 +41,7 @@ a number against reality.
 | `docs/MILESTONE-12.md`  | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
 | `docs/MILESTONE-13.md`  | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
 | `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
-| `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Scoped, not started.                      |
+| `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
 | `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Scoped, not started.    |
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Scoped, not started.               |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |

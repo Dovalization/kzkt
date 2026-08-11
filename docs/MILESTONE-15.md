@@ -1,6 +1,6 @@
 # Milestone 15 — Undo becomes an inverse command
 
-**Scoped 2026-08-11. Not started.**
+**Scoped 2026-08-11. Closed 2026-08-11.**
 
 **Goal:** `undo` stops being a cursor move over a replayed log and becomes what every other
 mutation in this app already is — a forward `Command`, appended to the log, applied once.
@@ -24,7 +24,10 @@ are Phases 16 and 17, and both depend on this one.
 | 2. `CommandResult.inverse`, and the thirteen inverses | done    |
 | 3. Append-only history; `undo`/`redo` append          | done    |
 | 4. The timeline, which now has undo entries in it     | done    |
-| 5. Verification                                       | pending |
+| 5. Verification                                       | done    |
+
+**Phase closed 2026-08-11.** Two of the Done-when criteria were amended rather than met; both
+are recorded at the bottom, with what shipped instead.
 
 ---
 
@@ -353,21 +356,48 @@ with the fills reading correctly against a design whose p99 actually moves.
 
 ## Done when
 
-- Undo and redo behave exactly as they do today from a user's seat — including across a
-  coalesced drag, and including redo being discarded once you edit after undoing.
-- `history` is append-only. No code path truncates it.
-- Every command's inverse round-trips: apply, invert, and the design is deep-equal to what it
-  was, proven per command rather than in aggregate.
-- `removeNode` restores its cascade — edges at both ends and group membership.
-- A `batch` inverts in reverse order.
-- Undoing a param that had no previous value removes the key rather than writing a default,
-  so invariant 3 still holds after an undo.
-- Setting a param to its resolved default produces **no** history entry when the key was
-  absent, and an `unsetParam` when it was present — so no design ever stores a resolved
-  default, and a no-op edit no longer moves the content hash.
-- Replaying a log yields the same design after a registry default changes underneath it,
-  pinned by a test that replays against a mutated default rather than argued from the code.
-- `pnpm check` is green, and the history timeline still scrubs and compares.
+Checked one by one on 2026-08-11, with what pins each. Two are recorded as amended rather
+than met — the claim was wrong, not the code.
+
+| Criterion                                                                   | Pinned by                                                                                                                                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo and redo behave as they did, across a coalesced drag and after an edit | `design-store.test.ts` — "lands where a cursor would have", the `coalescing` suite, and a browser pass: three edits, undo ×3, redo ×2, undo                     |
+| `history` is append-only                                                    | **Amended, see below.** "no code path truncates it" is not what shipped                                                                                         |
+| Every command's inverse round-trips, per command                            | `command-inverses.test.ts`, 26 cases plus a coverage test a fourteenth command cannot pass by accident — verified by adding one and watching TS reject the file |
+| `removeNode` restores its cascade                                           | "removeNode with edges at both ends and a group membership"                                                                                                     |
+| A `batch` inverts in reverse order                                          | "drops the edge before the node it hangs off", plus a nested-batch round-trip                                                                                   |
+| Undoing a param that had no previous value removes the key                  | "removes a param key it had to invent, rather than writing the default back" — at the store, not just at `applyCommand`                                         |
+| Setting a param to its default records nothing, or `unsetParam`             | the `param normalisation at dispatch` suite                                                                                                                     |
+| Replaying a log survives a registry default moving underneath it            | `replay does not depend on the registry` — **and its counterfactual**, which is the half that has teeth                                                         |
+| `pnpm check` green; the timeline still scrubs and compares                  | green, and both pinning and the compare popover clicked through in the browser                                                                                  |
+
+### Amended — "no code path truncates it"
+
+**Coalescing rewrites the tip entry in place.** `dispatch` still does
+`history.slice(0, -1)` when a command folds into the gesture before it, so the strict reading
+of this criterion is not met and was never going to be: folding a drag into one entry is a
+rewrite by definition, and it is a behaviour this phase explicitly kept.
+
+The distinction that matters is a different one, and it does hold: **no path discards an entry
+that was ever a separate action.** A folded entry keeps its `logPosition`, and the only entry
+reachable for folding is the one the last dispatch wrote — undo and redo clear `coalesceKey`,
+so a gesture cannot fold across a reversal. That is pinned by "does not fold into an undo
+entry, even under the same gesture key".
+
+Worth naming now rather than at Phase 16, where the log becomes persisted and append-only
+stops being a description of an array: an update-in-place on the tip is a write that phase has
+to expect.
+
+### Amended — "a no-op edit no longer moves the content hash"
+
+There is no content hash. It was dropped mid-phase once auditing found the six-character badge
+in the design list was its only consumer — `saveDesign` returned a value nothing read, and
+`ShareBundle.contentHash` was declared and never verified. `CLAUDE.md` invariant 11 records
+the reversal.
+
+The criterion survives with `canonicalDesignForm` in its place, which is what `differs` and the
+solve cache key always actually used, and it is met: a no-op edit records nothing, so nothing
+moves.
 
 ## Explicitly out of scope
 

@@ -2137,3 +2137,114 @@ keys, a stale pointer at "Vercel Postgres". It was caught by writing the milesto
 is an argument for writing the doc.
 
 976 tests, up from 948 at the phase's start. Phase 14 is closed, verification included.
+
+## Phase 15 — Undo becomes an inverse command
+
+Not a feature. `undo` was `cursor -= 1` over a replayed log, and Phase 17's scoping found that
+this cannot survive a second editor at all: there is nothing to send another client, and
+`history.slice(0, cursor + 1)` in `dispatch` is a data-loss bug the moment somebody else's
+commands are in that array. Undo, then type, and their work is not hidden — it is gone from
+your log, permanently. Split out as its own phase because it is fully testable with nobody
+else in the room, and going into realtime with a broken undo model is how that work sprawls.
+
+### The plan's central mechanism did not work, and it took building it to find out
+
+The milestone said to derive undo/redo state from the log by following `undoesLogPosition`:
+_"my next undoable command is my latest entry that is neither an undo nor already named by
+one, and my next redoable is my latest undo not itself undone."_ No stacks, no extra state,
+and the log answers both questions. It reads as obviously right.
+
+Both halves fail. Take `C1`, `C2`, undo, undo, redo — the log is `C1`, `C2`, `inv(C2)`ᐟ2,
+`inv(C1)`ᐟ1, `C1`ᐟ4. Press undo now: entry 5 is an undo so the rule skips it, 4 is an undo, 3
+is an undo, 2 is named by 3, 1 is named by 4. Nothing qualifies. **Undo goes dead the moment
+you press redo.** The repair is that being named only counts when the namer has not itself
+been reversed, and "is an undo" has to become an entry's _polarity_, because reversing a
+reversal is an edit again.
+
+The second half fails on the branch-discard this phase's own scope keeps: `C1`, `C2`, undo,
+`C3` leaves `inv(C2)` in the log as a never-reversed undo forever, so the rule cheerfully
+offers to redo `C2` long after `C3` buried it. Fixing that needs a third concept — a scan of
+the trailing run of reversals, stopping at the first ordinary edit.
+
+So the log _can_ answer both, at the cost of polarity, a live-reversal set and a suffix scan.
+What shipped is two arrays of log positions in the store, which is what every undo button has
+ever been. Keeping them out of `history` is the point: which entries are in force is a
+question about this session and this person, not about the document, and it is what lets the
+log stay append-only. The counterexamples went into the milestone doc, because the rule that
+does not work is the plausible one and it will be proposed again.
+
+### Undo and redo turned out to be one operation
+
+The thing that made the code small: **a redo reverses the undo entry, rather than re-applying
+the original command.** Both are then "take the entry on top of a stack, append its inverse,
+move it to the other stack", and `reverseTopOf(direction)` is the whole implementation. It
+also keeps every entry named by at most one later entry, so `undoesLogPosition` stays a chain
+rather than a set — and it is exactly why pressing undo after a redo needs no special case,
+where the derived rule above needed a new concept to survive the same press.
+
+The inverse is recomputed at undo time by replaying to the position before the target, not
+remembered at dispatch. Remembering it would be O(1) instead of a replay, and was declined:
+a stack holding commands is the ad-hoc inverse stack invariant 8 warns about, and this way a
+command lives in the log and nowhere else. It paid for itself immediately on coalescing — the
+folded entry's pre-state is the design before the whole gesture, so undoing a drag lands where
+the drag started with no rule about keeping the first frame's inverse. The milestone had
+flagged that as the fiddly part.
+
+### Eleven inverses were thirteen
+
+Both extras came from the table under-specifying, not from scope drift.
+
+`move`'s row said "one field", and `layout` is a sparse map exactly as `params` is — so the
+inverse of the **first** drag on a node has to remove a key rather than write one. That is
+`unsetLayout`, `unsetParam`'s twin, found the same way and reachable on every node of every
+imported design, since neither importer writes layout.
+
+And restoring presence is not restoring the design. Array position is not semantic —
+`canonicalDesignForm` sorts id-bearing arrays precisely because it is not — but it is
+_visible_: `placedNodes` falls back to `fallbackPosition(index)`, and both layers draw in
+array order. An inverse that re-added by appending visibly reshuffled the board, a regression
+replay-based undo never had. The three add-shaped commands carry an optional `index` now.
+
+Neither would have been caught by comparing canonical forms. The round-trip tests assert
+`toStrictEqual` on the whole design, and that is what found them — along with `groups: []` left
+where `groups` had been absent, and `params: {}` left where `params` had been.
+
+### The content hash did not survive the phase
+
+Auditing what the ordering bug actually cost turned up the answer "a six-character badge in the
+design list." The value `saveDesign` returned was never read; `ShareBundle.contentHash` was
+declared and never verified. The two things that genuinely depend on that file — the diff's
+`differs` and the solve cache key — want the canonical _form_ and never wanted a digest of it.
+So the SHA-256, the `content_hash` column and the badge are gone, and `updatedAt` covers what
+the badge showed, since autosave only writes when the document actually changed. Invariant 11
+records the reversal; the half worth keeping, `layout` excluded from the canonical form, is
+unchanged.
+
+One consequence surfaced hours later and was not this phase's doing: the running dev server
+predated the migration, so its Prisma client still asked for a dropped column and every design
+page 500'd. Dropping a column needs a dev restart, not just `migrate deploy`.
+
+### Verification, and two criteria that were wrong rather than unmet
+
+"No code path truncates `history`" is not what shipped. Coalescing still rewrites the tip entry
+in place, which is a rewrite by definition and a behaviour this phase deliberately kept. The
+claim that holds is narrower — no entry that was ever a separate action is discarded — and it
+is worth stating precisely now rather than at Phase 16, where the log becomes persisted and
+"append-only" stops being a description of an array.
+
+"A no-op edit no longer moves the content hash" outlived the content hash by about two hours.
+
+The last criterion needed a test that did not exist: a log replaying the same after a registry
+default moves underneath it. Writing it exposed the shape of a test that cannot fail —
+`applyCommands` takes no registry, so there is nothing to inject and nothing to drift. What
+gave it teeth was the counterfactual: `normaliseParamCommand` is the same rule, pure and
+taking the spec as an argument, so it can be asked what it _would_ decide with the drifted
+default in hand. It answers "write nothing" where the log says `setParam(256)`. That is the
+divergence in one line, and it is why the rule is called at dispatch rather than at apply.
+
+The round-trip suite also grew a coverage gate: a `Record<Command["op"], true>` the compiler
+refuses to build without a key per arm, plus a runtime check that each named op was actually
+exercised. Verified by adding a fourteenth command and watching TypeScript reject the file.
+
+1031 tests, up from 985 at the phase's start — measured by checking out `f85fa0c` and running
+them, rather than by remembering. Phase 15 is closed.
