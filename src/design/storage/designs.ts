@@ -177,12 +177,14 @@ export interface DesignAccessCollaborator {
   role: CollaboratorRole;
   name: string | null;
   email: string | null;
+  image: string | null;
 }
 
 export interface DesignAccessOwner {
   userId: string;
   name: string | null;
   email: string | null;
+  image: string | null;
 }
 
 export interface DesignAccess {
@@ -215,9 +217,13 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
       title: true,
       visibility: true,
       publicRole: true,
-      user: { select: { name: true, email: true } },
+      user: { select: { name: true, email: true, image: true } },
       collaborators: {
-        select: { userId: true, role: true, user: { select: { name: true, email: true } } },
+        select: {
+          userId: true,
+          role: true,
+          user: { select: { name: true, email: true, image: true } },
+        },
       },
     },
   });
@@ -231,12 +237,13 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
     // never has to know a `Design`, a `DesignCollaborator` and a `User` are
     // three tables. `owner` repeats `userId` rather than making the caller
     // pair the two — the list `SharePanel` draws is one shape per row.
-    owner: { userId: row.userId, name: user.name, email: user.email },
+    owner: { userId: row.userId, name: user.name, email: user.email, image: user.image },
     collaborators: row.collaborators.map((collaborator) => ({
       userId: collaborator.userId,
       role: collaborator.role,
       name: collaborator.user.name,
       email: collaborator.user.email,
+      image: collaborator.user.image,
     })),
   };
 }

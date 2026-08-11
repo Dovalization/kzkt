@@ -14,7 +14,7 @@ import { type ShareOwner, SharePanel } from "@/components/canvas/share-panel";
  * point of the Save button — that nothing is sendable until something changed.
  */
 
-const OWNER: ShareOwner = { name: "Owner Person", email: "owner@example.test" };
+const OWNER: ShareOwner = { name: "Owner Person", email: "owner@example.test", image: null };
 
 const renderPanel = (props: Partial<Parameters<typeof SharePanel>[0]> = {}) =>
   render(
@@ -83,23 +83,47 @@ describe("SharePanel", () => {
     renderPanel({
       visibility: "restricted",
       collaborators: [
-        { userId: "u1", role: "editor", name: "Alice", email: "alice@example.test" },
-        { userId: "u2", role: "viewer", name: null, email: "bob@example.test" },
+        { userId: "u1", role: "editor", name: "Alice", email: "alice@example.test", image: null },
+        { userId: "u2", role: "viewer", name: null, email: "bob@example.test", image: null },
       ],
     });
     await open();
 
-    expect(screen.getByText("Owner Person")).toBeInTheDocument();
-    expect(screen.getByText("Owner")).toBeInTheDocument();
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByText("bob@example.test")).toBeInTheDocument();
-    expect(screen.getByText("editor")).toBeInTheDocument();
-    expect(screen.getByText("viewer")).toBeInTheDocument();
+    // Asserted per row rather than per string: "Viewer" also appears in the
+    // invite select, and a role on the wrong person's line would satisfy a
+    // document-wide `getByText`. Labels, not the raw `CollaboratorRole` enum —
+    // the list used to print "editor" beside a capitalised "Owner".
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent ?? "");
+
+    expect(rows).toEqual([
+      expect.stringContaining("Owner Person"),
+      expect.stringContaining("Alice"),
+      expect.stringContaining("bob@example.test"),
+    ]);
+    expect(rows[0]).toContain("Owner");
+    expect(rows[1]).toContain("Editor");
+    expect(rows[2]).toContain("Viewer");
+  });
+
+  it("makes a collaborator's role a button, and the owner's not one", async () => {
+    renderPanel({
+      collaborators: [
+        { userId: "u1", role: "viewer", name: "Alice", email: "a@example.test", image: null },
+      ],
+    });
+    await open();
+
+    // The title says which way pressing it goes — "Viewer" alone does not
+    // announce that the button promotes rather than demotes.
+    expect(screen.getByTitle("Make Alice editor")).toHaveTextContent("Viewer");
+    expect(screen.queryByTitle(/Make Owner Person/)).not.toBeInTheDocument();
   });
 
   it("offers no way to remove the owner", async () => {
     renderPanel({
-      collaborators: [{ userId: "u1", role: "viewer", name: "Alice", email: "a@example.test" }],
+      collaborators: [
+        { userId: "u1", role: "viewer", name: "Alice", email: "a@example.test", image: null },
+      ],
     });
     await open();
 

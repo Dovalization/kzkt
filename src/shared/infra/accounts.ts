@@ -25,7 +25,22 @@ import { getPrisma } from "@/shared/infra/prisma";
  * (flagged as an open decision in the plan that introduced the first
  * caller, design collaborator invites).
  */
-export async function findUserIdByEmail(email: string): Promise<string | null> {
-  const user = await getPrisma().user.findUnique({ where: { email }, select: { id: true } });
-  return user?.id ?? null;
+export interface AccountByEmail {
+  id: string;
+  name: string | null;
+  image: string | null;
+}
+
+/**
+ * `name` and `image` ride along with the id because the one caller —
+ * `inviteCollaborator` — draws the invited person into a list the moment the
+ * action returns. Without them the new row shows an email and initials until
+ * something reloads the page, which is a worse answer than the query already
+ * had in hand.
+ */
+export async function findUserByEmail(email: string): Promise<AccountByEmail | null> {
+  return getPrisma().user.findUnique({
+    where: { email },
+    select: { id: true, name: true, image: true },
+  });
 }

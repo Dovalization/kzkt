@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { findUserIdByEmail } from "@/shared/infra/accounts";
+import { findUserByEmail } from "@/shared/infra/accounts";
 import { getPrisma } from "@/shared/infra/prisma";
 
 const prisma = getPrisma();
@@ -16,14 +16,18 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("findUserIdByEmail", () => {
-  it("resolves an existing account", async () => {
+describe("findUserByEmail", () => {
+  it("resolves an existing account, with the fields a fresh invite row needs", async () => {
     const alice = await createUser("alice@example.test");
 
-    expect(await findUserIdByEmail(alice.email ?? "")).toBe(alice.id);
+    expect(await findUserByEmail(alice.email ?? "")).toEqual({
+      id: alice.id,
+      name: alice.name,
+      image: null,
+    });
   });
 
   it("returns null for an email with no account", async () => {
-    expect(await findUserIdByEmail("nobody@example.test")).toBeNull();
+    expect(await findUserByEmail("nobody@example.test")).toBeNull();
   });
 });

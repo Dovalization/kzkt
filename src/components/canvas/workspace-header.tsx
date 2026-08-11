@@ -44,10 +44,15 @@ export function WorkspaceHeader({ account, share, readOnly }: WorkspaceHeaderPro
       <div className="ml-auto flex items-center gap-2">
         {/* A viewer sees why they can't edit; an owner/editor sees who else
             can. Never both — the badge states a fact about the whole
-            document, `SharePanel` is a control for changing it. */}
+            document, `SharePanel` is a control for changing it.
+
+            Filled rather than outlined, because it stands exactly where the
+            Share *button* stands for everyone else: two outlined pills in the
+            same slot read as two controls, and this one does nothing when you
+            press it. */}
         {readOnly ? (
-          <Badge variant="outline" className="shrink-0 gap-1">
-            <Eye aria-hidden className="size-3" />
+          <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5 text-xs">
+            <Eye aria-hidden className="size-3.5 text-muted-foreground" />
             View only
           </Badge>
         ) : (

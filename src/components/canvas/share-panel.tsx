@@ -4,8 +4,13 @@ import { useState, useTransition } from "react";
 
 import { Globe, Link2, Lock, Share2, Users, X } from "lucide-react";
 
-import { inviteCollaborator, removeCollaborator, setDesignVisibility } from "@/app/designs/actions";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  inviteCollaborator,
+  removeCollaborator,
+  setCollaboratorRole,
+  setDesignVisibility,
+} from "@/app/designs/actions";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,21 +39,36 @@ export interface ShareCollaborator {
   role: Role;
   name: string | null;
   email: string | null;
+  image: string | null;
 }
 
 export interface ShareOwner {
   name: string | null;
   email: string | null;
+  image: string | null;
 }
 
-/** Declared up here, with the other props types, though `PersonRow` is at the foot — RC008. */
+/** Declared up here, with the other props types, though the components are at the foot — RC008. */
+interface PersonIdentityProps {
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  /** `nameOf`, resolved once by the caller so both halves agree. */
+  displayName: string;
+}
+
 interface PersonRowProps {
   name: string | null;
   email: string | null;
   /** The collaborator's role, or the literal `"Owner"`, which is not one. */
   role: Role | "Owner";
+  image: string | null;
+  /** Absent for the owner, whose role is not a collaborator role to change. */
+  onToggleRole?: () => void;
   /** Absent for the owner, who cannot be removed from their own design. */
   onRemove?: () => void;
+  /** Both controls go flat while any action on the panel is in flight. */
+  isBusy?: boolean;
 }
 
 interface SharePanelProps {
@@ -70,6 +90,16 @@ const ROLE_OPTIONS = [
   { value: "viewer", label: "Viewer" },
   { value: "editor", label: "Editor" },
 ];
+
+/**
+ * The same labels the selects use, keyed for the people list. Derived rather
+ * than written twice — the list used to print `role` straight from the row,
+ * which put the database's lowercase enum on screen next to a capitalised
+ * "Owner".
+ */
+const ROLE_LABEL: Record<Role, string> = Object.fromEntries(
+  ROLE_OPTIONS.map((option) => [option.value, option.label]),
+) as Record<Role, string>;
 
 const VISIBILITY_OPTIONS: VisibilityOption[] = [
   { value: "private", label: "Private", description: "Only you can open this design." },
@@ -200,10 +230,42 @@ export function SharePanel({
       }
       setCollaborators((current) => [
         ...current.filter((collaborator) => collaborator.userId !== result.data.userId),
-        { userId: result.data.userId, role: inviteRole, name: null, email: trimmed },
+        {
+          userId: result.data.userId,
+          role: inviteRole,
+          name: result.data.name,
+          email: trimmed,
+          image: result.data.image,
+        },
       ]);
       setEmail("");
       reportSuccess(`${trimmed} can now ${ROLE_VERB[inviteRole]} this design`);
+    });
+  };
+
+  /**
+   * Two roles, so the badge is a toggle rather than a menu. Optimistic like
+   * every other mutation here, and rolled back on failure — the badge states
+   * what the design allows, and leaving it flipped after a refusal would make
+   * it state something false.
+   */
+  const onToggleRole = (collaborator: ShareCollaborator) => {
+    const next: Role = collaborator.role === "editor" ? "viewer" : "editor";
+    const applyRole = (role: Role) => {
+      setCollaborators((current) =>
+        current.map((each) => (each.userId === collaborator.userId ? { ...each, role } : each)),
+      );
+    };
+
+    applyRole(next);
+    startTransition(async () => {
+      const result = await setCollaboratorRole(designId, collaborator.userId, next);
+      if (!result.success) {
+        applyRole(collaborator.role);
+        reportFailure(result.message);
+        return;
+      }
+      reportSuccess(`${nameOf(collaborator)} can now ${ROLE_VERB[next]} this design`);
     });
   };
 
@@ -351,13 +413,18 @@ export function SharePanel({
             {/* The owner is listed and not removable. Without the row, an
                 editor opening this sees a list that omits the one person who
                 certainly has access — and their own name missing from it. */}
-            <PersonRow name={owner.name} email={owner.email} role="Owner" />
+            <PersonRow name={owner.name} email={owner.email} image={owner.image} role="Owner" />
             {collaborators.map((collaborator) => (
               <PersonRow
                 key={collaborator.userId}
                 name={collaborator.name}
                 email={collaborator.email}
+                image={collaborator.image}
                 role={collaborator.role}
+                isBusy={isPending}
+                onToggleRole={() => {
+                  onToggleRole(collaborator);
+                }}
                 onRemove={() => {
                   onRemove(collaborator.userId);
                 }}
@@ -423,34 +490,73 @@ export function SharePanel({
  *
  * The email is only shown when there is also a name to distinguish it from,
  * so a row never prints the same string twice.
+ *
+ * The owner's role is plain muted text where a collaborator's is a chip, and
+ * the difference is the point rather than decoration: the chip is a button
+ * that toggles between the two roles, and ownership is not one of them.
+ * Rendering both the same way would offer a control that cannot work on one
+ * of the rows.
+ *
+ * A toggle rather than a menu because there are exactly two roles, and a
+ * two-item dropdown to move between them is a click more than the job needs.
+ * `title` says which way it goes, since "Editor" alone does not announce that
+ * pressing it demotes them.
  */
-function PersonRow({ name, email, role, onRemove }: PersonRowProps) {
+function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }: PersonRowProps) {
   const displayName = nameOf({ name, email });
+
+  if (role === "Owner") {
+    return (
+      <li className="flex items-center gap-2.5 py-1">
+        <PersonIdentity name={name} email={email} image={image} displayName={displayName} />
+        <span className="shrink-0 px-2 text-xs text-muted-foreground">Owner</span>
+        {/* Matches the width of a row that ends in a remove button, so the
+            roles line up down the column. */}
+        <span aria-hidden className="size-6 shrink-0" />
+      </li>
+    );
+  }
+
+  const nextRole = role === "editor" ? "viewer" : "editor";
 
   return (
     <li className="flex items-center gap-2.5 py-1">
+      <PersonIdentity name={name} email={email} image={image} displayName={displayName} />
+      <Badge
+        render={<button type="button" disabled={isBusy} onClick={onToggleRole} />}
+        variant="secondary"
+        className="shrink-0 cursor-pointer text-xs hover:bg-secondary/70 disabled:pointer-events-none disabled:opacity-50"
+        title={`Make ${displayName} ${ROLE_LABEL[nextRole].toLowerCase()}`}
+      >
+        {ROLE_LABEL[role]}
+      </Badge>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        disabled={isBusy}
+        aria-label={`Remove ${displayName}`}
+        onClick={onRemove}
+      >
+        <X aria-hidden className="size-3.5" />
+      </Button>
+    </li>
+  );
+}
+
+/** The avatar-and-name half of a row, identical for the owner and everyone else. */
+function PersonIdentity({ name, email, image, displayName }: PersonIdentityProps) {
+  return (
+    <>
+      {/* `alt=""` because the name sits right beside it — a screen reader
+          announcing the picture too would just read the person twice. */}
       <Avatar size="sm">
+        {image && <AvatarImage src={image} alt="" />}
         <AvatarFallback>{initialsFrom(name, email)}</AvatarFallback>
       </Avatar>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-foreground">{displayName}</span>
         {name && email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
       </span>
-      <Badge variant="outline">{role}</Badge>
-      {onRemove ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Remove ${displayName}`}
-          onClick={onRemove}
-        >
-          <X aria-hidden className="size-3.5" />
-        </Button>
-      ) : (
-        // A spacer, so the badges of every row line up whether or not the row
-        // ends in a button.
-        <span aria-hidden className="size-6 shrink-0" />
-      )}
-    </li>
+    </>
   );
 }

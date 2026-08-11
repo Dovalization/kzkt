@@ -9,7 +9,7 @@ import { Design } from "@/design/design";
 import { createSeedDesign } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
 import { designRoleFor } from "@/design/storage/permissions";
-import { findUserIdByEmail } from "@/shared/infra/accounts";
+import { findUserByEmail } from "@/shared/infra/accounts";
 import { currentUser } from "@/shared/infra/auth";
 import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
@@ -193,7 +193,7 @@ export async function inviteCollaborator(
   designId: unknown,
   email: unknown,
   role: unknown,
-): Promise<Result<{ userId: string }>> {
+): Promise<Result<{ userId: string; name: string | null; image: string | null }>> {
   const inviter = await currentUser();
   if (!inviter?.id) return unauthorized();
 
@@ -209,16 +209,16 @@ export async function inviteCollaborator(
 
   if (parsedEmail.data === inviter.email) return fail("You already have access.", 400);
 
-  const invitedUserId = await findUserIdByEmail(parsedEmail.data);
-  if (invitedUserId === null) {
+  const invitedUser = await findUserByEmail(parsedEmail.data);
+  if (invitedUser === null) {
     return fail("No account with that email exists yet.", 404);
   }
-  if (invitedUserId === access.userId) return fail("They already own this design.", 400);
+  if (invitedUser.id === access.userId) return fail("They already own this design.", 400);
 
   const invited = await designs.addCollaborator(
     inviter.id,
     parsedId.data,
-    invitedUserId,
+    invitedUser.id,
     parsedRole.data,
   );
   if (!invited) return notFound();
@@ -233,7 +233,54 @@ export async function inviteCollaborator(
   });
 
   revalidatePath(`/designs/${parsedId.data}`);
-  return succeed({ userId: invitedUserId });
+  return succeed({ userId: invitedUser.id, name: invitedUser.name, image: invitedUser.image });
+}
+
+/**
+ * Changes an existing collaborator's role.
+ *
+ * Separate from `inviteCollaborator` even though both end at the same upsert,
+ * because inviting *notifies* and this must not: being moved from viewer to
+ * editor is not a second "someone shared a design with you" email. It also
+ * takes a `userId` rather than an address — the caller is acting on a row it
+ * can already see, so there is nothing to look up and no way to probe which
+ * emails have accounts.
+ */
+export async function setCollaboratorRole(
+  designId: unknown,
+  collaboratorUserId: unknown,
+  role: unknown,
+): Promise<Result<null>> {
+  const callerId = await requireUserId();
+  if (!callerId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+  const parsedCollaboratorId = z.string().min(1).safeParse(collaboratorUserId);
+  if (!parsedCollaboratorId.success) return fail("That does not look like a user id.", 400);
+  const parsedRole = CollaboratorRole.safeParse(role);
+  if (!parsedRole.success) return fail("That does not look like a role.", 400);
+
+  const access = await requireEditorAccess(callerId, parsedId.data);
+  if (access === null) return notFound();
+
+  // The owner holds their role by owning the row, not through a
+  // `DesignCollaborator`. Upserting one would hand them a second, weaker
+  // grant and put a removable "Owner" in the list.
+  if (parsedCollaboratorId.data === access.userId) {
+    return fail("The owner's role cannot be changed.", 400);
+  }
+
+  const updated = await designs.addCollaborator(
+    callerId,
+    parsedId.data,
+    parsedCollaboratorId.data,
+    parsedRole.data,
+  );
+  if (!updated) return notFound();
+
+  revalidatePath(`/designs/${parsedId.data}`);
+  return succeed(null);
 }
 
 export async function removeCollaborator(

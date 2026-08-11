@@ -239,7 +239,7 @@ describe("sharing management", () => {
 
     const access = await getDesignAccess(hers.id);
     expect(access?.collaborators).toEqual([
-      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email },
+      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email, image: null },
     ]);
   });
 
@@ -256,7 +256,7 @@ describe("sharing management", () => {
 
     const access = await getDesignAccess(hers.id);
     expect(access?.collaborators).toEqual([
-      { userId: bob.id, role: "editor", name: bob.name, email: bob.email },
+      { userId: bob.id, role: "editor", name: bob.name, email: bob.email, image: null },
     ]);
   });
 
@@ -274,7 +274,7 @@ describe("sharing management", () => {
 
     expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(false);
     expect((await getDesignAccess(hers.id))?.collaborators).toEqual([
-      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email },
+      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email, image: null },
     ]);
   });
 
