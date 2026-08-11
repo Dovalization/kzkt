@@ -33,9 +33,17 @@ if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
   );
 }
 
+/**
+ * GitHub only. The email provider is added in `auth.ts` instead, because it
+ * needs an adapter and this config deliberately has none — see the comment on
+ * it there.
+ */
 export default {
   providers: [GitHub],
   pages: {
     signIn: "/sign-in",
+    // Where Auth.js lands you after a magic link has been sent, rather than
+    // its own unstyled default.
+    verifyRequest: "/sign-in/check-email",
   },
 } satisfies NextAuthConfig;

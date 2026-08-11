@@ -3,7 +3,9 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { signInWithGitHub } from "@/app/actions";
+import { EmailSignInForm } from "@/components/auth/email-sign-in-form";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 import type { Metadata } from "next";
 
@@ -57,6 +59,14 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           Continue with GitHub
         </Button>
       </form>
+
+      <div className="flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="text-xs text-muted-foreground uppercase">or</span>
+        <Separator className="flex-1" />
+      </div>
+
+      <EmailSignInForm redirectTo={callbackUrl ?? "/"} />
 
       <Link
         href="/scenarios"
