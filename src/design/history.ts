@@ -21,6 +21,17 @@ export type Command =
   | { op: "addNode"; node: NodeInstance; layout?: LayoutHint | undefined }
   | { op: "removeNode"; nodeId: string }
   | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
+  /**
+   * Removes a param key, so the registry default is in force again.
+   *
+   * The twelfth variant rather than a nullable `setParam.value`: `null` has only
+   * ever meant genuine absence in this codebase, never an instruction, and
+   * overloading a value slot with an operation is the shape of bug sparse params
+   * exist to avoid. `docs/MILESTONE-15.md` step 0 has the full reasoning,
+   * including why normalising inside `applyCommand` was rejected — it needs the
+   * registry, and it makes replay depend on the registry version.
+   */
+  | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
   | { op: "addEdge"; edge: Edge }
   | { op: "removeEdge"; edgeId: string }
@@ -40,6 +51,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
       key: z.string(),
       value: z.union([z.number(), z.string(), z.boolean()]),
     }),
+    z.object({ op: z.literal("unsetParam"), nodeId: z.string(), key: z.string() }),
     z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
     z.object({ op: z.literal("addEdge"), edge: Edge }),
     z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),

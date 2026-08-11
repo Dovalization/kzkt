@@ -125,6 +125,18 @@ export default defineConfig([
         { prefer: "type-imports", fixStyle: "inline-type-imports" },
       ],
       "@typescript-eslint/no-non-null-assertion": "error",
+      /**
+       * `const { params, ...rest } = node` is how you omit a key without
+       * mutating, and `exactOptionalPropertyTypes` rules out the alternative of
+       * assigning `undefined`. Omitting rather than leaving `{}` is load-bearing
+       * here: `unsetParam`'s inverse has to restore a design that is deep-equal
+       * to the one before, and an empty `params` moves the content hash.
+       *
+       * Configuring the option the rule provides for this idiom, rather than
+       * suppressing it at each site — there are no `eslint-disable` comments in
+       * `src/` and this should not be the first.
+       */
+      "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }],
       "no-restricted-syntax": [
         "error",
         {

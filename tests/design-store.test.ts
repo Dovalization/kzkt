@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { canonicalDesignForm } from "@/design/content-hash";
 import { canRedo, canUndo, createDesignStore, designAt } from "@/design/store";
+import { loadComponentRegistry } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, NodeInstance } from "@/design/design";
@@ -38,6 +39,101 @@ const store = (design: Design = chain()) =>
   });
 
 const scale = (replicas: number): Command => ({ op: "setReplicas", nodeId: "api", replicas });
+
+/**
+ * The real corpus, so normalisation runs against the defaults a contributor
+ * actually authored. `compute.app_server` declares `serviceTimeMs` at 12 and
+ * `concurrency` at 128.
+ */
+const COMPONENTS = loadComponentRegistry();
+
+const normalisingStore = (design: Design = chain()) =>
+  createDesignStore(design, createDefaultWorkload("client"), {
+    now: () => "2026-01-01T00:00:00.000Z",
+    components: COMPONENTS,
+  });
+
+const paramsOf = (store: ReturnType<typeof normalisingStore>, nodeId = "api") =>
+  store.getState().design.nodes.find((each) => each.id === nodeId)?.params;
+
+const setParam = (key: string, value: number): Command => ({
+  op: "setParam",
+  nodeId: "api",
+  key,
+  value,
+});
+
+/**
+ * Invariant 3: params hold what the user touched, and a resolved default is
+ * never written into a design. The inspector renders an untouched param as its
+ * default, so retyping the shown value used to dispatch `setParam` with the
+ * registry's own number — densifying the design and, because `params` is inside
+ * the content hash, moving its identity on an edit that changed nothing.
+ */
+describe("param normalisation at dispatch", () => {
+  it("records a value that differs from the default", () => {
+    const design = normalisingStore();
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+
+    expect(paramsOf(design)).toEqual({ concurrency: 256 });
+    expect(design.getState().history).toHaveLength(1);
+  });
+
+  it("records nothing when the default is set on an untouched param", () => {
+    const design = normalisingStore();
+    design.getState().dispatch(setParam("concurrency", 128), "set concurrency");
+
+    expect(paramsOf(design)).toBeUndefined();
+    expect(design.getState().history).toHaveLength(0);
+  });
+
+  it("clears the key when the default is set back over a real value", () => {
+    const design = normalisingStore();
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+    design.getState().dispatch(setParam("concurrency", 128), "set concurrency");
+
+    expect(paramsOf(design)).toBeUndefined();
+    expect(design.getState().history.at(-1)?.command).toEqual({
+      op: "unsetParam",
+      nodeId: "api",
+      key: "concurrency",
+    });
+  });
+
+  it("leaves the other keys alone when it clears one", () => {
+    const design = normalisingStore();
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+    design.getState().dispatch(setParam("serviceTimeMs", 40), "set service time");
+    design.getState().dispatch(setParam("concurrency", 128), "set concurrency");
+
+    expect(paramsOf(design)).toEqual({ serviceTimeMs: 40 });
+  });
+
+  /**
+   * The property that forced `unsetParam` to omit `params` rather than leave it
+   * `{}`: an inverse has to land on a design deep-equal to the one before, and
+   * an empty object where `undefined` was moves the content hash.
+   */
+  it("round-trips to a design with the identity it started with", () => {
+    const design = normalisingStore();
+    const before = canonicalDesignForm(design.getState().design);
+
+    design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
+    expect(canonicalDesignForm(design.getState().design)).not.toBe(before);
+
+    design.getState().dispatch(setParam("concurrency", 128), "set concurrency");
+    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+  });
+
+  it("does not normalise a text param, which has no default to compare against", () => {
+    const design = normalisingStore();
+    design
+      .getState()
+      .dispatch({ op: "setParam", nodeId: "api", key: "notes", value: "" }, "set notes");
+
+    expect(paramsOf(design)).toEqual({ notes: "" });
+  });
+});
 
 describe("dispatch", () => {
   it("applies the command and records what it was for", () => {

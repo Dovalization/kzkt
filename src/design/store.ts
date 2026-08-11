@@ -9,8 +9,11 @@ import {
   wholeDesignDirty,
 } from "@/design/commands";
 
+import { normaliseParamCommand } from "./param-command";
+
 import type { Design } from "@/design/design";
 import type { Command, HistoryEntry } from "@/design/history";
+import type { ComponentDef } from "@/registry/component";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
@@ -110,6 +113,19 @@ export interface DesignStoreOptions {
   now?: () => string;
   /** Defaults `false` — every caller but a viewer-role design page. */
   readOnly?: boolean;
+  /**
+   * Handed in rather than loaded, the way every other definition in this app
+   * is — and needed only to resolve a param's default, which is what tells a
+   * `setParam` carrying that default apart from one carrying a real value
+   * (`normaliseParamCommand`).
+   *
+   * Absent means no normalisation: a `setParam` records exactly what it was
+   * given. That is the pre-Phase-15 behaviour and it is a real degradation
+   * rather than a nicety — a caller omitting this can write a resolved default
+   * into a design. Production supplies it; a test that cares about sparseness
+   * has to as well.
+   */
+  components?: ReadonlyMap<string, ComponentDef>;
 }
 
 /**
@@ -173,6 +189,25 @@ export function createDesignStore(
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
   const readOnly = options.readOnly ?? false;
+  const { components } = options;
+
+  /**
+   * The command a dispatch should actually put in the log, or `null` for an
+   * edit that turns out to change nothing.
+   *
+   * Only `setParam` is ever rewritten, and only to keep params sparse — see
+   * `normaliseParamCommand`, which owns the reasoning and stays pure by taking
+   * the spec rather than looking it up.
+   */
+  const commandToLog = (command: Command, design: Design): Command | null => {
+    if (command.op !== "setParam") return command;
+
+    const node = design.nodes.find((each) => each.id === command.nodeId);
+    const component = node ? components?.get(node.component) : undefined;
+    const spec = component?.params.find((each) => each.key === command.key);
+
+    return normaliseParamCommand(command, spec, design);
+  };
 
   return createStore<DesignStoreState>()((set, get) => {
     /** The one place `readOnly` is reported — see `readOnlyRejection`'s own doc comment. */
@@ -213,8 +248,13 @@ export function createDesignStore(
         // before `set` below ever runs, so catching it here means
         // design/history/cursor are exactly what they were before this
         // dispatch was attempted — nothing to roll back.
+        // Invariant 3, enforced at the one point every command passes through —
+        // local today, and whatever a Phase 17 peer relays tomorrow.
+        const logged = commandToLog(command, state.design);
+        if (logged === null) return;
+
         try {
-          const result = applyCommand(state.design, command);
+          const result = applyCommand(state.design, logged);
 
           // Editing after an undo discards what was undone. The alternative is
           // a history tree, which is a real design and not this one: it needs
@@ -243,7 +283,7 @@ export function createDesignStore(
           const entry: HistoryEntry = {
             logPosition,
             createdAt: now(),
-            command,
+            command: logged,
             label,
             ...(logPosition % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
           };

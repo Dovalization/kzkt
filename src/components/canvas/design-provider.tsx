@@ -13,7 +13,7 @@ import { createDesignStore, type DesignStore, type DesignStoreState } from "@/de
 import { getEnv } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import { scenarios } from "./registry";
+import { components, scenarios } from "./registry";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Scenario } from "@/scenario/scenario";
@@ -94,7 +94,7 @@ export function DesignProvider({
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
-    return createDesignStore(design, workload, { readOnly });
+    return createDesignStore(design, workload, { readOnly, components });
   });
 
   /**

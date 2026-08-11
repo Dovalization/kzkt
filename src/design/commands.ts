@@ -205,6 +205,37 @@ const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult
   };
 };
 
+/**
+ * Removes a param key, putting the registry default back in force.
+ *
+ * `params` is omitted entirely once its last key goes, rather than left as an
+ * empty object. That is not tidiness: the inverse of `setParam` on a key that
+ * was not there before is this command, and a round trip has to land on a
+ * design deep-equal to the one it started from. `{}` where `undefined` was
+ * moves the content hash, which would make undo change a design's identity —
+ * invariant 11.
+ *
+ * A key that is not there is a no-op rather than an error. It is reachable
+ * honestly: `undo` of an `unsetParam` is a `setParam`, and replaying a log
+ * whose registry defaults have shifted underneath it can ask to clear a key
+ * already absent. Invariant 6 says a design stays simulable, not that every
+ * command finds work to do.
+ */
+const unsetParam = (design: Design, command: CommandOf<"unsetParam">): CommandResult => {
+  requireNode(design, "unsetParam", command.nodeId);
+
+  return {
+    design: mapNode(design, command.nodeId, (node) => {
+      if (!node.params || !(command.key in node.params)) return node;
+
+      const kept = Object.entries(node.params).filter(([key]) => key !== command.key);
+      const { params, ...withoutParams } = node;
+      return kept.length === 0 ? withoutParams : { ...node, params: Object.fromEntries(kept) };
+    }),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
 const setReplicas = (design: Design, command: CommandOf<"setReplicas">): CommandResult => {
   requireNode(design, "setReplicas", command.nodeId);
 
@@ -452,6 +483,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return removeNode(design, command);
     case "setParam":
       return setParam(design, command);
+    case "unsetParam":
+      return unsetParam(design, command);
     case "setReplicas":
       return setReplicas(design, command);
     case "addEdge":
