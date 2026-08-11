@@ -458,3 +458,68 @@ describe("solver parity — the capped cycle", () => {
     assertEdgeBaseRps(result.edges, "db-api", 21600);
   });
 });
+
+/**
+ * `stream.log`, pinned because nothing pinned it and a wrong number lived
+ * there for five phases.
+ *
+ * `event-stream.yaml` authored `keySkew` as a 1–20 ratio — "how much busier
+ * the hottest partition is than an even split" — against a solver that defines
+ * it as a FRACTION beyond an even split and clamps to `[0, 1]`. Its capacity
+ * block stated `keySkew: 1` to match, so the param and the capacity agreed
+ * with each other and were wrong together: no check comparing the two would
+ * have found it. `hottestShardShare` resolved to 1.0, putting the whole log on
+ * one of twelve partitions.
+ *
+ * Corrected to a fraction, `min: 0, max: 0.9, default: 0`, matching the two
+ * datastores that already had it right. Measured either side of the change
+ * rather than argued:
+ *
+ *   1×   utilisation 0.6  -> 0.05,  served 2,000 either way
+ *   8×   utilisation 4.8  -> 0.4,   served 3,300 -> 16,000, saturated -> healthy
+ *
+ * At 8× the component was shedding 12,700 of 16,000 rps because of an
+ * authoring unit. Signed off as a deliberate solver number move; the class of
+ * bug is closed by `SOLVER_FIELD_DOMAIN`, which now fails the registry build
+ * for a param whose range leaves its field's domain.
+ */
+const stream = (): Design => ({
+  schema: "sdc/design@1",
+  id: "design-stream",
+  title: "Stream",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "log", component: "stream.log", replicas: 1 },
+  ],
+  edges: [edge("client-log", "client", "log")],
+});
+
+describe("solver parity — an event stream at its declared throughput", () => {
+  it("1×", () => {
+    const result = solve(at(1, stream()), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.log, {
+      offeredRps: 2000,
+      servedRps: 2000,
+      utilisation: 0.05,
+      latencyMs: 18.94736842105263,
+      queueDepth: 0,
+      status: "healthy",
+    });
+  });
+
+  it("8× — well inside capacity, where it used to be saturated", () => {
+    const result = solve(at(8, stream()), components);
+
+    expect(result.converged).toBe(true);
+    assertNode(result.nodes.log, {
+      offeredRps: 16000,
+      servedRps: 16000,
+      utilisation: 0.4,
+      latencyMs: 30,
+      queueDepth: 0,
+      status: "healthy",
+    });
+  });
+});
