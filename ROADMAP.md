@@ -844,7 +844,7 @@ constructible for this rule against the current registry (no component exposes a
 
 ### Phase 14 — Permissioned designs, and sharing to an account
 
-**Closed 2026-08-10, with two items open.** Full task breakdown, decisions and acceptance
+**Closed 2026-08-10.** Full task breakdown, decisions and acceptance
 criteria in `docs/MILESTONE-14.md`. Comes off the "Not scheduled" list below, where it read
 "Sharing a design _to_ an account, as opposed to via a link" — the only entry naming this
 axis. A design stops being strictly single-owner: the same `/designs/[id]` URL opens for an
@@ -864,23 +864,28 @@ database, and returns the caller's ceiling rather than two booleans — because 
 strict superset of `viewer` everywhere it is consumed, which the schema already says. Every
 branch is a unit test rather than an integration test.
 
-| Step                                                                     | State                   |
-| ------------------------------------------------------------------------ | ----------------------- |
-| 0. Production database, and the deploy that caught a stale Prisma client | done                    |
-| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                    |
-| 2. `designRoleFor`, and the widened storage access queries               | done                    |
-| 3. Server Actions — invite, remove, set visibility                       | done                    |
-| 4. Resend invite email, with a console fallback                          | done                    |
-| 5. A read-only store, and the toast that reports a rejected edit         | done                    |
-| 6. `SharePanel`, and the workspace chrome it needed                      | done                    |
-| 7. Two-account manual verification                                       | **open** — the last one |
-| 8. `.env.example`                                                        | done, alongside step 9  |
-| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                    |
+| Step                                                                     | State                  |
+| ------------------------------------------------------------------------ | ---------------------- |
+| 0. Production database, and the deploy that caught a stale Prisma client | done                   |
+| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                   |
+| 2. `designRoleFor`, and the widened storage access queries               | done                   |
+| 3. Server Actions — invite, remove, set visibility                       | done                   |
+| 4. Resend invite email, with a console fallback                          | done                   |
+| 5. A read-only store, and the toast that reports a rejected edit         | done                   |
+| 6. `SharePanel`, and the workspace chrome it needed                      | done                   |
+| 7. Two-account manual verification                                       | done                   |
+| 8. `.env.example`                                                        | done, alongside step 9 |
+| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                   |
 
-975 tests, up from 948 at the phase's start. Step 7 is the one thing the phase cannot close
-by itself and is left open rather than quietly marked done: every branch of `designRoleFor`
-is unit-tested and the widened `where` clauses run against a real database, but no second
-session has driven the gate end to end.
+975 tests, up from 948 at the phase's start. Step 7 ran against two real sessions on
+2026-08-10 — `localhost` and `127.0.0.1` are different cookie hosts, so one dev server holds
+two at once. Five assertions, each confirmed in the server log and in Postgres rather than
+only on screen: an uninvited signed-in account gets 404 (not 403); a viewer renders and
+simulates the board behind a "View only" badge with no share control; a viewer's edit is
+rejected with a toast and writes nothing; the same edit succeeds once promoted to editor and
+reaches Postgres; and removing the collaborator returns them to 404. Two findings are
+recorded in the milestone doc rather than fixed — a viewer is still shown the replica
+stepper, and changing a role is an undocumented re-invite.
 
 Step 9 was not in the plan and exists because step 7 was stuck behind needing a second
 _GitHub_ account. Auth.js gains a magic-link provider over Resend, reusing the transport step

@@ -1,6 +1,6 @@
 # Milestone 14 — Permissioned designs, and sharing to an account
 
-**Closed 2026-08-10, with one item open — see Status.**
+**Closed 2026-08-10. Every step done, including the two-account verification.**
 
 **Goal:** a design stops being strictly single-owner. The same `/designs/[id]` URL becomes a
 shared document: per-person viewer/editor roles, a visibility setting for anyone holding the
@@ -15,18 +15,18 @@ the only entry there that named this exact axis.
 
 ## Status
 
-| Step                                                                     | State                   |
-| ------------------------------------------------------------------------ | ----------------------- |
-| 0. Production database, and the deploy that caught a stale Prisma client | done                    |
-| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                    |
-| 2. `designRoleFor`, and the widened storage access queries               | done                    |
-| 3. Server Actions — invite, remove, set visibility                       | done                    |
-| 4. Resend invite email, with a console fallback                          | done                    |
-| 5. A read-only store, and the toast that reports a rejected edit         | done                    |
-| 6. `SharePanel`, and the workspace chrome it needed                      | done                    |
-| 7. Two-account manual verification                                       | **open** — the last one |
-| 8. `.env.example`                                                        | done, alongside step 9  |
-| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                    |
+| Step                                                                     | State                  |
+| ------------------------------------------------------------------------ | ---------------------- |
+| 0. Production database, and the deploy that caught a stale Prisma client | done                   |
+| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                   |
+| 2. `designRoleFor`, and the widened storage access queries               | done                   |
+| 3. Server Actions — invite, remove, set visibility                       | done                   |
+| 4. Resend invite email, with a console fallback                          | done                   |
+| 5. A read-only store, and the toast that reports a rejected edit         | done                   |
+| 6. `SharePanel`, and the workspace chrome it needed                      | done                   |
+| 7. Two-account manual verification                                       | done                   |
+| 8. `.env.example`                                                        | done, alongside step 9 |
+| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                   |
 
 975 tests, up from 948 at the phase's start. Six new files under `tests/`:
 `permissions.test.ts` (7 cases, pure), `db/accounts.db.test.ts`, `db/designs.db.test.ts`
@@ -52,10 +52,26 @@ Two details worth keeping:
   for it the console _is_ the delivery mechanism. Signing in as a second account locally
   needs no mail server, no key, and no second GitHub account.
 
-**Step 7 is the one thing left, and the only thing this phase cannot close by itself.** Every
-branch of `designRoleFor` is unit-tested and the widened `where` clauses are tested against a
-real database, but no second session has driven the gate end to end: invited as viewer,
-promoted to editor, and an uninvited third account confirming 404 rather than 403.
+**Step 7, run 2026-08-10 against two real sessions.** `localhost` and `127.0.0.1` are
+different cookie hosts, so one dev server holds two independent sessions — no second browser
+profile, and with step 9 in place no second GitHub account either. The second account signed
+in by magic link read off the dev console. Five assertions, each confirmed in the server log
+and in Postgres rather than only on screen:
+
+| Account state          | Result                                                                |
+| ---------------------- | --------------------------------------------------------------------- |
+| Signed in, not invited | `404` — not 403, not a redirect                                       |
+| Invited as `viewer`    | Board renders and simulates; "View only" badge; no `SharePanel`       |
+| Viewer edits a node    | Rejected, error toast, `replicas` unchanged, nothing written          |
+| Promoted to `editor`   | Same edit succeeds, `replicas: 2` reaches Postgres, `SharePanel` back |
+| Collaborator removed   | `404` again on the next load                                          |
+
+Two things the run turned up. Re-inviting an existing collaborator with a different role
+**upserts** rather than erroring, which is what makes "promote to editor" possible at all —
+there is no separate role-change control, and this is the flow standing in for one. And a
+viewer is still shown the `−`/`+` replica stepper on a node's face: harmless, since the store
+rejects the command, but it is an affordance whose only outcome is a refusal. Noted rather
+than fixed — see the open item at the foot of this doc.
 
 ---
 
@@ -205,7 +221,19 @@ collaborators)` returns `"owner" | "editor" | "viewer" | null` and touches no da
 - An invite sends a real email when Resend is configured and logs to the console when it is
   not, so a fresh clone needs no key.
 - `pnpm check` is green. ✅
-- Both open items in Status are closed. ⬜
+- Every step in Status is closed. ✅
+
+## Left open, deliberately
+
+- **A viewer is shown edit affordances that can only refuse.** The `−`/`+` replica stepper
+  draws on a node's face regardless of role, and the store rejects the command behind it.
+  Safe, and worse than either alternative would be to guess at: hiding every affordance
+  means the board renders differently per role, which is the second rendering path the gate
+  table ruled out; leaving it means a control that exists only to say no. Wants a decision
+  rather than a patch, so it is written down instead of quietly changed.
+- **Changing a role is a re-invite.** `addCollaborator` upserts, so inviting an existing
+  collaborator at a different role promotes or demotes them. It works and it is tested, but
+  the panel offers no control that says so — a reader has to discover it.
 
 ## Explicitly out of scope
 

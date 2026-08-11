@@ -40,7 +40,7 @@ a number against reality.
 | `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.                        |
 | `docs/MILESTONE-12.md`  | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
 | `docs/MILESTONE-13.md`  | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
-| `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. One item open.            |
+| `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
