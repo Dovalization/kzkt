@@ -49,10 +49,15 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       // inspector's width, from when the inspector took a grid column and the
       // canvas really was narrower than the window; the panel overlays the
       // board now, so there is nothing left to centre against but the screen.
-      // A toast that does reach the panel simply covers it — `z-50` over the
-      // panel's `z-10`, which is the right order for something transient.
+      //
+      // `z-60` rather than the `z-50` everything else in `ui/` uses, because a
+      // toast has to clear an open dialog's backdrop. Matching `z-50` is not
+      // enough: `Dialog` portals to the end of `<body>` and this viewport is
+      // mounted in the root layout, so at an equal z-index the backdrop is
+      // simply later in the DOM and paints over the toast. A confirmation that
+      // a dialog's own action succeeded cannot be the thing the dialog dims.
       className={cn(
-        "pointer-events-none fixed top-4 left-1/2 z-50 flex w-full max-w-lg -translate-x-1/2 flex-col items-center gap-2 outline-hidden",
+        "pointer-events-none fixed top-4 left-1/2 z-60 w-full max-w-lg -translate-x-1/2 outline-hidden",
         className,
       )}
       {...props}
@@ -60,6 +65,21 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   );
 }
 
+/**
+ * A pile, not a list. Base UI's own recipe, mirrored down instead of up: the
+ * docs anchor a bottom-right stack, so their peek is `-20%` and ours is
+ * positive — these sit at the top of the screen and the ones behind show
+ * below the front one.
+ *
+ * `absolute` at a shared origin is what makes them overlap at all; a flex
+ * column with a gap lays them out in a row of separate cards, which is what
+ * this was. `left-0 right-0 mx-auto` centres a `w-fit` card without spending
+ * the transform on `translateX`, since the transform is carrying the stack.
+ *
+ * `--toast-index` is 0 for the frontmost, so the arithmetic reads directly:
+ * each one behind sits a little lower, a little smaller, and above nothing —
+ * `z-index` counts down so the front card wins.
+ */
 function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
   return (
     <ToastPrimitive.Root
@@ -70,8 +90,13 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
         // theme reads as a stark white outline. `popover.tsx` already
         // settled this — a ring, not a border, is this app's convention for
         // edge definition on floating dark chrome.
-        "pointer-events-auto relative w-fit max-w-md overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-hidden select-none",
+        "pointer-events-auto absolute inset-x-0 mx-auto w-fit max-w-md overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-hidden select-none",
+        "z-[calc(50-var(--toast-index))]",
+        "translate-y-[calc(var(--toast-index)*0.65rem)] scale-[calc(1-0.04*var(--toast-index))]",
         "transition-[transform,opacity] duration-300 ease-out",
+        // Hovering the pile fans it out to the real per-toast offsets the
+        // primitive measures, so every card is readable and clickable.
+        "data-expanded:translate-y-[var(--toast-offset-y)] data-expanded:scale-100",
         "data-starting-style:-translate-y-2 data-starting-style:opacity-0",
         "data-ending-style:opacity-0",
         className,
@@ -121,7 +146,14 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
   return (
     <ToastPrimitive.Content
       data-slot="toast-content"
-      className={cn("flex items-center gap-3 p-4", className)}
+      // Collapsed, only the front card's text shows — the ones behind are a
+      // few visible millimetres of card edge, and their text peeking out of
+      // that sliver reads as a rendering fault rather than as depth.
+      className={cn(
+        "flex items-center gap-3 p-4 transition-opacity duration-200",
+        "data-behind:opacity-0 data-expanded:opacity-100",
+        className,
+      )}
       {...props}
     />
   );
