@@ -45,11 +45,14 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
-      // Positioned in `globals.css` (`.toast-viewport`): centered on the
-      // canvas rather than the full viewport, same reasoning as the grid
-      // rule beside `.workspace`.
+      // Centered on the viewport. This used to be offset left by the
+      // inspector's width, from when the inspector took a grid column and the
+      // canvas really was narrower than the window; the panel overlays the
+      // board now, so there is nothing left to centre against but the screen.
+      // A toast that does reach the panel simply covers it — `z-50` over the
+      // panel's `z-10`, which is the right order for something transient.
       className={cn(
-        "toast-viewport pointer-events-none fixed top-4 z-50 flex w-full max-w-lg flex-col items-center gap-2 outline-hidden",
+        "pointer-events-none fixed top-4 left-1/2 z-50 flex w-full max-w-lg -translate-x-1/2 flex-col items-center gap-2 outline-hidden",
         className,
       )}
       {...props}

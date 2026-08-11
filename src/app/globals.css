@@ -203,29 +203,6 @@ body {
   display: none;
 }
 
-/*
- * Centering `.toast-viewport` (`components/ui/toast.tsx`) on the whole
- * viewport would put it over the inspector as much as the canvas, so it
- * centers on the canvas column instead — which is the viewport minus the
- * inspector, but only while the inspector is open.
- *
- * `:has()` rather than a variable the workspace sets, because the toast
- * portals to `body` and is not inside `SidebarProvider` to read one. The
- * desktop sidebar is the only element carrying `data-state`; the mobile
- * `Sheet` is excluded because it overlays the canvas rather than sitting
- * beside it, so a toast is already centered correctly under it.
- */
-.toast-viewport {
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-body:has([data-slot="sidebar"][data-state="expanded"]:not([data-mobile])) .toast-viewport {
-  /* The panel plus the inset around it — `Workspace`'s `SIDEBAR_STYLE` widens
-     the slot by the same `1rem` for the same reason. */
-  left: calc((100% - var(--inspector-width) - 1rem) / 2);
-}
-
 .board {
   grid-row: 2;
   position: relative;
