@@ -12,7 +12,6 @@ import {
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, screenRectFrom } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import {
   type BoardView,
   type BoardViewState,
@@ -29,6 +28,7 @@ import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
@@ -54,19 +54,21 @@ import type { ComponentDef } from "@/registry/component";
  * with no canvas at all.
  */
 
-const COMPONENTS = [...REGISTRY.values()];
-
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
 
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
-const pendingFor = (gesture: Gesture, design: DesignStore): PendingConnection | undefined => {
+const pendingFor = (
+  gesture: Gesture,
+  design: DesignStore,
+  components: ReadonlyMap<string, ComponentDef>,
+): PendingConnection | undefined => {
   if (gesture.kind !== "connect") return undefined;
 
   const designDocument = design.getState().design;
   const node = designDocument.nodes.find((each) => each.id === gesture.fromNode);
   const position = resolvePositions(designDocument).get(gesture.fromNode);
-  const component = node ? REGISTRY.get(node.component) : undefined;
+  const component = node ? components.get(node.component) : undefined;
   if (!position || !component) return undefined;
 
   const anchor = portAnchors(position, component).find(
@@ -96,6 +98,8 @@ const fitToDesign = (camera: Camera, design: Design, host: HTMLElement): Camera 
 
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
+  const { components } = useRegistry();
+  const componentList = useMemo(() => [...components.values()], [components]);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
@@ -257,7 +261,7 @@ export function Board() {
       if (framed) interaction.getState().setCamera(framed);
 
       created.update({
-        components: REGISTRY,
+        components: components,
         design: openingDesign,
         solution: solutionRef.current,
         camera: framed ?? camera,
@@ -271,7 +275,7 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        pending: pendingFor(gesture, designStore),
+        pending: pendingFor(gesture, designStore, components),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -307,7 +311,7 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        pending: pendingFor(state.gesture, designStore),
+        pending: pendingFor(state.gesture, designStore, components),
       });
     });
 
@@ -315,7 +319,7 @@ export function Board() {
       host,
       interaction,
       design: designStore,
-      components: REGISTRY,
+      components: components,
       // The same ref the renderer draws from, so the pointer and the eye cannot be
       // looking at two different solve results.
       solution: () => solutionRef.current,
@@ -344,7 +348,7 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, onInsertRequested]);
+  }, [designStore, interaction, onInsertRequested, components]);
 
   const insertComponent = (component: ComponentDef, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();
@@ -382,7 +386,7 @@ export function Board() {
 
   const acceptsFor = (request: InsertionRequest) => {
     const node = designStore.getState().design.nodes.find((each) => each.id === request.fromNode);
-    const component = node ? REGISTRY.get(node.component) : undefined;
+    const component = node ? components.get(node.component) : undefined;
     return component?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
   };
 
@@ -398,7 +402,7 @@ export function Board() {
       <ScenarioLog />
       {insertion && (
         <InsertionMenu
-          components={COMPONENTS}
+          components={componentList}
           accepts={acceptsFor(insertion)}
           at={insertion.atScreen}
           onChoose={(component) => {

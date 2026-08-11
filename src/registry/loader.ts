@@ -71,15 +71,30 @@ export const loadScenarioRegistry = (): Map<string, Scenario> =>
   );
 
 /**
- * One shared instance for the client tree, so every consumer gets the same
- * `Map` identity. Called per module it re-runs Zod over every component and
- * hands back a distinct map, which breaks any memo keyed on the registry. It is
- * static for the life of the bundle, so one validation pass is all there is.
+ * One shared instance, so every consumer gets the same `Map` identity. Called
+ * per module it re-runs Zod over every component and hands back a distinct map,
+ * which breaks any memo keyed on the registry. It is static for the life of the
+ * bundle, so one validation pass is all there is.
+ *
+ * **Evaluating this module IS the runtime validation gate.** These three
+ * constants run at import, so any module importing anything from here — even
+ * just `REGISTRY_VERSION` — validates all three registries as a side effect,
+ * and a malformed document fails during prerender rather than lazily at the
+ * first solve with a NaN three layers from its cause. Three route files used to
+ * call `loadComponentRegistry()` bare at module scope for exactly that reason,
+ * one line under an import that had already done it; the call could not fail if
+ * the import succeeded, so it documented a gate that lives here instead. The
+ * build script validates the same files first, making this the second of two.
+ *
+ * Not `CLIENT_`-prefixed, which the first three of these were: the prefix
+ * claimed a runtime they do not have, since any server module importing this
+ * evaluates them too. That is also how `app/page.tsx` ended up calling
+ * `loadComponentRegistry()` for its own copy rather than sharing this one.
  */
-export const CLIENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry();
+export const COMPONENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry();
 
 /** Same reasoning, same lifetime — static for the life of the bundle. */
-export const CLIENT_RULES: Rule[] = loadRuleRegistry();
+export const RULES: Rule[] = loadRuleRegistry();
 
 /**
  * Same reasoning, same lifetime — static for the life of the bundle.
@@ -91,7 +106,7 @@ export const CLIENT_RULES: Rule[] = loadRuleRegistry();
  * one of its documents against a specific design is a different question,
  * and now has a different home.
  */
-export const CLIENT_SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
+export const SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
 
 /**
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into

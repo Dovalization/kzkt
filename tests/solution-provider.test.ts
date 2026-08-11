@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
 import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-design";
-import { loadComponentRegistry } from "@/registry/loader";
+import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
 
@@ -10,29 +10,30 @@ import type { Design } from "@/design/design";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
+const SCENARIOS = loadScenarioRegistry();
 
 /**
  * The real corpus scenario rather than a hand-rolled fixture. `scenarioFor`
- * resolves through the module-level `CLIENT_SCENARIOS` singleton — the same
- * one every other consumer reads — so a locally-built `Scenario` with a
+ * takes the corpus registry every other consumer is handed, so a
+ * locally-built `Scenario` with a
  * colliding id would never be what `workloadForSolve` actually returns; it
  * would be shadowed by this one. `registry-corpus.test.ts` already pins that
  * `feed.read-path` exists, so a missing corpus fails loudly there first.
  */
 const scenario = () => {
-  const found = scenarioFor("feed.read-path");
+  const found = scenarioFor(SCENARIOS, "feed.read-path");
   if (!found) throw new Error("registry/scenarios/feed-read-path.yaml missing from the corpus");
   return found;
 };
 
 describe("scenarioFor", () => {
   it("resolves nothing for a design naming no scenario", () => {
-    expect(scenarioFor(undefined)).toBeUndefined();
+    expect(scenarioFor(SCENARIOS, undefined)).toBeUndefined();
   });
 
   it("resolves nothing for an id the registry has never heard of", () => {
     // A stale reference, not a crash — invariant 6.
-    expect(scenarioFor("no-such-scenario")).toBeUndefined();
+    expect(scenarioFor(SCENARIOS, "no-such-scenario")).toBeUndefined();
   });
 });
 
@@ -74,7 +75,7 @@ describe("solving a scenario-seeded design", () => {
   };
 
   it("uses the scenario's workload rather than the design's own", () => {
-    const workload = workloadForSolve(scenarioFor(design.scenarioId), decoyWorkload);
+    const workload = workloadForSolve(scenarioFor(SCENARIOS, design.scenarioId), decoyWorkload);
     expect(workload).toBe(scenario().workload);
 
     const result = solve(
@@ -91,7 +92,7 @@ describe("solving a scenario-seeded design", () => {
       ...design,
       nodes: [...design.nodes, { id: "extra", component: "storage.nosql", replicas: 2 }],
     };
-    const workload = workloadForSolve(scenarioFor(grown.scenarioId), decoyWorkload);
+    const workload = workloadForSolve(scenarioFor(SCENARIOS, grown.scenarioId), decoyWorkload);
     const result = solve(
       { design: grown, workload, registryVersion: "test", trafficFactor: 1 },
       { components: REGISTRY },

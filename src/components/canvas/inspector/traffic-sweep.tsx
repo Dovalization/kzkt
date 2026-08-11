@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatUtilisation } from "@/shared/lib/format";
 import { solve } from "@/simulation/solver";
 import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/simulation/traffic-sweep";
 
 import { nodeLabel } from "../node-label";
+import { useRegistry } from "../registry-provider";
 import { useSolveInput } from "../solution-provider";
 import { STATUS_VERB } from "./status";
 
@@ -30,6 +30,7 @@ interface BreakingPointRowProps {
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
 
 export function TrafficSweep() {
+  const { components } = useRegistry();
   const input = useSolveInput();
   const [hasAsked, setHasAsked] = useState(false);
 
@@ -53,11 +54,11 @@ export function TrafficSweep() {
         trafficFactor,
         solution: solve(
           { design, workload, registryVersion, trafficFactor },
-          { components: REGISTRY },
+          { components: components },
         ),
       })),
     );
-  }, [hasAsked, design, workload, registryVersion]);
+  }, [hasAsked, design, workload, registryVersion, components]);
 
   return (
     <section className="flex flex-col gap-2 p-4">
@@ -81,7 +82,7 @@ export function TrafficSweep() {
               {points.map((point) => (
                 <BreakingPointRow
                   key={point.nodeId}
-                  label={nodeLabel(point.nodeId, design, REGISTRY)}
+                  label={nodeLabel(point.nodeId, design, components)}
                   point={point}
                 />
               ))}

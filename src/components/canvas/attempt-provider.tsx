@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 
 import { loadScenarioAttempts, submitScenarioAttempt } from "@/app/scenarios/actions";
 import { sceneHref } from "@/app/scenes";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { type Attempt } from "@/scenario/attempt";
 import { stashPendingAttempt, takePendingAttempt } from "@/scenario/storage/pending-attempt";
 import { type Verdict, verdictFor } from "@/scenario/verdict";
 
 import { useInteraction } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 import { useScenario, useSolveInput } from "./solution-provider";
 
 import type { ReactNode } from "react";
@@ -61,6 +61,7 @@ interface AttemptProviderProps {
 }
 
 export function AttemptProvider({ children, isSignedIn = true }: AttemptProviderProps) {
+  const { components } = useRegistry();
   const scenario = useScenario();
   const input = useSolveInput();
   const router = useRouter();
@@ -173,14 +174,24 @@ export function AttemptProvider({ children, isSignedIn = true }: AttemptProvider
 
     return {
       attempts,
-      verdict: verdictFor(attempts, scenario, REGISTRY, costRate),
+      verdict: verdictFor(attempts, scenario, components, costRate),
       isRevealed,
       isSignedIn,
       submit,
       startFresh,
       saveAndSignIn,
     };
-  }, [scenario, attempts, isRevealed, isSignedIn, submit, startFresh, saveAndSignIn, costRate]);
+  }, [
+    scenario,
+    attempts,
+    isRevealed,
+    isSignedIn,
+    submit,
+    startFresh,
+    saveAndSignIn,
+    costRate,
+    components,
+  ]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

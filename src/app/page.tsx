@@ -9,11 +9,6 @@ import { listDesigns } from "@/design/storage/designs";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { currentUser } from "@/shared/infra/auth";
 
-// A malformed component definition fails here, during prerender, rather than
-// lazily at the first solve with a NaN three layers from its cause. The build
-// script already validates the same files, so this is the second of two gates.
-loadComponentRegistry();
-
 interface StatProps {
   label: string;
   value: string;

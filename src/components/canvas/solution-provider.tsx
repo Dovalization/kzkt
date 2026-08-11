@@ -2,11 +2,11 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { CLIENT_REGISTRY as REGISTRY, CLIENT_SCENARIOS, REGISTRY_VERSION } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 
 import type { Design } from "@/design/design";
 import type { Scenario } from "@/scenario/scenario";
@@ -19,12 +19,14 @@ import type { ReactNode } from "react";
  *
  * Exported for `tests/solution-provider.test.ts` only — `SolutionProvider`
  * below is the one production caller, which is exactly why this lives here
- * now rather than in `lib/registry.ts` beside `CLIENT_SCENARIOS`: resolving
+ * now rather than in the registry-loading module: resolving
  * one of the registry's documents against a specific design is this file's
  * question, not the registry-loading module's.
  */
-export const scenarioFor = (scenarioId: string | undefined): Scenario | undefined =>
-  scenarioId === undefined ? undefined : CLIENT_SCENARIOS.get(scenarioId);
+export const scenarioFor = (
+  scenarios: ReadonlyMap<string, Scenario>,
+  scenarioId: string | undefined,
+): Scenario | undefined => (scenarioId === undefined ? undefined : scenarios.get(scenarioId));
 
 /**
  * The workload `solve()` should actually use, given whichever scenario (if
@@ -93,6 +95,7 @@ interface SolutionProviderProps {
 }
 
 export function SolutionProvider({ children }: SolutionProviderProps) {
+  const { components, scenarios, version: registryVersion } = useRegistry();
   const design = useDesign((state) => state.design);
   const storeWorkload = useDesign((state) => state.workload);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
@@ -108,18 +111,18 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   // invariant across a document's history (no command touches it), so this
   // design's resolved workload is already correct for every one of them — see
   // the comment there.
-  const scenario = scenarioFor(design.scenarioId);
+  const scenario = scenarioFor(scenarios, design.scenarioId);
   const workload = workloadForSolve(scenario, storeWorkload);
 
   const solved = useMemo(() => {
     const input: SolveInput = {
       design,
       workload,
-      registryVersion: REGISTRY_VERSION,
+      registryVersion,
       trafficFactor,
     };
-    return { input, solution: solve(input, { components: REGISTRY }), scenario };
-  }, [design, workload, trafficFactor, scenario]);
+    return { input, solution: solve(input, { components }), scenario };
+  }, [design, workload, trafficFactor, scenario, components, registryVersion]);
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }

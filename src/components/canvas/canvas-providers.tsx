@@ -4,13 +4,14 @@ import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { InteractionProvider } from "./interaction-provider";
+import { RegistryProvider } from "./registry-provider";
 import { SolutionProvider } from "./solution-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";
 
 /**
- * The five contexts a canvas runs on, in the one order they work in.
+ * The contexts a canvas runs on, in the one order they work in.
  *
  * Extracted because the nest was being written out by hand in three places and
  * the copies could disagree. That is worse than duplication: a test that nests
@@ -21,6 +22,7 @@ import type { ReactNode } from "react";
  * **The order is load-bearing and the nesting is the dependency graph.** Each
  * layer reads the one outside it and none reads inward:
  *
+ *   Registry     the definitions — outermost, since Design seeds from them
  *   Design       the document, and the store that mutates it
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
@@ -51,14 +53,16 @@ export function CanvasProviders({
   readOnly = false,
 }: CanvasProvidersProps) {
   return (
-    <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
-      <InteractionProvider>
-        <SolutionProvider>
-          <AttemptProvider isSignedIn={isSignedIn}>
-            <FindingsProvider>{children}</FindingsProvider>
-          </AttemptProvider>
-        </SolutionProvider>
-      </InteractionProvider>
-    </DesignProvider>
+    <RegistryProvider>
+      <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
+        <InteractionProvider>
+          <SolutionProvider>
+            <AttemptProvider isSignedIn={isSignedIn}>
+              <FindingsProvider>{children}</FindingsProvider>
+            </AttemptProvider>
+          </SolutionProvider>
+        </InteractionProvider>
+      </DesignProvider>
+    </RegistryProvider>
   );
 }

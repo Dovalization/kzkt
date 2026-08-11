@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 import { designAt } from "@/design/store";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import {
   formatErrorRate,
   formatLatency,
@@ -22,10 +21,12 @@ import { solve } from "@/simulation/solver";
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { edgeLabel, nodeLabel } from "./node-label";
+import { useRegistry } from "./registry-provider";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design } from "@/design/design";
 import type { DesignDiff } from "@/design/diff";
+import type { ComponentDef } from "@/registry/component";
 
 /**
  * Two points in the log, one pinned workload, side by side.
@@ -105,9 +106,14 @@ interface ChangeListProps {
  * actually exists on: a removed node is not in the current design, and looking
  * it up there would print a truncated id for the one case the line is about.
  */
-const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] => {
-  const labelBefore = (id: string) => nodeLabel(id, before, REGISTRY);
-  const labelAfter = (id: string) => nodeLabel(id, after, REGISTRY);
+const changeLines = (
+  diff: DesignDiff,
+  before: Design,
+  after: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+): string[] => {
+  const labelBefore = (id: string) => nodeLabel(id, before, components);
+  const labelAfter = (id: string) => nodeLabel(id, after, components);
 
   return [
     ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
@@ -121,11 +127,11 @@ const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] 
           to === undefined ? "default" : String(to)
         }`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, REGISTRY)}`),
-    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, REGISTRY)}`),
+    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, components)}`),
+    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, components)}`),
     ...diff.edgesChanged.map(
       ({ edgeId, patch }) =>
-        `${edgeLabel(edgeId, after, REGISTRY)} — ${Object.keys(patch).join(", ")}`,
+        `${edgeLabel(edgeId, after, components)} — ${Object.keys(patch).join(", ")}`,
     ),
     ...diff.groupsAdded.map((id) => `grouped ${id}`),
     ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),
@@ -134,6 +140,7 @@ const changeLines = (diff: DesignDiff, before: Design, after: Design): string[] 
 };
 
 export function DesignDiff({ currentLabel }: DesignDiffProps) {
+  const { components } = useRegistry();
   const comparisonCursor = useInteraction((state) => state.comparisonCursor);
   const interaction = useInteractionStore();
 
@@ -149,7 +156,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
     const before = designAt({ base, history }, comparisonCursor);
     // Only `design` differs. See the note above — this is what makes the answer
     // attributable rather than a comparison of two different questions.
-    const beforeSolution = solve({ ...input, design: before }, { components: REGISTRY });
+    const beforeSolution = solve({ ...input, design: before }, { components: components });
 
     return {
       before,
@@ -161,7 +168,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
           ? "opened"
           : (history[comparisonCursor]?.label ?? "an earlier edit"),
     };
-  }, [comparisonCursor, base, history, input, solution]);
+  }, [comparisonCursor, base, history, input, solution, components]);
 
   const [isOpen, setIsOpen] = useState(false);
   // Which cursor `isOpen` last reacted to, so a fresh pin — including
@@ -178,7 +185,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   if (!comparison) return null;
 
   const { diff, moved, system, label, before } = comparison;
-  const lines = changeLines(diff, before, input.design);
+  const lines = changeLines(diff, before, input.design, components);
 
   const clearComparison = () => {
     interaction.getState().setComparisonCursor(undefined);
@@ -261,7 +268,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
               .filter((impact) => impact.status)
               .map((impact) => (
                 <p key={impact.nodeId} className="text-sm text-muted-foreground">
-                  {`${nodeLabel(impact.nodeId, input.design, REGISTRY)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
+                  {`${nodeLabel(impact.nodeId, input.design, components)} ${impact.status?.from ?? ""} → ${impact.status?.to ?? ""}`}
                 </p>
               ))}
           </div>

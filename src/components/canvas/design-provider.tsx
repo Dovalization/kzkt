@@ -10,11 +10,13 @@ import { toast } from "@/components/ui/toast";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { startCloudAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { CLIENT_SCENARIOS as SCENARIOS } from "@/registry/loader";
 import { getEnv } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
+import { useRegistry } from "./registry-provider";
+
 import type { CanvasScene } from "@/app/scenes";
+import type { Scenario } from "@/scenario/scenario";
 import type { ReactNode } from "react";
 
 /**
@@ -60,7 +62,7 @@ interface DesignProviderProps {
  * visitor actually has progress beyond this starter is resolved later, by the
  * effect below — this only ever supplies the STARTING point.
  */
-const initialDocument = (scene: CanvasScene) => {
+const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scenario>) => {
   if (scene.name === "design") {
     const { design, workload } = scene.design;
     // The workload names its source node, so it cannot be built before there is
@@ -69,7 +71,7 @@ const initialDocument = (scene: CanvasScene) => {
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  const scenario = SCENARIOS.get(scene.scenarioId);
+  const scenario = scenarios.get(scene.scenarioId);
   if (scenario) {
     return {
       design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
@@ -87,11 +89,12 @@ export function DesignProvider({
   isSignedIn = true,
   readOnly = false,
 }: DesignProviderProps) {
+  const { scenarios } = useRegistry();
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   const [store] = useState(() => {
-    const { design, workload } = initialDocument(scene);
+    const { design, workload } = initialDocument(scene, scenarios);
     return createDesignStore(design, workload, { readOnly });
   });
 

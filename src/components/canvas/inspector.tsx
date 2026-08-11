@@ -1,13 +1,12 @@
 "use client";
 
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
-
 import { useDesign } from "./design-provider";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
 import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 import { useSolution } from "./solution-provider";
 
 /**
@@ -21,6 +20,7 @@ import { useSolution } from "./solution-provider";
  * has quietly decided they matter less.
  */
 export function Inspector() {
+  const { components } = useRegistry();
   const selection = useInteraction((state) => state.selection);
   const solution = useSolution();
 
@@ -47,7 +47,7 @@ export function Inspector() {
 
   if (group) return <GroupPanel key={group.id} group={group} />;
 
-  const component = node ? REGISTRY.get(node.component) : undefined;
+  const component = node ? components.get(node.component) : undefined;
   if (node && component) {
     // Keyed, so switching nodes remounts rather than re-renders: the blast
     // radius holds a computed answer in local state, and an answer about the

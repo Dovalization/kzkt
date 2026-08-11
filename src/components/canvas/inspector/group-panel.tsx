@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { SUGGESTED_GROUP_TAGS } from "@/design/design";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
+import { useRegistry } from "../registry-provider";
 import { FieldSelect } from "./field-select";
 
 import type { Group } from "@/design/design";
@@ -39,6 +39,7 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
  * a group" as the group case of that one gesture.
  */
 export function GroupPanel({ group }: GroupPanelProps) {
+  const { components } = useRegistry();
   const store = useDesignStore();
   const nodes = useDesign((state) => state.design.nodes);
   const [tagDraft, setTagDraft] = useState("");
@@ -157,7 +158,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
           <p className="text-sm text-muted-foreground/70">Nothing in this group yet.</p>
         )}
         {memberNodeIds.map((nodeId) => {
-          const label = nodeLabel(nodeId, { nodes }, REGISTRY);
+          const label = nodeLabel(nodeId, { nodes }, components);
           return (
             <div key={nodeId} className="flex items-center justify-between gap-2">
               <span className="text-sm">{label}</span>
@@ -197,7 +198,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
               value={chosenChild}
               options={candidates.map((node) => ({
                 value: node.id,
-                label: nodeLabel(node.id, { nodes }, REGISTRY),
+                label: nodeLabel(node.id, { nodes }, components),
               }))}
               onValueChange={setChildDraft}
             />

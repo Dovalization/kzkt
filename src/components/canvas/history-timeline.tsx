@@ -4,7 +4,6 @@ import { useDeferredValue, useMemo, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { designAt } from "@/design/store";
-import { CLIENT_REGISTRY as REGISTRY, REGISTRY_VERSION } from "@/registry/loader";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
@@ -12,6 +11,7 @@ import { createSolveCache } from "@/simulation/cache";
 import { DesignDiff } from "./design-diff";
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 import { useSolveInput } from "./solution-provider";
 
 /**
@@ -62,6 +62,7 @@ interface PointBarProps {
 }
 
 export function HistoryTimeline() {
+  const { components, version: registryVersion } = useRegistry();
   const base = useDesign((state) => state.base);
   const history = useDesign((state) => state.history);
   const cursor = useDesign((state) => state.cursor);
@@ -95,7 +96,7 @@ export function HistoryTimeline() {
 
   // One cache per mount, so opening a different design does not answer from the
   // last one's history.
-  const [cache] = useState(() => createSolveCache(REGISTRY));
+  const [cache] = useState(() => createSolveCache(components));
 
   const points = useMemo<TimelinePoint[]>(() => {
     // Every entry, not just those behind the cursor: after an undo the redone
@@ -110,7 +111,7 @@ export function HistoryTimeline() {
       const solution = cache.solve({
         design,
         workload,
-        registryVersion: REGISTRY_VERSION,
+        registryVersion: registryVersion,
         trafficFactor: settledTraffic,
       });
 
@@ -121,7 +122,7 @@ export function HistoryTimeline() {
         errorRate: solution.system.errorRate,
       };
     });
-  }, [base, history, workload, settledTraffic, cache]);
+  }, [base, history, workload, settledTraffic, cache, registryVersion]);
 
   const tallest = Math.max(...points.map((point) => point.p99), 1);
   const hidden = history.length + 1 - points.length;

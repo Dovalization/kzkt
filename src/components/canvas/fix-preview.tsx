@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { applyCommand } from "@/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
-import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/registry/loader";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
 import { compareSolves } from "@/simulation/solve-diff";
@@ -23,6 +22,7 @@ import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { Readout } from "./inspector/readout";
 import { edgeLabel, nodeLabel } from "./node-label";
+import { useRegistry } from "./registry-provider";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design, EdgePatch } from "@/design/design";
@@ -199,6 +199,7 @@ const describeUnreachable = (
 };
 
 export function FixPreview({ finding, rule }: FixPreviewProps) {
+  const { components, rules } = useRegistry();
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
@@ -207,12 +208,19 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
 
   const run = () => {
     try {
-      const command = resolveFixForFinding(rule, finding, input.design, REGISTRY, solution, input);
+      const command = resolveFixForFinding(
+        rule,
+        finding,
+        input.design,
+        components,
+        solution,
+        input,
+      );
       const { design: candidate } = applyCommand(input.design, command);
-      const after = solve({ ...input, design: candidate }, { components: REGISTRY });
+      const after = solve({ ...input, design: candidate }, { components: components });
       const candidateFindings = collectFindings(
-        RULES,
-        ruleContext(candidate, after, REGISTRY, input.workload),
+        rules,
+        ruleContext(candidate, after, components, input.workload),
       );
 
       setOutcome({
@@ -227,7 +235,7 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
       if (!(error instanceof FixUnreachable)) throw error;
       setOutcome({
         kind: "unreachable",
-        message: describeUnreachable(finding, input.design, REGISTRY),
+        message: describeUnreachable(finding, input.design, components),
       });
     }
   };
@@ -260,7 +268,7 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
             </DialogHeader>
 
             <p className="text-sm text-foreground">
-              {describeCommand(outcome.preview.command, input.design, REGISTRY)}
+              {describeCommand(outcome.preview.command, input.design, components)}
             </p>
 
             <div className="flex flex-col gap-1">

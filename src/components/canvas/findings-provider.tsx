@@ -2,12 +2,12 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { CLIENT_REGISTRY as REGISTRY, CLIENT_RULES as RULES } from "@/registry/loader";
 import { shouldWithholdFindings } from "@/scenario/findings-gate";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings } from "@/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
+import { useRegistry } from "./registry-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
 import type { Finding } from "@/simulation/output";
@@ -38,6 +38,7 @@ interface FindingsProviderProps {
 }
 
 export function FindingsProvider({ children }: FindingsProviderProps) {
+  const { components, rules } = useRegistry();
   const design = useSolvedDesign();
   const solution = useSolution();
   // For `carriesKind` — which segments are writes. The RESOLVED workload —
@@ -69,8 +70,8 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
     () =>
       shouldWithholdFindings(design, isRevealed)
         ? []
-        : collectFindings(RULES, ruleContext(design, solution, REGISTRY, workload)),
-    [design, solution, workload, isRevealed],
+        : collectFindings(rules, ruleContext(design, solution, components, workload)),
+    [design, solution, workload, isRevealed, components, rules],
   );
 
   return <FindingsContext value={findings}>{children}</FindingsContext>;

@@ -4,11 +4,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { readWriteSegmentsFrom, simpleWorkloadFrom } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
+import { useRegistry } from "../registry-provider";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { WeaveSwatch } from "../weave-swatch";
@@ -86,6 +86,7 @@ const mintSegmentId = (existing: readonly TrafficSegment[]): string => {
 };
 
 export function WorkloadPanel() {
+  const { components } = useRegistry();
   const store = useDesignStore();
   const workload = useDesign((state) => state.workload);
   // `design.nodes` and not `design`: the node list is a stable reference across a
@@ -97,7 +98,7 @@ export function WorkloadPanel() {
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
-    label: nodeLabel(node.id, { nodes }, REGISTRY),
+    label: nodeLabel(node.id, { nodes }, components),
   }));
 
   // A scenario's workload wins over whatever the store has, the same way it

@@ -3,12 +3,12 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatRps } from "@/shared/lib/format";
 import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
+import { useRegistry } from "../registry-provider";
 import { useSolvedDesign } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
@@ -68,6 +68,7 @@ const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefi
  * on the same object and land here as they get modelled.
  */
 export function EdgePanel({ edge, state }: EdgePanelProps) {
+  const { components } = useRegistry();
   const store = useDesignStore();
   const workload = useDesign((storeState) => storeState.workload);
   // The solved design, not a fresh subscription: naming the endpoints needs the
@@ -234,7 +235,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-base">{edge.label ?? "Edge"}</h2>
         {/* Named, not id-sliced. "4badaa52 → 9c1e" identifies an edge to nobody. */}
-        <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, REGISTRY)}</p>
+        <p className="text-sm text-muted-foreground">{edgeLabel(edge.id, design, components)}</p>
       </header>
 
       <Separator />
@@ -331,7 +332,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <Separator />
           <section className="p-4">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This is the call {nodeLabel(edge.from.node, design, REGISTRY)} is waiting on. Of
+              This is the call {nodeLabel(edge.from.node, design, components)} is waiting on. Of
               everything it calls synchronously, this one sets its p99.
             </p>
           </section>

@@ -4,12 +4,12 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CLIENT_RULES as RULES } from "@/registry/loader";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
+import { useRegistry } from "./registry-provider";
 import { StatusIcon } from "./status-icon";
 
 import type { Severity } from "@/registry/rule";
@@ -216,7 +216,8 @@ export function FindingsSummary() {
 }
 
 function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
-  const rule = RULES.find((candidate) => candidate.id === finding.ruleId);
+  const { rules } = useRegistry();
+  const rule = rules.find((candidate) => candidate.id === finding.ruleId);
 
   return (
     <div className="border-b border-border/60 last:border-b-0">

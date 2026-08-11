@@ -4,12 +4,10 @@ import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
+import { loadScenarioRegistry } from "@/registry/loader";
 import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
-
-loadComponentRegistry();
 
 interface ScenarioPageProps {
   params: Promise<{ id: string }>;

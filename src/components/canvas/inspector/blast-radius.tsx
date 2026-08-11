@@ -4,13 +4,13 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { CLIENT_REGISTRY as REGISTRY } from "@/registry/loader";
 import { formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
+import { useRegistry } from "../registry-provider";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
@@ -80,6 +80,7 @@ const withNodeDown = (design: Design, nodeId: string): Design => ({
 });
 
 export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
+  const { components } = useRegistry();
   const input = useSolveInput();
   const solution = useSolution();
   const [comparison, setComparison] = useState<SolveComparison | undefined>(undefined);
@@ -95,7 +96,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
     // reports the difference between two questions.
     const after = solve(
       { ...input, design: withNodeDown(input.design, node.id) },
-      { components: REGISTRY },
+      { components: components },
     );
     setComparison(compareSolves(solution, after));
   };
@@ -152,7 +153,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
                 {elsewhere.map((impact) => (
                   <ImpactRow
                     key={impact.nodeId}
-                    label={nodeLabel(impact.nodeId, input.design, REGISTRY)}
+                    label={nodeLabel(impact.nodeId, input.design, components)}
                     impact={impact}
                   />
                 ))}
