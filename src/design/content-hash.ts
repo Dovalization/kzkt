@@ -1,33 +1,66 @@
 import type { Design } from "@/design/design";
 
 /**
- * A content hash over the canonical semantic form of a design — the answer to
- * *which design is this*. `docs/SCHEMA.md` covers what the canonicalisation
- * buys and why the workload is excluded; `solveKey` answers the other question,
- * *have I computed this already*.
+ * One canonical form for a design, so "are these two the same?" has one answer.
  *
- * Three things a maintainer of this file has to know:
+ * **There used to be a SHA-256 over this, stored as `Design.content_hash` and
+ * shown as a six-character badge in the design list. It is gone.** Auditing it
+ * during Phase 15 found the badge was its only consumer: the value `saveDesign`
+ * returned was never read, and `ShareBundle.contentHash` was declared and never
+ * verified. Meanwhile the two things that genuinely depend on this file — the
+ * diff's `differs`, and the solve cache key — want the canonical FORM and never
+ * wanted a digest of it. `updatedAt` covers what the badge was showing, since
+ * autosave only writes when the document actually changed.
  *
- *   - **Changing it invalidates every stored hash.** Treat it as a format
- *     decision, not an implementation detail. The canonicalisation is settled
- *     for the storage path; cross-implementation agreement is still open.
- *   - **It is not a secret.** Anyone can recompute it from public content. It
- *     is an identifier, never a capability — a long URL must not be mistaken
- *     for access control.
- *   - Node ids are in the hash, so regenerating ids changes it even when the
- *     design is identical. Id-independent hashing is graph isomorphism.
+ * That reverses invariant 11 and a locked decision; `CLAUDE.md` records both.
+ *
+ * `docs/SCHEMA.md` covers what canonicalisation buys and why the workload is
+ * excluded; `solveKey` answers the other question, *have I computed this
+ * already*.
  */
+
+/** An element that carries its own stable ordering key. */
+const hasId = (value: unknown): value is { id: string } =>
+  typeof value === "object" &&
+  value !== null &&
+  "id" in value &&
+  typeof (value as { id: unknown }).id === "string";
 
 /**
  * Recursively sorts object keys so two structurally equal designs serialise
- * identically regardless of the order their properties were built in.
+ * identically regardless of the order their properties were built in — and
+ * sorts arrays of id-bearing elements for the same reason.
  *
- * Arrays keep their order — element order in `nodes` and `edges` is not
- * semantically meaningful today, but sorting them would require a stable
- * ordering key, and inventing one here would quietly become part of the format.
+ * **Arrays used to keep their order.** The original note said element order in
+ * `nodes` and `edges` "is not semantically meaningful today, but sorting them
+ * would require a stable ordering key, and inventing one here would quietly
+ * become part of the format." The first half is right and the second never
+ * held: `nodes`, `edges` and `groups` all already carry `id`.
+ *
+ * Sorting matters now because Phase 15 made undo an inverse command, and the
+ * inverse of `removeNode` re-adds by appending — so a deleted-then-restored
+ * node lands at the end of its array. Order-insensitive comparison is what lets
+ * the solve cache still recognise that design as one it has already answered,
+ * and what lets a round-trip test assert the two forms are the same rather than
+ * chasing a difference that means nothing.
+ *
+ * No migration came with this, unlike what an earlier draft of this comment
+ * assumed: nothing persists a canonical form. It is computed and compared in
+ * memory, so changing it costs a cache miss and nothing else.
+ *
+ * Only arrays whose elements ALL carry a string `id` are sorted. `children`,
+ * `tags` and every other array of plain strings keep their order, because
+ * nothing there has a key to sort on and their order may well mean something.
  */
 const canonicalise = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonicalise);
+  if (Array.isArray(value)) {
+    const elements = value.map(canonicalise);
+    if (!value.every(hasId)) return elements;
+
+    return [...elements].sort((left, right) =>
+      hasId(left) && hasId(right) ? left.id.localeCompare(right.id) : 0,
+    );
+  }
 
   if (value === null || typeof value !== "object") {
     // `-0` and `0` are the same number but serialise differently, and JSON has
@@ -54,37 +87,23 @@ const canonicalise = (value: unknown): unknown => {
  * Any value in canonical form, as a string that can be compared.
  *
  * Exported so that "these two are different" means one thing across the engine.
- * `design-diff` decides whether an edge changed, and this file decides whether a
- * design's identity moved; two notions of equality would let a diff report no
- * change to a design whose hash had moved, which is the one contradiction that
- * makes a diff untrustworthy. `diffDesigns` is tested against exactly that.
+ * `design-diff` decides whether an edge changed and the solve cache decides
+ * whether it has answered this design already; two notions of equality would
+ * let a diff report no change to a design the cache had treated as new, which
+ * is the one contradiction that makes a diff untrustworthy. `diffDesigns` is
+ * tested against exactly that.
  */
 export const canonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
 
 /**
- * The exact bytes that get hashed. Exported because a hash you cannot inspect
- * is a hash you cannot debug — when two designs disagree, this is what you diff.
+ * A design's semantic content as one comparable string, `layout` excluded.
+ *
+ * The exclusion is invariant 5's boundary made concrete: moving a node changes
+ * where it is drawn and nothing about what was designed, so two designs that
+ * differ only in `layout` produce the same form here. That is why the solve
+ * cache hits across a drag, and why the diff panel reports nothing for one.
  */
 export function canonicalDesignForm(design: Design): string {
   const semantic = Object.fromEntries(Object.entries(design).filter(([key]) => key !== "layout"));
   return JSON.stringify(canonicalise(semantic));
-}
-
-/**
- * SHA-256 via Web Crypto, so the same code runs in the browser and on the
- * server. A Node-only `crypto` import would put this behind a boundary the
- * engine is not allowed to cross.
- */
-export async function hashDesign(design: Design): Promise<string> {
-  const bytes = new TextEncoder().encode(canonicalDesignForm(design));
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-/** The quotable prefix — "design `a3f9c2`" in a PR or an ADR. */
-export function shortHash(hash: string): string {
-  return hash.slice(0, 6);
 }

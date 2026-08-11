@@ -4,7 +4,6 @@ import "server-only";
 // is the sentinel that distinguishes a JSON `null` from an absent column.
 import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
 
-import { hashDesign } from "@/design/content-hash";
 import { Design } from "@/design/design";
 import { getPrisma } from "@/shared/infra/prisma";
 import { WorkloadSpec } from "@/simulation/workload";
@@ -27,7 +26,6 @@ import { WorkloadSpec } from "@/simulation/workload";
 export interface DesignSummary {
   id: string;
   title: string;
-  contentHash: string;
   updatedAt: Date;
 }
 
@@ -53,14 +51,12 @@ export interface SaveDesignInput {
 const parseRow = (row: {
   id: string;
   title: string;
-  contentHash: string;
   updatedAt: Date;
   design: Prisma.JsonValue;
   workload: Prisma.JsonValue | null;
 }): DesignRecord => ({
   id: row.id,
   title: row.title,
-  contentHash: row.contentHash,
   updatedAt: row.updatedAt,
   design: Design.parse(row.design),
   workload: row.workload === null ? null : WorkloadSpec.parse(row.workload),
@@ -102,7 +98,7 @@ const writableBy = (userId: string): Prisma.DesignWhereInput => ({
 export async function listDesigns(userId: string): Promise<DesignSummary[]> {
   return getPrisma().design.findMany({
     where: { userId, scenarioId: null },
-    select: { id: true, title: true, contentHash: true, updatedAt: true },
+    select: { id: true, title: true, updatedAt: true },
     orderBy: { updatedAt: "desc" },
   });
 }
@@ -141,7 +137,6 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
     title: design.title,
     design: toJsonValue(design),
     workload: workload === null ? Prisma.JsonNull : toJsonValue(workload),
-    contentHash: await hashDesign(design),
   };
 
   if (input.id === undefined) {
@@ -352,7 +347,6 @@ export async function saveScenarioDesign(input: SaveScenarioDesignInput): Promis
     title: design.title,
     design: toJsonValue(design),
     workload: workload === null ? Prisma.JsonNull : toJsonValue(workload),
-    contentHash: await hashDesign(design),
   };
 
   const saved = await getPrisma().design.upsert({

@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { hashDesign } from "@/design/content-hash";
 import { getPrisma } from "@/shared/infra/prisma";
 
 import {
@@ -110,7 +109,6 @@ describe("planMigration against a real row", () => {
         title: design.title,
         design,
         workload,
-        contentHash: "stale-hash-from-before-the-rename",
       },
     });
 
@@ -119,11 +117,6 @@ describe("planMigration against a real row", () => {
     expect(plan.changed).toBe(true);
     expect(plan.designChanged).toBe(true);
     expect(plan.workloadChanged).toBe(true);
-    expect(plan.hashChanged).toBe(true);
-    // The recomputed hash is the real thing, not a placeholder — it has to
-    // match hashing the migrated design directly, or the script would be
-    // writing back a number nothing else agrees with.
-    expect(plan.contentHash).toBe(await hashDesign(plan.design));
   });
 
   it("reports nothing changed for a row already in the new shape", async () => {
@@ -141,10 +134,8 @@ describe("planMigration against a real row", () => {
       rps: 500,
       segments: [{ id: "default", label: "Default", source: "client", rate: { share: 1 } }],
     };
-    const contentHash = await hashDesign(design);
-
     const row = await prisma.design.create({
-      data: { id: design.id, userId: user.id, title: design.title, design, workload, contentHash },
+      data: { id: design.id, userId: user.id, title: design.title, design, workload },
     });
 
     const plan = await planMigration(row);
@@ -152,6 +143,5 @@ describe("planMigration against a real row", () => {
     expect(plan.changed).toBe(false);
     expect(plan.designChanged).toBe(false);
     expect(plan.workloadChanged).toBe(false);
-    expect(plan.hashChanged).toBe(false);
   });
 });

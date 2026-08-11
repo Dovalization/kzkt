@@ -269,7 +269,7 @@ rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Moti
   by contribution review more than user trust: `rpsPerReplica: 40000` in a PR is
   unreviewable without one, and an open registry that accepts everything is unreliable.
   Surfaces on request in the derivation panel (§6); hedging findings by tier later.
-- **Share links are a dense export with a content hash.** Sparse storage needs the
+- **Share links are a dense export.** ~~With a content hash~~ — the hash was dropped 2026-08-11; see `ROADMAP.md`, "Reopened once, on the record". Sparse storage needs the
   registry, so exports embed the resolved capacity actually used — reproducible forever,
   no infrastructure, and recipients see what the sender saw. Hash covers the canonical
   semantic form with `layout` excluded, which also gives free diff short-circuiting and

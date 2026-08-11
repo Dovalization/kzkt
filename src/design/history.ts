@@ -39,6 +39,18 @@ export type Command =
   | { op: "setGroup"; group: Group }
   | { op: "removeGroup"; groupId: string }
   | { op: "move"; nodeId: string; to: LayoutHint }
+  /**
+   * Drops a node's layout hint, returning it to the auto-layout row.
+   *
+   * `unsetParam`'s twin, for the same reason and on the same shape: `layout` is
+   * a sparse map too, so the inverse of the FIRST drag on a node has to remove
+   * a key rather than write one. Reachable and not rare — neither importer
+   * writes layout, and a chain starter states none, so every node in an
+   * imported design is in exactly that state.
+   *
+   * Nothing dispatches this forward; it exists so `move` has an inverse.
+   */
+  | { op: "unsetLayout"; nodeId: string }
   | { op: "batch"; label: string; commands: Command[] };
 
 export const Command: z.ZodType<Command> = z.lazy(() =>
@@ -59,6 +71,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("setGroup"), group: Group }),
     z.object({ op: z.literal("removeGroup"), groupId: z.string() }),
     z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
+    z.object({ op: z.literal("unsetLayout"), nodeId: z.string() }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),
 );

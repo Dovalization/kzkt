@@ -17,7 +17,7 @@ board geometry, and `lib/` was six unrelated things in twelve files.
 | Context        | Home             | Responsibility                                                                              |
 | -------------- | ---------------- | ------------------------------------------------------------------------------------------- |
 | **Simulation** | `src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings |
-| **Design**     | `src/design`     | The document: nodes, edges, commands, undo, diff, content hash, integrity                   |
+| **Design**     | `src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity                 |
 | **Board**      | `src/board`      | The spatial model — projection, picking, geometry — and the gestures over it                |
 | **Render**     | `src/render`     | Pixi. Draws a fully-resolved view state and nothing else                                    |
 | **Scenario**   | `src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                    |

@@ -15,7 +15,7 @@
  * instead of a second, SQL-side reimplementation of the same transform.
  *
  * `workload.classes`→`segments` never changes a design's content hash —
- * `WorkloadSpec` is a sibling of `Design`, excluded from `hashDesign`
+ * `WorkloadSpec` is a sibling of `Design`, excluded from the canonical form
  * entirely (invariant 4). The `byClass`→`bySegment` rename genuinely does,
  * for any edge that ever had a real per-segment override (a plain scalar
  * edge is unaffected) — so this script recomputes and rewrites
@@ -40,7 +40,6 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@prisma/client";
 
-import { hashDesign } from "../src/design/content-hash";
 import { Design } from "../src/design/design";
 import { WorkloadSpec } from "../src/simulation/workload";
 
@@ -105,17 +104,14 @@ export interface DesignRow {
   id: string;
   design: unknown;
   workload: unknown;
-  contentHash: string;
 }
 
 export interface MigrationPlan {
   changed: boolean;
   designChanged: boolean;
   workloadChanged: boolean;
-  hashChanged: boolean;
   design: Design;
   workload: WorkloadSpec | null;
-  contentHash: string;
 }
 
 /**
@@ -129,20 +125,15 @@ export async function planMigration(row: DesignRow): Promise<MigrationPlan> {
 
   const design = Design.parse(migratedDesignJson);
   const workload = migratedWorkloadJson === null ? null : WorkloadSpec.parse(migratedWorkloadJson);
-  const contentHash = await hashDesign(design);
 
   const designChanged = JSON.stringify(migratedDesignJson) !== JSON.stringify(row.design);
   const workloadChanged = JSON.stringify(migratedWorkloadJson) !== JSON.stringify(row.workload);
-  const hashChanged = contentHash !== row.contentHash;
-
   return {
-    changed: designChanged || workloadChanged || hashChanged,
+    changed: designChanged || workloadChanged,
     designChanged,
     workloadChanged,
-    hashChanged,
     design,
     workload,
-    contentHash,
   };
 }
 
@@ -162,11 +153,9 @@ async function migrateRow(
     const plan = await planMigration(row);
     if (!plan.changed) return "unchanged";
 
-    const moved = [
-      plan.designChanged && "design",
-      plan.workloadChanged && "workload",
-      plan.hashChanged && `content_hash (${row.contentHash} → ${plan.contentHash})`,
-    ].filter(Boolean);
+    const moved = [plan.designChanged && "design", plan.workloadChanged && "workload"].filter(
+      Boolean,
+    );
     console.log(`${row.id}: ${moved.join(", ")}`);
 
     if (isDryRun) return "changed";
@@ -179,7 +168,6 @@ async function migrateRow(
       data: {
         design: toJsonValue(plan.design),
         workload: plan.workload === null ? Prisma.JsonNull : toJsonValue(plan.workload),
-        contentHash: plan.contentHash,
       },
     });
     return "changed";
@@ -201,7 +189,7 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
 
   const rows = await prisma.design.findMany({
-    select: { id: true, design: true, workload: true, contentHash: true },
+    select: { id: true, design: true, workload: true },
   });
 
   const outcomes = await Promise.all(rows.map((row) => migrateRow(prisma, row, isDryRun)));

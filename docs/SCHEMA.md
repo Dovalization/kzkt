@@ -3,7 +3,7 @@
 Four schema files — one header, two very different lives. `ComponentDef`, `Rule` and
 `Scenario` are **registry entries**: contributors write them, the build validates them,
 and nothing mutates them at runtime. `Design` is **what the user drew**: authored in the
-app, mutated by commands, and the only one of the four with undo, a content hash and a
+app, mutated by commands, and the only one of the four with undo, a canonical form and a
 save. What they share is `SchemaFileBase` — `schema:`, `id:`, `meta:` — and not much
 else, which is why "document" means the `Design` here and nothing else: it is what
 `documentSlot` and `StoredDocument` are about.
@@ -212,9 +212,14 @@ permanent operational burden for a benefit recipients don't want: if I open your
 want to see what you saw. A recipient's copy stays pinned until they explicitly choose
 current defaults; neither silent default is acceptable.
 
-Every bundle carries a **content hash over the canonical semantic form** — sorted keys,
-normalised numbers, **`layout` excluded**, registry snapshot included. Nudging a node
-4px must not change a design's identity; rearranging isn't redesigning.
+Every design has a **canonical semantic form** — sorted keys, sorted id-bearing arrays,
+normalised numbers, **`layout` excluded**. Nudging a node 4px must not change what a
+design compares as; rearranging isn't redesigning.
+
+A bundle used to carry a SHA-256 over that form. **It no longer does** — the hash was
+dropped 2026-08-11 once an audit found nothing verified it (`ROADMAP.md`, "Reopened
+once, on the record"). The form itself is unchanged and is what the diff and the solve
+cache compare on, so reinstating a digest later is additive.
 
 That one canonicalisation pays for four things:
 

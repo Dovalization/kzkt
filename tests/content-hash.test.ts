@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm, hashDesign, shortHash } from "@/design/content-hash";
+import { canonicalDesignForm } from "@/design/content-hash";
 import { createSeedDesign } from "@/design/new-design";
 
 import type { Design } from "@/design/design";
@@ -10,19 +10,38 @@ const designWith = (overrides: Partial<Design>): Design => ({
   ...overrides,
 });
 
-describe("content hash", () => {
-  it("ignores layout, because moving a node is not redesigning", async () => {
+describe("the canonical design form", () => {
+  it("ignores layout, because moving a node is not redesigning", () => {
     const base = designWith({ id: "design-1" });
     const nudged: Design = { ...base, layout: { "node-1": { x: 4, y: 9 } } };
 
-    expect(await hashDesign(nudged)).toBe(await hashDesign(base));
+    expect(canonicalDesignForm(nudged)).toBe(canonicalDesignForm(base));
   });
 
-  it("changes when the topology changes", async () => {
+  it("changes when the topology changes", () => {
     const base = designWith({ id: "design-1" });
     const renamed: Design = { ...base, title: "Something else" };
 
-    expect(await hashDesign(renamed)).not.toBe(await hashDesign(base));
+    expect(canonicalDesignForm(renamed)).not.toBe(canonicalDesignForm(base));
+  });
+
+  /**
+   * Phase 15 made undo an inverse command, and `removeNode`'s inverse re-adds
+   * by appending — so a deleted-then-restored node sits at the end of the
+   * array. Comparing order-sensitively would report a change that is not one.
+   */
+  it("does not depend on the order of id-bearing arrays", () => {
+    const base = designWith({
+      id: "design-1",
+      nodes: [
+        { id: "a", component: "traffic.client", replicas: 1 },
+        { id: "b", component: "compute.app_server", replicas: 1 },
+      ],
+      edges: [],
+    });
+    const reordered: Design = { ...base, nodes: [...base.nodes].reverse() };
+
+    expect(canonicalDesignForm(reordered)).toBe(canonicalDesignForm(base));
   });
 
   it("does not depend on the order properties were built in", async () => {
@@ -49,12 +68,6 @@ describe("content hash", () => {
     };
 
     expect(() => canonicalDesignForm(withNaN)).toThrow(/non-finite/);
-  });
-
-  it("is quotable at six characters", async () => {
-    const hash = await hashDesign(designWith({ id: "design-1" }));
-    expect(shortHash(hash)).toHaveLength(6);
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

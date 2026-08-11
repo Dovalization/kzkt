@@ -6,7 +6,6 @@ import Link from "next/link";
 import { removeDesign } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
-import { shortHash } from "@/design/content-hash";
 
 import type { DesignSummary } from "@/design/storage/designs";
 
@@ -51,9 +50,6 @@ function DesignRow({ design }: DesignRowProps) {
       <Link href={sceneHref.design(design.id)} className="flex min-w-0 flex-col">
         <span className="truncate text-base underline-offset-4 hover:underline">
           {design.title}
-        </span>
-        <span className="font-mono text-sm text-muted-foreground">
-          {shortHash(design.contentHash)}
         </span>
       </Link>
       <Button size="xs" variant="ghost" disabled={isPending} onClick={handleDelete}>

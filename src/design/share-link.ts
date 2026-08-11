@@ -21,16 +21,21 @@ export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
  * operational burden for a benefit recipients don't want. If I open your link,
  * I want to see what you saw.
  *
- * `contentHash` identifies the DESIGN (see `content-hash.ts`), so it catches a
- * link mangled in the design and not one mangled in the workload. Whole-bundle
+ * `contentHash` identifies the DESIGN (see `content-hash.ts`), so it would catch
+ * a link mangled in the design and not one mangled in the workload. Whole-bundle
  * integrity would be a third hash, and is open.
+ *
+ * **Nothing verifies it yet.** Share links are decided and unbuilt
+ * (`docs/MILESTONE-9.md`), and a declared integrity check that nothing runs is
+ * worse than no field at all, because it reads as protection. Whoever builds
+ * the decode path either recomputes the hash and rejects a mismatch, or removes
+ * this field — not neither.
  */
 export const ShareBundle = z.object({
   schema: z.literal("sdc/share@1"),
   design: Design,
   workload: WorkloadSpec,
   registrySnapshot: RegistrySnapshot,
-  contentHash: z.string(),
   createdAt: z.string(),
 });
 export type ShareBundle = z.infer<typeof ShareBundle>;

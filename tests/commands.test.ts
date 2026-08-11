@@ -301,7 +301,10 @@ describe("removeGroup", () => {
       { op: "removeGroup", groupId: "zone" },
     );
 
-    expect(design.groups).toEqual([]);
+    // Absent, not `[]`. Removing the last group hands back the design you
+    // started with — an empty husk would move the content hash, so undoing a
+    // group's creation would change the document's identity.
+    expect(design.groups).toBeUndefined();
     expect(design.nodes.map((each) => each.id)).toEqual(["client", "api", "db"]);
   });
 

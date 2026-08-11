@@ -447,7 +447,6 @@ describe("saving", () => {
     const saved = await saveOrFail({ userId: alice.id, design });
 
     const loaded = await getDesign(alice.id, saved.id);
-    expect(loaded?.contentHash).toBe(saved.contentHash);
     expect(loaded?.design).toEqual(design);
   });
 

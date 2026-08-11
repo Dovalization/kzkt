@@ -39,6 +39,18 @@ export interface DirtySet {
 export interface CommandResult {
   design: Design;
   dirty: DirtySet;
+  /**
+   * The command that puts this one back, computed from the pre-state this
+   * function already has.
+   *
+   * Undo is a forward `Command` appended to the log rather than a cursor moved
+   * back over it (`docs/MILESTONE-15.md`). Every inverse here is derived from
+   * `design` as it stood BEFORE the command — which is the argument, so nothing
+   * has to be remembered separately — and none of them consults the registry,
+   * because an inverse that resolved a default would make replay depend on the
+   * registry version.
+   */
+  inverse: Command;
 }
 
 export class CommandError extends Error {
@@ -111,6 +123,17 @@ const withLayout = (design: Design, layout: Record<string, LayoutHint>): Design 
   return withoutLayout;
 };
 
+/** `withLayout`'s twin: an empty `groups` list and an absent one are the same
+ *  design, and only one of them round-trips. Removing the last group has to
+ *  hand back the design you started with, not one carrying an empty husk —
+ *  otherwise undoing a group's creation moves the content hash. */
+const withGroups = (design: Design, groups: Group[]): Design => {
+  if (groups.length > 0) return { ...design, groups };
+  const withoutGroups = { ...design };
+  delete withoutGroups.groups;
+  return withoutGroups;
+};
+
 const writeLayout = (design: Design, nodeId: string, hint: LayoutHint): Design =>
   withLayout(design, { ...design.layout, [nodeId]: hint });
 
@@ -130,6 +153,7 @@ const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult =
   return {
     design: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
     dirty: dirtySet({ nodes: new Set([command.node.id]) }),
+    inverse: { op: "removeNode", nodeId: command.node.id },
   };
 };
 
@@ -140,13 +164,21 @@ const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult =
  * invalid one — `findIntegrityProblems` rejects it — so the alternative to
  * cascading is not "keep the edges", it is "refuse the delete".
  *
- * Putting them back is undo's problem, and undo replays the log from a
- * snapshot instead of inverting operations, so the cascade needs no inverse.
- * Under inverse-op undo this command would have to carry the edges it
- * swallowed, which is exactly the bookkeeping replay avoids.
+ * Putting them back is this command's inverse, and it is the heavy one — the
+ * cost this comment predicted before Phase 15 chose to pay it:
+ *
+ *   > Under inverse-op undo this command would have to carry the edges it
+ *   > swallowed, which is exactly the bookkeeping replay avoids.
+ *
+ * So it carries them. The inverse is a batch that re-adds the node with its
+ * layout hint, then every edge that fell with it, then each group it was
+ * evicted from — restored as whole `setGroup`s rather than re-inserted
+ * children, which is what preserves their child ORDER and makes the round trip
+ * deep-equal rather than merely equivalent. The order inside the batch matters:
+ * `addEdge` and `setGroup` both refuse to name a node that is not there yet.
  */
 const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandResult => {
-  requireNode(design, "removeNode", command.nodeId);
+  const node = requireNode(design, "removeNode", command.nodeId);
 
   const orphaned = design.edges.filter(
     (edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId,
@@ -169,8 +201,16 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
       : {}),
   };
 
+  const layout = design.layout?.[command.nodeId];
+  const restore: Command[] = [
+    { op: "addNode", node, ...(layout ? { layout } : {}) },
+    ...orphaned.map((edge): Command => ({ op: "addEdge", edge })),
+    ...evicted.map((group): Command => ({ op: "setGroup", group })),
+  ];
+
   return {
     design: eraseLayout(withoutNode, command.nodeId),
+    inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: dirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
       // ports are free now. `removeEdge` has always marked both ends; the
@@ -194,9 +234,13 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
  * allowed to load.
  */
 const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult => {
-  requireNode(design, "setParam", command.nodeId);
+  const previous = requireNode(design, "setParam", command.nodeId).params?.[command.key];
 
   return {
+    inverse:
+      previous === undefined
+        ? { op: "unsetParam", nodeId: command.nodeId, key: command.key }
+        : { op: "setParam", nodeId: command.nodeId, key: command.key, value: previous },
     design: mapNode(design, command.nodeId, (node) => ({
       ...node,
       params: { ...node.params, [command.key]: command.value },
@@ -222,9 +266,14 @@ const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult
  * command finds work to do.
  */
 const unsetParam = (design: Design, command: CommandOf<"unsetParam">): CommandResult => {
-  requireNode(design, "unsetParam", command.nodeId);
+  const previous = requireNode(design, "unsetParam", command.nodeId).params?.[command.key];
 
   return {
+    // Clearing a key that was not there is a no-op, and so is its inverse.
+    inverse:
+      previous === undefined
+        ? { op: "unsetParam", nodeId: command.nodeId, key: command.key }
+        : { op: "setParam", nodeId: command.nodeId, key: command.key, value: previous },
     design: mapNode(design, command.nodeId, (node) => {
       if (!node.params || !(command.key in node.params)) return node;
 
@@ -237,7 +286,7 @@ const unsetParam = (design: Design, command: CommandOf<"unsetParam">): CommandRe
 };
 
 const setReplicas = (design: Design, command: CommandOf<"setReplicas">): CommandResult => {
-  requireNode(design, "setReplicas", command.nodeId);
+  const previous = requireNode(design, "setReplicas", command.nodeId).replicas;
 
   // Zero is allowed and one-and-a-half is not. A scaled-to-zero service is
   // something you model on purpose, and the solver reads it as no capacity;
@@ -253,6 +302,7 @@ const setReplicas = (design: Design, command: CommandOf<"setReplicas">): Command
   return {
     design: mapNode(design, command.nodeId, (node) => ({ ...node, replicas: command.replicas })),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse: { op: "setReplicas", nodeId: command.nodeId, replicas: previous },
   };
 };
 
@@ -276,6 +326,7 @@ const addEdge = (design: Design, command: CommandOf<"addEdge">): CommandResult =
   return {
     design: { ...design, edges: [...design.edges, command.edge] },
     dirty: edgeDirty(command.edge),
+    inverse: { op: "removeEdge", edgeId: command.edge.id },
   };
 };
 
@@ -288,6 +339,7 @@ const removeEdge = (design: Design, command: CommandOf<"removeEdge">): CommandRe
       edges: design.edges.filter((candidate) => candidate.id !== command.edgeId),
     },
     dirty: edgeDirty(edge),
+    inverse: { op: "addEdge", edge },
   };
 };
 
@@ -348,6 +400,15 @@ const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResu
   requireNode(design, "patchEdge", next.from.node);
   requireNode(design, "patchEdge", next.to.node);
 
+  // The same keys, carrying what they held before. A key the edge did not have
+  // reads back as `undefined`, which `clearedBy` already treats as "clear it" —
+  // so a patch that ADDED a field inverts to one that removes it, with no
+  // special case.
+  const before: Record<string, unknown> = Object.fromEntries(Object.entries(edge));
+  const restore = Object.fromEntries(
+    Object.keys(command.patch).map((key) => [key, before[key]]),
+  ) as EdgePatch;
+
   return {
     design: {
       ...design,
@@ -356,6 +417,7 @@ const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResu
     // Rewiring dirties four nodes, not two: the ends it left as well as the
     // ends it arrived at.
     dirty: edgeDirty(edge, next),
+    inverse: { op: "patchEdge", edgeId: command.edgeId, patch: restore },
   };
 };
 
@@ -399,6 +461,11 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
       nodes: new Set(moved.filter(isNode)),
       groups: new Set([group.id, ...moved.filter((child) => !isNode(child))]),
     }),
+    // Restoring the whole previous group rather than patching it back keeps its
+    // child order, which is what makes the round trip deep-equal.
+    inverse: existing
+      ? { op: "setGroup", group: existing }
+      : { op: "removeGroup", groupId: group.id },
   };
 };
 
@@ -414,7 +481,7 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
  * edges: a reference is dropped, not the group holding it.
  */
 const removeGroup = (design: Design, command: CommandOf<"removeGroup">): CommandResult => {
-  requireGroup(design, "removeGroup", command.groupId);
+  const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];
 
   const evicted = groups.filter((group) => group.children.includes(command.groupId));
@@ -431,11 +498,22 @@ const removeGroup = (design: Design, command: CommandOf<"removeGroup">): Command
     return reparentedToTop;
   };
 
+  // The group itself first: `setGroup` refuses to name a child or a parent that
+  // is not in the design yet, and the references below name exactly this one.
+  // Deduped because a group can be both a holder and a child of the same group.
+  const referring = [
+    ...new Map([...evicted, ...reparented].map((group) => [group.id, group])).values(),
+  ];
+  const restore: Command[] = [
+    { op: "setGroup", group: removed },
+    ...referring.map((group): Command => ({ op: "setGroup", group })),
+  ];
+
   return {
-    design: {
-      ...design,
-      groups: groups.filter((group) => group.id !== command.groupId).map(withoutDeletedGroup),
-    },
+    design: withGroups(
+      design,
+      groups.filter((group) => group.id !== command.groupId).map(withoutDeletedGroup),
+    ),
     dirty: dirtySet({
       groups: new Set([
         command.groupId,
@@ -443,6 +521,7 @@ const removeGroup = (design: Design, command: CommandOf<"removeGroup">): Command
         ...reparented.map((group) => group.id),
       ]),
     }),
+    inverse: { op: "batch", label: `restored ${command.groupId}`, commands: restore },
   };
 };
 
@@ -455,9 +534,30 @@ const removeGroup = (design: Design, command: CommandOf<"removeGroup">): Command
 const move = (design: Design, command: CommandOf<"move">): CommandResult => {
   requireNode(design, "move", command.nodeId);
 
+  const previous = design.layout?.[command.nodeId];
+
   return {
     design: writeLayout(design, command.nodeId, command.to),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    // No previous hint means this node was auto-laid-out, and putting it back
+    // means removing the key rather than pinning it where it happened to be.
+    inverse: previous
+      ? { op: "move", nodeId: command.nodeId, to: previous }
+      : { op: "unsetLayout", nodeId: command.nodeId },
+  };
+};
+
+/** `move`'s inverse for a node that had no hint. Nothing dispatches it forward. */
+const unsetLayout = (design: Design, command: CommandOf<"unsetLayout">): CommandResult => {
+  requireNode(design, "unsetLayout", command.nodeId);
+  const previous = design.layout?.[command.nodeId];
+
+  return {
+    design: eraseLayout(design, command.nodeId),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse: previous
+      ? { op: "move", nodeId: command.nodeId, to: previous }
+      : { op: "unsetLayout", nodeId: command.nodeId },
   };
 };
 
@@ -499,23 +599,46 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return removeGroup(design, command);
     case "move":
       return move(design, command);
+    case "unsetLayout":
+      return unsetLayout(design, command);
     // A batch is a fold, which is what `applyCommands` already is. It is also
     // all-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in, because nothing was
     // ever mutated. The same guarantee costs a rollback path in a design that
     // edits in place.
     case "batch":
-      return applyCommands(design, command.commands);
+      return applyCommands(design, command.commands, command.label);
   }
 }
 
-/** Fold a sequence onto a design. Replay, and therefore undo, is this call. */
-export function applyCommands(design: Design, commands: readonly Command[]): CommandResult {
-  return commands.reduce<CommandResult>(
+/**
+ * Fold a sequence onto a design. Replay is this call.
+ *
+ * The composed inverse is the members' inverses in REVERSE order, which is easy
+ * to get wrong and produces a design that is subtly not the one you started
+ * from: undoing `add node, add edge` has to drop the edge before the node, or
+ * the node still has an edge hanging off it and refuses to go.
+ */
+export function applyCommands(
+  design: Design,
+  commands: readonly Command[],
+  label = "batch",
+): CommandResult {
+  const folded = commands.reduce<{ design: Design; dirty: DirtySet; inverses: Command[] }>(
     (accumulated, command) => {
       const result = applyCommand(accumulated.design, command);
-      return { design: result.design, dirty: mergeDirty(accumulated.dirty, result.dirty) };
+      return {
+        design: result.design,
+        dirty: mergeDirty(accumulated.dirty, result.dirty),
+        inverses: [result.inverse, ...accumulated.inverses],
+      };
     },
-    { design, dirty: dirtySet({}) },
+    { design, dirty: dirtySet({}), inverses: [] },
   );
+
+  return {
+    design: folded.design,
+    dirty: folded.dirty,
+    inverse: { op: "batch", label, commands: folded.inverses },
+  };
 }

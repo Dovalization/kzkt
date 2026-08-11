@@ -113,7 +113,7 @@ export async function saveDesign(
   id: unknown,
   design: unknown,
   workload: unknown,
-): Promise<Result<{ hash: string }>> {
+): Promise<Result<null>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
@@ -141,7 +141,7 @@ export async function saveDesign(
   if (saved === null) return notFound();
 
   revalidatePath("/designs");
-  return succeed({ hash: saved.contentHash });
+  return succeed(null);
 }
 
 export async function removeDesign(id: unknown): Promise<Result<null>> {

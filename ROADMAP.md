@@ -54,6 +54,29 @@ rather than editing it away, because the reasoning matters more than the state:
   it would have been the wrong trade at any career value. _(Invariant 12 itself was
   reversed later — see the entry immediately below.)_
 
+**"A design has a content hash" is no longer true, reversed 2026-08-11.** The
+canonical semantic form survives — `layout` excluded, keys sorted, id-bearing
+arrays sorted — and is what the diff's `differs` and the solve cache key always
+actually consumed. The SHA-256 over it is gone, along with the `content_hash`
+column and the six-character badge in the design list.
+
+Phase 15 is what surfaced it. Undo became an inverse command, `removeNode`'s
+inverse re-adds a node by appending, and under order-sensitive hashing that made
+undoing a deletion produce a design that behaved identically and identified
+differently. Fixing that properly meant a format change and a migration
+recomputing every stored hash — which prompted asking what the hash was for
+before paying for it. The audit: the badge was the only live consumer, the value
+`saveDesign` returned was never read, and `ShareBundle.contentHash` was declared
+and never verified, for a share feature that is not built. `updatedAt` covers
+what the badge showed, since autosave only writes when the document actually
+changed.
+
+Cost, named rather than left implicit: there is no longer a precise answer to
+"has this design changed since I last looked" — `updatedAt` moves on a redundant
+dispatch that changes nothing semantically, where the hash would not have. If a
+real consumer appears (deduping a fork, verifying a share bundle) the digest
+comes back over the same canonical form, which is deliberately untouched.
+
 **"The account is an enhancement, never a gate" is no longer true, reversed
 2026-08-07.** An account is now required for every route; IndexedDB and the local
 draft are gone from the codebase entirely.
@@ -99,8 +122,10 @@ work for a recipient with no account. See `CLAUDE.md`, "Open, deliberately".
   accelerator and the full palette closed by default.
 - **Capacity numbers carry a confidence tier.** Motivated by contribution
   review — `rpsPerReplica: 40000` in a PR is unreviewable without one.
-- **Share links are a dense export with a content hash** over the canonical
-  semantic form, `layout` excluded.
+- ~~Share links are a dense export with a content hash~~ over the canonical
+  semantic form, `layout` excluded. **The hash is dropped, reversed 2026-08-11 —
+  see "Reopened once, on the record".** The canonical form stays; the digest
+  over it does not.
 - **Dark spatial vector, square-on camera.** The board plane is z = 0 viewed
   along its perpendicular. Pan and zoom; never rotate or tilt. _(Reversed from a
   pitched camera on 2026-08-03 — see below.)_

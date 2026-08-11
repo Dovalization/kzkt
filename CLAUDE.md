@@ -80,8 +80,21 @@ disagreement, it's rework.
    write behaviour. Adding an eighth archetype is an engine change and should be rare.
 10. **Text params never reach the solver.** They're for the language layer. Keeping that
     boundary sharp is what stops LLM plausibility leaking into the numbers.
-11. **The content hash covers the canonical semantic form, `layout` excluded.** Moving a
-    node must not change a design's identity.
+11. ~~The content hash covers the canonical semantic form, `layout` excluded.~~
+    **The hash is dropped; the canonical form stays.** _(DECIDED 2026-08-11.)_
+    `canonicalDesignForm` survives and is what the diff's `differs` and the solve
+    cache key always actually used. The SHA-256 over it, the `content_hash`
+    column and the six-character badge in the design list are gone: auditing
+    them during Phase 15 found the badge was the only live consumer, the hash
+    `saveDesign` returned was never read, and `ShareBundle.contentHash` was
+    declared and never verified. `updatedAt` covers what the badge showed, since
+    autosave only writes when the document actually changed.
+
+    The half worth keeping is unchanged and still binding: **`layout` stays out
+    of the canonical form**, so moving a node must not change what a design
+    compares as. Arrays of id-bearing elements are sorted there too, added when
+    Phase 15's `removeNode` inverse began re-adding nodes by appending.
+
 12. **An account is required; there is no signed-out mode.** Every design lives in
     Postgres from the start — there is no local draft, no anonymous canvas, and
     IndexedDB is gone from the codebase. `proxy.ts` gates every route rather than
@@ -182,7 +195,7 @@ src/
 
   simulation/    solver/ rules/ workload output counterfactual critical-path
                  cache.ts                          ← impure: memoises
-  design/        the document — commands, diff, integrity, content hash, history
+  design/        the document — commands, diff, integrity, canonical form, history
                  store.ts  storage/                ← impure: zustand, IndexedDB, Prisma
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
