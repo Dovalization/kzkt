@@ -37,12 +37,14 @@ const hasId = (value: unknown): value is { id: string } =>
  * become part of the format." The first half is right and the second never
  * held: `nodes`, `edges` and `groups` all already carry `id`.
  *
- * Sorting matters now because Phase 15 made undo an inverse command, and the
- * inverse of `removeNode` re-adds by appending — so a deleted-then-restored
- * node lands at the end of its array. Order-insensitive comparison is what lets
- * the solve cache still recognise that design as one it has already answered,
- * and what lets a round-trip test assert the two forms are the same rather than
- * chasing a difference that means nothing.
+ * It was added under Phase 15 because the inverse of `removeNode` re-added by
+ * appending, so a deleted-then-restored node landed at the end of its array.
+ * That is fixed at the source now — the add-shaped commands carry an `index`
+ * and an inverse restores position exactly — so **nothing in this codebase
+ * currently produces a reorder for this to absorb.** It stays as the belt to
+ * that braces: order is not semantic, two designs that differ only in it are
+ * the same design, and the next thing that reorders an array should cost a
+ * solve-cache miss rather than a wrong answer about whether anything changed.
  *
  * No migration came with this, unlike what an earlier draft of this comment
  * assumed: nothing persists a canonical form. It is computed and compared in

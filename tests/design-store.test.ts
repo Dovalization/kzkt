@@ -32,7 +32,7 @@ const chain = (): Design => ({
   edges: [edge("client-api", "client", "api")],
 });
 
-/** A pinned clock: `HistoryEntry.at` is the only non-determinism in here. */
+/** A pinned clock: `HistoryEntry.createdAt` is the only non-determinism in here. */
 const store = (design: Design = chain()) =>
   createDesignStore(design, createDefaultWorkload("client"), {
     now: () => "2026-01-01T00:00:00.000Z",
@@ -198,6 +198,9 @@ describe("coalescing", () => {
     expect(design.getState().design.layout?.api).toEqual({ x: 40, y: 0 });
   });
 
+  // Also the property that made the folded entry's inverse free: it is
+  // recomputed from that entry's pre-state, which is the design before the
+  // whole gesture, so nothing has to remember the first command's inverse.
   it("undoes the whole drag at once, back to where it started", () => {
     const design = store();
     design.getState().dispatch({ op: "move", nodeId: "api", to: { x: 5, y: 5 } }, "placed");
@@ -225,6 +228,24 @@ describe("coalescing", () => {
     drag(design, "drag-1", 20);
 
     expect(design.getState().history).toHaveLength(3);
+  });
+
+  /**
+   * What replaced `isAtHistoryTip`. The old guard was about a cursor sitting
+   * behind entries still in the array; with nothing to sit behind, the risk is
+   * the opposite one — the last entry is now an UNDO, and folding a drag into
+   * it would rewrite a reversal as a move. `undo` clearing `coalesceKey` is
+   * what stops it.
+   */
+  it("does not fold into an undo entry, even under the same gesture key", () => {
+    const design = store();
+    drag(design, "drag-1", 10);
+    design.getState().undo();
+    drag(design, "drag-1", 20);
+
+    expect(design.getState().history).toHaveLength(3);
+    expect(design.getState().history[1]?.label).toBe("undid moved node");
+    expect(design.getState().design.layout?.api).toEqual({ x: 20, y: 0 });
   });
 });
 
@@ -284,8 +305,9 @@ describe("load", () => {
 describe("designAt", () => {
   /**
    * Undo was its only caller since Phase 1, so what it does at an arbitrary
-   * cursor was implied by one walk backwards and never asserted. The history
-   * rail reads it at every point at once.
+   * point was implied by one walk backwards and never asserted. The history
+   * rail reads it at every point at once, and undo now reads exactly one — the
+   * position before whatever it is reversing.
    */
   it("reconstructs the design at any point in the log", () => {
     const design = store();
@@ -298,10 +320,11 @@ describe("designAt", () => {
 
     const state = design.getState();
 
-    expect(designAt(state, -1).nodes[1]?.replicas).toBe(1);
-    expect(designAt(state, 0).nodes[1]?.replicas).toBe(2);
-    expect(designAt(state, 1).nodes[1]?.replicas).toBe(5);
-    expect(designAt(state, 2).nodes[1]?.replicas).toBe(9);
+    // `0` is the design before any command — the one position no entry holds.
+    expect(designAt(state, 0).nodes[1]?.replicas).toBe(1);
+    expect(designAt(state, 1).nodes[1]?.replicas).toBe(2);
+    expect(designAt(state, 2).nodes[1]?.replicas).toBe(5);
+    expect(designAt(state, 3).nodes[1]?.replicas).toBe(9);
   });
 
   it("agrees with the live design at the tip", () => {
@@ -310,11 +333,19 @@ describe("designAt", () => {
 
     const state = design.getState();
 
-    // The property the rail depends on: replaying to the cursor and holding the
+    // The property the rail depends on: replaying the whole log and holding the
     // design are the same answer, or "now" would render differently from the
-    // last entry beside it.
-    expect(canonicalDesignForm(designAt(state, state.cursor))).toBe(
+    // last entry beside it. It has to survive an undo too, since an undo now
+    // extends the log rather than stepping back over it.
+    expect(canonicalDesignForm(designAt(state, state.history.length))).toBe(
       canonicalDesignForm(state.design),
+    );
+
+    design.getState().undo();
+    const undone = design.getState();
+
+    expect(canonicalDesignForm(designAt(undone, undone.history.length))).toBe(
+      canonicalDesignForm(undone.design),
     );
   });
 
@@ -330,11 +361,13 @@ describe("designAt", () => {
     });
 
     const state = design.getState();
-    const snapshotAt = state.history.findIndex((entry) => entry.snapshot !== undefined);
+    const snapshotPosition = state.history.find(
+      (entry) => entry.snapshot !== undefined,
+    )?.logPosition;
 
-    expect(snapshotAt).toBeGreaterThanOrEqual(0);
-    expect(designAt(state, snapshotAt).nodes[1]?.replicas).toBe(snapshotAt + 1);
-    expect(designAt(state, snapshotAt + 1).nodes[1]?.replicas).toBe(snapshotAt + 2);
+    expect(snapshotPosition).toBe(50);
+    expect(designAt(state, 50).nodes[1]?.replicas).toBe(50);
+    expect(designAt(state, 51).nodes[1]?.replicas).toBe(51);
   });
 });
 
@@ -383,7 +416,7 @@ describe("undo", () => {
     design.getState().undo();
 
     expect(canonicalDesignForm(design.getState().design)).toBe(before);
-    expect(design.getState().cursor).toBe(-1);
+    expect(design.getState().history).toEqual([]);
     expect(canUndo(design.getState())).toBe(false);
   });
 });
@@ -401,12 +434,50 @@ describe("redo", () => {
     expect(canRedo(design.getState())).toBe(false);
   });
 
-  it("does nothing at the end of history", () => {
+  it("does nothing with nothing undone", () => {
     const design = store();
     design.getState().dispatch(scale(7), "scaled api");
     design.getState().redo();
 
-    expect(design.getState().cursor).toBe(0);
+    expect(design.getState().history).toHaveLength(1);
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(7);
+  });
+
+  it("walks forward through several undos in the order they were made", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().dispatch(scale(3), "scaled to 3");
+
+    design.getState().undo();
+    design.getState().undo();
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+
+    design.getState().redo();
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(2);
+
+    design.getState().redo();
+    expect(design.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(3);
+    expect(canRedo(design.getState())).toBe(false);
+  });
+
+  /**
+   * The case the old cursor could not express and the reason a redo reverses
+   * the UNDO entry rather than re-applying the original command: after a redo,
+   * the thing on top of the undo stack is the redo entry itself, so undo needs
+   * no special case for it.
+   */
+  it("leaves undo working afterwards", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled api");
+    const opened = canonicalDesignForm(designAt(design.getState(), 0));
+
+    design.getState().undo();
+    design.getState().redo();
+    expect(canUndo(design.getState())).toBe(true);
+
+    design.getState().undo();
+
+    expect(canonicalDesignForm(design.getState().design)).toBe(opened);
   });
 
   it("is discarded by an edit made after an undo", () => {
@@ -417,10 +488,126 @@ describe("redo", () => {
     design.getState().dispatch(scale(8), "scaled to 8");
 
     expect(canRedo(design.getState())).toBe(false);
+  });
+});
+
+/**
+ * The reason this phase exists. `dispatch` used to do
+ * `history.slice(0, cursor + 1)`, which is correct with one editor and a
+ * data-loss bug with two: undo then type, and everything the other person did
+ * in between is gone from the log rather than merely off screen
+ * (`docs/MILESTONE-15.md`).
+ */
+describe("the log is append-only", () => {
+  it("keeps every entry when an edit follows an undo", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().dispatch(scale(3), "scaled to 3");
+    design.getState().undo();
+    design.getState().dispatch(scale(8), "scaled to 8");
+
     expect(design.getState().history.map((entry) => entry.label)).toEqual([
       "scaled to 2",
+      "scaled to 3",
+      "undid scaled to 3",
       "scaled to 8",
     ]);
+  });
+
+  it("never reuses a position, so an entry is identified by one for good", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().undo();
+    design.getState().dispatch(scale(8), "scaled to 8");
+    design.getState().undo();
+    design.getState().redo();
+
+    expect(design.getState().history.map((entry) => entry.logPosition)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("names what it reversed, and a redo names the undo rather than the edit", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().undo();
+    design.getState().redo();
+
+    expect(
+      design.getState().history.map((entry) => [entry.label, entry.undoesLogPosition]),
+    ).toEqual([
+      ["scaled to 2", undefined],
+      ["undid scaled to 2", 1],
+      // 2, not 1 — every entry is named by at most one later entry, which is
+      // what keeps `undoesLogPosition` a chain rather than a set.
+      ["redid scaled to 2", 2],
+    ]);
+  });
+
+  it("carries the original edit's label however many times it is reversed", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    [0, 1, 2].forEach(() => {
+      design.getState().undo();
+      design.getState().redo();
+    });
+
+    expect(design.getState().history.at(-1)?.label).toBe("redid scaled to 2");
+  });
+
+  /**
+   * The one that would catch a wrong stack. Each press is asserted against what
+   * a cursor over a truncating log would have shown, so "behaves exactly as it
+   * does today from a user's seat" is pinned rather than argued — and the tail
+   * of it is the sequence the old code got right only by discarding entries.
+   */
+  it("lands where a cursor would have, through edits and reversals interleaved", () => {
+    const design = store();
+    const replicas = () =>
+      design.getState().design.nodes.find((each) => each.id === "api")?.replicas;
+
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().dispatch(scale(3), "scaled to 3");
+    design.getState().dispatch(scale(4), "scaled to 4");
+    expect(replicas()).toBe(4);
+
+    design.getState().undo();
+    expect(replicas()).toBe(3);
+    design.getState().undo();
+    expect(replicas()).toBe(2);
+
+    design.getState().redo();
+    expect(replicas()).toBe(3);
+
+    // An edit here buries the redo of "scaled to 4" without deleting it.
+    design.getState().dispatch(scale(9), "scaled to 9");
+    expect(canRedo(design.getState())).toBe(false);
+
+    design.getState().undo();
+    expect(replicas()).toBe(3);
+    design.getState().undo();
+    expect(replicas()).toBe(2);
+    design.getState().undo();
+    expect(replicas()).toBe(1);
+    expect(canUndo(design.getState())).toBe(false);
+
+    design.getState().redo();
+    expect(replicas()).toBe(2);
+  });
+
+  /**
+   * An undo is an ordinary entry carrying an ordinary command, which is the
+   * whole point: `designAt` replays it like any other, so the timeline can show
+   * the design at a point that only exists because someone pressed undo.
+   */
+  it("replays through an undo entry like any other", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+    design.getState().dispatch(scale(3), "scaled to 3");
+    design.getState().undo();
+
+    const state = design.getState();
+
+    expect(designAt(state, 2).nodes[1]?.replicas).toBe(3);
+    expect(designAt(state, 3).nodes[1]?.replicas).toBe(2);
   });
 });
 
@@ -505,8 +692,8 @@ describe("load", () => {
     design.getState().load(other());
 
     expect(design.getState().history).toEqual([]);
-    expect(design.getState().cursor).toBe(-1);
     expect(canUndo(design.getState())).toBe(false);
+    expect(canRedo(design.getState())).toBe(false);
   });
 
   it("dirties the outgoing design as well as the incoming one", () => {
@@ -544,7 +731,6 @@ describe("readOnly", () => {
     design.getState().redo();
 
     expect(design.getState().history).toEqual([]);
-    expect(design.getState().cursor).toBe(-1);
   });
 
   it("ignores setWorkload", () => {

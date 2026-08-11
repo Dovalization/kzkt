@@ -17,14 +17,14 @@ are Phases 16 and 17, and both depend on this one.
 
 ## Status
 
-| Step                                                | State   |
-| --------------------------------------------------- | ------- |
-| 0. Gate — how a param is unset                      | settled |
-| 1. `unsetParam`, and normalisation at dispatch      | pending |
-| 2. `CommandResult.inverse`, and the eleven inverses | pending |
-| 3. Append-only history; `undo`/`redo` append        | pending |
-| 4. The timeline, which now has undo entries in it   | pending |
-| 5. Verification                                     | pending |
+| Step                                                  | State   |
+| ----------------------------------------------------- | ------- |
+| 0. Gate — how a param is unset                        | settled |
+| 1. `unsetParam`, and normalisation at dispatch        | done    |
+| 2. `CommandResult.inverse`, and the thirteen inverses | done    |
+| 3. Append-only history; `undo`/`redo` append          | done    |
+| 4. The timeline, which now has undo entries in it     | pending |
+| 5. Verification                                       | pending |
 
 ---
 
@@ -81,7 +81,10 @@ cheaper than the second relay path replay would now force.
 
 ---
 
-## The eleven inverses
+## The thirteen inverses
+
+_Scoped as eleven. Two more exist, both because this table under-specified rather than because
+the work wandered — see below._
 
 `applyCommand` already receives the pre-state and returns `{design, dirty}`. It returns
 `{design, dirty, inverse}`, and every inverse is computable from the argument it already
@@ -100,7 +103,8 @@ whole design.
 | `patchEdge`   | `patchEdge(the previous values of the patched keys)`                | **yes**         |
 | `setGroup`    | `setGroup(previous)`, or `removeGroup` if it was new                | **yes**         |
 | `removeGroup` | `setGroup(previous)`                                                | **yes**         |
-| `move`        | `move(previous position)`                                           | yes (one field) |
+| `move`        | `move(previous position)`, or **`unsetLayout`** if there was none   | **yes**         |
+| `unsetLayout` | `move(the removed hint)`                                            | **yes**         |
 | `batch`       | a `batch` of the members' inverses, **in reverse order**            | composed        |
 
 `removeNode` is the heavy one, exactly as its comment warned: it cascades to incident edges
@@ -109,6 +113,25 @@ against a design where the removed node sat in a group _and_ had edges at both e
 
 `batch`'s reversal is easy to get wrong and produces a design that is subtly not the one you
 started from. Worth a test with three non-commuting members.
+
+**`unsetLayout`, the thirteenth command.** `move`'s row above says "one field" and it is
+wrong: `layout` is a sparse map exactly as `params` is, so the inverse of the FIRST drag on a
+node has to remove a key rather than write one — `unsetParam`'s twin, for the same reason and
+found the same way. Not a corner case either. Neither importer writes layout and a chain
+starter states none, so every node in an imported design is in precisely that state.
+
+**`index` on `addNode`, `addEdge` and `setGroup`.** Restoring presence is not restoring the
+design. Array position is not semantic — `canonicalDesignForm` sorts id-bearing arrays
+precisely because it is not — but it IS visible: `placedNodes` falls back to
+`fallbackPosition(index)` for a node with no layout hint, and `edge-layer` and `graph-layer`
+both draw in array order. So an inverse that re-adds by appending visibly reshuffles the
+board, which replay-based undo never did. The three add-shaped commands carry an optional
+`index`; absent appends, which is what every forward caller does.
+
+The round-trip tests assert `toStrictEqual` on the whole design for that reason, and it is
+what caught the position bug along with three others reasoning had not: `groups: []` left
+where `groups` had been absent, `params: {}` left where `params` had been, and a `layout` key
+pinned where the node had never been pinned.
 
 ---
 
@@ -216,20 +239,78 @@ ambiguous, and it costs nothing.
 
 ## What else changes
 
-**`history` becomes append-only.** `cursor` goes, `slice(0, cursor + 1)` goes. Redo needs
-different bookkeeping: an entry that is an undo names what it undid — `undoesLogPosition?: number` —
-so "my next undoable command" is my latest entry that is neither an undo nor already named by
-one, and "my next redoable" is my latest undo not itself undone. This self-describes, which
-is what lets the timeline say "undid: scaled to 2" rather than showing a bare inverse.
+**`history` becomes append-only.** `cursor` goes, `slice(0, cursor + 1)` goes. An entry that
+reverses another names it — `undoesLogPosition?: number` — which self-describes, and is what
+lets the timeline say "undid scaled to 2" rather than showing a bare inverse.
+
+### Corrected while building it, 2026-08-11
+
+This section originally said the two questions could be answered by reading the log directly:
+_"my next undoable command is my latest entry that is neither an undo nor already named by
+one, and my next redoable is my latest undo not itself undone."_ **Neither half survives a
+redo**, and the counterexamples are cheap to state.
+
+Take `C1`, `C2`, undo, undo, redo. The log is `C1`, `C2`, `inv(C2)`ᐟ2, `inv(C1)`ᐟ1, `C1`ᐟ4 —
+superscript being what each entry names. Now press undo. Entry 5 is an undo, so the first rule
+skips it; 4 is an undo; 3 is an undo; 2 is named by 3; 1 is named by 4. Nothing qualifies, so
+**undo goes dead immediately after a redo**, which is not a behaviour anyone would accept.
+The fix is that being named by an entry only counts when that entry has not itself been
+reversed, and "is an undo" has to become an entry's _polarity_ — reversing a reversal is an
+edit again, not an undo.
+
+The second rule fails on the case this phase's own scope note keeps: editing after an undo
+discards the redo branch. `C1`, `C2`, undo, `C3` leaves `inv(C2)` sitting in the log as a
+never-reversed undo forever, so "my latest undo not itself undone" happily offers to redo `C2`
+long after `C3` buried it. Recovering today's behaviour needs a third concept on top of the
+other two — a scan of the trailing run of reversals, stopping at the first ordinary edit.
+
+So the log **can** answer both, and the answer costs polarity, a live-reversal set and a
+suffix scan. What shipped instead is the classic pair of stacks in `store.ts`, holding log
+positions rather than commands:
+
+```
+undoable: ReversalTarget[]   // most recent last
+redoable: ReversalTarget[]   // emptied by an ordinary edit
+```
+
+Which entries are in force is a question about this session and this person, not about the
+document, so keeping it out of `history` is what lets the log stay append-only — and
+`redoable: []` on dispatch is how redo is discarded without anything being deleted, which is
+the entire bug this phase came to fix. The one thing derivation would buy is undo surviving a
+reload; nothing has that today, and Phase 16 can derive it then if it wants it.
+
+**Undo and redo are one operation, in two directions.** A redo reverses the _undo entry_
+rather than re-applying the original command, which is what makes them uniform: `reverseTopOf`
+takes the entry on top of one stack, appends its inverse, and moves it to the other. That also
+keeps every entry named by at most one later entry, so `undoesLogPosition` stays a chain
+rather than a set — and it is why pressing undo after a redo needs no special case at all,
+where the derived rule above needed a new concept to survive the same press.
+
+A `ReversalTarget` carries the original edit's label alongside the position, so undo→redo→undo
+reads "undid scaled to 2", "redid scaled to 2", "undid scaled to 2" rather than accumulating a
+prefix per press.
+
+**The inverse is recomputed, not remembered.** `reverseTopOf` replays to the position before
+its target and asks `applyCommand` for the inverse there — the same replay the cursor-based
+undo already did, bounded by the same snapshots. Storing each inverse on dispatch would make
+it O(1), and was declined: a stack holding commands is the ad-hoc inverse stack invariant 8
+warns about, and this way a command lives in the log and nowhere else. It also makes
+coalescing correct for free — the folded entry's pre-state is the design before the whole
+gesture, so the inverse of the last `move` in a drag is the move back to where the drag
+started, with no rule about keeping the first one.
 
 **`designAt` and snapshots survive untouched.** They stop being undo's mechanism and stay the
 timeline's — scrubbing and compare still replay the log to a point. Snapshots remain an
 optimisation for that read, and the whole class of "a snapshot went stale" problem that
 worried the realtime scoping never arises, because nothing rewinds past one.
 
-**Coalescing keeps working.** `coalesceKey` folds a drag into one entry; the folded entry's
-inverse is the inverse of the _first_ command in the gesture, not the last. Easy to get
-wrong, and the existing drag tests should catch it.
+**Coalescing keeps working.** `coalesceKey` folds a drag into one entry, and undoing it has to
+land where the drag started rather than one frame back. Predicted here as the fiddly part —
+"the folded entry's inverse is the inverse of the _first_ command in the gesture" — and it
+turned out to need no rule at all: recomputing from the pre-state gives it, since the folded
+entry's pre-state IS the design before the gesture. Undo also clears `coalesceKey`, so a
+gesture cannot fold across one; that replaced the old `isAtHistoryTip` guard, which existed
+only because the cursor could sit behind entries that were still in the array.
 
 ---
 

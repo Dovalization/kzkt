@@ -136,16 +136,16 @@ export interface InteractionState {
   isRunning: boolean;
   gesture: Gesture;
   /**
-   * Which point in the history the design is being compared against, as a
-   * cursor into the log. `undefined` is "nothing pinned".
+   * Which point in the history the design is being compared against, as a log
+   * position — `0` is the design as opened. `undefined` is "nothing pinned".
    *
    * Interaction state on the same reasoning as `trafficFactor`: comparing two
    * points asks a question about a design rather than changing one, so it must
-   * not enter the history, must not move `contentHash`, and must not survive
-   * into a saved document. Picking a point to compare against is not an edit,
-   * and a rail that made it one would put "I looked at this" in the undo stack.
+   * not enter the history and must not survive into a saved document. Picking a
+   * point to compare against is not an edit, and a rail that made it one would
+   * put "I looked at this" in the undo stack.
    */
-  comparisonCursor: number | undefined;
+  comparisonPosition: number | undefined;
 
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
@@ -154,7 +154,7 @@ export interface InteractionState {
   setSelection: (selection: Selection) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
-  setComparisonCursor: (cursor: number | undefined) => void;
+  setComparisonPosition: (logPosition: number | undefined) => void;
 }
 
 export type InteractionStore = StoreApi<InteractionState>;
@@ -170,7 +170,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     // paused, and the first thing anyone does with this tool is watch it move.
     isRunning: true,
     gesture: { kind: "idle" },
-    comparisonCursor: undefined,
+    comparisonPosition: undefined,
 
     setCamera: (next) => set({ camera: next }),
     setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
@@ -179,7 +179,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     setSelection: (selection) => set({ selection }),
     setHovered: (hovered) => set({ hovered }),
     setGesture: (next) => set({ gesture: next }),
-    setComparisonCursor: (cursor) => set({ comparisonCursor: cursor }),
+    setComparisonPosition: (logPosition) => set({ comparisonPosition: logPosition }),
   }));
 }
 

@@ -97,9 +97,12 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
 );
 
 export const HistoryEntry = z.object({
-  /** Where this entry sits in the log, 1-based — so it is the timeline's
-   *  0-based `cursor` plus one, and the two are not interchangeable. Not
-   *  called an index for exactly that reason. */
+  /**
+   * Where this entry sits in the log, 1-based, and never reused — the log is
+   * append-only, so a position identifies one entry for the document's life.
+   * `0` is the design before any command, which is the one position no entry
+   * holds. Not called an index because it is not one.
+   */
   logPosition: z.number(),
   /**
    * When this entry was created, ISO 8601. Written from the dispatching
@@ -112,6 +115,20 @@ export const HistoryEntry = z.object({
   command: Command,
   /** Human label for the history timeline: "added cache", "scaled DB to 9". */
   label: z.string(),
+  /**
+   * Present when this entry exists to reverse an earlier one, naming it.
+   *
+   * An undo is an ordinary entry carrying an ordinary command — the inverse —
+   * so nothing downstream has to know it was an undo. This says so anyway,
+   * because two readers need it and neither can recover it from the command:
+   * the timeline, so an entry reads "undid scaled api to 4" rather than as a
+   * bare inverse, and Phase 16's persisted log, where the same question gets
+   * asked of a document nobody has open.
+   *
+   * A redo names the undo it reverses, not the original edit, so the chain
+   * stays one-to-one: every entry is named by at most one later entry.
+   */
+  undoesLogPosition: z.number().optional(),
   /** Full design every N commands, so replay stays cheap on long sessions. */
   snapshot: Design.optional(),
 });

@@ -28,16 +28,18 @@ import type { WorkloadSpec } from "@/simulation/workload";
  */
 
 /**
- * Undo replays; it does not invert.
+ * The log is append-only, and undo appends to it.
  *
- * Every mutation is already a serialisable `Command`, so walking the log
- * backwards is a matter of replaying it from a known point — and the same log
- * then gives diff and run history for free. The usual alternative, a stack of
- * inverse operations, buys undo alone and has to grow an inverse for every
- * command that cascades. `removeNode` deleting its edges is the case that would
- * hurt: its inverse has to carry them.
+ * Undo used to be `cursor -= 1` over a replayed log. It is now an ordinary
+ * `Command` — the inverse — appended like any other, which is what
+ * `docs/MILESTONE-15.md` is about: the old shape had no wire representation for
+ * a second editor to receive, and `history.slice(0, cursor + 1)` erased a
+ * co-editor's commands the moment you undid and then typed.
  *
- * The cost is replay time, which snapshots bound.
+ * Replay survives, just not as undo's mechanism. `designAt` still reconstructs
+ * any point for the timeline, and undo itself replays once — to the position
+ * before the entry it is reversing, which is where that entry's inverse is
+ * computable from. Snapshots bound both.
  */
 const SNAPSHOT_INTERVAL = 50;
 
@@ -56,6 +58,20 @@ export interface DispatchOptions {
   coalesceKey?: string;
 }
 
+/**
+ * An entry a press of undo or redo would reverse.
+ *
+ * Two fields rather than a bare position because the label has to survive the
+ * chain: undoing entry 4 appends entry 7, and redoing THAT appends entry 9, all
+ * three about one edit the person made once. Carrying the original edit's label
+ * along keeps every one of them reading "…scaled api to 4" instead of
+ * accumulating a prefix per press.
+ */
+export interface ReversalTarget {
+  logPosition: number;
+  editLabel: string;
+}
+
 export interface DesignStoreState {
   /** Where replay starts. Only `load` replaces it. */
   base: Design;
@@ -67,9 +83,27 @@ export interface DesignStoreState {
    * the traffic model is not editing the design.
    */
   workload: WorkloadSpec;
+  /** Append-only. Nothing here truncates it, and no position is ever reused. */
   history: HistoryEntry[];
-  /** Index of the last applied entry; `-1` is the base design. */
-  cursor: number;
+  /**
+   * What undo and redo would reverse next, most recent last.
+   *
+   * The classic pair of stacks, holding log positions rather than commands —
+   * which entries are in force is a question about this session and this
+   * person, not about the document, and keeping them out of `history` is what
+   * lets the log stay append-only. `redoable` empties on an ordinary edit,
+   * which is how redo is discarded without anything being deleted.
+   *
+   * Derivable from the log instead, by following `undoesLogPosition` — and
+   * deliberately not derived, because reproducing exactly today's behaviour
+   * that way needs an entry's polarity, the set of entries not reversed by a
+   * live reversal, and a scan of the trailing run to know a new edit buried the
+   * redo branch. Three concepts to answer what two arrays answer directly. The
+   * one thing derivation would buy is undo surviving a reload, which nothing
+   * has today; Phase 16 can derive it then if it wants it.
+   */
+  undoable: ReversalTarget[];
+  redoable: ReversalTarget[];
   /** The key of the last dispatch, for folding a gesture into one entry. */
   coalesceKey: string | undefined;
   /** Accumulates across dispatches until the renderer takes it. */
@@ -129,24 +163,24 @@ export interface DesignStoreOptions {
 }
 
 /**
- * The design as it stood at any point in the log. `-1` is the base design.
+ * The design as it stood after the entry at `logPosition`. `0` is the base
+ * design, the one position no entry holds.
  *
  * `snapshot` holds the design AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. Stating this matters:
  * the schema does not say which side it falls on, and reading it the other way
  * puts every replayed design one command behind.
  *
- * Exported for the history timeline, which is what the log was built to make
- * cheap: undo has been the only caller since Phase 1, and a mechanism with one
- * consumer is indistinguishable from a mechanism that only does that one thing.
  * Takes the two fields it reads rather than the whole store, so a caller with a
  * `base` and a `history` from anywhere — a saved design, a test — can use it.
+ * The timeline reads every point at once; undo reads exactly one, the position
+ * before the entry it is reversing.
  */
 export const designAt = (
   state: Pick<DesignStoreState, "base" | "history">,
-  cursor: number,
+  logPosition: number,
 ): Design => {
-  const applied = state.history.slice(0, cursor + 1);
+  const applied = state.history.slice(0, logPosition);
   // `findLastIndex` is ES2023 and this project's lib is ES2022. Bumping the
   // baseline for one method would quietly admit `toSorted` and friends too,
   // which is a browser-support decision rather than a convenience.
@@ -221,12 +255,78 @@ export function createDesignStore(
       }));
     };
 
+    /**
+     * Undo and redo, which are one operation in two directions: take the entry
+     * on top of a stack, append its inverse to the log, and move it to the
+     * other stack.
+     *
+     * Uniform because a redo reverses the UNDO entry rather than re-applying
+     * the original command. That keeps every entry named by at most one later
+     * one, so `undoesLogPosition` stays a chain rather than a set — and it
+     * means pressing undo after a redo needs no special case, because the redo
+     * entry is just another entry sitting on top of the undo stack.
+     */
+    const reverseTopOf = (direction: "undo" | "redo") => {
+      const state = get();
+      if (state.readOnly) {
+        rejectReadOnly(direction);
+        return;
+      }
+
+      const isUndo = direction === "undo";
+      const taken = isUndo ? state.undoable : state.redoable;
+      const target = taken.at(-1);
+      if (!target) return;
+
+      // Append-only and 1-based, so a position is an index plus one. The guard
+      // is what `noUncheckedIndexedAccess` asks for, not a case that arises.
+      const entry = state.history[target.logPosition - 1];
+      if (!entry) return;
+
+      // An inverse is computed from the state its command was applied to, so
+      // this replays to the position before the entry — the same replay the
+      // cursor-based undo did, bounded by the same snapshots. Deliberately not
+      // remembered at dispatch time instead: a stack holding commands is the
+      // ad-hoc inverse stack invariant 8 warns about, and this way the log
+      // stays the only place a command lives.
+      const { inverse } = applyCommand(designAt(state, target.logPosition - 1), entry.command);
+      const result = applyCommand(state.design, inverse);
+
+      const logPosition = state.history.length + 1;
+      const appended: HistoryEntry = {
+        logPosition,
+        createdAt: now(),
+        command: inverse,
+        label: `${isUndo ? "undid" : "redid"} ${target.editLabel}`,
+        undoesLogPosition: target.logPosition,
+        ...(logPosition % SNAPSHOT_INTERVAL === 0 ? { snapshot: result.design } : {}),
+      };
+
+      const remaining = taken.slice(0, -1);
+      const grown: ReversalTarget[] = [
+        ...(isUndo ? state.redoable : state.undoable),
+        { logPosition, editLabel: target.editLabel },
+      ];
+
+      set({
+        design: result.design,
+        history: [...state.history, appended],
+        undoable: isUndo ? remaining : grown,
+        redoable: isUndo ? grown : remaining,
+        // A gesture cannot fold across an undo — the entry it would fold into
+        // is no longer the last thing that happened.
+        coalesceKey: undefined,
+        dirty: mergeDirty(state.dirty, result.dirty),
+      });
+    };
+
     return {
       base: initial,
       design: initial,
       workload: initialWorkload,
       history: [],
-      cursor: -1,
+      undoable: [],
+      redoable: [],
       coalesceKey: undefined,
       dirty: emptyDirty(),
       readOnly,
@@ -239,15 +339,6 @@ export function createDesignStore(
           return;
         }
 
-        // A thrown `CommandError` means the caller dispatched a command that
-        // does not hold against the current design — a stale reference from a
-        // race, or a genuine bug, never a reachable domain outcome the way
-        // `FixUnreachable` is (`fix-preview.tsx`). Loud rather than silent,
-        // since a swallowed bug is worse than a visible one, but scoped to
-        // this one dispatch rather than the whole page: the throw happens
-        // before `set` below ever runs, so catching it here means
-        // design/history/cursor are exactly what they were before this
-        // dispatch was attempted — nothing to roll back.
         // Invariant 3, enforced at the one point every command passes through —
         // local today, and whatever a Phase 17 peer relays tomorrow.
         const logged = commandToLog(command, state.design);
@@ -256,29 +347,17 @@ export function createDesignStore(
         try {
           const result = applyCommand(state.design, logged);
 
-          // Editing after an undo discards what was undone. The alternative is
-          // a history tree, which is a real design and not this one: it needs
-          // a way to show branches and choose between them, and nobody asked to.
-          const kept = state.history.slice(0, state.cursor + 1);
-
           // A drag is one edit, not forty. Without this a single node drag left
           // a history entry per frame, so undoing it took as many presses as
           // the drag took to make. The key is minted per gesture by the
-          // caller, so two drags of the same node never fold into each other.
+          // caller, so two drags of the same node never fold into each other —
+          // and undo clears it, so a gesture cannot span one.
           const isSameGestureAsLast =
             options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
-          // Nothing was discarded, so the entry about to be folded into is the
-          // one the last dispatch wrote. After an undo it is not — that entry
-          // is still ahead of the cursor, and folding into it would rewrite a
-          // future the user stepped back from.
-          const isAtHistoryTip = kept.length === state.history.length;
-          const hasSomethingToFoldInto = kept.length > 0;
+          const folded = isSameGestureAsLast ? state.history.at(-1) : undefined;
 
-          const shouldFoldIntoPrevious =
-            isSameGestureAsLast && isAtHistoryTip && hasSomethingToFoldInto;
-
-          const base = shouldFoldIntoPrevious ? kept.slice(0, -1) : kept;
-          const logPosition = base.length + 1;
+          const kept = folded ? state.history.slice(0, -1) : state.history;
+          const logPosition = folded?.logPosition ?? state.history.length + 1;
 
           const entry: HistoryEntry = {
             logPosition,
@@ -290,54 +369,42 @@ export function createDesignStore(
 
           set({
             design: result.design,
-            history: [...base, entry],
-            cursor: base.length,
+            history: [...kept, entry],
+            // Folding rewrites the entry undo already points at rather than
+            // adding one, so the stack replaces its top instead of growing.
+            undoable: [
+              ...(folded ? state.undoable.slice(0, -1) : state.undoable),
+              { logPosition, editLabel: label },
+            ],
+            // Editing after an undo discards what was undone — from the redo
+            // stack, not from the log, which is the whole difference this
+            // phase makes: nothing a co-editor did is deleted, it just stops
+            // being what redo would reach for. A branching history is a real
+            // design and not this one; it needs a way to show branches and
+            // choose between them, and nobody asked for one.
+            redoable: [],
             coalesceKey: options.coalesceKey,
             dirty: mergeDirty(state.dirty, result.dirty),
           });
         } catch (error) {
+          // A thrown `CommandError` means the caller dispatched a command that
+          // does not hold against the current design — a stale reference from a
+          // race, or a genuine bug, never a reachable domain outcome the way
+          // `FixUnreachable` is (`fix-preview.tsx`). Loud rather than silent,
+          // since a swallowed bug is worse than a visible one, but scoped to
+          // this one dispatch rather than the whole page: the throw happens
+          // before `set` above ever runs, so catching it here leaves the
+          // document exactly as it was — nothing to roll back.
           console.error(`dispatch: "${label}" rejected —`, error);
         }
       },
 
       undo: () => {
-        const state = get();
-        if (state.readOnly) {
-          rejectReadOnly("undo");
-          return;
-        }
-        const undone = state.history[state.cursor];
-        if (!undone) return;
-
-        const previous = designAt(state, state.cursor - 1);
-
-        set({
-          design: previous,
-          cursor: state.cursor - 1,
-          // What an undo repaints is exactly what the command touched, so
-          // re-applying it to the design underneath recovers the set. Cheaper
-          // than carrying a dirty set on `HistoryEntry`, which is a persisted
-          // schema type and has no business holding a rendering concern.
-          dirty: mergeDirty(state.dirty, applyCommand(previous, undone.command).dirty),
-        });
+        reverseTopOf("undo");
       },
 
       redo: () => {
-        const state = get();
-        if (state.readOnly) {
-          rejectReadOnly("redo");
-          return;
-        }
-        const next = state.history[state.cursor + 1];
-        if (!next) return;
-
-        const result = applyCommand(state.design, next.command);
-
-        set({
-          design: result.design,
-          cursor: state.cursor + 1,
-          dirty: mergeDirty(state.dirty, result.dirty),
-        });
+        reverseTopOf("redo");
       },
 
       setWorkload: (workload) => {
@@ -366,7 +433,8 @@ export function createDesignStore(
           base: design,
           design,
           history: [],
-          cursor: -1,
+          undoable: [],
+          redoable: [],
           coalesceKey: undefined,
           // A whole document arriving means everything on screen is stale,
           // including whatever the outgoing design had drawn.
@@ -383,7 +451,6 @@ export function createDesignStore(
   });
 }
 
-export const canUndo = (state: DesignStoreState): boolean => state.cursor >= 0;
+export const canUndo = (state: DesignStoreState): boolean => state.undoable.length > 0;
 
-export const canRedo = (state: DesignStoreState): boolean =>
-  state.cursor < state.history.length - 1;
+export const canRedo = (state: DesignStoreState): boolean => state.redoable.length > 0;

@@ -54,12 +54,12 @@ import type { ComponentDef } from "@/registry/component";
  * reachable regardless of what else is selected, the same reasoning
  * `findings-summary.tsx` moved on.
  *
- * **Two states, not one.** `comparisonCursor` is the pin and outlives the
+ * **Two states, not one.** `comparisonPosition` is the pin and outlives the
  * popover — it is store state, read by the timeline's own bars to draw the
  * ring around whichever one is pinned. `isOpen` is only whether the detail is
  * showing right now. Collapsing them was tried first and undid the reason
  * this moved: an outside click closing the popover would have to mean either
- * "closed, still pinned" or "unpinned", and `comparisonCursor` can only say
+ * "closed, still pinned" or "unpinned", and `comparisonPosition` can only say
  * one of those. Selecting a node is an outside click, so the version that
  * cleared the pin on close unpinned the comparison the moment you clicked
  * anything to inspect it — the exact loss this file exists to stop. `Clear`
@@ -77,11 +77,9 @@ interface DesignDiffProps {
    * edit labels. The arrow is what a reader already parses as "these are two
    * different points" everywhere else this shape appears — `DeltaRow` below,
    * `changeLines`' own replica-count lines — so reusing it here costs nothing
-   * new to learn. Optional because the current point can fall outside
-   * `HistoryTimeline`'s own `MAX_POINTS` window, in which case there is no
-   * current label to join with and this prints alone.
+   * new to learn.
    */
-  currentLabel?: string;
+  currentLabel: string;
 }
 
 interface DeltaRowProps {
@@ -140,7 +138,7 @@ const changeLines = (
 };
 
 export function DesignDiff({ currentLabel }: DesignDiffProps) {
-  const comparisonCursor = useInteraction((state) => state.comparisonCursor);
+  const comparisonPosition = useInteraction((state) => state.comparisonPosition);
   const interaction = useInteractionStore();
 
   const base = useDesign((state) => state.base);
@@ -150,9 +148,9 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   const solution = useSolution();
 
   const comparison = useMemo(() => {
-    if (comparisonCursor === undefined) return undefined;
+    if (comparisonPosition === undefined) return undefined;
 
-    const before = designAt({ base, history }, comparisonCursor);
+    const before = designAt({ base, history }, comparisonPosition);
     // Only `design` differs. See the note above — this is what makes the answer
     // attributable rather than a comparison of two different questions.
     const beforeSolution = solve({ ...input, design: before }, { components: components });
@@ -163,22 +161,22 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
       moved: compareSolves(beforeSolution, solution),
       system: beforeSolution.system,
       label:
-        comparisonCursor === -1
+        comparisonPosition === 0
           ? "opened"
-          : (history[comparisonCursor]?.label ?? "an earlier edit"),
+          : (history[comparisonPosition - 1]?.label ?? "an earlier edit"),
     };
-  }, [comparisonCursor, base, history, input, solution]);
+  }, [comparisonPosition, base, history, input, solution]);
 
   const [isOpen, setIsOpen] = useState(false);
-  // Which cursor `isOpen` last reacted to, so a fresh pin — including
-  // re-pinning a different bar while this one is showing — opens the popover
-  // without a second click, the same immediacy the sidebar version had for
-  // free. Adjusting state during render rather than `useEffect`: this only
-  // ever needs to happen before the JSX below reads `isOpen`, never after.
-  const [lastOpenedCursor, setLastOpenedCursor] = useState(comparisonCursor);
-  if (comparisonCursor !== lastOpenedCursor) {
-    setLastOpenedCursor(comparisonCursor);
-    if (comparisonCursor !== undefined) setIsOpen(true);
+  // Which pin `isOpen` last reacted to, so a fresh pin — including re-pinning
+  // a different bar while this one is showing — opens the popover without a
+  // second click, the same immediacy the sidebar version had for free.
+  // Adjusting state during render rather than `useEffect`: this only ever
+  // needs to happen before the JSX below reads `isOpen`, never after.
+  const [lastOpenedPosition, setLastOpenedPosition] = useState(comparisonPosition);
+  if (comparisonPosition !== lastOpenedPosition) {
+    setLastOpenedPosition(comparisonPosition);
+    if (comparisonPosition !== undefined) setIsOpen(true);
   }
 
   if (!comparison) return null;
@@ -187,7 +185,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   const lines = changeLines(diff, before, input.design, components);
 
   const clearComparison = () => {
-    interaction.getState().setComparisonCursor(undefined);
+    interaction.getState().setComparisonPosition(undefined);
   };
 
   return (
@@ -196,11 +194,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
         render={
           <button
             type="button"
-            aria-label={
-              currentLabel === undefined
-                ? `Compared with ${label} — click to view`
-                : `Compared with ${label}, now at ${currentLabel} — click to view`
-            }
+            aria-label={`Compared with ${label}, now at ${currentLabel} — click to view`}
             className="inline-flex min-w-0 shrink-0 items-center gap-1.5 align-baseline text-muted-foreground hover:text-foreground"
           />
         }
@@ -208,12 +202,8 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
         <GitCompare aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">
           {label}
-          {currentLabel !== undefined && (
-            <>
-              <span className="mx-1 text-muted-foreground/40">→</span>
-              {currentLabel}
-            </>
-          )}
+          <span className="mx-1 text-muted-foreground/40">→</span>
+          {currentLabel}
         </span>
       </PopoverTrigger>
 

@@ -17,10 +17,10 @@ import { useSolveInput } from "./solution-provider";
 /**
  * How a number moved while you were editing.
  *
- * `docs/DESIGN.md` item 4, and the payoff for undo replaying rather than
- * inverting: every point behind the cursor is a design the log can reconstruct,
- * and `solve()` is pure, so re-deriving one is exact rather than remembered.
- * Nothing is stored per point — the numbers below were never written down.
+ * `docs/DESIGN.md` item 4, and the payoff for keeping a command log at all:
+ * every point in it is a design the log can reconstruct, and `solve()` is pure,
+ * so re-deriving one is exact rather than remembered. Nothing is stored per
+ * point — the numbers below were never written down.
  *
  * **Attributable, not faithful.** Every point is solved under TODAY'S workload
  * and traffic factor, not the ones in force when the edit was made. So a
@@ -44,8 +44,8 @@ const MAX_POINTS = 24;
 const MIN_BAR_PERCENT = 4;
 
 interface TimelinePoint {
-  /** Index into the log; `-1` is the design before any command. */
-  cursor: number;
+  /** Position in the log; `0` is the design before any command. */
+  logPosition: number;
   label: string;
   p99: number;
   errorRate: number;
@@ -56,15 +56,12 @@ interface PointBarProps {
   heightPercent: number;
   isCurrent: boolean;
   isPinned: boolean;
-  /** Ahead of the cursor: a future that was undone rather than a past. */
-  isRedoable: boolean;
-  onPin: (cursor: number) => void;
+  onPin: (logPosition: number) => void;
 }
 
 export function HistoryTimeline() {
   const base = useDesign((state) => state.base);
   const history = useDesign((state) => state.history);
-  const cursor = useDesign((state) => state.cursor);
   // The CURRENT design's resolved workload, reused for every historical point
   // rather than re-resolved per point. Sound only because `scenarioId` is
   // invariant across a document's whole history — no command reads or writes
@@ -77,7 +74,7 @@ export function HistoryTimeline() {
 
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
-  const comparisonCursor = useInteraction((state) => state.comparisonCursor);
+  const comparisonPosition = useInteraction((state) => state.comparisonPosition);
 
   /*
    * The traffic slider drives the board at 60Hz and this at whatever React has
@@ -98,15 +95,15 @@ export function HistoryTimeline() {
   const [cache] = useState(() => createSolveCache(components));
 
   const points = useMemo<TimelinePoint[]>(() => {
-    // Every entry, not just those behind the cursor: after an undo the redone
-    // future is still real and still worth seeing, with the cursor marking
-    // where the document actually stands.
-    const cursors = Array.from({ length: history.length + 1 }, (_, index) => index - 1).slice(
+    // `0` through the tip. An undo is an entry like any other now, so the strip
+    // has no future in it to dim — every point is somewhere the document has
+    // actually been, in the order it went there.
+    const positions = Array.from({ length: history.length + 1 }, (_, index) => index).slice(
       -MAX_POINTS,
     );
 
-    return cursors.map((pointCursor) => {
-      const design = designAt({ base, history }, pointCursor);
+    return positions.map((logPosition) => {
+      const design = designAt({ base, history }, logPosition);
       const solution = cache.solve({
         design,
         workload,
@@ -115,8 +112,8 @@ export function HistoryTimeline() {
       });
 
       return {
-        cursor: pointCursor,
-        label: pointCursor === -1 ? "opened" : (history[pointCursor]?.label ?? "edit"),
+        logPosition,
+        label: logPosition === 0 ? "opened" : (history[logPosition - 1]?.label ?? "edit"),
         p99: solution.system.p99,
         errorRate: solution.system.errorRate,
       };
@@ -126,25 +123,26 @@ export function HistoryTimeline() {
   const tallest = Math.max(...points.map((point) => point.p99), 1);
   const hidden = history.length + 1 - points.length;
 
-  // The header states where the document actually stands, and holds still while
-  // you sweep across the strip — the hovered point is the tooltip's job, and a
-  // header that followed the pointer would flicker through six labels on the
-  // way to the one you wanted.
-  const reading = points.find((point) => point.cursor === cursor);
+  // Where the document stands, which is the tip and nowhere else — the window
+  // takes the tail, so the tip is always in it. It holds still while you sweep
+  // across the strip: the hovered point is the tooltip's job, and a header that
+  // followed the pointer would flicker through six labels on the way to the one
+  // you wanted.
+  const reading = points[points.length - 1];
 
-  const pin = (targetCursor: number) => {
+  const pin = (targetPosition: number) => {
     // The current point against itself is always "no change" — every number
     // and the structural diff both agree on that before you click, so there is
     // nothing a comparison could tell you. Left alone, `reading`'s label and
     // the popover's trigger say the identical thing beside each other for no
     // reason: "changed edge mode" next to "changed edge mode".
-    if (targetCursor === cursor) return;
+    if (targetPosition === history.length) return;
 
     // Clicking the pinned point clears it. A comparison you cannot put down is
     // a mode, and this is a question.
     interaction
       .getState()
-      .setComparisonCursor(comparisonCursor === targetCursor ? undefined : targetCursor);
+      .setComparisonPosition(comparisonPosition === targetPosition ? undefined : targetPosition);
   };
 
   return (
@@ -163,6 +161,9 @@ export function HistoryTimeline() {
             </span>
           )}
 
+          {/* Guarded for the compiler rather than for a state this can reach:
+              there is always a point `0`, so the tail always has a last
+              element. */}
           {reading && (
             <span className="min-w-0 truncate text-foreground">
               {/* One label or two joined by an arrow, never both side by
@@ -172,7 +173,7 @@ export function HistoryTimeline() {
                   folded into this span's own reading instead of sitting
                   beside it as a second one. Unpinned, this is exactly the
                   plain label it always was. */}
-              {comparisonCursor === undefined ? (
+              {comparisonPosition === undefined ? (
                 reading.label
               ) : (
                 <DesignDiff currentLabel={reading.label} />
@@ -201,21 +202,6 @@ export function HistoryTimeline() {
               </span>
             </span>
           )}
-
-          {/* The same reading, unpinned from a point — reachable only when
-              `reading` itself is not: the cursor sits behind the
-              `MAX_POINTS` window this strip can show, so there is no label to
-              be beside. A pin still needs somewhere to show itself here, with
-              no current label to join it to. */}
-          {!reading && (
-            <>
-              <DesignDiff />
-              <span className="ml-auto shrink-0 font-mono text-muted-foreground/70">
-                {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
-                {isCatchingUp && " …"}
-              </span>
-            </>
-          )}
         </div>
       </header>
 
@@ -229,12 +215,11 @@ export function HistoryTimeline() {
           <div className={cn("flex items-end gap-1", isCatchingUp && "opacity-60")}>
             {points.map((point) => (
               <PointBar
-                key={point.cursor}
+                key={point.logPosition}
                 point={point}
                 heightPercent={Math.max(MIN_BAR_PERCENT, (point.p99 / tallest) * 100)}
-                isCurrent={point.cursor === cursor}
-                isPinned={point.cursor === comparisonCursor}
-                isRedoable={point.cursor > cursor}
+                isCurrent={point.logPosition === history.length}
+                isPinned={point.logPosition === comparisonPosition}
                 onPin={pin}
               />
             ))}
@@ -259,7 +244,7 @@ const errorFill = (errorRate: number): string =>
     ? "var(--border)"
     : `color-mix(in oklab, var(--destructive) ${(25 + 75 * Math.min(1, errorRate)).toFixed(0)}%, transparent)`;
 
-function PointBar({ point, heightPercent, isCurrent, isPinned, isRedoable, onPin }: PointBarProps) {
+function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBarProps) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -269,7 +254,7 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, isRedoable, onPin
           <button
             type="button"
             onClick={() => {
-              onPin(point.cursor);
+              onPin(point.logPosition);
             }}
             aria-label={`Compare against ${point.label}`}
             aria-pressed={isPinned}
@@ -277,9 +262,6 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, isRedoable, onPin
         }
         className={cn(
           "group flex w-3 shrink-0 cursor-pointer flex-col gap-px rounded-sm",
-          // A point ahead of the cursor is a future you stepped back from.
-          // Still real, still solvable, and not where the document stands.
-          isRedoable && "opacity-40",
           isPinned && "ring-1 ring-foreground",
         )}
       >

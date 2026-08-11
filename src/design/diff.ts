@@ -15,7 +15,7 @@ import type { WorkloadSpec } from "@/simulation/workload";
  *
  * Pure and headless, so a diff can be taken between any two designs: two points
  * in one session's history, a design and its last save, or two saved designs.
- * The store supplies the designs; nothing here knows a cursor exists.
+ * The store supplies the designs; nothing here knows the log exists.
  *
  * The solved `impact` block is deliberately not computed here. `solve()` needs
  * the registry, which the engine never loads — the caller pins one workload,
