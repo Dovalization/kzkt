@@ -842,12 +842,101 @@ constructible for this rule against the current registry (no component exposes a
 `smallestClearing` helper `datastore.hot-partition`'s own test already proves it against.
 941 tests, up from 938.
 
+### Phase 14 — Permissioned designs, and sharing to an account
+
+**Closed 2026-08-10, with two items open.** Full task breakdown, decisions and acceptance
+criteria in `docs/MILESTONE-14.md`. Comes off the "Not scheduled" list below, where it read
+"Sharing a design _to_ an account, as opposed to via a link" — the only entry naming this
+axis. A design stops being strictly single-owner: the same `/designs/[id]` URL opens for an
+invited viewer or editor, and for anyone at all once its owner sets it public.
+
+`design/storage/designs.ts` needed no restructuring, which is what kept this phase small.
+Every function already took a `userId` and filtered by it, and single-row writes already used
+`updateMany`/`deleteMany` so ownership and the write are one statement — so a role check is a
+longer `OR`, not a new access layer. The one addition is `writableBy(userId)`, factored out
+once a fourth caller needed the identical three branches. `deleteDesign` deliberately does
+not use it: an editor can change every field of a design and the history timeline makes that
+recoverable, where removing the row is recoverable by nothing.
+
+The authorisation itself is pure. `designRoleFor` (`design/storage/permissions.ts`) takes the
+design's own owner/visibility/publicRole and the caller's collaborator row, touches no
+database, and returns the caller's ceiling rather than two booleans — because `editor` is a
+strict superset of `viewer` everywhere it is consumed, which the schema already says. Every
+branch is a unit test rather than an integration test.
+
+| Step                                                                     | State                   |
+| ------------------------------------------------------------------------ | ----------------------- |
+| 0. Production database, and the deploy that caught a stale Prisma client | done                    |
+| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                    |
+| 2. `designRoleFor`, and the widened storage access queries               | done                    |
+| 3. Server Actions — invite, remove, set visibility                       | done                    |
+| 4. Resend invite email, with a console fallback                          | done                    |
+| 5. A read-only store, and the toast that reports a rejected edit         | done                    |
+| 6. `SharePanel`, and the workspace chrome it needed                      | done                    |
+| 7. Two-account manual verification                                       | **open** — the last one |
+| 8. `.env.example`                                                        | done, alongside step 9  |
+| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                    |
+
+975 tests, up from 948 at the phase's start. Step 7 is the one thing the phase cannot close
+by itself and is left open rather than quietly marked done: every branch of `designRoleFor`
+is unit-tested and the widened `where` clauses run against a real database, but no second
+session has driven the gate end to end.
+
+Step 9 was not in the plan and exists because step 7 was stuck behind needing a second
+_GitHub_ account. Auth.js gains a magic-link provider over Resend, reusing the transport step
+4 already built; `VerificationToken` was already in the schema from the Auth.js scaffold, so
+no migration. It is declared in `auth.ts` and never in `auth.config.ts` — an email provider
+needs an adapter and Auth.js throws `MissingAdapter` without one, so putting it in the config
+`proxy.ts` builds from would take the middleware down on every request rather than failing at
+build. With Resend unconfigured the link prints to the dev console, which is the whole point:
+a second local account needs no mail server and no second GitHub account.
+
+**A realtime path was scoped in depth and walked back before anything was built.** A
+self-hosted Python service cannot reach a managed Postgres without a stable egress IP, so
+Postgres was to move onto a VPS; it cannot verify an Auth.js session without reimplementing
+its JWE format, so Auth.js was to be replaced; Next.js then followed to keep the deployment
+coherent. Four infrastructure decisions, each existing only to support the one before it, and
+undoing the root collapsed all of them. Nothing about hosting changed in the end. Recorded
+because reaching for a managed service instead of building one looks like laziness in a diff
+and like sense in a paragraph — and because the permission model above never depended on the
+answer either way. The realtime half is Phase 15.
+
+Step 5 is the decision with the longest reach. A read-only design is the same board with
+`dispatch` disabled, not a second rendering path — invariant 6's "incompleteness lowers
+confidence, never availability" applied to people rather than to documents, so a viewer runs
+the simulation exactly as an editor does. The store only ever _describes_ a rejection
+(`readOnlyRejection`, a label and a monotonic `seq`) rather than acting on one, which keeps it
+driveable with no React and no toast library mounted; `DesignProvider` is the single place
+that decides what a rejection looks like.
+
+Step 6's `SharePanel` is a centered Dialog rather than the Popover convention its neighbours
+follow, and its visibility setting is a draft until Save. Both come from the same observation:
+a Popover is for a control you adjust while watching the board respond, and this is the one
+surface in the app where a misclick hands a stranger write access. The first version committed
+on the radio's own change event, which made a slip onto "Public" a live public link. Its shape
+is borrowed from the Google Docs share dialog — the title names the design, "People with
+access" lists the owner beside every collaborator, and general access is one dropdown
+describing its own current setting rather than three stacked radios, two of which are always
+false about the design in front of you.
+
+Step 6 also dragged in work that was not part of the goal: a "View only" badge and a
+`SharePanel` need somewhere to live that does not disappear when the inspector is collapsed. The account
+controls moved out of the inspector's own top strip into a page header, and the inspector
+became a collapsible `Sidebar` that **overlays** the board rather than displacing it — a width
+change resizes the Pixi surface and redraws every node, so a panel that displaces makes
+opening the inspector cost a full re-render. It shares the board's grid cell, which is what
+gives it the board's exact vertical band with neither the traffic bar's height nor the
+timeline's written down anywhere. A backdrop-less `Sheet` was considered for the same job and
+declined: it portals unconditionally, so it cannot be a grid child at all.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
-- Team mode and the ownership layer — the paid version, and the least explored
+- Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
+  by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
+  per-document half. Org-level ownership, team accounts and anything billed stay unscheduled
 - ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8** (Kubernetes
   manifests) **and Phase 10** (OTel traces), both closed. Terraform and source analysis
   stay unscheduled — see `docs/MILESTONE-8.md` and `docs/MILESTONE-10.md`

@@ -40,6 +40,7 @@ a number against reality.
 | `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.                        |
 | `docs/MILESTONE-12.md`  | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
 | `docs/MILESTONE-13.md`  | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
+| `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. One item open.            |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
@@ -100,8 +101,13 @@ disagreement, it's rework.
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
 - **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
-- **Auth.js v5** with GitHub OAuth, **Prisma 7** over Postgres — every design lives
-  here now; there is no local-only path. See invariant 12
+- **Auth.js v5** with two providers — GitHub OAuth, and a magic link over Resend — and
+  **Prisma 7** over Postgres. Every design lives here now; there is no local-only path.
+  See invariant 12. The email provider is declared in `auth.ts` and deliberately **not**
+  in `auth.config.ts`: it needs an adapter to store its `VerificationToken`, Auth.js
+  throws `MissingAdapter` without one, and the edge config `proxy.ts` builds from has no
+  adapter by design. With Resend unconfigured the link prints to the dev console, which
+  is how you sign in as a second account with no second GitHub account
 - Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML

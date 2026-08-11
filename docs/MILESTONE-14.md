@@ -1,0 +1,223 @@
+# Milestone 14 — Permissioned designs, and sharing to an account
+
+**Closed 2026-08-10, with one item open — see Status.**
+
+**Goal:** a design stops being strictly single-owner. The same `/designs/[id]` URL becomes a
+shared document: per-person viewer/editor roles, a visibility setting for anyone holding the
+link, and a viewer who can open and run a design but not change it. Not a second route, not
+an encoded payload — the owner's URL, opened by someone else.
+
+**Entry gate: passed.** Phase 13 closed 2026-08-08. This one comes off `ROADMAP.md`'s "Not
+scheduled" list, where it read "Sharing a design _to_ an account, as opposed to via a link" —
+the only entry there that named this exact axis.
+
+---
+
+## Status
+
+| Step                                                                     | State                   |
+| ------------------------------------------------------------------------ | ----------------------- |
+| 0. Production database, and the deploy that caught a stale Prisma client | done                    |
+| 1. Schema — `visibility`, `publicRole`, `DesignCollaborator`             | done                    |
+| 2. `designRoleFor`, and the widened storage access queries               | done                    |
+| 3. Server Actions — invite, remove, set visibility                       | done                    |
+| 4. Resend invite email, with a console fallback                          | done                    |
+| 5. A read-only store, and the toast that reports a rejected edit         | done                    |
+| 6. `SharePanel`, and the workspace chrome it needed                      | done                    |
+| 7. Two-account manual verification                                       | **open** — the last one |
+| 8. `.env.example`                                                        | done, alongside step 9  |
+| 9. Magic-link sign-in, so step 7 needs no second GitHub account          | done                    |
+
+975 tests, up from 948 at the phase's start. Six new files under `tests/`:
+`permissions.test.ts` (7 cases, pure), `db/accounts.db.test.ts`, `db/designs.db.test.ts`
+(the widened access queries against a real database), `components/share-panel.test.tsx`,
+`components/design-provider.test.tsx`, and the read-only half of `design-store.test.ts`.
+
+**Step 9 was not in the plan, and it exists because step 7 was stuck.** Verifying the
+permission model needs a second account, and requiring a second _GitHub_ account to get one
+made the last acceptance criterion needlessly expensive. Auth.js gains a second provider —
+a magic link over Resend, reusing the transport step 4 already built. The `VerificationToken`
+model the adapter needs was already in the schema from the Auth.js scaffold, so there is no
+migration.
+
+Two details worth keeping:
+
+- **The provider is declared in `auth.ts`, never in `auth.config.ts`.** An email provider
+  needs an adapter to store its token, and Auth.js throws `MissingAdapter` when it finds one
+  without. `proxy.ts` builds its own Auth.js instance from the edge-safe config, which has no
+  adapter on purpose — declaring the provider there would take the middleware down on every
+  request rather than failing at build.
+- **Unconfigured Resend is a working setup, not a broken one.** `email.ts` already logged
+  invites to the console when the keys are absent; the magic link takes the same branch, and
+  for it the console _is_ the delivery mechanism. Signing in as a second account locally
+  needs no mail server, no key, and no second GitHub account.
+
+**Step 7 is the one thing left, and the only thing this phase cannot close by itself.** Every
+branch of `designRoleFor` is unit-tested and the widened `where` clauses are tested against a
+real database, but no second session has driven the gate end to end: invited as viewer,
+promoted to editor, and an uninvited third account confirming 404 rather than 403.
+
+---
+
+## What was already true, which changed the shape of this phase
+
+**`design/storage/designs.ts` needed no restructuring — only wider `where` clauses.** Every
+function already took a `userId` and filtered by it, and single-row writes already used
+`updateMany`/`deleteMany` so the ownership filter and the write are one statement. That
+shape is what made this phase small: a role check is a longer `OR`, not a new access layer.
+The one thing added is `writableBy(userId)`, factored out once a fourth caller needed the
+identical three-branch `OR` — owner, editor-role collaborator, or a public link whose
+ceiling is `"editor"`.
+
+**404-never-403 was already the convention**, and it survives unchanged. `getDesign`
+returning `null` for "not yours" and "does not exist" is what makes an unscoped
+`getDesignAccess` safe to hand back: the role check that follows has not run yet, but
+nothing observable has been returned either.
+
+**There is no registry-snapshot problem to solve.** A recipient resolves a design against
+the same live `CLIENT_REGISTRY` the owner does, because the registry is bundled into the
+client (invariant 12). A shared design does not need a pinned copy of the component
+definitions it references.
+
+**Phase 9 already settled the _other_ sharing axis, and this phase is not it.**
+`docs/MILESTONE-9.md` recorded that viewing a `ShareBundle` link never requires an account
+while forking one into your own does. That is still unbuilt, and still correct. This phase
+is the account-to-account axis, which is a different question with a different answer:
+here, viewing does require an account unless the owner sets `visibility: "public"`.
+
+---
+
+## The path not taken, recorded because it looked reasonable at the time
+
+Realtime collaboration was scoped first as a **self-hosted Python service**, and the chain
+that followed is worth writing down because every link in it was locally sensible.
+
+A self-hosted service cannot reach a Vercel-managed Postgres without a stable egress IP, so
+Postgres moved onto a VPS. A Python service cannot verify an Auth.js session without
+reimplementing its JWE format, so Auth.js was to be replaced with custom OAuth. Next.js then
+followed onto the same VPS to keep the deployment coherent. Four infrastructure decisions,
+each one existing only to support the one before it.
+
+Undoing the root decision collapsed the rest of the chain at once. What was actually being
+proposed was one person maintaining an auth implementation, a database, two deploy targets
+and a new service in a second language — indefinitely, for a capability a managed provider
+already sells. Nothing about hosting changed in the end: Next.js stays on Vercel, Postgres
+stays managed, Auth.js stays.
+
+The reason this belongs in the doc rather than in a commit message: correctly reaching for a
+managed service instead of building one is a judgment call that looks like laziness in a
+diff and like sense in a paragraph. It also means the permission model below is entirely
+independent of which realtime provider Phase 15 picks — it never depended on that choice,
+and the detour never touched it.
+
+---
+
+## The central design
+
+1. **Schema.** `Design` gains `visibility` (`private` | `restricted` | `public`, defaulting
+   to `private`) and a nullable `publicRole`, meaningless unless `visibility` is `public`.
+   `DesignCollaborator` is a join row — `designId`, `userId`, `role` — with
+   `@@unique([designId, userId])` so a person cannot hold two roles on one design, and
+   `@@index([userId])` for "designs shared with me". Both foreign keys cascade on delete.
+2. **`design/storage/permissions.ts` is pure and DB-free.** `designRoleFor(userId, design,
+collaborators)` returns `"owner" | "editor" | "viewer" | null` and touches no database, so
+   every branch is a unit test rather than an integration test. It returns the caller's
+   _ceiling_ rather than two booleans, because `editor` is a strict superset of `viewer`
+   everywhere it is consumed — which the schema's own doc comment on `CollaboratorRole`
+   states, so the type follows the schema rather than inventing a second model of the same
+   thing.
+3. **`getDesign`'s `where` gains an `OR`** across owner, any-role collaborator, and
+   `visibility: "public"` — one query still, still `null` on no access.
+   `saveDesign`/`setVisibility`/`addCollaborator`/`removeCollaborator` share `writableBy`.
+   **`deleteDesign` stays owner-only**, narrower than the rest.
+4. **Server Actions** — `inviteCollaborator`, `removeCollaborator`, `setDesignVisibility` —
+   re-parse their inputs with Zod and re-derive the caller's role through the same
+   `designRoleFor` the page used. A client is not a trust boundary; the panel hiding a
+   control is a courtesy, and the action refusing it is the gate.
+5. **The invite email goes through Resend**, reusing a domain already verified for a sibling
+   project, and falls back to a console log when `RESEND_API_KEY` is absent so local dev
+   never needs a real key. `email.ts` HTML-escapes the design title and the inviter's name:
+   both are user-authored strings landing inside raw HTML that an email client will render,
+   which is markup injection in exactly the way it would be in a browser.
+6. **`shared/infra/accounts.ts` is its own file rather than part of `auth.ts`.** Every test
+   project aliases `@/shared/infra/auth` to a stub, because importing the real module pulls
+   in `next-auth`, which resolves `next/server` through an export condition only Next's
+   bundler sets up. An email→user lookup living there would have been silently untestable —
+   which is what happened first, and is why the file exists.
+7. **A read-only design is the same board with `dispatch` disabled, not a second rendering
+   path.** `createDesignStore` takes `readOnly`, and `dispatch`/`undo`/`redo`/`setWorkload`
+   return without touching the document. The store _describes_ the rejection rather than
+   acting on it — `readOnlyRejection` carries the attempted action's label and a monotonic
+   `seq` — so it stays driveable with no React and no toast library mounted at all.
+   `DesignProvider` is the single place that turns a rejection into something a person sees.
+8. **`SharePanel` is a centered Dialog**, deliberately not the Popover convention
+   `traffic-control.tsx` and `findings-summary.tsx` follow. Those two are adjusted _while
+   watching the board react_, which is why they hover beside it; sharing says nothing about
+   the canvas. Its shape borrows from the Google Docs share dialog: the title names the
+   design, "People with access" lists the owner and every collaborator with an avatar and a
+   role, "General access" is one dropdown with the current choice described beneath it
+   rather than three stacked radios, and the footer carries Copy link.
+
+   **Visibility is a draft until Save.** The first version committed on the radio's change
+   event, which made a misclick on "Public" instantly a live public link — the exact mistake
+   this surface most needs to not make easy. Inviting and removing still commit immediately,
+   because each already has its own button; the control that needed a confirm step was the
+   one that acted on mere selection.
+
+   Every outcome reports through a toast, success and failure alike, with one exception:
+   a clipboard refusal is logged to the console and not shown, since it is nothing the
+   reader did and the link is in the address bar regardless.
+
+9. **The account controls moved out of the inspector into a page header**, and the inspector
+   became a collapsible `Sidebar`. Both are consequences of the phase rather than its
+   subject: a "View only" badge and a `SharePanel` need somewhere to live that does not
+   vanish when the inspector is collapsed.
+
+---
+
+## Decisions confirmed at the gate
+
+| Question                                                | Landed                                                                                              | Reasoning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inviting an email with no account                       | **Confirmed: it fails with a clear message.** No pending-invite row, no resolve-on-first-sign-in.   | `User.email` is already `@unique`, so the lookup is one query. A pending-invite table plus a hook into the sign-in callback is a second mechanism serving a case that cannot arise yet — there are no external users. Adding it later is additive and touches nothing built here.                                                                                                                                                                                                                                                                                      |
+| Who can delete a design                                 | **Confirmed: the owner alone**, unlike every other mutation.                                        | An editor can change every field of a design, and the history timeline makes that recoverable within a session. Removing the row is not recoverable by anything. Recorded as an assumption in the plan and kept deliberately, not by omission — `deleteDesign`'s own doc comment says so where someone would go to change it.                                                                                                                                                                                                                                          |
+| Self-hosted realtime, or a managed provider             | **Confirmed: managed.** No hosting changes at all.                                                  | See "The path not taken" above. The permission model does not depend on the answer either way.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Whether permissions ship before realtime                | **Confirmed: yes, and they did.**                                                                   | Independently valuable — a shared read-only design is useful with no presence layer at all — and it means Phase 15 builds on a permission model that has already been exercised rather than on one invented alongside it.                                                                                                                                                                                                                                                                                                                                              |
+| A viewer's board: same path, or a second one            | **Confirmed: the same path, with `dispatch` disabled.**                                             | Invariant 6 says every design is always simulable and incompleteness never removes availability; a viewer running the simulation exactly as an editor does is that invariant applied to people rather than to documents. A separate read-only renderer would also be a second thing to keep in step with every future board change.                                                                                                                                                                                                                                    |
+| The inspector: `Sidebar`, or a backdrop-less `Sheet`    | **Confirmed: `Sidebar`.** `Sheet` is still used — it is what `Sidebar`'s own mobile branch renders. | `SheetContent` portals unconditionally, so it cannot be a child of `.workspace`'s grid — and that grid membership is what gives the panel the board's exact vertical band with neither the traffic bar's height nor the timeline's written down anywhere, and what makes it `absolute` rather than viewport-`fixed`. Modality is not the obstacle (`modal={false}` exists); the portal is. Escape-to-dismiss would also collide with Escape meaning "cancel the selection" on a canvas, and `Sidebar` supplies cookie-persisted open state and Cmd/Ctrl+B for nothing. |
+| `SharePanel`: Popover, like its neighbours, or a Dialog | **Confirmed: a centered Dialog**, and visibility commits on Save rather than on change.             | The Popover convention exists for controls you adjust while watching the board respond, which sharing is not. It is also the one surface where a misclick grants a stranger write access — modal is the honest shape, and a Save step means selecting "Public" is a statement of intent rather than an accident. `CLAUDE.md`'s no-modal rule is about node properties, for that same watch-the-board reason, and does not reach this.                                                                                                                                  |
+| Whether the panel displaces or overlays the board       | **Confirmed: overlays.**                                                                            | A width change resizes the Pixi surface and redraws every node, so a panel that displaces makes opening the inspector cost a full re-render of the board. Overlaying costs nothing and the board keeps its full width in both states.                                                                                                                                                                                                                                                                                                                                  |
+
+---
+
+## Done when
+
+- A design's owner can invite someone by email as a viewer or an editor, change either
+  role, remove them, and set the design private, restricted, or public with a role for
+  anyone holding the link.
+- An invited viewer opens the owner's URL, sees the board, runs the simulation, and cannot
+  change the document — with an explanation rather than a control that silently does
+  nothing.
+- An invited editor can change and save the design; only the owner can delete it.
+- An uninvited account gets 404, never 403, on a private or restricted design.
+- Every Server Action re-parses its input and re-derives the caller's role, rather than
+  trusting what the client sent.
+- An invite sends a real email when Resend is configured and logs to the console when it is
+  not, so a fresh clone needs no key.
+- `pnpm check` is green. ✅
+- Both open items in Status are closed. ⬜
+
+## Explicitly out of scope
+
+- **Presence, cursors, node locking and command relay.** The whole realtime half — Phase 15.
+  Nothing here anticipates it beyond not making it harder.
+- **Pending invites for an email with no account.** See the gate table.
+- **Share links.** Still the `ShareBundle` schema and nothing else, exactly as Phase 9 left
+  it. A different axis with a different, already-recorded answer.
+- **CRDT or any merge strategy.** Unchanged: there is deliberately no CRDT, and Phase 15's
+  single-active-editor lock is a narrowing of that stance rather than a reversal of it.
+- **Team accounts, org ownership, billing.** "Team mode and the ownership layer" stays
+  unscheduled. This phase gives a _design_ collaborators; it does not give the product
+  teams.
+- **Any change to the solver, the rules, or the registry.** As with Phase 9, this phase is
+  persistence, authorisation and chrome.
