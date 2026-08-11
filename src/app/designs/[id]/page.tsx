@@ -70,8 +70,10 @@ export default async function DesignPage({ params }: DesignPageProps) {
         role === "viewer" ? undefined : (
           <SharePanel
             designId={id}
+            designTitle={access.title}
             visibility={access.visibility}
             publicRole={access.publicRole}
+            owner={access.owner}
             collaborators={access.collaborators}
           />
         )

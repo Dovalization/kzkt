@@ -179,11 +179,18 @@ export interface DesignAccessCollaborator {
   email: string | null;
 }
 
+export interface DesignAccessOwner {
+  userId: string;
+  name: string | null;
+  email: string | null;
+}
+
 export interface DesignAccess {
   userId: string;
   title: string;
   visibility: DesignVisibility;
   publicRole: CollaboratorRole | null;
+  owner: DesignAccessOwner;
   collaborators: DesignAccessCollaborator[];
 }
 
@@ -195,9 +202,10 @@ export interface DesignAccess {
  * observable to the caller — this is what makes an unscoped read safe to hand
  * back even though the check that follows hasn't run yet. `title` rides along
  * because the one caller that needs to notify someone (`inviteCollaborator`)
- * would otherwise need a second query for it. `collaborators[].name`/`email`
- * ride along the same way for `SharePanel`, which lists them by name — only
- * `designRoleFor` reads `userId`/`role` off these, and it ignores the rest.
+ * would otherwise need a second query for it. `owner` and
+ * `collaborators[].name`/`email` ride along the same way for `SharePanel`,
+ * which lists everyone with access by name — only `designRoleFor` reads
+ * `userId`/`role` off these, and it ignores the rest.
  */
 export async function getDesignAccess(id: string): Promise<DesignAccess | null> {
   const row = await getPrisma().design.findUnique({
@@ -207,6 +215,7 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
       title: true,
       visibility: true,
       publicRole: true,
+      user: { select: { name: true, email: true } },
       collaborators: {
         select: { userId: true, role: true, user: { select: { name: true, email: true } } },
       },
@@ -214,10 +223,15 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
   });
   if (row === null) return null;
 
+  const { user, ...design } = row;
+
   return {
-    ...row,
-    // Prisma nests the joined row under `user`; flattened here so a caller
-    // never has to know a `DesignCollaborator` and a `User` are two tables.
+    ...design,
+    // Prisma nests each joined row under `user`; flattened here so a caller
+    // never has to know a `Design`, a `DesignCollaborator` and a `User` are
+    // three tables. `owner` repeats `userId` rather than making the caller
+    // pair the two — the list `SharePanel` draws is one shape per row.
+    owner: { userId: row.userId, name: user.name, email: user.email },
     collaborators: row.collaborators.map((collaborator) => ({
       userId: collaborator.userId,
       role: collaborator.role,

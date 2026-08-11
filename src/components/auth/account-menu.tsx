@@ -16,23 +16,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { initialsFrom } from "@/shared/lib/initials";
 
 interface AccountMenuProps {
   name: string | null;
   email: string | null;
   image: string | null;
-}
-
-/**
- * The initials the avatar falls back to when there is no picture, or while one
- * is still loading. Two at most: "Guilherme Doval" is GD, a single-word name
- * is its first letter, and an email is the first letter of the local part.
- */
-function initialsFrom(name: string | null, email: string | null): string {
-  const source = name?.trim() ?? email?.split("@")[0] ?? "";
-  const words = source.split(/[\s._-]+/).filter(Boolean);
-  const initials = words.slice(0, 2).map((word) => word[0] ?? "");
-  return initials.join("").toUpperCase() || "?";
 }
 
 /**

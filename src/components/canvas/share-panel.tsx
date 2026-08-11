@@ -2,13 +2,25 @@
 
 import { useState, useTransition } from "react";
 
-import { Globe, Lock, Share2, Users, X } from "lucide-react";
+import { Globe, Link2, Lock, Share2, Users, X } from "lucide-react";
 
 import { inviteCollaborator, removeCollaborator, setDesignVisibility } from "@/app/designs/actions";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/components/ui/toast";
+import { initialsFrom } from "@/shared/lib/initials";
 
 import { FieldSelect } from "./inspector/field-select";
 
@@ -24,10 +36,27 @@ export interface ShareCollaborator {
   email: string | null;
 }
 
+export interface ShareOwner {
+  name: string | null;
+  email: string | null;
+}
+
+/** Declared up here, with the other props types, though `PersonRow` is at the foot — RC008. */
+interface PersonRowProps {
+  name: string | null;
+  email: string | null;
+  /** The collaborator's role, or the literal `"Owner"`, which is not one. */
+  role: Role | "Owner";
+  /** Absent for the owner, who cannot be removed from their own design. */
+  onRemove?: () => void;
+}
+
 interface SharePanelProps {
   designId: string;
+  designTitle: string;
   visibility: Visibility;
   publicRole: Role | null;
+  owner: ShareOwner;
   collaborators: ShareCollaborator[];
 }
 
@@ -47,10 +76,17 @@ const VISIBILITY_OPTIONS: VisibilityOption[] = [
   {
     value: "restricted",
     label: "Restricted",
-    description: "You and the people invited below can open this design.",
+    description: "Only you and the people listed above can open this design.",
   },
   { value: "public", label: "Public", description: "Anyone with the link can open this design." },
 ];
+
+/** `FieldSelect` takes flat `{value,label}`; the descriptions render beneath it. */
+const VISIBILITY_SELECT_OPTIONS = VISIBILITY_OPTIONS.map(({ value, label }) => ({ value, label }));
+
+const DESCRIPTION_OF: Record<Visibility, string> = Object.fromEntries(
+  VISIBILITY_OPTIONS.map((option) => [option.value, option.description]),
+) as Record<Visibility, string>;
 
 const VISIBILITY_ICON: Record<Visibility, typeof Lock> = {
   private: Lock,
@@ -58,47 +94,108 @@ const VISIBILITY_ICON: Record<Visibility, typeof Lock> = {
   public: Globe,
 };
 
-const nameOf = (collaborator: ShareCollaborator): string =>
-  collaborator.name ?? collaborator.email ?? collaborator.userId;
+/** What a role lets you do, phrased to finish "… can now X this design". */
+const ROLE_VERB: Record<Role, string> = {
+  viewer: "open",
+  editor: "edit",
+};
 
 /**
- * Sharing, on the design it's about — Popover convention, matching
- * `traffic-control.tsx`/`findings-summary.tsx`.
+ * Confirmations state the new reach of the design rather than echoing the
+ * option's name back — "Visibility set to restricted" tells a reader nothing
+ * they did not just click.
+ */
+const VISIBILITY_CONFIRMATION: Record<Visibility, string> = {
+  private: "Only you can open this design now",
+  restricted: "Only you and the people you invite can open this design now",
+  public: "Anyone with the link can open this design now",
+};
+
+const nameOf = (person: { name: string | null; email: string | null }): string =>
+  person.name ?? person.email ?? "Unknown";
+
+/**
+ * Sharing, as a centered Dialog rather than the Popover convention
+ * `traffic-control.tsx` and `findings-summary.tsx` follow.
+ *
+ * Those two are controls you adjust *while watching the board react*, which is
+ * the whole reason they hover beside it. Deciding who can open a design is the
+ * opposite: it says nothing about the canvas, it is a short focused errand, and
+ * it is the one surface here where a misclick grants a stranger write access.
+ * Modal is the honest shape for that, and it buys the room a three-field invite
+ * row needs. This is not the modal `CLAUDE.md` rules out — that ban is on node
+ * properties, for the same "watch what it does to everything else" reason that
+ * keeps the other two as popovers.
  *
  * Only ever mounted for an owner or editor (`[id]/page.tsx` computes the
- * role and passes `undefined` for a viewer, per `Workspace`'s `empty:hidden`
- * slot) — the Server Actions this calls enforce the same gate again, but a
- * viewer never sees a form for actions that would just fail.
+ * role and passes `undefined` for a viewer) — the Server Actions this calls
+ * enforce the same gate again, but a viewer never sees a form for actions that
+ * would just fail.
  *
  * Local state is optimistic rather than re-fetched: `revalidatePath` in the
  * actions invalidates the route for the *next* navigation, not this
- * already-mounted popover, so every mutation updates its own list/visibility
+ * already-mounted dialog, so every mutation updates its own list/visibility
  * state directly off the action's result instead of waiting on a refresh
  * that would never arrive while this stays open.
+ *
+ * Every outcome reports through a toast, success and failure alike, and there
+ * is no inline error line. One channel rather than two: a permission change
+ * that silently did not save is the failure worth being loud about, and
+ * splitting the two would have meant a reader learning where to look for each.
+ * A toast also outlives the dialog, which an inline message cannot — Save
+ * closes the dialog, so the confirmation has to survive it.
+ *
+ * **Visibility is a draft until Save.** Picking a radio changes only what the
+ * dialog shows; nothing reaches the database until the button is pressed. The
+ * first version committed on change, which made a misclick on "Public"
+ * instantly a live public link — the exact mistake this surface most needs to
+ * not make easy. Inviting and removing keep committing immediately, because
+ * each already has its own button: the thing that needed confirming was the
+ * one control that acted on mere selection.
  */
 export function SharePanel({
   designId,
+  designTitle,
   visibility,
   publicRole,
+  owner,
   collaborators: initialCollaborators,
 }: SharePanelProps) {
-  const [visibilityState, setVisibilityState] = useState<Visibility>(visibility);
-  const [publicRoleState, setPublicRoleState] = useState<Role>(publicRole ?? "viewer");
+  const [isOpen, setOpen] = useState(false);
+  // What the database holds, and what the radios currently show. They start
+  // equal, diverge as soon as a radio is picked, and meet again on a
+  // successful save — which is also what tells Save whether it has work to do.
+  const [savedVisibility, setSavedVisibility] = useState<Visibility>(visibility);
+  const [savedPublicRole, setSavedPublicRole] = useState<Role>(publicRole ?? "viewer");
+  const [draftVisibility, setDraftVisibility] = useState<Visibility>(visibility);
+  const [draftPublicRole, setDraftPublicRole] = useState<Role>(publicRole ?? "viewer");
   const [collaborators, setCollaborators] = useState(initialCollaborators);
   const [email, setEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<Role>("viewer");
-  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // A public design is the only one whose role means anything, so a changed
+  // role only counts as a change while "Public" is the selection.
+  const hasUnsavedChanges =
+    draftVisibility !== savedVisibility ||
+    (draftVisibility === "public" && draftPublicRole !== savedPublicRole);
+
+  const reportFailure = (message: string) => {
+    toast.add({ title: message, type: "error" });
+  };
+
+  const reportSuccess = (message: string) => {
+    toast.add({ title: message, type: "success" });
+  };
 
   const onInvite = () => {
     const trimmed = email.trim();
     if (!trimmed) return;
-    setError(null);
 
     startTransition(async () => {
       const result = await inviteCollaborator(designId, trimmed, inviteRole);
       if (!result.success) {
-        setError(result.message);
+        reportFailure(result.message);
         return;
       }
       setCollaborators((current) => [
@@ -106,73 +203,114 @@ export function SharePanel({
         { userId: result.data.userId, role: inviteRole, name: null, email: trimmed },
       ]);
       setEmail("");
+      reportSuccess(`${trimmed} can now ${ROLE_VERB[inviteRole]} this design`);
     });
   };
 
   const onRemove = (userId: string) => {
-    setError(null);
+    // Read before the removal below drops the row this needs to name.
+    const removed = collaborators.find((collaborator) => collaborator.userId === userId);
+
     startTransition(async () => {
       const result = await removeCollaborator(designId, userId);
       if (!result.success) {
-        setError(result.message);
+        reportFailure(result.message);
         return;
       }
       setCollaborators((current) =>
         current.filter((collaborator) => collaborator.userId !== userId),
       );
+      reportSuccess(removed ? `${nameOf(removed)} no longer has access` : "Collaborator removed");
     });
   };
 
-  const onVisibilityChange = (next: Visibility) => {
-    setError(null);
+  const onSave = () => {
     startTransition(async () => {
       const result = await setDesignVisibility(
         designId,
-        next,
-        next === "public" ? publicRoleState : undefined,
+        draftVisibility,
+        draftVisibility === "public" ? draftPublicRole : undefined,
       );
       if (!result.success) {
-        setError(result.message);
+        // The draft is left standing on failure: it is what the person asked
+        // for, and discarding it would make them pick it again to retry.
+        reportFailure(result.message);
         return;
       }
-      setVisibilityState(next);
+      setSavedVisibility(draftVisibility);
+      setSavedPublicRole(draftPublicRole);
+      reportSuccess(
+        draftVisibility === "public"
+          ? `Anyone with the link can now ${ROLE_VERB[draftPublicRole]} this design`
+          : VISIBILITY_CONFIRMATION[draftVisibility],
+      );
+      setOpen(false);
     });
   };
 
-  const onPublicRoleChange = (next: Role) => {
-    setError(null);
-    setPublicRoleState(next);
-    startTransition(async () => {
-      const result = await setDesignVisibility(designId, "public", next);
-      if (!result.success) setError(result.message);
-    });
+  /**
+   * Closing without saving throws the draft away rather than keeping it for
+   * next time — a radio still showing "Public" on reopen would be claiming
+   * something about the design that is not true.
+   */
+  const onOpenChange = (next: boolean) => {
+    if (!next) {
+      setDraftVisibility(savedVisibility);
+      setDraftPublicRole(savedPublicRole);
+      setEmail("");
+    }
+    setOpen(next);
   };
 
   const onEmailKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") onInvite();
   };
 
-  const TriggerIcon = VISIBILITY_ICON[visibilityState];
+  const onCopyLink = () => {
+    void navigator.clipboard.writeText(window.location.href).then(
+      () => {
+        reportSuccess("Link copied");
+      },
+      (reason: unknown) => {
+        // Console only, unlike every other failure here. Clipboard access is
+        // refused outside a secure context and under some permission
+        // policies — nothing the reader did and nothing they can act on, and
+        // the link is in the address bar either way.
+        console.error("Could not copy the design link to the clipboard.", reason);
+      },
+    );
+  };
+
+  // The saved state, not the draft — the trigger describes the design as it
+  // stands, and it is visible behind the dialog while a draft is unsaved.
+  const TriggerIcon = VISIBILITY_ICON[savedVisibility];
+  // The draft's, because it labels the control that is editing the draft.
+  const DraftIcon = VISIBILITY_ICON[draftVisibility];
 
   return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
         <Share2 aria-hidden className="size-3.5" />
         Share
         <TriggerIcon aria-hidden className="size-3.5 text-muted-foreground" />
-      </PopoverTrigger>
+      </DialogTrigger>
 
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={8}
-        className="w-96 max-w-none flex-col gap-0 p-0"
-      >
-        <header className="border-b border-border px-4 py-2.5">
-          <span className="text-sm text-foreground">Share this design</span>
-        </header>
+      {/* Wider than the default `sm:max-w-sm`, which the invite row does not
+          fit: an email field, a role select and a button in one line. */}
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          {/* Naming the design is the point: this dialog hands out access to
+              one specific document, and an owner with several open should not
+              have to remember which tab they pressed Share in. */}
+          <DialogTitle className="truncate pr-8">Share “{designTitle}”</DialogTitle>
+          <DialogDescription>
+            Invite people by email, or let anyone with the link in.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="flex flex-col gap-2 border-b border-border p-4">
+        {/* The button sits under the row rather than in it: three controls on
+            one line left the email field too narrow to read an address back. */}
+        <div className="flex flex-col gap-2">
           <div className="flex gap-2">
             <Input
               type="email"
@@ -194,75 +332,125 @@ export function SharePanel({
                 }}
               />
             </div>
-            <Button
-              size="sm"
-              className="shrink-0"
-              disabled={isPending || email.trim().length === 0}
-              onClick={onInvite}
-            >
-              Invite
-            </Button>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Button
+            size="sm"
+            className="self-end"
+            disabled={isPending || email.trim().length === 0}
+            onClick={onInvite}
+          >
+            Invite
+          </Button>
         </div>
 
-        {collaborators.length > 0 && (
-          <ul className="flex max-h-48 flex-col overflow-y-auto border-b border-border">
-            {collaborators.map((collaborator) => (
-              <li key={collaborator.userId} className="flex items-center gap-2 px-4 py-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                  {nameOf(collaborator)}
-                </span>
-                <Badge variant="outline">{collaborator.role}</Badge>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Remove ${nameOf(collaborator)}`}
-                  onClick={() => {
-                    onRemove(collaborator.userId);
-                  }}
-                >
-                  <X aria-hidden className="size-3.5" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Separator />
 
-        <fieldset className="flex flex-col gap-3 p-4">
-          <legend className="sr-only">Who can access this design</legend>
-          {VISIBILITY_OPTIONS.map((option) => (
-            <label key={option.value} className="flex items-start gap-2">
-              <input
-                type="radio"
-                name="visibility"
-                className="mt-1"
-                checked={visibilityState === option.value}
-                onChange={() => {
-                  onVisibilityChange(option.value);
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-foreground">People with access</h3>
+          <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
+            {/* The owner is listed and not removable. Without the row, an
+                editor opening this sees a list that omits the one person who
+                certainly has access — and their own name missing from it. */}
+            <PersonRow name={owner.name} email={owner.email} role="Owner" />
+            {collaborators.map((collaborator) => (
+              <PersonRow
+                key={collaborator.userId}
+                name={collaborator.name}
+                email={collaborator.email}
+                role={collaborator.role}
+                onRemove={() => {
+                  onRemove(collaborator.userId);
                 }}
               />
-              <span className="flex flex-col">
-                <span className="text-sm text-foreground">{option.label}</span>
-                <span className="text-sm text-muted-foreground">{option.description}</span>
-              </span>
-            </label>
-          ))}
+            ))}
+          </ul>
+        </section>
 
-          {visibilityState === "public" && (
-            <div className="ml-6 w-28">
+        <Separator />
+
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-foreground">General access</h3>
+          {/* One dropdown rather than three radios. The three descriptions are
+              mutually exclusive, so stacking them shows two statements that are
+              false about this design for every one that is true. */}
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+              <DraftIcon aria-hidden className="size-4 text-muted-foreground" />
+            </span>
+            <div className="w-36">
               <FieldSelect
-                value={publicRoleState}
-                options={ROLE_OPTIONS}
-                ariaLabel="Role for anyone with the link"
+                value={draftVisibility}
+                options={VISIBILITY_SELECT_OPTIONS}
+                ariaLabel="Who can access this design"
                 onValueChange={(value) => {
-                  onPublicRoleChange(value as Role);
+                  setDraftVisibility(value as Visibility);
                 }}
               />
             </div>
-          )}
-        </fieldset>
-      </PopoverContent>
-    </Popover>
+            {draftVisibility === "public" && (
+              <div className="w-28">
+                <FieldSelect
+                  value={draftPublicRole}
+                  options={ROLE_OPTIONS}
+                  ariaLabel="Role for anyone with the link"
+                  onValueChange={(value) => {
+                    setDraftPublicRole(value as Role);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">{DESCRIPTION_OF[draftVisibility]}</p>
+        </section>
+
+        <DialogFooter className="sm:justify-between">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={onCopyLink}>
+            <Link2 aria-hidden className="size-3.5" />
+            Copy link
+          </Button>
+          <Button size="sm" disabled={isPending || !hasUnsavedChanges} onClick={onSave}>
+            {isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * One line of "People with access": who they are, what they can do, and — for
+ * everyone but the owner — a way to revoke it.
+ *
+ * The email is only shown when there is also a name to distinguish it from,
+ * so a row never prints the same string twice.
+ */
+function PersonRow({ name, email, role, onRemove }: PersonRowProps) {
+  const displayName = nameOf({ name, email });
+
+  return (
+    <li className="flex items-center gap-2.5 py-1">
+      <Avatar size="sm">
+        <AvatarFallback>{initialsFrom(name, email)}</AvatarFallback>
+      </Avatar>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm text-foreground">{displayName}</span>
+        {name && email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
+      </span>
+      <Badge variant="outline">{role}</Badge>
+      {onRemove ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Remove ${displayName}`}
+          onClick={onRemove}
+        >
+          <X aria-hidden className="size-3.5" />
+        </Button>
+      ) : (
+        // A spacer, so the badges of every row line up whether or not the row
+        // ends in a button.
+        <span aria-hidden className="size-6 shrink-0" />
+      )}
+    </li>
   );
 }
