@@ -1,6 +1,6 @@
 # Milestone 17 — Presence, live cursors, and one editor per node
 
-**Scoped 2026-08-11. Not started.**
+**Scoped 2026-08-11. In progress — gate settled 2026-08-12.**
 
 **Goal:** two people open the same `/designs/[id]` and see each other work. Cursors move,
 presence says who is here, a node someone is editing is visibly taken, and a command
@@ -16,7 +16,7 @@ simultaneous editing starts creating collisions to audit.
 
 | Step                                                  | State   |
 | ----------------------------------------------------- | ------- |
-| 0. Gate — the five questions below                    | open    |
+| 0. Gate — the five questions below                    | settled |
 | 1. The WebSocket route, and the Redis state behind it | pending |
 | 2. `src/realtime/` — the client seam                  | pending |
 | 3. Presence and cursors, drawn in Pixi                | pending |
@@ -136,7 +136,60 @@ in `components/canvas/`.
 
 ---
 
-## Decisions to confirm at the gate
+## Step 0 — settled 2026-08-12
+
+Three of the five below were taken as proposed. Two changed, and two assumptions the proposals
+rested on turned out to be wrong.
+
+| Question                                   | Decision                                                        |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| What a lock locks, and when                | **As proposed** — by entity id, acquired on first mutation.     |
+| The cursor publish budget                  | **Changed: 5Hz plus client-side interpolation**, not 10Hz raw.  |
+| Where a relayed command's order comes from | **As proposed** — `INCR`. `createdAt` is descriptive only.      |
+| Whether a viewer joins the room            | **Narrowed: yes, but names follow Phase 16's disclosure rule.** |
+| What happens when the socket drops         | **As proposed** — board editable, presence honest.              |
+
+### Cursor budget — 5Hz, and interpolate
+
+Halves the metered cost of the thing that dominates it: roughly 36k commands per hour for a
+pair of continuously-moving pointers rather than 72k, and less again at any real duty cycle.
+
+It is not only cheaper. Interpolating between received positions in the Pixi layer also
+absorbs network jitter, which a raw stream renders as stutter however fast it is published —
+so 5Hz interpolated generally reads smoother than 10Hz raw, for about fifteen lines. The cost
+to know about: interpolation always renders slightly in the past, so if it ever feels laggy
+the fix is to raise the rate, not to add more smoothing.
+
+### Viewers — present, but named only to editors
+
+Taken as proposed except for whose name travels. A viewer gets a cursor and a presence entry,
+because seeing who is reviewing a design is most of what presence is for. **Name and avatar go
+only to editors and the owner**, exactly as `listHistory`'s authorship does; below that, a
+person shows as an anonymous cursor.
+
+One rule across the app rather than two, and the case that forces it is the same one Phase 16
+found: `visibility: "public"` means anyone with the link is in the room, and the proposal as
+written would have broadcast the identity of everyone who opened it to everyone else who had.
+
+### Two assumptions the scoping got wrong
+
+**`maxDuration` is configurable far past the default.** The scoping treated the socket ceiling
+as a hard, short cap — "reconnect-and-resync is step 2 work, not a step 6 discovery" — on the
+basis that Vercel documents no WebSocket exemption. True, but the App Router's own duration
+example is `export const maxDuration = 1800`, thirty minutes. Reconnect is therefore a rare
+event rather than a routine one, which makes the recent-command buffer smaller and less
+load-bearing than the message-layer section assumes. It does not remove the fallback path —
+that still has to exist and be tested — it changes how often it is reached. Step 1 measures the
+real behaviour before the buffer length is chosen, as already required.
+
+**The API is `experimental_upgradeWebSocket`** from `@vercel/functions`, which needs the `ws`
+package present. It is an ordinary route handler returning the upgrade, which is exactly the
+shape the auth argument for choosing Vercel assumed — so that argument survives contact with
+the actual API rather than merely sounding right.
+
+---
+
+## Decisions as proposed at scoping, kept for the reasoning
 
 | Question                                       | Proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
