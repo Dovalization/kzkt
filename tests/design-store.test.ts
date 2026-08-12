@@ -1232,6 +1232,39 @@ describe("a node somebody else is editing", () => {
     warned.mockRestore();
   });
 
+  /**
+   * The combination two live sessions broke, which neither half's own tests
+   * reach: confirm somebody else's edit, THEN take back your own.
+   *
+   * `confirmedPatch` renumbers local work up to make room, and `rollbackPatch`
+   * reverses the trailing run of it. Each is tested alone and each passes; what
+   * has to hold is that after the renumbering, this client's own unsaved entry
+   * is still above `persistedThrough` and still reachable by the rollback.
+   */
+  it("still takes back its own edit after somebody else's lands first", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "mine");
+
+    design.getState().confirmRemote([
+      {
+        ref: "theirs",
+        command: scaleClient(9),
+        label: "theirs",
+        logPosition: 1,
+        createdAt: "2026-08-12T00:00:00.000Z",
+      },
+    ]);
+    // Mine moved up behind theirs, and is still unsaved.
+    expect(pendingHistory(design.getState()).map((each) => each.label)).toEqual(["mine"]);
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+    expect(design.getState().history.map((each) => each.label)).toEqual(["theirs"]);
+    // And theirs is untouched.
+    expect(design.getState().design.nodes[0]?.replicas).toBe(9);
+  });
+
   /** A design with no room has no locks, and must behave exactly as before. */
   it("is unaffected when there is no room", () => {
     const design = store();
