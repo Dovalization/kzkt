@@ -1,12 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createRealtimeStore,
-  isLockedByAnother,
-  othersIn,
-  type RealtimeState,
-  roomUrl,
-} from "@/realtime/store";
+import { createRealtimeStore, otherUsersInRoom, roomUrl } from "@/realtime/store";
 
 import type { ClientMessage, ServerMessage } from "@/realtime/message";
 
@@ -521,30 +515,12 @@ describe("locks", () => {
 });
 
 describe("reading the room", () => {
-  const state = (overrides: Partial<RealtimeState>): RealtimeState =>
-    ({
-      status: "open",
-      participants: [],
-      cursors: new Map(),
-      locks: new Map(),
-      seenLogPosition: 0,
-      ...overrides,
-    }) as RealtimeState;
-
   it("leaves you out of the roster, including your other tab", () => {
     const mine = { ...participant("c1"), userId: "me" };
     const otherTab = { ...participant("c2"), userId: "me" };
     const someone = { ...participant("c3"), userId: "them" };
 
-    expect(othersIn([mine, otherTab, someone], "me")).toEqual([someone]);
-  });
-
-  it("does not call your own lock a refusal", () => {
-    const locks = new Map([["node-a", "mine"]]);
-
-    expect(isLockedByAnother(state({ locks }), "node-a", "mine")).toBe(false);
-    expect(isLockedByAnother(state({ locks }), "node-a", "theirs")).toBe(true);
-    expect(isLockedByAnother(state({ locks }), "node-b", "theirs")).toBe(false);
+    expect(otherUsersInRoom([mine, otherTab, someone], "me")).toEqual([someone]);
   });
 });
 

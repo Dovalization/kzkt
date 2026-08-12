@@ -8,7 +8,7 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { othersIn } from "@/realtime/store";
+import { otherUsersInRoom } from "@/realtime/store";
 import { initialsFrom } from "@/shared/lib/initials";
 import { cursorColourFor, toCssColour } from "@/shared/lib/palette";
 
@@ -42,7 +42,7 @@ interface PresenceRosterProps {
 
 export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
   const participants = useRealtime((state) => state.participants, NOBODY);
-  const others = othersIn(participants, selfUserId);
+  const others = otherUsersInRoom(participants, selfUserId);
 
   // Nothing at all when you are alone, rather than an empty slot that shifts
   // the header's contents the moment somebody arrives.

@@ -474,15 +474,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
  * them here would leave a roster of three beside four cursors, and pick one of
  * the two colours to stand for both.
  */
-export const othersIn = (participants: readonly Participant[], selfUserId: string): Participant[] =>
-  participants.filter((each) => each.userId !== selfUserId);
-
-/** Whether somebody else holds this entity. Your own lock is not a refusal. */
-export const isLockedByAnother = (
-  state: RealtimeState,
-  entityId: string,
-  selfConnectionId: string,
-): boolean => {
-  const holder = state.locks.get(entityId);
-  return holder !== undefined && holder !== selfConnectionId;
-};
+export const otherUsersInRoom = (
+  participants: readonly Participant[],
+  selfUserId: string,
+): Participant[] => participants.filter((each) => each.userId !== selfUserId);
