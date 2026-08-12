@@ -480,35 +480,42 @@ describe("locks", () => {
     realtime.getState().disconnect();
   });
 
-  it("refreshes only what it actually holds", () => {
+  /**
+   * Refreshing is the SERVER's job, and this pins that it is not done here.
+   *
+   * It used to be: a 7s timer against a 15s lease, which Chrome throttles to
+   * about once a minute the moment its tab is backgrounded — so switching tabs
+   * silently dropped every lock you held while you were still connected, and
+   * the next person to touch the node was granted it. The session refreshes
+   * from its own heartbeat now, where no browser can stop the clock.
+   */
+  it("never refreshes from the browser, whatever it holds", () => {
     const realtime = store();
     latest().onopen?.();
-
     realtime.getState().requestLock("node-a");
     latest().deliver({ kind: "lockResult", entityId: "node-a", granted: true });
-    realtime.getState().requestLock("node-b");
-    latest().deliver({ kind: "lockResult", entityId: "node-b", granted: false });
 
-    vi.advanceTimersByTime(7_000);
+    vi.advanceTimersByTime(120_000);
 
-    expect(
-      latest().sent.filter((each) => each.kind === "lock" && each.intent === "refresh"),
-    ).toEqual([{ kind: "lock", entityId: "node-a", intent: "refresh" }]);
+    expect(latest().sent.some((each) => each.kind === "lock" && each.intent === "refresh")).toBe(
+      false,
+    );
     realtime.getState().disconnect();
   });
 
-  it("stops refreshing one it gave up", () => {
+  it("tells the room when it gives one up", () => {
     const realtime = store();
     latest().onopen?.();
     realtime.getState().requestLock("node-a");
     latest().deliver({ kind: "lockResult", entityId: "node-a", granted: true });
 
     realtime.getState().releaseLock("node-a");
-    vi.advanceTimersByTime(7_000);
 
-    expect(latest().sent.some((each) => each.kind === "lock" && each.intent === "refresh")).toBe(
-      false,
-    );
+    expect(latest().sent).toContainEqual({
+      kind: "lock",
+      entityId: "node-a",
+      intent: "release",
+    });
     realtime.getState().disconnect();
   });
 });

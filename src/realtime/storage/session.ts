@@ -122,6 +122,23 @@ export async function openSession(
 
   connection.heartbeat = setInterval(() => {
     void room.heartbeat(designId, self);
+    /*
+     * And the locks this connection holds, refreshed HERE rather than by the
+     * client.
+     *
+     * The client used to do it on a 7s timer against a 15s lease, which Chrome
+     * throttles to roughly once a minute the moment its tab is backgrounded —
+     * so switching tabs silently dropped every lock you held while you were
+     * still connected, and the next person to try the node was granted it.
+     * Found with two sessions; presence hid the same shape by already being
+     * refreshed from here.
+     *
+     * The server has no such problem, already runs this interval, and already
+     * knows exactly what this connection holds.
+     */
+    for (const entityId of connection.locks) {
+      void room.refreshLock(designId, entityId, self.connectionId);
+    }
   }, HEARTBEAT_MS);
 
   const receive = async (raw: string) => {

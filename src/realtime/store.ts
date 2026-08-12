@@ -42,9 +42,6 @@ const CURSOR_INTERVAL_MS = 200;
 /** Backoff between reconnect attempts, in ms. Flat after the last one. */
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
 
-/** Half the lock TTL, so one lost refresh does not drop a lock somebody holds. */
-const LOCK_REFRESH_MS = 7_000;
-
 export type RealtimeStatus =
   /**
    * Nothing is connected and nothing is trying: no `REDIS_URL`, the server said
@@ -164,7 +161,14 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       cursorTimer: ReturnType<typeof setInterval> | null;
       /** Newest position since the last publish, or `undefined` for "left the board". */
       pendingCursor: { at: CursorPoint | undefined } | null;
-      lockRefresh: ReturnType<typeof setInterval> | null;
+      /**
+       * Entities this client holds, so a release can be honest about what it
+       * is giving up. NOT refreshed from here: a browser timer is throttled the
+       * moment its tab is backgrounded, and a lease governed by that would drop
+       * every lock you hold whenever you looked at something else. The session
+       * refreshes them server-side, where it already runs a heartbeat and
+       * already knows what this connection took.
+       */
       held: Set<string>;
       /**
        * Whether this store is supposed to have a connection — `connect()` to
@@ -190,7 +194,6 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       retry: null,
       cursorTimer: null,
       pendingCursor: null,
-      lockRefresh: null,
       held: new Set(),
       running: false,
       hasOpened: false,
@@ -353,10 +356,6 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.pendingCursor = null;
         send({ kind: "cursor", ...(pending.at === undefined ? {} : { at: pending.at }) });
       }, CURSOR_INTERVAL_MS);
-
-      live.lockRefresh = setInterval(() => {
-        for (const entityId of live.held) send({ kind: "lock", entityId, intent: "refresh" });
-      }, LOCK_REFRESH_MS);
     };
 
     return {
@@ -440,10 +439,8 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.running = false;
         if (live.retry !== null) clearTimeout(live.retry);
         if (live.cursorTimer !== null) clearInterval(live.cursorTimer);
-        if (live.lockRefresh !== null) clearInterval(live.lockRefresh);
         live.retry = null;
         live.cursorTimer = null;
-        live.lockRefresh = null;
         live.held.clear();
         live.pendingCursor = null;
         for (const each of live.relayed.values()) {
