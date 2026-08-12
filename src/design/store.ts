@@ -80,10 +80,16 @@ export interface DesignStoreState {
    * starts at the beginning, and the position before `history[0]` for one seeded
    * with a window of a longer persisted log (`docs/MILESTONE-16.md`).
    *
-   * A window is what stops the store from holding ten thousand entries and
-   * copying them on every dispatch. The cost is that `history[0]` is no longer
-   * position 1, so every place that turned an index into a position has to go
-   * through this instead of assuming.
+   * The window exists to bound the PAGE PAYLOAD, not the edit loop: a seeded
+   * entry serialises to ~146 bytes, so a ten-thousand-entry log is 1.4 MB into
+   * every load, against 29 KB for a window of two hundred. Dispatch itself does
+   * not care — the array copy is pointers, measured at 0.0067 ms per dispatch
+   * even at five thousand entries. An earlier draft of this comment claimed the
+   * opposite and was wrong; `docs/MILESTONE-16.md` has the numbers.
+   *
+   * The cost of having one is that `history[0]` is no longer position 1, so
+   * every place that turned an index into a position has to go through this
+   * instead of assuming.
    */
   basePosition: number;
   design: Design;

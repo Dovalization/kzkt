@@ -37,7 +37,14 @@ import type { PrismaClient } from "@prisma/client";
  */
 const SNAPSHOT_INTERVAL = 50;
 
-/** How much of the log a client is seeded with. The rest is paged by the panel. */
+/**
+ * How much of the log a client is seeded with. The rest is paged by the panel.
+ *
+ * Sized against the page payload, which is what a window actually saves: a
+ * seeded entry is ~146 bytes serialised, so this is 29 KB against 1.4 MB for a
+ * ten-thousand-entry log. The edit loop is not the reason — dispatch copies
+ * pointers and stays under 0.007 ms even at five thousand entries.
+ */
 export const WINDOW_SIZE = 200;
 
 export interface HistoryAuthor {
@@ -175,10 +182,8 @@ export async function designAtPosition(designId: string, logPosition: number): P
 /**
  * The tail of the log plus the design it starts from, for seeding a client.
  *
- * A window rather than the whole log because the store copies `history` on every
- * dispatch — seeding ten thousand entries would put a ten-thousand-element copy
- * in the path of every keystroke, which is the thing the phase's own Done-when
- * list forbids. The panel pages the rest.
+ * A window rather than the whole log to bound what every page load carries —
+ * see `WINDOW_SIZE`. The panel pages the rest.
  *
  * The client is handed a resolved `base`, never a snapshot: that is what keeps
  * this file's snapshot convention from escaping it.

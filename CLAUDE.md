@@ -42,7 +42,7 @@ a number against reality.
 | `docs/MILESTONE-13.md`  | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
 | `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
 | `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
-| `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Scoped, not started.    |
+| `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Scoped, not started.               |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
@@ -384,10 +384,16 @@ Don't resolve these silently — flag them.
   purpose, with "revisit if it actually bites" attached.
 
   It bit. Phase 14 made a design a shared document, and a shared document with no record of
-  who changed it is a different product from a private scratchpad. Phase 16 persists an
-  append-only authored log and lets the owner revert to a point in it. Both original reasons
-  return as that phase's actual work rather than being waved off — the bound, and what
-  truncation does to `base` and to the snapshots replay starts from. See
+  who changed it is a different product from a private scratchpad. **Phase 16 shipped it
+  (2026-08-11):** a `design_history` table, written in the same transaction as the `design`
+  column so the two cannot disagree, an authored panel that withholds names below `editor`,
+  and an owner revert that is an ordinary `Command` and so is itself revertible.
+
+  Both original reasons came back as real work, and one of them dissolved. **The bound is
+  gone** — commands are 81–314 bytes, so ten thousand edits is about five megabytes and
+  storage was never the constraint. What is bounded instead is the READ: the panel pages, and
+  the store seeds a 200-entry window. That is also where the snapshot interaction turned up —
+  not in truncation, which no longer happens, but in how much of the log a client holds. See
   `docs/MILESTONE-16.md`
 
 - ~~**Circuit breaking, and where it belongs.**~~ — **resolved (2026-08-03).** The

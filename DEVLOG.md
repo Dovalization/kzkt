@@ -2248,3 +2248,116 @@ exercised. Verified by adding a fourteenth command and watching TypeScript rejec
 
 1031 tests, up from 985 at the phase's start — measured by checking out `f85fa0c` and running
 them, rather than by remembering. Phase 15 is closed.
+
+## Phase 16 — Document history: persisted, authored, revertible
+
+A design's edit log used to die with the tab. It now lives in Postgres, carries a name and a
+timestamp on every entry, and the owner can put the document back to any point in it. Phase 14
+made a design a shared thing; a shared thing with no record of who changed it is a different
+product from a private scratchpad.
+
+### The gate expected a bound, and measuring it removed the need for one
+
+The 2026-08-02 decision not to persist history gave two reasons, and this phase was supposed to
+pay both: the log needs a length bound, and the bound interacts with the 50-entry snapshot
+interval. The first dissolved on contact with a number. A `setReplicas` command serialises to 81
+bytes, `setParam` to 97, `addNode` to 142, `removeNode`'s inverse batch to 314 — so ten thousand
+edits is about five megabytes, and storage is not the constraint. A bound would have bought
+three complications for a problem nobody has: `base` stops meaning "as created" and needs
+rewriting, revert loses its reach, and truncation has to respect snapshots or strand entries
+with nothing to replay from.
+
+**So the read is bounded instead.** The panel pages; the store seeds a window. Which is where
+the snapshot objection turned out to actually live — not in truncation, which never happens
+now, but in how much of the log a client holds.
+
+### Three questions the gate did not ask
+
+Each surfaced from working the chosen shape through, and each changed the schema or the store.
+
+`logPosition` is per-session in Phase 15 — `history.length + 1`, restarting at 1 every reload.
+Persisted, it has to identify one entry for the document's life. Fixed by seeding the store from
+the persisted log, so session positions _are_ persisted positions and `undoesLogPosition` needs
+no translation. That is the half that would have got ugly: an undo can name an entry written
+last week by somebody else.
+
+Seeding the whole log is too much to send, so it seeds a window — and a window means `designAt`
+can no longer assume `history[0]` is position 1. `basePosition` is that arithmetic, and it
+reached the timeline and the diff panel too.
+
+A client holding a window cannot build inverses for entries outside it, so **revert is computed
+server-side** and handed back as a command to dispatch. Which turned out to be the better shape
+anyway: revert stays an ordinary forward command that lands in the log as its own authored
+entry, and nothing needed a second write path.
+
+### One thing the scope did not name, and should have
+
+Two people can already edit a design sequentially — Phase 14 shipped collaborators. Without a
+check, the second writer's commands get appended after the first's despite having been computed
+against a design that has since moved, and the log stops replaying to the stored design. A
+revert built from that log lands somewhere nobody asked for.
+
+So a save carrying history entries **also carries the log tip it was computed against**, and a
+mismatch refuses the whole save with a 409 and a toast telling the person to reload. That is not
+a merge and not a step toward one; it is declining to write a record that would be wrong.
+
+The design and its entries go in one transaction for the same reason. `saveDesign` reads the
+stored design inside it — which is both the ownership check and, conveniently, exactly the
+pre-state `appendHistory` needs for its snapshot rows, so nothing extra has to be sent.
+
+### Two conventions for `snapshot`, on purpose
+
+The store's snapshot holds the design AFTER its own entry. The persisted one holds the design
+BEFORE. Not an oversight: a persisted log has to be able to express _the design as created_, and
+an after-the-entry snapshot cannot, because there is no entry zero to hang one on. Writing one on
+position 1 under the before-convention gives it for free.
+
+They never meet. `historyWindow` hands a client a resolved `Design`, so the boundary where the
+conventions differ is one file.
+
+### The measurement disproved this phase's own reasoning
+
+"Writing history does not make the canvas feel slower — measured, not assumed" was on the
+Done-when list, and measuring it found that the reason given for the window was wrong. The claim
+— written here, in `store.ts`, and in a commit message — was that `history` is copied on every
+dispatch, so ten thousand entries would put a ten-thousand-element copy in the path of every
+keystroke.
+
+True, and irrelevant: the copy is of pointers. **0.0067 ms per dispatch at five thousand
+entries**, against 0.0023 at zero. The timeline, the other thing keyed on `history`, recomputes
+its twenty-four points in **3.2 ms at twenty thousand** — and it sits behind `useDeferredValue`.
+
+What the window actually saves is the page payload: a seeded entry is 146 bytes, so a
+ten-thousand-entry log is **1.4 MB** into every load against **29 KB** for two hundred. Same
+conclusion, different reason, and the wrong reason would have sent the next person to optimise
+an edit loop that has nothing to win.
+
+### Two things only found by opening it as somebody else
+
+Both invisible to the suite, both about what the UI _says_ rather than what it returns.
+
+Opening the panel as a viewer showed a **column of `?` avatars** — `initialsFrom(null, null)`'s
+placeholder on every row, since a viewer is served no authorship at all. It reads as "unknown
+person" where the truth is "not shown to you". The slot renders nothing now.
+
+And the revert control was `hidden group-hover:inline-flex`, which is `display: none` — out of
+the tab order entirely, so a keyboard user could never reach revert. Found because the
+automated click landed on the overlay behind it, which is the same fact from the other side.
+
+The confirmation names names for a related reason: "3 changes by other people" is the line
+someone clicks past, and "Includes work by Bob Mercer" is the one that makes them wonder whether
+to say something first. The reverter is excluded from that list — seeing your own name in it is
+noise that dilutes the point.
+
+### Renamed once, early
+
+`DesignRevision` was wrong and got called out. In Google Docs a _revision_ is a stored version
+of the document; a row here is one change — a command, not a state. It is `DesignHistoryEntry` /
+`design_history`, matching the in-memory `HistoryEntry` it is the persisted form of, and the
+reads read better for it: `listHistory`, `historyWindow`, `appendHistory`. The migration was
+regenerated rather than followed by a rename, since it had only ever run on two local databases.
+
+1040 tests and 68 database tests, up from 1031 and 41 — measured by checking out `b0204f2` and
+running both, not remembered. Almost all of the growth is in `tests/db/`, which is where a
+phase about persistence and authorization ought to put it, and which `pnpm check` does not run.
+Phase 16 is closed.

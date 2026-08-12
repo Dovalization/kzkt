@@ -1,6 +1,6 @@
 # Milestone 16 — Document history: persisted, authored, revertible
 
-**Scoped 2026-08-11. In progress — gate settled 2026-08-11.**
+**Scoped 2026-08-11. Closed 2026-08-11.**
 
 **Goal:** a design gets a record of what happened to it and who did it, surviving a reload,
 readable by anyone with access. The owner can revert the document to any point in that
@@ -24,7 +24,7 @@ The audit trail should exist before simultaneous editing makes edits collide, no
 | 2. Writing to it, without slowing the canvas down          | done    |
 | 3. The history panel — who did what, when                  | done    |
 | 4. Owner revert                                            | done    |
-| 5. Verification                                            | pending |
+| 5. Verification                                            | done    |
 
 ---
 
@@ -86,11 +86,11 @@ complications — `base` stops meaning "as created" and has to be rewritten, rev
 reach, and truncation has to respect the snapshot interval or strand entries with nothing to
 replay from.
 
-**What actually bites first is the read**, and it bites whatever the retention rule is: loading
-ten thousand rows to render a panel, and holding them in a store whose `history` array is
-copied on every dispatch. So the bound goes there instead — the panel pages, and the store
-holds a window (below). Revisit when a real design's log crosses a few thousand rows, or when
-the design page's load time moves.
+**What actually bites first is the read**, and it bites whatever the retention rule is: every
+page load would serialise the whole log into its payload, and the panel would render all of
+it. So the bound goes there instead — the panel pages, and the store holds a window (below).
+Revisit when a real design's log crosses a few thousand rows, or when the design page's load
+time moves.
 
 ### Disclosure — the record for everyone, the names for editors
 
@@ -125,20 +125,32 @@ position 200 collide on the constraint rather than silently interleaving. That i
 write and a reload, which is the right outcome for this phase. Concurrent assignment is
 Phase 17's problem, and this constraint is what makes it a visible one.
 
-### Seeding the whole log would make the canvas slower
+### Seeding the whole log costs something, ~~and the guess about what was wrong~~
 
-`history` is copied on every dispatch, and the timeline's `useMemo` keys on it. Seeding ten
-thousand entries means a ten-thousand-element copy per keystroke — the exact thing the
-Done-when list forbids.
-
-**So the store seeds a window, not the log**: the entries back to the snapshot at or before the
+**The store seeds a window, not the log**: the entries back to the snapshot at or before the
 last N, with `base` set to that snapshot. `designAt` stays correct inside the window, and
 positions stay real. This is where the 2026-08-02 decision's "the bound interacts with the
 snapshot interval" objection actually lands — not on truncation, which is gone, but on how much
 of the log a client holds.
 
-It does mean `designAt` stops being able to assume `history[0]` is position 1. That index
+It means `designAt` stops being able to assume `history[0]` is position 1. That index
 arithmetic is step 2's work.
+
+**Why** was argued from the wrong place, and step 5 measured it. The claim made here, in
+`store.ts` and in a commit message was that `history` is copied on every dispatch, so ten
+thousand entries would put a ten-thousand-element copy in the path of every keystroke. That is
+true and it does not matter: the copy is of pointers, and it measures at **0.0067 ms per
+dispatch at five thousand entries** against 0.0023 ms at zero — 0.04% of a frame. The timeline,
+the other thing keyed on `history`, recomputes its twenty-four points in **3.2 ms at twenty
+thousand entries**, and it is behind `useDeferredValue` anyway.
+
+What the window actually saves is the **page payload**. A seeded entry serialises to 146 bytes,
+so a ten-thousand-entry log is **1.4 MB** into every load of the design page, against **29 KB**
+for a window of two hundred. That is the reason, and `WINDOW_SIZE` is sized against it.
+
+Recorded rather than quietly corrected because the wrong reason was load-bearing in three
+places and would have justified the wrong follow-up work — tuning the edit loop, where there is
+nothing to win.
 
 ### Revert therefore has to be computed server-side
 
@@ -181,17 +193,41 @@ undo is personal and per-session, the record belongs to the document.
 
 ## Done when
 
-- Every command lands in a persisted, ordered, authored log, and survives a reload.
-- The history panel names who did what and when, including which entries were undos and what
-  they undid.
-- The owner can revert to any point in the record; the revert appears in the record as its own
-  entry, authored by them, and can itself be reverted.
-- A non-owner cannot revert, and the Server Action refuses it rather than the UI merely hiding
-  it.
-- Whatever retention the gate chose is implemented, including what happens to `base` and to
-  snapshots when entries age out.
-- Writing history does not make the canvas feel slower — measured, not assumed.
-- `pnpm check` is green.
+Checked one by one on 2026-08-11. Two are recorded as amended, and one as narrower than it
+sounds.
+
+| Criterion                                                           | Pinned by                                                                                                                                                              |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every command lands in a persisted, ordered, authored log           | **Narrower than it sounds — see below.** `history.db.test.ts` for numbering, authorship and the cascade; a browser pass for the reload                                 |
+| The panel names who did what and when, and which were undos         | Browser, with two accounts: an owner seeing both names, a viewer seeing neither, and a reversal reading "undid scaled to 6" against its own mark                       |
+| Owner revert, as its own authored entry, itself revertible          | "is itself revertible" in `history.db.test.ts`, and a browser revert past a co-editor's work that landed as entry 8 authored by the reverter                           |
+| A non-owner cannot revert, and the ACTION refuses it                | `revertPlan` refuses an editor and a stranger. The gate moved into storage so this could be tested at all — `auth.ts` is stubbed, so an action-only rule is unprovable |
+| The chosen retention is implemented, including `base` and snapshots | **Amended** — the gate chose no bound, so nothing ages out and there is no `base` rewriting to do                                                                      |
+| Writing history does not make the canvas feel slower — measured     | Measured, and it **disproved this phase's own stated reason for the window**. Numbers above                                                                            |
+| `pnpm check` is green                                               | Green, plus `pnpm test:db` (68), which `check` does not run                                                                                                            |
+
+### Narrower — "every command"
+
+Two exclusions, both deliberate, neither obvious from the sentence.
+
+**A scenario's row keeps no log.** It is scratch state for an attempt, not a shared document
+with a record, so `design-provider.tsx` sends no entries for a `"scenario"` scene.
+
+**A refused save keeps its entries pending rather than dropping them**, and if the tab closes
+first they are lost from the record while the design column may already hold their effect —
+`saveDesign` refuses whole, so in practice both are lost together and the log stays consistent
+with the design. What cannot happen is the log and the design disagreeing, which is the
+property revert depends on.
+
+### Amended — retention, `base` and snapshots
+
+The criterion presupposed a bound. Step 0 chose not to have one, so "what happens to `base` and
+to snapshots when entries age out" has no answer to implement: nothing ages out, `base` keeps
+meaning the design as created, and snapshots stay a pure read optimisation.
+
+What got built in its place is the thing the bound was standing in for — a bounded READ. The
+panel pages, and the store seeds a window. That is where the snapshot interaction the 2026-08-02
+decision worried about actually turned up.
 
 ## Explicitly out of scope
 
