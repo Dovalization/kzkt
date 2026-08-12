@@ -70,6 +70,37 @@ export const CursorPoint = z.object({ x: z.number(), y: z.number() });
 export type CursorPoint = z.infer<typeof CursorPoint>;
 
 /**
+ * A command that is in Postgres, with the position Postgres gave it.
+ *
+ * **The relay does not allocate positions and cannot** — step 2.5. `logPosition`
+ * is a durable column under `@@unique([designId, logPosition])`, decided by
+ * `appendHistory` inside the same transaction as the design write, so a number
+ * exists only once the row it belongs to does.
+ *
+ * Carries the command and label as well as the position, rather than being a
+ * bare `{ ref, logPosition }` acknowledgement, for two reasons: the replay
+ * buffer is built from these and a resuming client never saw the live relay,
+ * and a client that joined between somebody's relay and their commit has the
+ * position for a command it does not have.
+ *
+ * That also keeps the server stateless, which Fluid Compute requires — no
+ * instance holds a map from `ref` to the command it was for.
+ */
+export const CommittedEntry = z.object({
+  /** The client-minted id of the live relay this confirms. */
+  ref: z.string(),
+  command: Command,
+  label: z.string(),
+  logPosition: z.number(),
+  /**
+   * Postgres's, passed through. Descriptive only — Fluid Compute runs many
+   * instances whose clocks skew, so `logPosition` is the order.
+   */
+  createdAt: z.string(),
+});
+export type CommittedEntry = z.infer<typeof CommittedEntry>;
+
+/**
  * What a client sends. Deliberately smaller than what it receives: a client
  * says where its pointer is and what it did, and the server decides what that
  * means for everybody else.
@@ -81,11 +112,30 @@ export const ClientMessage = z.discriminatedUnion("kind", [
    */
   z.object({ kind: z.literal("cursor"), at: CursorPoint.optional() }),
   /**
-   * A command the sender has already applied locally. It is relayed, not
-   * validated against the document — the authority for whether it holds is the
-   * Server Action that writes it, and this path only distributes.
+   * A command the sender has already applied locally, for everyone else to
+   * apply straight away. Relayed, not validated against the document — the
+   * authority for whether it holds is the Server Action that writes it, and
+   * this path only distributes.
+   *
+   * **No position.** This is the liveness half of the split settled at step
+   * 2.5: the canvas needs the edit now, and the number identifying it in the
+   * log does not exist until the save lands. `ref` is what ties the two
+   * together — minted by the client, echoed in the `commit` below.
    */
-  z.object({ kind: z.literal("command"), command: Command, label: z.string() }),
+  z.object({
+    kind: z.literal("command"),
+    ref: z.string(),
+    command: Command,
+    label: z.string(),
+  }),
+  /**
+   * "Those commands of mine are durable, and here are their positions."
+   *
+   * Sent by the writer after its own autosave returns, which is the only moment
+   * anybody knows what Postgres assigned. Batched because autosave flushes
+   * `pendingHistory` — several commands can land in one transaction.
+   */
+  z.object({ kind: z.literal("commit"), entries: z.array(CommittedEntry) }),
   /** Ask for, refresh, or give up a lock on one entity. */
   z.object({
     kind: z.literal("lock"),
@@ -122,13 +172,22 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     connectionId: z.string(),
     at: CursorPoint.optional(),
   }),
+  /**
+   * Somebody's edit, to apply to the canvas now. Unlogged until the `committed`
+   * below arrives with its position — see `CommittedEntry`.
+   */
   z.object({
     kind: z.literal("command"),
     connectionId: z.string(),
+    ref: z.string(),
     command: Command,
     label: z.string(),
-    logPosition: z.number(),
-    createdAt: z.string(),
+  }),
+  /** The positions Postgres gave a batch of relayed commands. */
+  z.object({
+    kind: z.literal("committed"),
+    connectionId: z.string(),
+    entries: z.array(CommittedEntry),
   }),
   /**
    * Who holds what. Sent as the whole map rather than a delta: it is small, it
@@ -160,15 +219,13 @@ export const ServerMessage = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("resumed"),
     mustReload: z.boolean(),
-    commands: z.array(
-      z.object({
-        connectionId: z.string(),
-        command: Command,
-        label: z.string(),
-        logPosition: z.number(),
-        createdAt: z.string(),
-      }),
-    ),
+    /**
+     * Committed entries, never live relays: the buffer holds what is durable,
+     * so a resume can only ever hand back edits that survived their save. An
+     * un-committed relay that was in flight during the gap is not replayed and
+     * does not need to be — its writer will commit it, or it never happened.
+     */
+    entries: z.array(CommittedEntry),
   }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

@@ -2,22 +2,20 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   acquireLock,
+  bufferCommitted,
   heartbeat,
   heldLocks,
   join,
   leave,
-  nextLogPosition,
   refreshLock,
-  relayCommand,
   releaseLock,
   replaySince,
   roster,
-  seedSequence,
   subscribe,
 } from "@/realtime/storage/room";
 import { getRedis } from "@/shared/infra/redis";
 
-import type { Participant, ServerMessage } from "@/realtime/message";
+import type { CommittedEntry, Participant, ServerMessage } from "@/realtime/message";
 
 /**
  * The room, against a real Redis — `pnpm dev:up` then `pnpm test:db`, the same
@@ -46,13 +44,18 @@ const participant = (overrides: Partial<Participant> = {}): Participant => ({
   ...overrides,
 });
 
-const commandMessage = (logPosition: number): Extract<ServerMessage, { kind: "command" }> => ({
-  kind: "command",
-  connectionId: "conn-1",
+const entry = (logPosition: number): CommittedEntry => ({
+  ref: `ref-${logPosition.toString()}`,
   command: { op: "setReplicas", nodeId: "api", replicas: logPosition },
   label: `scaled to ${logPosition.toString()}`,
   logPosition,
   createdAt: "2026-08-12T00:00:00.000Z",
+});
+
+const committed = (...positions: number[]): Extract<ServerMessage, { kind: "committed" }> => ({
+  kind: "committed",
+  connectionId: "conn-1",
+  entries: positions.map(entry),
 });
 
 const settle = async (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -106,48 +109,10 @@ describe("presence", () => {
   });
 });
 
-describe("ordering", () => {
-  /**
-   * There is no room process to hold a counter, so the only total order two
-   * clients can agree on is one an atomic operation hands out.
-   */
-  it("hands out strictly increasing positions", async () => {
-    const design = roomId();
-    await seedSequence(design, 0);
-
-    const positions = await Promise.all(Array.from({ length: 20 }, () => nextLogPosition(design)));
-
-    expect([...positions].sort((a, b) => a - b)).toEqual(
-      Array.from({ length: 20 }, (_, index) => index + 1),
-    );
-  });
-
-  it("starts from the database tip rather than from one", async () => {
-    const design = roomId();
-    await seedSequence(design, 847);
-
-    expect(await nextLogPosition(design)).toBe(848);
-  });
-
-  /**
-   * A room already counting must not be reset to the database's idea of the
-   * tip, which is behind by however many commands are in flight.
-   */
-  it("does not reseed a room that is already counting", async () => {
-    const design = roomId();
-    await seedSequence(design, 100);
-    await nextLogPosition(design);
-
-    await seedSequence(design, 100);
-
-    expect(await nextLogPosition(design)).toBe(102);
-  });
-});
-
 describe("the replay buffer", () => {
   it("returns what a client missed, oldest first", async () => {
     const design = roomId();
-    for (const position of [1, 2, 3, 4]) await relayCommand(design, commandMessage(position));
+    await bufferCommitted(design, committed(1, 2, 3, 4));
 
     const missed = await replaySince(design, 2);
 
@@ -156,7 +121,7 @@ describe("the replay buffer", () => {
 
   it("returns nothing when the client is already current", async () => {
     const design = roomId();
-    await relayCommand(design, commandMessage(1));
+    await bufferCommitted(design, committed(1));
 
     expect(await replaySince(design, 1)).toEqual([]);
   });
@@ -168,7 +133,7 @@ describe("the replay buffer", () => {
    */
   it("gives up when the client is older than the buffer reaches", async () => {
     const design = roomId();
-    for (const position of [50, 51, 52]) await relayCommand(design, commandMessage(position));
+    await bufferCommitted(design, committed(50, 51, 52));
 
     expect(await replaySince(design, 3)).toBeNull();
   });
@@ -266,7 +231,7 @@ describe("locks", () => {
  * subtly wrong — a subscribed connection accepts almost nothing else.
  */
 describe("pub/sub", () => {
-  it("delivers a relayed command to a subscriber on another connection", async () => {
+  it("delivers a committed batch to a subscriber on another connection", async () => {
     const design = roomId();
     const received: string[] = [];
     const stop = subscribe(design, (raw) => received.push(raw));
@@ -274,12 +239,15 @@ describe("pub/sub", () => {
     // Subscribing is asynchronous; publishing into a channel nobody has joined
     // yet is a silent no-op, which would make this pass for the wrong reason.
     await settle(150);
-    await relayCommand(design, commandMessage(7));
+    await bufferCommitted(design, committed(7));
     await settle(150);
     stop();
 
     expect(received).toHaveLength(1);
-    expect(JSON.parse(received[0] ?? "{}")).toMatchObject({ kind: "command", logPosition: 7 });
+    expect(JSON.parse(received[0] ?? "{}")).toMatchObject({
+      kind: "committed",
+      entries: [{ logPosition: 7 }],
+    });
   });
 
   it("does not deliver another design's traffic", async () => {
@@ -289,7 +257,7 @@ describe("pub/sub", () => {
     const stop = subscribe(mine, (raw) => received.push(raw));
 
     await settle(150);
-    await relayCommand(theirs, commandMessage(1));
+    await bufferCommitted(theirs, committed(1));
     await settle(150);
     stop();
 

@@ -17,6 +17,24 @@ import type { ComponentDef } from "@/registry/component";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
+ * A command Postgres has taken, with the position it gave it.
+ *
+ * Declared here rather than imported from `@/realtime/message` so this context
+ * stays ignorant of the socket: the relay's `CommittedEntry` is structurally
+ * this, and the direction of knowledge is the same one `RemoteCursor` takes —
+ * the layer that owns the document defines what it will accept, and the seam
+ * in `components/canvas/` does the joining.
+ */
+export interface CommittedCommand {
+  /** The sender's id for the live relay this confirms. */
+  ref: string;
+  command: Command;
+  label: string;
+  logPosition: number;
+  createdAt: string;
+}
+
+/**
  * The document, its history, and what the renderer still owes a repaint.
  *
  * Built on `createStore` from `zustand/vanilla` rather than `create`, which
@@ -179,9 +197,45 @@ export interface DesignStoreState {
    * The position comes from the relay, because that is the only order two
    * clients agree on; it is not this client's to assign.
    */
-  applyRemote: (command: Command, label: string, logPosition: number) => void;
+  /**
+   * Somebody else's edit, applied at once and held UNLOGGED under `ref`.
+   *
+   * The liveness half of step 2.5's split. It has no `logPosition` yet — that
+   * exists only once its writer's save lands — so it cannot go into `history`,
+   * which must stay dense and ordered for `designAt` to slice it.
+   *
+   * The consequence, stated where it can bite: while a preview is outstanding,
+   * `design` is `base + history + previews` and `designAt(tip)` is only the
+   * first two. An undo therefore computes its inverse against a document
+   * missing somebody's in-flight edit. That is safe exactly when the two touch
+   * different entities — which is what step 5's locks guarantee and step 4
+   * alone does not.
+   */
+  applyRemotePreview: (ref: string, command: Command, label: string) => void;
+  /**
+   * File committed entries into the log at the positions Postgres gave them,
+   * applying any that were never previewed.
+   */
+  confirmRemote: (entries: readonly CommittedCommand[]) => void;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadSpec) => void;
+  /**
+   * Remote edits applied to `design` but not yet in `history`, oldest first.
+   *
+   * Keyed by the sender's `ref` so the `committed` that follows can find them.
+   * Never this client's own commands: those are logged the moment they are
+   * dispatched, and their echo is recognised and ignored.
+   */
+  pendingRemote: { ref: string; command: Command; label: string }[];
+  /**
+   * Refs this client minted, for entries it has not seen committed yet.
+   *
+   * The relay publishes to the whole channel and filters only cursors by
+   * sender, so your own command comes back to you. This is how it is
+   * recognised — it is already in `history` from the dispatch that sent it, and
+   * applying it again would double every edit you make.
+   */
+  ownRefs: Map<string, number>;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
@@ -397,6 +451,79 @@ export function createDesignStore(
       });
     };
 
+    /**
+     * File one committed entry, making room for local work that outran it.
+     *
+     * The renumbering is the part worth reading. Local positions are provisional:
+     * a dispatch numbers its entry from what this client believes the tip is, and
+     * two people editing at once both believe the same thing. When somebody
+     * else's edit lands at the position mine assumed, mine move up behind it.
+     *
+     * That is a rebase of NUMBERS, not of content — the commands themselves
+     * commute, which is what step 5's locks are for. It is also what keeps
+     * `expectedTip` correct: after this, `pendingHistory` starts one past what
+     * the server actually holds, so the next save is not spuriously stale.
+     */
+    const confirmOne = (entry: CommittedCommand): void => {
+      const state = get();
+      // Mine. A save that succeeded proves the position I assumed was right —
+      // `expectedTip` would have refused it otherwise — so `markPersisted` has
+      // already done everything there is to do.
+      if (state.ownRefs.has(entry.ref)) return;
+
+      const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
+      const pendingRemote = state.pendingRemote.filter((each) => each.ref !== entry.ref);
+
+      // Already logged: a resume overlaps whatever arrived live during the gap.
+      if (entry.logPosition <= state.persistedThrough) {
+        set({ pendingRemote });
+        return;
+      }
+
+      try {
+        // Applied only if no preview did. A resume, or a client that joined
+        // between somebody's relay and their commit, never saw the live frame.
+        const applied = wasPreviewed
+          ? { design: state.design, dirty: state.dirty }
+          : (() => {
+              const result = applyCommand(state.design, entry.command);
+              return { design: result.design, dirty: mergeDirty(state.dirty, result.dirty) };
+            })();
+
+        const persistedCount = state.persistedThrough - state.basePosition;
+        const shift = entry.logPosition - state.persistedThrough;
+        const renumber = <TTarget extends { logPosition: number }>(target: TTarget): TTarget =>
+          target.logPosition > state.persistedThrough
+            ? { ...target, logPosition: target.logPosition + shift }
+            : target;
+
+        set({
+          design: applied.design,
+          dirty: applied.dirty,
+          pendingRemote,
+          history: [
+            ...state.history.slice(0, persistedCount),
+            {
+              logPosition: entry.logPosition,
+              createdAt: entry.createdAt,
+              command: entry.command,
+              label: entry.label,
+            },
+            // A moved entry keeps its snapshot: that snapshot is the design AFTER
+            // its own command, which is a fact about the command and not about
+            // the number in front of it.
+            ...state.history.slice(persistedCount).map(renumber),
+          ],
+          persistedThrough: entry.logPosition,
+          // The stacks point at positions, so they move with them.
+          undoable: state.undoable.map(renumber),
+          redoable: state.redoable.map(renumber),
+        });
+      } catch (error) {
+        console.error(`confirmRemote: "${entry.label}" did not apply —`, error);
+      }
+    };
+
     return {
       base: seed?.base ?? initial,
       basePosition: seed?.basePosition ?? 0,
@@ -407,6 +534,8 @@ export function createDesignStore(
       // persisted. Undo stacks stay empty either way: the record survives a
       // reload, taking back your own edits does not (`docs/MILESTONE-16.md`).
       persistedThrough: seed?.history.at(-1)?.logPosition ?? seed?.basePosition ?? 0,
+      pendingRemote: [],
+      ownRefs: new Map(),
       undoable: [],
       redoable: [],
       coalesceKey: undefined,
@@ -501,31 +630,35 @@ export function createDesignStore(
         set((state) => ({ persistedThrough: Math.max(state.persistedThrough, logPosition) }));
       },
 
-      applyRemote: (command, label, logPosition) => {
+      applyRemotePreview: (ref, command, label) => {
         const state = get();
-        // Already applied — a resume can overlap with what arrived live, and
-        // replaying a command twice is not idempotent for anything relative.
-        if (logPosition <= state.basePosition + state.history.length) return;
+        // Your own edit, come back around: the relay publishes to the whole
+        // channel and only cursors are filtered by sender. It is already in
+        // `history` from the dispatch that sent it.
+        if (state.ownRefs.has(ref)) return;
+        // Already previewed. A duplicate frame costs nothing to ignore and
+        // replaying a relative command twice is not idempotent.
+        if (state.pendingRemote.some((each) => each.ref === ref)) return;
 
         try {
           const result = applyCommand(state.design, command);
 
           set({
             design: result.design,
-            history: [...state.history, { logPosition, createdAt: now(), command, label }],
-            // The relay ordered it, so the server has it. Left unmarked, this
-            // client's own autosave would send somebody else's command back as
-            // if it were an unsaved local edit.
-            persistedThrough: Math.max(state.persistedThrough, logPosition),
-            // Undo stacks untouched: see the note on the method.
+            pendingRemote: [...state.pendingRemote, { ref, command, label }],
+            // No history entry and no undo stack: it has no position yet, and
+            // it is not this client's work to take back.
             dirty: mergeDirty(state.dirty, result.dirty),
           });
         } catch (error) {
-          // A relayed command that does not hold against this document means
-          // the two have diverged, which no amount of retrying fixes. Loud, and
-          // scoped to the one command — the throw happens before `set`.
-          console.error(`applyRemote: "${label}" did not apply —`, error);
+          // The two documents have diverged, which retrying cannot fix. Loud,
+          // and scoped to the one command — the throw is before `set`.
+          console.error(`applyRemotePreview: "${label}" did not apply —`, error);
         }
+      },
+
+      confirmRemote: (entries) => {
+        for (const entry of entries) confirmOne(entry);
       },
 
       load: (design, workload) => {

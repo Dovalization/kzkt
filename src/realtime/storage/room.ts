@@ -1,6 +1,6 @@
 import "server-only";
 
-import { channelFor, Participant, type ServerMessage } from "@/realtime/message";
+import { channelFor, CommittedEntry, Participant, type ServerMessage } from "@/realtime/message";
 import { createSubscriber, getRedis } from "@/shared/infra/redis";
 
 import type Redis from "ioredis";
@@ -50,9 +50,13 @@ const keys = {
   presence: (designId: string) => `room:{${designId}}:presence`,
   /** HASH: connectionId → Participant JSON. Read alongside the ZSET above. */
   participants: (designId: string) => `room:{${designId}}:participants`,
-  /** STRING counter. The only total order two clients can agree on. */
-  sequence: (designId: string) => `room:{${designId}}:seq`,
-  /** LIST of relayed commands, newest first, capped at REPLAY_LENGTH. */
+  /**
+   * LIST of COMMITTED commands, newest first, capped at REPLAY_LENGTH.
+   *
+   * Committed rather than relayed, since step 2.5: an entry here has a
+   * `logPosition`, which means Postgres has it, which is what makes this a
+   * cache of rows rather than the only copy of something.
+   */
   replay: (designId: string) => `room:{${designId}}:replay`,
   /** STRING: connectionId that holds it. TTL is the release nobody has to send. */
   lock: (designId: string, entityId: string) => `room:{${designId}}:lock:${entityId}`,
@@ -128,51 +132,37 @@ export async function roster(designId: string): Promise<Participant[]> {
   });
 }
 
-/**
- * Seed the order counter from Postgres's tip, once per room.
- *
- * `SET NX` so a room that is already running keeps counting rather than
- * restarting at the database's idea of the tip, which is behind by however many
- * commands are in flight. Called on the first join; harmless on every other.
- *
- * **This is the reconciliation the scoping did not name.** Phase 16 assigns
- * `logPosition` in `appendHistory` as `max + 1`, and this phase needs an order
- * before any write happens. Two allocators for one field is a bug waiting to
- * be found by `@@unique([designId, logPosition])`, so Redis allocates and
- * Postgres records what it was given — which means `appendHistory` has to stop
- * computing positions once the relay is live. Step 4's work; noted here because
- * this is the line that creates the obligation.
- */
-export async function seedSequence(designId: string, databaseTip: number): Promise<void> {
-  // Stringified because `ioredis` types the value as string|Buffer, and `INCR`
-  // reads it back as a number regardless — Redis stores every value as bytes.
-  await getRedis().set(keys.sequence(designId), databaseTip.toString(), "NX");
-}
-
-/** The next position, atomically. There is no room process to hold a counter. */
-export async function nextLogPosition(designId: string): Promise<number> {
-  return getRedis().incr(keys.sequence(designId));
-}
-
 export async function publish(designId: string, message: ServerMessage): Promise<void> {
   await getRedis().publish(channelFor(designId), JSON.stringify(message));
 }
 
 /**
- * Relay a command: order it, remember it, send it — as one pipeline.
+ * Remember a batch of committed commands, and tell the room — as one pipeline.
  *
- * Four commands rather than one `PUBLISH` because a reconnecting client needs
+ * Four operations rather than one `PUBLISH` because a reconnecting client needs
  * to catch up on what it missed, and the only place that can come from is a
- * buffer written at relay time.
+ * buffer written when something becomes durable.
+ *
+ * **Only committed entries are buffered**, which is the shape step 2.5 settled.
+ * A live relay is pub/sub and nothing else: it has no position to resume from,
+ * and an un-committed edit lost to a disconnect is one whose writer will commit
+ * it or whose writer never saved it. Either way, replaying it would be
+ * inventing a log entry Postgres does not have.
  */
-export async function relayCommand(
+export async function bufferCommitted(
   designId: string,
-  message: Extract<ServerMessage, { kind: "command" }>,
+  message: Extract<ServerMessage, { kind: "committed" }>,
 ): Promise<void> {
   const payload = JSON.stringify(message);
-  await getRedis()
-    .pipeline()
-    .lpush(keys.replay(designId), payload)
+  const pipeline = getRedis().pipeline();
+
+  // One list element per ENTRY, not per message, so `replaySince` can answer a
+  // gap that starts in the middle of somebody's batch.
+  for (const entry of message.entries) {
+    pipeline.lpush(keys.replay(designId), JSON.stringify(entry));
+  }
+
+  await pipeline
     .ltrim(keys.replay(designId), 0, REPLAY_LENGTH - 1)
     .pexpire(keys.replay(designId), PRESENCE_TTL_MS * 10)
     .publish(channelFor(designId), payload)
@@ -190,15 +180,13 @@ export async function relayCommand(
 export async function replaySince(
   designId: string,
   sinceLogPosition: number,
-): Promise<Extract<ServerMessage, { kind: "command" }>[] | null> {
+): Promise<CommittedEntry[] | null> {
   const raw = await getRedis().lrange(keys.replay(designId), 0, -1);
   if (raw.length === 0) return [];
 
   const parsed = raw.flatMap((entry) => {
-    const value = JSON.parse(entry) as { kind?: string; logPosition?: number };
-    return value.kind === "command" && typeof value.logPosition === "number"
-      ? [value as Extract<ServerMessage, { kind: "command" }>]
-      : [];
+    const value = CommittedEntry.safeParse(JSON.parse(entry) as unknown);
+    return value.success ? [value.data] : [];
   });
 
   // `LPUSH` makes the list newest-first, so the last element is the oldest the

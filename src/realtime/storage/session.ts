@@ -1,6 +1,5 @@
 import "server-only";
 
-import { latestLogPosition } from "@/design/storage/history";
 import {
   parseClientMessage,
   parseServerMessage,
@@ -100,9 +99,6 @@ export async function openSession(
   };
 
   await room.join(designId, self);
-  // The counter has to start where Postgres left off, or the first relayed
-  // command collides with a position the log already holds.
-  await room.seedSequence(designId, await latestLogPosition(designId));
 
   connection.stopSubscription = room.subscribe(designId, forward);
 
@@ -127,12 +123,8 @@ export async function openSession(
       const missed = await room.replaySince(designId, message.sinceLogPosition);
       send(
         missed === null
-          ? { kind: "resumed", mustReload: true, commands: [] }
-          : {
-              kind: "resumed",
-              mustReload: false,
-              commands: missed.map(({ kind: _kind, ...rest }) => rest),
-            },
+          ? { kind: "resumed", mustReload: true, entries: [] }
+          : { kind: "resumed", mustReload: false, entries: missed },
       );
       return;
     }
@@ -150,16 +142,34 @@ export async function openSession(
     // write: a viewer's command never reaches anybody else's board either.
     if (self.role === "viewer") return;
 
+    // Liveness: straight to the channel, no position and no buffer. Nothing
+    // here is durable until its writer says Postgres took it, below.
     if (message.kind === "command") {
-      await room.relayCommand(designId, {
+      await room.publish(designId, {
         kind: "command",
         connectionId: self.connectionId,
+        ref: message.ref,
         command: message.command,
         label: message.label,
-        logPosition: await room.nextLogPosition(designId),
-        // Descriptive only. Fluid Compute runs many instances and their clocks
-        // skew, so nothing may ever sort by this — `logPosition` is the order.
-        createdAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    /*
+     * Ordering: the writer reporting what Postgres assigned.
+     *
+     * Taken on trust in the same sense the command above is — this connection
+     * is an editor, and the position it names came from a `saveDesign` scoped
+     * to its own session. The relay distributes; it does not adjudicate. What
+     * stops a bad position mattering is `@@unique([designId, logPosition])`,
+     * which has already accepted this one by the time it is sent.
+     */
+    if (message.kind === "commit") {
+      if (message.entries.length === 0) return;
+      await room.bufferCommitted(designId, {
+        kind: "committed",
+        connectionId: self.connectionId,
+        entries: message.entries,
       });
       return;
     }

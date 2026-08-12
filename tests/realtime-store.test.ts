@@ -45,16 +45,21 @@ class FakeSocket {
 }
 
 const sockets: FakeSocket[] = [];
-const received: { label: string; logPosition: number }[] = [];
+/** Live relays, in arrival order. */
+const previewed: { ref: string; label: string }[] = [];
+/** Positions, once their writer's save landed. */
+const confirmed: number[] = [];
 const reloads = { count: 0 };
 
 /**
  * Constructs AND connects. Construction is side-effect-free now, so a provider
  * can build one during render; every test here wants a live one.
  */
-const store = (url: string | null = "ws://test/rooms/d1") => {
+const store = (url: string | null = "ws://test/rooms/d1", initialLogPosition = 0) => {
   const realtime = createRealtimeStore(url, {
-    onCommand: (_command, label, logPosition) => received.push({ label, logPosition }),
+    initialLogPosition,
+    onCommand: (ref, _command, label) => previewed.push({ ref, label }),
+    onCommitted: (entries) => confirmed.push(...entries.map((each) => each.logPosition)),
     onMustReload: () => {
       reloads.count += 1;
     },
@@ -84,7 +89,8 @@ const participant = (connectionId: string, extra: Record<string, unknown> = {}) 
 beforeEach(() => {
   vi.useFakeTimers();
   sockets.length = 0;
-  received.length = 0;
+  previewed.length = 0;
+  confirmed.length = 0;
   reloads.count = 0;
 });
 
@@ -262,20 +268,48 @@ describe("what arrives", () => {
     realtime.getState().disconnect();
   });
 
-  it("hands a relayed command to the caller and remembers how far it has seen", () => {
+  /**
+   * A live relay carries no position, so it cannot advance `seenLogPosition` —
+   * there is nothing yet to resume from. That is the whole of step 2.5's split
+   * expressed in one assertion.
+   */
+  it("hands a live relay to the caller without logging it", () => {
     const realtime = store();
     latest().onopen?.();
 
     latest().deliver({
       kind: "command",
       connectionId: "other",
+      ref: "ref-1",
       command: { op: "setReplicas", nodeId: "api", replicas: 4 },
       label: "scaled to 4",
-      logPosition: 12,
-      createdAt: "2026-08-12T00:00:00.000Z",
     });
 
-    expect(received).toEqual([{ label: "scaled to 4", logPosition: 12 }]);
+    expect(previewed).toEqual([{ ref: "ref-1", label: "scaled to 4" }]);
+    expect(confirmed).toEqual([]);
+    expect(realtime.getState().seenLogPosition).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  it("advances what it has seen only once a position arrives", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({
+      kind: "committed",
+      connectionId: "other",
+      entries: [
+        {
+          ref: "ref-1",
+          command: { op: "setReplicas", nodeId: "api", replicas: 4 },
+          label: "scaled to 4",
+          logPosition: 12,
+          createdAt: "2026-08-12T00:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(confirmed).toEqual([12]);
     expect(realtime.getState().seenLogPosition).toBe(12);
     realtime.getState().disconnect();
   });
@@ -288,12 +322,17 @@ describe("resuming", () => {
     expect(latest().sent).toEqual([]);
 
     latest().deliver({
-      kind: "command",
+      kind: "committed",
       connectionId: "other",
-      command: { op: "setReplicas", nodeId: "api", replicas: 2 },
-      label: "scaled",
-      logPosition: 7,
-      createdAt: "2026-08-12T00:00:00.000Z",
+      entries: [
+        {
+          ref: "ref-1",
+          command: { op: "setReplicas", nodeId: "api", replicas: 2 },
+          label: "scaled",
+          logPosition: 7,
+          createdAt: "2026-08-12T00:00:00.000Z",
+        },
+      ],
     });
     latest().onclose?.();
     vi.advanceTimersByTime(600);
@@ -303,6 +342,24 @@ describe("resuming", () => {
     realtime.getState().disconnect();
   });
 
+  /**
+   * The gap that used to be lost silently: join a design that already has
+   * history, see nothing, sleep the laptop, come back. Keying the resume on
+   * "have I seen anything" rather than "have I been connected before" asked for
+   * nothing and dropped everything that happened meanwhile.
+   */
+  it("asks from the document's tip when it saw nothing before dropping", () => {
+    const realtime = store("ws://test/rooms/d1", 41);
+    latest().onopen?.();
+    latest().onclose?.();
+    vi.advanceTimersByTime(600);
+    latest().onopen?.();
+
+    expect(latest().sent).toEqual([{ kind: "resume", sinceLogPosition: 41 }]);
+    realtime.getState().disconnect();
+  });
+
+  /** A resume returns committed entries, so they are logged rather than previewed. */
   it("applies what it missed, in order", () => {
     const realtime = store();
     latest().onopen?.();
@@ -310,8 +367,8 @@ describe("resuming", () => {
     latest().deliver({
       kind: "resumed",
       mustReload: false,
-      commands: [8, 9].map((logPosition) => ({
-        connectionId: "other",
+      entries: [8, 9].map((logPosition) => ({
+        ref: `ref-${logPosition.toString()}`,
         command: { op: "setReplicas", nodeId: "api", replicas: logPosition },
         label: `scaled to ${logPosition.toString()}`,
         logPosition,
@@ -319,7 +376,8 @@ describe("resuming", () => {
       })),
     });
 
-    expect(received.map((each) => each.logPosition)).toEqual([8, 9]);
+    expect(confirmed).toEqual([8, 9]);
+    expect(previewed).toEqual([]);
     expect(realtime.getState().seenLogPosition).toBe(9);
     realtime.getState().disconnect();
   });
@@ -332,10 +390,10 @@ describe("resuming", () => {
     const realtime = store();
     latest().onopen?.();
 
-    latest().deliver({ kind: "resumed", mustReload: true, commands: [] });
+    latest().deliver({ kind: "resumed", mustReload: true, entries: [] });
 
     expect(reloads.count).toBe(1);
-    expect(received).toEqual([]);
+    expect(confirmed).toEqual([]);
     realtime.getState().disconnect();
   });
 });

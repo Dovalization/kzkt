@@ -67,13 +67,19 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
        * A relayed command is an ordinary command — Phase 15 is what made that
        * true, and this phase inherits it rather than adding a second path.
        *
-       * `applyRemote` rather than `dispatch`: dispatching would send it
-       * straight back out, and would put somebody else's edit on this client's
-       * undo stack, where pressing Ctrl+Z would take back work that is not
-       * yours.
+       * Not `dispatch`: that would send it straight back out, and would put
+       * somebody else's edit on this client's undo stack, where Ctrl+Z would
+       * take back work that is not yours.
+       *
+       * The two arms are step 2.5's split. A relay carries no position, so it
+       * can only be applied — the log entry waits for the `committed` that says
+       * what Postgres called it.
        */
-      onCommand: (command, label, logPosition) => {
-        design.getState().applyRemote(command, label, logPosition);
+      onCommand: (ref, command, label) => {
+        design.getState().applyRemotePreview(ref, command, label);
+      },
+      onCommitted: (entries) => {
+        design.getState().confirmRemote(entries);
       },
       /**
        * The gap was wider than the replay buffer. Refetching the route is the
@@ -125,7 +131,11 @@ export function useRealtime<Slice>(
 ): Slice {
   const store = useRealtimeStore();
   const [fallback] = useState(() =>
-    createRealtimeStore(null, { onCommand: () => {}, onMustReload: () => {} }),
+    createRealtimeStore(null, {
+      onCommand: () => {},
+      onCommitted: () => {},
+      onMustReload: () => {},
+    }),
   );
   const slice = useStore(store ?? fallback, selector);
   return store === null ? whenAbsent : slice;
