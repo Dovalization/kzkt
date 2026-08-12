@@ -439,14 +439,27 @@ route is Pixi textures with a fallback to initials — inside the renderer, no r
 same test the dispatch gate uses, so you never see yourself holding a node — matching the roster
 excluding you and the server dropping your own cursor echo.
 
-**A held node is not SELECTABLE, not merely un-editable.** Corrected after the first
-two-session run: enforcement went into `dispatch`, so you could click somebody else's node,
-select it, open the inspector, and only discover the refusal when you changed something. The
-refusal belongs at the point of contact.
+**The lock IS the selection.** Selecting a node claims it; deselecting releases it. This
+supersedes the gate's "acquired on first mutation, released by TTL", and it arrived by
+correction after the first two-session run — enforcement had gone into `dispatch`, so you could
+click somebody else's node, select it, open the inspector, and only meet the refusal when you
+changed something.
 
-Not yet built, and it moves enforcement into a second place — selection lives in
-`board/interaction/`, which knows nothing about locks today. Four consequences to settle with
-it, none obvious:
+Collapsing the two answers three questions that were open separately, which is the argument for
+it. **The holder needs no indicator of their own** — their selection is it, which is what
+"I don't see it selected in Guilherme's window" was really pointing at. **There is no
+idle-lapse question**: you hold a node exactly as long as you have it selected, so a lease does
+not have to guess whether you wandered off. And **a held node being unselectable stops being a
+second rule** — it falls out, because selecting is claiming and two people cannot claim the
+same thing.
+
+The TTL survives as what it always should have been: the dead-client safety net, refreshed
+server-side while the connection lives, not an idle timer.
+
+Not yet built, and it moves the claim out of `dispatch` entirely and into selection, which
+lives in `board/interaction/` and knows nothing about locks today. It also makes selection —
+until now purely per-viewer local state — partly shared and, for the first time, REFUSABLE.
+Consequences to settle with it, none obvious:
 
 - **A click on a held node needs feedback.** A silent no-op reads as a broken app; the existing
   `readOnlyRejection` toast is the obvious candidate, since it is already the one channel for
@@ -457,9 +470,13 @@ it, none obvious:
   makes a node somebody is editing unreadable as well as unwritable, which is a real cost —
   the card face carries its own figures, but the inspector is where the params are. Worth
   deciding explicitly rather than inheriting from the selection change.
-- **A node can become held while already selected** — you can select without editing, so you
-  hold no lock. Whether the selection is dropped underneath you or merely stops working is a
-  choice, and dropping it moves something under the hand reaching for it.
+- **Multi-select claims every member**, so a marquee crossing somebody else's node either
+  skips it or fails wholesale — and the same question applies to Cmd/Ctrl+G, which acts on a
+  selection.
+- **A node can no longer become held while you have it selected**, which is the one thing this
+  model makes impossible rather than merely awkward — a pleasant consequence, since the
+  alternative was choosing between dropping a selection under someone's hand and leaving a
+  selection that silently stopped working.
 
 It will be the third HTML-over-canvas exception, and it has to earn it the same way the two
 tooltips did: one element, anchored to a screen point captured at the click rather than to a world
