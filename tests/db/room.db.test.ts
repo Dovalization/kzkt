@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   acquireLock,
-  bufferCommitted,
+  bufferPersisted,
   heartbeat,
   heldLocks,
   join,
@@ -15,7 +15,7 @@ import {
 } from "@/realtime/storage/room";
 import { getRedis } from "@/shared/infra/redis";
 
-import type { CommittedEntry, Participant, ServerMessage } from "@/realtime/message";
+import type { Participant, PersistedEntry, ServerMessage } from "@/realtime/message";
 
 /**
  * The room, against a real Redis — `pnpm dev:up` then `pnpm test:db`, the same
@@ -44,7 +44,7 @@ const participant = (overrides: Partial<Participant> = {}): Participant => ({
   ...overrides,
 });
 
-const entry = (logPosition: number): CommittedEntry => ({
+const entry = (logPosition: number): PersistedEntry => ({
   ref: `ref-${logPosition.toString()}`,
   command: { op: "setReplicas", nodeId: "api", replicas: logPosition },
   label: `scaled to ${logPosition.toString()}`,
@@ -52,8 +52,8 @@ const entry = (logPosition: number): CommittedEntry => ({
   createdAt: "2026-08-12T00:00:00.000Z",
 });
 
-const committed = (...positions: number[]): Extract<ServerMessage, { kind: "committed" }> => ({
-  kind: "committed",
+const persisted = (...positions: number[]): Extract<ServerMessage, { kind: "persisted" }> => ({
+  kind: "persisted",
   connectionId: "conn-1",
   entries: positions.map(entry),
 });
@@ -112,7 +112,7 @@ describe("presence", () => {
 describe("the replay buffer", () => {
   it("returns what a client missed, oldest first", async () => {
     const design = roomId();
-    await bufferCommitted(design, committed(1, 2, 3, 4));
+    await bufferPersisted(design, persisted(1, 2, 3, 4));
 
     const missed = await replaySince(design, 2);
 
@@ -121,7 +121,7 @@ describe("the replay buffer", () => {
 
   it("returns nothing when the client is already current", async () => {
     const design = roomId();
-    await bufferCommitted(design, committed(1));
+    await bufferPersisted(design, persisted(1));
 
     expect(await replaySince(design, 1)).toEqual([]);
   });
@@ -133,7 +133,7 @@ describe("the replay buffer", () => {
    */
   it("gives up when the client is older than the buffer reaches", async () => {
     const design = roomId();
-    await bufferCommitted(design, committed(50, 51, 52));
+    await bufferPersisted(design, persisted(50, 51, 52));
 
     expect(await replaySince(design, 3)).toBeNull();
   });
@@ -231,7 +231,7 @@ describe("locks", () => {
  * subtly wrong — a subscribed connection accepts almost nothing else.
  */
 describe("pub/sub", () => {
-  it("delivers a committed batch to a subscriber on another connection", async () => {
+  it("delivers a persisted batch to a subscriber on another connection", async () => {
     const design = roomId();
     const received: string[] = [];
     const stop = subscribe(design, (raw) => received.push(raw));
@@ -239,13 +239,13 @@ describe("pub/sub", () => {
     // Subscribing is asynchronous; publishing into a channel nobody has joined
     // yet is a silent no-op, which would make this pass for the wrong reason.
     await settle(150);
-    await bufferCommitted(design, committed(7));
+    await bufferPersisted(design, persisted(7));
     await settle(150);
     stop();
 
     expect(received).toHaveLength(1);
     expect(JSON.parse(received[0] ?? "{}")).toMatchObject({
-      kind: "committed",
+      kind: "persisted",
       entries: [{ logPosition: 7 }],
     });
   });
@@ -257,7 +257,7 @@ describe("pub/sub", () => {
     const stop = subscribe(mine, (raw) => received.push(raw));
 
     await settle(150);
-    await bufferCommitted(theirs, committed(1));
+    await bufferPersisted(theirs, persisted(1));
     await settle(150);
     stop();
 

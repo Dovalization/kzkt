@@ -1,6 +1,6 @@
 import "server-only";
 
-import { channelFor, CommittedEntry, Participant, type ServerMessage } from "@/realtime/message";
+import { channelFor, Participant, PersistedEntry, type ServerMessage } from "@/realtime/message";
 import { createSubscriber, getRedis } from "@/shared/infra/redis";
 
 import type Redis from "ioredis";
@@ -53,7 +53,7 @@ const keys = {
   /**
    * LIST of COMMITTED commands, newest first, capped at REPLAY_LENGTH.
    *
-   * Committed rather than relayed, since step 2.5: an entry here has a
+   * Persisted rather than relayed, since step 2.5: an entry here has a
    * `logPosition`, which means Postgres has it, which is what makes this a
    * cache of rows rather than the only copy of something.
    */
@@ -137,21 +137,21 @@ export async function publish(designId: string, message: ServerMessage): Promise
 }
 
 /**
- * Remember a batch of committed commands, and tell the room — as one pipeline.
+ * Remember a batch of persisted commands, and tell the room — as one pipeline.
  *
  * Four operations rather than one `PUBLISH` because a reconnecting client needs
  * to catch up on what it missed, and the only place that can come from is a
  * buffer written when something becomes durable.
  *
- * **Only committed entries are buffered**, which is the shape step 2.5 settled.
+ * **Only persisted entries are buffered**, which is the shape step 2.5 settled.
  * A live relay is pub/sub and nothing else: it has no position to resume from,
- * and an un-committed edit lost to a disconnect is one whose writer will commit
+ * and an un-persisted edit lost to a disconnect is one whose writer will report
  * it or whose writer never saved it. Either way, replaying it would be
  * inventing a log entry Postgres does not have.
  */
-export async function bufferCommitted(
+export async function bufferPersisted(
   designId: string,
-  message: Extract<ServerMessage, { kind: "committed" }>,
+  message: Extract<ServerMessage, { kind: "persisted" }>,
 ): Promise<void> {
   const payload = JSON.stringify(message);
   const pipeline = getRedis().pipeline();
@@ -180,12 +180,12 @@ export async function bufferCommitted(
 export async function replaySince(
   designId: string,
   sinceLogPosition: number,
-): Promise<CommittedEntry[] | null> {
+): Promise<PersistedEntry[] | null> {
   const raw = await getRedis().lrange(keys.replay(designId), 0, -1);
   if (raw.length === 0) return [];
 
   const parsed = raw.flatMap((entry) => {
-    const value = CommittedEntry.safeParse(JSON.parse(entry) as unknown);
+    const value = PersistedEntry.safeParse(JSON.parse(entry) as unknown);
     return value.success ? [value.data] : [];
   });
 

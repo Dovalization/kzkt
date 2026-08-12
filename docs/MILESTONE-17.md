@@ -243,7 +243,7 @@ whose cursor budget is 5Hz.
 
 **The decision.** A relayed command carries a client-generated ref and **no position**. Peers
 apply it to `design` immediately, for a canvas that tracks a drag in real time, and hold the ref
-as unconfirmed. When the writer's autosave commits, Postgres assigns the position inside the same
+as unconfirmed. When the writer's autosave lands, Postgres assigns the position inside the same
 transaction as the design write — `appendHistory`, unchanged — and the writer relays
 `{ ref, logPosition }`. Peers then file the held command into `history` at that position.
 
@@ -345,6 +345,43 @@ granted at all" while nothing enforced it — exactly the rot the fence's own co
 adding contexts one at a time is meant to prevent. Closed here, and checked with a deliberate
 violation. The impure side needed no new entry: `storage/`, `interaction/` and `store.ts`
 already match.
+
+---
+
+## Step 4 — the command relay, 2026-08-12
+
+Three decisions taken before wiring, plus one naming call.
+
+**The relay is throttled leading-edge + 5Hz + trailing, per `ref`.** `dispatch` fires at pointer
+rate during a drag, so an unthrottled relay would put ~120Hz of full command payloads on a
+socket whose cursor budget is 5Hz. Leading edge keeps a discrete edit — a stepper click, an
+insertion — at one publish and no added latency; the 5Hz middle lets a peer's node track a drag;
+the trailing frame guarantees the final position always lands. Same 200ms constant as
+`CURSOR_INTERVAL_MS`, so the two rates are one number rather than two. The cheaper option —
+leading and trailing only, letting the visible cursor carry the liveness and the node snap on
+release — was real and was declined: about five times cheaper per drag, but it gives back part
+of what choosing a live relay over a save-first one was for.
+
+**A stale save fetches and rebases rather than reloading.** `expectedTip` conflicts stop being
+an edge case with two writers, so the recovery path has to be good. It fetches the entries since
+`persistedThrough`, runs them through `confirmRemote` — which already renumbers local work to
+make room, because that is what it was built for — and retries. Camera, selection and unsaved
+edits all survive. A full re-seed is the fallback for a gap too old to serve, and `mustReload`
+uses the same fallback, which is also what closes the hole where `router.refresh()` handed
+`DesignProvider` new props that its `useState` initialiser ignored. Remounting the provider with
+a `key` was rejected: it takes the camera, the selection and the Pixi application with it, which
+is a heavy answer to "you missed two commands".
+
+**`createdAt` comes from Postgres, so `saveDesign` returns its rows.** The client's own clock was
+available for free and would have needed no signature change, but then a peer's live history
+panel shows the sender's time and a reloaded one shows Postgres's — the same edit displaying two
+times. One source, even for a field documented as display-only, because two sources for a
+timestamp is how somebody eventually sorts by it and finds the orders disagree.
+
+**`commit` is called `persisted`.** The relay's vocabulary was clashing with git's in a codebase
+whose commit messages and docs are dense with the other meaning. `persisted` is the word this
+codebase already uses for exactly this state — `persistedThrough`, `markPersisted`, and
+`pendingHistory` defined as what sits above it.
 
 ---
 

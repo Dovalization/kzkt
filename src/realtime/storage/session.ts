@@ -164,10 +164,10 @@ export async function openSession(
      * stops a bad position mattering is `@@unique([designId, logPosition])`,
      * which has already accepted this one by the time it is sent.
      */
-    if (message.kind === "commit") {
+    if (message.kind === "persisted") {
       if (message.entries.length === 0) return;
-      await room.bufferCommitted(designId, {
-        kind: "committed",
+      await room.bufferPersisted(designId, {
+        kind: "persisted",
         connectionId: self.connectionId,
         entries: message.entries,
       });

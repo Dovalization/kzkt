@@ -72,13 +72,13 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
        * take back work that is not yours.
        *
        * The two arms are step 2.5's split. A relay carries no position, so it
-       * can only be applied — the log entry waits for the `committed` that says
+       * can only be applied — the log entry waits for the `persisted` that says
        * what Postgres called it.
        */
       onCommand: (ref, command, label) => {
         design.getState().applyRemotePreview(ref, command, label);
       },
-      onCommitted: (entries) => {
+      onPersisted: (entries) => {
         design.getState().confirmRemote(entries);
       },
       /**
@@ -133,7 +133,7 @@ export function useRealtime<Slice>(
   const [fallback] = useState(() =>
     createRealtimeStore(null, {
       onCommand: () => {},
-      onCommitted: () => {},
+      onPersisted: () => {},
       onMustReload: () => {},
     }),
   );

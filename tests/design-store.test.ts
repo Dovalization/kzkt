@@ -1011,7 +1011,7 @@ describe("readOnly", () => {
  * stranger's edit on your undo stack, or leave it looking like an unsaved local
  * one your autosave would send back as your own work.
  */
-const committed = (ref: string, logPosition: number, command = scale(7), label = "theirs") => ({
+const persisted = (ref: string, logPosition: number, command = scale(7), label = "theirs") => ({
   ref,
   command,
   label,
@@ -1071,18 +1071,18 @@ describe("a relayed command", () => {
     const design = store();
     design.getState().applyRemotePreview("r1", scale(7), "theirs");
 
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
     expect(design.getState().design.nodes[1]?.replicas).toBe(7);
     expect(design.getState().history.at(-1)?.logPosition).toBe(1);
     expect(design.getState().pendingRemote).toEqual([]);
   });
 
-  /** A resume, or joining between somebody's relay and their commit. */
-  it("applies a committed command it never previewed", () => {
+  /** A resume, or joining between somebody's relay and their save. */
+  it("applies a persisted command it never previewed", () => {
     const design = store();
 
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
     expect(design.getState().design.nodes[1]?.replicas).toBe(7);
     expect(design.getState().history).toHaveLength(1);
@@ -1091,7 +1091,7 @@ describe("a relayed command", () => {
   it("is already saved, so this client will not send it back", () => {
     const design = store();
 
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
     expect(design.getState().persistedThrough).toBe(1);
     expect(pendingHistory(design.getState())).toEqual([]);
@@ -1108,7 +1108,7 @@ describe("a relayed command", () => {
     design.getState().dispatch(scale(2), "mine");
     expect(design.getState().history.at(-1)?.logPosition).toBe(1);
 
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
     expect(design.getState().history.map((each) => each.logPosition)).toEqual([1, 2]);
     expect(design.getState().history[0]?.label).toBe("theirs");
@@ -1121,7 +1121,7 @@ describe("a relayed command", () => {
     const design = store();
     design.getState().dispatch(scale(2), "mine");
 
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
     expect(design.getState().undoable.at(-1)?.logPosition).toBe(2);
     // And it still takes back the right edit.
@@ -1135,9 +1135,9 @@ describe("a relayed command", () => {
    */
   it("ignores one it has already logged", () => {
     const design = store();
-    design.getState().confirmRemote([committed("r1", 1)]);
+    design.getState().confirmRemote([persisted("r1", 1)]);
 
-    design.getState().confirmRemote([committed("r2", 1, scale(9), "theirs again")]);
+    design.getState().confirmRemote([persisted("r2", 1, scale(9), "theirs again")]);
 
     expect(design.getState().design.nodes[1]?.replicas).toBe(7);
     expect(design.getState().history).toHaveLength(1);

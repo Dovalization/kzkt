@@ -59,7 +59,7 @@ const store = (url: string | null = "ws://test/rooms/d1", initialLogPosition = 0
   const realtime = createRealtimeStore(url, {
     initialLogPosition,
     onCommand: (ref, _command, label) => previewed.push({ ref, label }),
-    onCommitted: (entries) => confirmed.push(...entries.map((each) => each.logPosition)),
+    onPersisted: (entries) => confirmed.push(...entries.map((each) => each.logPosition)),
     onMustReload: () => {
       reloads.count += 1;
     },
@@ -213,7 +213,7 @@ describe("connecting", () => {
 
 describe("the cursor budget", () => {
   /**
-   * The gate committed to 5Hz. Enforced in the store rather than at the pointer
+   * The gate persisted to 5Hz. Enforced in the store rather than at the pointer
    * handler so a second caller cannot bypass a cost commitment.
    */
   it("publishes at most once per interval, newest position winning", () => {
@@ -296,7 +296,7 @@ describe("what arrives", () => {
     latest().onopen?.();
 
     latest().deliver({
-      kind: "committed",
+      kind: "persisted",
       connectionId: "other",
       entries: [
         {
@@ -322,7 +322,7 @@ describe("resuming", () => {
     expect(latest().sent).toEqual([]);
 
     latest().deliver({
-      kind: "committed",
+      kind: "persisted",
       connectionId: "other",
       entries: [
         {
@@ -359,7 +359,7 @@ describe("resuming", () => {
     realtime.getState().disconnect();
   });
 
-  /** A resume returns committed entries, so they are logged rather than previewed. */
+  /** A resume returns persisted entries, so they are logged rather than previewed. */
   it("applies what it missed, in order", () => {
     const realtime = store();
     latest().onopen?.();

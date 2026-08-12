@@ -2,10 +2,10 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
   type ClientMessage,
-  type CommittedEntry,
   type CursorPoint,
   parseServerMessage,
   type Participant,
+  type PersistedEntry,
 } from "@/realtime/message";
 
 import type { Command } from "@/design/history";
@@ -73,11 +73,11 @@ export interface RealtimeState {
   moveCursor: (at: CursorPoint | undefined) => void;
   /**
    * Send an edit for everyone to apply now. `ref` is minted by the caller and
-   * is what `commit` later ties a position to.
+   * is what the `persisted` report later ties a position to.
    */
   relay: (ref: string, command: Command, label: string) => void;
   /** Report what Postgres assigned, once a save has returned. */
-  commit: (entries: readonly CommittedEntry[]) => void;
+  reportPersisted: (entries: readonly PersistedEntry[]) => void;
   requestLock: (entityId: string) => void;
   releaseLock: (entityId: string) => void;
   /**
@@ -100,7 +100,7 @@ export interface RealtimeOptions {
    */
   onCommand: (ref: string, command: Command, label: string) => void;
   /** Positions for commands already applied — file them into the log. */
-  onCommitted: (entries: readonly CommittedEntry[]) => void;
+  onPersisted: (entries: readonly PersistedEntry[]) => void;
   /**
    * The gap was wider than the replay buffer, so nobody can say what was
    * missed. The caller refetches the document.
@@ -136,7 +136,7 @@ export function roomUrl(designId: string, configured: string | undefined): strin
 }
 
 /** The furthest position in a batch. Ordered oldest-first, but not assumed to be. */
-const lastPosition = (entries: readonly CommittedEntry[]): number =>
+const lastPosition = (entries: readonly PersistedEntry[]): number =>
   entries.reduce((highest, entry) => Math.max(highest, entry.logPosition), 0);
 
 export function createRealtimeStore(url: string | null, options: RealtimeOptions): RealtimeStore {
@@ -242,16 +242,16 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
           return;
         }
         if (message.entries.length === 0) return;
-        // Committed already, so they go straight into the log — there is no
+        // Persisted already, so they go straight into the log — there is no
         // preview step for an edit that finished before this client returned.
         set({ seenLogPosition: Math.max(get().seenLogPosition, lastPosition(message.entries)) });
-        options.onCommitted(message.entries);
+        options.onPersisted(message.entries);
         return;
       }
 
-      if (message.kind === "committed") {
+      if (message.kind === "persisted") {
         set({ seenLogPosition: Math.max(get().seenLogPosition, lastPosition(message.entries)) });
-        options.onCommitted(message.entries);
+        options.onPersisted(message.entries);
         return;
       }
 
@@ -355,9 +355,9 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         send({ kind: "command", ref, command, label });
       },
 
-      commit: (entries) => {
+      reportPersisted: (entries) => {
         if (entries.length === 0) return;
-        send({ kind: "commit", entries: [...entries] });
+        send({ kind: "persisted", entries: [...entries] });
       },
 
       requestLock: (entityId) => {

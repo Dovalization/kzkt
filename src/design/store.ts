@@ -20,12 +20,12 @@ import type { WorkloadSpec } from "@/simulation/workload";
  * A command Postgres has taken, with the position it gave it.
  *
  * Declared here rather than imported from `@/realtime/message` so this context
- * stays ignorant of the socket: the relay's `CommittedEntry` is structurally
+ * stays ignorant of the socket: the relay's `PersistedEntry` is structurally
  * this, and the direction of knowledge is the same one `RemoteCursor` takes —
  * the layer that owns the document defines what it will accept, and the seam
  * in `components/canvas/` does the joining.
  */
-export interface CommittedCommand {
+export interface PersistedCommand {
   /** The sender's id for the live relay this confirms. */
   ref: string;
   command: Command;
@@ -213,22 +213,22 @@ export interface DesignStoreState {
    */
   applyRemotePreview: (ref: string, command: Command, label: string) => void;
   /**
-   * File committed entries into the log at the positions Postgres gave them,
+   * File persisted entries into the log at the positions Postgres gave them,
    * applying any that were never previewed.
    */
-  confirmRemote: (entries: readonly CommittedCommand[]) => void;
+  confirmRemote: (entries: readonly PersistedCommand[]) => void;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadSpec) => void;
   /**
    * Remote edits applied to `design` but not yet in `history`, oldest first.
    *
-   * Keyed by the sender's `ref` so the `committed` that follows can find them.
+   * Keyed by the sender's `ref` so the `persisted` that follows can find them.
    * Never this client's own commands: those are logged the moment they are
    * dispatched, and their echo is recognised and ignored.
    */
   pendingRemote: { ref: string; command: Command; label: string }[];
   /**
-   * Refs this client minted, for entries it has not seen committed yet.
+   * Refs this client minted, for entries it has not seen persisted yet.
    *
    * The relay publishes to the whole channel and filters only cursors by
    * sender, so your own command comes back to you. This is how it is
@@ -452,7 +452,7 @@ export function createDesignStore(
     };
 
     /**
-     * File one committed entry, making room for local work that outran it.
+     * File one persisted entry, making room for local work that outran it.
      *
      * The renumbering is the part worth reading. Local positions are provisional:
      * a dispatch numbers its entry from what this client believes the tip is, and
@@ -464,7 +464,7 @@ export function createDesignStore(
      * `expectedTip` correct: after this, `pendingHistory` starts one past what
      * the server actually holds, so the next save is not spuriously stale.
      */
-    const confirmOne = (entry: CommittedCommand): void => {
+    const confirmOne = (entry: PersistedCommand): void => {
       const state = get();
       // Mine. A save that succeeded proves the position I assumed was right —
       // `expectedTip` would have refused it otherwise — so `markPersisted` has
@@ -482,7 +482,7 @@ export function createDesignStore(
 
       try {
         // Applied only if no preview did. A resume, or a client that joined
-        // between somebody's relay and their commit, never saw the live frame.
+        // between somebody's relay and their save, never saw the live frame.
         const applied = wasPreviewed
           ? { design: state.design, dirty: state.dirty }
           : (() => {
