@@ -88,9 +88,35 @@ export async function join(designId: string, participant: Participant): Promise<
     .exec();
 }
 
-/** Keep this connection in the roster. Cheaper than a rejoin: one command. */
-export async function heartbeat(designId: string, connectionId: string): Promise<void> {
-  await getRedis().zadd(keys.presence(designId), Date.now(), connectionId);
+/**
+ * Keep this connection in the roster, and keep the roster itself alive.
+ *
+ * **A heartbeat re-asserts the whole record**, rather than only touching the
+ * score. This was one `ZADD`, which was wrong in a way that took two live
+ * sessions to see: `join` puts a TTL on both keys and `heartbeat` refreshed
+ * neither, so five minutes after the last join both expired — and the next
+ * `ZADD` recreated the presence set while the participants hash stayed gone.
+ * `roster` then read two live connection ids, `HMGET` returned two nulls, and
+ * both were dropped. Everyone vanished from everyone's screen while still
+ * connected and still heartbeating every ten seconds.
+ *
+ * Four commands rather than one, which is the cost of having no room process
+ * holding the membership list in memory. Cheap against the 5Hz cursor stream,
+ * and it buys a room that repairs itself rather than one that merely avoids
+ * breaking.
+ */
+export async function heartbeat(designId: string, participant: Participant): Promise<void> {
+  await getRedis()
+    .pipeline()
+    .zadd(keys.presence(designId), Date.now(), participant.connectionId)
+    // Re-asserted, not just kept alive. Refreshing a TTL cannot bring back a key
+    // that already went, so a heartbeat that only pushed the expiry out would
+    // prevent the state and never recover from it — and an empty roster nobody
+    // can rejoin their way out of is the worst version of this.
+    .hset(keys.participants(designId), participant.connectionId, JSON.stringify(participant))
+    .pexpire(keys.presence(designId), PRESENCE_TTL_MS * 10)
+    .pexpire(keys.participants(designId), PRESENCE_TTL_MS * 10)
+    .exec();
 }
 
 export async function leave(designId: string, connectionId: string): Promise<void> {

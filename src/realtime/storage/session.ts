@@ -112,7 +112,7 @@ export async function openSession(
   await announce();
 
   connection.heartbeat = setInterval(() => {
-    void room.heartbeat(designId, self.connectionId);
+    void room.heartbeat(designId, self);
   }, HEARTBEAT_MS);
 
   const receive = async (raw: string) => {

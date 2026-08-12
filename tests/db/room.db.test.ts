@@ -103,7 +103,48 @@ describe("presence", () => {
     await join(design, participant());
     await redis.zadd(`room:{${design}}:presence`, Date.now() - 60_000, "conn-1");
 
-    await heartbeat(design, "conn-1");
+    await heartbeat(design, participant());
+
+    expect((await roster(design)).map((each) => each.connectionId)).toEqual(["conn-1"]);
+  });
+});
+
+/**
+ * The failure this pins is invisible for five minutes and then total.
+ *
+ * `join` puts a TTL on both presence keys; a heartbeat that only wrote the
+ * score let them expire, and the next write recreated the ZSET while the
+ * participants hash stayed gone — so `roster` saw live connection ids it could
+ * not name and dropped every one. Found with two real sessions, where everybody
+ * simply vanished from everybody's screen while still connected.
+ */
+describe("the roster's own lifetime", () => {
+  it("pushes both keys' expiries out on a heartbeat", async () => {
+    const design = roomId();
+    await join(design, participant());
+    // Wind both down to something a heartbeat has to visibly rescue.
+    await redis.pexpire(`room:{${design}}:presence`, 400);
+    await redis.pexpire(`room:{${design}}:participants`, 400);
+
+    await heartbeat(design, participant());
+
+    expect(await redis.pttl(`room:{${design}}:presence`)).toBeGreaterThan(1_000);
+    expect(await redis.pttl(`room:{${design}}:participants`)).toBeGreaterThan(1_000);
+  });
+
+  /**
+   * And repairs a room that already lost its names, rather than only avoiding
+   * losing them. A TTL refresh cannot resurrect a key that has gone, so a
+   * heartbeat that merely pushed the expiry out would leave an empty roster
+   * nobody could rejoin their way out of.
+   */
+  it("rebuilds a participant record that has already expired", async () => {
+    const design = roomId();
+    await join(design, participant());
+    await redis.del(`room:{${design}}:participants`);
+    expect(await roster(design)).toEqual([]);
+
+    await heartbeat(design, participant());
 
     expect((await roster(design)).map((each) => each.connectionId)).toEqual(["conn-1"]);
   });
