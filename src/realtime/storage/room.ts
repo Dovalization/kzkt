@@ -65,21 +65,13 @@ const keys = {
  * the braces cost nothing to write now.
  */
 
-export interface JoinedParticipant {
-  connectionId: string;
-  userId: string;
-  name: string | null;
-  image: string | null;
-  role: "owner" | "editor" | "viewer";
-}
-
 /**
  * Announce a connection and take the current roster.
  *
  * One pipeline rather than four round trips — latency as much as price, since
  * Upstash bills per command.
  */
-export async function join(designId: string, participant: JoinedParticipant): Promise<void> {
+export async function join(designId: string, participant: Participant): Promise<void> {
   const now = Date.now();
   await getRedis()
     .pipeline()

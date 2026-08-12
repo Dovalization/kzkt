@@ -17,3 +17,15 @@ const EXEMPT_PREFIXES = ["/sign-in", "/scenarios"];
 export function isExemptRoute(pathname: string): boolean {
   return EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
+
+/**
+ * Whether a path is an API route, for deciding the SHAPE of a refusal rather
+ * than whether to refuse — see `proxy.ts`.
+ *
+ * Here rather than inline for the same reason `isExemptRoute` is: this file is
+ * dependency-free, so a test can exercise the string matching without pulling
+ * in `NextAuth(authConfig)`, which throws when the auth env vars are absent.
+ */
+export function isApiRoute(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}

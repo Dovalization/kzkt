@@ -261,6 +261,22 @@ export async function commandsSince(designId: string, afterPosition: number): Pr
   return rows.map((row) => Command.parse(row.command));
 }
 
+/**
+ * The tip of a design's log, or `0` for one nobody has edited.
+ *
+ * Read by the realtime room, which has to seed its own counter from wherever
+ * Postgres left off — two allocators handing out the same `logPosition` is what
+ * `@@unique([designId, logPosition])` would otherwise catch, loudly and late.
+ */
+export async function latestLogPosition(designId: string): Promise<number> {
+  const tip = await getPrisma().designHistoryEntry.findFirst({
+    where: { designId },
+    orderBy: { logPosition: "desc" },
+    select: { logPosition: true },
+  });
+  return tip?.logPosition ?? 0;
+}
+
 /** The label on one entry, for naming what a revert went back to. */
 export async function labelAt(designId: string, logPosition: number): Promise<string | null> {
   const row = await getPrisma().designHistoryEntry.findUnique({

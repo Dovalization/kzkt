@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 
-import { isExemptRoute } from "@/proxy-exemptions";
+import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
 import authConfig from "@/shared/infra/auth.config";
 
 /**
@@ -25,6 +25,23 @@ const { auth } = NextAuth(authConfig);
 export const proxy = auth((request) => {
   if (isExemptRoute(request.nextUrl.pathname)) return NextResponse.next();
   if (request.auth) return NextResponse.next();
+
+  /**
+   * An API route is refused, not redirected.
+   *
+   * A redirect to `/sign-in` is a browser-navigation affordance and means
+   * nothing to a caller that is not navigating. The case that found this is the
+   * realtime route: a WebSocket client cannot follow a 307 to an HTML page, so
+   * the upgrade simply hung with no status and no log line — which reads as a
+   * broken route rather than a missing session.
+   *
+   * The gate itself is unchanged. Every API route still requires an account
+   * (invariant 12); only the shape of the refusal differs, and it differs
+   * because the caller can act on a 401 and cannot act on a redirect.
+   */
+  if (isApiRoute(request.nextUrl.pathname)) {
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
 
   const signInUrl = new URL("/sign-in", request.url);
   signInUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);

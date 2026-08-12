@@ -42,6 +42,29 @@ export const Participant = z.object({
 });
 export type Participant = z.infer<typeof Participant>;
 
+/**
+ * What one participant is allowed to know about another.
+ *
+ * **Redaction happens at the socket, not in the channel.** One design has one
+ * channel and a `PUBLISH` delivers the same bytes to every subscriber, so the
+ * rule "names only for editors and the owner" cannot be expressed by what is
+ * published. What travels between server instances is the full record — that
+ * hop is server-to-server and already trusted — and each socket strips what its
+ * own reader is not entitled to on the way out.
+ *
+ * Which is the same shape `listHistory` uses, one layer further out: there the
+ * names are dropped in the SELECT so a viewer's payload never contains them;
+ * here they are dropped in the send for the same reason. The boundary is
+ * wherever the untrusted reader is.
+ */
+export const visibleTo = (
+  participant: Participant,
+  readerRole: Participant["role"],
+): Participant =>
+  readerRole === "viewer"
+    ? { connectionId: participant.connectionId, userId: participant.userId, role: participant.role }
+    : participant;
+
 /** A point on the board, in world space — never screen space. */
 export const CursorPoint = z.object({ x: z.number(), y: z.number() });
 export type CursorPoint = z.infer<typeof CursorPoint>;

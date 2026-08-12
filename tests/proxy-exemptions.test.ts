@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isExemptRoute } from "@/proxy-exemptions";
+import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
 
 /**
  * The one piece of actual decision logic `proxy.ts` has — everything else
@@ -29,5 +29,27 @@ describe("isExemptRoute", () => {
   it("does not treat a route merely starting with the same letters as exempt", () => {
     expect(isExemptRoute("/scenarios-admin")).toBe(false);
     expect(isExemptRoute("/sign-in-review")).toBe(false);
+  });
+});
+
+/**
+ * Not about WHETHER to refuse — an API route still needs a session — but about
+ * the shape of the refusal. A redirect to `/sign-in` is a browser-navigation
+ * affordance, and the case that found this was a WebSocket client hanging on a
+ * 307 it could not follow.
+ */
+describe("isApiRoute", () => {
+  it("recognises API routes", () => {
+    expect(isApiRoute("/api")).toBe(true);
+    expect(isApiRoute("/api/rooms/abc123")).toBe(true);
+  });
+
+  it("leaves page routes to the redirect", () => {
+    expect(isApiRoute("/")).toBe(false);
+    expect(isApiRoute("/designs/abc123")).toBe(false);
+  });
+
+  it("does not treat a route merely starting with the same letters as an API route", () => {
+    expect(isApiRoute("/apixyz")).toBe(false);
   });
 });

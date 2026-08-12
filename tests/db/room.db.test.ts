@@ -5,7 +5,6 @@ import {
   heartbeat,
   heldLocks,
   join,
-  type JoinedParticipant,
   leave,
   nextLogPosition,
   refreshLock,
@@ -18,7 +17,7 @@ import {
 } from "@/realtime/storage/room";
 import { getRedis } from "@/shared/infra/redis";
 
-import type { ServerMessage } from "@/realtime/message";
+import type { Participant, ServerMessage } from "@/realtime/message";
 
 /**
  * The room, against a real Redis — `pnpm dev:up` then `pnpm test:db`, the same
@@ -38,7 +37,7 @@ const redis = getRedis();
 const counter = { next: 0 };
 const roomId = () => `test-room-${(counter.next++).toString()}`;
 
-const participant = (overrides: Partial<JoinedParticipant> = {}): JoinedParticipant => ({
+const participant = (overrides: Partial<Participant> = {}): Participant => ({
   connectionId: "conn-1",
   userId: "user-1",
   name: "Alice",
