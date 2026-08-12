@@ -20,9 +20,9 @@ The audit trail should exist before simultaneous editing makes edits collide, no
 | Step                                                       | State   |
 | ---------------------------------------------------------- | ------- |
 | 0. Gate — retention, and what a revert is allowed to reach | settled |
-| 1. Schema and storage for a persisted, authored log        | pending |
-| 2. Writing to it, without slowing the canvas down          | pending |
-| 3. The history panel — who did what, when                  | pending |
+| 1. Schema and storage for a persisted, authored log        | done    |
+| 2. Writing to it, without slowing the canvas down          | done    |
+| 3. The history panel — who did what, when                  | done    |
 | 4. Owner revert                                            | pending |
 | 5. Verification                                            | pending |
 

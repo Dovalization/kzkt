@@ -9,6 +9,7 @@ import { Design } from "@/design/design";
 import { Command } from "@/design/history";
 import { createSeedDesign } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
+import * as history from "@/design/storage/history";
 import { designRoleFor } from "@/design/storage/permissions";
 import { findUserByEmail } from "@/shared/infra/accounts";
 import { currentUser } from "@/shared/infra/auth";
@@ -188,6 +189,39 @@ export async function removeDesign(id: unknown): Promise<Result<null>> {
 
   revalidatePath("/designs");
   return succeed(null);
+}
+
+/**
+ * A page of a design's history, newest first, for the panel that reads it.
+ *
+ * Gated by having any role at all — a viewer reads the record, because "what
+ * happened to this document" is not the new disclosure. **Who** did it is, and
+ * `withAuthors` is what withholds it below `editor`: the names are dropped in
+ * the query, so a viewer's payload does not contain them and no UI mistake can
+ * leak them. `docs/MILESTONE-16.md` step 0.
+ */
+export async function designHistoryPage(
+  designId: unknown,
+  before: unknown = undefined,
+): Promise<Result<history.HistoryEntryRecord[]>> {
+  const userId = await requireUserId();
+  if (!userId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+
+  const parsedBefore = z.number().optional().safeParse(before);
+  if (!parsedBefore.success) return fail("That does not look like a log position.", 400);
+
+  const access = await designs.getDesignAccess(parsedId.data);
+  const role = access && designRoleFor(userId, access, access.collaborators);
+  if (!role) return notFound();
+
+  return succeed(
+    await history.listHistory(parsedId.data, role !== "viewer", {
+      ...(parsedBefore.data === undefined ? {} : { before: parsedBefore.data }),
+    }),
+  );
 }
 
 /**

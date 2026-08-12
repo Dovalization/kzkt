@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
+import { HistoryPanel } from "@/components/canvas/history-panel";
 import { SharePanel } from "@/components/canvas/share-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { getDesign, getDesignAccess } from "@/design/storage/designs";
@@ -74,6 +75,12 @@ export default async function DesignPage({ params }: DesignPageProps) {
     <Workspace
       account={<AccountPanel />}
       readOnly={role === "viewer"}
+      history={
+        // Seeded with the same window the store gets, newest first — opening
+        // the panel shows the record immediately rather than a spinner over
+        // rows the server has already sent. It pages further back on demand.
+        <HistoryPanel designId={id} initialEntries={[...(history?.entries ?? [])].reverse()} />
+      }
       share={
         role === "viewer" ? undefined : (
           <SharePanel

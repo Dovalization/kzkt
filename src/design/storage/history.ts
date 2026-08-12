@@ -42,6 +42,13 @@ export const WINDOW_SIZE = 200;
 export interface HistoryAuthor {
   userId: string;
   name: string | null;
+  /**
+   * The fallback when an account has no name, which is every magic-link
+   * sign-in. Shown to the same audience `SharePanel` already shows emails to —
+   * `withAuthors` is false below `editor`, so this whole object is absent
+   * rather than an email being served to a viewer.
+   */
+  email: string | null;
   image: string | null;
 }
 
@@ -75,7 +82,7 @@ interface HistoryRow {
   command: Prisma.JsonValue;
   label: string;
   undoesLogPosition: number | null;
-  author: { id: string; name: string | null; image: string | null } | null;
+  author: { id: string; name: string | null; email: string | null; image: string | null } | null;
 }
 
 /**
@@ -92,7 +99,12 @@ const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryReco
   undoesLogPosition: row.undoesLogPosition,
   author:
     withAuthor && row.author !== null
-      ? { userId: row.author.id, name: row.author.name, image: row.author.image }
+      ? {
+          userId: row.author.id,
+          name: row.author.name,
+          email: row.author.email,
+          image: row.author.image,
+        }
       : null,
 });
 
@@ -103,7 +115,7 @@ const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryReco
  * the list of everyone who edited it.
  */
 const authorSelect = (withAuthors: boolean) =>
-  withAuthors ? { select: { id: true, name: true, image: true } } : false;
+  withAuthors ? { select: { id: true, name: true, email: true, image: true } } : false;
 
 const historySelect = (withAuthors: boolean) => ({
   logPosition: true as const,

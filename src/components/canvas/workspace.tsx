@@ -47,6 +47,12 @@ interface WorkspaceProps {
    * every scene but `"design"` (a scenario isn't a shared document).
    */
   share?: ReactNode;
+  /**
+   * The `HistoryPanel`, server-rendered alongside `share`. Present for a
+   * viewer too, unlike `share` — reading the record is not what this phase
+   * gated; authorship is, and the query withholds that.
+   */
+  history?: ReactNode;
   /** Threaded to `CanvasProviders` — see `DesignStoreState.readOnly`. */
   readOnly?: boolean;
 }
@@ -69,6 +75,7 @@ export function Workspace({
   scene,
   isSignedIn = true,
   share,
+  history,
   readOnly = false,
 }: WorkspaceProps) {
   return (
@@ -83,7 +90,7 @@ export function Workspace({
         viewport would scroll the whole thing.
       */}
       <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
-        <WorkspaceHeader account={account} share={share} readOnly={readOnly} />
+        <WorkspaceHeader account={account} share={share} history={history} readOnly={readOnly} />
 
         <div className="workspace">
           <TrafficBar />

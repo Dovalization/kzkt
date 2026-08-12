@@ -14,6 +14,13 @@ interface WorkspaceHeaderProps {
   account: ReactNode;
   /** `SharePanel`, absent for a viewer and for every scene but `"design"`. */
   share?: ReactNode;
+  /**
+   * `HistoryPanel`. Absent for every scene but `"design"` — a scenario's row is
+   * scratch state for an attempt, not a document with a record — and present
+   * for a viewer, unlike `share`: reading what happened is not the disclosure
+   * this phase gated, authorship is, and that is withheld in the query.
+   */
+  history?: ReactNode;
   /** True when the viewer's role is `"viewer"` — see `designRoleFor`. */
   readOnly: boolean;
 }
@@ -31,7 +38,7 @@ interface WorkspaceHeaderProps {
  * there is no `"use client"`: it renders `account` and `share`, both already
  * server-rendered nodes.
  */
-export function WorkspaceHeader({ account, share, readOnly }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ account, share, history, readOnly }: WorkspaceHeaderProps) {
   return (
     <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
       <Link
@@ -42,6 +49,8 @@ export function WorkspaceHeader({ account, share, readOnly }: WorkspaceHeaderPro
       </Link>
 
       <div className="ml-auto flex items-center gap-2">
+        {history}
+
         {/* A viewer sees why they can't edit; an owner/editor sees who else
             can. Never both — the badge states a fact about the whole
             document, `SharePanel` is a control for changing it.
