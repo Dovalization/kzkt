@@ -60,13 +60,21 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
               <TooltipTrigger
                 render={
                   <Avatar
-                    className="size-6"
-                    /* Inset, so the colour reads inside the circle and leaves
-                       the group's own outer ring to do the overlap separation
-                       it is there for. Same `cursorColourFor` the board draws
-                       this person's pointer in — one function, so an avatar and
-                       a cursor cannot disagree about who is who. */
-                    style={{ boxShadow: `inset 0 0 0 2px ${colour}` }}
+                    className="size-6 border-2"
+                    /* Whoever this is, in the colour the board draws their
+                       pointer in — same `cursorColourFor`, so an avatar and a
+                       cursor cannot disagree about who is who.
+
+                       A BORDER rather than the inset ring this used to be. Inset
+                       was chosen to keep the colour inside the circle and leave
+                       the group's outer ring to separate overlapping avatars,
+                       and it did neither: an inset shadow paints under the
+                       element's own children, so the image — or the fallback's
+                       opaque background — covered it. What survived was a two
+                       pixel smudge that read as grey at any size. A border
+                       reserves the space instead, so the content starts inside
+                       it, which is what the inset was reaching for. */
+                    style={{ borderColor: colour }}
                   />
                 }
               >
