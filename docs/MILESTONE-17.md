@@ -461,9 +461,13 @@ lives in `board/interaction/` and knows nothing about locks today. It also makes
 until now purely per-viewer local state — partly shared and, for the first time, REFUSABLE.
 Consequences to settle with it, none obvious:
 
-- **A click on a held node needs feedback.** A silent no-op reads as a broken app; the existing
-  `readOnlyRejection` toast is the obvious candidate, since it is already the one channel for
-  "that did not happen, and here is why".
+- **A click on a held node raises a toast naming the holder** — "Bob Mercer is working on
+  this" — rather than failing silently, which would read as a broken app. Two things follow.
+  The refusal channel carries only a `label` today, so the holder's NAME has to reach it:
+  either `readOnlyRejection` grows a field or it gains a sibling. And it has to degrade, because
+  a viewer is told nobody's name (`visibleTo`) — for them it can only say that somebody else is
+  editing, which is the same thing their cursor and their disc already say without a name.
+  `occurrence` already exists to keep a repeated click from stacking toasts.
 - **Marquee selection has to skip held nodes**, or a drag-select produces a mixed selection
   where some members refuse every edit.
 - **The inspector becomes unreachable for a held node**, because it is selection-driven. That
