@@ -984,16 +984,18 @@ describe("readOnly", () => {
   });
 
   it("starts with no rejection to report", () => {
-    expect(readOnlyStore().getState().readOnlyRejection).toBeNull();
+    expect(readOnlyStore().getState().rejection).toBeNull();
   });
 
-  it("records a rejection with the label of what was attempted", () => {
+  it("records a rejection with the label of what was attempted, and why", () => {
     const design = readOnlyStore();
 
     design.getState().dispatch(scale(4), "scaled api to 4");
 
-    expect(design.getState().readOnlyRejection).toEqual({
+    expect(design.getState().rejection).toEqual({
       label: "scaled api to 4",
+      reason: "read-only",
+      holderConnectionId: null,
       occurrence: 1,
     });
   });
@@ -1005,7 +1007,8 @@ describe("readOnly", () => {
     design.getState().undo();
     design.getState().redo();
 
-    expect(design.getState().readOnlyRejection).toEqual({ label: "redo", occurrence: 3 });
+    expect(design.getState().rejection?.occurrence).toBe(3);
+    expect(design.getState().rejection?.label).toBe("redo");
   });
 });
 
@@ -1128,7 +1131,11 @@ describe("a node somebody else is editing", () => {
 
     expect(design.getState().design.nodes[1]?.replicas).toBe(1);
     expect(design.getState().history).toEqual([]);
-    expect(design.getState().readOnlyRejection?.label).toBe("scaled");
+    expect(design.getState().rejection).toMatchObject({
+      label: "scaled",
+      reason: "held-by-another",
+      holderConnectionId: "them",
+    });
   });
 
   it("lets you edit a different node", () => {
@@ -1166,21 +1173,17 @@ describe("a node somebody else is editing", () => {
     expect(design.getState().history).toEqual([]);
   });
 
-  it("offers the node it just edited, for the seam to claim", () => {
+  /**
+   * The document does not ask for a lock at all any more — selecting a node is
+   * what claims it, and that lives in the interaction store
+   * (`docs/MILESTONE-17.md`, step 5). What is left here is enforcement.
+   */
+  it("asks for nothing when it edits, since a claim is not the document's to make", () => {
     const design = store();
 
     design.getState().dispatch(scale(2), "scaled");
 
-    expect(design.getState().claims).toEqual(["api"]);
-  });
-
-  it("stops offering a node once the room grants it", () => {
-    const design = store();
-    design.getState().dispatch(scale(2), "scaled");
-
-    design.getState().setLocks(new Map([["api", "me"]]), "me");
-
-    expect(design.getState().claims).toEqual([]);
+    expect(design.getState().locks.size).toBe(0);
   });
 
   /**
@@ -1198,7 +1201,6 @@ describe("a node somebody else is editing", () => {
     expect(design.getState().design.nodes[1]?.replicas).toBe(1);
     expect(design.getState().history).toEqual([]);
     expect(design.getState().undoable).toEqual([]);
-    expect(design.getState().claims).toEqual([]);
   });
 
   it("leaves edits to other nodes standing when one is refused", () => {
@@ -2119,16 +2121,18 @@ describe("readOnly", () => {
   });
 
   it("starts with no rejection to report", () => {
-    expect(readOnlyStore().getState().readOnlyRejection).toBeNull();
+    expect(readOnlyStore().getState().rejection).toBeNull();
   });
 
-  it("records a rejection with the label of what was attempted", () => {
+  it("records a rejection with the label of what was attempted, and why", () => {
     const design = readOnlyStore();
 
     design.getState().dispatch(scale(4), "scaled api to 4");
 
-    expect(design.getState().readOnlyRejection).toEqual({
+    expect(design.getState().rejection).toEqual({
       label: "scaled api to 4",
+      reason: "read-only",
+      holderConnectionId: null,
       occurrence: 1,
     });
   });
@@ -2140,6 +2144,7 @@ describe("readOnly", () => {
     design.getState().undo();
     design.getState().redo();
 
-    expect(design.getState().readOnlyRejection).toEqual({ label: "redo", occurrence: 3 });
+    expect(design.getState().rejection?.occurrence).toBe(3);
+    expect(design.getState().rejection?.label).toBe("redo");
   });
 });

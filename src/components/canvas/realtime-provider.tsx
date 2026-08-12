@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
+import { toast } from "@/components/ui/toast";
 import { pendingRelay } from "@/design/store";
 import {
   createRealtimeStore,
@@ -15,6 +16,7 @@ import {
 import { getEnv } from "@/shared/infra/env";
 
 import { useDesignStore } from "./design-provider";
+import { useInteractionStore } from "./interaction-provider";
 
 import type { ReactNode } from "react";
 
@@ -47,6 +49,7 @@ interface RealtimeProviderProps {
 
 export function RealtimeProvider({ children, designId }: RealtimeProviderProps) {
   const design = useDesignStore();
+  const interaction = useInteractionStore();
   const router = useRouter();
   const { NEXT_PUBLIC_REALTIME_PORT } = getEnv();
 
@@ -100,12 +103,19 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
         router.refresh();
       },
       /**
-       * Refused: somebody else holds that node. Take back what was applied
-       * optimistically, by inverse — nothing was relayed, because a claim is
-       * asked for before anything goes out, so nobody else saw it.
+       * Refused: somebody else got there first.
+       *
+       * Two things to undo, because a claim is made on selecting and the answer
+       * takes a round trip to come back. The node goes out of the selection,
+       * which is the claim itself; and anything already dispatched in that
+       * window is taken back by inverse — which is usually nothing, and is a
+       * drag's first frames when it is not. Nothing was relayed either way, so
+       * no other client ever saw it.
        */
       onLockResult: (entityId, granted) => {
-        if (!granted) design.getState().rollbackDenied(entityId);
+        if (granted) return;
+        design.getState().rollbackDenied(entityId);
+        interaction.getState().claimRefused(entityId);
       },
     });
   });
@@ -138,34 +148,131 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       if (state.lastPersisted !== previous.lastPersisted) {
         store.getState().reportPersisted(state.lastPersisted);
       }
-      // Nodes this client has edited and does not yet hold. Asking twice is
-      // free — re-acquiring your own lock is granted — so this needs no memory
-      // of what it already asked for.
-      if (state.claims !== previous.claims) {
-        for (const nodeId of state.claims) store.getState().requestLock(nodeId);
+    });
+
+    /*
+     * The selection, as claims — which is what a lock now is.
+     *
+     * Selecting a node asks for it and deselecting gives it back
+     * (`docs/MILESTONE-17.md`, step 5), so this diff is the whole acquisition
+     * protocol. Asking twice would be free — re-acquiring your own lock is
+     * granted — but the diff costs less than the round trips it saves on a
+     * marquee.
+     */
+    const unsubscribeSelection = interaction.subscribe((state, previous) => {
+      if (state.selection.nodes === previous.selection.nodes) return;
+      for (const nodeId of state.selection.nodes) {
+        if (!previous.selection.nodes.has(nodeId)) store.getState().requestLock(nodeId);
+      }
+      for (const nodeId of previous.selection.nodes) {
+        if (!state.selection.nodes.has(nodeId)) store.getState().releaseLock(nodeId);
       }
     });
 
     /*
-     * And the room's answer, back into the document.
+     * And the room's answer, back into both stores.
+     *
+     * Two readers of one fact, because a lock decides two different things: the
+     * document refuses an edit to a held node, and the board refuses to select
+     * one. Neither store reaches for the other — this pushes to both.
      *
      * `selfConnectionId` rides along because "held by me" and "held by somebody
-     * else" are different facts and only one of them refuses an edit — and only
-     * one of them draws a marker.
+     * else" are different facts and only one of them refuses anything — and
+     * only one of them draws a marker.
      */
     const unsubscribeLocks = store.subscribe((state, previous) => {
-      if (state.locks === previous.locks && state.selfConnectionId === previous.selfConnectionId) {
-        return;
-      }
+      const hasNewConnection = state.selfConnectionId !== previous.selfConnectionId;
+      if (state.locks === previous.locks && !hasNewConnection) return;
+
       design.getState().setLocks(state.locks, state.selfConnectionId);
+      interaction.getState().setLocks(state.locks, state.selfConnectionId);
+
+      /*
+       * A new connection re-asks for whatever is already selected.
+       *
+       * Selection drives claims by CHANGING, and on a fresh socket it has not:
+       * you clicked a node before the room was up, or you dropped and came back
+       * still holding one on screen. Nothing else would ever ask for those, and
+       * the alternative — a selection that quietly holds nothing — is exactly
+       * the silent-lock failure this model was meant to remove.
+       */
+      if (!hasNewConnection || state.selfConnectionId === null) return;
+      for (const nodeId of interaction.getState().selection.nodes) {
+        store.getState().requestLock(nodeId);
+      }
     });
 
     return () => {
       unsubscribe();
+      unsubscribeSelection();
       unsubscribeLocks();
       store.getState().disconnect();
     };
-  }, [store, designId, design]);
+  }, [store, designId, design, interaction]);
+
+  /**
+   * Turning "somebody else has this" into a sentence, which needs all three
+   * stores and is why it lives here.
+   *
+   * The document knows an edit was dropped; the interaction store knows a
+   * selection was turned away; and only the room can turn the connection either
+   * of them names into a person. Both of those stores describe a refusal
+   * without showing one on purpose — they stay driveable with no React and no
+   * toast library mounted at all — so the deciding happens once, out here.
+   *
+   * Subscribed rather than read through a hook because both need the PREVIOUS
+   * value to tell a new refusal from the one already shown.
+   *
+   * The read-only refusal is not here: it is nothing to do with a room, it
+   * happens on a design with no socket at all, and `DesignProvider` already
+   * renders it.
+   */
+  useEffect(() => {
+    const nameHolding = (connectionId: string | null): string | null => {
+      if (connectionId === null) return null;
+      const holder = store
+        .getState()
+        .participants.find((each) => each.connectionId === connectionId);
+      return holder?.name ?? null;
+    };
+
+    /*
+     * `null` arrives two ways and they read the same on purpose. A viewer is
+     * told nobody's identity at all (`visibleTo`), and a connection can have
+     * gone by the time this asks. Neither is worth distinguishing to whoever
+     * just clicked: what they need is that the node is somebody's, not whose,
+     * and the cursor and the disc on it already say that much without a name.
+     */
+    const heldTitle = (connectionId: string | null): string => {
+      const name = nameHolding(connectionId);
+      return name === null ? "Someone else is editing this" : `${name} is editing this`;
+    };
+
+    const unsubscribeRejected = design.subscribe((state, previous) => {
+      const rejection = state.rejection;
+      if (!rejection || rejection.occurrence === previous.rejection?.occurrence) return;
+      if (rejection.reason !== "held-by-another") return;
+      toast.add({
+        title: heldTitle(rejection.holderConnectionId),
+        description: "Your change wasn't applied.",
+        type: "error",
+      });
+    });
+
+    // No `description` on this one: nothing was attempted and nothing was lost,
+    // so the title is the whole story — which is the difference from above,
+    // where an edit really was dropped.
+    const unsubscribeRefused = interaction.subscribe((state, previous) => {
+      const refusal = state.selectionRefusal;
+      if (!refusal || refusal.occurrence === previous.selectionRefusal?.occurrence) return;
+      toast.add({ title: heldTitle(refusal.holderConnectionId), type: "info" });
+    });
+
+    return () => {
+      unsubscribeRejected();
+      unsubscribeRefused();
+    };
+  }, [store, design, interaction]);
 
   return (
     <RealtimeStoreContext value={designId === undefined ? null : store}>

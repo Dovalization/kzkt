@@ -179,15 +179,15 @@ export interface DesignStoreState {
   locks: Map<string, string>;
   /** This client's own connection, so its own locks read as available. */
   selfConnectionId: string | null;
-  /** Replace what the room says about locks. */
-  setLocks: (locks: Map<string, string>, selfConnectionId: string | null) => void;
   /**
-   * Nodes this client has edited and does not yet know it holds, oldest first.
+   * Replace what the room says about locks.
    *
-   * Offered rather than requested: the document cannot reach the socket, so the
-   * realtime seam subscribes and asks on its behalf. Cleared as locks arrive.
+   * The document does not ASK for one any more. Selecting a node is what claims
+   * it (`docs/MILESTONE-17.md`, step 5), so the request lives with the
+   * selection and this store only ever reads the answer — which is why a
+   * `claims` queue that used to sit beside these two fields is gone.
    */
-  claims: string[];
+  setLocks: (locks: Map<string, string>, selfConnectionId: string | null) => void;
   /**
    * Take back this client's unsaved edits to a node the room refused it.
    *
@@ -198,17 +198,28 @@ export interface DesignStoreState {
    */
   rollbackDenied: (nodeId: string) => void;
   /**
-   * Set whenever a gated method above is rejected for being read-only — a
-   * signal for a React-layer listener to show, e.g. a toast, not a value this
-   * store interprets itself. Deliberately not a toast call from in here: this
-   * module has to stay driveable with no React and no UI library mounted at
-   * all (headless tests, a future CLI), so it can describe a rejection but
-   * never decide how one is shown. `occurrence` counts rejections rather than
-   * flagging one, so the same label rejected twice in a row is still two
-   * distinct events a `useEffect` keyed on it will fire for. Not a position in
-   * anything — it exists only to be unequal to the previous value.
+   * Set whenever a gated method above refuses — a signal for a React-layer
+   * listener to show, e.g. a toast, not a value this store interprets itself.
+   * Deliberately not a toast call from in here: this module has to stay
+   * driveable with no React and no UI library mounted at all (headless tests, a
+   * future CLI), so it can describe a rejection but never decide how one is
+   * shown. `occurrence` counts rejections rather than flagging one, so the same
+   * label rejected twice in a row is still two distinct events a `useEffect`
+   * keyed on it will fire for. Not a position in anything — it exists only to
+   * be unequal to the previous value.
+   *
+   * `reason` because there are two now and they read differently to whoever hit
+   * one: a read-only design is never going to accept your edit, and a held node
+   * will as soon as its holder moves on. `holderConnectionId` is who to name for
+   * the second — a connection, not a person, since identity belongs to the room
+   * and not to the document.
    */
-  readOnlyRejection: { label: string; occurrence: number } | null;
+  rejection: {
+    label: string;
+    reason: "read-only" | "held-by-another";
+    holderConnectionId: string | null;
+    occurrence: number;
+  } | null;
 
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
@@ -442,23 +453,29 @@ export function createDesignStore(
     /**
      * An edit that did not happen, and the one line saying why.
      *
-     * One function for both refusals rather than two that differ by a string.
-     * `readOnly` and "somebody else holds this node" are the same event to
-     * everyone downstream — the frame renders them identically — and a second
-     * channel would be a second thing to remember to render.
+     * One channel for both refusals rather than two, because they are one event
+     * to everything downstream — an edit was dropped and somebody has to be
+     * told. What differs is the sentence, so the reason travels as data rather
+     * than as a second field to remember to render.
      */
-    const refuse = (label: string, because: string) => {
-      console.warn(`${label}: ignored — ${because}`);
+    const refuse = (
+      label: string,
+      reason: "read-only" | "held-by-another",
+      holderConnectionId: string | null = null,
+    ) => {
+      console.warn(`${label}: ignored — ${reason}`);
       set((state) => ({
-        readOnlyRejection: {
+        rejection: {
           label,
-          occurrence: (state.readOnlyRejection?.occurrence ?? 0) + 1,
+          reason,
+          holderConnectionId,
+          occurrence: (state.rejection?.occurrence ?? 0) + 1,
         },
       }));
     };
 
     const rejectReadOnly = (label: string) => {
-      refuse(label, "this design is read-only");
+      refuse(label, "read-only");
     };
 
     /**
@@ -553,8 +570,7 @@ export function createDesignStore(
       readOnly,
       locks: new Map(),
       selfConnectionId: null,
-      claims: [],
-      readOnlyRejection: null,
+      rejection: null,
 
       dispatch: (command, label, options = {}) => {
         const state = get();
@@ -570,13 +586,20 @@ export function createDesignStore(
          * the gate settled: the store returns without touching the document and
          * records a rejection for the frame to render. A lock is that same
          * refusal with a narrower scope, so it needs no second mechanism.
+         *
+         * **Enforcement only — the claim itself moved to selection**
+         * (`docs/MILESTONE-17.md`, step 5). Almost nothing reaches here now,
+         * because a node you cannot select is a node you cannot edit; what is
+         * left is the paths that mutate a node without selecting it — a replica
+         * stepper under the pointer, a rule's fix reaching a node elsewhere on
+         * the board — and the round trip between selecting and being told no.
          */
         const takenBy = claimedNodesOf(command).find((nodeId) => {
           const holder = state.locks.get(nodeId);
           return holder !== undefined && holder !== state.selfConnectionId;
         });
         if (takenBy !== undefined) {
-          refuse(label, "somebody else is editing that node");
+          refuse(label, "held-by-another", state.locks.get(takenBy) ?? null);
           return;
         }
 
@@ -639,16 +662,6 @@ export function createDesignStore(
             // choose between them, and nobody asked for one.
             redoable: [],
             coalesceKey: options.coalesceKey,
-            // Every node this touched, so the seam can ask for the ones the
-            // room has not already granted.
-            claims: [
-              ...new Set([
-                ...state.claims,
-                ...claimedNodesOf(logged).filter(
-                  (nodeId) => state.locks.get(nodeId) !== state.selfConnectionId,
-                ),
-              ]),
-            ],
             ownRefs:
               existingRef === undefined
                 ? new Map(state.ownRefs).set(ref, logPosition)
@@ -685,12 +698,7 @@ export function createDesignStore(
       },
 
       setLocks: (locks, selfConnectionId) => {
-        // A node now known to be ours needs no further asking.
-        set((state) => ({
-          locks,
-          selfConnectionId,
-          claims: state.claims.filter((nodeId) => locks.get(nodeId) !== selfConnectionId),
-        }));
+        set({ locks, selfConnectionId });
       },
 
       rollbackDenied: (nodeId) => {

@@ -110,7 +110,6 @@ export const rollbackPatch = (
       undoable: state.undoable.filter((target) => !removed.has(target.logPosition)),
       redoable: state.redoable.filter((target) => !removed.has(target.logPosition)),
       ownRefs: new Map([...state.ownRefs].filter(([, at]) => !removed.has(at))),
-      claims: state.claims.filter((each) => each !== nodeId),
       coalesceKey: undefined,
       dirty: mergeDirty(state.dirty, wholeDesignDirty(state.design)),
     };

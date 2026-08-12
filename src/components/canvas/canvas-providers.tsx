@@ -25,6 +25,8 @@ import type { ReactNode } from "react";
  *   Design       the document, and the store that mutates it
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
+ *   Realtime     the room: presence, cursors, locks — reconciles the two above,
+ *                which is why it sits under both and not between them
  *   Solution     solve(design, workload, trafficFactor) — needs both above
  *   Attempt      what has been submitted, and whether findings are showing —
  *                submitting freezes the solve input, so it reads Solution
@@ -65,19 +67,24 @@ export function CanvasProviders({
 }: CanvasProvidersProps) {
   return (
     <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
-      {/* Inside `DesignProvider` because it applies relayed commands to that
-          store, and outside everything else because presence is not a solve
-          input. A scenario passes no id and therefore joins no room — its row
-          is scratch state for an attempt, not a shared document. */}
-      <RealtimeProvider designId={scene.name === "design" ? scene.design.id : undefined}>
-        <InteractionProvider>
+      <InteractionProvider>
+        {/* Inside BOTH stores it joins up, and outside everything else because
+            presence is not a solve input. It applies relayed commands to the
+            document, and it claims a lock for whatever the selection names —
+            which is what moved it in here from between the two: the lock IS the
+            selection (`docs/MILESTONE-17.md`, step 5), so the seam has to be
+            able to read one and write the other.
+
+            A scenario passes no id and therefore joins no room — its row is
+            scratch state for an attempt, not a shared document. */}
+        <RealtimeProvider designId={scene.name === "design" ? scene.design.id : undefined}>
           <SolutionProvider>
             <AttemptProvider isSignedIn={isSignedIn}>
               <FindingsProvider>{children}</FindingsProvider>
             </AttemptProvider>
           </SolutionProvider>
-        </InteractionProvider>
-      </RealtimeProvider>
+        </RealtimeProvider>
+      </InteractionProvider>
     </DesignProvider>
   );
 }

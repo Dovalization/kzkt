@@ -199,11 +199,17 @@ export function DesignProvider({
   }, [store, scene, isSignedIn, readOnly]);
 
   /**
-   * Turns a rejected read-only mutation into visible feedback. The store
-   * itself only ever describes a rejection (`readOnlyRejection`) — it stays
-   * driveable with no React and no toast library mounted at all, which a
-   * headless test or a future CLI both need. This is the one place that
-   * decides what a rejection actually looks like.
+   * Turns a rejected read-only mutation into visible feedback. The store itself
+   * only ever describes a rejection — it stays driveable with no React and no
+   * toast library mounted at all, which a headless test or a future CLI both
+   * need.
+   *
+   * Only the read-only arm. The other reason a mutation is refused is a node
+   * somebody else is holding, and saying so means naming them — which needs the
+   * room, which is a layer inside this one. `RealtimeProvider` renders that arm.
+   * The guard below keeps the two from ever doubling up: in a read-only design
+   * nothing reaches the lock check, because `dispatch` refuses on `readOnly`
+   * first.
    *
    * `store.subscribe` rather than `useDesign`: this effect needs the previous
    * value to tell a new rejection from the one already handled, and a
@@ -213,8 +219,8 @@ export function DesignProvider({
     if (!readOnly) return undefined;
 
     return store.subscribe((state, previous) => {
-      const rejection = state.readOnlyRejection;
-      if (!rejection || rejection.occurrence === previous.readOnlyRejection?.occurrence) return;
+      const rejection = state.rejection;
+      if (!rejection || rejection.occurrence === previous.rejection?.occurrence) return;
       // `rejection.label` names the specific action for the console warning
       // the store itself already logged — a reader doesn't need "scaled to
       // 2" spelled out here too, just that editing isn't available at all.
