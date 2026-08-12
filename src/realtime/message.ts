@@ -165,8 +165,19 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
  * kept for display rather than for order.
  */
 export const ServerMessage = z.discriminatedUnion("kind", [
-  /** The whole roster, sent on join and whenever it changes. */
-  z.object({ kind: z.literal("presence"), participants: z.array(Participant) }),
+  /**
+   * The whole roster, sent on join and whenever it changes.
+   *
+   * `you` is this socket's own connection, which it otherwise has no way to
+   * learn — and needs, because "held by somebody else" and "held by me" are
+   * different facts and only one of them refuses an edit. Filled per socket on
+   * the way out, like the redaction beside it, rather than published.
+   */
+  z.object({
+    kind: z.literal("presence"),
+    you: z.string(),
+    participants: z.array(Participant),
+  }),
   z.object({
     kind: z.literal("cursor"),
     connectionId: z.string(),

@@ -19,7 +19,13 @@ import { PALETTE } from "@/shared/lib/palette";
 import { renderBoard } from "./board-layer";
 import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
-import { type PendingConnection, renderableNodes, renderNodes, renderOverlay } from "./graph-layer";
+import {
+  type HeldNode,
+  type PendingConnection,
+  renderableNodes,
+  renderNodes,
+  renderOverlay,
+} from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
 import { type NodeLabels, renderLabels } from "./node-labels";
 import {
@@ -52,7 +58,7 @@ import type { Finding, SolveResult } from "@/simulation/output";
  */
 
 export { type RemoteCursor } from "./cursor-layer";
-export { type PendingConnection } from "./graph-layer";
+export { type HeldNode, type PendingConnection } from "./graph-layer";
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -136,6 +142,11 @@ export interface BoardViewState {
    * entitled to rather than one the renderer chose to withhold.
    */
   cursors: readonly RemoteCursor[];
+  /**
+   * Nodes somebody ELSE is editing, keyed by node id. Resolved upstream, and
+   * never containing this client's own holds — you are not shown to yourself.
+   */
+  heldNodes: ReadonlyMap<string, HeldNode>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
@@ -251,6 +262,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     writeSegmentIds: new Set(),
     hovered: undefined,
     cursors: [],
+    heldNodes: new Map(),
     marquee: undefined,
     isAnimating: () => false,
     elapsed: 0,
@@ -319,6 +331,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
       loop.nodeFindings,
+      loop.heldNodes,
     );
     const typeIcon = typeIconFor(PALETTE.labelDim);
     renderIcons(icons, iconPool, renderables, (renderable) => {
@@ -424,7 +437,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         },
       );
     });
-    renderLabels(labels, labelPool, projector, renderables);
+    renderLabels(labels, labelPool, projector, renderables, loop.heldNodes);
     renderOverlay(overlay, projector, loop.marquee, loop.pending);
     /*
      * On wall-clock `timestamp`, not `elapsed`.

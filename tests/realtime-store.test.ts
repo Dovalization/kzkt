@@ -124,7 +124,11 @@ describe("connecting", () => {
   it("forgets the room when the socket drops, and keeps retrying", () => {
     const realtime = store();
     latest().onopen?.();
-    latest().deliver({ kind: "presence", participants: [participant("a"), participant("b")] });
+    latest().deliver({
+      kind: "presence",
+      you: "me",
+      participants: [participant("a"), participant("b")],
+    });
     expect(realtime.getState().participants).toHaveLength(2);
 
     latest().onclose?.();
@@ -175,7 +179,7 @@ describe("connecting", () => {
     realtime.getState().disconnect();
     realtime.getState().connect();
     latest().onopen?.();
-    latest().deliver({ kind: "presence", participants: [participant("a")] });
+    latest().deliver({ kind: "presence", you: "me", participants: [participant("a")] });
 
     first.onclose?.();
 
@@ -318,13 +322,17 @@ describe("what arrives", () => {
   it("tracks cursors, and drops one when its owner leaves", () => {
     const realtime = store();
     latest().onopen?.();
-    latest().deliver({ kind: "presence", participants: [participant("a"), participant("b")] });
+    latest().deliver({
+      kind: "presence",
+      you: "me",
+      participants: [participant("a"), participant("b")],
+    });
     latest().deliver({ kind: "cursor", connectionId: "a", at: { x: 10, y: 20 } });
     latest().deliver({ kind: "cursor", connectionId: "b", at: { x: 30, y: 40 } });
 
     expect(realtime.getState().cursors.get("a")).toEqual({ x: 10, y: 20 });
 
-    latest().deliver({ kind: "presence", participants: [participant("b")] });
+    latest().deliver({ kind: "presence", you: "me", participants: [participant("b")] });
 
     expect(realtime.getState().cursors.has("a")).toBe(false);
     expect(realtime.getState().cursors.has("b")).toBe(true);

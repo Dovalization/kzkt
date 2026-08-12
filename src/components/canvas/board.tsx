@@ -17,9 +17,11 @@ import {
   type BoardView,
   type BoardViewState,
   createBoardView,
+  type HeldNode,
   type PendingConnection,
   type RemoteCursor,
 } from "@/render/board-view";
+import { initialsFrom } from "@/shared/lib/initials";
 import { criticalPathEdges } from "@/simulation/critical-path";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "@/simulation/workload";
@@ -77,6 +79,31 @@ const remoteCursorsFrom = (state: RealtimeState): RemoteCursor[] =>
     at,
     name: state.participants.find((each) => each.connectionId === connectionId)?.name ?? undefined,
   }));
+
+/**
+ * Who is holding which node, in the renderer's language.
+ *
+ * **This client's own holds are dropped**, which is the point: you are never
+ * shown to yourself, the same way the roster leaves you out and the server
+ * drops your own cursor echo. It is also the same test `dispatch` uses to
+ * decide whether to refuse an edit, so the mark and the refusal cannot disagree.
+ *
+ * Initials rather than a photo. A real avatar needs either a texture pipeline
+ * in `render/` or a DOM layer over the canvas, and the DOM route fails the
+ * overlay test on all three conditions — `docs/MILESTONE-17.md` step 5 records
+ * the reasoning and the route back if photos are wanted.
+ */
+const heldNodesFrom = (state: RealtimeState): Map<string, HeldNode> => {
+  const named = new Map(state.participants.map((each) => [each.connectionId, each.name ?? null]));
+
+  return new Map(
+    [...state.locks].flatMap(([nodeId, connectionId]) => {
+      if (connectionId === state.selfConnectionId) return [];
+      const name = named.get(connectionId) ?? null;
+      return [[nodeId, { connectionId, initials: name === null ? "" : initialsFrom(name, null) }]];
+    }),
+  );
+};
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
@@ -311,6 +338,7 @@ export function Board() {
         // subscription below only fires on change, so a board created after
         // somebody joined would otherwise show nobody until they moved.
         cursors: realtime ? remoteCursorsFrom(realtime.getState()) : [],
+        heldNodes: realtime ? heldNodesFrom(realtime.getState()) : new Map(),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -359,10 +387,13 @@ export function Board() {
      * join — has to relabel a pointer that is already on the board.
      */
     const unsubscribeRealtime = realtime?.subscribe((state, previous) => {
+      if (state.locks !== previous.locks || state.selfConnectionId !== previous.selfConnectionId) {
+        update({ heldNodes: heldNodesFrom(state) });
+      }
       if (state.cursors === previous.cursors && state.participants === previous.participants) {
         return;
       }
-      update({ cursors: remoteCursorsFrom(state) });
+      update({ cursors: remoteCursorsFrom(state), heldNodes: heldNodesFrom(state) });
     });
 
     /*

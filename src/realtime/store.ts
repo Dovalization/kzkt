@@ -66,6 +66,8 @@ export interface RealtimeState {
   cursors: Map<string, CursorPoint>;
   /** entityId → the connection holding it. */
   locks: Map<string, string>;
+  /** This socket's own connection, once the server has said. Null until then. */
+  selfConnectionId: string | null;
   /** The highest relayed position this client has seen, for a resume. */
   seenLogPosition: number;
 
@@ -213,7 +215,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
      * from — and so does the document, which no lost socket may touch.
      */
     const clearPresenceAndLocks = () => {
-      set({ participants: [], cursors: new Map(), locks: new Map() });
+      set({ participants: [], cursors: new Map(), locks: new Map(), selfConnectionId: null });
     };
 
     const receive = (raw: string) => {
@@ -221,7 +223,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       if (message === null) return;
 
       if (message.kind === "presence") {
-        set({ participants: message.participants });
+        set({ participants: message.participants, selfConnectionId: message.you });
         // Somebody who left keeps no cursor behind.
         const present = new Set(message.participants.map((each) => each.connectionId));
         set((state) => ({
@@ -362,6 +364,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       participants: [],
       cursors: new Map(),
       locks: new Map(),
+      selfConnectionId: null,
       seenLogPosition: options.initialLogPosition ?? 0,
 
       moveCursor: (at) => {

@@ -418,6 +418,27 @@ new work**, needing a Command with an inverse and coalescing semantics, which is
 territory and has nothing to do with collaboration. Keeping it out also keeps step 6's two-session
 verification pointed at one feature.
 
+**The holder is shown by initials in Pixi, and a photo is scoped rather than built.** An
+avatar above the card was proposed and is the right idea — a face says who far better than a
+tinted band — but rendering a real photo means either a texture pipeline in `render/` or a DOM
+layer over the canvas, and the DOM route fails the overlay test on all three conditions: N
+elements rather than one, anchored to a WORLD position rather than a screen point, and alive
+across camera moves rather than only while hovering. It is exactly the overlay that was built
+and removed.
+
+One thing about it is genuinely different, and worth recording so the question can be reopened
+honestly: the dead overlay was one element per NODE, and this is one per EDITOR — capped by how
+many people are in a room, so two or three rather than dozens. The re-render cost is also
+avoidable by writing `transform` through a ref inside the board's existing frame, which never
+touches React state. But `BoardView` exposes no per-frame callback, and adding one is a
+back-channel out of a context defined as never asking. So: initials now, which is already the
+roster's own fallback and therefore agrees with it by construction, and if photos are wanted the
+route is Pixi textures with a fallback to initials — inside the renderer, no rule to amend.
+
+**And the marker is shown only to other people.** `locks.get(nodeId) !== selfConnectionId` is the
+same test the dispatch gate uses, so you never see yourself holding a node — matching the roster
+excluding you and the server dropping your own cursor echo.
+
 It will be the third HTML-over-canvas exception, and it has to earn it the same way the two
 tooltips did: one element, anchored to a screen point captured at the click rather than to a world
 position, and dismissed when the camera moves. `CLAUDE.md` is explicit that the test is the rule

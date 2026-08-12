@@ -82,6 +82,7 @@ export async function openSession(
     if (message.kind === "presence") {
       send({
         kind: "presence",
+        you: self.connectionId,
         participants: message.participants.map((each) => visibleTo(each, self.role)),
       });
       return;
@@ -95,7 +96,14 @@ export async function openSession(
   };
 
   const announce = async () => {
-    await room.publish(designId, { kind: "presence", participants: await room.roster(designId) });
+    // `you` is a placeholder on the channel and is overwritten per socket in
+    // `forward` — one payload reaches everybody, and whose connection it is
+    // differs for each of them.
+    await room.publish(designId, {
+      kind: "presence",
+      you: "",
+      participants: await room.roster(designId),
+    });
   };
 
   await room.join(designId, self);
@@ -106,6 +114,7 @@ export async function openSession(
   // already taken.
   send({
     kind: "presence",
+    you: self.connectionId,
     participants: (await room.roster(designId)).map((each) => visibleTo(each, self.role)),
   });
   send({ kind: "locks", held: await room.heldLocks(designId) });

@@ -99,6 +99,14 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       onMustReload: () => {
         router.refresh();
       },
+      /**
+       * Refused: somebody else holds that node. Take back what was applied
+       * optimistically, by inverse — nothing was relayed, because a claim is
+       * asked for before anything goes out, so nobody else saw it.
+       */
+      onLockResult: (entityId, granted) => {
+        if (!granted) design.getState().rollbackDenied(entityId);
+      },
     });
   });
 
@@ -130,10 +138,31 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       if (state.lastPersisted !== previous.lastPersisted) {
         store.getState().reportPersisted(state.lastPersisted);
       }
+      // Nodes this client has edited and does not yet hold. Asking twice is
+      // free — re-acquiring your own lock is granted — so this needs no memory
+      // of what it already asked for.
+      if (state.claims !== previous.claims) {
+        for (const nodeId of state.claims) store.getState().requestLock(nodeId);
+      }
+    });
+
+    /*
+     * And the room's answer, back into the document.
+     *
+     * `selfConnectionId` rides along because "held by me" and "held by somebody
+     * else" are different facts and only one of them refuses an edit — and only
+     * one of them draws a marker.
+     */
+    const unsubscribeLocks = store.subscribe((state, previous) => {
+      if (state.locks === previous.locks && state.selfConnectionId === previous.selfConnectionId) {
+        return;
+      }
+      design.getState().setLocks(state.locks, state.selfConnectionId);
     });
 
     return () => {
       unsubscribe();
+      unsubscribeLocks();
       store.getState().disconnect();
     };
   }, [store, designId, design]);
