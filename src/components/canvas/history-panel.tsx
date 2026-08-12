@@ -151,17 +151,22 @@ function EntryRow({ entry }: EntryRowProps) {
           is what lets you see at a glance that a run of entries was somebody
           pressing Ctrl+Z rather than making changes. */}
       <span className="flex size-6 shrink-0 items-center justify-center">
-        {entry.undoesLogPosition === null ? (
-          <Avatar className="size-6">
-            {entry.author?.image !== undefined && entry.author.image !== null && (
-              <AvatarImage src={entry.author.image} alt="" />
-            )}
-            <AvatarFallback className="text-[0.625rem]">
-              {initialsFrom(entry.author?.name ?? null, entry.author?.email ?? null)}
-            </AvatarFallback>
-          </Avatar>
-        ) : (
+        {entry.undoesLogPosition !== null ? (
           <RotateCcw aria-hidden className="size-3.5 text-muted-foreground" />
+        ) : (
+          /* Nothing at all when there is no author, rather than `initialsFrom`'s
+             "?" placeholder. A viewer is served no authorship, so every row
+             would carry the same "?" — a column of identical marks that says
+             "unknown person" where the truth is "not shown to you". The empty
+             slot keeps the labels aligned and claims nothing. */
+          entry.author !== null && (
+            <Avatar className="size-6">
+              {entry.author.image !== null && <AvatarImage src={entry.author.image} alt="" />}
+              <AvatarFallback className="text-[0.625rem]">
+                {initialsFrom(entry.author.name, entry.author.email)}
+              </AvatarFallback>
+            </Avatar>
+          )
         )}
       </span>
 
