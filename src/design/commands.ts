@@ -29,6 +29,40 @@ export interface DirtySet {
 }
 
 /**
+ * The nodes a command CLAIMS, for locking. Not the nodes it dirties.
+ *
+ * `DirtySet` is the wrong answer even though it is already computed and already
+ * guaranteed to agree with the reducer: it includes what a command touches
+ * indirectly, so dragging a node dirties the edges hanging off it, and locking
+ * by dirtiness would make those unavailable to everybody else for fifteen
+ * seconds over an edit that never named them.
+ *
+ * Node-scoped because the phase is one editor per NODE. An edge or group
+ * command claims nothing, which means two people can still collide there —
+ * accepted for now rather than hidden: the collision is visible in the history
+ * and neither edit is lost, where a wrong lock is silent and blocks work.
+ */
+export const claimedNodesOf = (command: Command): string[] => {
+  switch (command.op) {
+    case "addNode":
+      // Nobody can be holding an id that did not exist a moment ago, but it is
+      // claimed all the same — the next command about it should find it yours.
+      return [command.node.id];
+    case "removeNode":
+    case "setParam":
+    case "unsetParam":
+    case "setReplicas":
+    case "move":
+    case "unsetLayout":
+      return [command.nodeId];
+    case "batch":
+      return [...new Set(command.commands.flatMap(claimedNodesOf))];
+    default:
+      return [];
+  }
+};
+
+/**
  * Both halves of one walk.
  *
  * Splitting this into `applyCommand` and a separate `dirtyFor` would mean

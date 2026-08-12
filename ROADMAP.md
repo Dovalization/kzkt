@@ -1126,6 +1126,28 @@ from, whether a viewer joins the room, and what the board does when the socket d
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
+- **A held-connection archetype, and a coordination store.** Found by trying to model KZKT
+  itself during Phase 17 and failing, which is worth recording precisely because the tool's
+  claim is that it is for real systems rather than interview practice.
+
+  The request path models fine — browser, CDN, Next server, Postgres. Two things do not.
+  **A WebSocket is a held slot, not a rate**, and the whole engine propagates rates. It is
+  nearly expressible as a service request with a very long service time, except
+  `serviceTimeMs` is capped at 2000 in the schema and a room's `maxDuration` is 1,800,000 —
+  off by three orders of magnitude, and the cap is right for a request handler. So the
+  dominant capacity fact about this app, how many concurrent editors one instance holds,
+  is exactly what the model cannot say. **And Redis is not a cache here.** `cache.redis` is
+  the `cache` archetype, which is about hit rate and absorbed reads; this Redis absorbs
+  nothing and is a coordination store plus a message bus. Splitting it across `cache.redis`
+  and `stream.log` describes neither half.
+
+  Two separable pieces of work: an archetype whose capacity is measured in concurrent
+  connections rather than requests per second, and a component for coordination state that
+  is not pretending to be a cache. Adding an archetype is an engine change (invariant 9) and
+  deliberately rare, so this needs a real case behind it — this is the first one, and the
+  second should be found before either is built. Third-party calls with no scaling story of
+  their own (Resend, the OAuth provider) are a smaller third gap noticed at the same time.
+
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
   per-document half. Org-level ownership, team accounts and anything billed stay unscheduled

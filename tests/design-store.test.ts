@@ -1108,6 +1108,74 @@ describe("what this client offers the room", () => {
   });
 });
 
+/**
+ * One editor per node (`docs/MILESTONE-17.md` step 5).
+ *
+ * Refused through the same path a read-only design uses, which is the whole
+ * point of the gate's decision: a lock is that refusal with a narrower scope,
+ * so there is one mechanism to render rather than two.
+ */
+describe("a node somebody else is editing", () => {
+  const held = (design: ReturnType<typeof store>, by = "them") => {
+    design.getState().setLocks(new Map([["api", by]]), "me");
+    return design;
+  };
+
+  it("refuses an edit and leaves the document alone", () => {
+    const design = held(store());
+
+    design.getState().dispatch(scale(7), "scaled");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+    expect(design.getState().history).toEqual([]);
+    expect(design.getState().readOnlyRejection?.label).toBe("scaled");
+  });
+
+  it("lets you edit a different node", () => {
+    const design = held(store());
+
+    design.getState().dispatch(scaleClient(3), "scaled the client");
+
+    expect(design.getState().design.nodes[0]?.replicas).toBe(3);
+  });
+
+  /** Your own lock is not a refusal — a second edit of a node you hold must work. */
+  it("does not refuse a node you hold yourself", () => {
+    const design = held(store(), "me");
+
+    design.getState().dispatch(scale(7), "scaled");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+  });
+
+  /**
+   * A batch claims every node its children do, so one held member refuses the
+   * whole gesture — which is what a multi-node drag is.
+   */
+  it("refuses a batch that touches a held node", () => {
+    const design = held(store());
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: "moved nodes", commands: [scaleClient(4), scale(4)] },
+        "moved nodes",
+      );
+
+    expect(design.getState().design.nodes[0]?.replicas).toBe(1);
+    expect(design.getState().history).toEqual([]);
+  });
+
+  /** A design with no room has no locks, and must behave exactly as before. */
+  it("is unaffected when there is no room", () => {
+    const design = store();
+
+    design.getState().dispatch(scale(7), "scaled");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+  });
+});
+
 describe("a relayed command", () => {
   it("changes the document without joining your undo stack", () => {
     const design = store();

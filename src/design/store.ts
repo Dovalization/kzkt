@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import {
   applyCommand,
   applyCommands,
+  claimedNodesOf,
   type DirtySet,
   emptyDirty,
   mergeDirty,
@@ -169,6 +170,16 @@ export interface DesignStoreState {
    * tree stays inert, which hiding controls alone cannot promise.
    */
   readOnly: boolean;
+  /**
+   * Who holds which node, pushed in by the realtime seam — `entityId` to the
+   * `connectionId` holding it. Empty for a design with no room, which is every
+   * scenario and every solo board.
+   */
+  locks: Map<string, string>;
+  /** This client's own connection, so its own locks read as available. */
+  selfConnectionId: string | null;
+  /** Replace what the room says about locks. */
+  setLocks: (locks: Map<string, string>, selfConnectionId: string | null) => void;
   /**
    * Set whenever a gated method above is rejected for being read-only — a
    * signal for a React-layer listener to show, e.g. a toast, not a value this
@@ -496,15 +507,26 @@ export function createDesignStore(
     (state.history.at(-1)?.logPosition ?? state.basePosition) + 1;
 
   return createStore<DesignStoreState>()((set, get) => {
-    /** The one place `readOnly` is reported — see `readOnlyRejection`'s own doc comment. */
-    const rejectReadOnly = (label: string) => {
-      console.warn(`${label}: ignored — this design is read-only`);
+    /**
+     * An edit that did not happen, and the one line saying why.
+     *
+     * One function for both refusals rather than two that differ by a string.
+     * `readOnly` and "somebody else holds this node" are the same event to
+     * everyone downstream — the frame renders them identically — and a second
+     * channel would be a second thing to remember to render.
+     */
+    const refuse = (label: string, because: string) => {
+      console.warn(`${label}: ignored — ${because}`);
       set((state) => ({
         readOnlyRejection: {
           label,
           occurrence: (state.readOnlyRejection?.occurrence ?? 0) + 1,
         },
       }));
+    };
+
+    const rejectReadOnly = (label: string) => {
+      refuse(label, "this design is read-only");
     };
 
     /**
@@ -597,12 +619,31 @@ export function createDesignStore(
       coalesceKey: undefined,
       dirty: emptyDirty(),
       readOnly,
+      locks: new Map(),
+      selfConnectionId: null,
       readOnlyRejection: null,
 
       dispatch: (command, label, options = {}) => {
         const state = get();
         if (state.readOnly) {
           rejectReadOnly(label);
+          return;
+        }
+
+        /*
+         * Somebody else is editing one of these nodes.
+         *
+         * Refused through the same path a read-only design uses, which is what
+         * the gate settled: the store returns without touching the document and
+         * records a rejection for the frame to render. A lock is that same
+         * refusal with a narrower scope, so it needs no second mechanism.
+         */
+        const takenBy = claimedNodesOf(command).find((nodeId) => {
+          const holder = state.locks.get(nodeId);
+          return holder !== undefined && holder !== state.selfConnectionId;
+        });
+        if (takenBy !== undefined) {
+          refuse(label, "somebody else is editing that node");
           return;
         }
 
@@ -698,6 +739,10 @@ export function createDesignStore(
           return;
         }
         set({ workload });
+      },
+
+      setLocks: (locks, selfConnectionId) => {
+        set({ locks, selfConnectionId });
       },
 
       markPersisted: (rows) => {
