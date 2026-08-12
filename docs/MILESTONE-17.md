@@ -19,6 +19,7 @@ simultaneous editing starts creating collisions to audit.
 | 0. Gate — the five questions below                    | settled |
 | 1. The WebSocket route, and the Redis state behind it | done    |
 | 2. `src/realtime/` — the client seam                  | done    |
+| 2.5 Three decisions the client seam forced            | settled |
 | 3. Presence and cursors, drawn in Pixi                | pending |
 | 4. Command relay                                      | pending |
 | 5. Node locking                                       | pending |
@@ -106,8 +107,9 @@ The list length is therefore a real parameter — long enough that a normal reco
 a delta, short enough to bound memory — and it should be chosen against measured
 `maxDuration` behaviour in step 1 rather than guessed here.
 
-**Cost accounting, since Upstash bills per command.** A relayed command now costs `INCR` +
-`LPUSH` + `LTRIM` + `PUBLISH`. Commands are orders of magnitude rarer than cursor frames, so
+**Cost accounting, since Upstash bills per command.** A relayed command now costs ~~`INCR` +~~
+`LPUSH` + `LTRIM` + `PUBLISH` — the `INCR` is gone, since step 2.5 moved allocation to
+Postgres. Commands are orders of magnitude rarer than cursor frames, so
 this is not the budget risk — the 10Hz cursor stream still is — but the four should be issued
 as one pipeline or Lua script rather than four round trips, for latency as much as for price.
 
@@ -141,13 +143,13 @@ in `components/canvas/`.
 Three of the five below were taken as proposed. Two changed, and two assumptions the proposals
 rested on turned out to be wrong.
 
-| Question                                   | Decision                                                        |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| What a lock locks, and when                | **As proposed** — by entity id, acquired on first mutation.     |
-| The cursor publish budget                  | **Changed: 5Hz plus client-side interpolation**, not 10Hz raw.  |
-| Where a relayed command's order comes from | **As proposed** — `INCR`. `createdAt` is descriptive only.      |
-| Whether a viewer joins the room            | **Narrowed: yes, but names follow Phase 16's disclosure rule.** |
-| What happens when the socket drops         | **As proposed** — board editable, presence honest.              |
+| Question                                   | Decision                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| What a lock locks, and when                | **As proposed** — by entity id, acquired on first mutation.                                                   |
+| The cursor publish budget                  | **Changed: 5Hz plus client-side interpolation**, not 10Hz raw.                                                |
+| Where a relayed command's order comes from | ~~**As proposed** — `INCR`.~~ **Reversed at step 2.5 — Postgres allocates.** `createdAt` is descriptive only. |
+| Whether a viewer joins the room            | **Narrowed: yes, but names follow Phase 16's disclosure rule.**                                               |
+| What happens when the socket drops         | **As proposed** — board editable, presence honest.                                                            |
 
 ### Cursor budget — 5Hz, and interpolate
 
@@ -215,6 +217,91 @@ real behaviour before the buffer length is chosen, as already required.
 package present. It is an ordinary route handler returning the upgrade, which is exactly the
 shape the auth argument for choosing Vercel assumed — so that argument survives contact with
 the actual API rather than merely sounding right.
+
+---
+
+## Step 2.5 — settled 2026-08-12
+
+Three decisions the client seam forced, taken before step 3 rather than discovered inside
+step 4. Two came out of reviewing what step 2 had actually built; the third reverses a step-0
+row.
+
+| Question                           | Decision                                                      |
+| ---------------------------------- | ------------------------------------------------------------- |
+| Who allocates `logPosition`        | **Reversed: Postgres, not Redis.** The relay is split in two. |
+| How `heldLocks` reads the room     | **Changed: one hash with logical expiry**, not `SCAN MATCH`.  |
+| Whether `room:{id}:seq` gets a TTL | **Dissolved** — the key stops existing.                       |
+
+### The relay splits into liveness and ordering
+
+**What forced the re-ask.** `dispatch` fires at pointer rate during a drag —
+`viewport-controls.ts` calls it from `onPointerMove`, and coalescing rewrites the last history
+entry in place, reusing its `logPosition`. So a command is not a log entry, and dispatch is not
+1:1 with anything relayable. That rules out round-tripping each command before applying it, and
+it rules out relaying per dispatch, which would put ~120Hz of full command payloads on a socket
+whose cursor budget is 5Hz.
+
+**The decision.** A relayed command carries a client-generated ref and **no position**. Peers
+apply it to `design` immediately, for a canvas that tracks a drag in real time, and hold the ref
+as unconfirmed. When the writer's autosave commits, Postgres assigns the position inside the same
+transaction as the design write — `appendHistory`, unchanged — and the writer relays
+`{ ref, logPosition }`. Peers then file the held command into `history` at that position.
+
+**Why Postgres and not Redis**, which is the part that looks backwards. `logPosition` is a durable
+column under `@@unique([designId, logPosition])`, and `room.ts` opens by declaring that nothing in
+it is durable and every key expires. An allocator for a durable column cannot live in a store that
+is allowed to vanish — which is exactly the job `seedSequence` was doing, re-reading Postgres's tip
+on every join and writing it back into Redis. It is a synchronisation between two allocators and
+it exists only because there are two.
+
+`INCR` also allocates _before_ the write, so a failed save burns a position and leaves a hole or a
+contested slot; `max + 1` inside the transaction decides the number and the row together. And the
+unique constraint has the final say either way, so Redis-as-allocator never prevented a collision —
+it moved the discovery to write time and made the relay distribute a promise Postgres might refuse
+rather than a fact it had already accepted.
+
+The latency Redis was buying turns out to be on nothing anybody waits for. The canvas is updated by
+the live relay, which carries no position; the position is only ever needed by the log. **Liveness
+and ordering have different deadlines**, and conflating them is the only reason a second allocator
+looked necessary.
+
+**Rejected, and why.** _Relay after save_ (nothing on the wire until durable) is much the least
+code and deletes the same things, but every edit lands on the other screen ~650ms late — 500ms of
+autosave debounce plus the action round trip — so a dragged node sits still and then teleports.
+_Live relay with no reconciliation_ costs nothing beyond the throttle and feels identical, but a
+peer's command never enters `history`, so two people editing for an hour see different history
+panels the whole time, which gives back most of what Phase 16 built. _Redis allocating with the
+sender reconciling on its own echo_ was retired outright: it feels the same as the chosen design and
+adds an ordering hazard, since a local entry can be assigned a position below one already applied,
+and `designAt` slices a dense array that undo, redo and revert all depend on.
+
+**What this deletes:** `seedSequence`, `nextLogPosition`, `room:{id}:seq`, and the obligation
+recorded on `seedSequence` that `appendHistory` stop computing `max + 1`. It keeps computing it.
+
+**The cost to carry into step 4.** With two writers, `expectedTip` conflicts stop being an edge
+case: if two people save inside the same ~650ms window, one gets `"stale"` and has to refetch and
+retry. The confirm message keeps a client's tip fresh enough that this is rare rather than
+constant, but the retry path has never been exercised in anger and step 4 has to make it real.
+
+### Locks become one hash, pruned on read
+
+`heldLocks` used `SCAN ... MATCH`, whose cost is proportional to every key in the database rather
+than to the matching ones — MATCH filters after iterating — and it runs on every join and every
+acquire or release, then broadcasts. Step 5 is what makes that hot.
+
+Replaced by a single `room:{id}:locks` hash holding `connectionId:expiresAtMs` per entity, with
+acquire, refresh and release as Lua compare-and-act on that one key, and the whole map read with
+one `HGETALL` pruned on read. Same shape presence already uses for the same reason, and it removes
+the dual-write risk a separate index would have introduced. Expiry becomes logical rather than a
+Redis TTL, which costs nothing: no one reads these keys except through this module.
+
+### The sequence key's TTL dissolved
+
+Asked as a real question — `room:{id}:seq` was the one key with no expiry in a file whose header
+says everything expires — and answered with a 24h TTL refreshed in `relayCommand`'s existing
+pipeline. The relay decision then removed the key. Recorded because the reasoning still applies to
+any counter that lands here later: a counter that can lapse can restart, and a restarted counter
+collides.
 
 ---
 
