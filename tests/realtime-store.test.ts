@@ -400,7 +400,7 @@ describe("reading the room", () => {
     const otherTab = { ...participant("c2"), userId: "me" };
     const someone = { ...participant("c3"), userId: "them" };
 
-    expect(othersIn(state({ participants: [mine, otherTab, someone] }), "me")).toEqual([someone]);
+    expect(othersIn([mine, otherTab, someone], "me")).toEqual([someone]);
   });
 
   it("does not call your own lock a refusal", () => {

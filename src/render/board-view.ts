@@ -17,6 +17,7 @@ import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection
 import { PALETTE } from "@/shared/lib/palette";
 
 import { renderBoard } from "./board-layer";
+import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
 import { type PendingConnection, renderableNodes, renderNodes, renderOverlay } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
@@ -50,6 +51,7 @@ import type { Finding, SolveResult } from "@/simulation/output";
  * import alias.
  */
 
+export { type RemoteCursor } from "./cursor-layer";
 export { type PendingConnection } from "./graph-layer";
 
 /**
@@ -125,6 +127,15 @@ export interface BoardViewState {
    * a set of ids is made once, in the layer that owns the document.
    */
   writeSegmentIds: ReadonlySet<string>;
+  /**
+   * Other people's pointers, in world space. Empty when nobody else is here,
+   * which is every scenario, every solo design and every board with no room.
+   *
+   * Resolved upstream like everything else crossing this seam: redaction already
+   * happened at the socket, so a `name` absent here is one this reader is not
+   * entitled to rather than one the renderer chose to withhold.
+   */
+  cursors: readonly RemoteCursor[];
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
@@ -197,6 +208,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const icons = new Container();
   const labels = new Container();
   const overlay = new Graphics();
+  /**
+   * Above everything, the overlay included: a cursor is the one mark on the
+   * board belonging to a person rather than to the document, and a marquee
+   * drawn over somebody's pointer reads as the board having lost them.
+   */
+  const cursors = new Graphics();
+  const cursorLabels = new Container();
+  const cursorPool: CursorPool = new Map();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
@@ -211,7 +230,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, edges, nodes, icons, labels, overlay);
+  world.addChild(board, groups, edges, nodes, icons, labels, overlay, cursors, cursorLabels);
   app.stage.addChild(world);
 
   const loop: LoopState = {
@@ -231,6 +250,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     criticalEdges: new Set(),
     writeSegmentIds: new Set(),
     hovered: undefined,
+    cursors: [],
     marquee: undefined,
     isAnimating: () => false,
     elapsed: 0,
@@ -406,12 +426,28 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     });
     renderLabels(labels, labelPool, projector, renderables);
     renderOverlay(overlay, projector, loop.marquee, loop.pending);
+    /*
+     * On wall-clock `timestamp`, not `elapsed`.
+     *
+     * `elapsed` advances only while the simulation runs, and cursors have to
+     * move while the board is idle — which is most of the time somebody is
+     * watching you work. Driving the tween off the animation clock would freeze
+     * every remote pointer the moment traffic stopped.
+     */
+    const renderedCursors = renderCursors(
+      cursors,
+      cursorLabels,
+      cursorPool,
+      projector,
+      loop.cursors,
+      timestamp,
+    );
     app.render();
 
-    // The flow, and only the flow. A card tween used to re-arm the loop as well,
-    // on wall-clock rather than `elapsed`, because a card had to open on a paused
-    // board — nothing outside the simulation animates now.
-    if (isAnimating) {
+    // The flow, and now a cursor part-way to its newest position — the first
+    // thing since the removed card tween that animates on a paused board, and
+    // the reason `renderCursors` reports back rather than returning void.
+    if (isAnimating || renderedCursors) {
       requestRender();
     }
   };

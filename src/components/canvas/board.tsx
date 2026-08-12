@@ -12,11 +12,13 @@ import {
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, screenRectFrom } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
+import { attachCursorSource } from "@/realtime/interaction/cursor-source";
 import {
   type BoardView,
   type BoardViewState,
   createBoardView,
   type PendingConnection,
+  type RemoteCursor,
 } from "@/render/board-view";
 import { criticalPathEdges } from "@/simulation/critical-path";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
@@ -28,6 +30,7 @@ import { EdgeStatusTooltip } from "./edge-status-tooltip";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
+import { useRealtimeStore } from "./realtime-provider";
 import { components } from "./registry";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
@@ -37,6 +40,7 @@ import type { Camera } from "@/board/projection";
 import type { Gesture } from "@/board/store";
 import type { Design } from "@/design/design";
 import type { DesignStore } from "@/design/store";
+import type { RealtimeState } from "@/realtime/store";
 import type { ComponentDef } from "@/registry/component";
 
 /**
@@ -55,6 +59,24 @@ import type { ComponentDef } from "@/registry/component";
  */
 
 const componentList = [...components.values()];
+
+/**
+ * The roster and the cursor map, joined into what the board draws.
+ *
+ * Here rather than in `realtime/` because this file is the seam between the
+ * stores and the renderer, and `RemoteCursor` is the renderer's language — a
+ * realtime module producing one would be that context knowing what a board is.
+ *
+ * `name` is whatever the socket sent, which for a viewer is nothing at all
+ * (`visibleTo`). Absent here therefore means "not entitled to know", and the
+ * cursor layer renders an anonymous pointer rather than inventing a placeholder.
+ */
+const remoteCursorsFrom = (state: RealtimeState): RemoteCursor[] =>
+  [...state.cursors].map(([connectionId, at]) => ({
+    connectionId,
+    at,
+    name: state.participants.find((each) => each.connectionId === connectionId)?.name ?? undefined,
+  }));
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
@@ -103,6 +125,15 @@ export function Board() {
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
+  /**
+   * The store HANDLE, not a slice — `null` whenever there is no room.
+   *
+   * Deliberately not `useRealtime()`: that subscribes through React, and
+   * cursors arrive at 5Hz per person. Re-rendering this subtree at pointer rate
+   * is the cost that killed the HTML overlay, so the subscription below pushes
+   * straight into the view and never touches React state.
+   */
+  const realtime = useRealtimeStore();
   const solution = useSolution();
   const findings = useFindings();
 
@@ -276,6 +307,10 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingFor(gesture, designStore, components),
+        // Whoever was already in the room before this canvas existed. The
+        // subscription below only fires on change, so a board created after
+        // somebody joined would otherwise show nobody until they moved.
+        cursors: realtime ? remoteCursorsFrom(realtime.getState()) : [],
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -315,6 +350,36 @@ export function Board() {
       });
     });
 
+    /*
+     * Cursors go straight from the socket to the renderer.
+     *
+     * Not through React: this fires at 5Hz per person, and the board is
+     * subscribed to by the whole canvas subtree. `participants` is watched too
+     * because a name arriving after a cursor — which is the normal order on
+     * join — has to relabel a pointer that is already on the board.
+     */
+    const unsubscribeRealtime = realtime?.subscribe((state, previous) => {
+      if (state.cursors === previous.cursors && state.participants === previous.participants) {
+        return;
+      }
+      update({ cursors: remoteCursorsFrom(state) });
+    });
+
+    /*
+     * And this pointer goes the other way. Attached only when there is a room,
+     * so a scenario and a solo design add no listener at all rather than one
+     * that publishes into nothing.
+     */
+    const detachCursorSource = realtime
+      ? attachCursorSource({
+          host,
+          camera: () => interaction.getState().camera,
+          publish: (at) => {
+            realtime.getState().moveCursor(at);
+          },
+        })
+      : undefined;
+
     const detachControls = attachViewportControls({
       host,
       interaction,
@@ -342,13 +407,15 @@ export function Board() {
       active.current = false;
       detachControls();
       detachKeys();
+      detachCursorSource?.();
+      unsubscribeRealtime?.();
       unsubscribeDesign();
       unsubscribeInteraction();
       window.removeEventListener("resize", onResize);
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, onInsertRequested]);
+  }, [designStore, interaction, realtime, onInsertRequested]);
 
   const insertComponent = (component: ComponentDef, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();

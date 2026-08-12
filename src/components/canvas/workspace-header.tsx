@@ -6,6 +6,7 @@ import { sceneHref } from "@/app/scenes";
 import { Badge } from "@/components/ui/badge";
 
 import { LegendPopover } from "./legend-popover";
+import { PresenceRoster } from "./presence-roster";
 
 import type { ReactNode } from "react";
 
@@ -23,6 +24,11 @@ interface WorkspaceHeaderProps {
   history?: ReactNode;
   /** True when the viewer's role is `"viewer"` — see `designRoleFor`. */
   readOnly: boolean;
+  /**
+   * Whose session this is, so `PresenceRoster` can leave them out of the room
+   * it shows. Absent for a scene with no room — a scenario joins none.
+   */
+  selfUserId?: string | undefined;
 }
 
 /**
@@ -38,7 +44,13 @@ interface WorkspaceHeaderProps {
  * there is no `"use client"`: it renders `account` and `share`, both already
  * server-rendered nodes.
  */
-export function WorkspaceHeader({ account, share, history, readOnly }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({
+  account,
+  share,
+  history,
+  readOnly,
+  selfUserId,
+}: WorkspaceHeaderProps) {
   return (
     <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
       <Link
@@ -49,6 +61,11 @@ export function WorkspaceHeader({ account, share, history, readOnly }: Workspace
       </Link>
 
       <div className="ml-auto flex items-center gap-2">
+        {/* Leftmost of the right-hand group, because it is the only thing here
+            that changes on its own — a control moving under the hand reaching
+            for it is worse than one sitting past a list that grew. */}
+        {selfUserId !== undefined && <PresenceRoster selfUserId={selfUserId} />}
+
         {history}
 
         {/* A viewer sees why they can't edit; an owner/editor sees who else

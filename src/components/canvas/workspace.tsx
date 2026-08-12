@@ -55,6 +55,8 @@ interface WorkspaceProps {
   history?: ReactNode;
   /** Threaded to `CanvasProviders` — see `DesignStoreState.readOnly`. */
   readOnly?: boolean;
+  /** Threaded to the header's `PresenceRoster`. Absent for a scene with no room. */
+  selfUserId?: string | undefined;
 }
 
 /**
@@ -77,6 +79,7 @@ export function Workspace({
   share,
   history,
   readOnly = false,
+  selfUserId,
 }: WorkspaceProps) {
   return (
     <CanvasProviders scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
@@ -90,7 +93,13 @@ export function Workspace({
         viewport would scroll the whole thing.
       */}
       <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
-        <WorkspaceHeader account={account} share={share} history={history} readOnly={readOnly} />
+        <WorkspaceHeader
+          account={account}
+          share={share}
+          history={history}
+          readOnly={readOnly}
+          selfUserId={selfUserId}
+        />
 
         <div className="workspace">
           <TrafficBar />

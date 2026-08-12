@@ -100,6 +100,42 @@ export const mixColour = (from: number, to: number, amount: number): number => {
 };
 
 /**
+ * One colour per person in a room, assigned by connection.
+ *
+ * **These are not separated from `STATUS_COLOUR` by hue, and cannot be.** That
+ * ramp already occupies green, amber, orange, red and violet — most of the warm
+ * space — so a set of people-colours that avoided all of it would be reduced to
+ * the cyans, which is what the grid and every edge already are. What separates a
+ * cursor from a status instead is that it MOVES, it sits where no node is, and
+ * it carries a name chip. Hue only has to tell one person from another.
+ *
+ * Five rather than six for the same reason the status ramp is not eight: a sixth
+ * that is nearly a fifth is worse than reuse. Past five, the assignment wraps and
+ * the chip is what disambiguates — which is also the honest answer for viewers,
+ * who are never told anybody's name (`visibleTo`) and so are always relying on
+ * colour alone.
+ */
+export const CURSOR_COLOURS = [0xff79c6, 0xffa657, 0xf2e05e, 0x5ee89b, 0xb388ff] as const;
+
+/**
+ * Which colour a connection gets — stable for as long as the socket lives, and
+ * deliberately keyed on `connectionId` rather than `userId` so one person's two
+ * tabs are two cursors you can tell apart.
+ *
+ * A sum of code points rather than a real hash: the input is a UUID, the output
+ * space is five, and nothing here needs avalanche behaviour. It must stay pure
+ * and total, because the canvas and the roster both call it and a disagreement
+ * would put someone's avatar in one colour and their pointer in another.
+ */
+export const cursorColourFor = (connectionId: string): number => {
+  const total = [...connectionId].reduce(
+    (sum, character) => sum + (character.codePointAt(0) ?? 0),
+    0,
+  );
+  return CURSOR_COLOURS[total % CURSOR_COLOURS.length] ?? CURSOR_COLOURS[0];
+};
+
+/**
  * One colour per status, and the ramp is the point.
  *
  * Green through amber to red is the one encoding a reader does not have to be

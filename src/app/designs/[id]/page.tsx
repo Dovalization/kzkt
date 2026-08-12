@@ -75,6 +75,7 @@ export default async function DesignPage({ params }: DesignPageProps) {
     <Workspace
       account={<AccountPanel />}
       readOnly={role === "viewer"}
+      selfUserId={userId}
       history={
         // Seeded with the same window the store gets, newest first — opening
         // the panel shows the record immediately rather than a spinner over

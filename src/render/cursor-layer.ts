@@ -1,0 +1,186 @@
+import { Text } from "pixi.js";
+
+import { type Point, type Projector } from "@/board/projection";
+import { cursorColourFor, PALETTE } from "@/shared/lib/palette";
+
+import type { Container, Graphics } from "pixi.js";
+
+/**
+ * Other people's pointers, drawn on the board rather than over it.
+ *
+ * `CLAUDE.md` grants one HTML-over-canvas exception and its test is three
+ * conditions: one element, anchored to a screen point captured on hover, alive
+ * only while hovering. N continuously-moving cursors fail all three, so this is
+ * Pixi like everything else on the board.
+ *
+ * **The interpolation state lives here**, which is the one place in `render/`
+ * that holds something across frames besides the pooled display objects. That is
+ * the same licence `elapsed` already takes: a tween is not an opinion about what
+ * to draw, it is the mechanics of drawing a thing that was decided upstream. The
+ * alternative — pushing an interpolated position per frame from `board.tsx` —
+ * needs a second `requestAnimationFrame` loop running beside this one.
+ */
+
+/**
+ * How long a cursor takes to travel to its newest known position.
+ *
+ * Matched to the publish interval (`CURSOR_INTERVAL_MS`, 5Hz) so a cursor
+ * arrives just as the next sample does — any shorter and it lands early and
+ * waits, which reads as stepping. **This is why interpolation always renders
+ * slightly in the past**, and the gate recorded the consequence: if it ever
+ * feels laggy the fix is to raise the publish rate, not to shorten this.
+ */
+const TRAVEL_MS = 200;
+
+/** The pointer glyph, in screen pixels — cursors do not scale with the camera. */
+const ARROW_LENGTH = 16;
+const ARROW_HALF_WIDTH = 5.5;
+const ARROW_NOTCH = 4;
+
+const CHIP_PADDING_X = 6;
+const CHIP_PADDING_Y = 3;
+const CHIP_OFFSET = { x: 12, y: 16 };
+const CHIP_RADIUS = 4;
+
+const FONT = "ui-sans-serif, system-ui";
+
+/**
+ * One person's pointer, resolved before it crosses this seam.
+ *
+ * No colour field: both this layer and the roster in the frame call
+ * `cursorColourFor`, so the two cannot disagree about who is which colour —
+ * where a colour threaded through here could drift from the one an avatar drew.
+ */
+export interface RemoteCursor {
+  connectionId: string;
+  /** World space, so a cursor stays on the board point it was over during a pan. */
+  at: Point;
+  /** Absent when the reader is a viewer and may not be told who this is. */
+  name?: string | undefined;
+}
+
+interface PooledCursor {
+  label: Text;
+  /** Where the glyph was when the newest target arrived. */
+  from: Point;
+  to: Point;
+  startedAt: number;
+}
+
+export type CursorPool = Map<string, PooledCursor>;
+
+const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
+
+/**
+ * Where a cursor is right now, between the last two known positions.
+ *
+ * Exported for its own test: it is the whole of the smoothing, and a tween that
+ * overshoots or never settles is invisible in a screenshot.
+ */
+export const interpolatedAt = (cursor: PooledCursor, timestamp: number): Point => {
+  const progress = Math.min(1, Math.max(0, (timestamp - cursor.startedAt) / TRAVEL_MS));
+  return {
+    x: lerp(cursor.from.x, cursor.to.x, progress),
+    y: lerp(cursor.from.y, cursor.to.y, progress),
+  };
+};
+
+/** True while a cursor has not yet reached the position it is travelling to. */
+const isTravelling = (cursor: PooledCursor, timestamp: number) =>
+  timestamp - cursor.startedAt < TRAVEL_MS;
+
+const buildLabel = () =>
+  new Text({
+    text: "",
+    style: { fill: PALETTE.errorGlyph, fontFamily: FONT, fontSize: 11, fontWeight: "600" },
+  });
+
+/**
+ * Draw every cursor, and say whether any is still moving.
+ *
+ * The return value is what re-arms the frame loop. Cursors move while the board
+ * is otherwise idle — editing runs render-on-demand with the ticker stopped —
+ * so without it a cursor would advance only when something else happened to
+ * schedule a frame, which is the pointer's own movement and nobody else's.
+ */
+export const renderCursors = (
+  graphics: Graphics,
+  container: Container,
+  pool: CursorPool,
+  projector: Projector,
+  cursors: readonly RemoteCursor[],
+  timestamp: number,
+): boolean => {
+  graphics.clear();
+
+  const live = new Set(cursors.map((cursor) => cursor.connectionId));
+  [...pool.entries()].forEach(([connectionId, pooled]) => {
+    if (live.has(connectionId)) return;
+    container.removeChild(pooled.label);
+    pooled.label.destroy();
+    pool.delete(connectionId);
+  });
+
+  return cursors.reduce((anyTravelling, cursor) => {
+    const existing = pool.get(cursor.connectionId);
+
+    // A new target restarts the tween FROM WHERE THE GLYPH IS, not from the
+    // previous target — otherwise a cursor that changed direction mid-travel
+    // would jump backwards to a point it never finished reaching.
+    const pooled: PooledCursor =
+      existing === undefined
+        ? { label: buildLabel(), from: cursor.at, to: cursor.at, startedAt: timestamp }
+        : existing.to.x === cursor.at.x && existing.to.y === cursor.at.y
+          ? existing
+          : {
+              ...existing,
+              from: interpolatedAt(existing, timestamp),
+              to: cursor.at,
+              startedAt: timestamp,
+            };
+
+    if (existing === undefined) container.addChild(pooled.label);
+    pool.set(cursor.connectionId, pooled);
+
+    const screen = projector.project(interpolatedAt(pooled, timestamp));
+    const colour = cursorColourFor(cursor.connectionId);
+
+    // An arrow in SCREEN pixels rather than world units: a pointer is a piece of
+    // interface, not a thing on the board, so it stays the same size at every
+    // zoom the way the real cursor beside it does.
+    graphics
+      .moveTo(screen.x, screen.y)
+      .lineTo(screen.x + ARROW_HALF_WIDTH, screen.y + ARROW_LENGTH)
+      .lineTo(screen.x, screen.y + ARROW_NOTCH + ARROW_HALF_WIDTH)
+      .lineTo(screen.x - ARROW_HALF_WIDTH, screen.y + ARROW_LENGTH)
+      .closePath()
+      .fill({ color: colour })
+      // Outlined in the field colour so a cursor stays readable crossing a node
+      // face, which is the lightest surface it can be over.
+      .stroke({ color: PALETTE.field, width: 1.5, alignment: 0.5 });
+
+    const { label } = pooled;
+    if (cursor.name === undefined || cursor.name === "") {
+      label.visible = false;
+    } else {
+      label.visible = true;
+      label.text = cursor.name;
+
+      const chipX = screen.x + CHIP_OFFSET.x;
+      const chipY = screen.y + CHIP_OFFSET.y;
+      graphics
+        .roundRect(
+          chipX,
+          chipY,
+          label.width + CHIP_PADDING_X * 2,
+          label.height + CHIP_PADDING_Y * 2,
+          CHIP_RADIUS,
+        )
+        .fill({ color: colour });
+
+      label.position.set(chipX + CHIP_PADDING_X, chipY + CHIP_PADDING_Y);
+    }
+
+    return anyTravelling || isTravelling(pooled, timestamp);
+  }, false);
+};

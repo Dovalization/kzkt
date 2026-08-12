@@ -210,6 +210,12 @@ export default defineConfig([
       "src/design/**/*.ts",
       "src/scenario/**/*.ts",
       "src/board/**/*.ts",
+      // Added at step 3 of Phase 17, later than the rule above asks for: the
+      // context arrived in step 1 and went two commits unfenced, so
+      // `message.ts` claimed in its own header to be "fenced with nothing
+      // granted at all" while nothing enforced it. The impure side needs no
+      // new entry — `storage/`, `interaction/` and `store.ts` already match.
+      "src/realtime/**/*.ts",
     ],
     ignores: [
       // The named impure side. Two folder globs and two filename conventions,

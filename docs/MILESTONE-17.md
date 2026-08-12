@@ -20,7 +20,7 @@ simultaneous editing starts creating collisions to audit.
 | 1. The WebSocket route, and the Redis state behind it | done    |
 | 2. `src/realtime/` — the client seam                  | done    |
 | 2.5 Three decisions the client seam forced            | settled |
-| 3. Presence and cursors, drawn in Pixi                | pending |
+| 3. Presence and cursors, rendered in Pixi             | done    |
 | 4. Command relay                                      | pending |
 | 5. Node locking                                       | pending |
 | 6. Two-session verification                           | pending |
@@ -302,6 +302,49 @@ says everything expires — and answered with a 24h TTL refreshed in `relayComma
 pipeline. The relay decision then removed the key. Recorded because the reasoning still applies to
 any counter that lands here later: a counter that can lapse can restart, and a restarted counter
 collides.
+
+---
+
+## Step 3 — presence and cursors, 2026-08-12
+
+Five things were decided or found here; the phase doc carries them because none is visible
+from the code alone.
+
+**A cursor's colour cannot be separated from `STATUS_COLOUR` by hue, so it is not.** The
+status ramp already occupies green, amber, orange, red and violet — most of the warm space —
+and what is left after excluding it is the cyans, which is what the grid and every edge
+already are. `CURSOR_COLOURS` is five hues chosen for mutual distinction only. What separates
+a cursor from a status is that it MOVES, sits where no node is, and carries a name chip; hue
+only has to tell one person from another. Five rather than six because a sixth that is nearly
+a fifth is worse than wrapping, and past five the chip disambiguates — except for viewers,
+who are told nobody's name and are therefore relying on colour alone.
+
+**The interpolation state lives in `render/`.** It is the only thing in that context held
+across frames besides the pooled display objects, and it takes the same licence `elapsed`
+already does: a tween is not an opinion about what to draw, it is the mechanics of drawing
+something decided upstream. The alternative is pushing an interpolated position per frame from
+`board.tsx`, which needs a second `requestAnimationFrame` loop beside the one that exists.
+
+**Cursors are the first thing that animates on a paused board.** Editing runs render-on-demand
+with the ticker stopped, so `renderCursors` returns whether any cursor is still travelling and
+the loop re-arms on it — the same slot `isAnimating` occupies, which is why the removed card
+tween is the closest precedent. The tween is driven by wall-clock `timestamp`, never `elapsed`:
+`elapsed` advances only while the simulation runs, and a remote pointer that froze whenever
+traffic stopped would be wrong most of the time somebody is watching you work.
+
+**The roster is one row per CONNECTION, not per person.** Two tabs are two rows, matching the
+two cursors they unavoidably produce. Collapsing them would leave a roster of three beside
+four pointers and force a choice about which of two colours stands for the person. It also
+subscribes to `participants` alone — cursors arrive at 5Hz per person and live in the same
+store, so a wider selector would re-render the header at pointer rate to show a list that did
+not change. `board.tsx` never routes cursors through React at all for the same reason.
+
+**`src/realtime/` was never added to the ESLint fence.** The context arrived in step 1 and went
+two commits unfenced, so `message.ts` claimed in its own header to be "fenced with nothing
+granted at all" while nothing enforced it — exactly the rot the fence's own comment says
+adding contexts one at a time is meant to prevent. Closed here, and checked with a deliberate
+violation. The impure side needed no new entry: `storage/`, `interaction/` and `store.ts`
+already match.
 
 ---
 

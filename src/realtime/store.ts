@@ -355,9 +355,20 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
   });
 }
 
-/** Everyone but you, which is what a roster is actually for showing. */
-export const othersIn = (state: RealtimeState, selfUserId: string): Participant[] =>
-  state.participants.filter((each) => each.userId !== selfUserId);
+/**
+ * Everyone but you, which is what a roster is actually for showing.
+ *
+ * Takes the roster rather than the whole state so a React component can call it
+ * against the one slice it subscribed to. Selecting all of `RealtimeState` to
+ * reach `participants` would re-render that component at cursor rate.
+ *
+ * Still one entry per CONNECTION, so your colleague's two tabs are two rows —
+ * matching the cursors, where they are unavoidably two pointers. Collapsing
+ * them here would leave a roster of three beside four cursors, and pick one of
+ * the two colours to stand for both.
+ */
+export const othersIn = (participants: readonly Participant[], selfUserId: string): Participant[] =>
+  participants.filter((each) => each.userId !== selfUserId);
 
 /** Whether somebody else holds this entity. Your own lock is not a refusal. */
 export const isLockedByAnother = (
