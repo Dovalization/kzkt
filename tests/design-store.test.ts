@@ -1166,6 +1166,72 @@ describe("a node somebody else is editing", () => {
     expect(design.getState().history).toEqual([]);
   });
 
+  it("offers the node it just edited, for the seam to claim", () => {
+    const design = store();
+
+    design.getState().dispatch(scale(2), "scaled");
+
+    expect(design.getState().claims).toEqual(["api"]);
+  });
+
+  it("stops offering a node once the room grants it", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled");
+
+    design.getState().setLocks(new Map([["api", "me"]]), "me");
+
+    expect(design.getState().claims).toEqual([]);
+  });
+
+  /**
+   * The rollback the gate settled: by inverse, not by snapshot, which works only
+   * because Phase 15 made every command invertible. Nothing was relayed — the
+   * seam asks before it relays — so nobody else saw the edit being taken back.
+   */
+  it("takes back an edit the room refused", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled");
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+    expect(design.getState().history).toEqual([]);
+    expect(design.getState().undoable).toEqual([]);
+    expect(design.getState().claims).toEqual([]);
+  });
+
+  it("leaves edits to other nodes standing when one is refused", () => {
+    const design = store();
+    design.getState().dispatch(scaleClient(3), "scaled the client");
+    design.getState().dispatch(scale(7), "scaled the api");
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.nodes[0]?.replicas).toBe(3);
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+    expect(design.getState().history.map((each) => each.label)).toEqual(["scaled the client"]);
+  });
+
+  /**
+   * Removing from the middle would leave a hole in a log that has to stay dense
+   * for `designAt` to slice it, so a denial that is not the tail is refused out
+   * loud rather than half-applied.
+   */
+  it("refuses to take back an edit that is not the tail", () => {
+    const design = store();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    design.getState().dispatch(scale(7), "scaled the api");
+    design.getState().dispatch(scaleClient(3), "scaled the client");
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+    expect(design.getState().history).toHaveLength(2);
+    expect(warned).toHaveBeenCalledOnce();
+    warned.mockRestore();
+  });
+
   /** A design with no room has no locks, and must behave exactly as before. */
   it("is unaffected when there is no room", () => {
     const design = store();

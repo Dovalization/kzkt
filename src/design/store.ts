@@ -11,6 +11,7 @@ import {
 } from "@/design/commands";
 
 import { normaliseParamCommand } from "./param-command";
+import { confirmedPatch, persistedPatch, rollbackPatch } from "./reconcile";
 
 import type { Design } from "@/design/design";
 import type { Command, HistoryEntry } from "@/design/history";
@@ -180,6 +181,22 @@ export interface DesignStoreState {
   selfConnectionId: string | null;
   /** Replace what the room says about locks. */
   setLocks: (locks: Map<string, string>, selfConnectionId: string | null) => void;
+  /**
+   * Nodes this client has edited and does not yet know it holds, oldest first.
+   *
+   * Offered rather than requested: the document cannot reach the socket, so the
+   * realtime seam subscribes and asks on its behalf. Cleared as locks arrive.
+   */
+  claims: string[];
+  /**
+   * Take back this client's unsaved edits to a node the room refused it.
+   *
+   * The gate settled rollback-by-inverse rather than by snapshot, which works
+   * only because Phase 15 made every command invertible. Nothing was relayed —
+   * the seam asks for the lock before it relays — so no one else saw the edit
+   * that is being undone.
+   */
+  rollbackDenied: (nodeId: string) => void;
   /**
    * Set whenever a gated method above is rejected for being read-only — a
    * signal for a React-layer listener to show, e.g. a toast, not a value this
@@ -363,91 +380,6 @@ export const designAt = (
 };
 
 /**
- * The patch that files one persisted entry, making room for local work that
- * outran it — or `null` when there is nothing to do.
- *
- * Pure and module-level so the renumbering can be read and tested without a
- * store, and so `createDesignStore` stays inside its size budget.
- *
- * The renumbering is the part worth reading. Local positions are provisional:
- * a dispatch numbers its entry from what this client believes the tip is, and
- * two people editing at once both believe the same thing. When somebody
- * else's edit lands at the position mine assumed, mine move up behind it.
- *
- * That is a rebase of NUMBERS, not of content — the commands themselves
- * commute, which is what step 5's locks are for. It is also what keeps
- * `expectedTip` correct: after this, `pendingHistory` starts one past what
- * the server actually holds, so the next save is not spuriously stale.
- */
-const confirmedPatch = (
-  state: DesignStoreState,
-  entry: PersistedCommand,
-): Partial<DesignStoreState> | null => {
-  // Mine. A save that succeeded proves the position I assumed was right —
-  // `expectedTip` would have refused it otherwise — so `markPersisted` has
-  // already done everything there is to do.
-  if (state.ownRefs.has(entry.ref)) return null;
-
-  const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
-  const pendingRemote = state.pendingRemote.filter((each) => each.ref !== entry.ref);
-
-  // Already logged: a resume overlaps whatever arrived live during the gap.
-  if (entry.logPosition <= state.persistedThrough) {
-    return { pendingRemote };
-  }
-
-  try {
-    // Applied only if no preview did. A resume, or a client that joined
-    // between somebody's relay and their save, never saw the live frame.
-    const applied = wasPreviewed
-      ? { design: state.design, dirty: state.dirty }
-      : (() => {
-          const result = applyCommand(state.design, entry.command);
-          return { design: result.design, dirty: mergeDirty(state.dirty, result.dirty) };
-        })();
-
-    const persistedCount = state.persistedThrough - state.basePosition;
-    const shift = entry.logPosition - state.persistedThrough;
-    const renumber = <TTarget extends { logPosition: number }>(target: TTarget): TTarget =>
-      target.logPosition > state.persistedThrough
-        ? { ...target, logPosition: target.logPosition + shift }
-        : target;
-
-    return {
-      design: applied.design,
-      dirty: applied.dirty,
-      pendingRemote,
-      history: [
-        ...state.history.slice(0, persistedCount),
-        {
-          logPosition: entry.logPosition,
-          createdAt: entry.createdAt,
-          command: entry.command,
-          label: entry.label,
-        },
-        // A moved entry keeps its snapshot: that snapshot is the design AFTER
-        // its own command, which is a fact about the command and not about
-        // the number in front of it.
-        ...state.history.slice(persistedCount).map(renumber),
-      ],
-      persistedThrough: entry.logPosition,
-      // The stacks point at positions, so they move with them.
-      undoable: state.undoable.map(renumber),
-      redoable: state.redoable.map(renumber),
-      // And so do the refs — they are how a save reports which edit each
-      // position belongs to, so a ref left pointing at the old number would
-      // make the relay name somebody else's entry.
-      ownRefs: new Map(
-        [...state.ownRefs].map(([ref, at]) => [ref, at > state.persistedThrough ? at + shift : at]),
-      ),
-    };
-  } catch (error) {
-    console.error(`confirmRemote: "${entry.label}" did not apply —`, error);
-    return null;
-  }
-};
-
-/**
  * Keeps a workload pointing at a node that exists.
  *
  * Returns the same object when every source still resolves, so an untouched
@@ -621,6 +553,7 @@ export function createDesignStore(
       readOnly,
       locks: new Map(),
       selfConnectionId: null,
+      claims: [],
       readOnlyRejection: null,
 
       dispatch: (command, label, options = {}) => {
@@ -706,6 +639,16 @@ export function createDesignStore(
             // choose between them, and nobody asked for one.
             redoable: [],
             coalesceKey: options.coalesceKey,
+            // Every node this touched, so the seam can ask for the ones the
+            // room has not already granted.
+            claims: [
+              ...new Set([
+                ...state.claims,
+                ...claimedNodesOf(logged).filter(
+                  (nodeId) => state.locks.get(nodeId) !== state.selfConnectionId,
+                ),
+              ]),
+            ],
             ownRefs:
               existingRef === undefined
                 ? new Map(state.ownRefs).set(ref, logPosition)
@@ -742,39 +685,22 @@ export function createDesignStore(
       },
 
       setLocks: (locks, selfConnectionId) => {
-        set({ locks, selfConnectionId });
+        // A node now known to be ours needs no further asking.
+        set((state) => ({
+          locks,
+          selfConnectionId,
+          claims: state.claims.filter((nodeId) => locks.get(nodeId) !== selfConnectionId),
+        }));
+      },
+
+      rollbackDenied: (nodeId) => {
+        const patch = rollbackPatch(get(), nodeId);
+        if (patch !== null) set(patch);
       },
 
       markPersisted: (rows) => {
-        if (rows.length === 0) return;
-        const state = get();
-
-        // Pair each row with the ref its command was relayed under, so peers can
-        // match the position to the edit they already applied.
-        const persisted = rows.flatMap<PersistedCommand>((row) => {
-          const entry = state.history.find((each) => each.logPosition === row.logPosition);
-          const ref = [...state.ownRefs].find(([, at]) => at === row.logPosition)?.[0];
-          return entry === undefined || ref === undefined
-            ? []
-            : [
-                {
-                  ref,
-                  command: entry.command,
-                  label: entry.label,
-                  logPosition: row.logPosition,
-                  createdAt: row.createdAt,
-                },
-              ];
-        });
-
-        const highest = rows.reduce((most, row) => Math.max(most, row.logPosition), 0);
-        set({
-          persistedThrough: Math.max(state.persistedThrough, highest),
-          lastPersisted: persisted,
-          // Their job is done: a ref only exists to tie a relay to the position
-          // that follows it, and holding them would grow without bound.
-          ownRefs: new Map([...state.ownRefs].filter(([, at]) => at > highest)),
-        });
+        const patch = persistedPatch(get(), rows);
+        if (patch !== null) set(patch);
       },
 
       reseed: (design, basePosition, history) => {
