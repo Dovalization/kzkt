@@ -23,7 +23,7 @@ The audit trail should exist before simultaneous editing makes edits collide, no
 | 1. Schema and storage for a persisted, authored log        | done    |
 | 2. Writing to it, without slowing the canvas down          | done    |
 | 3. The history panel — who did what, when                  | done    |
-| 4. Owner revert                                            | pending |
+| 4. Owner revert                                            | done    |
 | 5. Verification                                            | pending |
 
 ---

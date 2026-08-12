@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { applyCommands } from "@/design/commands";
 import { Design } from "@/design/design";
 import { Command } from "@/design/history";
+import { revertCommand } from "@/design/revert";
 import { getPrisma } from "@/shared/infra/prisma";
 
 import type { PrismaClient } from "@prisma/client";
@@ -234,6 +235,85 @@ export async function listHistory(
   });
 
   return rows.map((row) => parseHistoryRow(row, withAuthors));
+}
+
+/**
+ * Everything after `afterPosition`, oldest first — what a revert has to undo.
+ *
+ * Unbounded on purpose, unlike every other read here: a revert to the very
+ * first entry of a long log genuinely needs all of it, and a page would either
+ * silently revert part of the way or need the caller to loop. The size is
+ * bounded by how far back someone reverts, which is a deliberate act, not by
+ * how long they have been editing.
+ */
+export async function commandsSince(designId: string, afterPosition: number): Promise<Command[]> {
+  const rows = await getPrisma().designHistoryEntry.findMany({
+    where: { designId, logPosition: { gt: afterPosition } },
+    orderBy: { logPosition: "asc" },
+    select: { command: true },
+  });
+
+  return rows.map((row) => Command.parse(row.command));
+}
+
+/** The label on one entry, for naming what a revert went back to. */
+export async function labelAt(designId: string, logPosition: number): Promise<string | null> {
+  const row = await getPrisma().designHistoryEntry.findUnique({
+    where: { designId_logPosition: { designId, logPosition } },
+    select: { label: true },
+  });
+  return row?.label ?? null;
+}
+
+export interface RevertPlan {
+  command: Command;
+  label: string;
+}
+
+/** Why a revert was refused, for a caller that has to tell a person. */
+export type RevertRefusal = "not-owner" | "already-there";
+
+export const isRevertRefusal = (plan: RevertPlan | RevertRefusal): plan is RevertRefusal =>
+  typeof plan === "string";
+
+/**
+ * The command that takes a design back to `toLogPosition`, for the caller to
+ * dispatch. `0` is the design as created.
+ *
+ * **Owner-only, and checked here rather than in the Server Action.** Every
+ * other authorization rule in this layer is a `where` clause — `deleteDesign`
+ * is owner-only the same way — and putting this one beside them is what makes
+ * it testable at all: `auth.ts` is stubbed in tests, so a gate that lives only
+ * in an action is a gate nothing can prove. Narrower than `writableBy` on the
+ * reasoning Phase 14 recorded for delete: an editor changing a field is
+ * recoverable, rolling the whole document back over other people's work is a
+ * different kind of act.
+ *
+ * Reads nothing it does not need and writes nothing at all. The revert is an
+ * ordinary command, so the caller's normal save path is what records it — which
+ * is what keeps revert off a second write path.
+ */
+export async function revertPlan(
+  callerId: string,
+  designId: string,
+  toLogPosition: number,
+): Promise<RevertPlan | RevertRefusal> {
+  const owned = await getPrisma().design.findFirst({
+    where: { id: designId, userId: callerId },
+    select: { id: true },
+  });
+  if (owned === null) return "not-owner";
+
+  const since = await commandsSince(designId, toLogPosition);
+  const target =
+    toLogPosition === 0
+      ? "the design as created"
+      : ((await labelAt(designId, toLogPosition)) ?? "an earlier point");
+
+  const label = `reverted to ${target}`;
+  const command = revertCommand(await designAtPosition(designId, toLogPosition), since, label);
+
+  return command === null ? "already-there" : { command, label };
 }
 
 export interface NewHistoryEntry {

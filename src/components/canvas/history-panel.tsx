@@ -2,22 +2,24 @@
 
 import { useState, useTransition } from "react";
 
-import { History, RotateCcw } from "lucide-react";
+import { History, RotateCcw, Undo2 } from "lucide-react";
 
-import { designHistoryPage } from "@/app/designs/actions";
+import { designHistoryPage, revertCommandFor } from "@/app/designs/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { initialsFrom } from "@/shared/lib/initials";
-import { cn } from "@/shared/utils/cn";
+
+import { useDesignStore } from "./design-provider";
 
 import type { HistoryEntryRecord } from "@/design/storage/history";
 
@@ -57,10 +59,30 @@ interface HistoryPanelProps {
    * Newest first, matching what `designHistoryPage` returns.
    */
   initialEntries: HistoryEntryRecord[];
+  /**
+   * The owner, and only the owner. `revertCommandFor` refuses everyone else
+   * regardless — this is what stops an editor being shown a control that would
+   * only tell them no.
+   */
+  canRevert: boolean;
+  /** Whose name to leave out of "includes work by …" — see `othersIn`. */
+  currentUserId: string;
 }
 
 interface EntryRowProps {
   entry: HistoryEntryRecord;
+  /** Absent on the newest entry: the document is already there. */
+  onRevert?: (() => void) | undefined;
+}
+
+interface RevertConfirmationProps {
+  target: HistoryEntryRecord;
+  /** Everything that would be undone — the entries newer than `target`. */
+  undoing: HistoryEntryRecord[];
+  currentUserId: string;
+  isPending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
 }
 
 /**
@@ -79,18 +101,55 @@ const stampFormat = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-export function HistoryPanel({ designId, initialEntries }: HistoryPanelProps) {
+/**
+ * Whose work a revert would reach, **other than the person pressing it**.
+ *
+ * Named rather than counted, because "and 3 changes by other people" is exactly
+ * the sentence someone clicks past; a name is the thing that makes them wonder
+ * whether to say something first. Which is also why the reverter is excluded —
+ * seeing your own name in that list is noise, and it dilutes the one fact the
+ * line exists to carry.
+ *
+ * The names come from entries the panel already holds: every entry between the
+ * target and the tip is loaded, since pages run backwards from the tip.
+ */
+const othersIn = (entries: HistoryEntryRecord[], exceptUserId: string): string[] => [
+  ...new Set(
+    entries
+      .filter((entry) => entry.author !== null && entry.author.userId !== exceptUserId)
+      .map((entry) => entry.author?.name ?? entry.author?.email ?? null)
+      .filter((name): name is string => name !== null),
+  ),
+];
+
+export function HistoryPanel({
+  designId,
+  initialEntries,
+  canRevert,
+  currentUserId,
+}: HistoryPanelProps) {
+  const store = useDesignStore();
   const [entries, setEntries] = useState(initialEntries);
   // Whether the last page came back full. A short page means the log ended,
   // which is cheaper than counting rows to find out.
   const [hasMore, setHasMore] = useState(initialEntries.length >= PAGE_SIZE);
-  const [isLoading, startLoading] = useTransition();
+  const [confirming, setConfirming] = useState<HistoryEntryRecord | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const refresh = () => {
+    startTransition(async () => {
+      const result = await designHistoryPage(designId);
+      if (!result.success) return;
+      setEntries(result.data);
+      setHasMore(result.data.length >= PAGE_SIZE);
+    });
+  };
 
   const loadOlder = () => {
     const oldest = entries.at(-1)?.logPosition;
     if (oldest === undefined) return;
 
-    startLoading(async () => {
+    startTransition(async () => {
       const result = await designHistoryPage(designId, oldest);
       if (!result.success) {
         toast.add({ title: "Could not load more history", type: "error" });
@@ -102,49 +161,157 @@ export function HistoryPanel({ designId, initialEntries }: HistoryPanelProps) {
     });
   };
 
+  const revert = (target: HistoryEntryRecord) => {
+    startTransition(async () => {
+      const result = await revertCommandFor(designId, target.logPosition);
+      if (!result.success) {
+        toast.add({ title: "Could not revert", description: result.message, type: "error" });
+        return;
+      }
+
+      // Dispatched like any other command, which is what puts the revert in
+      // the log as its own entry and sends it through the save path that
+      // already exists. Nothing here writes.
+      store.getState().dispatch(result.data.command, result.data.label);
+      setConfirming(null);
+      toast.add({ title: result.data.label, type: "success" });
+    });
+  };
+
+  const onOpenChange = (open: boolean) => {
+    // Re-read on every open rather than only on mount: a revert dispatched a
+    // moment ago is in the log by now, and so is anything a co-editor did while
+    // this panel sat closed.
+    if (open) refresh();
+    else setConfirming(null);
+  };
+
+  const newest = entries[0]?.logPosition;
+
   return (
-    <Dialog>
+    <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
         <History aria-hidden className="size-3.5" />
         History
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>History</DialogTitle>
-          <DialogDescription>
-            Every change to this design, newest first. Undo is your own; this is the
-            document&rsquo;s.
-          </DialogDescription>
-        </DialogHeader>
+        {confirming === null ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>History</DialogTitle>
+              <DialogDescription>
+                Every change to this design, newest first. Undo is your own; this is the
+                document&rsquo;s.
+              </DialogDescription>
+            </DialogHeader>
 
-        {entries.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">
-            Nothing yet. Every edit from here on gets a line, with who made it and when.
-          </p>
+            {entries.length === 0 ? (
+              <p className="py-6 text-sm text-muted-foreground">
+                Nothing yet. Every edit from here on gets a line, with who made it and when.
+              </p>
+            ) : (
+              <ul className="-mx-2 flex max-h-96 flex-col overflow-y-auto">
+                {entries.map((entry) => (
+                  <EntryRow
+                    key={entry.logPosition}
+                    entry={entry}
+                    onRevert={
+                      canRevert && entry.logPosition !== newest
+                        ? () => {
+                            setConfirming(entry);
+                          }
+                        : undefined
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+
+            {hasMore && (
+              <Button variant="outline" size="sm" disabled={isPending} onClick={loadOlder}>
+                {isPending ? "Loading…" : "Load older"}
+              </Button>
+            )}
+          </>
         ) : (
-          <ul className="-mx-2 flex max-h-96 flex-col overflow-y-auto">
-            {entries.map((entry) => (
-              <EntryRow key={entry.logPosition} entry={entry} />
-            ))}
-          </ul>
-        )}
-
-        {hasMore && (
-          <Button variant="outline" size="sm" disabled={isLoading} onClick={loadOlder}>
-            {isLoading ? "Loading…" : "Load older"}
-          </Button>
+          <RevertConfirmation
+            target={confirming}
+            undoing={entries.filter((entry) => entry.logPosition > confirming.logPosition)}
+            currentUserId={currentUserId}
+            isPending={isPending}
+            onCancel={() => {
+              setConfirming(null);
+            }}
+            onConfirm={() => {
+              revert(confirming);
+            }}
+          />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function EntryRow({ entry }: EntryRowProps) {
+/**
+ * The confirmation, in the panel rather than a second dialog stacked on it.
+ *
+ * It needs more room than a row has — what is being undone, how much of it, and
+ * whose — and a dialog on a dialog buys nothing here except two things to
+ * dismiss.
+ */
+function RevertConfirmation({
+  target,
+  undoing,
+  currentUserId,
+  isPending,
+  onCancel,
+  onConfirm,
+}: RevertConfirmationProps) {
+  const others = othersIn(undoing, currentUserId);
+  const count = undoing.length;
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Revert to “{target.label}”?</DialogTitle>
+        <DialogDescription>
+          {`This undoes the ${count.toString()} ${count === 1 ? "change" : "changes"} made since ${stampFormat.format(target.createdAt)}.`}
+        </DialogDescription>
+      </DialogHeader>
+
+      {others.length > 0 && (
+        // Named, not counted. "Some of these are other people's" is the line
+        // someone clicks past; "Bob Mercer" is the one that makes them stop and
+        // think about whether to say something first.
+        <p className="text-sm text-foreground">
+          {`Includes work by ${new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }).format(others)}.`}
+        </p>
+      )}
+
+      <p className="text-sm text-muted-foreground">
+        The revert becomes an entry of its own, so it can be reverted too — nothing is deleted from
+        the history.
+      </p>
+
+      <DialogFooter className="sm:justify-between">
+        <Button variant="outline" size="sm" disabled={isPending} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="sm" disabled={isPending} onClick={onConfirm} className="gap-1.5">
+          <Undo2 aria-hidden className="size-3.5" />
+          {isPending ? "Reverting…" : "Revert"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function EntryRow({ entry, onRevert }: EntryRowProps) {
   const displayName = entry.author?.name ?? entry.author?.email ?? null;
 
   return (
-    <li className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
+    <li className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/40">
       {/* A reversal gets the mark rather than a differently-worded label: the
           label already says "undid scaled to 4", and repeating that in an icon
           AND in words would be the same fact twice. This is for scanning — it
@@ -180,10 +347,29 @@ function EntryRow({ entry }: EntryRowProps) {
 
       <time
         dateTime={entry.createdAt.toISOString()}
-        className={cn("shrink-0 font-mono text-xs text-muted-foreground/70")}
+        className="shrink-0 font-mono text-xs text-muted-foreground/70"
       >
         {stampFormat.format(entry.createdAt)}
       </time>
+
+      {/* Faded until hover or focus, never REMOVED until then. One control per
+          row in a list this dense reads as a column of buttons asking to be
+          pressed, and the stamp is what you scan by until you have already
+          decided — but `display: none` takes it out of the tab order, so a
+          keyboard user could not reach revert at all. Opacity keeps it
+          reachable and keeps the row from reflowing when it appears. */}
+      {onRevert !== undefined && (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label={`Revert to ${entry.label}`}
+          className="shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={onRevert}
+        >
+          <Undo2 aria-hidden className="size-3" />
+          Revert to here
+        </Button>
+      )}
     </li>
   );
 }

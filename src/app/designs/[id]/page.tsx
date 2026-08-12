@@ -79,7 +79,12 @@ export default async function DesignPage({ params }: DesignPageProps) {
         // Seeded with the same window the store gets, newest first — opening
         // the panel shows the record immediately rather than a spinner over
         // rows the server has already sent. It pages further back on demand.
-        <HistoryPanel designId={id} initialEntries={[...(history?.entries ?? [])].reverse()} />
+        <HistoryPanel
+          designId={id}
+          initialEntries={[...(history?.entries ?? [])].reverse()}
+          canRevert={role === "owner"}
+          currentUserId={userId}
+        />
       }
       share={
         role === "viewer" ? undefined : (

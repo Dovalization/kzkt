@@ -132,7 +132,7 @@ export async function saveDesign(
   id: unknown,
   design: unknown,
   workload: unknown,
-  history: unknown = [],
+  historyEntries: unknown = [],
   expectedTip: unknown = undefined,
 ): Promise<Result<null>> {
   const userId = await requireUserId();
@@ -147,7 +147,7 @@ export async function saveDesign(
   const parsedWorkload = WorkloadSpec.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
-  const parsedHistory = NewHistoryEntries.safeParse(history);
+  const parsedHistory = NewHistoryEntries.safeParse(historyEntries);
   if (!parsedHistory.success) return fail("That does not look like a history.", 400);
 
   const parsedTip = z.number().optional().safeParse(expectedTip);
@@ -222,6 +222,51 @@ export async function designHistoryPage(
       ...(parsedBefore.data === undefined ? {} : { before: parsedBefore.data }),
     }),
   );
+}
+
+/**
+ * The command that takes a design back to a point in its log, for the caller
+ * to dispatch.
+ *
+ * **Owner-only**, gated the way `deleteDesign` is rather than through
+ * `writableBy` — the same reasoning Phase 14 recorded for delete: an editor
+ * changing a field is recoverable, and rolling the whole document back over
+ * other people's work is a different kind of act. The action refuses it; the
+ * UI merely also hides it.
+ *
+ * **Computed here rather than in the browser** because a client holds only a
+ * window of the log (`docs/MILESTONE-16.md`) and cannot build inverses for
+ * entries outside it. What comes back is an ordinary `Command`: dispatching it
+ * puts the revert in the log as its own authored entry, which is itself
+ * revertible. Nothing here writes — the client's normal save path does that,
+ * which is what keeps revert off a second write path.
+ */
+export async function revertCommandFor(
+  designId: unknown,
+  toLogPosition: unknown,
+): Promise<Result<history.RevertPlan>> {
+  const userId = await requireUserId();
+  if (!userId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(designId);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+
+  const parsedPosition = z.number().int().nonnegative().safeParse(toLogPosition);
+  if (!parsedPosition.success) return fail("That does not look like a log position.", 400);
+
+  const plan = await history.revertPlan(userId, parsedId.data, parsedPosition.data);
+
+  if (plan === "not-owner") {
+    // Deliberately not `notFound()`, unlike the rest of this file. The
+    // 404-never-403 rule exists so an id cannot be probed for existence — and
+    // an editor asking this already has the design open, so hiding it behind
+    // "no such design" would be a lie they can disprove by looking at the page
+    // they are on. What is being refused here is the ACTION, not the row.
+    return fail("Only the owner can revert this design.", 403);
+  }
+  if (plan === "already-there") return fail("This design is already at that point.", 400);
+
+  return succeed(plan);
 }
 
 /**

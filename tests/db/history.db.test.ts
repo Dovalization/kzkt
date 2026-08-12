@@ -4,13 +4,17 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { applyCommands } from "@/design/commands";
 import { Design } from "@/design/design";
 import { createSeedDesign } from "@/design/new-design";
+import { revertCommand } from "@/design/revert";
 import { isSaveFailure, saveDesign } from "@/design/storage/designs";
 import {
   appendHistory,
+  commandsSince,
   designAtPosition,
   historyWindow,
+  isRevertRefusal,
   listHistory,
   type NewHistoryEntry,
+  revertPlan,
 } from "@/design/storage/history";
 import { loadComponentRegistry } from "@/registry/loader";
 import { getPrisma } from "@/shared/infra/prisma";
@@ -381,6 +385,131 @@ describe("historyWindow", () => {
     if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
     expect(await historyWindow(saved.id, true)).toBeNull();
+  });
+});
+
+/**
+ * A revert is the inverse of everything since the target, as one ordinary
+ * command. The property worth pinning is not that the batch has the right
+ * shape — `command-inverses.test.ts` covers batch inversion — but that applying
+ * it to the CURRENT design lands exactly on the design at the target, through
+ * the real log.
+ */
+describe("revertCommand over a real log", () => {
+  const revertTo = async (designId: string, current: Design, target: number) => {
+    const since = await commandsSince(designId, target);
+    const command = revertCommand(await designAtPosition(designId, target), since, "reverted");
+    if (command === null) throw new Error("expected a revert command");
+    return applyCommands(current, [command]).design;
+  };
+
+  it("lands on the design at the target", async () => {
+    const { designId, final, created } = await designWithLog(5);
+
+    expect(await revertTo(designId, final, 2)).toEqual(await designAtPosition(designId, 2));
+    expect(await revertTo(designId, final, 0)).toEqual(created);
+  });
+
+  it("reaches back past a snapshot", async () => {
+    const { designId, final, nodeId } = await designWithLog(60);
+
+    const reverted = await revertTo(designId, final, 20);
+
+    expect(reverted.nodes.find((node) => node.id === nodeId)?.replicas).toBe(20);
+  });
+
+  /**
+   * The claim that makes revert safe to offer: it is a command like any other,
+   * so undoing a revert is just reverting again, and nothing is deleted.
+   */
+  it("is itself revertible", async () => {
+    const { designId, userId, final } = await designWithLog(4);
+
+    const since = await commandsSince(designId, 2);
+    const command = revertCommand(await designAtPosition(designId, 2), since, "reverted to 2");
+    if (command === null) throw new Error("expected a revert command");
+
+    // The revert lands in the log the way a dispatch would.
+    const afterRevert = applyCommands(final, [command]).design;
+    await appendHistory(prisma, designId, userId, [{ command, label: "reverted to 2" }], [final]);
+
+    // And reverting to the entry just before it puts everything back.
+    expect(await revertTo(designId, afterRevert, 4)).toEqual(final);
+  });
+
+  it("declines when the design is already at the target", async () => {
+    const { designId, final } = await designWithLog(3);
+
+    expect(revertCommand(final, await commandsSince(designId, 3), "reverted")).toBeNull();
+  });
+});
+
+/**
+ * The gate, where it can actually be tested. `auth.ts` is stubbed in this
+ * project's tests, so a rule that lives only in a Server Action is a rule
+ * nothing can prove — which is why this one sits in the storage layer beside
+ * `deleteDesign`'s identical owner-only check rather than in `actions.ts`.
+ */
+describe("revertPlan", () => {
+  const shared = async () => {
+    const owner = await createUser(`owner-${uniqueSuffix()}@example.test`);
+    const editor = await createUser(`editor-${uniqueSuffix()}@example.test`);
+    const stranger = await createUser(`stranger-${uniqueSuffix()}@example.test`);
+
+    const saved = await saveDesign({ userId: owner.id, design: seed() });
+    if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
+
+    const run = runOf(saved.design, 3);
+    await appendHistory(prisma, saved.id, owner.id, run.entries, run.before);
+    await prisma.designCollaborator.create({
+      data: { designId: saved.id, userId: editor.id, role: "editor" },
+    });
+
+    return { owner, editor, stranger, designId: saved.id, ...run };
+  };
+
+  it("gives the owner a command that lands on the target", async () => {
+    const { owner, designId, final } = await shared();
+
+    const plan = await revertPlan(owner.id, designId, 1);
+    if (isRevertRefusal(plan)) throw new Error(`expected a plan, got "${plan}"`);
+
+    expect(plan.label).toBe("reverted to scaled to 1");
+    expect(applyCommands(final, [plan.command]).design).toEqual(
+      await designAtPosition(designId, 1),
+    );
+  });
+
+  /**
+   * The Done-when criterion, and the reason revert is not gated by
+   * `writableBy`: an editor can change any field of this design, and still
+   * cannot roll the whole thing back over everyone else's work.
+   */
+  it("refuses an editor, who can otherwise write to this design", async () => {
+    const { editor, designId } = await shared();
+
+    expect(await revertPlan(editor.id, designId, 1)).toBe("not-owner");
+  });
+
+  it("refuses a stranger", async () => {
+    const { stranger, designId } = await shared();
+
+    expect(await revertPlan(stranger.id, designId, 1)).toBe("not-owner");
+  });
+
+  it("names the design as created when reverting all the way back", async () => {
+    const { owner, designId } = await shared();
+
+    const plan = await revertPlan(owner.id, designId, 0);
+    if (isRevertRefusal(plan)) throw new Error(`expected a plan, got "${plan}"`);
+
+    expect(plan.label).toBe("reverted to the design as created");
+  });
+
+  it("refuses a revert to where the design already is", async () => {
+    const { owner, designId } = await shared();
+
+    expect(await revertPlan(owner.id, designId, 3)).toBe("already-there");
   });
 });
 
