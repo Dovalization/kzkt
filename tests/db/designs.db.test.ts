@@ -23,7 +23,7 @@ import { getPrisma } from "@/shared/infra/prisma";
  * Integration tests against a real Postgres.
  *
  * Separate from the default suite because they need a database:
- * `pnpm exec prisma dev` then `pnpm test:db`. They are not gated behind a
+ * `pnpm dev:up` then `pnpm test:db`. They are not gated behind a
  * skip-if-missing check, because a test that silently does not run is worse
  * than one that is honestly absent — and what is tested here is authorization,
  * which is exactly what you do not want quietly unverified.

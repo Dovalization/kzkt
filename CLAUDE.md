@@ -124,6 +124,14 @@ disagreement, it's rework.
   throws `MissingAdapter` without one, and the edge config `proxy.ts` builds from has no
   adapter by design. With Resend unconfigured the link prints to the dev console, which
   is how you sign in as a second account with no second GitHub account
+- **The local backing services are Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
+  serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`)
+  and one Redis for Phase 17's room state. This replaced `prisma exec dev`, whose two
+  quirks had both leaked into the codebase: it would not host a shadow database, so every
+  migration through Phase 16 was hand-written from `prisma migrate diff`, and it did not
+  isolate databases by name, so `tests/setup-db.ts` had to compare ports rather than
+  database names to know the test suite was not about to truncate the dev data. **Both are
+  gone** — `migrate dev` works, and the guard checks the thing it always meant to
 - Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML

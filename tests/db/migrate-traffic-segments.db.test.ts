@@ -11,7 +11,7 @@ import {
 import type { Design } from "@/design/design";
 
 /**
- * Integration tests against a real Postgres — `pnpm exec prisma dev` then
+ * Integration tests against a real Postgres — `pnpm dev:up` then
  * `pnpm test:db`, same gate as `tests/db/designs.db.test.ts`.
  *
  * The rows here are inserted with a raw `prisma.design.create`, bypassing

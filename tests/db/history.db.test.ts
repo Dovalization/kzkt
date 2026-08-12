@@ -23,7 +23,7 @@ import type { Command } from "@/design/history";
 
 /**
  * The persisted history, against a real Postgres — same gate as
- * `designs.db.test.ts`: `pnpm exec prisma dev` then `pnpm test:db`.
+ * `designs.db.test.ts`: `pnpm dev:up` then `pnpm test:db`.
  *
  * Not mocked, for the same reason that file gives. The claims here are that a
  * position is unique per design, that a cascade takes the log with its design,

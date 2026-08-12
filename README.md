@@ -73,10 +73,16 @@ copy `.env.example` to `.env` and fill it in **completely or not at all**; setti
 some of it is the one thing that fails, loudly, at boot.
 
 ```bash
-pnpm exec prisma dev     # a local Postgres, prints a DATABASE_URL
+pnpm dev:up              # Postgres + Redis in Docker, waits until both are healthy
 pnpm exec prisma migrate dev
 pnpm test:db             # integration tests, needs the above
 ```
+
+`compose.yaml` serves three databases on one Postgres — `kzkt_dev`, `kzkt_test`
+for `pnpm test:db`, and a shadow database for `prisma migrate dev` — plus the
+Redis the realtime work uses. `.env.example` already carries the URLs it serves,
+so there is nothing to copy out of the terminal. `pnpm dev:down` stops it;
+`pnpm dev:reset` throws the data away and re-migrates from empty.
 
 `pnpm test` is pure and needs nothing. `pnpm test:db` proves that one user cannot
 read, overwrite or delete another's designs, and is deliberately not part of

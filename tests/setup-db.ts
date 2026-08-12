@@ -47,20 +47,31 @@ if (testDatabaseUrl === liveDatabaseUrl) {
 }
 
 /**
- * A different database *name* on the same `prisma dev` server is not enough
- * — verified directly on 2026-08-10 that this local server does not actually
- * isolate databases by name: a row written through one database name was
- * immediately visible through another on the same port. The string check
- * above would have passed anyway, since the two URLs differ in the path
- * segment. Same port is what actually means "same underlying storage" on
- * this tool, so that's the check that catches it. See .env.test.example for
- * how to run .env.test's Postgres as a separate `prisma dev` server.
+ * ~~Same port means same storage.~~ **Same database NAME does.**
+ *
+ * This used to compare ports, because the local server was `prisma dev` and
+ * that one does not isolate databases by name — verified directly on
+ * 2026-08-10, a row written through one name was immediately readable through
+ * another on the same port. The only thing that meant "separate storage"
+ * there was a separate server process.
+ *
+ * The local server is a real Postgres in Docker now (`compose.yaml`), where a
+ * database IS the isolation boundary — also verified directly rather than
+ * assumed, on 2026-08-12: a table created in `kzkt_dev` does not exist in
+ * `kzkt_test`. So the port check has to go, or it would reject the correct
+ * setup and push everyone back to running two servers for no reason.
+ *
+ * What replaces it is the check the port one was standing in for: the two
+ * URLs must name different databases. Stricter than the string comparison
+ * above, which two URLs differing only in a query parameter would pass.
  */
+const databaseNameOf = (url: string): string => new URL(url).pathname.replace(/^\//, "");
+
 if (
   liveDatabaseUrl !== undefined &&
-  new URL(testDatabaseUrl).port === new URL(liveDatabaseUrl).port
+  databaseNameOf(testDatabaseUrl) === databaseNameOf(liveDatabaseUrl)
 ) {
   throw new Error(
-    ".env.test's DATABASE_URL uses the same port as .env's. On this project's local prisma dev server, different database names on the same port do not actually isolate storage, so tests/db/**/*.db.test.ts's truncation would still reach .env's database. Run .env.test's Postgres as a separate `prisma dev --name <name> --port <port>` server — see .env.test.example.",
+    ".env.test's DATABASE_URL names the same database as .env's. tests/db/**/*.db.test.ts truncate `users`/`design` on every run, which would wipe the database your dev server uses. Point .env.test at a separate database — `pnpm dev:up` creates `kzkt_test` for exactly this. See .env.test.example.",
   );
 }
