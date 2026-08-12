@@ -58,8 +58,8 @@ const keys = {
    * cache of rows rather than the only copy of something.
    */
   replay: (designId: string) => `room:{${designId}}:replay`,
-  /** STRING: connectionId that holds it. TTL is the release nobody has to send. */
-  lock: (designId: string, entityId: string) => `room:{${designId}}:lock:${entityId}`,
+  /** HASH: entityId → `connectionId:expiresAtMs`. See the lock section below. */
+  locks: (designId: string) => `room:{${designId}}:locks`,
 };
 
 /**
@@ -223,50 +223,98 @@ export async function replaySince(
   return parsed.filter((each) => each.logPosition > sinceLogPosition).reverse();
 }
 
-/**
- * Take a lock, or find out somebody else has it.
+/*
+ * Locks live in ONE hash, `entityId -> connectionId:expiresAtMs`, with expiry
+ * carried in the value rather than by a TTL on a key each.
  *
- * `SET NX PX` is the whole mechanism: atomic, and the TTL is a release that
- * needs no close event. Returns the holder either way, so a denial can say who
- * rather than just no.
+ * The key-per-entity version needed `SCAN ... MATCH` to answer "what is held",
+ * and `MATCH` filters AFTER iterating — so the cost was proportional to every
+ * key in the database, on every join and every acquire or release, and then
+ * broadcast. This is one `HGETALL`.
+ *
+ * Logical expiry is what a single key forces, and it costs nothing: nobody
+ * reads these except through this module, so a lock that has lapsed but is
+ * still sitting in the hash is invisible either way. It is the same
+ * prune-on-read shape presence already uses, for the same reason — there is no
+ * process to sweep.
+ *
+ * `now` is passed in rather than read from Redis. `TIME` is non-deterministic
+ * and scripts that call it cannot be replicated verbatim; the caller's clock is
+ * good enough for a fifteen-second lease, and one instance's skew only ever
+ * costs a lock a moment of its life.
  */
+
+/** `connectionId:expiresAtMs`, split once so the shape lives in one place. */
+const heldBy = (raw: string): { connectionId: string; expiresAt: number } | null => {
+  const separator = raw.lastIndexOf(":");
+  const expiresAt = Number(raw.slice(separator + 1));
+  return separator === -1 || !Number.isFinite(expiresAt)
+    ? null
+    : { connectionId: raw.slice(0, separator), expiresAt };
+};
+
+/**
+ * Take it if it is free, expired, or already ours. Returns whoever holds it
+ * afterwards, so a denial can say who rather than just no.
+ */
+const ACQUIRE = `
+local raw = redis.call("hget", KEYS[1], ARGV[1])
+local now = tonumber(ARGV[3])
+if raw then
+  local at = string.find(raw, ":[^:]*$")
+  local holder = string.sub(raw, 1, at - 1)
+  local expiresAt = tonumber(string.sub(raw, at + 1))
+  if holder ~= ARGV[2] and expiresAt and expiresAt > now then
+    return holder
+  end
+end
+redis.call("hset", KEYS[1], ARGV[1], ARGV[2] .. ":" .. (now + tonumber(ARGV[4])))
+redis.call("pexpire", KEYS[1], ARGV[5])
+return ARGV[2]
+`;
+
+/**
+ * Extend or drop, but only if it is still ours.
+ *
+ * Compare-and-act in Lua because the check and the write have to be one step:
+ * between reading the holder and writing, the lease can lapse and somebody else
+ * can take it, and the refresh would then extend a lock we no longer hold.
+ */
+const IF_MINE = (action: string) => `
+local raw = redis.call("hget", KEYS[1], ARGV[1])
+if not raw then return 0 end
+local at = string.find(raw, ":[^:]*$")
+if string.sub(raw, 1, at - 1) ~= ARGV[2] then return 0 end
+${action}
+return 1
+`;
+
+const REFRESH_IF_MINE = IF_MINE(`
+redis.call("hset", KEYS[1], ARGV[1], ARGV[2] .. ":" .. (tonumber(ARGV[3]) + tonumber(ARGV[4])))
+redis.call("pexpire", KEYS[1], ARGV[5])
+`);
+
+const RELEASE_IF_MINE = IF_MINE(`redis.call("hdel", KEYS[1], ARGV[1])`);
+
 export async function acquireLock(
   designId: string,
   entityId: string,
   connectionId: string,
 ): Promise<{ granted: boolean; heldBy: string }> {
-  const redis = getRedis();
-  const key = keys.lock(designId, entityId);
+  const holder = await getRedis().eval(
+    ACQUIRE,
+    1,
+    keys.locks(designId),
+    entityId,
+    connectionId,
+    Date.now(),
+    LOCK_TTL_MS,
+    PRESENCE_TTL_MS * 10,
+  );
 
-  const taken = await redis.set(key, connectionId, "PX", LOCK_TTL_MS, "NX");
-  if (taken === "OK") return { granted: true, heldBy: connectionId };
-
-  const holder = await redis.get(key);
-  // Expired between the SET and the GET — rare, and the honest answer is to let
-  // the caller ask again rather than to claim it for them here.
-  return { granted: false, heldBy: holder ?? connectionId };
+  const held = typeof holder === "string" ? holder : connectionId;
+  return { granted: held === connectionId, heldBy: held };
 }
-
-/**
- * Extend or drop a lock, but only if it is still ours.
- *
- * Compare-and-act in Lua because the check and the write have to be one step:
- * between a `GET` and a `PEXPIRE`, the TTL can lapse and somebody else can take
- * it, and the refresh would then extend a lock we no longer hold.
- */
-const REFRESH_IF_MINE = `
-if redis.call("get", KEYS[1]) == ARGV[1] then
-  return redis.call("pexpire", KEYS[1], ARGV[2])
-end
-return 0
-`;
-
-const RELEASE_IF_MINE = `
-if redis.call("get", KEYS[1]) == ARGV[1] then
-  return redis.call("del", KEYS[1])
-end
-return 0
-`;
 
 export async function refreshLock(
   designId: string,
@@ -276,9 +324,12 @@ export async function refreshLock(
   const result = await getRedis().eval(
     REFRESH_IF_MINE,
     1,
-    keys.lock(designId, entityId),
+    keys.locks(designId),
+    entityId,
     connectionId,
+    Date.now(),
     LOCK_TTL_MS,
+    PRESENCE_TTL_MS * 10,
   );
   return result === 1;
 }
@@ -288,37 +339,35 @@ export async function releaseLock(
   entityId: string,
   connectionId: string,
 ): Promise<void> {
-  await getRedis().eval(RELEASE_IF_MINE, 1, keys.lock(designId, entityId), connectionId);
+  await getRedis().eval(RELEASE_IF_MINE, 1, keys.locks(designId), entityId, connectionId);
 }
 
 /**
- * Every lock currently held in this room.
+ * Every lock still live in this room, dropping the lapsed ones as it reads.
  *
- * `SCAN` rather than `KEYS`, which blocks the server — a habit worth keeping
- * even at a scale where it would not matter, because the scale is not a
- * property of the code.
+ * Pruned rather than merely filtered, so a room somebody edited once does not
+ * carry that entity forever. Same pattern, and same reason, as `roster`.
  */
 export async function heldLocks(
   designId: string,
 ): Promise<{ entityId: string; connectionId: string }[]> {
   const redis = getRedis();
-  const prefix = keys.lock(designId, "");
-  const found: string[] = [];
+  const all = await redis.hgetall(keys.locks(designId));
+  const now = Date.now();
 
-  const scan = async (cursor: string): Promise<void> => {
-    const [next, batch] = await redis.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 100);
-    found.push(...batch);
-    if (next !== "0") await scan(next);
-  };
-  await scan("0");
-
-  if (found.length === 0) return [];
-
-  const holders = await redis.mget(...found);
-  return found.flatMap((key, index) => {
-    const connectionId = holders[index];
-    return connectionId == null ? [] : [{ entityId: key.slice(prefix.length), connectionId }];
+  const live = Object.entries(all).flatMap(([entityId, raw]) => {
+    const parsed = heldBy(raw);
+    return parsed === null || parsed.expiresAt <= now
+      ? []
+      : [{ entityId, connectionId: parsed.connectionId }];
   });
+
+  const lapsed = Object.keys(all).filter(
+    (entityId) => !live.some((each) => each.entityId === entityId),
+  );
+  if (lapsed.length > 0) await redis.hdel(keys.locks(designId), ...lapsed);
+
+  return live;
 }
 
 /**

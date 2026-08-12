@@ -14,16 +14,17 @@ simultaneous editing starts creating collisions to audit.
 
 ## Status
 
-| Step                                                  | State   |
-| ----------------------------------------------------- | ------- |
-| 0. Gate — the five questions below                    | settled |
-| 1. The WebSocket route, and the Redis state behind it | done    |
-| 2. `src/realtime/` — the client seam                  | done    |
-| 2.5 Three decisions the client seam forced            | settled |
-| 3. Presence and cursors, rendered in Pixi             | done    |
-| 4. Command relay                                      | pending |
-| 5. Node locking                                       | pending |
-| 6. Two-session verification                           | pending |
+| Step                                                  | State       |
+| ----------------------------------------------------- | ----------- |
+| 0. Gate — the five questions below                    | settled     |
+| 1. The WebSocket route, and the Redis state behind it | done        |
+| 2. `src/realtime/` — the client seam                  | done        |
+| 2.5 Three decisions the client seam forced            | settled     |
+| 3. Presence and cursors, rendered in Pixi             | done        |
+| 4. Command relay                                      | pending     |
+| 5. Node locking                                       | in progress |
+| 5.5 A node context menu                               | scoped      |
+| 6. Two-session verification                           | pending     |
 
 ---
 
@@ -382,6 +383,45 @@ timestamp is how somebody eventually sorts by it and finds the orders disagree.
 whose commit messages and docs are dense with the other meaning. `persisted` is the word this
 codebase already uses for exactly this state — `persistedThrough`, `markPersisted`, and
 `pendingHistory` defined as what sits above it.
+
+---
+
+## Step 5 — locking, 2026-08-12
+
+Three decisions before building, and one piece deliberately pushed out.
+
+**A held node is shown by tinting its HEADER BAND, not its outline.** The obvious answer —
+colour the border in the holder's cursor colour — is unavailable: the outline is already the
+status colour, so a held-and-saturated node would have to choose which fact to tell. The header
+band is the only free region on a 192×120 face that already carries a meter, five numbers and a
+badge row; `node-geometry` describes it as "the one part of a node that never changes", which is
+exactly what makes it available. Tinted in the holder's colour with their initials at its right —
+colour already means "this person" for cursors, chips and avatars, so attribution needs no
+explanation, and the initials cover the case where two people in a room share one of five hues.
+
+Rejected: a padlock in the badge row, because that row means how bad the node is and a lock means
+who is typing; and a bar down the left edge, because it adds a fifth structural element to a card
+the design has trimmed twice.
+
+**Claiming is implicit, with an explicit override to follow.** Editing a node claims it, as the
+gate settled — anything else puts a step in front of every edit, which is the
+"configure this before continuing" shape the Do-not list forbids. What the gate did not consider
+is that there is no way to say "I am about to work here" before touching anything, and no way to
+hand a node back without waiting out the TTL. Both are context-menu items, both are purely
+additive, and neither blocks the implicit half.
+
+**The context menu is step 5.5, not step 5.** It is a product surface in its own right — Lock,
+Release, Group, Ungroup, Duplicate, Delete — and designing it around the one item locking needs
+would shape it wrong for six. Group and ungroup are nearly free, since `setGroup` and
+`removeGroup` already exist behind Cmd/Ctrl+G from Phase 6; **`duplicate` is the only genuinely
+new work**, needing a Command with an inverse and coalescing semantics, which is Phase 15
+territory and has nothing to do with collaboration. Keeping it out also keeps step 6's two-session
+verification pointed at one feature.
+
+It will be the third HTML-over-canvas exception, and it has to earn it the same way the two
+tooltips did: one element, anchored to a screen point captured at the click rather than to a world
+position, and dismissed when the camera moves. `CLAUDE.md` is explicit that the test is the rule
+rather than the count.
 
 ---
 

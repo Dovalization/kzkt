@@ -242,13 +242,67 @@ describe("locks", () => {
   it("expires without a refresh, so a dead client leaves nothing stuck", async () => {
     const design = roomId();
     await acquireLock(design, "node-a", "conn-1");
-    // Shorten the TTL rather than waiting the real fifteen seconds. This is
-    // testing that expiry frees the lock, not what the constant is set to.
-    await redis.pexpire(`room:{${design}}:lock:node-a`, 60);
-
-    await settle(120);
+    // Wind the lease into the past rather than waiting the real fifteen
+    // seconds. Expiry is a timestamp in the value now, not a TTL on a key of
+    // its own — and this is testing that a lapsed lock frees up, not what the
+    // constant happens to be.
+    await redis.hset(`room:{${design}}:locks`, "node-a", `conn-1:${(Date.now() - 1).toString()}`);
 
     expect((await acquireLock(design, "node-a", "conn-2")).granted).toBe(true);
+  });
+
+  /**
+   * `SET NX` could not express this: with a key per lock, "already mine" and
+   * "somebody else's" are the same absent-or-present question. Re-acquiring
+   * your own lock has to work, because that is what a second mutation of a node
+   * you are already editing does.
+   */
+  it("lets the holder take its own lock again", async () => {
+    const design = roomId();
+    await acquireLock(design, "node-a", "conn-1");
+
+    expect(await acquireLock(design, "node-a", "conn-1")).toEqual({
+      granted: true,
+      heldBy: "conn-1",
+    });
+  });
+
+  it("names the holder when it refuses", async () => {
+    const design = roomId();
+    await acquireLock(design, "node-a", "conn-1");
+
+    expect(await acquireLock(design, "node-a", "conn-2")).toEqual({
+      granted: false,
+      heldBy: "conn-1",
+    });
+  });
+
+  it("keeps two entities apart in the one hash", async () => {
+    const design = roomId();
+    await acquireLock(design, "node-a", "conn-1");
+
+    expect((await acquireLock(design, "node-b", "conn-2")).granted).toBe(true);
+    expect((await heldLocks(design)).length).toBe(2);
+  });
+
+  /** Pruned on read, so a room edited once does not carry that entity forever. */
+  it("drops a lapsed lock from the hash as it reads", async () => {
+    const design = roomId();
+    await acquireLock(design, "node-a", "conn-1");
+    await redis.hset(`room:{${design}}:locks`, "node-a", `conn-1:${(Date.now() - 1).toString()}`);
+
+    expect(await heldLocks(design)).toEqual([]);
+    expect(await redis.hlen(`room:{${design}}:locks`)).toBe(0);
+  });
+
+  it("refuses to refresh or release a lock that is not yours", async () => {
+    const design = roomId();
+    await acquireLock(design, "node-a", "conn-1");
+
+    expect(await refreshLock(design, "node-a", "conn-2")).toBe(false);
+    await releaseLock(design, "node-a", "conn-2");
+
+    expect(await heldLocks(design)).toEqual([{ entityId: "node-a", connectionId: "conn-1" }]);
   });
 
   it("reports everything held in the room", async () => {
