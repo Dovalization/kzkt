@@ -2,7 +2,7 @@ import { pendingHistory } from "@/design/store";
 
 import type { Design } from "@/design/design";
 import type { HistoryEntry } from "@/design/history";
-import type { DesignStore } from "@/design/store";
+import type { DesignStore, PersistedRow } from "@/design/store";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
@@ -71,7 +71,7 @@ export interface AutosaveDocument {
  */
 export function startCloudAutosave(
   store: DesignStore,
-  save: (document: AutosaveDocument) => Promise<boolean>,
+  save: (document: AutosaveDocument) => Promise<PersistedRow[] | null>,
   options: CloudAutosaveOptions = {},
 ): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
@@ -93,13 +93,15 @@ export function startCloudAutosave(
     pending.document = null;
     if (!document) return;
 
-    // Captured before the await, not read back after it: more entries can be
-    // appended while the write is in flight, and marking those persisted would
-    // drop them from the next flush.
-    const sentThrough = document.history.at(-1)?.logPosition;
-
-    void save(document).then((saved) => {
-      if (saved && sentThrough !== undefined) store.getState().markPersisted(sentThrough);
+    /*
+     * The rows the save assigned, not a tip this side computed.
+     *
+     * `createdAt` is Postgres's — a peer files a relayed edit at the timestamp
+     * a reload would show it at, rather than at the sender's clock. `null` is a
+     * refusal, and leaves everything pending so the next flush re-sends it.
+     */
+    void save(document).then((persisted) => {
+      if (persisted !== null) store.getState().markPersisted(persisted);
     });
   };
 

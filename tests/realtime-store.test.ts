@@ -251,6 +251,69 @@ describe("the cursor budget", () => {
   });
 });
 
+describe("the relay budget", () => {
+  const move = (realtime: ReturnType<typeof store>, x: number) => {
+    realtime.getState().relay("ref-1", { op: "move", nodeId: "api", to: { x, y: 0 } }, "moved");
+  };
+
+  /** A discrete edit must not pay a debounce nobody asked for. */
+  it("sends the first frame of a ref immediately", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    move(realtime, 1);
+
+    expect(latest().sent).toHaveLength(1);
+    realtime.getState().disconnect();
+  });
+
+  it("collapses a burst to one leading frame and one trailing", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    for (const x of [1, 2, 3, 4, 5]) move(realtime, x);
+    expect(latest().sent).toHaveLength(1);
+
+    vi.advanceTimersByTime(200);
+
+    // The trailing frame carries the NEWEST position, not the second one.
+    expect(latest().sent).toHaveLength(2);
+    expect(latest().sent.at(-1)).toMatchObject({
+      kind: "command",
+      command: { to: { x: 5, y: 0 } },
+    });
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * What lets the seam re-offer its whole pending list on every store change
+   * without tracking what it already sent.
+   */
+  it("drops a ref whose payload has not moved", () => {
+    const realtime = store();
+    latest().onopen?.();
+    move(realtime, 1);
+
+    move(realtime, 1);
+    vi.advanceTimersByTime(1_000);
+    move(realtime, 1);
+
+    expect(latest().sent).toHaveLength(1);
+    realtime.getState().disconnect();
+  });
+
+  it("throttles each ref on its own clock", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    move(realtime, 1);
+    realtime.getState().relay("ref-2", { op: "setReplicas", nodeId: "api", replicas: 3 }, "scaled");
+
+    expect(latest().sent).toHaveLength(2);
+    realtime.getState().disconnect();
+  });
+});
+
 describe("what arrives", () => {
   it("tracks cursors, and drops one when its owner leaves", () => {
     const realtime = store();

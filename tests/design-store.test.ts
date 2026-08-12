@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { applyCommands } from "@/design/commands";
 import { canonicalDesignForm } from "@/design/content-hash";
 import { normaliseParamCommand } from "@/design/param-command";
-import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
+import {
+  canRedo,
+  canUndo,
+  createDesignStore,
+  designAt,
+  pendingHistory,
+  pendingRelay,
+} from "@/design/store";
 import { loadComponentRegistry } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
 
@@ -432,7 +439,7 @@ describe("a seeded window", () => {
 
     expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([803, 804]);
 
-    design.getState().markPersisted(803);
+    design.getState().markPersisted([{ logPosition: 803, createdAt: "2026-08-12T00:00:00.000Z" }]);
     expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([804]);
   });
 
@@ -444,8 +451,8 @@ describe("a seeded window", () => {
     const design = seeded(801, 2);
     design.getState().dispatch(scale(9), "scaled to 9");
 
-    design.getState().markPersisted(803);
-    design.getState().markPersisted(801);
+    design.getState().markPersisted([{ logPosition: 803, createdAt: "2026-08-12T00:00:00.000Z" }]);
+    design.getState().markPersisted([{ logPosition: 801, createdAt: "2026-08-12T00:00:00.000Z" }]);
 
     expect(design.getState().persistedThrough).toBe(803);
   });
@@ -1019,6 +1026,88 @@ const persisted = (ref: string, logPosition: number, command = scale(7), label =
   createdAt: "2026-08-12T00:00:00.000Z",
 });
 
+/**
+ * The refs that tie a local edit to the position its save assigns.
+ *
+ * Minted per LOG ENTRY rather than per dispatch, which is what lets a drag —
+ * forty dispatches folded into one entry — reach the room as one edit.
+ */
+describe("what this client offers the room", () => {
+  const refStore = () => {
+    const minted = { count: 0 };
+    return createDesignStore(chain(), createDefaultWorkload("client"), {
+      now: () => "2026-01-01T00:00:00.000Z",
+      newRef: () => `ref-${(minted.count += 1).toString()}`,
+    });
+  };
+
+  it("offers every unsaved edit, with a ref each", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+    design.getState().dispatch(scaleClient(3), "scaled the client");
+
+    expect(pendingRelay(design.getState()).map((each) => each.ref)).toEqual(["ref-1", "ref-2"]);
+  });
+
+  it("keeps one ref across a coalescing gesture", () => {
+    const design = refStore();
+    const coalesceKey = "one-drag";
+    design.getState().dispatch(scale(2), "scaled", { coalesceKey });
+    design.getState().dispatch(scale(3), "scaled", { coalesceKey });
+    design.getState().dispatch(scale(4), "scaled", { coalesceKey });
+
+    const offered = pendingRelay(design.getState());
+    expect(offered).toHaveLength(1);
+    expect(offered[0]?.ref).toBe("ref-1");
+  });
+
+  it("stops offering an edit once its save reports back", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+
+    design.getState().markPersisted([{ logPosition: 1, createdAt: "2026-08-12T00:00:00.000Z" }]);
+
+    expect(pendingRelay(design.getState())).toEqual([]);
+    // And hands the relay what to report, with Postgres's timestamp.
+    expect(design.getState().lastPersisted).toEqual([
+      {
+        ref: "ref-1",
+        command: scale(2),
+        label: "scaled",
+        logPosition: 1,
+        createdAt: "2026-08-12T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  /** The renumbering has to carry the refs, or a save reports the wrong edit. */
+  it("keeps a ref pointing at its entry after somebody else's lands first", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "mine");
+
+    design.getState().confirmRemote([
+      {
+        ref: "theirs",
+        command: scaleClient(9),
+        label: "theirs",
+        logPosition: 1,
+        createdAt: "2026-08-12T00:00:00.000Z",
+      },
+    ]);
+    design.getState().markPersisted([{ logPosition: 2, createdAt: "2026-08-12T00:00:01.000Z" }]);
+
+    expect(design.getState().lastPersisted).toEqual([
+      {
+        ref: "ref-1",
+        command: scale(2),
+        label: "mine",
+        logPosition: 2,
+        createdAt: "2026-08-12T00:00:01.000Z",
+      },
+    ]);
+  });
+});
+
 describe("a relayed command", () => {
   it("changes the document without joining your undo stack", () => {
     const design = store();
@@ -1318,7 +1407,7 @@ describe("a seeded window", () => {
 
     expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([803, 804]);
 
-    design.getState().markPersisted(803);
+    design.getState().markPersisted([{ logPosition: 803, createdAt: "2026-08-12T00:00:00.000Z" }]);
     expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([804]);
   });
 
@@ -1330,8 +1419,8 @@ describe("a seeded window", () => {
     const design = seeded(801, 2);
     design.getState().dispatch(scale(9), "scaled to 9");
 
-    design.getState().markPersisted(803);
-    design.getState().markPersisted(801);
+    design.getState().markPersisted([{ logPosition: 803, createdAt: "2026-08-12T00:00:00.000Z" }]);
+    design.getState().markPersisted([{ logPosition: 801, createdAt: "2026-08-12T00:00:00.000Z" }]);
 
     expect(design.getState().persistedThrough).toBe(803);
   });

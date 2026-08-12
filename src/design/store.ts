@@ -25,6 +25,14 @@ import type { WorkloadSpec } from "@/simulation/workload";
  * the layer that owns the document defines what it will accept, and the seam
  * in `components/canvas/` does the joining.
  */
+/**
+ * What a save assigned, before it is paired with the ref it was relayed under.
+ *
+ * Declared here rather than imported from `design/storage/history.ts`, which is
+ * `server-only` and cannot be reached from a store that runs in the browser.
+ */
+export type PersistedRow = Pick<PersistedCommand, "logPosition" | "createdAt">;
+
 export interface PersistedCommand {
   /** The sender's id for the live relay this confirms. */
   ref: string;
@@ -183,7 +191,31 @@ export interface DesignStoreState {
    * that lands out of order cannot walk it backwards and re-send entries that
    * are already written.
    */
-  markPersisted: (logPosition: number) => void;
+  /**
+   * Record what a save assigned, and hand the relay what to report.
+   *
+   * Takes the ROWS rather than a tip because `createdAt` is Postgres's, and a
+   * peer filing an entry needs the same timestamp a reload would show.
+   */
+  markPersisted: (rows: readonly PersistedRow[]) => void;
+  /**
+   * The entries the last save persisted, paired with the refs they were
+   * relayed under. Read by the realtime seam and by nothing else.
+   *
+   * A field rather than a callback because `RealtimeProvider` mounts INSIDE
+   * `DesignProvider` — the document cannot call outward to a store that does
+   * not exist yet, so the seam subscribes inward instead.
+   */
+  lastPersisted: PersistedCommand[];
+  /**
+   * Replace the document and its log wholesale, keeping camera and selection.
+   *
+   * The recovery of last resort: a resume gap wider than the replay buffer, or
+   * a save refused as stale against a log too far ahead to rebase onto. Unsaved
+   * local work does not survive, which is why it is the fallback rather than
+   * the first answer.
+   */
+  reseed: (design: Design, basePosition: number, history: HistoryEntry[]) => void;
   /**
    * Somebody else's command, relayed into this document
    * (`docs/MILESTONE-17.md`).
@@ -245,6 +277,11 @@ export type DesignStore = StoreApi<DesignStoreState>;
 export interface DesignStoreOptions {
   /** Injected because `HistoryEntry.createdAt` is a clock, and a clock in a test is a flake. */
   now?: () => string;
+  /**
+   * Mints the id a command is relayed under. Injected for the same reason `now`
+   * is — `crypto.randomUUID()` in a test is a flake wearing a different hat.
+   */
+  newRef?: () => string;
   /** Defaults `false` — every caller but a viewer-role design page. */
   readOnly?: boolean;
   /**
@@ -315,6 +352,91 @@ export const designAt = (
 };
 
 /**
+ * The patch that files one persisted entry, making room for local work that
+ * outran it — or `null` when there is nothing to do.
+ *
+ * Pure and module-level so the renumbering can be read and tested without a
+ * store, and so `createDesignStore` stays inside its size budget.
+ *
+ * The renumbering is the part worth reading. Local positions are provisional:
+ * a dispatch numbers its entry from what this client believes the tip is, and
+ * two people editing at once both believe the same thing. When somebody
+ * else's edit lands at the position mine assumed, mine move up behind it.
+ *
+ * That is a rebase of NUMBERS, not of content — the commands themselves
+ * commute, which is what step 5's locks are for. It is also what keeps
+ * `expectedTip` correct: after this, `pendingHistory` starts one past what
+ * the server actually holds, so the next save is not spuriously stale.
+ */
+const confirmedPatch = (
+  state: DesignStoreState,
+  entry: PersistedCommand,
+): Partial<DesignStoreState> | null => {
+  // Mine. A save that succeeded proves the position I assumed was right —
+  // `expectedTip` would have refused it otherwise — so `markPersisted` has
+  // already done everything there is to do.
+  if (state.ownRefs.has(entry.ref)) return null;
+
+  const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
+  const pendingRemote = state.pendingRemote.filter((each) => each.ref !== entry.ref);
+
+  // Already logged: a resume overlaps whatever arrived live during the gap.
+  if (entry.logPosition <= state.persistedThrough) {
+    return { pendingRemote };
+  }
+
+  try {
+    // Applied only if no preview did. A resume, or a client that joined
+    // between somebody's relay and their save, never saw the live frame.
+    const applied = wasPreviewed
+      ? { design: state.design, dirty: state.dirty }
+      : (() => {
+          const result = applyCommand(state.design, entry.command);
+          return { design: result.design, dirty: mergeDirty(state.dirty, result.dirty) };
+        })();
+
+    const persistedCount = state.persistedThrough - state.basePosition;
+    const shift = entry.logPosition - state.persistedThrough;
+    const renumber = <TTarget extends { logPosition: number }>(target: TTarget): TTarget =>
+      target.logPosition > state.persistedThrough
+        ? { ...target, logPosition: target.logPosition + shift }
+        : target;
+
+    return {
+      design: applied.design,
+      dirty: applied.dirty,
+      pendingRemote,
+      history: [
+        ...state.history.slice(0, persistedCount),
+        {
+          logPosition: entry.logPosition,
+          createdAt: entry.createdAt,
+          command: entry.command,
+          label: entry.label,
+        },
+        // A moved entry keeps its snapshot: that snapshot is the design AFTER
+        // its own command, which is a fact about the command and not about
+        // the number in front of it.
+        ...state.history.slice(persistedCount).map(renumber),
+      ],
+      persistedThrough: entry.logPosition,
+      // The stacks point at positions, so they move with them.
+      undoable: state.undoable.map(renumber),
+      redoable: state.redoable.map(renumber),
+      // And so do the refs — they are how a save reports which edit each
+      // position belongs to, so a ref left pointing at the old number would
+      // make the relay name somebody else's entry.
+      ownRefs: new Map(
+        [...state.ownRefs].map(([ref, at]) => [ref, at > state.persistedThrough ? at + shift : at]),
+      ),
+    };
+  } catch (error) {
+    console.error(`confirmRemote: "${entry.label}" did not apply —`, error);
+    return null;
+  }
+};
+
+/**
  * Keeps a workload pointing at a node that exists.
  *
  * Returns the same object when every source still resolves, so an untouched
@@ -342,6 +464,7 @@ export function createDesignStore(
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
+  const newRef = options.newRef ?? (() => crypto.randomUUID());
   const readOnly = options.readOnly ?? false;
   const { components, seed } = options;
 
@@ -451,77 +574,9 @@ export function createDesignStore(
       });
     };
 
-    /**
-     * File one persisted entry, making room for local work that outran it.
-     *
-     * The renumbering is the part worth reading. Local positions are provisional:
-     * a dispatch numbers its entry from what this client believes the tip is, and
-     * two people editing at once both believe the same thing. When somebody
-     * else's edit lands at the position mine assumed, mine move up behind it.
-     *
-     * That is a rebase of NUMBERS, not of content — the commands themselves
-     * commute, which is what step 5's locks are for. It is also what keeps
-     * `expectedTip` correct: after this, `pendingHistory` starts one past what
-     * the server actually holds, so the next save is not spuriously stale.
-     */
     const confirmOne = (entry: PersistedCommand): void => {
-      const state = get();
-      // Mine. A save that succeeded proves the position I assumed was right —
-      // `expectedTip` would have refused it otherwise — so `markPersisted` has
-      // already done everything there is to do.
-      if (state.ownRefs.has(entry.ref)) return;
-
-      const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
-      const pendingRemote = state.pendingRemote.filter((each) => each.ref !== entry.ref);
-
-      // Already logged: a resume overlaps whatever arrived live during the gap.
-      if (entry.logPosition <= state.persistedThrough) {
-        set({ pendingRemote });
-        return;
-      }
-
-      try {
-        // Applied only if no preview did. A resume, or a client that joined
-        // between somebody's relay and their save, never saw the live frame.
-        const applied = wasPreviewed
-          ? { design: state.design, dirty: state.dirty }
-          : (() => {
-              const result = applyCommand(state.design, entry.command);
-              return { design: result.design, dirty: mergeDirty(state.dirty, result.dirty) };
-            })();
-
-        const persistedCount = state.persistedThrough - state.basePosition;
-        const shift = entry.logPosition - state.persistedThrough;
-        const renumber = <TTarget extends { logPosition: number }>(target: TTarget): TTarget =>
-          target.logPosition > state.persistedThrough
-            ? { ...target, logPosition: target.logPosition + shift }
-            : target;
-
-        set({
-          design: applied.design,
-          dirty: applied.dirty,
-          pendingRemote,
-          history: [
-            ...state.history.slice(0, persistedCount),
-            {
-              logPosition: entry.logPosition,
-              createdAt: entry.createdAt,
-              command: entry.command,
-              label: entry.label,
-            },
-            // A moved entry keeps its snapshot: that snapshot is the design AFTER
-            // its own command, which is a fact about the command and not about
-            // the number in front of it.
-            ...state.history.slice(persistedCount).map(renumber),
-          ],
-          persistedThrough: entry.logPosition,
-          // The stacks point at positions, so they move with them.
-          undoable: state.undoable.map(renumber),
-          redoable: state.redoable.map(renumber),
-        });
-      } catch (error) {
-        console.error(`confirmRemote: "${entry.label}" did not apply —`, error);
-      }
+      const patch = confirmedPatch(get(), entry);
+      if (patch !== null) set(patch);
     };
 
     return {
@@ -536,6 +591,7 @@ export function createDesignStore(
       persistedThrough: seed?.history.at(-1)?.logPosition ?? seed?.basePosition ?? 0,
       pendingRemote: [],
       ownRefs: new Map(),
+      lastPersisted: [],
       undoable: [],
       redoable: [],
       coalesceKey: undefined,
@@ -570,6 +626,20 @@ export function createDesignStore(
           const kept = folded ? state.history.slice(0, -1) : state.history;
           const logPosition = folded?.logPosition ?? nextPosition(state);
 
+          /*
+           * One ref per LOG ENTRY, so a coalescing drag keeps the one it
+           * started with.
+           *
+           * That is what lets the relay's throttle collapse forty frames of a
+           * drag into one edit on everybody else's board: same ref, latest
+           * payload wins. A ref per dispatch would relay forty separate
+           * commands and file forty positions for an edit that is one.
+           */
+          const existingRef = folded
+            ? [...state.ownRefs].find(([, at]) => at === logPosition)?.[0]
+            : undefined;
+          const ref = existingRef ?? newRef();
+
           const entry: HistoryEntry = {
             logPosition,
             createdAt: now(),
@@ -595,6 +665,10 @@ export function createDesignStore(
             // choose between them, and nobody asked for one.
             redoable: [],
             coalesceKey: options.coalesceKey,
+            ownRefs:
+              existingRef === undefined
+                ? new Map(state.ownRefs).set(ref, logPosition)
+                : state.ownRefs,
             dirty: mergeDirty(state.dirty, result.dirty),
           });
         } catch (error) {
@@ -626,8 +700,55 @@ export function createDesignStore(
         set({ workload });
       },
 
-      markPersisted: (logPosition) => {
-        set((state) => ({ persistedThrough: Math.max(state.persistedThrough, logPosition) }));
+      markPersisted: (rows) => {
+        if (rows.length === 0) return;
+        const state = get();
+
+        // Pair each row with the ref its command was relayed under, so peers can
+        // match the position to the edit they already applied.
+        const persisted = rows.flatMap<PersistedCommand>((row) => {
+          const entry = state.history.find((each) => each.logPosition === row.logPosition);
+          const ref = [...state.ownRefs].find(([, at]) => at === row.logPosition)?.[0];
+          return entry === undefined || ref === undefined
+            ? []
+            : [
+                {
+                  ref,
+                  command: entry.command,
+                  label: entry.label,
+                  logPosition: row.logPosition,
+                  createdAt: row.createdAt,
+                },
+              ];
+        });
+
+        const highest = rows.reduce((most, row) => Math.max(most, row.logPosition), 0);
+        set({
+          persistedThrough: Math.max(state.persistedThrough, highest),
+          lastPersisted: persisted,
+          // Their job is done: a ref only exists to tie a relay to the position
+          // that follows it, and holding them would grow without bound.
+          ownRefs: new Map([...state.ownRefs].filter(([, at]) => at > highest)),
+        });
+      },
+
+      reseed: (design, basePosition, history) => {
+        set({
+          design,
+          basePosition,
+          history,
+          persistedThrough: history.at(-1)?.logPosition ?? basePosition,
+          base: design,
+          // Everything provisional goes: the stacks point at positions this log
+          // does not have, and the previews were never ours to keep.
+          undoable: [],
+          redoable: [],
+          pendingRemote: [],
+          ownRefs: new Map(),
+          lastPersisted: [],
+          coalesceKey: undefined,
+          dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
+        });
       },
 
       applyRemotePreview: (ref, command, label) => {
@@ -685,6 +806,9 @@ export function createDesignStore(
           persistedThrough: 0,
           undoable: [],
           redoable: [],
+          pendingRemote: [],
+          ownRefs: new Map(),
+          lastPersisted: [],
           coalesceKey: undefined,
           // A whole document arriving means everything on screen is stale,
           // including whatever the outgoing design had drawn.
@@ -715,3 +839,19 @@ export const canRedo = (state: DesignStoreState): boolean => state.redoable.leng
  */
 export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
+
+/**
+ * Local edits the room has not been told about, with the refs to tell it under.
+ *
+ * The same set `pendingHistory` returns — an unsaved local entry is exactly an
+ * un-relayed one — read through `ownRefs` so the seam does not have to know how
+ * a ref is attached to an entry. Safe to call on every change: the relay drops
+ * a ref whose payload has not moved, so re-offering the same list costs nothing.
+ */
+export const pendingRelay = (
+  state: DesignStoreState,
+): { ref: string; command: Command; label: string }[] =>
+  pendingHistory(state).flatMap((entry) => {
+    const ref = [...state.ownRefs].find(([, at]) => at === entry.logPosition)?.[0];
+    return ref === undefined ? [] : [{ ref, command: entry.command, label: entry.label }];
+  });

@@ -83,10 +83,10 @@ const designWithLog = async (count: number) => {
   const saved = await saveDesign({ userId: user.id, design });
   if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-  const run = runOf(saved.design, count);
-  await appendHistory(prisma, saved.id, user.id, run.entries, run.before);
+  const run = runOf(saved.record.design, count);
+  await appendHistory(prisma, saved.record.id, user.id, run.entries, run.before);
 
-  return { userId: user.id, designId: saved.id, created: saved.design, ...run };
+  return { userId: user.id, designId: saved.record.id, created: saved.record.design, ...run };
 };
 
 beforeEach(async () => {
@@ -105,7 +105,8 @@ describe("appendHistory", () => {
     const { designId, userId, final } = await designWithLog(3);
 
     const second = runOf(final, 2, 4);
-    const tip = await appendHistory(prisma, designId, userId, second.entries, second.before);
+    const written = await appendHistory(prisma, designId, userId, second.entries, second.before);
+    const tip = written.at(-1)?.logPosition;
 
     expect(tip).toBe(5);
     const positions = await prisma.designHistoryEntry.findMany({
@@ -172,12 +173,12 @@ describe("appendHistory", () => {
     const saved = await saveDesign({ userId: owner.id, design: seed() });
     if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-    const run = runOf(saved.design, 2);
-    await appendHistory(prisma, saved.id, editor.id, run.entries, run.before);
+    const run = runOf(saved.record.design, 2);
+    await appendHistory(prisma, saved.record.id, editor.id, run.entries, run.before);
 
     await prisma.user.delete({ where: { id: editor.id } });
 
-    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.id } });
+    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.record.id } });
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.authorId === null)).toBe(true);
   });
@@ -203,18 +204,18 @@ describe("saveDesign, writing both", () => {
 
   it("lands the design and its entries together", async () => {
     const { userId, saved } = await savedFixture();
-    const edit = editOf(saved.design, 4);
+    const edit = editOf(saved.record.design, 4);
 
     const result = await saveDesign({
       userId,
-      id: saved.id,
-      design: applyCommands(saved.design, [edit.command]).design,
+      id: saved.record.id,
+      design: applyCommands(saved.record.design, [edit.command]).design,
       history: [edit],
       expectedTip: 0,
     });
 
     expect(isSaveFailure(result)).toBe(false);
-    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.id } });
+    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.record.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.logPosition).toBe(1);
     expect(rows[0]?.authorId).toBe(userId);
@@ -228,11 +229,11 @@ describe("saveDesign, writing both", () => {
   it("leaves a log that replays to the stored design", async () => {
     const { userId, saved } = await savedFixture();
 
-    const first = editOf(saved.design, 4);
-    const afterFirst = applyCommands(saved.design, [first.command]).design;
+    const first = editOf(saved.record.design, 4);
+    const afterFirst = applyCommands(saved.record.design, [first.command]).design;
     await saveDesign({
       userId,
-      id: saved.id,
+      id: saved.record.id,
       design: afterFirst,
       history: [first],
       expectedTip: 0,
@@ -242,14 +243,14 @@ describe("saveDesign, writing both", () => {
     const afterSecond = applyCommands(afterFirst, [second.command]).design;
     const result = await saveDesign({
       userId,
-      id: saved.id,
+      id: saved.record.id,
       design: afterSecond,
       history: [second],
       expectedTip: 1,
     });
     if (isSaveFailure(result)) throw new Error(`expected a save, got "${result}"`);
 
-    expect(await designAtPosition(saved.id, 2)).toEqual(result.design);
+    expect(await designAtPosition(saved.record.id, 2)).toEqual(result.record.design);
   });
 
   /**
@@ -262,30 +263,30 @@ describe("saveDesign, writing both", () => {
   it("refuses a save whose log tip has moved underneath it", async () => {
     const { userId, saved } = await savedFixture();
 
-    const mine = editOf(saved.design, 4);
+    const mine = editOf(saved.record.design, 4);
     await saveDesign({
       userId,
-      id: saved.id,
-      design: applyCommands(saved.design, [mine.command]).design,
+      id: saved.record.id,
+      design: applyCommands(saved.record.design, [mine.command]).design,
       history: [mine],
       expectedTip: 0,
     });
 
     // A second editor who loaded before that save, and so still believes the
     // log is empty.
-    const theirs = editOf(saved.design, 7);
+    const theirs = editOf(saved.record.design, 7);
     const result = await saveDesign({
       userId,
-      id: saved.id,
-      design: applyCommands(saved.design, [theirs.command]).design,
+      id: saved.record.id,
+      design: applyCommands(saved.record.design, [theirs.command]).design,
       history: [theirs],
       expectedTip: 0,
     });
 
     expect(result).toBe("stale");
     // Refused whole, not half: neither the entry nor the design went in.
-    expect(await prisma.designHistoryEntry.count({ where: { designId: saved.id } })).toBe(1);
-    const stored = await prisma.design.findUniqueOrThrow({ where: { id: saved.id } });
+    expect(await prisma.designHistoryEntry.count({ where: { designId: saved.record.id } })).toBe(1);
+    const stored = await prisma.design.findUniqueOrThrow({ where: { id: saved.record.id } });
     expect(Design.parse(stored.design).nodes[0]?.replicas).toBe(4);
   });
 
@@ -295,19 +296,19 @@ describe("saveDesign, writing both", () => {
    */
   it("does not check the tip when there is nothing to append", async () => {
     const { userId, saved } = await savedFixture();
-    const edit = editOf(saved.design, 4);
+    const edit = editOf(saved.record.design, 4);
     await saveDesign({
       userId,
-      id: saved.id,
-      design: applyCommands(saved.design, [edit.command]).design,
+      id: saved.record.id,
+      design: applyCommands(saved.record.design, [edit.command]).design,
       history: [edit],
       expectedTip: 0,
     });
 
     const result = await saveDesign({
       userId,
-      id: saved.id,
-      design: { ...saved.design, title: "Renamed" },
+      id: saved.record.id,
+      design: { ...saved.record.design, title: "Renamed" },
     });
 
     expect(isSaveFailure(result)).toBe(false);
@@ -384,7 +385,7 @@ describe("historyWindow", () => {
     const saved = await saveDesign({ userId: user.id, design: seed() });
     if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-    expect(await historyWindow(saved.id, true)).toBeNull();
+    expect(await historyWindow(saved.record.id, true)).toBeNull();
   });
 });
 
@@ -459,13 +460,13 @@ describe("revertPlan", () => {
     const saved = await saveDesign({ userId: owner.id, design: seed() });
     if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-    const run = runOf(saved.design, 3);
-    await appendHistory(prisma, saved.id, owner.id, run.entries, run.before);
+    const run = runOf(saved.record.design, 3);
+    await appendHistory(prisma, saved.record.id, owner.id, run.entries, run.before);
     await prisma.designCollaborator.create({
-      data: { designId: saved.id, userId: editor.id, role: "editor" },
+      data: { designId: saved.record.id, userId: editor.id, role: "editor" },
     });
 
-    return { owner, editor, stranger, designId: saved.id, ...run };
+    return { owner, editor, stranger, designId: saved.record.id, ...run };
   };
 
   it("gives the owner a command that lands on the target", async () => {

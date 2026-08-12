@@ -363,14 +363,26 @@ const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
  * is the design each entry produced, needed only for the snapshot rows — the
  * caller has them from the same replay it already did.
  */
+/**
+ * What a write assigned, for the caller to relay.
+ *
+ * `createdAt` is serialised here rather than handed on as a `Date`, because
+ * everything downstream of this is either a Server Action boundary or a socket
+ * payload, and both want a string.
+ */
+export interface PersistedRow {
+  logPosition: number;
+  createdAt: string;
+}
+
 export async function appendHistory(
   tx: Pick<PrismaClient, "designHistoryEntry">,
   designId: string,
   authorId: string,
   entries: NewHistoryEntry[],
   designBefore: Design[],
-): Promise<number> {
-  if (entries.length === 0) return 0;
+): Promise<PersistedRow[]> {
+  if (entries.length === 0) return [];
 
   const tip = await tx.designHistoryEntry.findFirst({
     where: { designId },
@@ -379,7 +391,13 @@ export async function appendHistory(
   });
   const startAt = (tip?.logPosition ?? 0) + 1;
 
-  await tx.designHistoryEntry.createMany({
+  // `createManyAndReturn` rather than `createMany`: the relay reports what
+  // Postgres assigned, and `createdAt` is Postgres's to assign. Without the
+  // returned rows the only timestamp available is the sender's own clock, which
+  // would make a peer's live history panel disagree with the same panel after a
+  // reload.
+  const created = await tx.designHistoryEntry.createManyAndReturn({
+    select: { logPosition: true, createdAt: true },
     data: entries.map((entry, index) => {
       const logPosition = startAt + index;
       const before = designBefore[index];
@@ -403,5 +421,8 @@ export async function appendHistory(
     }),
   });
 
-  return startAt + entries.length - 1;
+  return created.map((row) => ({
+    logPosition: row.logPosition,
+    createdAt: row.createdAt.toISOString(),
+  }));
 }

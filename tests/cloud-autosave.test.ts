@@ -2,8 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedDesign } from "@/design/new-design";
 import { type AutosaveDocument, startCloudAutosave } from "@/design/storage/autosave";
-import { createDesignStore } from "@/design/store";
+import { createDesignStore, type PersistedRow } from "@/design/store";
 import { createDefaultWorkload } from "@/simulation/workload";
+
+/**
+ * What a save would have assigned: the positions it was handed, stamped.
+ *
+ * Autosave marks entries persisted from the ROWS a save returns rather than
+ * from a tip it computed, since `createdAt` is Postgres's — so a stand-in has
+ * to answer in that shape.
+ */
+const persistedThrough = (document: AutosaveDocument): PersistedRow[] =>
+  document.history.map((entry) => ({
+    logPosition: entry.logPosition,
+    createdAt: "2026-08-12T00:00:00.000Z",
+  }));
 
 /**
  * The replacement for `tests/autosave.test.ts` (`docs/MILESTONE-9.md`, Phase
@@ -42,8 +55,8 @@ afterEach(() => {
 describe("startCloudAutosave", () => {
   it("calls save after the design settles, not on every change", () => {
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -60,8 +73,8 @@ describe("startCloudAutosave", () => {
     // The reason for the debounce at all: a drag is a command per frame, and
     // every one of them would otherwise be a network round trip.
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
     const target = nodeId(design);
@@ -84,8 +97,8 @@ describe("startCloudAutosave", () => {
     // A teardown is exactly when the pending write is most likely to be the
     // only copy — a closing tab, a navigation away.
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -98,8 +111,8 @@ describe("startCloudAutosave", () => {
 
   it("stops calling save once stopped", () => {
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
     stop();
@@ -113,8 +126,8 @@ describe("startCloudAutosave", () => {
 
   it("ignores changes that leave the document alone", () => {
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -129,8 +142,8 @@ describe("startCloudAutosave", () => {
     // The hole `autosave.test.ts` once had: `state.design` was the only thing
     // written, so a workload survived exactly as long as the tab did.
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -151,8 +164,8 @@ describe("startCloudAutosave", () => {
     // `setWorkload` touches nothing else, so a subscription keyed on the
     // design alone never fires for it — the exact shape of the bug above.
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -172,8 +185,8 @@ describe("startCloudAutosave", () => {
 describe("the history a flush carries", () => {
   it("sends the entries the server has not got, with the tip they follow", () => {
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -189,8 +202,8 @@ describe("the history a flush carries", () => {
 
   it("marks them persisted once the save lands, so the next flush is empty", async () => {
     const design = store();
-    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
-      Promise.resolve(true),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -217,9 +230,9 @@ describe("the history a flush carries", () => {
   it("leaves them pending when the save is refused, and re-sends them", async () => {
     const design = store();
     const save = vi
-      .fn<(document: AutosaveDocument) => Promise<boolean>>()
-      .mockResolvedValueOnce(false)
-      .mockResolvedValue(true);
+      .fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue([]);
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");

@@ -57,7 +57,7 @@ const saveOrFail = async (input: SaveDesignInput): Promise<DesignRecord> => {
   if (isSaveFailure(design)) {
     throw new Error(`Expected to save a design for user ${input.userId}, got "${design}"`);
   }
-  return design;
+  return design.record;
 };
 
 beforeEach(async () => {
@@ -157,7 +157,7 @@ describe("design ownership", () => {
       design: createSeedDesign(() => crypto.randomUUID(), "Bob edited"),
     });
 
-    expect(isSaveFailure(updated) ? updated : updated.title).toBe("Bob edited");
+    expect(isSaveFailure(updated) ? updated : updated.record.title).toBe("Bob edited");
     // Ownership does not transfer just because an editor saved it.
     expect((await prisma.design.findUniqueOrThrow({ where: { id: hers.id } })).userId).toBe(
       alice.id,
@@ -214,7 +214,7 @@ describe("design ownership", () => {
       id: editorLink.id,
       design: createSeedDesign(() => crypto.randomUUID(), "Stranger edited"),
     });
-    expect(isSaveFailure(edited) ? edited : edited.title).toBe("Stranger edited");
+    expect(isSaveFailure(edited) ? edited : edited.record.title).toBe("Stranger edited");
   });
 
   it("keeps a private design invisible to a stranger", async () => {

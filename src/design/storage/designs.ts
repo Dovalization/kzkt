@@ -6,7 +6,7 @@ import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/cl
 
 import { applyCommands } from "@/design/commands";
 import { Design } from "@/design/design";
-import { appendHistory, type NewHistoryEntry } from "@/design/storage/history";
+import { appendHistory, type NewHistoryEntry, type PersistedRow } from "@/design/storage/history";
 import { getPrisma } from "@/shared/infra/prisma";
 import { WorkloadSpec } from "@/simulation/workload";
 
@@ -66,12 +66,24 @@ export interface SaveDesignInput {
 export type SaveDesignFailure = "not-found" | "stale";
 
 /**
+ * A save that happened: the row as it now stands, and what the log assigned.
+ *
+ * `persisted` is empty whenever no history was sent — a create, or a save that
+ * only moved the workload. It is what the writer relays so everybody else can
+ * file the commands they already applied at the positions Postgres chose.
+ */
+export interface SaveDesignResult {
+  record: DesignRecord;
+  persisted: PersistedRow[];
+}
+
+/**
  * Narrows `saveDesign`'s result. A named guard rather than `typeof` at each
  * call site: what the check is really asking is "did this save happen", and
  * the shape it happens to test is not the interesting part.
  */
 export const isSaveFailure = (
-  result: DesignRecord | SaveDesignFailure,
+  result: SaveDesignResult | SaveDesignFailure,
 ): result is SaveDesignFailure => typeof result === "string";
 
 /**
@@ -183,7 +195,7 @@ export async function getDesign(userId: string, id: string): Promise<DesignRecor
  */
 export async function saveDesign(
   input: SaveDesignInput,
-): Promise<DesignRecord | SaveDesignFailure> {
+): Promise<SaveDesignResult | SaveDesignFailure> {
   // Re-parsed even though the type says `Design`: this value arrived from a
   // client, and a client is not a trust boundary. This is what the schema being
   // canonical is *for*.
@@ -203,7 +215,7 @@ export async function saveDesign(
     const created = await getPrisma().design.create({
       data: { ...record, userId: input.userId },
     });
-    return parseRow(created);
+    return { record: parseRow(created), persisted: [] };
   }
 
   const id = input.id;
@@ -218,7 +230,7 @@ export async function saveDesign(
     if (count === 0) return "not-found";
 
     const saved = await getDesign(input.userId, id);
-    return saved ?? "not-found";
+    return saved === null ? "not-found" : { record: saved, persisted: [] };
   }
 
   const outcome = await getPrisma().$transaction(async (tx) => {
@@ -242,7 +254,7 @@ export async function saveDesign(
     }
 
     await tx.design.update({ where: { id }, data: record });
-    await appendHistory(
+    const persisted = await appendHistory(
       tx,
       id,
       input.userId,
@@ -250,13 +262,13 @@ export async function saveDesign(
       designsBefore(Design.parse(existing.design), history),
     );
 
-    return "written" as const;
+    return { persisted };
   });
 
-  if (outcome !== "written") return outcome;
+  if (outcome === "not-found" || outcome === "stale") return outcome;
 
   const saved = await getDesign(input.userId, id);
-  return saved ?? "not-found";
+  return saved === null ? "not-found" : { record: saved, persisted: outcome.persisted };
 }
 
 /**

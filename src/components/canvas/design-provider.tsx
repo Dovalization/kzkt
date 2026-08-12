@@ -166,7 +166,7 @@ export function DesignProvider({
           document.expectedTip,
         );
 
-        if (result.success) return true;
+        if (result.success) return result.data;
 
         // A 409 is the one autosave failure a person has to act on: their log
         // moved somewhere else, and every further edit in this tab will be
@@ -182,7 +182,7 @@ export function DesignProvider({
         } else {
           console.warn(`Autosave failed for design ${id}: ${result.message}`);
         }
-        return false;
+        return null;
       });
     }
 
@@ -191,7 +191,7 @@ export function DesignProvider({
       // No log: a scenario's row is scratch state for an attempt, not a shared
       // document with a record (`docs/MILESTONE-16.md`).
       return startCloudAutosave(store, (document) =>
-        saveScenarioProgress(scenarioId, document.design, document.workload).then(() => true),
+        saveScenarioProgress(scenarioId, document.design, document.workload).then(() => []),
       );
     }
 

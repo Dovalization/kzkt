@@ -18,6 +18,8 @@ import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/uti
 import { WorkloadSpec } from "@/simulation/workload";
 import { createDefaultWorkload } from "@/simulation/workload";
 
+import type { PersistedRow } from "@/design/store";
+
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
 const DesignId = z.string().min(1);
 const CollaboratorRole = z.enum(["viewer", "editor"]);
@@ -59,7 +61,7 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
   if (designs.isSaveFailure(created)) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
-  return succeed({ id: created.id });
+  return succeed({ id: created.record.id });
 }
 
 /**
@@ -96,7 +98,7 @@ export async function createDesignFrom(
   if (designs.isSaveFailure(created)) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
-  return succeed({ id: created.id });
+  return succeed({ id: created.record.id });
 }
 
 /**
@@ -134,7 +136,7 @@ export async function saveDesign(
   workload: unknown,
   historyEntries: unknown = [],
   expectedTip: unknown = undefined,
-): Promise<Result<null>> {
+): Promise<Result<PersistedRow[]>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
@@ -174,7 +176,10 @@ export async function saveDesign(
   if (designs.isSaveFailure(saved)) return notFound();
 
   revalidatePath("/designs");
-  return succeed(null);
+  // The positions and timestamps the log assigned, for the caller to relay —
+  // `createdAt` is Postgres's, so a peer files the edit at the time a reload
+  // would show rather than at the sender's clock.
+  return succeed(saved.persisted);
 }
 
 export async function removeDesign(id: unknown): Promise<Result<null>> {

@@ -166,6 +166,11 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       running: boolean;
       /** Whether this store has ever had an open socket — see `onopen`. */
       hasOpened: boolean;
+      /** Per-ref relay throttle: what was last sent, when, and a held frame. */
+      relayed: Map<
+        string,
+        { encoded: string; sentAt: number; trailing: ReturnType<typeof setTimeout> | null }
+      >;
     } = {
       socket: null,
       attempt: 0,
@@ -176,6 +181,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       held: new Set(),
       running: false,
       hasOpened: false,
+      relayed: new Map(),
     };
 
     const send = (message: ClientMessage) => {
@@ -351,8 +357,44 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.pendingCursor = { at };
       },
 
+      /*
+       * Leading edge, then at most once per interval, then a trailing frame.
+       *
+       * `dispatch` fires at pointer rate during a drag, so an unthrottled relay
+       * would put ~120Hz of full command payloads on a socket whose cursor
+       * budget is 5Hz. Leading edge keeps a discrete edit — a stepper click, an
+       * insertion — at one publish with no added latency; the trailing frame
+       * guarantees the final position of a drag always lands.
+       *
+       * Idempotent by design: a ref whose payload has not moved is dropped, so
+       * the seam can re-offer the whole pending list on every store change
+       * without having to track what it already sent.
+       */
       relay: (ref, command, label) => {
-        send({ kind: "command", ref, command, label });
+        const encoded = JSON.stringify({ command, label });
+        const known = live.relayed.get(ref);
+        if (known?.encoded === encoded) return;
+
+        const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
+        if (elapsed >= CURSOR_INTERVAL_MS) {
+          live.relayed.set(ref, { encoded, sentAt: Date.now(), trailing: null });
+          send({ kind: "command", ref, command, label });
+          return;
+        }
+
+        // Inside the window: hold the newest payload and let one timer send it.
+        // `known` is defined here — `elapsed` is only finite when it is.
+        if (known === undefined) return;
+        if (known.trailing !== null) clearTimeout(known.trailing);
+        known.trailing = setTimeout(() => {
+          const latest = live.relayed.get(ref);
+          if (latest === undefined) return;
+          latest.sentAt = Date.now();
+          latest.trailing = null;
+          const held = JSON.parse(latest.encoded) as { command: Command; label: string };
+          send({ kind: "command", ref, command: held.command, label: held.label });
+        }, CURSOR_INTERVAL_MS - elapsed);
+        known.encoded = encoded;
       },
 
       reportPersisted: (entries) => {
@@ -390,6 +432,10 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.lockRefresh = null;
         live.held.clear();
         live.pendingCursor = null;
+        for (const each of live.relayed.values()) {
+          if (each.trailing !== null) clearTimeout(each.trailing);
+        }
+        live.relayed.clear();
         // Closed before it is forgotten, or the socket outlives the store. The
         // reference is dropped first, so the close this triggers is recognised
         // as belonging to a socket that is no longer live.

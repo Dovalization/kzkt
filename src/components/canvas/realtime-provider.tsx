@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
+import { pendingRelay } from "@/design/store";
 import {
   createRealtimeStore,
   type RealtimeState,
@@ -62,7 +63,16 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
    */
   const [store] = useState(() => {
     const url = designId === undefined ? null : roomUrl(designId, NEXT_PUBLIC_REALTIME_URL);
+    const seeded = design.getState();
     return createRealtimeStore(url, {
+      /*
+       * Where this document's log already stands.
+       *
+       * Without it a client that joined an existing design and dropped before
+       * receiving anything would resume from zero, be told the gap is
+       * unservable, and reload a document it was never behind on.
+       */
+      initialLogPosition: seeded.basePosition + seeded.history.length,
       /**
        * A relayed command is an ordinary command — Phase 15 is what made that
        * true, and this phase inherits it rather than adding a second path.
@@ -96,10 +106,37 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
     if (designId === undefined) return undefined;
 
     store.getState().connect();
+
+    /*
+     * Both directions of the document's half of the room, pushed rather than
+     * rendered.
+     *
+     * Subscribed imperatively for the same reason the cursors are: a drag moves
+     * the document at pointer rate, and routing that through React would
+     * re-render this subtree on every frame. Nothing here reads into a hook.
+     *
+     * The seam runs inward — `RealtimeProvider` mounts INSIDE `DesignProvider`,
+     * so the document cannot call out to a store that does not exist when it is
+     * built. It offers, and this subscribes.
+     */
+    const unsubscribe = design.subscribe((state, previous) => {
+      // Re-offering the whole pending list is deliberate: the relay drops a ref
+      // whose payload has not moved, so this needs no memory of what it sent.
+      if (state.history !== previous.history || state.design !== previous.design) {
+        for (const each of pendingRelay(state)) {
+          store.getState().relay(each.ref, each.command, each.label);
+        }
+      }
+      if (state.lastPersisted !== previous.lastPersisted) {
+        store.getState().reportPersisted(state.lastPersisted);
+      }
+    });
+
     return () => {
+      unsubscribe();
       store.getState().disconnect();
     };
-  }, [store, designId]);
+  }, [store, designId, design]);
 
   return (
     <RealtimeStoreContext value={designId === undefined ? null : store}>
