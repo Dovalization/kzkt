@@ -71,16 +71,15 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
                 }
               >
                 {participant.image != null && <AvatarImage src={participant.image} alt="" />}
-                {/* No initials when there is no name: a viewer is told nobody's
-                    identity (`visibleTo`), and `initialsFrom`'s placeholder
-                    would read as a person actually called that. Colour is the
-                    whole of what a viewer gets here, which is also all their
-                    cursor carries. */}
-                <AvatarFallback
-                  className="text-[0.625rem]"
-                  style={name === null ? { backgroundColor: colour } : undefined}
-                >
-                  {name === null ? "" : initialsFrom(name, null)}
+                {/* `initialsFrom` already answers the nameless case with `"?"`,
+                    and its own note says why: an empty avatar reads as broken
+                    where a placeholder reads as unknown. A viewer is told
+                    nobody's identity (`visibleTo`), so that is the case they
+                    see — a person who is definitely here and cannot be named.
+                    Not the same as `HistoryPanel` rendering no avatar at all,
+                    which is for an author who is ABSENT rather than unknown. */}
+                <AvatarFallback className="text-[0.625rem]">
+                  {initialsFrom(name, null)}
                 </AvatarFallback>
               </TooltipTrigger>
               <TooltipContent>{name ?? "Someone else is here"}</TooltipContent>

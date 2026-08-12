@@ -534,13 +534,45 @@ describe("reading the room", () => {
 });
 
 describe("roomUrl", () => {
-  it("uses the configured host when there is one, trimming a trailing slash", () => {
-    expect(roomUrl("d1", "ws://localhost:3100")).toBe("ws://localhost:3100/rooms/d1");
-    expect(roomUrl("d1", "ws://localhost:3100/")).toBe("ws://localhost:3100/rooms/d1");
+  const onPage = (host: string, run: () => void) => {
+    const original = globalThis.window;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { location: { protocol: "http:", host, hostname: host.split(":")[0] } },
+    });
+    try {
+      run();
+    } finally {
+      Object.defineProperty(globalThis, "window", { configurable: true, value: original });
+    }
+  };
+
+  it("is this app, same origin, when no dev port is set", () => {
+    onPage("example.com", () => {
+      expect(roomUrl("d1", undefined)).toBe("ws://example.com/api/rooms/d1");
+    });
   });
 
-  /** No window and no configured host means single-player rather than a guess. */
-  it("is null on the server with nothing configured", () => {
+  /**
+   * The hostname comes from the PAGE, never from config.
+   *
+   * `localhost` and `127.0.0.1` are cross-site to a `SameSite=Lax` session
+   * cookie, so a page on one host connecting to a socket pinned to the other
+   * sends no cookie and is refused — which silently broke the two-session
+   * setup `allowedDevOrigins` exists to enable.
+   */
+  it("keeps the page's own hostname when a dev port is set", () => {
+    onPage("127.0.0.1:3000", () => {
+      expect(roomUrl("d1", "3100")).toBe("ws://127.0.0.1:3100/rooms/d1");
+    });
+    onPage("localhost:3000", () => {
+      expect(roomUrl("d1", "3100")).toBe("ws://localhost:3100/rooms/d1");
+    });
+  });
+
+  /** No window means the server, where there is nothing to connect. */
+  it("is null on the server", () => {
     expect(roomUrl("d1", undefined)).toBeNull();
+    expect(roomUrl("d1", "3100")).toBeNull();
   });
 });

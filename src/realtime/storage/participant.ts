@@ -25,17 +25,29 @@ export async function participantFor(
   const role = access && designRoleFor(userId, access, access.collaborators);
   if (!access || !role) return null;
 
-  // A collaborator row carries the person's own name; the owner's is on the
-  // design. Whoever is connecting is one or the other.
-  const asCollaborator = access.collaborators.find((each) => each.userId === userId);
+  /*
+   * Whose identity to use — chosen, not fallen back to.
+   *
+   * This was `asCollaborator?.image ?? access.owner.image`, which reads as a
+   * fallback and is not one: a collaborator with no avatar of their own has a
+   * null `image`, so the `??` reached past them and dressed them in the OWNER's
+   * face. Found with two real sessions — Bob Mercer, who has no avatar, was
+   * wearing the owner's photo in the roster on both screens.
+   *
+   * A public-link editor is neither, so their name stays null and the roster
+   * falls back to `initialsFrom`'s `"?"` — present, and honestly unnamed.
+   */
+  const identity =
+    access.collaborators.find((each) => each.userId === userId) ??
+    (role === "owner" ? access.owner : null);
 
   return {
     // Per socket, not per person: one person with two tabs is two cursors, and
     // collapsing them is the roster's job rather than this one's.
     connectionId: crypto.randomUUID(),
     userId,
-    name: asCollaborator?.name ?? access.owner.name ?? null,
-    image: asCollaborator?.image ?? access.owner.image ?? null,
+    name: identity?.name ?? null,
+    image: identity?.image ?? null,
     role,
   };
 }

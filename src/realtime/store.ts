@@ -123,16 +123,27 @@ export interface RealtimeOptions {
 }
 
 /**
- * `NEXT_PUBLIC_REALTIME_URL` in local dev, where rooms are served by
- * `pnpm dev:realtime` on their own port; otherwise this app, over the page's
- * own scheme. Returning `null` means single-player.
+ * Where this design's room is.
+ *
+ * A PORT in local dev, where `pnpm dev:realtime` serves rooms separately
+ * because the Vercel upgrade cannot run under `next dev`; otherwise this app,
+ * same origin. `null` means single-player.
+ *
+ * **The hostname always comes from the page, never from config**, and that is
+ * not a detail. The dev server authenticates by reading the session cookie, and
+ * `localhost` and `127.0.0.1` are cross-site to a `SameSite=Lax` cookie — so a
+ * page on one host connecting to a socket hard-coded to the other sends no
+ * cookie and is refused. Holding two sessions open across those two hosts is
+ * exactly what `next.config.ts`'s `allowedDevOrigins` exists for, and pinning
+ * the socket's host broke it.
  */
-export function roomUrl(designId: string, configured: string | undefined): string | null {
-  if (configured !== undefined) return `${configured.replace(/\/$/, "")}/rooms/${designId}`;
+export function roomUrl(designId: string, devPort: string | undefined): string | null {
   if (typeof window === "undefined") return null;
 
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${scheme}//${window.location.host}/api/rooms/${designId}`;
+  return devPort === undefined
+    ? `${scheme}//${window.location.host}/api/rooms/${designId}`
+    : `${scheme}//${window.location.hostname}:${devPort}/rooms/${designId}`;
 }
 
 /** The furthest position in a batch. Ordered oldest-first, but not assumed to be. */

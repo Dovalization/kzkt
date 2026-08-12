@@ -32,10 +32,23 @@ import type { Container, Graphics } from "pixi.js";
  */
 const TRAVEL_MS = 200;
 
-/** The pointer glyph, in screen pixels — cursors do not scale with the camera. */
-const ARROW_LENGTH = 16;
-const ARROW_HALF_WIDTH = 5.5;
-const ARROW_NOTCH = 4;
+/**
+ * The pointer glyph, in screen pixels — cursors do not scale with the camera.
+ *
+ * The classic asymmetric arrow rather than a symmetric dart. The dart was tried
+ * first and read as a chevron: with the tip at the top and equal shoulders it
+ * has no handedness, so nothing about it says "pointer". These are offsets from
+ * the tip, which is the point being reported.
+ */
+const ARROW: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0, 17],
+  [4.4, 12.9],
+  [7.4, 19],
+  [10.4, 17.6],
+  [7.5, 11.7],
+  [12.6, 11.2],
+];
 
 const CHIP_PADDING_X = 6;
 const CHIP_PADDING_Y = 3;
@@ -145,19 +158,25 @@ export const renderCursors = (
     const screen = projector.project(interpolatedAt(pooled, timestamp));
     const colour = cursorColourFor(cursor.connectionId);
 
-    // An arrow in SCREEN pixels rather than world units: a pointer is a piece of
-    // interface, not a thing on the board, so it stays the same size at every
-    // zoom the way the real cursor beside it does.
+    /*
+     * An arrow in SCREEN pixels rather than world units: a pointer is a piece
+     * of interface, not a thing on the board, so it stays the same size at
+     * every zoom the way the real cursor beside it does.
+     *
+     * Stroked BEFORE the fill, and thinner than it looks like it should be. A
+     * centred stroke splits itself across the outline, so 1.5px on a shape this
+     * narrow left a sliver of colour inside a dark border — the glyph read as
+     * hollow. Filling last puts the colour back on top of its own outline.
+     */
+    const [tip = [0, 0], ...rest] = ARROW;
+    graphics.moveTo(screen.x + tip[0], screen.y + tip[1]);
+    for (const [x, y] of rest) graphics.lineTo(screen.x + x, screen.y + y);
     graphics
-      .moveTo(screen.x, screen.y)
-      .lineTo(screen.x + ARROW_HALF_WIDTH, screen.y + ARROW_LENGTH)
-      .lineTo(screen.x, screen.y + ARROW_NOTCH + ARROW_HALF_WIDTH)
-      .lineTo(screen.x - ARROW_HALF_WIDTH, screen.y + ARROW_LENGTH)
       .closePath()
-      .fill({ color: colour })
       // Outlined in the field colour so a cursor stays readable crossing a node
       // face, which is the lightest surface it can be over.
-      .stroke({ color: PALETTE.field, width: 1.5, alignment: 0.5 });
+      .stroke({ color: PALETTE.field, width: 2, alignment: 0.5 })
+      .fill({ color: colour });
 
     const { label } = pooled;
     if (cursor.name === undefined || cursor.name === "") {

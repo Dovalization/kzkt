@@ -56,7 +56,7 @@ const schema = z.object({
    * Absent in production, where the client derives `wss://<this host>/api/rooms`
    * — which is the point of the route being part of the same app.
    */
-  NEXT_PUBLIC_REALTIME_URL: z.string().url().optional(),
+  NEXT_PUBLIC_REALTIME_PORT: z.string().regex(/^\d+$/).optional(),
   // Both optional, and deliberately not validated as a pair: `email.ts` logs
   // an invite to the console instead of sending when either is absent, so
   // local dev never needs a real Resend key.
@@ -90,7 +90,7 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     REDIS_URL: process.env.REDIS_URL,
-    NEXT_PUBLIC_REALTIME_URL: process.env.NEXT_PUBLIC_REALTIME_URL,
+    NEXT_PUBLIC_REALTIME_PORT: process.env.NEXT_PUBLIC_REALTIME_PORT,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_EMAIL_FROM: process.env.RESEND_EMAIL_FROM,
   });

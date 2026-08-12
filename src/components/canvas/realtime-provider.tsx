@@ -48,7 +48,7 @@ interface RealtimeProviderProps {
 export function RealtimeProvider({ children, designId }: RealtimeProviderProps) {
   const design = useDesignStore();
   const router = useRouter();
-  const { NEXT_PUBLIC_REALTIME_URL } = getEnv();
+  const { NEXT_PUBLIC_REALTIME_PORT } = getEnv();
 
   /**
    * Built during render and connected in the effect below.
@@ -62,7 +62,7 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
    * second effect that rebuilds the store.
    */
   const [store] = useState(() => {
-    const url = designId === undefined ? null : roomUrl(designId, NEXT_PUBLIC_REALTIME_URL);
+    const url = designId === undefined ? null : roomUrl(designId, NEXT_PUBLIC_REALTIME_PORT);
     const seeded = design.getState();
     return createRealtimeStore(url, {
       /*
