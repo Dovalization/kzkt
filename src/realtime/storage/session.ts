@@ -1,0 +1,196 @@
+import "server-only";
+
+import { latestLogPosition } from "@/design/storage/history";
+import {
+  parseClientMessage,
+  parseServerMessage,
+  type Participant,
+  type ServerMessage,
+  visibleTo,
+} from "@/realtime/message";
+import * as room from "@/realtime/storage/room";
+
+/**
+ * One person's connection to a room, independent of how the socket was opened.
+ *
+ * **This exists because the upgrade cannot run locally and the behaviour has to
+ * anyway.** `@vercel/functions` reads `ctx.upgradeWebSocket` off a context the
+ * Vercel runtime injects and throws without one, so `next dev` cannot open a
+ * socket at all — established from the package source, not inferred. Two
+ * adapters call this instead: the route (`app/api/rooms/[designId]/route.ts`)
+ * in production, and `scripts/dev-realtime.ts` locally.
+ *
+ * What is duplicated between them is the upgrade and nothing else. Presence,
+ * ordering, relay, locks and redaction are here, once — which is the whole
+ * point, since a second copy of any of those would be a second thing to get
+ * wrong and the local one would be the one nobody deploys.
+ *
+ * It also makes the behaviour testable with no socket at all: `RoomSocket` is
+ * two methods, and a fake that records what it was sent is enough to exercise
+ * everything below. That recovers most of what the platform took away.
+ */
+
+/** As much of a WebSocket as a session needs. Both adapters satisfy it. */
+export interface RoomSocket {
+  send: (data: string) => void;
+}
+
+export interface RoomSession {
+  /** A frame arrived from this connection's client. */
+  receive: (raw: string) => Promise<void>;
+  /** The socket went away, gracefully or not. */
+  close: () => Promise<void>;
+}
+
+/** How often a connection says it is still there, comfortably inside the 30s TTL. */
+const HEARTBEAT_MS = 10_000;
+
+export async function openSession(
+  designId: string,
+  self: Participant,
+  socket: RoomSocket,
+): Promise<RoomSession> {
+  /**
+   * The one piece of mutable state here, isolated behind a const-owned object
+   * — the house rule for when mutation is genuinely required.
+   */
+  const connection: {
+    stopSubscription: (() => void) | null;
+    heartbeat: ReturnType<typeof setInterval> | null;
+    /** Entities this socket holds, so a close can let go of all of them. */
+    locks: Set<string>;
+    closed: boolean;
+  } = { stopSubscription: null, heartbeat: null, locks: new Set(), closed: false };
+
+  const send = (message: ServerMessage) => {
+    if (connection.closed) return;
+    socket.send(JSON.stringify(message));
+  };
+
+  /**
+   * Everything arriving from Redis is re-parsed before it is forwarded.
+   *
+   * A socket is a boundary in both directions: the browser is not trusted, and
+   * neither is a payload that reached this instance through a channel a
+   * half-rolled-out deploy may also be publishing to.
+   */
+  const forward = (raw: string) => {
+    const message = parseServerMessage(raw);
+    if (message === null) return;
+
+    // Redaction on the way out, because one channel delivers one payload to
+    // everybody — see `visibleTo`.
+    if (message.kind === "presence") {
+      send({
+        kind: "presence",
+        participants: message.participants.map((each) => visibleTo(each, self.role)),
+      });
+      return;
+    }
+
+    // A client does not need its own cursor echoed back, and dropping it here
+    // is cheaper than every client filtering its own id out.
+    if (message.kind === "cursor" && message.connectionId === self.connectionId) return;
+
+    send(message);
+  };
+
+  const announce = async () => {
+    await room.publish(designId, { kind: "presence", participants: await room.roster(designId) });
+  };
+
+  await room.join(designId, self);
+  // The counter has to start where Postgres left off, or the first relayed
+  // command collides with a position the log already holds.
+  await room.seedSequence(designId, await latestLogPosition(designId));
+
+  connection.stopSubscription = room.subscribe(designId, forward);
+
+  // What a joiner needs before anything happens: who is here, and what is
+  // already taken.
+  send({
+    kind: "presence",
+    participants: (await room.roster(designId)).map((each) => visibleTo(each, self.role)),
+  });
+  send({ kind: "locks", held: await room.heldLocks(designId) });
+  await announce();
+
+  connection.heartbeat = setInterval(() => {
+    void room.heartbeat(designId, self.connectionId);
+  }, HEARTBEAT_MS);
+
+  const receive = async (raw: string) => {
+    const message = parseClientMessage(raw);
+    if (message === null || connection.closed) return;
+
+    if (message.kind === "cursor") {
+      await room.publish(designId, {
+        kind: "cursor",
+        connectionId: self.connectionId,
+        ...(message.at === undefined ? {} : { at: message.at }),
+      });
+      return;
+    }
+
+    // Defence in depth behind the Server Action that already refuses the
+    // write: a viewer's command never reaches anybody else's board either.
+    if (self.role === "viewer") return;
+
+    if (message.kind === "command") {
+      await room.relayCommand(designId, {
+        kind: "command",
+        connectionId: self.connectionId,
+        command: message.command,
+        label: message.label,
+        logPosition: await room.nextLogPosition(designId),
+        // Descriptive only. Fluid Compute runs many instances and their clocks
+        // skew, so nothing may ever sort by this — `logPosition` is the order.
+        createdAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (message.intent === "release") {
+      connection.locks.delete(message.entityId);
+      await room.releaseLock(designId, message.entityId, self.connectionId);
+      await room.publish(designId, { kind: "locks", held: await room.heldLocks(designId) });
+      return;
+    }
+
+    if (message.intent === "refresh") {
+      await room.refreshLock(designId, message.entityId, self.connectionId);
+      return;
+    }
+
+    const { granted } = await room.acquireLock(designId, message.entityId, self.connectionId);
+    if (granted) connection.locks.add(message.entityId);
+    // Only the asker cares about the answer, and a denial has to reach them
+    // even though the map did not change.
+    send({ kind: "lockResult", entityId: message.entityId, granted });
+    if (granted) {
+      await room.publish(designId, { kind: "locks", held: await room.heldLocks(designId) });
+    }
+  };
+
+  const close = async () => {
+    if (connection.closed) return;
+    connection.closed = true;
+
+    if (connection.heartbeat !== null) clearInterval(connection.heartbeat);
+    connection.stopSubscription?.();
+
+    // Released rather than left to expire. The TTL is the safety net for the
+    // case where no close event fires at all; when one does, holding somebody
+    // else's entity for fifteen more seconds is just rudeness.
+    await Promise.all(
+      [...connection.locks].map((entityId) =>
+        room.releaseLock(designId, entityId, self.connectionId),
+      ),
+    );
+    await room.leave(designId, self.connectionId);
+    await announce();
+    await room.publish(designId, { kind: "locks", held: await room.heldLocks(designId) });
+  };
+
+  return { receive, close };
+}

@@ -76,6 +76,7 @@ some of it is the one thing that fails, loudly, at boot.
 pnpm dev:up              # Postgres + Redis in Docker, waits until both are healthy
 pnpm exec prisma migrate dev
 pnpm test:db             # integration tests, needs the above
+pnpm dev:realtime        # the room server, in a second terminal — see below
 ```
 
 `compose.yaml` serves three databases on one Postgres — `kzkt_dev`, `kzkt_test`
@@ -83,6 +84,15 @@ for `pnpm test:db`, and a shadow database for `prisma migrate dev` — plus the
 Redis the realtime work uses. `.env.example` already carries the URLs it serves,
 so there is nothing to copy out of the terminal. `pnpm dev:down` stops it;
 `pnpm dev:reset` throws the data away and re-migrates from empty.
+
+**`pnpm dev:realtime` is a local stand-in for one thing Vercel does and a laptop
+cannot.** Presence, cursors and locks are served in production by
+`/api/rooms/[designId]`, which upgrades the request with `@vercel/functions` —
+and that reads a context the Vercel runtime injects, so the upgrade throws under
+`next dev` (and under `vercel dev`, which shells out to it). The script serves
+the same rooms on `ws://localhost:3100`, sharing every line of the room logic
+with the route; only the upgrade differs. Skip it and the board is
+single-player, which is a supported state rather than a broken one.
 
 `pnpm test` is pure and needs nothing. `pnpm test:db` proves that one user cannot
 read, overwrite or delete another's designs, and is deliberately not part of

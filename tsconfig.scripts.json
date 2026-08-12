@@ -1,0 +1,18 @@
+{
+  // Only for `pnpm dev:realtime`, which runs a server-side module tree outside
+  // Next. `server-only` throws unless resolved under the `react-server`
+  // condition — the thing that makes it useful in the app and unimportable
+  // anywhere else. Vitest solves this the same way, with the same stub, for the
+  // same reason; see `tests/stubs/server-only.ts`.
+  //
+  // A separate file rather than a `paths` entry in `tsconfig.json`, because
+  // stubbing the marker for the whole project would disarm the guarantee it
+  // exists to give.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "server-only": ["./tests/stubs/server-only.ts"]
+    }
+  }
+}

@@ -43,7 +43,7 @@ a number against reality.
 | `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
 | `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
 | `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
-| `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Scoped, not started.               |
+| `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. In progress.                       |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
@@ -132,6 +132,14 @@ disagreement, it's rework.
   isolate databases by name, so `tests/setup-db.ts` had to compare ports rather than
   database names to know the test suite was not about to truncate the dev data. **Both are
   gone** — `migrate dev` works, and the guard checks the thing it always meant to
+- **Realtime is a WebSocket route on Vercel, and cannot be upgraded locally.**
+  `@vercel/functions`' `experimental_upgradeWebSocket` reads a context the Vercel
+  runtime injects and throws without one, so `next dev` — and `vercel dev`, which
+  shells out to it — cannot open a socket at all. `pnpm dev:realtime` serves the
+  same rooms on port 3100 for local work. **Only the upgrade is duplicated**:
+  presence, ordering, relay, locks and redaction are `realtime/storage/session.ts`
+  and the role is `participantFor`, both shared, because a local server with its
+  own idea of permissions would let you test a model nobody deploys
 - Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML

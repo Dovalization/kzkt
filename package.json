@@ -8,6 +8,7 @@
     "dev:up": "docker compose up -d --wait",
     "dev:down": "docker compose down",
     "dev:reset": "docker compose down -v && docker compose up -d --wait && prisma migrate deploy && DATABASE_URL=postgres://kzkt:kzkt@localhost:5432/kzkt_test prisma migrate deploy",
+    "dev:realtime": "tsx --tsconfig tsconfig.scripts.json scripts/dev-realtime.ts",
     "predev": "prisma generate && pnpm build:registry",
     "build": "next build",
     "prebuild": "prisma generate && prisma migrate deploy && pnpm build:registry",

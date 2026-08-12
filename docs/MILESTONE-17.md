@@ -17,7 +17,7 @@ simultaneous editing starts creating collisions to audit.
 | Step                                                  | State   |
 | ----------------------------------------------------- | ------- |
 | 0. Gate — the five questions below                    | settled |
-| 1. The WebSocket route, and the Redis state behind it | pending |
+| 1. The WebSocket route, and the Redis state behind it | done    |
 | 2. `src/realtime/` — the client seam                  | pending |
 | 3. Presence and cursors, drawn in Pixi                | pending |
 | 4. Command relay                                      | pending |
@@ -170,6 +170,35 @@ person shows as an anonymous cursor.
 One rule across the app rather than two, and the case that forces it is the same one Phase 16
 found: `visibility: "public"` means anyone with the link is in the room, and the proposal as
 written would have broadcast the identity of everyone who opened it to everyone else who had.
+
+### A third, found in step 1: the upgrade does not run locally
+
+`experimental_upgradeWebSocket` reads `ctx.upgradeWebSocket` off a context the
+**Vercel runtime** injects and throws without one — read in the package source,
+not inferred. `next dev` does not provide one, and `vercel dev` shells out to
+`next dev`, so neither can open a socket. Left alone, every remaining step of
+this phase would have been verifiable only on a preview deployment, and the
+two-session Done-when criterion not at all without one.
+
+Resolved with a dev-only server, `scripts/dev-realtime.ts`, chosen over
+developing against previews and over changing the transport. **Only the upgrade
+is duplicated.** Presence, ordering, relay, locks and redaction live in
+`realtime/storage/session.ts`, and the role comes from `participantFor` — the
+same function the route calls, which is the one thing that must not differ,
+since a local server with its own permission model would let you test something
+nobody deploys.
+
+It cost one thing the transport choice was supposed to avoid: the dev server
+reads the session cookie itself, with Auth.js's own `decode`, because
+`currentUser()` needs a Next request context. Ten lines, dev-only, and the
+production path still has the property the transport was chosen for.
+
+The whole room was then verified over real sockets locally — two authenticated
+connections, presence with roles, cursor relay with own-echo suppressed, a
+command relayed at a `logPosition` continuing from Postgres's tip, a lock
+granted to one and refused to the other, and the roster shrinking on leave. Plus
+the gate's own decisions: a viewer sees no names, their command is dropped, and
+their cursor is relayed.
 
 ### Two assumptions the scoping got wrong
 
