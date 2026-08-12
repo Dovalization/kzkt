@@ -19,7 +19,7 @@ import {
 
 import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
 
-import type { DrawableNode } from "./graph-layer";
+import type { RenderableNode } from "./graph-layer";
 import type { Design } from "@/design/design";
 import type { Severity } from "@/registry/rule";
 import type { EdgeState, Finding, SolveResult } from "@/simulation/output";
@@ -80,7 +80,7 @@ export const amplificationRamp = (state: EdgeState | undefined): number => {
  * What colour an edge is, and the order of precedence is the argument.
  *
  * Selection wins, because knowing what you are about to edit beats knowing how
- * it is behaving — the same reasoning `drawNodes` uses for its outline. Below
+ * it is behaving — the same reasoning `renderNodes` uses for its outline. Below
  * that, amplification ramps toward the error colour: retries are the Phase 2
  * payoff and were visible only as faster dashes, which reads as "more traffic"
  * rather than as "the same traffic, sent repeatedly".
@@ -222,11 +222,11 @@ const offsetTriple = (
  * top of each other. The bow is what separates them, and it also gives the
  * arrowhead somewhere unambiguous to point.
  */
-export const drawEdges = (
+export const renderEdges = (
   graphics: Graphics,
   projector: Projector,
   design: Design,
-  byId: Map<string, DrawableNode>,
+  byId: Map<string, RenderableNode>,
   selected: ReadonlySet<string>,
   /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
   writeSegmentIds: ReadonlySet<string>,
@@ -242,8 +242,10 @@ export const drawEdges = (
   graphics.clear();
 
   const lookup = (nodeId: string): EdgeEndpoint | undefined => {
-    const drawable = byId.get(nodeId);
-    return drawable ? { position: drawable.position, component: drawable.component } : undefined;
+    const renderable = byId.get(nodeId);
+    return renderable
+      ? { position: renderable.position, component: renderable.component }
+      : undefined;
   };
 
   design.edges.forEach((edge) => {
@@ -317,7 +319,7 @@ export const drawEdges = (
       });
     }
 
-    drawArrowhead(graphics, {
+    renderArrowhead(graphics, {
       tip: endScreen,
       // The curve's final tangent, which for a quadratic is control-to-end.
       towards: control,
@@ -329,7 +331,7 @@ export const drawEdges = (
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
   edgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
-    drawEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
+    renderEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 };
 
@@ -366,13 +368,15 @@ export interface EdgeBadge {
  */
 export const edgeBadges = (
   design: Design,
-  byId: Map<string, DrawableNode>,
+  byId: Map<string, RenderableNode>,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadge[] => {
   const lookup = (nodeId: string): EdgeEndpoint | undefined => {
-    const drawable = byId.get(nodeId);
-    return drawable ? { position: drawable.position, component: drawable.component } : undefined;
+    const renderable = byId.get(nodeId);
+    return renderable
+      ? { position: renderable.position, component: renderable.component }
+      : undefined;
   };
 
   return design.edges.flatMap((edge) => {
@@ -429,7 +433,12 @@ export const edgeBadges = (
  * of in a second pass because at the middle of a curve nothing else lands: two
  * discs can only collide if two edges cross, which the arrowheads already do.
  */
-const drawEdgeBadge = (graphics: Graphics, centre: Point, colour: number, scale: number): void => {
+const renderEdgeBadge = (
+  graphics: Graphics,
+  centre: Point,
+  colour: number,
+  scale: number,
+): void => {
   graphics
     .circle(centre.x, centre.y, Math.max(3.5, EDGE_BADGE_RADIUS * scale))
     .fill({ color: colour, alpha: 0.95 })
@@ -453,7 +462,7 @@ interface Arrowhead {
 }
 
 /** Screen space, so it keeps its shape wherever on the plane the edge lands. */
-const drawArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
+const renderArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
   const angle = Math.atan2(tip.y - towards.y, tip.x - towards.x);
   const barb = (spread: number): Point => ({
     x: tip.x - size * Math.cos(angle + spread),

@@ -121,7 +121,7 @@ describe("pickNodeAt", () => {
 
   it("resolves an overlap to the node drawn on top", () => {
     // Square-on every ground point shares a depth, so the tie-break is the
-    // whole rule: `drawNodes` paints in document order, so the LAST node lands
+    // whole rule: `renderNodes` paints in document order, so the LAST node lands
     // on top and the pointer must agree. This caught the change to a uniform
     // depth silently flipping picking to the first node.
     const design: Design = {

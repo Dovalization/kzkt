@@ -18,13 +18,13 @@ import type { Design } from "@/design/design";
  *
  * A world-space rect projects to an axis-aligned screen rect without
  * rotation only because the camera is square-on (pan and zoom, never tilt) —
- * the same fact `drawStepper`'s pill relies on to call `roundRect` directly
+ * the same fact `renderStepper`'s pill relies on to call `roundRect` directly
  * off two projected corners instead of tracing a path.
  */
 
 const GROUP_CORNER_RADIUS = 18;
 
-export const drawGroups = (
+export const renderGroups = (
   graphics: Graphics,
   projector: Projector,
   design: Pick<Design, "nodes" | "layout" | "groups">,
@@ -74,7 +74,7 @@ export const drawGroups = (
 };
 
 /**
- * Node ids `drawNodes` should paint as selected: the node selection itself,
+ * Node ids `renderNodes` should paint as selected: the node selection itself,
  * plus every member of a selected group. A group's panel alone says which
  * nodes sit inside its region; it does not say that selecting the group
  * addressed those nodes specifically, which is what the outline is for —

@@ -195,7 +195,7 @@ const BY_ICON: Record<string, { name: string; node: IconNode }> = {
  *
  * A display object has a transform the renderer applies after the fact, which is a
  * different mechanism and does work. So each node owns a `Graphics` built once from its
- * markup and repositioned per frame — the same pooling `drawLabels` uses for `Text`, for
+ * markup and repositioned per frame — the same pooling `renderLabels` uses for `Text`, for
  * the same reason: rebuilding it per frame would reparse the SVG sixty times a second.
  */
 
@@ -229,7 +229,7 @@ const buildIcon = (key: string, markup: string): Graphics | undefined => {
 };
 
 /**
- * What to draw for a node, or nothing. Per drawable, and carrying its own
+ * What to draw for a node, or nothing. Per renderable, and carrying its own
  * colour — a status icon is tinted by the status it reports, where the type
  * icon is one colour for the whole board.
  */
@@ -266,19 +266,19 @@ export interface IconPlacement {
  *
  * Generic over the subject, and `{ id: string }` is honestly all it ever needed — the id
  * is half the pool key and everything else goes straight to `placementsFor` untouched.
- * Widened when EDGES grew an icon: an edge is not a `DrawableLike` and never will be, and
+ * Widened when EDGES grew an icon: an edge is not a `RenderableLike` and never will be, and
  * the alternative was a second copy of the eviction pass for the one caller that is not a node.
  */
-export const drawIcons = <TSubject extends { id: string }>(
+export const renderIcons = <TSubject extends { id: string }>(
   container: Container,
   pool: Map<string, PooledIcon>,
-  drawables: readonly TSubject[],
-  placementsFor: (drawable: TSubject) => readonly IconPlacement[],
+  renderables: readonly TSubject[],
+  placementsFor: (renderable: TSubject) => readonly IconPlacement[],
 ): void => {
   const wanted = new Map<string, IconPlacement>();
-  drawables.forEach((drawable) => {
-    placementsFor(drawable).forEach((placement) => {
-      wanted.set(`${drawable.id} ${placement.slot}`, placement);
+  renderables.forEach((renderable) => {
+    placementsFor(renderable).forEach((placement) => {
+      wanted.set(`${renderable.id}\u0000${placement.slot}`, placement);
     });
   });
 
@@ -325,8 +325,8 @@ export const drawIcons = <TSubject extends { id: string }>(
   });
 };
 
-/** What `drawTypeIcons` needs of a node, which is less than a `DrawableNode`. */
-export interface DrawableLike {
+/** What `renderTypeIcons` needs of a node, which is less than a `RenderableNode`. */
+export interface RenderableLike {
   id: string;
   position: Point;
   component: ComponentDef | undefined;
@@ -368,13 +368,13 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
 /**
  * The type icon for a node, as a resolver.
  *
- * `colour` is closed over rather than taken per drawable: what a node IS does
+ * `colour` is closed over rather than taken per renderable: what a node IS does
  * not change with how it is doing, so the whole board draws these in one tint.
  */
 export const typeIconFor =
   (colour: number) =>
-  (drawable: DrawableLike): ResolvedIcon | undefined => {
-    const { component } = drawable;
+  (renderable: RenderableLike): ResolvedIcon | undefined => {
+    const { component } = renderable;
     if (!component) return undefined;
 
     const icon = BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];

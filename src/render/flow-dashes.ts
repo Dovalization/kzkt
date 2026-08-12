@@ -132,7 +132,7 @@ const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
  * panel — the board was spending its one motion channel on a third copy of a
  * figure two surfaces already had.
  *
- * What motion still says is binary and worth keeping: `drawEdges` draws dashes
+ * What motion still says is binary and worth keeping: `renderEdges` draws dashes
  * only when `attemptedRps > 0`, so a live path moves and a dead one does not.
  *
  * 116 is what the old coefficient produced for a typical board, and it binds

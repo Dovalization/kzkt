@@ -145,7 +145,7 @@ const linesAt = (rect: BoardRect, camera: Camera, step: number, major: boolean):
   ];
 };
 
-export const drawBoard = (
+export const renderBoard = (
   board: Graphics,
   projector: Projector,
   camera: Camera,

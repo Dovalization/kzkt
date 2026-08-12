@@ -5,7 +5,7 @@ import { highlightedNodeIds } from "@/render/group-layer";
 import type { Design, NodeInstance } from "@/design/design";
 
 /**
- * Which nodes `drawNodes` paints as selected. Pure, so it is tested here even
+ * Which nodes `renderNodes` paints as selected. Pure, so it is tested here even
  * though the rest of `render/` draws Pixi `Graphics` and has no unit tests of
  * its own — `tests/board-layer.test.ts` sets the same precedent for
  * `visibleRect`.

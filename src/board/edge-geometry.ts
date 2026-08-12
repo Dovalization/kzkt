@@ -47,7 +47,7 @@ export interface EdgeEndpoint {
  *
  * Takes a lookup rather than a map because a missing node means different
  * things on either side of the renderer boundary, and neither caller can be
- * given the other's answer. The renderer looks through its drawable set, which
+ * given the other's answer. The renderer looks through its renderable set, which
  * excludes nodes behind the camera: an edge to an off-screen node correctly
  * draws nothing. The hit test looks through the design, which is total: a miss
  * there is a stale reference to a deleted node. Both want "give up", so the

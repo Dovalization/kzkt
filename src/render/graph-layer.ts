@@ -57,7 +57,7 @@ const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): b
   return true;
 };
 
-export interface DrawableNode {
+export interface RenderableNode {
   id: string;
   position: Point;
   component: ComponentDef | undefined;
@@ -76,12 +76,12 @@ export interface DrawableNode {
  * `pickAt` resolves overlaps in. If the two disagreed, clicking the node you
  * can see would hit the one hidden behind it.
  */
-export const drawableNodes = (
+export const renderableNodes = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
   projector: Projector,
   solution?: SolveResult,
-): DrawableNode[] => {
+): RenderableNode[] => {
   return (
     placedNodes(design)
       .map(({ node, position }) => ({
@@ -94,15 +94,15 @@ export const drawableNodes = (
       }))
       // Behind the camera, so there is nothing to draw and `project` would put it
       // on the wrong side of the vanishing point.
-      .filter((drawable) => drawable.depth > 0)
+      .filter((renderable) => renderable.depth > 0)
       .sort((left, right) => right.depth - left.depth)
   );
 };
 
-export const drawNodes = (
+export const renderNodes = (
   graphics: Graphics,
   projector: Projector,
-  drawables: DrawableNode[],
+  renderables: RenderableNode[],
   selection: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
   hoveredNode: string | undefined,
@@ -113,11 +113,11 @@ export const drawNodes = (
 ): void => {
   graphics.clear();
 
-  // Document order, which `drawableNodes` has already fixed. There WAS a second sort
+  // Document order, which `renderableNodes` has already fixed. There WAS a second sort
   // here putting open cards last, so a growing body drew over the node below rather
   // than under it. Nothing grows now, and square-on every node shares one depth, so
   // a second ordering pass would only be re-stating the first.
-  drawables.forEach(({ id, position, component, state, replicas }) => {
+  renderables.forEach(({ id, position, component, state, replicas }) => {
     const selected = selection.has(id);
     // What the node reveals rather than states. The plates are gone, so this is
     // now only about the ports — but hover still matters for them, and selection
@@ -160,11 +160,11 @@ export const drawNodes = (
 
     // The plates appear under the pointer or on selection, and the count is always there.
     // Selection counts because a touch pointer has no hover at all.
-    drawStepper(graphics, projector, position, scale, isAddressed);
+    renderStepper(graphics, projector, position, scale, isAddressed);
 
     if (state) {
-      drawUtilisationBar(graphics, projector, position, state, component, scale);
-      drawStatusBadges(graphics, projector, position, state, scale, nodeFindings.get(id));
+      renderUtilisationBar(graphics, projector, position, state, component, scale);
+      renderStatusBadges(graphics, projector, position, state, scale, nodeFindings.get(id));
     }
 
     // The outline goes on LAST, so nothing filled inside the card eats its inner
@@ -252,7 +252,7 @@ const GLYPH_ARM_RATIO = 0.28;
  * The count stays put whether or not the plates are showing, so nothing moves under the
  * pointer as it arrives.
  */
-const drawStepper = (
+const renderStepper = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
@@ -316,7 +316,7 @@ const drawStepper = (
  * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
  * working design flags none of them.
  */
-const drawStatusBadges = (
+const renderStatusBadges = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
@@ -378,7 +378,7 @@ const drawStatusBadges = (
  * left slot already suppresses the `0%` for the same reason; the gauge was still
  * asserting it.
  */
-const drawUtilisationBar = (
+const renderUtilisationBar = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
@@ -430,7 +430,7 @@ const drawUtilisationBar = (
     .stroke({ color: PALETTE.label, width: Math.max(0.8, 1.3 * scale), alpha: 0.9, cap: "round" });
 };
 /** Screen space, so it stays a rectangle while everything under it does not. */
-export const drawOverlay = (
+export const renderOverlay = (
   graphics: Graphics,
   projector: Projector,
   rect: ScreenRect | undefined,

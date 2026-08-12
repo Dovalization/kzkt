@@ -94,7 +94,7 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
  * Written as "these two kinds carry a node id" rather than "anything that is not an edge".
  * The negative form was correct with three kinds and became a bug with four: `edgeBadge.id`
  * is an EDGE's, and `!== "edge"` would have handed it back as a node's — reaching the
- * stepper's addressed set and `drawNodes`, where a UUID that matches no node fails silently
+ * stepper's addressed set and `renderNodes`, where a UUID that matches no node fails silently
  * rather than loudly.
  */
 export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined =>

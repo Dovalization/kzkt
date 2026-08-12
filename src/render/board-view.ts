@@ -16,16 +16,16 @@ import { type ScreenRect } from "@/board/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { PALETTE } from "@/shared/lib/palette";
 
-import { drawBoard } from "./board-layer";
-import { drawEdges, edgeBadges } from "./edge-layer";
-import { drawableNodes, drawNodes, drawOverlay, type PendingConnection } from "./graph-layer";
-import { drawGroups, highlightedNodeIds } from "./group-layer";
-import { drawLabels, type NodeLabels } from "./node-labels";
+import { renderBoard } from "./board-layer";
+import { edgeBadges, renderEdges } from "./edge-layer";
+import { type PendingConnection, renderableNodes, renderNodes, renderOverlay } from "./graph-layer";
+import { highlightedNodeIds, renderGroups } from "./group-layer";
+import { type NodeLabels, renderLabels } from "./node-labels";
 import {
   asyncIcon,
-  drawIcons,
   findingIcon,
   type PooledIcon,
+  renderIcons,
   rowIconFor,
   statusBadgeIconFor,
   typeIconFor,
@@ -59,7 +59,7 @@ export { type PendingConnection } from "./graph-layer";
  *
  * One state object with one setter rather than a setter per field. Eleven
  * setters each assigning one property and scheduling a frame meant every new
- * piece of drawable state came with a method to write, a call to remember at
+ * piece of renderable state came with a method to write, a call to remember at
  * creation, and a subscription arm — and forgetting any of the three showed up
  * as a stale pixel rather than a type error.
  */
@@ -157,7 +157,7 @@ export interface BoardView {
 /** Longest interval a single frame may advance the animation clock by. */
 const MAX_FRAME_MS = 100;
 
-/** The drawable state, plus the bookkeeping only the frame loop touches. */
+/** The renderable state, plus the bookkeeping only the frame loop touches. */
 interface LoopState extends BoardViewState {
   /** Handle of the frame already scheduled; `0` when none is. */
   frame: number;
@@ -264,18 +264,18 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // projection centre in the wrong place under autoDensity.
     const screen = { width: app.screen.width, height: app.screen.height };
     const projector = createProjector(loop.camera, screen);
-    drawBoard(board, projector, loop.camera, screen);
+    renderBoard(board, projector, loop.camera, screen);
 
-    if (loop.design) drawGroups(groups, projector, loop.design, loop.selectedGroups);
+    if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
     else groups.clear();
 
-    const drawables = loop.design
-      ? drawableNodes(loop.design, loop.components, projector, loop.solution)
+    const renderables = loop.design
+      ? renderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
-    const byId = new Map(drawables.map((drawable) => [drawable.id, drawable]));
+    const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
 
     if (loop.design) {
-      drawEdges(
+      renderEdges(
         edges,
         projector,
         loop.design,
@@ -289,10 +289,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.elapsed,
       );
     } else edges.clear();
-    drawNodes(
+    renderNodes(
       nodes,
       projector,
-      drawables,
+      renderables,
       loop.design
         ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
         : loop.selection,
@@ -301,15 +301,15 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.nodeFindings,
     );
     const typeIcon = typeIconFor(PALETTE.labelDim);
-    drawIcons(icons, iconPool, drawables, (drawable) => {
-      const icon = typeIcon(drawable);
+    renderIcons(icons, iconPool, renderables, (renderable) => {
+      const icon = typeIcon(renderable);
       return icon
         ? [
             {
               slot: "type",
               icon,
-              centre: projector.project(typeIconCentre(drawable.position)),
-              radius: Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(drawable.position)),
+              centre: projector.project(typeIconCentre(renderable.position)),
+              radius: Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(renderable.position)),
             },
           ]
         : [];
@@ -322,13 +322,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * slots stopped being wanted. `statusBadgesFor` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
-    drawIcons(icons, badgePool, drawables, (drawable) => {
+    renderIcons(icons, badgePool, renderables, (renderable) => {
       const radius = Math.max(
         2.5,
-        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(drawable.position),
+        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
       );
 
-      const groups = statusBadgeGroupsFor(drawable.state, loop.nodeFindings.get(drawable.id));
+      const groups = statusBadgeGroupsFor(renderable.state, loop.nodeFindings.get(renderable.id));
       const sizes = groups.map((group) => group.badges.length);
 
       // The icon stays PER BADGE even though the colour is per group: the run
@@ -343,7 +343,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
               slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
               icon,
               centre: projector.project(
-                statusBadgeCentre(drawable.position, sizes, groupIndex, indexInGroup),
+                statusBadgeCentre(renderable.position, sizes, groupIndex, indexInGroup),
               ),
               radius,
             },
@@ -355,7 +355,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     /*
      * The icon knocked out of each edge's finding or async disc.
      *
-     * `edgeBadges` is the same function `drawEdges` placed the discs from, so an
+     * `edgeBadges` is the same function `renderEdges` placed the discs from, so an
      * icon cannot land beside a disc instead of inside it — the same guarantee
      * `statusBadgesFor` gives the badge row above. `badge.severity ?? "info"` is a
      * defensive fallback, not a real case: `edgeBadges` only ever sets it
@@ -366,7 +366,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * emits one entry per badge, so the same edge id appears twice and the slot is
      * the half of the key that separates them.
      */
-    drawIcons(
+    renderIcons(
       icons,
       edgeBadgePool,
       loop.design ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings) : [],
@@ -388,22 +388,24 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the same node changed. The rows come from `bodyRowsFor`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
-    drawIcons(icons, rowIconPool, drawables, (drawable) => {
-      const layout = cardBodyLayout(drawable.position);
-      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(drawable.position));
+    renderIcons(icons, rowIconPool, renderables, (renderable) => {
+      const layout = cardBodyLayout(renderable.position);
+      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
-      return bodyRowsFor(drawable.state, drawable.component?.archetype).flatMap((row, index) => {
-        const slot = layout.rows[index];
-        const icon = rowIconFor(row);
-        if (!slot || !icon) return [];
+      return bodyRowsFor(renderable.state, renderable.component?.archetype).flatMap(
+        (row, index) => {
+          const slot = layout.rows[index];
+          const icon = rowIconFor(row);
+          if (!slot || !icon) return [];
 
-        return [
-          { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
-        ];
-      });
+          return [
+            { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
+          ];
+        },
+      );
     });
-    drawLabels(labels, labelPool, projector, drawables);
-    drawOverlay(overlay, projector, loop.marquee, loop.pending);
+    renderLabels(labels, labelPool, projector, renderables);
+    renderOverlay(overlay, projector, loop.marquee, loop.pending);
     app.render();
 
     // The flow, and only the flow. A card tween used to re-arm the loop as well,

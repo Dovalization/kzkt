@@ -69,7 +69,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   const state = solution.edges[hovered.id];
   if (!edge || !state) return null;
 
-  // The same gate `drawEdges` checks before it draws a single dash: the
+  // The same gate `renderEdges` checks before it draws a single dash: the
   // single-segment branch of `flowTracksOf` reports one track unconditionally,
   // since it has no `bySegment` breakdown to find zero traffic in. Without
   // this, an idle single-segment edge would raise a panel for a track nothing

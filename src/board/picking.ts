@@ -195,7 +195,7 @@ const hitWithin = (
  *
  * Under the pitched camera that was "nearest the camera", and depth decided it.
  * Square-on, every ground point shares one depth, so depth decides nothing and
- * the tie-break IS the rule. `drawNodes` sorts far-to-near, which on a uniform
+ * the tie-break IS the rule. `renderNodes` sorts far-to-near, which on a uniform
  * depth is a stable no-op, so nodes paint in document order and the last one
  * lands on top. This takes the last on a tie to match.
  *

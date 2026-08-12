@@ -7,7 +7,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 import { PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
-import type { DrawableNode } from "./graph-layer";
+import type { RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
 
 /**
@@ -98,13 +98,13 @@ const buildLabels = (): NodeLabels => {
  * created once, moved and rescaled per frame, and destroyed only when their node
  * leaves the design.
  */
-export const drawLabels = (
+export const renderLabels = (
   container: Container,
   pool: Map<string, NodeLabels>,
   projector: Projector,
-  drawables: DrawableNode[],
+  renderables: RenderableNode[],
 ): void => {
-  const live = new Set(drawables.map((drawable) => drawable.id));
+  const live = new Set(renderables.map((renderable) => renderable.id));
 
   [...pool.entries()].forEach(([id, labels]) => {
     if (live.has(id)) return;
@@ -115,16 +115,16 @@ export const drawLabels = (
     pool.delete(id);
   });
 
-  drawables.forEach((drawable) => {
-    const existing = pool.get(drawable.id);
+  renderables.forEach((renderable) => {
+    const existing = pool.get(renderable.id);
     const labels = existing ?? buildLabels();
 
     if (!existing) {
       container.addChild(...everyText(labels));
-      pool.set(drawable.id, labels);
+      pool.set(renderable.id, labels);
     }
 
-    const { position } = drawable;
+    const { position } = renderable;
     // Floored, so text on a node at the far end of a zoomed-out board stays legible
     // rather than collapsing into a smear.
     const scale = Math.max(0.35, projector.scaleAt(position));
@@ -142,12 +142,12 @@ export const drawLabels = (
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    place(labels.name, nameAnchor(position), drawable.component?.name ?? drawable.id);
+    place(labels.name, nameAnchor(position), renderable.component?.name ?? renderable.id);
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
-    place(labels.replicas, stepperLayout(position).count, `×${drawable.replicas.toString()}`);
+    place(labels.replicas, stepperLayout(position).count, `×${renderable.replicas.toString()}`);
 
-    const { state } = drawable;
+    const { state } = renderable;
     const layout = cardBodyLayout(position);
 
     /*
@@ -159,14 +159,14 @@ export const drawLabels = (
      * Suppressed for a node with no throughput ceiling — a client has no total, so
      * `2.0k / 0` would be a claim rather than a reading.
      */
-    const capacity = (drawable.component?.capacity.rpsPerReplica ?? 0) * drawable.replicas;
+    const capacity = (renderable.component?.capacity.rpsPerReplica ?? 0) * renderable.replicas;
     place(
       labels.meter,
       meterReadingAnchor(position),
       state
         ? capacity > 0
           ? `${formatRps(state.offeredRps)} / ${formatRps(capacity)} rps`
-          : // No ceiling, so no denominator and no track — `drawUtilisationBar` returns
+          : // No ceiling, so no denominator and no track — `renderUtilisationBar` returns
             // before drawing one. The rate alone rather than an empty band: a source's
             // throughput is a real fact with nowhere else to go, and it is the only
             // figure a client has that the body does not already carry.
@@ -184,7 +184,7 @@ export const drawLabels = (
      * index and both left holes — a client's suppressed `usage` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
-    const rows = bodyRowsFor(state, drawable.component?.archetype);
+    const rows = bodyRowsFor(state, renderable.component?.archetype);
 
     labels.rows.forEach(({ label, value }, index) => {
       const slot = layout.rows[index];
