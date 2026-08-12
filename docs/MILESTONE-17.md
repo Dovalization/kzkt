@@ -439,6 +439,28 @@ route is Pixi textures with a fallback to initials — inside the renderer, no r
 same test the dispatch gate uses, so you never see yourself holding a node — matching the roster
 excluding you and the server dropping your own cursor echo.
 
+**A held node is not SELECTABLE, not merely un-editable.** Corrected after the first
+two-session run: enforcement went into `dispatch`, so you could click somebody else's node,
+select it, open the inspector, and only discover the refusal when you changed something. The
+refusal belongs at the point of contact.
+
+Not yet built, and it moves enforcement into a second place — selection lives in
+`board/interaction/`, which knows nothing about locks today. Four consequences to settle with
+it, none obvious:
+
+- **A click on a held node needs feedback.** A silent no-op reads as a broken app; the existing
+  `readOnlyRejection` toast is the obvious candidate, since it is already the one channel for
+  "that did not happen, and here is why".
+- **Marquee selection has to skip held nodes**, or a drag-select produces a mixed selection
+  where some members refuse every edit.
+- **The inspector becomes unreachable for a held node**, because it is selection-driven. That
+  makes a node somebody is editing unreadable as well as unwritable, which is a real cost —
+  the card face carries its own figures, but the inspector is where the params are. Worth
+  deciding explicitly rather than inheriting from the selection change.
+- **A node can become held while already selected** — you can select without editing, so you
+  hold no lock. Whether the selection is dropped underneath you or merely stops working is a
+  choice, and dropping it moves something under the hand reaching for it.
+
 It will be the third HTML-over-canvas exception, and it has to earn it the same way the two
 tooltips did: one element, anchored to a screen point captured at the click rather than to a world
 position, and dismissed when the camera moves. `CLAUDE.md` is explicit that the test is the rule
