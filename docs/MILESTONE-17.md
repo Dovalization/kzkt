@@ -456,36 +456,89 @@ same thing.
 The TTL survives as what it always should have been: the dead-client safety net, refreshed
 server-side while the connection lives, not an idle timer.
 
-Not yet built, and it moves the claim out of `dispatch` entirely and into selection, which
-lives in `board/interaction/` and knows nothing about locks today. It also makes selection —
-until now purely per-viewer local state — partly shared and, for the first time, REFUSABLE.
-Consequences to settle with it, none obvious:
+### Step 5b — building it
 
-- **A click on a held node raises a toast naming the holder** — "Bob Mercer is working on
-  this" — rather than failing silently, which would read as a broken app. Two things follow.
-  The refusal channel carries only a `label` today, so the holder's NAME has to reach it:
-  either `readOnlyRejection` grows a field or it gains a sibling. And it has to degrade, because
-  a viewer is told nobody's name (`visibleTo`) — for them it can only say that somebody else is
-  editing, which is the same thing their cursor and their disc already say without a name.
-  `occurrence` already exists to keep a repeated click from stacking toasts.
-- **Marquee selection has to skip held nodes**, or a drag-select produces a mixed selection
-  where some members refuse every edit.
-- **The inspector becomes unreachable for a held node**, because it is selection-driven. That
-  makes a node somebody is editing unreadable as well as unwritable, which is a real cost —
-  the card face carries its own figures, but the inspector is where the params are. Worth
-  deciding explicitly rather than inheriting from the selection change.
-- **Multi-select claims every member**, so a marquee crossing somebody else's node either
-  skips it or fails wholesale — and the same question applies to Cmd/Ctrl+G, which acts on a
-  selection.
+The claim left `dispatch` entirely and went to selection, which lives in `board/interaction/`
+and knew nothing about locks. Selection — until now purely per-viewer local state — became
+partly shared and, for the first time, REFUSABLE. What that took:
+
+**`InteractionState` gained `locks` and `selfConnectionId`**, pushed in by `RealtimeProvider`
+exactly as they already were into the design store. Two readers of one fact, because a lock
+now decides two different things: the document refuses an EDIT to a held node, and the board
+refuses to SELECT one. Neither store reaches for the other.
+
+**The gate is `setSelection` itself**, so every path that sets a selection — a click, a
+marquee, a finding, an inspector link — is covered by one function rather than by four
+remembering to check. Fail-closed: a new caller is gated by default.
+
+**`RealtimeProvider` moved inside `InteractionProvider`.** It reconciles both stores now, so
+it can no longer sit between them. The nesting in `canvas-providers.tsx` is the dependency
+graph, and this is the graph changing rather than a reshuffle.
+
+**`dispatch` keeps refusing and stops claiming**, which is the whole of "supersedes". The
+`claims` queue on the design store is gone. The gate stays as enforcement of last resort, and
+what still reaches it is narrow: a replica stepper under the pointer, a rule's fix touching a
+node elsewhere on the board, and the round trip between selecting and being told no.
+
+**`readOnlyRejection` became `rejection`, with a `reason`.** The name had started to lie —
+it carried lock refusals too — and the two read differently to whoever hit one: a read-only
+design is never going to accept your edit, a held node will as soon as its holder moves on.
+It carries `holderConnectionId` rather than a name, because identity belongs to the room and
+not to the document.
+
+This also fixed something already shipped and broken: `DesignProvider`'s toast effect is
+guarded by `if (!readOnly) return`, so a lock refusal on an ordinary editable design produced
+a console warning and nothing on screen.
+
+And the consequences, as settled:
+
+- **The toast is not an HTML-over-canvas exception after all.** This was scoped as the third
+  one, needing to earn it the way the two tooltips did. It does not need to: a toast is frame
+  furniture in the corner, not a mark anchored to a board position, so the shadcn `toast`
+  already in use for read-only refusals and share errors covers it with nothing new. The
+  overlay test is not engaged, because nothing is over the canvas.
+- **It names the holder, and degrades.** `RealtimeProvider` renders that arm rather than
+  `DesignProvider`, because naming a connection needs `participants` and the room is a layer
+  further in. `null` arrives two ways that read identically on purpose — a viewer is told
+  nobody's identity (`visibleTo`), and a connection can be gone by the time the toast asks.
+  Neither is worth distinguishing to whoever just clicked.
+- **The two arms differ by one line.** A refused selection gets a title alone: nothing was
+  attempted and nothing was lost. A refused dispatch adds "Your change wasn't applied",
+  because an edit really was dropped.
+- **A marquee skips held nodes quietly.** `setSelection` would say so, which is right for a
+  click and wrong for a rectangle dragged over a busy board, so the marquee filters with
+  `withoutHeldNodes` first and leaves the gate nothing to announce.
+- **A click on a held node arms no drag.** Found while building: the gate drops the node from
+  the selection, but `clickOutcome` was still returning a `move` gesture naming it, so a drag
+  would dispatch a refusal per frame and stack a toast per frame with it. The decision belongs
+  in `click-target.ts` — that module exists because deciding an outcome has no side effects
+  and only setting one does — so it takes the held set and returns no gesture. **One held
+  member and a whole group stays put**, too: dragging the rest would take a group's shape
+  apart to honour a lock. Selecting the group still works, since it is the nodes that are
+  held and renaming touches none of them.
+- **A reconnect re-asks for what is selected.** Selection drives claims by CHANGING, and on a
+  fresh socket it has not — you clicked a node before the room was up, or you dropped and came
+  back still holding one on screen. Nothing else would ever ask for those, and a selection
+  that quietly holds nothing is the silent-lock failure this model exists to remove.
+- **A lock arriving for something already selected takes it back, and says so.** Not the
+  ordinary case — you hold what you have selected — but a reconnect drops every lock this
+  client had, and whoever asked next was granted one while this client still showed it.
+  Announced rather than dropped in silence: a selection that disappears on its own needs the
+  sentence that explains it.
+- **The inspector is unreachable for a held node, accepted.** It is selection-driven, so a
+  node somebody is editing is unreadable as well as unwritable. That is a real cost and the
+  mitigation is thin — the 192×120 face carries its own figures, and the hover tooltips work
+  — but the alternative is a selection that means two different things depending on who holds
+  what, and the node comes back the moment its holder clicks elsewhere.
 - **A node can no longer become held while you have it selected**, which is the one thing this
   model makes impossible rather than merely awkward — a pleasant consequence, since the
   alternative was choosing between dropping a selection under someone's hand and leaving a
   selection that silently stopped working.
 
-It will be the third HTML-over-canvas exception, and it has to earn it the same way the two
-tooltips did: one element, anchored to a screen point captured at the click rather than to a world
-position, and dismissed when the camera moves. `CLAUDE.md` is explicit that the test is the rule
-rather than the count.
+Cmd/Ctrl+G needed nothing: it acts on a selection, and a held node cannot be in one.
+
+`tests/selection-locks.test.ts` is new, and is the first test the interaction store has ever
+had — the rule deciding whether two people can edit one node should not need a browser.
 
 ---
 
