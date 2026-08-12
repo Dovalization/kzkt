@@ -45,7 +45,10 @@ const RETRY_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
 const LOCK_REFRESH_MS = 7_000;
 
 export type RealtimeStatus =
-  /** No `REDIS_URL`, or the server said 503. Single-player, and not an error. */
+  /**
+   * Nothing is connected and nothing is trying: no `REDIS_URL`, the server said
+   * 503, or `disconnect()` was called. Single-player, and not an error.
+   */
   | "unavailable"
   | "connecting"
   | "open"
@@ -125,7 +128,17 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       pendingCursor: { at: CursorPoint | undefined } | null;
       lockRefresh: ReturnType<typeof setInterval> | null;
       held: Set<string>;
-      stopped: boolean;
+      /**
+       * Whether this store is supposed to have a connection — `connect()` to
+       * `disconnect()`, spanning the gaps between retries.
+       *
+       * One flag rather than the pair it replaced. A `stopped` latch that
+       * `connect()` never cleared made a reconnect impossible, which under
+       * StrictMode's mount → cleanup → mount meant no socket at all in dev;
+       * and `live.socket !== null` could not stand in for it, because during a
+       * backoff there is no socket and the store is still very much running.
+       */
+      running: boolean;
     } = {
       socket: null,
       attempt: 0,
@@ -134,7 +147,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       pendingCursor: null,
       lockRefresh: null,
       held: new Set(),
-      stopped: false,
+      running: false,
     };
 
     const send = (message: ClientMessage) => {
@@ -142,8 +155,19 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       live.socket.send(JSON.stringify(message));
     };
 
-    /** Presence that lies is worse than none — see the note at the top. */
-    const forgetTheRoom = () => {
+    /**
+     * Drop everything this client believed about who else is here.
+     *
+     * Named for the three fields it clears rather than for "the room", which
+     * would read as the Redis-side room this cannot reach. What goes is only
+     * ever the local VIEW: presence that lies is worse than none, so a socket
+     * that is gone shows nothing rather than a ghost cursor and a lock badge on
+     * a node nobody is editing.
+     *
+     * `seenLogPosition` deliberately survives — it is what the resume asks
+     * from — and so does the document, which no lost socket may touch.
+     */
+    const clearPresenceAndLocks = () => {
       set({ participants: [], cursors: new Map(), locks: new Map() });
     };
 
@@ -201,7 +225,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
     };
 
     const openConnection = () => {
-      if (live.stopped || url === null) return;
+      if (!live.running || url === null) return;
       set({ status: live.attempt === 0 ? "connecting" : "reconnecting" });
 
       const socket = openSocket(url);
@@ -222,8 +246,15 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       };
 
       socket.onclose = () => {
-        forgetTheRoom();
-        if (live.stopped) return;
+        // A socket that is no longer the live one has already been replaced or
+        // shut down, and `close()` reports asynchronously — so this fires after
+        // a reconnect has begun. Acting on it would empty the NEW connection's
+        // roster and schedule a retry on its behalf, opening a third socket.
+        if (live.socket !== socket) return;
+        live.socket = null;
+
+        clearPresenceAndLocks();
+        if (!live.running) return;
 
         // 1008/1011-class refusals and the handshake failures behind them are
         // not worth retrying — a 401 will still be a 401 in five seconds. The
@@ -284,8 +315,12 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       },
 
       connect: () => {
-        // Idempotent: an effect that re-runs must not open a second socket.
-        if (live.socket !== null || live.stopped) return;
+        // Idempotent: an effect that re-runs must not open a second socket or a
+        // second pair of timers. Reconnectable too — StrictMode's mount →
+        // cleanup → mount calls this again after a `disconnect()`.
+        if (live.running) return;
+        live.running = true;
+        live.attempt = 0;
         startTimers();
         openConnection();
       },
@@ -296,15 +331,25 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       },
 
       disconnect: () => {
-        live.stopped = true;
+        live.running = false;
         if (live.retry !== null) clearTimeout(live.retry);
         if (live.cursorTimer !== null) clearInterval(live.cursorTimer);
         if (live.lockRefresh !== null) clearInterval(live.lockRefresh);
-        // Closed before it is forgotten, or the socket outlives the store.
-        live.socket?.close();
+        live.retry = null;
+        live.cursorTimer = null;
+        live.lockRefresh = null;
+        live.held.clear();
+        live.pendingCursor = null;
+        // Closed before it is forgotten, or the socket outlives the store. The
+        // reference is dropped first, so the close this triggers is recognised
+        // as belonging to a socket that is no longer live.
+        const closing = live.socket;
         live.socket = null;
-        forgetTheRoom();
-        set({ status: url === null ? "unavailable" : "connecting" });
+        closing?.close();
+        clearPresenceAndLocks();
+        // Not `"connecting"`: nothing is. Saying otherwise left the store
+        // reporting a connection attempt that would never resolve.
+        set({ status: "unavailable" });
       },
     };
   });

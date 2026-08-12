@@ -132,6 +132,66 @@ describe("connecting", () => {
     realtime.getState().disconnect();
   });
 
+  /**
+   * StrictMode runs an effect mount → cleanup → mount, so this IS the sequence
+   * a provider produces in development. A `stopped` latch that `connect()` never
+   * cleared made the second mount a no-op, which meant no socket at all under
+   * `next dev` — invisible until something rendered presence.
+   */
+  it("reconnects after a disconnect, the way a remount asks it to", () => {
+    const realtime = store();
+    realtime.getState().disconnect();
+    realtime.getState().connect();
+
+    expect(sockets).toHaveLength(2);
+    latest().onopen?.();
+    expect(realtime.getState().status).toBe("open");
+    realtime.getState().disconnect();
+  });
+
+  it("says nothing is connected after a disconnect, rather than that one is pending", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    realtime.getState().disconnect();
+
+    expect(realtime.getState().status).toBe("unavailable");
+  });
+
+  /**
+   * `close()` reports asynchronously, so a replaced socket's `onclose` lands
+   * after its successor is already live. Acting on it would empty the new
+   * connection's roster and schedule a retry on its behalf.
+   */
+  it("ignores the close of a socket it has already replaced", () => {
+    const realtime = store();
+    const first = latest();
+    realtime.getState().disconnect();
+    realtime.getState().connect();
+    latest().onopen?.();
+    latest().deliver({ kind: "presence", participants: [participant("a")] });
+
+    first.onclose?.();
+
+    expect(realtime.getState().status).toBe("open");
+    expect(realtime.getState().participants).toHaveLength(1);
+    vi.advanceTimersByTime(20_000);
+    expect(sockets).toHaveLength(2);
+    realtime.getState().disconnect();
+  });
+
+  it("does not stack a second pair of timers when connect is called twice", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().connect();
+
+    realtime.getState().moveCursor({ x: 1, y: 2 });
+    vi.advanceTimersByTime(200);
+
+    expect(latest().sent).toEqual([{ kind: "cursor", at: { x: 1, y: 2 } }]);
+    realtime.getState().disconnect();
+  });
+
   it("gives up after the backoff runs out rather than retrying forever", () => {
     const realtime = store();
     // Five delays, so five reconnects and then a refusal on the sixth drop.
