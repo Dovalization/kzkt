@@ -2,19 +2,19 @@ import { Prisma } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { applyCommands } from "@/design/commands";
+import { Design } from "@/design/design";
 import { createSeedDesign } from "@/design/new-design";
-import { saveDesign } from "@/design/storage/designs";
+import { isSaveFailure, saveDesign } from "@/design/storage/designs";
 import {
-  appendRevisions,
-  designAtRevision,
-  listRevisions,
-  type NewRevision,
-  revisionWindow,
-} from "@/design/storage/revisions";
+  appendHistory,
+  designAtPosition,
+  historyWindow,
+  listHistory,
+  type NewHistoryEntry,
+} from "@/design/storage/history";
 import { loadComponentRegistry } from "@/registry/loader";
 import { getPrisma } from "@/shared/infra/prisma";
 
-import type { Design } from "@/design/design";
 import type { Command } from "@/design/history";
 
 /**
@@ -45,14 +45,14 @@ const scaleTo = (nodeId: string, replicas: number): Command => ({
 });
 
 interface Run {
-  revisions: NewRevision[];
+  entries: NewHistoryEntry[];
   before: Design[];
   final: Design;
 }
 
 /**
  * A run of `setReplicas` on the same node, plus the design before each one —
- * which is what `appendRevisions` needs for its snapshot rows, and what a
+ * which is what `appendHistory` needs for its snapshot rows, and what a
  * caller already has from the replay it just did.
  */
 const runOf = (start: Design, count: number, from = 1) => {
@@ -62,15 +62,12 @@ const runOf = (start: Design, count: number, from = 1) => {
     (accumulated, replicas) => {
       const command = scaleTo(nodeId, replicas);
       return {
-        revisions: [
-          ...accumulated.revisions,
-          { command, label: `scaled to ${replicas.toString()}` },
-        ],
+        entries: [...accumulated.entries, { command, label: `scaled to ${replicas.toString()}` }],
         before: [...accumulated.before, accumulated.final],
         final: applyCommands(accumulated.final, [command]).design,
       };
     },
-    { revisions: [], before: [], final: start },
+    { entries: [], before: [], final: start },
   );
 
   return { ...run, nodeId };
@@ -80,10 +77,10 @@ const designWithLog = async (count: number) => {
   const user = await createUser(`author-${uniqueSuffix()}@example.test`);
   const design = seed();
   const saved = await saveDesign({ userId: user.id, design });
-  if (saved === null) throw new Error("expected the fixture design to save");
+  if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
   const run = runOf(saved.design, count);
-  await appendRevisions(prisma, saved.id, user.id, run.revisions, run.before);
+  await appendHistory(prisma, saved.id, user.id, run.entries, run.before);
 
   return { userId: user.id, designId: saved.id, created: saved.design, ...run };
 };
@@ -99,15 +96,15 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("appendRevisions", () => {
+describe("appendHistory", () => {
   it("numbers from 1 and keeps going across separate calls", async () => {
     const { designId, userId, final } = await designWithLog(3);
 
     const second = runOf(final, 2, 4);
-    const tip = await appendRevisions(prisma, designId, userId, second.revisions, second.before);
+    const tip = await appendHistory(prisma, designId, userId, second.entries, second.before);
 
     expect(tip).toBe(5);
-    const positions = await prisma.designRevision.findMany({
+    const positions = await prisma.designHistoryEntry.findMany({
       where: { designId },
       orderBy: { logPosition: "asc" },
       select: { logPosition: true },
@@ -126,7 +123,7 @@ describe("appendRevisions", () => {
     const { designId, userId, created } = await designWithLog(2);
 
     await expect(
-      prisma.designRevision.create({
+      prisma.designHistoryEntry.create({
         data: {
           designId,
           logPosition: 2,
@@ -143,7 +140,7 @@ describe("appendRevisions", () => {
 
     // `DbNull` is an absent column; a JSON `null` stored in one is `JsonNull`.
     // Prisma makes you say which, and only the first is what "no snapshot" means.
-    const withSnapshot = await prisma.designRevision.findMany({
+    const withSnapshot = await prisma.designHistoryEntry.findMany({
       where: { designId, snapshot: { not: Prisma.DbNull } },
       orderBy: { logPosition: "asc" },
       select: { logPosition: true },
@@ -157,43 +154,174 @@ describe("appendRevisions", () => {
 
     await prisma.design.delete({ where: { id: designId } });
 
-    expect(await prisma.designRevision.count({ where: { designId } })).toBe(0);
+    expect(await prisma.designHistoryEntry.count({ where: { designId } })).toBe(0);
   });
 
   /**
-   * Deleting an account takes that account's own designs with it, but a
-   * revision they authored on someone else's design has to survive — cascading
-   * would shorten a history that is not theirs.
+   * Deleting an account takes that account's own designs with it, but an entry
+   * they authored on someone else's design has to survive — cascading would
+   * shorten a history that is not theirs.
    */
   it("survives its author's account, with the author cleared", async () => {
     const owner = await createUser("owner@example.test");
     const editor = await createUser("editor@example.test");
     const saved = await saveDesign({ userId: owner.id, design: seed() });
-    if (saved === null) throw new Error("expected the fixture design to save");
+    if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
     const run = runOf(saved.design, 2);
-    await appendRevisions(prisma, saved.id, editor.id, run.revisions, run.before);
+    await appendHistory(prisma, saved.id, editor.id, run.entries, run.before);
 
     await prisma.user.delete({ where: { id: editor.id } });
 
-    const rows = await prisma.designRevision.findMany({ where: { designId: saved.id } });
+    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.id } });
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.authorId === null)).toBe(true);
   });
 });
 
-describe("designAtRevision", () => {
+/**
+ * The claim the whole phase rests on: the `design` column and the log are
+ * written together, so a revert computed from the log lands on a design that
+ * matches what the column says.
+ */
+describe("saveDesign, writing both", () => {
+  const editOf = (design: Design, replicas: number): NewHistoryEntry => ({
+    command: scaleTo(design.nodes[0]?.id ?? "", replicas),
+    label: `scaled to ${replicas.toString()}`,
+  });
+
+  const savedFixture = async () => {
+    const user = await createUser(`both-${uniqueSuffix()}@example.test`);
+    const saved = await saveDesign({ userId: user.id, design: seed() });
+    if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
+    return { userId: user.id, saved };
+  };
+
+  it("lands the design and its entries together", async () => {
+    const { userId, saved } = await savedFixture();
+    const edit = editOf(saved.design, 4);
+
+    const result = await saveDesign({
+      userId,
+      id: saved.id,
+      design: applyCommands(saved.design, [edit.command]).design,
+      history: [edit],
+      expectedTip: 0,
+    });
+
+    expect(isSaveFailure(result)).toBe(false);
+    const rows = await prisma.designHistoryEntry.findMany({ where: { designId: saved.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.logPosition).toBe(1);
+    expect(rows[0]?.authorId).toBe(userId);
+  });
+
+  /**
+   * Replaying the log has to produce the stored design, or a revert built from
+   * inverses lands somewhere nobody asked for. This is that property, end to
+   * end through the real write path rather than through `appendHistory` alone.
+   */
+  it("leaves a log that replays to the stored design", async () => {
+    const { userId, saved } = await savedFixture();
+
+    const first = editOf(saved.design, 4);
+    const afterFirst = applyCommands(saved.design, [first.command]).design;
+    await saveDesign({
+      userId,
+      id: saved.id,
+      design: afterFirst,
+      history: [first],
+      expectedTip: 0,
+    });
+
+    const second = editOf(afterFirst, 9);
+    const afterSecond = applyCommands(afterFirst, [second.command]).design;
+    const result = await saveDesign({
+      userId,
+      id: saved.id,
+      design: afterSecond,
+      history: [second],
+      expectedTip: 1,
+    });
+    if (isSaveFailure(result)) throw new Error(`expected a save, got "${result}"`);
+
+    expect(await designAtPosition(saved.id, 2)).toEqual(result.design);
+  });
+
+  /**
+   * The check that keeps the property above true when two people are editing.
+   * Without it the second writer's commands — computed against a design that
+   * has since moved — get appended anyway, and the log stops replaying to the
+   * stored design. Refusing is not a merge; it is declining to write a record
+   * that would be wrong.
+   */
+  it("refuses a save whose log tip has moved underneath it", async () => {
+    const { userId, saved } = await savedFixture();
+
+    const mine = editOf(saved.design, 4);
+    await saveDesign({
+      userId,
+      id: saved.id,
+      design: applyCommands(saved.design, [mine.command]).design,
+      history: [mine],
+      expectedTip: 0,
+    });
+
+    // A second editor who loaded before that save, and so still believes the
+    // log is empty.
+    const theirs = editOf(saved.design, 7);
+    const result = await saveDesign({
+      userId,
+      id: saved.id,
+      design: applyCommands(saved.design, [theirs.command]).design,
+      history: [theirs],
+      expectedTip: 0,
+    });
+
+    expect(result).toBe("stale");
+    // Refused whole, not half: neither the entry nor the design went in.
+    expect(await prisma.designHistoryEntry.count({ where: { designId: saved.id } })).toBe(1);
+    const stored = await prisma.design.findUniqueOrThrow({ where: { id: saved.id } });
+    expect(Design.parse(stored.design).nodes[0]?.replicas).toBe(4);
+  });
+
+  /**
+   * A save with nothing to log has no ordering to get wrong, so it keeps Phase
+   * 14's last-writer-wins rather than acquiring a new way to fail.
+   */
+  it("does not check the tip when there is nothing to append", async () => {
+    const { userId, saved } = await savedFixture();
+    const edit = editOf(saved.design, 4);
+    await saveDesign({
+      userId,
+      id: saved.id,
+      design: applyCommands(saved.design, [edit.command]).design,
+      history: [edit],
+      expectedTip: 0,
+    });
+
+    const result = await saveDesign({
+      userId,
+      id: saved.id,
+      design: { ...saved.design, title: "Renamed" },
+    });
+
+    expect(isSaveFailure(result)).toBe(false);
+  });
+});
+
+describe("designAtPosition", () => {
   it("reconstructs the design as created at position 0", async () => {
     const { designId, created } = await designWithLog(5);
 
-    expect(await designAtRevision(designId, 0)).toEqual(created);
+    expect(await designAtPosition(designId, 0)).toEqual(created);
   });
 
   it("reconstructs any point in the log", async () => {
     const { designId, nodeId } = await designWithLog(5);
 
     const at = async (position: number) =>
-      (await designAtRevision(designId, position)).nodes.find((node) => node.id === nodeId)
+      (await designAtPosition(designId, position)).nodes.find((node) => node.id === nodeId)
         ?.replicas;
 
     expect(await at(1)).toBe(1);
@@ -211,7 +339,7 @@ describe("designAtRevision", () => {
     const { designId, nodeId } = await designWithLog(60);
 
     const at = async (position: number) =>
-      (await designAtRevision(designId, position)).nodes.find((node) => node.id === nodeId)
+      (await designAtPosition(designId, position)).nodes.find((node) => node.id === nodeId)
         ?.replicas;
 
     expect(await at(49)).toBe(49);
@@ -220,11 +348,11 @@ describe("designAtRevision", () => {
   });
 });
 
-describe("revisionWindow", () => {
+describe("historyWindow", () => {
   it("hands back the whole log when it is shorter than the window", async () => {
     const { designId, created } = await designWithLog(5);
 
-    const window = await revisionWindow(designId, true);
+    const window = await historyWindow(designId, true);
 
     expect(window?.total).toBe(5);
     expect(window?.entries.map((entry) => entry.logPosition)).toEqual([1, 2, 3, 4, 5]);
@@ -238,7 +366,7 @@ describe("revisionWindow", () => {
   it("bounds a long log, with a base that matches where the slice starts", async () => {
     const { designId, nodeId } = await designWithLog(60);
 
-    const window = await revisionWindow(designId, true, 10);
+    const window = await historyWindow(designId, true, 10);
 
     expect(window?.total).toBe(60);
     expect(window?.entries).toHaveLength(10);
@@ -250,27 +378,27 @@ describe("revisionWindow", () => {
   it("is null for a design nobody has edited", async () => {
     const user = await createUser("unedited@example.test");
     const saved = await saveDesign({ userId: user.id, design: seed() });
-    if (saved === null) throw new Error("expected the fixture design to save");
+    if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-    expect(await revisionWindow(saved.id, true)).toBeNull();
+    expect(await historyWindow(saved.id, true)).toBeNull();
   });
 });
 
-describe("listRevisions", () => {
+describe("listHistory", () => {
   it("pages backwards from the tip", async () => {
     const { designId } = await designWithLog(10);
 
-    const newest = await listRevisions(designId, true, { take: 4 });
+    const newest = await listHistory(designId, true, { take: 4 });
     expect(newest.map((entry) => entry.logPosition)).toEqual([10, 9, 8, 7]);
 
-    const older = await listRevisions(designId, true, { take: 4, before: 7 });
+    const older = await listHistory(designId, true, { take: 4, before: 7 });
     expect(older.map((entry) => entry.logPosition)).toEqual([6, 5, 4, 3]);
   });
 
   it("names the author for a reader entitled to it", async () => {
     const { designId } = await designWithLog(2);
 
-    const entries = await listRevisions(designId, true);
+    const entries = await listHistory(designId, true);
 
     expect(entries[0]?.author?.name).toMatch(/^author-/);
   });
@@ -284,7 +412,7 @@ describe("listRevisions", () => {
   it("omits the author entirely for a reader who is not", async () => {
     const { designId } = await designWithLog(2);
 
-    const entries = await listRevisions(designId, false);
+    const entries = await listHistory(designId, false);
 
     expect(entries).toHaveLength(2);
     expect(entries.every((entry) => entry.author === null)).toBe(true);

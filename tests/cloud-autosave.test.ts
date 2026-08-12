@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedDesign } from "@/design/new-design";
-import { startCloudAutosave } from "@/design/storage/autosave";
+import { type AutosaveDocument, startCloudAutosave } from "@/design/storage/autosave";
 import { createDesignStore } from "@/design/store";
 import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The replacement for `tests/autosave.test.ts` (`docs/MILESTONE-9.md`, Phase
@@ -45,8 +42,8 @@ afterEach(() => {
 describe("startCloudAutosave", () => {
   it("calls save after the design settles, not on every change", () => {
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -63,8 +60,8 @@ describe("startCloudAutosave", () => {
     // The reason for the debounce at all: a drag is a command per frame, and
     // every one of them would otherwise be a network round trip.
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
     const target = nodeId(design);
@@ -78,7 +75,7 @@ describe("startCloudAutosave", () => {
 
     vi.advanceTimersByTime(500);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]?.[0].nodes[0]?.replicas).toBe(4);
+    expect(save.mock.calls[0]?.[0].design.nodes[0]?.replicas).toBe(4);
 
     stop();
   });
@@ -87,8 +84,8 @@ describe("startCloudAutosave", () => {
     // A teardown is exactly when the pending write is most likely to be the
     // only copy — a closing tab, a navigation away.
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -96,13 +93,13 @@ describe("startCloudAutosave", () => {
     stop();
 
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]?.[0].nodes[0]?.replicas).toBe(6);
+    expect(save.mock.calls[0]?.[0].design.nodes[0]?.replicas).toBe(6);
   });
 
   it("stops calling save once stopped", () => {
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
     stop();
@@ -116,8 +113,8 @@ describe("startCloudAutosave", () => {
 
   it("ignores changes that leave the document alone", () => {
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -132,8 +129,8 @@ describe("startCloudAutosave", () => {
     // The hole `autosave.test.ts` once had: `state.design` was the only thing
     // written, so a workload survived exactly as long as the tab did.
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
@@ -146,7 +143,7 @@ describe("startCloudAutosave", () => {
     });
     vi.advanceTimersByTime(500);
 
-    expect(save.mock.calls[0]?.[1].segments).toHaveLength(2);
+    expect(save.mock.calls[0]?.[0].workload.segments).toHaveLength(2);
     stop();
   });
 
@@ -154,15 +151,88 @@ describe("startCloudAutosave", () => {
     // `setWorkload` touches nothing else, so a subscription keyed on the
     // design alone never fires for it — the exact shape of the bug above.
     const design = store();
-    const save = vi.fn<(design: Design, workload: WorkloadSpec) => Promise<void>>(() =>
-      Promise.resolve(),
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
     );
     const stop = startCloudAutosave(design, save, { debounceMs: 500 });
 
     design.getState().setWorkload({ rps: 9000, segments: [] });
     vi.advanceTimersByTime(500);
 
-    expect(save.mock.calls[0]?.[1].rps).toBe(9000);
+    expect(save.mock.calls[0]?.[0].workload.rps).toBe(9000);
+    stop();
+  });
+});
+
+/**
+ * What a flush is responsible for beyond the document (`docs/MILESTONE-16.md`).
+ * The entries are the record of how the design got here, and the mark is what
+ * stops them being sent twice or lost once.
+ */
+describe("the history a flush carries", () => {
+  it("sends the entries the server has not got, with the tip they follow", () => {
+    const design = store();
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
+    );
+    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 4 }, "up");
+    vi.advanceTimersByTime(500);
+
+    const sent = save.mock.calls[0]?.[0];
+    expect(sent?.history.map((entry) => entry.logPosition)).toEqual([1, 2]);
+    expect(sent?.expectedTip).toBe(0);
+    stop();
+  });
+
+  it("marks them persisted once the save lands, so the next flush is empty", async () => {
+    const design = store();
+    const save = vi.fn<(document: AutosaveDocument) => Promise<boolean>>(() =>
+      Promise.resolve(true),
+    );
+    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
+    vi.advanceTimersByTime(500);
+    await vi.waitFor(() => {
+      expect(design.getState().persistedThrough).toBe(1);
+    });
+
+    design.getState().setWorkload({ rps: 9000, segments: [] });
+    vi.advanceTimersByTime(500);
+
+    expect(save.mock.calls[1]?.[0].history).toEqual([]);
+    expect(save.mock.calls[1]?.[0].expectedTip).toBe(1);
+    stop();
+  });
+
+  /**
+   * The half that must not be optimistic. A refused write has to leave its
+   * entries pending, or they are gone from the record while still being in the
+   * document — and re-sending is safe, because positions are assigned
+   * server-side and the tip check refuses anything that would land twice.
+   */
+  it("leaves them pending when the save is refused, and re-sends them", async () => {
+    const design = store();
+    const save = vi
+      .fn<(document: AutosaveDocument) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
+    vi.advanceTimersByTime(500);
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(design.getState().persistedThrough).toBe(0);
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 5 }, "up");
+    vi.advanceTimersByTime(500);
+
+    expect(save.mock.calls[1]?.[0].history.map((entry) => entry.logPosition)).toEqual([1, 2]);
     stop();
   });
 });

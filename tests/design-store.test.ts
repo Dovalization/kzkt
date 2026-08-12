@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { applyCommands } from "@/design/commands";
 import { canonicalDesignForm } from "@/design/content-hash";
 import { normaliseParamCommand } from "@/design/param-command";
-import { canRedo, canUndo, createDesignStore, designAt } from "@/design/store";
+import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
 import { loadComponentRegistry } from "@/registry/loader";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { Design, Edge, NodeInstance } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Command, HistoryEntry } from "@/design/history";
 import type { ComponentDef } from "@/registry/component";
 
 /**
@@ -345,6 +345,103 @@ describe("coalescing", () => {
     expect(design.getState().history).toHaveLength(3);
     expect(design.getState().history[1]?.label).toBe("undid moved node");
     expect(design.getState().design.layout?.api).toEqual({ x: 20, y: 0 });
+  });
+});
+
+/**
+ * A design with a persisted log opens holding a WINDOW of it, not the whole
+ * thing — the store copies `history` on every dispatch, so seeding ten thousand
+ * entries would put that copy in the path of every keystroke
+ * (`docs/MILESTONE-16.md`). The cost is that `history[0]` is no longer position
+ * 1, and everything that turned an index into a position has to know.
+ */
+describe("a seeded window", () => {
+  const seeded = (from: number, count: number) => {
+    const opened = chain();
+    const entries: HistoryEntry[] = Array.from({ length: count }, (_, index) => ({
+      logPosition: from + index,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      command: scale(index + 2),
+      label: `scaled to ${(index + 2).toString()}`,
+    }));
+
+    return createDesignStore(
+      applyCommands(
+        opened,
+        entries.map((e) => e.command),
+      ).design,
+      createDefaultWorkload("client"),
+      {
+        now: () => "2026-01-01T00:00:00.000Z",
+        seed: { base: opened, basePosition: from - 1, history: entries },
+      },
+    );
+  };
+
+  it("opens with the window already persisted, and nothing to undo", () => {
+    const design = seeded(801, 3);
+    const state = design.getState();
+
+    expect(state.basePosition).toBe(800);
+    expect(state.history).toHaveLength(3);
+    expect(state.persistedThrough).toBe(803);
+    expect(pendingHistory(state)).toEqual([]);
+    // The record survives a reload; taking back your own edits does not.
+    expect(canUndo(state)).toBe(false);
+  });
+
+  it("numbers a new entry from the window's tip, not from its length", () => {
+    const design = seeded(801, 3);
+    design.getState().dispatch(scale(42), "scaled to 42");
+
+    expect(design.getState().history.at(-1)?.logPosition).toBe(804);
+  });
+
+  it("reconstructs points inside the window, and clamps below it", () => {
+    const design = seeded(801, 3);
+    const state = design.getState();
+
+    expect(designAt(state, 800).nodes[1]?.replicas).toBe(1);
+    expect(designAt(state, 801).nodes[1]?.replicas).toBe(2);
+    expect(designAt(state, 803).nodes[1]?.replicas).toBe(4);
+    // Position 700 is outside what this store holds. `base` rather than a
+    // wrong answer — callers generate positions from `basePosition` up.
+    expect(designAt(state, 700)).toEqual(state.base);
+  });
+
+  it("undoes an entry it was seeded with, not just one it made", () => {
+    const design = seeded(801, 3);
+    design.getState().dispatch(scale(42), "scaled to 42");
+
+    design.getState().undo();
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(4);
+    expect(design.getState().history.at(-1)?.undoesLogPosition).toBe(804);
+  });
+
+  it("sends only what the server has not got", () => {
+    const design = seeded(801, 2);
+    design.getState().dispatch(scale(9), "scaled to 9");
+    design.getState().dispatch(scale(10), "scaled to 10");
+
+    expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([803, 804]);
+
+    design.getState().markPersisted(803);
+    expect(pendingHistory(design.getState()).map((entry) => entry.logPosition)).toEqual([804]);
+  });
+
+  /**
+   * A save that lands out of order must not walk the mark backwards and
+   * re-send entries the server already holds.
+   */
+  it("never moves the persisted mark backwards", () => {
+    const design = seeded(801, 2);
+    design.getState().dispatch(scale(9), "scaled to 9");
+
+    design.getState().markPersisted(803);
+    design.getState().markPersisted(801);
+
+    expect(design.getState().persistedThrough).toBe(803);
   });
 });
 

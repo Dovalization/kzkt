@@ -158,7 +158,7 @@ undo is personal and per-session, the record belongs to the document.
 
 ## The shape, subject to the gate
 
-1. **A `DesignRevision` table**, not a JSON column on `Design`. Append-only rows are exactly
+1. **A `DesignHistoryEntry` table**, not a JSON column on `Design`. Append-only rows are exactly
    what a table is for; a JSON array column means read-modify-write on every append and a row
    that grows without bound. `designId`, `logPosition`, `authorId`, `createdAt`, `command`, `label`, optional
    `snapshot`, with `@@unique([designId, logPosition])` and `@@index([designId])`. Foreign keys cascade

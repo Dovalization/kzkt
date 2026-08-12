@@ -1,4 +1,7 @@
+import { pendingHistory } from "@/design/store";
+
 import type { Design } from "@/design/design";
+import type { HistoryEntry } from "@/design/history";
 import type { DesignStore } from "@/design/store";
 import type { WorkloadSpec } from "@/simulation/workload";
 
@@ -25,6 +28,23 @@ export interface CloudAutosaveOptions {
 
 const DEBOUNCE_MS = 500;
 
+/** Everything one flush is responsible for. */
+export interface AutosaveDocument {
+  design: Design;
+  workload: WorkloadSpec;
+  /**
+   * History entries the server does not have yet, oldest first — empty for a
+   * sink that keeps no log, which is every caller but a named design.
+   */
+  history: HistoryEntry[];
+  /**
+   * The log tip these entries were computed against, so the server can refuse
+   * a save whose log moved underneath it rather than interleaving commands
+   * that no longer compose (`docs/MILESTONE-16.md`).
+   */
+  expectedTip: number;
+}
+
 /**
  * Persist the store's document via a caller-supplied save function, debounced,
  * and return a function that stops.
@@ -42,10 +62,16 @@ const DEBOUNCE_MS = 500;
  * over the network, and a background autosave has nowhere to report to that
  * would not interrupt the person still editing. A caller that needs to know
  * still can: `save` itself is free to `console.warn` on a failed `Result`.
+ *
+ * **`save` reports whether it landed, and only then are its entries marked
+ * persisted.** Never optimistically: a failed write has to leave them pending
+ * so the next flush re-sends them, or they are lost from the record while still
+ * being in the document. Re-sending is safe because positions are assigned
+ * server-side and the tip check refuses anything that would land twice.
  */
 export function startCloudAutosave(
   store: DesignStore,
-  save: (design: Design, workload: WorkloadSpec) => Promise<void>,
+  save: (document: AutosaveDocument) => Promise<boolean>,
   options: CloudAutosaveOptions = {},
 ): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
@@ -53,7 +79,7 @@ export function startCloudAutosave(
   // The one piece of mutable state here, isolated behind a const-owned object.
   const pending: {
     timer: ReturnType<typeof setTimeout> | null;
-    document: { design: Design; workload: WorkloadSpec } | null;
+    document: AutosaveDocument | null;
   } = {
     timer: null,
     document: null,
@@ -67,13 +93,25 @@ export function startCloudAutosave(
     pending.document = null;
     if (!document) return;
 
-    void save(document.design, document.workload);
+    // Captured before the await, not read back after it: more entries can be
+    // appended while the write is in flight, and marking those persisted would
+    // drop them from the next flush.
+    const sentThrough = document.history.at(-1)?.logPosition;
+
+    void save(document).then((saved) => {
+      if (saved && sentThrough !== undefined) store.getState().markPersisted(sentThrough);
+    });
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
     if (state.design === previous.design && state.workload === previous.workload) return;
 
-    pending.document = { design: state.design, workload: state.workload };
+    pending.document = {
+      design: state.design,
+      workload: state.workload,
+      history: pendingHistory(state),
+      expectedTip: state.persistedThrough,
+    };
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = setTimeout(flush, debounceMs);
   });

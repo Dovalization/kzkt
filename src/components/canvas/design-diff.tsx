@@ -142,6 +142,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   const interaction = useInteractionStore();
 
   const base = useDesign((state) => state.base);
+  const basePosition = useDesign((state) => state.basePosition);
   const history = useDesign((state) => state.history);
 
   const input = useSolveInput();
@@ -150,7 +151,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   const comparison = useMemo(() => {
     if (comparisonPosition === undefined) return undefined;
 
-    const before = designAt({ base, history }, comparisonPosition);
+    const before = designAt({ base, basePosition, history }, comparisonPosition);
     // Only `design` differs. See the note above — this is what makes the answer
     // attributable rather than a comparison of two different questions.
     const beforeSolution = solve({ ...input, design: before }, { components: components });
@@ -160,12 +161,15 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
       diff: diffDesigns(before, input.design),
       moved: compareSolves(beforeSolution, solution),
       system: beforeSolution.system,
+      // `basePosition` rather than `0`: with a window of a longer persisted
+      // log, the earliest point this store holds is where the window starts,
+      // not where the document did.
       label:
-        comparisonPosition === 0
+        comparisonPosition === basePosition
           ? "opened"
-          : (history[comparisonPosition - 1]?.label ?? "an earlier edit"),
+          : (history[comparisonPosition - basePosition - 1]?.label ?? "an earlier edit"),
     };
-  }, [comparisonPosition, base, history, input, solution]);
+  }, [comparisonPosition, base, basePosition, history, input, solution]);
 
   const [isOpen, setIsOpen] = useState(false);
   // Which pin `isOpen` last reacted to, so a fresh pin — including re-pinning

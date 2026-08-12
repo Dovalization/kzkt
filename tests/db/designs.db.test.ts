@@ -8,6 +8,7 @@ import {
   getDesign,
   getDesignAccess,
   getScenarioDesign,
+  isSaveFailure,
   listDesigns,
   removeCollaborator,
   saveDesign,
@@ -53,7 +54,9 @@ const scenarioOrThrow = () => {
  */
 const saveOrFail = async (input: SaveDesignInput): Promise<DesignRecord> => {
   const design = await saveDesign(input);
-  if (design === null) throw new Error(`Expected to save a design for user ${input.userId}`);
+  if (isSaveFailure(design)) {
+    throw new Error(`Expected to save a design for user ${input.userId}, got "${design}"`);
+  }
   return design;
 };
 
@@ -95,7 +98,7 @@ describe("design ownership", () => {
       design: createSeedDesign(() => crypto.randomUUID(), "Bob was here"),
     });
 
-    expect(attempt).toBeNull();
+    expect(attempt).toBe("not-found");
     // And the row is untouched, not merely un-returned.
     expect((await getDesign(alice.id, hers.id))?.title).toBe("Alice's");
   });
@@ -133,7 +136,7 @@ describe("design ownership", () => {
       id: hers.id,
       design: createSeedDesign(() => crypto.randomUUID(), "Bob tried"),
     });
-    expect(attempt).toBeNull();
+    expect(attempt).toBe("not-found");
     expect((await getDesign(alice.id, hers.id))?.title).toBe("Alice's");
   });
 
@@ -154,7 +157,7 @@ describe("design ownership", () => {
       design: createSeedDesign(() => crypto.randomUUID(), "Bob edited"),
     });
 
-    expect(updated?.title).toBe("Bob edited");
+    expect(isSaveFailure(updated) ? updated : updated.title).toBe("Bob edited");
     // Ownership does not transfer just because an editor saved it.
     expect((await prisma.design.findUniqueOrThrow({ where: { id: hers.id } })).userId).toBe(
       alice.id,
@@ -195,7 +198,7 @@ describe("design ownership", () => {
         id: viewerLink.id,
         design: createSeedDesign(() => crypto.randomUUID(), "Stranger tried"),
       }),
-    ).toBeNull();
+    ).toBe("not-found");
 
     const editorLink = await saveOrFail({
       userId: alice.id,
@@ -211,7 +214,7 @@ describe("design ownership", () => {
       id: editorLink.id,
       design: createSeedDesign(() => crypto.randomUUID(), "Stranger edited"),
     });
-    expect(edited?.title).toBe("Stranger edited");
+    expect(isSaveFailure(edited) ? edited : edited.title).toBe("Stranger edited");
   });
 
   it("keeps a private design invisible to a stranger", async () => {

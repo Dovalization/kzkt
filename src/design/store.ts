@@ -75,6 +75,17 @@ export interface ReversalTarget {
 export interface DesignStoreState {
   /** Where replay starts. Only `load` replaces it. */
   base: Design;
+  /**
+   * The log position `base` corresponds to — `0` for a document whose history
+   * starts at the beginning, and the position before `history[0]` for one seeded
+   * with a window of a longer persisted log (`docs/MILESTONE-16.md`).
+   *
+   * A window is what stops the store from holding ten thousand entries and
+   * copying them on every dispatch. The cost is that `history[0]` is no longer
+   * position 1, so every place that turned an index into a position has to go
+   * through this instead of assuming.
+   */
+  basePosition: number;
   design: Design;
   /**
    * Saved alongside the design but deliberately not part of it, so diffing two
@@ -104,6 +115,15 @@ export interface DesignStoreState {
    */
   undoable: ReversalTarget[];
   redoable: ReversalTarget[];
+  /**
+   * The highest log position the server is known to hold. Everything after it
+   * is what the next save has to send.
+   *
+   * Advanced by `markPersisted` once a write comes back, never optimistically:
+   * a failed save has to leave its entries pending, or they are lost from the
+   * record while still being in the document.
+   */
+  persistedThrough: number;
   /** The key of the last dispatch, for folding a gesture into one entry. */
   coalesceKey: string | undefined;
   /** Accumulates across dispatches until the renderer takes it. */
@@ -134,6 +154,12 @@ export interface DesignStoreState {
   undo: () => void;
   redo: () => void;
   setWorkload: (workload: WorkloadSpec) => void;
+  /**
+   * Everything up to `logPosition` is now on the server. Monotonic — a save
+   * that lands out of order cannot walk it backwards and re-send entries that
+   * are already written.
+   */
+  markPersisted: (logPosition: number) => void;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadSpec) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
@@ -160,27 +186,47 @@ export interface DesignStoreOptions {
    * has to as well.
    */
   components?: ReadonlyMap<string, ComponentDef>;
+  /**
+   * A window of the design's persisted log, and the design it starts from
+   * (`historyWindow`). Absent means a document whose history starts here —
+   * a fresh design, a scenario, a test.
+   *
+   * `design` is still whatever `createDesignStore` was handed: the `design`
+   * column stays authoritative for what the document IS, and the log is the
+   * record of how it got there. They agree because they are written together.
+   */
+  seed?: {
+    base: Design;
+    basePosition: number;
+    history: HistoryEntry[];
+  };
 }
 
 /**
- * The design as it stood after the entry at `logPosition`. `0` is the base
- * design, the one position no entry holds.
+ * The design as it stood after the entry at `logPosition`.
+ *
+ * `state.basePosition` is the floor: that position is `base` itself, and
+ * anything earlier is outside the window this store holds and comes back as
+ * `base` rather than as a wrong answer. Callers generate positions from
+ * `basePosition` upward, so the clamp is a guard rather than a path.
  *
  * `snapshot` holds the design AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. Stating this matters:
  * the schema does not say which side it falls on, and reading it the other way
- * puts every replayed design one command behind.
+ * puts every replayed design one command behind. **The persisted log uses the
+ * opposite convention**, for a reason `design/storage/history.ts` gives — the
+ * two never meet, because a seeded window arrives as a resolved `Design`.
  *
- * Takes the two fields it reads rather than the whole store, so a caller with a
- * `base` and a `history` from anywhere — a saved design, a test — can use it.
+ * Takes the three fields it reads rather than the whole store, so a caller with
+ * a `base` and a `history` from anywhere — a saved design, a test — can use it.
  * The timeline reads every point at once; undo reads exactly one, the position
  * before the entry it is reversing.
  */
 export const designAt = (
-  state: Pick<DesignStoreState, "base" | "history">,
+  state: Pick<DesignStoreState, "base" | "history" | "basePosition">,
   logPosition: number,
 ): Design => {
-  const applied = state.history.slice(0, logPosition);
+  const applied = state.history.slice(0, Math.max(0, logPosition - state.basePosition));
   // `findLastIndex` is ES2023 and this project's lib is ES2022. Bumping the
   // baseline for one method would quietly admit `toSorted` and friends too,
   // which is a browser-support decision rather than a convenience.
@@ -223,7 +269,7 @@ export function createDesignStore(
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
   const readOnly = options.readOnly ?? false;
-  const { components } = options;
+  const { components, seed } = options;
 
   /**
    * The command a dispatch should actually put in the log, or `null` for an
@@ -242,6 +288,15 @@ export function createDesignStore(
 
     return normaliseParamCommand(command, spec, design);
   };
+
+  /**
+   * Where the next entry goes. The tip of the window plus one, falling back to
+   * `basePosition` for a store whose window is empty — which is every fresh
+   * document, and cannot happen for a seeded one, since a design with a
+   * persisted log always has at least one entry in its window.
+   */
+  const nextPosition = (state: DesignStoreState): number =>
+    (state.history.at(-1)?.logPosition ?? state.basePosition) + 1;
 
   return createStore<DesignStoreState>()((set, get) => {
     /** The one place `readOnly` is reported — see `readOnlyRejection`'s own doc comment. */
@@ -278,9 +333,11 @@ export function createDesignStore(
       const target = taken.at(-1);
       if (!target) return;
 
-      // Append-only and 1-based, so a position is an index plus one. The guard
-      // is what `noUncheckedIndexedAccess` asks for, not a case that arises.
-      const entry = state.history[target.logPosition - 1];
+      // Positions run consecutively from `basePosition + 1`, so an index is a
+      // position minus the window's offset. The guard is what
+      // `noUncheckedIndexedAccess` asks for, not a case that arises — an undo
+      // stack only ever names entries this store is holding.
+      const entry = state.history[target.logPosition - state.basePosition - 1];
       if (!entry) return;
 
       // An inverse is computed from the state its command was applied to, so
@@ -292,7 +349,7 @@ export function createDesignStore(
       const { inverse } = applyCommand(designAt(state, target.logPosition - 1), entry.command);
       const result = applyCommand(state.design, inverse);
 
-      const logPosition = state.history.length + 1;
+      const logPosition = nextPosition(state);
       const appended: HistoryEntry = {
         logPosition,
         createdAt: now(),
@@ -321,10 +378,15 @@ export function createDesignStore(
     };
 
     return {
-      base: initial,
+      base: seed?.base ?? initial,
+      basePosition: seed?.basePosition ?? 0,
       design: initial,
       workload: initialWorkload,
-      history: [],
+      history: seed?.history ?? [],
+      // Seeded entries came FROM the server, so they are the definition of
+      // persisted. Undo stacks stay empty either way: the record survives a
+      // reload, taking back your own edits does not (`docs/MILESTONE-16.md`).
+      persistedThrough: seed?.history.at(-1)?.logPosition ?? seed?.basePosition ?? 0,
       undoable: [],
       redoable: [],
       coalesceKey: undefined,
@@ -357,7 +419,7 @@ export function createDesignStore(
           const folded = isSameGestureAsLast ? state.history.at(-1) : undefined;
 
           const kept = folded ? state.history.slice(0, -1) : state.history;
-          const logPosition = folded?.logPosition ?? state.history.length + 1;
+          const logPosition = folded?.logPosition ?? nextPosition(state);
 
           const entry: HistoryEntry = {
             logPosition,
@@ -415,6 +477,10 @@ export function createDesignStore(
         set({ workload });
       },
 
+      markPersisted: (logPosition) => {
+        set((state) => ({ persistedThrough: Math.max(state.persistedThrough, logPosition) }));
+      },
+
       load: (design, workload) => {
         // A workload names its source node, so a design arriving from anywhere
         // else can leave that name pointing at nothing — and a dangling source
@@ -431,8 +497,12 @@ export function createDesignStore(
         set({
           workload: repointedWorkload(incoming, design),
           base: design,
+          // A different document, so its log is a different log. Nothing here
+          // is persisted until the first save assigns positions for it.
+          basePosition: 0,
           design,
           history: [],
+          persistedThrough: 0,
           undoable: [],
           redoable: [],
           coalesceKey: undefined,
@@ -454,3 +524,14 @@ export function createDesignStore(
 export const canUndo = (state: DesignStoreState): boolean => state.undoable.length > 0;
 
 export const canRedo = (state: DesignStoreState): boolean => state.redoable.length > 0;
+
+/**
+ * The entries a save still has to send, oldest first.
+ *
+ * Derived rather than kept as a second array: one number and a filter cannot
+ * drift from the log, where a parallel list of pending entries could — and
+ * "which of these has the server got" is exactly the question a stale second
+ * copy would answer wrongly. Called once per debounced flush, not per edit.
+ */
+export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
+  state.history.filter((entry) => entry.logPosition > state.persistedThrough);

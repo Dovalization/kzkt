@@ -82,6 +82,7 @@ interface PointBarProps {
 
 export function HistoryTimeline() {
   const base = useDesign((state) => state.base);
+  const basePosition = useDesign((state) => state.basePosition);
   const history = useDesign((state) => state.history);
   // The CURRENT design's resolved workload, reused for every historical point
   // rather than re-resolved per point. Sound only because `scenarioId` is
@@ -115,17 +116,22 @@ export function HistoryTimeline() {
   // last one's history.
   const [cache] = useState(() => createSolveCache(components));
 
+  const tip = basePosition + history.length;
+
   const points = useMemo<TimelinePoint[]>(() => {
-    // `0` through the tip. An undo is an entry like any other now, so the strip
-    // has no future in it to dim — every point is somewhere the document has
-    // actually been, in the order it went there.
-    const positions = Array.from({ length: history.length + 1 }, (_, index) => index).slice(
-      -MAX_POINTS,
-    );
+    // `basePosition` through the tip — the window this store holds, which for a
+    // design with a long persisted log starts partway through the document
+    // rather than at its beginning. An undo is an entry like any other, so the
+    // strip has no future in it to dim: every point is somewhere the document
+    // has actually been, in the order it went there.
+    const positions = Array.from(
+      { length: history.length + 1 },
+      (_, index) => basePosition + index,
+    ).slice(-MAX_POINTS);
 
     return positions.map((logPosition) => {
-      const design = designAt({ base, history }, logPosition);
-      const entry = history[logPosition - 1];
+      const design = designAt({ base, basePosition, history }, logPosition);
+      const entry = history[logPosition - basePosition - 1];
       const solution = cache.solve({
         design,
         workload,
@@ -135,13 +141,17 @@ export function HistoryTimeline() {
 
       return {
         logPosition,
-        label: logPosition === 0 ? "opened" : (entry?.label ?? "edit"),
+        // "opened" is the earliest point this store can reconstruct, which is
+        // where the WINDOW starts. For a seeded design that is not where the
+        // document started, and calling it "opened" is the honest reading: it
+        // is the design as it stood when you opened the page.
+        label: logPosition === basePosition ? "opened" : (entry?.label ?? "edit"),
         isReversal: entry?.undoesLogPosition !== undefined,
         p99: solution.system.p99,
         errorRate: solution.system.errorRate,
       };
     });
-  }, [base, history, workload, settledTraffic, cache]);
+  }, [base, basePosition, history, workload, settledTraffic, cache]);
 
   const tallest = Math.max(...points.map((point) => point.p99), 1);
   const hidden = history.length + 1 - points.length;
@@ -159,7 +169,7 @@ export function HistoryTimeline() {
     // nothing a comparison could tell you. Left alone, `reading`'s label and
     // the popover's trigger say the identical thing beside each other for no
     // reason: "changed edge mode" next to "changed edge mode".
-    if (targetPosition === history.length) return;
+    if (targetPosition === tip) return;
 
     // Clicking the pinned point clears it. A comparison you cannot put down is
     // a mode, and this is a question.
@@ -241,7 +251,7 @@ export function HistoryTimeline() {
                 key={point.logPosition}
                 point={point}
                 heightPercent={Math.max(MIN_BAR_PERCENT, (point.p99 / tallest) * 100)}
-                isCurrent={point.logPosition === history.length}
+                isCurrent={point.logPosition === tip}
                 isPinned={point.logPosition === comparisonPosition}
                 onPin={pin}
               />

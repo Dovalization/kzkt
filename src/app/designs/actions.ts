@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { Design } from "@/design/design";
+import { Command } from "@/design/history";
 import { createSeedDesign } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
 import { designRoleFor } from "@/design/storage/permissions";
@@ -54,7 +55,7 @@ export async function createDesign(): Promise<Result<{ id: string }>> {
     design,
     workload: createDefaultWorkload(design.nodes[0]?.id ?? ""),
   });
-  if (created === null) return fail("Could not create the design.", 500);
+  if (designs.isSaveFailure(created)) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
   return succeed({ id: created.id });
@@ -91,19 +92,36 @@ export async function createDesignFrom(
     design: parsedDesign.data,
     workload: parsedWorkload.data,
   });
-  if (created === null) return fail("Could not create the design.", 500);
+  if (designs.isSaveFailure(created)) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
   return succeed({ id: created.id });
 }
 
 /**
- * Explicit save, last write wins.
+ * The entries this save is also responsible for. Zod-parsed like everything
+ * else crossing the boundary: `command` is the recursive `Command` union, which
+ * is exactly the sort of thing a client should not be trusted to have got right.
+ */
+const NewHistoryEntries = z.array(
+  z.object({
+    command: Command,
+    label: z.string(),
+    undoesLogPosition: z.number().optional(),
+  }),
+);
+
+/**
+ * Explicit save.
  *
- * No sync, no merge, no CRDT — two tabs editing one design is a race, and the
- * later save takes it. That is a real limitation and the right one for now:
- * merging graph edits is a project, and the local autosave already covers the
- * case this would mostly be protecting against.
+ * **Last write wins on the design, but not on the log.** Two tabs editing one
+ * design is still a race and the later save still takes the `design` column —
+ * no sync, no merge, no CRDT. What changed in Phase 16 is that a save carrying
+ * history entries also carries the log tip it was computed against, and a
+ * mismatch refuses the whole save instead of appending commands that were
+ * computed against a design which has since moved. That is not a merge; it is
+ * declining to write a log whose replay would not produce the stored design,
+ * because a revert computed from it would land somewhere nobody asked for.
  *
  * `design` is `unknown` because it arrives from a client, and typing a parameter
  * `Design` at a trust boundary asserts exactly what has not been checked. `id`
@@ -113,6 +131,8 @@ export async function saveDesign(
   id: unknown,
   design: unknown,
   workload: unknown,
+  history: unknown = [],
+  expectedTip: unknown = undefined,
 ): Promise<Result<null>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
@@ -126,9 +146,15 @@ export async function saveDesign(
   const parsedWorkload = WorkloadSpec.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
+  const parsedHistory = NewHistoryEntries.safeParse(history);
+  if (!parsedHistory.success) return fail("That does not look like a history.", 400);
+
+  const parsedTip = z.number().optional().safeParse(expectedTip);
+  if (!parsedTip.success) return fail("That does not look like a log position.", 400);
+
   // Still read first. The workload now arrives with the design, so this is no
   // longer what keeps it from being wiped — it is the ownership check, and
-  // `saveDesign` returning null on a foreign row is the one that enforces it.
+  // `saveDesign` refusing a foreign row is the one that enforces it.
   const existing = await designs.getDesign(userId, parsedId.data);
   if (existing === null) return notFound();
 
@@ -137,8 +163,14 @@ export async function saveDesign(
     id: parsedId.data,
     design: parsed.data,
     workload: parsedWorkload.data,
+    history: parsedHistory.data,
+    ...(parsedTip.data === undefined ? {} : { expectedTip: parsedTip.data }),
   });
-  if (saved === null) return notFound();
+
+  if (saved === "stale") {
+    return fail("This design changed somewhere else. Reload to pick up the newer version.", 409);
+  }
+  if (designs.isSaveFailure(saved)) return notFound();
 
   revalidatePath("/designs");
   return succeed(null);

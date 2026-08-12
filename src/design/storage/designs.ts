@@ -4,7 +4,9 @@ import "server-only";
 // is the sentinel that distinguishes a JSON `null` from an absent column.
 import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
 
+import { applyCommands } from "@/design/commands";
 import { Design } from "@/design/design";
+import { appendHistory, type NewHistoryEntry } from "@/design/storage/history";
 import { getPrisma } from "@/shared/infra/prisma";
 import { WorkloadSpec } from "@/simulation/workload";
 
@@ -40,7 +42,37 @@ export interface SaveDesignInput {
   id?: string;
   design: Design;
   workload?: WorkloadSpec | null;
+  /**
+   * The history entries this save is also responsible for, oldest first
+   * (`docs/MILESTONE-16.md`). Omitted by every caller that has no log to keep —
+   * a scenario's scratch row, an import, a test.
+   */
+  history?: NewHistoryEntry[];
+  /**
+   * What the caller believes the log's tip is. A mismatch means someone else
+   * wrote in between, and the whole save is refused rather than interleaved:
+   * appending commands computed against a design that has since moved gives a
+   * log whose replay does not produce the stored design, and a revert computed
+   * from it lands somewhere nobody asked for.
+   *
+   * Only checked when `history` is non-empty. A save with nothing to log has
+   * no ordering to get wrong, and last-writer-wins on the `design` column is
+   * the behaviour that shipped in Phase 14.
+   */
+  expectedTip?: number;
 }
+
+/** Why a save did not happen, for a caller that has to tell a person. */
+export type SaveDesignFailure = "not-found" | "stale";
+
+/**
+ * Narrows `saveDesign`'s result. A named guard rather than `typeof` at each
+ * call site: what the check is really asking is "did this save happen", and
+ * the shape it happens to test is not the interesting part.
+ */
+export const isSaveFailure = (
+  result: DesignRecord | SaveDesignFailure,
+): result is SaveDesignFailure => typeof result === "string";
 
 /**
  * The `design` column is `Json` — Prisma types it as `JsonValue`, which is
@@ -74,6 +106,22 @@ const parseRow = (row: {
  */
 const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+/**
+ * The design before each of these commands, given the design before the first.
+ *
+ * Only the snapshot rows actually use these, but computing the run is one
+ * replay of a handful of commands and it keeps `appendHistory` from having to
+ * know which positions will need one.
+ */
+const designsBefore = (start: Design, entries: NewHistoryEntry[]): Design[] =>
+  entries.reduce<Design[]>(
+    (states, entry) => {
+      const before = states[states.length - 1] ?? start;
+      return [...states, applyCommands(before, [entry.command]).design];
+    },
+    [start],
+  );
 
 /**
  * The write-access condition shared by every mutation past creation: the
@@ -121,15 +169,27 @@ export async function getDesign(userId: string, id: string): Promise<DesignRecor
 }
 
 /**
- * Returns null when an update targeted a row that is not the caller's — which
- * is indistinguishable, on purpose, from one that does not exist.
+ * Returns a failure reason rather than a row when the save did not happen:
+ * `"not-found"` for a row that is not the caller's — indistinguishable, on
+ * purpose, from one that does not exist — and `"stale"` for a log that moved
+ * under them.
+ *
+ * **The design and its history are written in one transaction.** That is what
+ * makes a revert computed from the log sound: a log that is ahead of or behind
+ * the `design` column produces inverses that do not compose back to the design
+ * anybody is looking at. The `design` column is still authoritative for
+ * loading; the log is the record of how it got there, and the two agree because
+ * neither can land without the other.
  */
-export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord | null> {
+export async function saveDesign(
+  input: SaveDesignInput,
+): Promise<DesignRecord | SaveDesignFailure> {
   // Re-parsed even though the type says `Design`: this value arrived from a
   // client, and a client is not a trust boundary. This is what the schema being
   // canonical is *for*.
   const design = Design.parse(input.design);
   const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
+  const history = input.history ?? [];
 
   const record = {
     // Denormalised from the design rather than passed separately, so the column
@@ -146,14 +206,57 @@ export async function saveDesign(input: SaveDesignInput): Promise<DesignRecord |
     return parseRow(created);
   }
 
-  // A viewer-capped public link matches none of `writableBy`'s three
-  // branches and updates zero rows, same as a stranger would.
-  const { count } = await getPrisma().design.updateMany({
-    where: { id: input.id, ...writableBy(input.userId) },
-    data: record,
+  const id = input.id;
+
+  if (history.length === 0) {
+    // A viewer-capped public link matches none of `writableBy`'s three
+    // branches and updates zero rows, same as a stranger would.
+    const { count } = await getPrisma().design.updateMany({
+      where: { id, ...writableBy(input.userId) },
+      data: record,
+    });
+    if (count === 0) return "not-found";
+
+    const saved = await getDesign(input.userId, id);
+    return saved ?? "not-found";
+  }
+
+  const outcome = await getPrisma().$transaction(async (tx) => {
+    // Read inside the transaction, and read the DESIGN as well as the tip: the
+    // stored design is the state the caller's first pending command was applied
+    // to, which is exactly what `appendHistory` needs for its snapshot rows.
+    // Nothing else has to be sent for them.
+    const existing = await tx.design.findFirst({
+      where: { id, ...writableBy(input.userId) },
+      select: { design: true },
+    });
+    if (existing === null) return "not-found" as const;
+
+    const tip = await tx.designHistoryEntry.findFirst({
+      where: { designId: id },
+      orderBy: { logPosition: "desc" },
+      select: { logPosition: true },
+    });
+    if (input.expectedTip !== undefined && input.expectedTip !== (tip?.logPosition ?? 0)) {
+      return "stale" as const;
+    }
+
+    await tx.design.update({ where: { id }, data: record });
+    await appendHistory(
+      tx,
+      id,
+      input.userId,
+      history,
+      designsBefore(Design.parse(existing.design), history),
+    );
+
+    return "written" as const;
   });
 
-  return count === 0 ? null : getDesign(input.userId, input.id);
+  if (outcome !== "written") return outcome;
+
+  const saved = await getDesign(input.userId, id);
+  return saved ?? "not-found";
 }
 
 /**

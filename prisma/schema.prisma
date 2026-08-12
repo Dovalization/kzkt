@@ -45,7 +45,7 @@ model User {
   designs       Design[]
   attempts      Attempt[]
   collaborating DesignCollaborator[]
-  authored      DesignRevision[]
+  authored      DesignHistoryEntry[]
 
   @@map("users")
 }
@@ -156,7 +156,7 @@ model Design {
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   collaborators DesignCollaborator[]
-  revisions     DesignRevision[]
+  revisions     DesignHistoryEntry[]
 
   @@unique([userId, scenarioId])
   @@index([userId, updatedAt])
@@ -185,7 +185,7 @@ model Design {
  * uses, so a client can seed a window of the log without replaying from the
  * beginning of the document.
  */
-model DesignRevision {
+model DesignHistoryEntry {
   id                String   @id @default(uuid())
   designId          String   @map("design_id")
   logPosition       Int      @map("log_position")
@@ -203,7 +203,7 @@ model DesignRevision {
   // and every read here is "this design's log, in order".
   @@unique([designId, logPosition])
   @@index([authorId])
-  @@map("design_revisions")
+  @@map("design_history")
 }
 
 /**

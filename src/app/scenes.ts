@@ -1,4 +1,5 @@
 import type { Design } from "@/design/design";
+import type { HistoryEntry } from "@/design/history";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
@@ -27,6 +28,22 @@ export interface OpenDesign {
   id: string;
   design: Design;
   workload?: WorkloadSpec | undefined;
+  /**
+   * A window of the design's persisted history, and the design it starts from
+   * (`docs/MILESTONE-16.md`). Absent for a design nobody has edited since the
+   * log existed — there is nothing to seed, and the store starts its own.
+   *
+   * A window rather than the whole log because the store copies `history` on
+   * every dispatch; the panel pages the rest from the server.
+   */
+  history?: DesignHistorySeed | undefined;
+}
+
+/** What `historyWindow` hands the client, flattened for the RSC boundary. */
+export interface DesignHistorySeed {
+  base: Design;
+  basePosition: number;
+  entries: HistoryEntry[];
 }
 
 /**

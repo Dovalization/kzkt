@@ -24,7 +24,7 @@ import type { PrismaClient } from "@prisma/client";
  * specific: a persisted log has to be able to express *the design as created*,
  * and an after-the-entry snapshot cannot — there is no entry zero to hang one
  * on. Writing one on position 1 under this convention gives it for free. The
- * two never meet: a client is handed a resolved `Design` by `revisionWindow`
+ * two never meet: a client is handed a resolved `Design` by `historyWindow`
  * below and never sees a persisted snapshot at all, so the boundary where the
  * conventions differ is this file.
  */
@@ -39,13 +39,13 @@ const SNAPSHOT_INTERVAL = 50;
 /** How much of the log a client is seeded with. The rest is paged by the panel. */
 export const WINDOW_SIZE = 200;
 
-export interface RevisionAuthor {
+export interface HistoryAuthor {
   userId: string;
   name: string | null;
   image: string | null;
 }
 
-export interface DesignRevisionRecord {
+export interface HistoryEntryRecord {
   logPosition: number;
   createdAt: Date;
   command: Command;
@@ -57,19 +57,19 @@ export interface DesignRevisionRecord {
    * author's account is gone (`authorId` is `SetNull`). A caller that needs to
    * tell those apart is asking a question this phase decided not to answer.
    */
-  author: RevisionAuthor | null;
+  author: HistoryAuthor | null;
 }
 
 /** What the store is seeded with on load — a window, not the whole log. */
-export interface RevisionWindow {
+export interface HistoryWindow {
   /** The design as it stood before `entries[0]`. The store's `base`. */
   base: Design;
-  entries: DesignRevisionRecord[];
+  entries: HistoryEntryRecord[];
   /** Every entry in the log, so a panel knows there is more than it was given. */
   total: number;
 }
 
-interface RevisionRow {
+interface HistoryRow {
   logPosition: number;
   createdAt: Date;
   command: Prisma.JsonValue;
@@ -84,7 +84,7 @@ interface RevisionRow {
  * it is parsed on the way out rather than cast, the same discipline
  * `designs.ts` applies to `design`.
  */
-const parseRevision = (row: RevisionRow, withAuthor: boolean): DesignRevisionRecord => ({
+const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryRecord => ({
   logPosition: row.logPosition,
   createdAt: row.createdAt,
   command: Command.parse(row.command),
@@ -105,7 +105,7 @@ const parseRevision = (row: RevisionRow, withAuthor: boolean): DesignRevisionRec
 const authorSelect = (withAuthors: boolean) =>
   withAuthors ? { select: { id: true, name: true, image: true } } : false;
 
-const revisionSelect = (withAuthors: boolean) => ({
+const historySelect = (withAuthors: boolean) => ({
   logPosition: true as const,
   createdAt: true as const,
   command: true as const,
@@ -127,8 +127,8 @@ const revisionSelect = (withAuthors: boolean) => ({
  * was written without one where the interval required it. Loud rather than
  * silently replaying from the wrong start.
  */
-export async function designAtRevision(designId: string, logPosition: number): Promise<Design> {
-  const anchor = await getPrisma().designRevision.findFirst({
+export async function designAtPosition(designId: string, logPosition: number): Promise<Design> {
+  const anchor = await getPrisma().designHistoryEntry.findFirst({
     // `DbNull` rather than `null`: on a nullable `Json` column Prisma needs to
     // know whether you mean an absent column or a JSON `null` stored in it.
     where: {
@@ -147,7 +147,7 @@ export async function designAtRevision(designId: string, logPosition: number): P
   const start = Design.parse(anchor.snapshot);
   if (logPosition < anchor.logPosition) return start;
 
-  const since = await getPrisma().designRevision.findMany({
+  const since = await getPrisma().designHistoryEntry.findMany({
     where: { designId, logPosition: { gte: anchor.logPosition, lte: logPosition } },
     orderBy: { logPosition: "asc" },
     select: { command: true },
@@ -170,15 +170,15 @@ export async function designAtRevision(designId: string, logPosition: number): P
  * The client is handed a resolved `base`, never a snapshot: that is what keeps
  * this file's snapshot convention from escaping it.
  */
-export async function revisionWindow(
+export async function historyWindow(
   designId: string,
   withAuthors: boolean,
   size: number = WINDOW_SIZE,
-): Promise<RevisionWindow | null> {
-  const total = await getPrisma().designRevision.count({ where: { designId } });
+): Promise<HistoryWindow | null> {
+  const total = await getPrisma().designHistoryEntry.count({ where: { designId } });
   if (total === 0) return null;
 
-  const tip = await getPrisma().designRevision.findFirst({
+  const tip = await getPrisma().designHistoryEntry.findFirst({
     where: { designId },
     orderBy: { logPosition: "desc" },
     select: { logPosition: true },
@@ -186,45 +186,45 @@ export async function revisionWindow(
   if (tip === null) return null;
 
   const from = Math.max(1, tip.logPosition - size + 1);
-  const rows = await getPrisma().designRevision.findMany({
+  const rows = await getPrisma().designHistoryEntry.findMany({
     where: { designId, logPosition: { gte: from } },
     orderBy: { logPosition: "asc" },
-    select: revisionSelect(withAuthors),
+    select: historySelect(withAuthors),
   });
 
   return {
-    base: await designAtRevision(designId, from - 1),
-    entries: rows.map((row) => parseRevision(row, withAuthors)),
+    base: await designAtPosition(designId, from - 1),
+    entries: rows.map((row) => parseHistoryRow(row, withAuthors)),
     total,
   };
 }
 
-export interface ListRevisionsOptions {
+export interface ListHistoryOptions {
   /** Newest first, so a panel pages backwards from the tip. */
   before?: number;
   take?: number;
 }
 
 /** A page of the log, newest first — what the history panel reads. */
-export async function listRevisions(
+export async function listHistory(
   designId: string,
   withAuthors: boolean,
-  options: ListRevisionsOptions = {},
-): Promise<DesignRevisionRecord[]> {
-  const rows = await getPrisma().designRevision.findMany({
+  options: ListHistoryOptions = {},
+): Promise<HistoryEntryRecord[]> {
+  const rows = await getPrisma().designHistoryEntry.findMany({
     where: {
       designId,
       ...(options.before === undefined ? {} : { logPosition: { lt: options.before } }),
     },
     orderBy: { logPosition: "desc" },
     take: options.take ?? 50,
-    select: revisionSelect(withAuthors),
+    select: historySelect(withAuthors),
   });
 
-  return rows.map((row) => parseRevision(row, withAuthors));
+  return rows.map((row) => parseHistoryRow(row, withAuthors));
 }
 
-export interface NewRevision {
+export interface NewHistoryEntry {
   command: Command;
   label: string;
   undoesLogPosition?: number | undefined;
@@ -250,24 +250,24 @@ const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
  * is the design each entry produced, needed only for the snapshot rows — the
  * caller has them from the same replay it already did.
  */
-export async function appendRevisions(
-  tx: Pick<PrismaClient, "designRevision">,
+export async function appendHistory(
+  tx: Pick<PrismaClient, "designHistoryEntry">,
   designId: string,
   authorId: string,
-  revisions: NewRevision[],
+  entries: NewHistoryEntry[],
   designBefore: Design[],
 ): Promise<number> {
-  if (revisions.length === 0) return 0;
+  if (entries.length === 0) return 0;
 
-  const tip = await tx.designRevision.findFirst({
+  const tip = await tx.designHistoryEntry.findFirst({
     where: { designId },
     orderBy: { logPosition: "desc" },
     select: { logPosition: true },
   });
   const startAt = (tip?.logPosition ?? 0) + 1;
 
-  await tx.designRevision.createMany({
-    data: revisions.map((revision, index) => {
+  await tx.designHistoryEntry.createMany({
+    data: entries.map((entry, index) => {
       const logPosition = startAt + index;
       const before = designBefore[index];
       // Position 1 always carries one, which is what makes "the design as
@@ -278,17 +278,17 @@ export async function appendRevisions(
         designId,
         logPosition,
         authorId,
-        command: toJsonValue(revision.command),
-        label: revision.label,
-        undoesLogPosition: revision.undoesLogPosition ?? null,
+        command: toJsonValue(entry.command),
+        label: entry.label,
+        undoesLogPosition: entry.undoesLogPosition ?? null,
         // `DbNull`, not `JsonNull` — "this row has no snapshot" is an absent
         // column, and `JsonNull` would store a JSON `null` IN the column, which
-        // is a value. `designAtRevision`'s `{ not: DbNull }` would then match
+        // is a value. `designAtPosition`'s `{ not: DbNull }` would then match
         // every row and read the snapshot back as null on the one it picked.
         snapshot: isSnapshotPosition && before !== undefined ? toJsonValue(before) : Prisma.DbNull,
       };
     }),
   });
 
-  return startAt + revisions.length - 1;
+  return startAt + entries.length - 1;
 }

@@ -94,7 +94,15 @@ export function DesignProvider({
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
-    return createDesignStore(design, workload, { readOnly, components });
+    // The seed is the RECORD of how this design got here; `design` above is
+    // still what it IS. They agree because they are written together
+    // (`saveDesign`), and the column stays authoritative either way.
+    const seed = scene.name === "design" ? scene.design.history : undefined;
+    return createDesignStore(design, workload, {
+      readOnly,
+      components,
+      ...(seed === undefined ? {} : { seed: { ...seed, history: seed.entries } }),
+    });
   });
 
   /**
@@ -143,16 +151,47 @@ export function DesignProvider({
 
     if (scene.name === "design") {
       const { id } = scene.design;
-      return startCloudAutosave(store, async (design, workload) => {
-        const result = await saveDesignAction(id, design, workload);
-        if (!result.success) console.warn(`Autosave failed for design ${id}: ${result.message}`);
+      return startCloudAutosave(store, async (document) => {
+        const result = await saveDesignAction(
+          id,
+          document.design,
+          document.workload,
+          document.history.map((entry) => ({
+            command: entry.command,
+            label: entry.label,
+            ...(entry.undoesLogPosition === undefined
+              ? {}
+              : { undoesLogPosition: entry.undoesLogPosition }),
+          })),
+          document.expectedTip,
+        );
+
+        if (result.success) return true;
+
+        // A 409 is the one autosave failure a person has to act on: their log
+        // moved somewhere else, and every further edit in this tab will be
+        // refused until they reload. Everything else stays a console warning,
+        // for the reason `startCloudAutosave` gives — a background write has
+        // nowhere to report to that would not interrupt the person editing.
+        if (result.statusCode === 409) {
+          toast.add({
+            title: "This design changed somewhere else",
+            description: "Reload to pick up the newer version. Edits here are not being saved.",
+            type: "error",
+          });
+        } else {
+          console.warn(`Autosave failed for design ${id}: ${result.message}`);
+        }
+        return false;
       });
     }
 
     if (scene.name === "scenario" && isSignedIn) {
       const { scenarioId } = scene;
-      return startCloudAutosave(store, (design, workload) =>
-        saveScenarioProgress(scenarioId, design, workload).then(() => {}),
+      // No log: a scenario's row is scratch state for an attempt, not a shared
+      // document with a record (`docs/MILESTONE-16.md`).
+      return startCloudAutosave(store, (document) =>
+        saveScenarioProgress(scenarioId, document.design, document.workload).then(() => true),
       );
     }
 

@@ -11,6 +11,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { SharePanel } from "@/components/canvas/share-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { getDesign, getDesignAccess } from "@/design/storage/designs";
+import { historyWindow } from "@/design/storage/history";
 import { designRoleFor } from "@/design/storage/permissions";
 import { currentUser } from "@/shared/infra/auth";
 
@@ -64,6 +65,11 @@ export default async function DesignPage({ params }: DesignPageProps) {
   const role = access && designRoleFor(userId, access, access.collaborators);
   if (!access || !role) notFound();
 
+  // Authorship is withheld below `editor` in the QUERY, not in the component:
+  // a viewer's payload never contains a name, so making a design public cannot
+  // publish the list of everyone who edited it (`docs/MILESTONE-16.md`).
+  const history = await historyWindow(id, role !== "viewer");
+
   return (
     <Workspace
       account={<AccountPanel />}
@@ -85,7 +91,29 @@ export default async function DesignPage({ params }: DesignPageProps) {
         // `?? undefined` rather than passing the null through: the column is
         // nullable because a design predating it has no workload, and "absent"
         // is what the provider already answers with a default.
-        design: { id: design.id, design: design.design, workload: design.workload ?? undefined },
+        design: {
+          id: design.id,
+          design: design.design,
+          workload: design.workload ?? undefined,
+          history:
+            history === null
+              ? undefined
+              : {
+                  base: history.base,
+                  // The window's entries start here, so `base` is the design
+                  // one position before the first of them.
+                  basePosition: (history.entries[0]?.logPosition ?? 1) - 1,
+                  entries: history.entries.map((entry) => ({
+                    logPosition: entry.logPosition,
+                    createdAt: entry.createdAt.toISOString(),
+                    command: entry.command,
+                    label: entry.label,
+                    ...(entry.undoesLogPosition === null
+                      ? {}
+                      : { undoesLogPosition: entry.undoesLogPosition }),
+                  })),
+                },
+        },
       }}
     />
   );
