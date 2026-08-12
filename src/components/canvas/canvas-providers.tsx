@@ -4,6 +4,7 @@ import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { InteractionProvider } from "./interaction-provider";
+import { RealtimeProvider } from "./realtime-provider";
 import { SolutionProvider } from "./solution-provider";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -64,13 +65,19 @@ export function CanvasProviders({
 }: CanvasProvidersProps) {
   return (
     <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
-      <InteractionProvider>
-        <SolutionProvider>
-          <AttemptProvider isSignedIn={isSignedIn}>
-            <FindingsProvider>{children}</FindingsProvider>
-          </AttemptProvider>
-        </SolutionProvider>
-      </InteractionProvider>
+      {/* Inside `DesignProvider` because it applies relayed commands to that
+          store, and outside everything else because presence is not a solve
+          input. A scenario passes no id and therefore joins no room — its row
+          is scratch state for an attempt, not a shared document. */}
+      <RealtimeProvider designId={scene.name === "design" ? scene.design.id : undefined}>
+        <InteractionProvider>
+          <SolutionProvider>
+            <AttemptProvider isSignedIn={isSignedIn}>
+              <FindingsProvider>{children}</FindingsProvider>
+            </AttemptProvider>
+          </SolutionProvider>
+        </InteractionProvider>
+      </RealtimeProvider>
     </DesignProvider>
   );
 }

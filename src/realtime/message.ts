@@ -92,6 +92,16 @@ export const ClientMessage = z.discriminatedUnion("kind", [
     entityId: z.string(),
     intent: z.enum(["acquire", "refresh", "release"]),
   }),
+  /**
+   * "I was here, I saw up to this position, what did I miss."
+   *
+   * Sent on a reconnect rather than on a first join, and answered with either a
+   * `resumed` carrying the gap or one telling the client to reload. A socket
+   * that drops is routine — less routine than the scoping assumed, since
+   * `maxDuration` reaches 1800s, but a laptop lid closing does not care about
+   * that.
+   */
+  z.object({ kind: z.literal("resume"), sinceLogPosition: z.number() }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -138,6 +148,27 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     kind: z.literal("lockResult"),
     entityId: z.string(),
     granted: z.boolean(),
+  }),
+  /**
+   * The answer to `resume`. `commands` is what the client missed, oldest first.
+   *
+   * `mustReload` is the fallback a bounded buffer forces: the gap is older than
+   * the buffer reaches, so nobody can say what happened and the honest answer
+   * is to fetch the document again. Not an error — the one path that has to
+   * exist and be tested rather than left as the case nobody hit locally.
+   */
+  z.object({
+    kind: z.literal("resumed"),
+    mustReload: z.boolean(),
+    commands: z.array(
+      z.object({
+        connectionId: z.string(),
+        command: Command,
+        label: z.string(),
+        logPosition: z.number(),
+        createdAt: z.string(),
+      }),
+    ),
   }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;

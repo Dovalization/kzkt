@@ -18,7 +18,7 @@ simultaneous editing starts creating collisions to audit.
 | ----------------------------------------------------- | ------- |
 | 0. Gate — the five questions below                    | settled |
 | 1. The WebSocket route, and the Redis state behind it | done    |
-| 2. `src/realtime/` — the client seam                  | pending |
+| 2. `src/realtime/` — the client seam                  | done    |
 | 3. Presence and cursors, drawn in Pixi                | pending |
 | 4. Command relay                                      | pending |
 | 5. Node locking                                       | pending |

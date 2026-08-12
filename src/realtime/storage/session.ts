@@ -123,6 +123,20 @@ export async function openSession(
     const message = parseClientMessage(raw);
     if (message === null || connection.closed) return;
 
+    if (message.kind === "resume") {
+      const missed = await room.replaySince(designId, message.sinceLogPosition);
+      send(
+        missed === null
+          ? { kind: "resumed", mustReload: true, commands: [] }
+          : {
+              kind: "resumed",
+              mustReload: false,
+              commands: missed.map(({ kind: _kind, ...rest }) => rest),
+            },
+      );
+      return;
+    }
+
     if (message.kind === "cursor") {
       await room.publish(designId, {
         kind: "cursor",

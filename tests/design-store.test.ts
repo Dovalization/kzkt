@@ -995,3 +995,71 @@ describe("readOnly", () => {
     expect(design.getState().readOnlyRejection).toEqual({ label: "redo", occurrence: 3 });
   });
 });
+
+/**
+ * Somebody else's command, arriving over the relay (`docs/MILESTONE-17.md`).
+ *
+ * The two guarantees worth pinning are both about what `applyRemote` must NOT
+ * do, and both would be invisible until they bit: it must not put a stranger's
+ * edit on your undo stack, and it must not leave that edit looking like an
+ * unsaved local one, or your autosave would send somebody else's work back as
+ * if it were yours.
+ */
+describe("a relayed command", () => {
+  it("changes the document without joining your undo stack", () => {
+    const design = store();
+    design.getState().dispatch(scale(2), "scaled to 2");
+
+    design.getState().applyRemote(scale(7), "someone scaled to 7", 2);
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+    expect(design.getState().history.at(-1)?.label).toBe("someone scaled to 7");
+    // Undo takes back YOUR last edit, not theirs.
+    design.getState().undo();
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+  });
+
+  it("is already saved, so this client will not send it back", () => {
+    const design = store();
+
+    design.getState().applyRemote(scale(7), "someone scaled to 7", 1);
+
+    expect(design.getState().persistedThrough).toBe(1);
+    expect(pendingHistory(design.getState())).toEqual([]);
+  });
+
+  it("takes the position from the relay rather than assigning one", () => {
+    const design = store();
+
+    design.getState().applyRemote(scale(7), "theirs", 1);
+
+    expect(design.getState().history.at(-1)?.logPosition).toBe(1);
+  });
+
+  /**
+   * A resume can hand back a command that also arrived live. Applying it twice
+   * is wrong for anything a later command builds on, and free to prevent.
+   */
+  it("ignores one it has already applied", () => {
+    const design = store();
+    design.getState().applyRemote(scale(7), "theirs", 1);
+
+    design.getState().applyRemote(scale(9), "theirs again", 1);
+
+    expect(design.getState().design.nodes[1]?.replicas).toBe(7);
+    expect(design.getState().history).toHaveLength(1);
+  });
+
+  it("survives a command that does not hold, rather than crashing the page", () => {
+    const design = store();
+    const loggedError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(() => {
+      design.getState().applyRemote({ op: "setReplicas", nodeId: "ghost", replicas: 3 }, "x", 1);
+    }).not.toThrow();
+
+    expect(design.getState().history).toEqual([]);
+    expect(loggedError).toHaveBeenCalledOnce();
+    loggedError.mockRestore();
+  });
+});

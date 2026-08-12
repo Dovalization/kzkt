@@ -166,6 +166,20 @@ export interface DesignStoreState {
    * are already written.
    */
   markPersisted: (logPosition: number) => void;
+  /**
+   * Somebody else's command, relayed into this document
+   * (`docs/MILESTONE-17.md`).
+   *
+   * Deliberately not `dispatch`, for two reasons that both bite. A dispatch
+   * would send it straight back out to the room it just came from. And it
+   * would put a stranger's edit on this client's undo stack, where Ctrl+Z
+   * would take back work that is not yours — which is precisely the personal
+   * /shared split Phase 16 drew and this phase inherits.
+   *
+   * The position comes from the relay, because that is the only order two
+   * clients agree on; it is not this client's to assign.
+   */
+  applyRemote: (command: Command, label: string, logPosition: number) => void;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadSpec) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
@@ -485,6 +499,33 @@ export function createDesignStore(
 
       markPersisted: (logPosition) => {
         set((state) => ({ persistedThrough: Math.max(state.persistedThrough, logPosition) }));
+      },
+
+      applyRemote: (command, label, logPosition) => {
+        const state = get();
+        // Already applied — a resume can overlap with what arrived live, and
+        // replaying a command twice is not idempotent for anything relative.
+        if (logPosition <= state.basePosition + state.history.length) return;
+
+        try {
+          const result = applyCommand(state.design, command);
+
+          set({
+            design: result.design,
+            history: [...state.history, { logPosition, createdAt: now(), command, label }],
+            // The relay ordered it, so the server has it. Left unmarked, this
+            // client's own autosave would send somebody else's command back as
+            // if it were an unsaved local edit.
+            persistedThrough: Math.max(state.persistedThrough, logPosition),
+            // Undo stacks untouched: see the note on the method.
+            dirty: mergeDirty(state.dirty, result.dirty),
+          });
+        } catch (error) {
+          // A relayed command that does not hold against this document means
+          // the two have diverged, which no amount of retrying fixes. Loud, and
+          // scoped to the one command — the throw happens before `set`.
+          console.error(`applyRemote: "${label}" did not apply —`, error);
+        }
       },
 
       load: (design, workload) => {

@@ -1,0 +1,325 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+
+import {
+  type ClientMessage,
+  type CursorPoint,
+  parseServerMessage,
+  type Participant,
+} from "@/realtime/message";
+
+import type { Command } from "@/design/history";
+
+/**
+ * The browser's half of a room: one socket, and who else is in it.
+ *
+ * `store.ts` because that is what it is — the fence names the impure side by
+ * exclusion and this filename already matches, so the context needs no
+ * exemption (`docs/MILESTONE-17.md`). The pure half is `message.ts`, which is
+ * fenced with nothing granted at all.
+ *
+ * Built on `createStore` from `zustand/vanilla` for the same reason
+ * `design/store.ts` is: a layer that exports a React hook cannot be driven
+ * without React, and the socket has to be drivable from a test. React binds at
+ * the edge, in `components/canvas/`.
+ *
+ * **Losing the socket must never cost you the board.** Invariant 6 says every
+ * design is always simulable, so nothing here gates editing — a disconnect
+ * empties the roster and the cursors, because presence that lies is worse than
+ * no presence, and leaves the document alone.
+ */
+
+/**
+ * 5Hz, the budget settled at the gate. Interpolation in the renderer is what
+ * makes this look smoother than a raw 10Hz stream rather than steppier — see
+ * `docs/MILESTONE-17.md` step 0.
+ *
+ * Enforced here rather than at the pointer handler so it cannot be bypassed by
+ * a second caller: this is a cost commitment, not a rendering preference.
+ */
+const CURSOR_INTERVAL_MS = 200;
+
+/** Backoff between reconnect attempts, in ms. Flat after the last one. */
+const RETRY_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
+
+/** Half the lock TTL, so one lost refresh does not drop a lock somebody holds. */
+const LOCK_REFRESH_MS = 7_000;
+
+export type RealtimeStatus =
+  /** No `REDIS_URL`, or the server said 503. Single-player, and not an error. */
+  | "unavailable"
+  | "connecting"
+  | "open"
+  /** Dropped and retrying. The board stays editable throughout. */
+  | "reconnecting"
+  /** Refused — 401 or 404. Retrying would not help, so nothing does. */
+  | "refused";
+
+export interface RealtimeState {
+  status: RealtimeStatus;
+  /** Everyone in the room, including you. Empty whenever the socket is not open. */
+  participants: Participant[];
+  /** Latest known pointer per connection, excluding your own. */
+  cursors: Map<string, CursorPoint>;
+  /** entityId → the connection holding it. */
+  locks: Map<string, string>;
+  /** The highest relayed position this client has seen, for a resume. */
+  seenLogPosition: number;
+
+  /** Throttled to the cursor budget; the newest position wins. */
+  moveCursor: (at: CursorPoint | undefined) => void;
+  relay: (command: Command, label: string) => void;
+  requestLock: (entityId: string) => void;
+  releaseLock: (entityId: string) => void;
+  /**
+   * Open the socket. Separate from construction so that building the store is
+   * free of side effects — a React provider creates one during render and can
+   * only be allowed to if nothing happens until an effect says so.
+   */
+  connect: () => void;
+  disconnect: () => void;
+}
+
+export type RealtimeStore = StoreApi<RealtimeState>;
+
+export interface RealtimeOptions {
+  /**
+   * A relayed command, for the design store to apply. Never called for this
+   * client's own commands — the server does not echo them back.
+   */
+  onCommand: (command: Command, label: string, logPosition: number) => void;
+  /**
+   * The gap was wider than the replay buffer, so nobody can say what was
+   * missed. The caller refetches the document.
+   */
+  onMustReload: () => void;
+  /** The answer to a lock this client asked for. */
+  onLockResult?: (entityId: string, granted: boolean) => void;
+  /** Injected so a test can drive one without a network. */
+  createSocket?: (url: string) => WebSocket;
+}
+
+/**
+ * `NEXT_PUBLIC_REALTIME_URL` in local dev, where rooms are served by
+ * `pnpm dev:realtime` on their own port; otherwise this app, over the page's
+ * own scheme. Returning `null` means single-player.
+ */
+export function roomUrl(designId: string, configured: string | undefined): string | null {
+  if (configured !== undefined) return `${configured.replace(/\/$/, "")}/rooms/${designId}`;
+  if (typeof window === "undefined") return null;
+
+  const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${window.location.host}/api/rooms/${designId}`;
+}
+
+export function createRealtimeStore(url: string | null, options: RealtimeOptions): RealtimeStore {
+  const openSocket = options.createSocket ?? ((target: string) => new WebSocket(target));
+
+  return createStore<RealtimeState>()((set, get) => {
+    /** Mutation lives behind one const-owned object, per the house rule. */
+    const live: {
+      socket: WebSocket | null;
+      attempt: number;
+      retry: ReturnType<typeof setTimeout> | null;
+      cursorTimer: ReturnType<typeof setInterval> | null;
+      /** Newest position since the last publish, or `undefined` for "left the board". */
+      pendingCursor: { at: CursorPoint | undefined } | null;
+      lockRefresh: ReturnType<typeof setInterval> | null;
+      held: Set<string>;
+      stopped: boolean;
+    } = {
+      socket: null,
+      attempt: 0,
+      retry: null,
+      cursorTimer: null,
+      pendingCursor: null,
+      lockRefresh: null,
+      held: new Set(),
+      stopped: false,
+    };
+
+    const send = (message: ClientMessage) => {
+      if (live.socket?.readyState !== WebSocket.OPEN) return;
+      live.socket.send(JSON.stringify(message));
+    };
+
+    /** Presence that lies is worse than none — see the note at the top. */
+    const forgetTheRoom = () => {
+      set({ participants: [], cursors: new Map(), locks: new Map() });
+    };
+
+    const receive = (raw: string) => {
+      const message = parseServerMessage(raw);
+      if (message === null) return;
+
+      if (message.kind === "presence") {
+        set({ participants: message.participants });
+        // Somebody who left keeps no cursor behind.
+        const present = new Set(message.participants.map((each) => each.connectionId));
+        set((state) => ({
+          cursors: new Map([...state.cursors].filter(([id]) => present.has(id))),
+        }));
+        return;
+      }
+
+      if (message.kind === "cursor") {
+        set((state) => {
+          const cursors = new Map(state.cursors);
+          if (message.at === undefined) cursors.delete(message.connectionId);
+          else cursors.set(message.connectionId, message.at);
+          return { cursors };
+        });
+        return;
+      }
+
+      if (message.kind === "locks") {
+        set({
+          locks: new Map(message.held.map((each) => [each.entityId, each.connectionId])),
+        });
+        return;
+      }
+
+      if (message.kind === "lockResult") {
+        if (message.granted) live.held.add(message.entityId);
+        options.onLockResult?.(message.entityId, message.granted);
+        return;
+      }
+
+      if (message.kind === "resumed") {
+        if (message.mustReload) {
+          options.onMustReload();
+          return;
+        }
+        for (const each of message.commands) {
+          set({ seenLogPosition: each.logPosition });
+          options.onCommand(each.command, each.label, each.logPosition);
+        }
+        return;
+      }
+
+      set({ seenLogPosition: message.logPosition });
+      options.onCommand(message.command, message.label, message.logPosition);
+    };
+
+    const openConnection = () => {
+      if (live.stopped || url === null) return;
+      set({ status: live.attempt === 0 ? "connecting" : "reconnecting" });
+
+      const socket = openSocket(url);
+      live.socket = socket;
+
+      socket.onopen = () => {
+        live.attempt = 0;
+        set({ status: "open" });
+
+        // Only after a drop. A first connection has nothing to catch up on, and
+        // asking would cost a round trip to be told so.
+        const seen = get().seenLogPosition;
+        if (seen > 0) send({ kind: "resume", sinceLogPosition: seen });
+      };
+
+      socket.onmessage = (event: MessageEvent<string>) => {
+        receive(typeof event.data === "string" ? event.data : "");
+      };
+
+      socket.onclose = () => {
+        forgetTheRoom();
+        if (live.stopped) return;
+
+        // 1008/1011-class refusals and the handshake failures behind them are
+        // not worth retrying — a 401 will still be a 401 in five seconds. The
+        // browser reports a failed handshake as an abnormal close, so this
+        // leans on the attempt count rather than a status nobody hands us.
+        if (live.attempt >= RETRY_DELAYS_MS.length) {
+          set({ status: "refused" });
+          return;
+        }
+
+        set({ status: "reconnecting" });
+        const delay = RETRY_DELAYS_MS[live.attempt] ?? RETRY_DELAYS_MS.at(-1) ?? 10_000;
+        live.attempt += 1;
+        live.retry = setTimeout(openConnection, delay);
+      };
+
+      // `onerror` is followed by `onclose`, so retry lives in one place.
+      socket.onerror = () => {};
+    };
+
+    /**
+     * One timer, latest-position-wins — rather than a queue of frames.
+     *
+     * A queue would deliver a trail of stale positions after a fast drag, which
+     * costs the same and looks worse. Nothing is published while the pointer is
+     * still, which is most of the time and most of the saving.
+     */
+    const startTimers = () => {
+      live.cursorTimer = setInterval(() => {
+        const pending = live.pendingCursor;
+        if (pending === null) return;
+        live.pendingCursor = null;
+        send({ kind: "cursor", ...(pending.at === undefined ? {} : { at: pending.at }) });
+      }, CURSOR_INTERVAL_MS);
+
+      live.lockRefresh = setInterval(() => {
+        for (const entityId of live.held) send({ kind: "lock", entityId, intent: "refresh" });
+      }, LOCK_REFRESH_MS);
+    };
+
+    return {
+      status: url === null ? "unavailable" : "connecting",
+      participants: [],
+      cursors: new Map(),
+      locks: new Map(),
+      seenLogPosition: 0,
+
+      moveCursor: (at) => {
+        live.pendingCursor = { at };
+      },
+
+      relay: (command, label) => {
+        send({ kind: "command", command, label });
+      },
+
+      requestLock: (entityId) => {
+        send({ kind: "lock", entityId, intent: "acquire" });
+      },
+
+      connect: () => {
+        // Idempotent: an effect that re-runs must not open a second socket.
+        if (live.socket !== null || live.stopped) return;
+        startTimers();
+        openConnection();
+      },
+
+      releaseLock: (entityId) => {
+        live.held.delete(entityId);
+        send({ kind: "lock", entityId, intent: "release" });
+      },
+
+      disconnect: () => {
+        live.stopped = true;
+        if (live.retry !== null) clearTimeout(live.retry);
+        if (live.cursorTimer !== null) clearInterval(live.cursorTimer);
+        if (live.lockRefresh !== null) clearInterval(live.lockRefresh);
+        // Closed before it is forgotten, or the socket outlives the store.
+        live.socket?.close();
+        live.socket = null;
+        forgetTheRoom();
+        set({ status: url === null ? "unavailable" : "connecting" });
+      },
+    };
+  });
+}
+
+/** Everyone but you, which is what a roster is actually for showing. */
+export const othersIn = (state: RealtimeState, selfUserId: string): Participant[] =>
+  state.participants.filter((each) => each.userId !== selfUserId);
+
+/** Whether somebody else holds this entity. Your own lock is not a refusal. */
+export const isLockedByAnother = (
+  state: RealtimeState,
+  entityId: string,
+  selfConnectionId: string,
+): boolean => {
+  const holder = state.locks.get(entityId);
+  return holder !== undefined && holder !== selfConnectionId;
+};

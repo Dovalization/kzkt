@@ -1,0 +1,365 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  createRealtimeStore,
+  isLockedByAnother,
+  othersIn,
+  type RealtimeState,
+  roomUrl,
+} from "@/realtime/store";
+
+import type { ClientMessage, ServerMessage } from "@/realtime/message";
+
+/**
+ * The client seam, driven with no browser and no network.
+ *
+ * `createSocket` is injected for exactly this: the store is
+ * `zustand/vanilla`, so it runs headlessly, and a fake socket that records
+ * what it was sent is enough to exercise both directions. The room's own
+ * behaviour is proved against real Redis in `tests/db/room.db.test.ts`; what is
+ * proved here is what the browser does with what arrives.
+ */
+
+/** Minimal stand-in for the parts of `WebSocket` the store touches. */
+class FakeSocket {
+  static readonly OPEN = 1;
+  readyState = 1;
+  readonly sent: ClientMessage[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  closed = false;
+
+  send(raw: string) {
+    this.sent.push(JSON.parse(raw) as ClientMessage);
+  }
+  close() {
+    this.closed = true;
+  }
+
+  /** Drive the store as though the server had spoken. */
+  deliver(message: ServerMessage) {
+    this.onmessage?.({ data: JSON.stringify(message) });
+  }
+}
+
+const sockets: FakeSocket[] = [];
+const received: { label: string; logPosition: number }[] = [];
+const reloads = { count: 0 };
+
+/**
+ * Constructs AND connects. Construction is side-effect-free now, so a provider
+ * can build one during render; every test here wants a live one.
+ */
+const store = (url: string | null = "ws://test/rooms/d1") => {
+  const realtime = createRealtimeStore(url, {
+    onCommand: (_command, label, logPosition) => received.push({ label, logPosition }),
+    onMustReload: () => {
+      reloads.count += 1;
+    },
+    createSocket: () => {
+      const socket = new FakeSocket();
+      sockets.push(socket);
+      return socket as unknown as WebSocket;
+    },
+  });
+  realtime.getState().connect();
+  return realtime;
+};
+
+const latest = () => {
+  const socket = sockets.at(-1);
+  if (!socket) throw new Error("no socket was opened");
+  return socket;
+};
+
+const participant = (connectionId: string, extra: Record<string, unknown> = {}) => ({
+  connectionId,
+  userId: `user-${connectionId}`,
+  role: "editor" as const,
+  ...extra,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  sockets.length = 0;
+  received.length = 0;
+  reloads.count = 0;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("connecting", () => {
+  it("is unavailable with nowhere to connect, and opens no socket", () => {
+    const realtime = store(null);
+
+    expect(realtime.getState().status).toBe("unavailable");
+    expect(sockets).toHaveLength(0);
+    realtime.getState().disconnect();
+  });
+
+  it("reports open once the socket does", () => {
+    const realtime = store();
+    expect(realtime.getState().status).toBe("connecting");
+
+    latest().onopen?.();
+
+    expect(realtime.getState().status).toBe("open");
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * Presence that lies is worse than no presence, so a drop empties the roster
+   * rather than leaving ghosts on the board.
+   */
+  it("forgets the room when the socket drops, and keeps retrying", () => {
+    const realtime = store();
+    latest().onopen?.();
+    latest().deliver({ kind: "presence", participants: [participant("a"), participant("b")] });
+    expect(realtime.getState().participants).toHaveLength(2);
+
+    latest().onclose?.();
+
+    expect(realtime.getState().participants).toEqual([]);
+    expect(realtime.getState().cursors.size).toBe(0);
+    expect(realtime.getState().status).toBe("reconnecting");
+
+    vi.advanceTimersByTime(600);
+    expect(sockets).toHaveLength(2);
+    realtime.getState().disconnect();
+  });
+
+  it("gives up after the backoff runs out rather than retrying forever", () => {
+    const realtime = store();
+    // Five delays, so five reconnects and then a refusal on the sixth drop.
+    Array.from({ length: 6 }).forEach(() => {
+      latest().onclose?.();
+      vi.advanceTimersByTime(20_000);
+    });
+
+    expect(realtime.getState().status).toBe("refused");
+    realtime.getState().disconnect();
+  });
+});
+
+describe("the cursor budget", () => {
+  /**
+   * The gate committed to 5Hz. Enforced in the store rather than at the pointer
+   * handler so a second caller cannot bypass a cost commitment.
+   */
+  it("publishes at most once per interval, newest position winning", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    for (const x of [1, 2, 3, 4, 5]) realtime.getState().moveCursor({ x, y: 0 });
+    expect(latest().sent).toHaveLength(0);
+
+    vi.advanceTimersByTime(200);
+
+    expect(latest().sent).toEqual([{ kind: "cursor", at: { x: 5, y: 0 } }]);
+    realtime.getState().disconnect();
+  });
+
+  it("publishes nothing at all while the pointer is still", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    vi.advanceTimersByTime(2_000);
+
+    expect(latest().sent).toEqual([]);
+    realtime.getState().disconnect();
+  });
+
+  it("says when the pointer left rather than leaving it where it was", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().moveCursor(undefined);
+
+    vi.advanceTimersByTime(200);
+
+    expect(latest().sent).toEqual([{ kind: "cursor" }]);
+    realtime.getState().disconnect();
+  });
+});
+
+describe("what arrives", () => {
+  it("tracks cursors, and drops one when its owner leaves", () => {
+    const realtime = store();
+    latest().onopen?.();
+    latest().deliver({ kind: "presence", participants: [participant("a"), participant("b")] });
+    latest().deliver({ kind: "cursor", connectionId: "a", at: { x: 10, y: 20 } });
+    latest().deliver({ kind: "cursor", connectionId: "b", at: { x: 30, y: 40 } });
+
+    expect(realtime.getState().cursors.get("a")).toEqual({ x: 10, y: 20 });
+
+    latest().deliver({ kind: "presence", participants: [participant("b")] });
+
+    expect(realtime.getState().cursors.has("a")).toBe(false);
+    expect(realtime.getState().cursors.has("b")).toBe(true);
+    realtime.getState().disconnect();
+  });
+
+  it("hands a relayed command to the caller and remembers how far it has seen", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({
+      kind: "command",
+      connectionId: "other",
+      command: { op: "setReplicas", nodeId: "api", replicas: 4 },
+      label: "scaled to 4",
+      logPosition: 12,
+      createdAt: "2026-08-12T00:00:00.000Z",
+    });
+
+    expect(received).toEqual([{ label: "scaled to 4", logPosition: 12 }]);
+    expect(realtime.getState().seenLogPosition).toBe(12);
+    realtime.getState().disconnect();
+  });
+});
+
+describe("resuming", () => {
+  it("asks for the gap after a drop, but not on a first connection", () => {
+    const realtime = store();
+    latest().onopen?.();
+    expect(latest().sent).toEqual([]);
+
+    latest().deliver({
+      kind: "command",
+      connectionId: "other",
+      command: { op: "setReplicas", nodeId: "api", replicas: 2 },
+      label: "scaled",
+      logPosition: 7,
+      createdAt: "2026-08-12T00:00:00.000Z",
+    });
+    latest().onclose?.();
+    vi.advanceTimersByTime(600);
+    latest().onopen?.();
+
+    expect(latest().sent).toEqual([{ kind: "resume", sinceLogPosition: 7 }]);
+    realtime.getState().disconnect();
+  });
+
+  it("applies what it missed, in order", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({
+      kind: "resumed",
+      mustReload: false,
+      commands: [8, 9].map((logPosition) => ({
+        connectionId: "other",
+        command: { op: "setReplicas", nodeId: "api", replicas: logPosition },
+        label: `scaled to ${logPosition.toString()}`,
+        logPosition,
+        createdAt: "2026-08-12T00:00:00.000Z",
+      })),
+    });
+
+    expect(received.map((each) => each.logPosition)).toEqual([8, 9]);
+    expect(realtime.getState().seenLogPosition).toBe(9);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * The fallback a bounded buffer forces, and the one the scoping insisted has
+   * to be exercised rather than left as the case nobody hit locally.
+   */
+  it("asks the caller to reload when the gap is unservable", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({ kind: "resumed", mustReload: true, commands: [] });
+
+    expect(reloads.count).toBe(1);
+    expect(received).toEqual([]);
+    realtime.getState().disconnect();
+  });
+});
+
+describe("locks", () => {
+  it("tracks who holds what", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({ kind: "locks", held: [{ entityId: "node-a", connectionId: "other" }] });
+
+    expect(realtime.getState().locks.get("node-a")).toBe("other");
+    realtime.getState().disconnect();
+  });
+
+  it("refreshes only what it actually holds", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    realtime.getState().requestLock("node-a");
+    latest().deliver({ kind: "lockResult", entityId: "node-a", granted: true });
+    realtime.getState().requestLock("node-b");
+    latest().deliver({ kind: "lockResult", entityId: "node-b", granted: false });
+
+    vi.advanceTimersByTime(7_000);
+
+    expect(
+      latest().sent.filter((each) => each.kind === "lock" && each.intent === "refresh"),
+    ).toEqual([{ kind: "lock", entityId: "node-a", intent: "refresh" }]);
+    realtime.getState().disconnect();
+  });
+
+  it("stops refreshing one it gave up", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+    latest().deliver({ kind: "lockResult", entityId: "node-a", granted: true });
+
+    realtime.getState().releaseLock("node-a");
+    vi.advanceTimersByTime(7_000);
+
+    expect(latest().sent.some((each) => each.kind === "lock" && each.intent === "refresh")).toBe(
+      false,
+    );
+    realtime.getState().disconnect();
+  });
+});
+
+describe("reading the room", () => {
+  const state = (overrides: Partial<RealtimeState>): RealtimeState =>
+    ({
+      status: "open",
+      participants: [],
+      cursors: new Map(),
+      locks: new Map(),
+      seenLogPosition: 0,
+      ...overrides,
+    }) as RealtimeState;
+
+  it("leaves you out of the roster, including your other tab", () => {
+    const mine = { ...participant("c1"), userId: "me" };
+    const otherTab = { ...participant("c2"), userId: "me" };
+    const someone = { ...participant("c3"), userId: "them" };
+
+    expect(othersIn(state({ participants: [mine, otherTab, someone] }), "me")).toEqual([someone]);
+  });
+
+  it("does not call your own lock a refusal", () => {
+    const locks = new Map([["node-a", "mine"]]);
+
+    expect(isLockedByAnother(state({ locks }), "node-a", "mine")).toBe(false);
+    expect(isLockedByAnother(state({ locks }), "node-a", "theirs")).toBe(true);
+    expect(isLockedByAnother(state({ locks }), "node-b", "theirs")).toBe(false);
+  });
+});
+
+describe("roomUrl", () => {
+  it("uses the configured host when there is one, trimming a trailing slash", () => {
+    expect(roomUrl("d1", "ws://localhost:3100")).toBe("ws://localhost:3100/rooms/d1");
+    expect(roomUrl("d1", "ws://localhost:3100/")).toBe("ws://localhost:3100/rooms/d1");
+  });
+
+  /** No window and no configured host means single-player rather than a guess. */
+  it("is null on the server with nothing configured", () => {
+    expect(roomUrl("d1", undefined)).toBeNull();
+  });
+});
