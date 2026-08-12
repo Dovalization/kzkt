@@ -43,6 +43,18 @@ interface WorkspaceHeaderProps {
  * See `InspectorToggle`. With it went the last hook in this file, which is why
  * there is no `"use client"`: it renders `account` and `share`, both already
  * server-rendered nodes.
+ *
+ * **`history` and `share` are wrapped in fragments, and that is not
+ * decoration.** Both are client components handed down as props from a server
+ * component, so they cross the RSC boundary as client references and are
+ * re-created on the client — arriving without the internal "already checked for
+ * a key" mark that `jsx` puts on children written inline here. Dropped straight
+ * into this row they are unkeyed elements in a children array, and the
+ * reconciler says so: every child in a list should have a unique key. The
+ * fragment is what the array holds instead, and it IS written here, so it
+ * carries the mark and the node inside it stops being an array element at all.
+ * `account` needs no wrapper: it is a server component, so what crosses is its
+ * rendered output rather than a reference to be re-created.
  */
 export function WorkspaceHeader({
   account,
@@ -66,7 +78,7 @@ export function WorkspaceHeader({
             for it is worse than one sitting past a list that grew. */}
         {selfUserId !== undefined && <PresenceRoster selfUserId={selfUserId} />}
 
-        {history}
+        <>{history}</>
 
         {/* A viewer sees why they can't edit; an owner/editor sees who else
             can. Never both — the badge states a fact about the whole
@@ -82,7 +94,7 @@ export function WorkspaceHeader({
             View only
           </Badge>
         ) : (
-          share
+          <>{share}</>
         )}
 
         <LegendPopover />
