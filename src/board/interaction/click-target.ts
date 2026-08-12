@@ -41,20 +41,29 @@ const groupClickOutcome = (
   design: Design,
   world: Point | null,
   coalesceKey: string,
+  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
   const group = (design.groups ?? []).find((candidate) => candidate.id === groupId);
-  const gesture: Gesture | undefined =
-    group && world
-      ? {
-          kind: "move",
-          nodeIds: groupMemberNodeIds(design, group),
-          lastWorld: world,
-          moved: false,
-          coalesceKey,
-        }
-      : undefined;
+  const members = group ? groupMemberNodeIds(design, group) : [];
 
-  return { selection: selectGroup(groupId), gesture };
+  /*
+   * One held member and the whole group stays put.
+   *
+   * The alternative is dragging the members nobody holds and leaving the rest
+   * behind, which takes a group's shape apart to honour a lock — worse than
+   * not moving. Selecting the group still works: it is the NODES that are
+   * held, and renaming or retagging touches none of them.
+   */
+  const isDraggable =
+    group !== undefined && world !== null && !members.some((each) => heldByOthers.has(each));
+
+  return {
+    selection: selectGroup(groupId),
+    gesture:
+      isDraggable && world
+        ? { kind: "move", nodeIds: members, lastWorld: world, moved: false, coalesceKey }
+        : undefined,
+  };
 };
 
 /**
@@ -69,6 +78,7 @@ const nodeClickOutcome = (
   shiftKey: boolean,
   world: Point | null,
   coalesceKey: string,
+  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
   const nextSelection = shiftKey
     ? toggledNode(selection, nodeId)
@@ -79,10 +89,21 @@ const nodeClickOutcome = (
   // A shift-click that just REMOVED the node has nothing left to drag.
   if (!nextSelection.nodes.has(nodeId)) return { selection: nextSelection, gesture: undefined };
 
+  /*
+   * A node somebody else is holding is selected by nobody and dragged by
+   * nobody. The SELECTION returned is the ungated one on purpose — the store's
+   * gate is what drops it, and dropping it there is what raises the sentence
+   * naming who has it. What must not survive is the gesture: a drag over a node
+   * that cannot move dispatches a refusal per frame.
+   */
+  if (heldByOthers.has(nodeId)) return { selection: nextSelection, gesture: undefined };
+
   const gesture: Gesture | undefined = world
     ? {
         kind: "move",
-        nodeIds: [...nextSelection.nodes],
+        // Whoever is left after the gate. Grabbing a multi-selection that a
+        // marquee already filtered cannot pick a held node back up.
+        nodeIds: [...nextSelection.nodes].filter((each) => !heldByOthers.has(each)),
         lastWorld: world,
         moved: false,
         coalesceKey,
@@ -99,8 +120,13 @@ export function clickOutcome(
   shiftKey: boolean,
   world: Point | null,
   coalesceKey: string,
+  /**
+   * Nodes the room says somebody else has. Empty on a board with no room, which
+   * is what leaves single-player untouched by any of this.
+   */
+  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome {
   return target.kind === "group"
-    ? groupClickOutcome(target.groupId, design, world, coalesceKey)
-    : nodeClickOutcome(target.nodeId, selection, shiftKey, world, coalesceKey);
+    ? groupClickOutcome(target.groupId, design, world, coalesceKey, heldByOthers)
+    : nodeClickOutcome(target.nodeId, selection, shiftKey, world, coalesceKey, heldByOthers);
 }
