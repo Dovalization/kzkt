@@ -42,10 +42,28 @@ export interface PlacedNode {
  * out. Pairing them up front deletes the lookup and the guard together.
  */
 export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNode[] {
-  return design.nodes.map((node, index) => ({
-    node,
-    position: design.layout?.[node.id] ?? fallbackPosition(index),
-  }));
+  const layerOf = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+
+  return (
+    design.nodes
+      .map((node, index) => ({
+        node,
+        position: design.layout?.[node.id] ?? fallbackPosition(index),
+      }))
+      /*
+       * Back to front, and the ONE place that order is decided.
+       *
+       * Both the painter and the picker walk this list — `renderableNodes` maps it
+       * straight through, and `pickAt` reduces over it taking the last on a tie — so
+       * "which of these two stacked nodes is in front" has a single answer rather
+       * than two implementations that have to be kept in step by comment.
+       *
+       * Stable, which is load-bearing: nodes sharing a layer keep document order,
+       * so `layer: 0` everywhere means exactly what the board did before layers
+       * existed.
+       */
+      .sort((left, right) => layerOf(left.node.id) - layerOf(right.node.id))
+  );
 }
 
 /**

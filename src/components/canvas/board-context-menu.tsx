@@ -1,6 +1,9 @@
 "use client";
 
+import { BringToFront, Copy, Group, SendToBack, Trash2, Ungroup } from "lucide-react";
+
 import { deleteSelection, duplicateNodes, groupNodes } from "@/board/interaction/keyboard-controls";
+import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes } from "@/board/store";
 import {
@@ -14,11 +17,12 @@ import {
 import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
+import type { Command } from "@/design/history";
 import type { ReactNode, RefObject } from "react";
 
 /**
- * Right-click on the board: the four things you can do to a selection that are
- * not worth a permanent control.
+ * Right-click on the board: the things you can do to a selection that are not
+ * worth a permanent control.
  *
  * **It acts on the SELECTION, not on what is under the pointer**, which is the
  * whole reason it needs no hit test of its own. Selecting is already how you
@@ -72,6 +76,26 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     interaction.getState().setSelection(selectNodes(duplication.nodeIds));
   };
 
+  /**
+   * Restacking keeps the selection, unlike every other item here — you brought
+   * these nodes forward to work on them, and dropping the selection would also
+   * release the lock the selection IS.
+   */
+  const restack = (plan: { commands: Command[]; label: string } | undefined) => {
+    if (!plan) return;
+    design
+      .getState()
+      .dispatch({ op: "batch", label: plan.label, commands: plan.commands }, plan.label);
+  };
+
+  const bringToFront = () => {
+    restack(bringNodesToFront(design.getState().design, interaction.getState().selection));
+  };
+
+  const sendToBack = () => {
+    restack(sendNodesToBack(design.getState().design, interaction.getState().selection));
+  };
+
   const group = () => {
     const grouping = groupNodes(
       design.getState().design,
@@ -120,18 +144,35 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem disabled={selectedNodeCount === 0} onClick={duplicate}>
+          {/* The same `Copy` the `replicas` row wears on a card, where it means
+              "there are several of these" — see `type-icons.ts`, `FIGURE_ICON`. */}
+          <Copy />
           Duplicate
         </ContextMenuItem>
+        {/* Nodes only. An edge is drawn under every card already, and a group's
+            panel under every node — neither has a layer to move it between. */}
+        <ContextMenuItem disabled={selectedNodeCount === 0} onClick={bringToFront}>
+          <BringToFront />
+          Bring to Front
+        </ContextMenuItem>
+        <ContextMenuItem disabled={selectedNodeCount === 0} onClick={sendToBack}>
+          <SendToBack />
+          Send to Back
+        </ContextMenuItem>
+        <ContextMenuSeparator />
         {/* Two or more, matching Cmd/Ctrl+G: a box around one node says nothing
             that selecting the node alone does not already. */}
         <ContextMenuItem disabled={selectedNodeCount < 2} onClick={group}>
+          <Group />
           Group
         </ContextMenuItem>
         <ContextMenuItem disabled={selectedGroupCount === 0} onClick={ungroup}>
+          <Ungroup />
           Ungroup
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSelection} onClick={remove}>
+        <ContextMenuItem disabled={!hasSelection} onClick={remove} variant="destructive">
+          <Trash2 />
           Delete
         </ContextMenuItem>
       </ContextMenuContent>

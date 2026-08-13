@@ -195,9 +195,12 @@ const hitWithin = (
  *
  * Under the pitched camera that was "nearest the camera", and depth decided it.
  * Square-on, every ground point shares one depth, so depth decides nothing and
- * the tie-break IS the rule. `renderNodes` sorts far-to-near, which on a uniform
- * depth is a stable no-op, so nodes paint in document order and the last one
- * lands on top. This takes the last on a tie to match.
+ * the tie-break IS the rule. `placedNodes` orders by layer and then by document
+ * position, the painter walks that same list, and the last one lands on top.
+ * This takes the last on a tie to match.
+ *
+ * Sharing one list is what makes that structural rather than a promise: a node
+ * brought to the front moves in both, because there is only one order.
  *
  * Found by a test rather than by reasoning: with `<=` the incumbent survived a
  * tie, so picking returned the FIRST node while painting put the last on top —

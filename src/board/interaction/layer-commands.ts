@@ -1,0 +1,104 @@
+import { placedNodes } from "@/board/layout";
+
+import type { Design } from "@/design/design";
+import type { Command } from "@/design/history";
+
+/**
+ * Restacking a selection: which nodes paint in front of which.
+ *
+ * ── Why there is no `setLayer` command ───────────────────────
+ *
+ * `move` already carries a whole `LayoutHint`, and `layer` lives on one — so
+ * restacking is the command that already exists, applied to a hint with a
+ * different `layer`. Its inverse comes for free and is exact: `move` back to the
+ * previous hint, or `unsetLayout` for a node that never had one. That is the
+ * same reasoning `duplicateNodes` uses for reaching for `addNode` rather than
+ * minting a `duplicate`.
+ *
+ * The consequence worth knowing is that a restack is a LAYOUT edit, all the way
+ * down. `canonicalDesignForm` excludes `layout`, so bringing a node forward
+ * reports nothing in the diff and costs no solve-cache miss — the same as
+ * dragging it, and for the same reason: neither changes what was designed.
+ *
+ * Pure, and its own module rather than more of `keyboard-controls`: no key does
+ * this, and `deleteSelection` and friends only live over there because that was
+ * the only caller until the context menu arrived.
+ */
+
+/** Higher paints in front. Absent is zero, which is what an untouched board is. */
+const layerOf = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+
+interface Restack {
+  commands: Command[];
+  label: string;
+}
+
+const countedAs = (count: number): string => (count === 1 ? "a node" : `${String(count)} nodes`);
+
+/**
+ * The moves that put `selection` at one end of the stack, or nothing if it is
+ * already there.
+ *
+ * `toFront` decides which end. Both directions keep the selection's own relative
+ * order — three nodes brought forward arrive in front in the order they were
+ * already in, rather than collapsing onto one layer where document order would
+ * silently re-sort them.
+ *
+ * Returns nothing when the selection is ALREADY at that end, which is what stops
+ * a second Bring to Front from writing a history entry that changes no pixel.
+ * Asked of the PAINT ORDER rather than of the layer numbers, because the layers
+ * do not answer it: everything on a fresh board shares layer zero and document
+ * order decides which of them is in front, so `layer` alone would call the
+ * front-most node "not yet in front" and hand back a move that changes nothing.
+ */
+const restack = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string> },
+  toFront: boolean,
+): Restack | undefined => {
+  const placed = placedNodes(design);
+  const moving = placed.filter(({ node }) => selection.nodes.has(node.id));
+
+  // Nothing to be in front OF — a selection of everything is already at both ends.
+  if (moving.length === 0 || moving.length === placed.length) return undefined;
+
+  const end = toFront ? placed.slice(-moving.length) : placed.slice(0, moving.length);
+  if (end.every(({ node }) => selection.nodes.has(node.id))) return undefined;
+
+  const stayingLayers = placed
+    .filter(({ node }) => !selection.nodes.has(node.id))
+    .map(({ node }) => layerOf(design, node.id));
+
+  const base = toFront
+    ? Math.max(...stayingLayers) + 1
+    : Math.min(...stayingLayers) - moving.length;
+
+  return {
+    commands: moving.map(({ node, position }, index): Command => {
+      // Spread first so a hint carrying renderer extras keeps them — `LayoutHint`
+      // is a loose object on purpose. `position` IS the hint when there is one, and
+      // the resolved fallback when there is not, which is why this needs no branch.
+      const hint = design.layout?.[node.id];
+      return {
+        op: "move",
+        nodeId: node.id,
+        to: { ...hint, x: position.x, y: position.y, layer: base + index },
+      };
+    }),
+    label: `${toFront ? "brought" : "sent"} ${countedAs(moving.length)} to the ${
+      toFront ? "front" : "back"
+    }`,
+  };
+};
+
+/** In front of everything else, keeping the selection's own order. */
+export const bringNodesToFront = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string> },
+): Restack | undefined => restack(design, selection, true);
+
+/** Behind everything else, keeping the selection's own order. */
+export const sendNodesToBack = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string> },
+): Restack | undefined => restack(design, selection, false);

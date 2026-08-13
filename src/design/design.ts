@@ -5,6 +5,24 @@ import { bySegment, NumericValue, SchemaFileBase } from "@/shared/lib/primitives
 export const LayoutHint = z.looseObject({
   x: z.number(),
   y: z.number(),
+  /**
+   * Which layer the node paints in. Higher is in front; absent is zero, so a
+   * board nobody has restacked is entirely on layer zero and paints in document
+   * order.
+   *
+   * **Layout, not semantics** — invariant 5 bans z-order from the semantic model
+   * and this is the sidecar it points at, alongside `x` and `y`. Delete `layout`
+   * and every node falls back to layer zero, which is a valid, simulable design;
+   * `canonicalDesignForm` excludes it, so restacking costs no solve-cache miss
+   * and reports nothing in the diff, exactly like a drag.
+   *
+   * It is the ONLY channel that can express "in front". Under a square-on camera
+   * every ground point shares one depth, so overlap resolves by paint order and
+   * nothing spatial can carry the answer — see `CLAUDE.md`, "Square-on camera".
+   * `placedNodes` is where this becomes an order, so the painter and the picker
+   * read it from one place.
+   */
+  layer: z.number().optional(),
   /** Renderer-specific extras (grid cell, sprite variant, collapsed state). */
 });
 export type LayoutHint = z.infer<typeof LayoutHint>;

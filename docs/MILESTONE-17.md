@@ -657,6 +657,79 @@ they cannot come back.
 
 ---
 
+## Found while verifying the context menu — the renderer had no per-node z-order
+
+Not presence work, and recorded here because this is where it was found: duplicating a node
+puts a copy 40 units off the original, which is the first time two cards reliably overlap.
+The copy's card drew over the original, and the original's TEXT drew over the copy's card.
+
+The cause was one layer per KIND of mark rather than one per node. `board-view` held a
+`nodes` Graphics carrying every card, an `icons` container carrying every glyph and a
+`labels` container carrying every word, drawn in that order — so the pass structure was "all
+cards, then all icons, then all text", and z-order inside a Pixi container is child order.
+Whichever node's text happened to be added first won against every card behind it.
+
+**Each node now owns a `Container`** — `NodeStage` in `graph-layer.ts`, holding that node's
+card `Graphics` at child zero and its icons and labels above it. `renderIcons` and
+`renderLabels` take a `containerFor(subjectId)` lookup instead of one shared container, which
+is also what let the edge badges keep a shared layer of their own: an edge's glyph is not a
+node's, and it moved DOWN to sit beside the discs `renderEdges` draws, where it was floating
+over cards whose disc was hidden behind them.
+
+Two things fell out of the restructure, both worth keeping:
+
+- **Eviction stopped needing its parent.** Pixi v8's `destroy()` calls `removeFromParent()`
+  itself, so the three pools can evict in any order without one of them reaching into a
+  container another has already destroyed. The `removeChild` beside each `destroy` is gone.
+- **Per-node dirty redraw is now expressible.** Every card used to share one `Graphics`, so
+  one changed node meant rebuilding the geometry for all of them. Nothing exploits that yet.
+
+Cost was measured after the fact rather than gated on, deliberately: the alternative was
+scoping a benchmark before a fix for a visible bug.
+
+## Layers, and why they are layout
+
+The overlap fix makes paint order correct; it does not make it CHOOSABLE. Two overlapping
+cards still resolve by document order, which is not something a user can address. So the
+context menu grew **Bring to Front** and **Send to Back**, and `LayoutHint` grew `layer`.
+
+Three decisions in that, none of them obvious:
+
+**It is layout, not semantics.** Invariant 5 bans z-order from the semantic model by name.
+`layer` is in the sidecar beside `x` and `y`, so deleting `layout` drops every node to layer
+zero and leaves a valid, simulable design. `canonicalDesignForm` excludes `layout`, so a
+restack reports nothing in the diff and costs no solve-cache miss — exactly like a drag, and
+for the same reason.
+
+The alternative — reordering `design.nodes` — was rejected on the same grounds and would
+have been silently broken: the canonical form SORTS arrays of id-bearing elements, so a pure
+reorder produces an identical form. The diff would have reported no change to a document
+that had changed.
+
+**No `setLayer` command.** `move` already carries a whole `LayoutHint`, so a restack is the
+command that already exists applied to a hint with a different `layer` — and its inverse is
+exact and free. Same reasoning `duplicateNodes` uses for reaching for `addNode`.
+
+**`placedNodes` is the single ordering authority.** It sorts by layer, stably, so ties fall
+back to document order and a board nobody has restacked behaves exactly as before. Both the
+painter and the picker already walked that list, so neither needed to learn about layers —
+and the far-to-near re-sort in `renderableNodes` was DELETED rather than left: square-on it
+sorted a constant, so it survived as a stable no-op, and a no-op that would silently outrank
+the layer if depth ever varied again is worse than no sort at all.
+
+"Already at that end" is asked of the paint order, not of the layer numbers — everything on
+a fresh board shares layer zero, so the layers alone would call the front-most node "not yet
+in front" and write a history entry that changes no pixel.
+
+`tests/node-layers.test.ts` covers it, plus one in `tests/picking.test.ts` pinning that a
+higher layer wins the POINTER too — the painter/picker agreement is the thing that would
+break quietly.
+
+Still open: a **layers panel**, Figma-style, listing nodes in paint order with direct
+reordering. `layer` is the field it would drive; nothing else is needed for it to exist.
+
+---
+
 ## Done when
 
 - Two browsers, two accounts, one design: cursors move live, presence shows who is in the

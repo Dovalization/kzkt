@@ -69,6 +69,18 @@ disagreement, it's rework.
 5. **Layout is a sidecar.** Deleting `design.layout` entirely must leave a valid,
    simulable design. No renderer state in the semantic model — no sprite coords, no
    pixel offsets, no z-order.
+
+   Paint order is the case worth naming, because it looks like a violation and is not.
+   `LayoutHint.layer` says which node draws in front, and it lives in the sidecar
+   beside `x` and `y`: drop `layout` and every node falls to layer zero, which is a
+   valid design that paints in document order. What the invariant forbids is z-order
+   in the SEMANTIC model — and the tempting version of that, reordering `design.nodes`,
+   is also the broken one: `canonicalDesignForm` sorts arrays of id-bearing elements,
+   so a pure reorder produces an identical form and the diff would report no change to
+   a document that had changed. `placedNodes` is the one place a layer becomes an
+   order, which is what stops the painter and the picker disagreeing.
+   `docs/MILESTONE-17.md`
+
 6. **Every design is always simulable.** No required fields, no validation gates, no
    "configure this node before continuing." Incompleteness lowers confidence, never
    availability.

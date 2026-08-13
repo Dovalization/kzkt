@@ -135,6 +135,22 @@ describe("pickNodeAt", () => {
     expect(pickNodeAt(design, projector, overlap)).toBe("near");
   });
 
+  it("resolves an overlap to the higher LAYER, not to the later node", () => {
+    // Painting and picking both walk `placedNodes`, which is where a layer
+    // becomes an order — so one cannot be restacked without the other. Two
+    // implementations of that would let Bring to Front put a node on top and
+    // leave the pointer hitting whatever used to be there.
+    const design: Design = {
+      ...board(),
+      nodes: [node("far"), node("near")],
+      layout: { far: { x: 0, y: 300, layer: 1 }, near: { x: 0, y: 280 } },
+    };
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const overlap = projector.project({ x: 0, y: 290 });
+
+    expect(pickNodeAt(design, projector, overlap)).toBe("far");
+  });
+
   it("still places a node with no layout entry", () => {
     // `design.layout` is sparse, so an unpositioned node has to be pickable
     // wherever the renderer puts it — the two share `resolvePositions` exactly

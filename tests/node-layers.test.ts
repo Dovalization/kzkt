@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+
+import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
+import { placedNodes } from "@/board/layout";
+import { selectNodes } from "@/board/store";
+import { applyCommands } from "@/design/commands";
+import { canonicalDesignForm } from "@/design/content-hash";
+
+import type { Design, LayoutHint, NodeInstance } from "@/design/design";
+import type { Command } from "@/design/history";
+
+/**
+ * Which node paints in front of which — the document half of it.
+ *
+ * `placedNodes` is the only place that order is decided, so this is also where
+ * the painter and the picker are pinned to one answer: `renderableNodes` passes
+ * this list straight through and `pickAt` reduces over it taking the last on a
+ * tie. A test that a card is drawn over another card would need Pixi; a test
+ * that they arrive in the right ORDER needs none of it.
+ */
+
+const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
+
+const design = (layout: Record<string, LayoutHint>): Design => ({
+  schema: "sdc/design@1",
+  id: "design-1",
+  title: "Layers",
+  nodes: [node("first"), node("second"), node("third")],
+  edges: [],
+  layout,
+});
+
+const FLAT: Record<string, LayoutHint> = {
+  first: { x: 0, y: 0 },
+  second: { x: 40, y: 0 },
+  third: { x: 80, y: 0 },
+};
+
+/** Back to front, which is the order everything downstream consumes. */
+const painted = (document: Design): string[] =>
+  placedNodes(document).map(({ node: each }) => each.id);
+
+const dispatched = (document: Design, plan: { commands: Command[] } | undefined): Design => {
+  if (!plan) throw new Error("expected a restack");
+  return applyCommands(document, plan.commands).design;
+};
+
+describe("placedNodes — paint order", () => {
+  it("is document order on a board nobody has restacked", () => {
+    expect(painted(design(FLAT))).toEqual(["first", "second", "third"]);
+  });
+
+  it("puts a higher layer in front of a lower one", () => {
+    const document = design({ ...FLAT, first: { x: 0, y: 0, layer: 3 } });
+
+    expect(painted(document)).toEqual(["second", "third", "first"]);
+  });
+
+  it("breaks a shared layer on document order, so absent means zero", () => {
+    // The load-bearing half of the sort being stable: `layer: 0` everywhere has
+    // to mean exactly what the board did before layers existed.
+    const document = design({ ...FLAT, second: { x: 40, y: 0, layer: 0 } });
+
+    expect(painted(document)).toEqual(["first", "second", "third"]);
+  });
+
+  it("reads a negative layer as behind an untouched node", () => {
+    const document = design({ ...FLAT, third: { x: 80, y: 0, layer: -1 } });
+
+    expect(painted(document)).toEqual(["third", "first", "second"]);
+  });
+});
+
+describe("bringNodesToFront", () => {
+  it("puts the selection in front of everything else", () => {
+    const document = design(FLAT);
+    const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
+
+    expect(painted(after)).toEqual(["second", "third", "first"]);
+  });
+
+  it("keeps the selection's own order when several move together", () => {
+    const document = design(FLAT);
+    const after = dispatched(
+      document,
+      bringNodesToFront(document, selectNodes(["first", "second"])),
+    );
+
+    expect(painted(after)).toEqual(["third", "first", "second"]);
+  });
+
+  it("does nothing to a selection already in front", () => {
+    const document = design({ ...FLAT, third: { x: 80, y: 0, layer: 2 } });
+
+    expect(bringNodesToFront(document, selectNodes(["third"]))).toBeUndefined();
+  });
+
+  it("does nothing to the last node of a flat board, which is already in front", () => {
+    // The case layer numbers cannot answer: every node here is on layer zero and
+    // `third` paints in front purely because document order broke the tie. Asking
+    // the layers would call it "not yet in front" and write a no-op edit.
+    const document = design(FLAT);
+
+    expect(bringNodesToFront(document, selectNodes(["third"]))).toBeUndefined();
+  });
+
+  it("moves a front-most node that another node is not behind", () => {
+    // The other half of that: `third` paints last, but `first` and `third`
+    // together do not occupy the front — `second` is between them.
+    const document = design(FLAT);
+    const after = dispatched(
+      document,
+      bringNodesToFront(document, selectNodes(["first", "third"])),
+    );
+
+    expect(painted(after)).toEqual(["second", "first", "third"]);
+  });
+
+  it("does nothing when everything is selected", () => {
+    const document = design(FLAT);
+
+    expect(bringNodesToFront(document, selectNodes(["first", "second", "third"]))).toBeUndefined();
+  });
+
+  it("does nothing for an empty selection", () => {
+    expect(bringNodesToFront(design(FLAT), selectNodes([]))).toBeUndefined();
+  });
+
+  it("names what it did, for the history entry", () => {
+    const document = design(FLAT);
+
+    expect(bringNodesToFront(document, selectNodes(["first"]))?.label).toBe(
+      "brought a node to the front",
+    );
+    expect(bringNodesToFront(document, selectNodes(["first", "second"]))?.label).toBe(
+      "brought 2 nodes to the front",
+    );
+  });
+});
+
+describe("sendNodesToBack", () => {
+  it("puts the selection behind everything else", () => {
+    const document = design(FLAT);
+    const after = dispatched(document, sendNodesToBack(document, selectNodes(["third"])));
+
+    expect(painted(after)).toEqual(["third", "first", "second"]);
+  });
+
+  it("keeps the selection's own order when several move together", () => {
+    const document = design(FLAT);
+    const after = dispatched(document, sendNodesToBack(document, selectNodes(["second", "third"])));
+
+    expect(painted(after)).toEqual(["second", "third", "first"]);
+  });
+
+  it("does nothing to a selection already at the back", () => {
+    const document = design(FLAT);
+
+    expect(sendNodesToBack(document, selectNodes(["first"]))).toBeUndefined();
+  });
+
+  it("names what it did, for the history entry", () => {
+    expect(sendNodesToBack(design(FLAT), selectNodes(["third"]))?.label).toBe(
+      "sent a node to the back",
+    );
+  });
+});
+
+describe("a restack as a document edit", () => {
+  it("moves the node without moving it — the position is untouched", () => {
+    const document = design(FLAT);
+    const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
+
+    expect(after.layout?.first).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("keeps whatever else the hint was carrying", () => {
+    // `LayoutHint` is a loose object on purpose — a second renderer's own keys
+    // must survive an edit made by this one.
+    const document = design({ ...FLAT, first: { x: 0, y: 0, gridCell: "A1" } });
+    const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
+
+    expect(after.layout?.first).toMatchObject({ gridCell: "A1" });
+  });
+
+  it("gives a node with no hint at all the position it was already drawn at", () => {
+    // `layout` is sparse, so restacking has to pin the fallback rather than drop
+    // the node to the origin — `move` needs a whole hint and there is only one
+    // right answer for where.
+    const document: Design = { ...design(FLAT), layout: { third: { x: 80, y: 0 } } };
+    const placedFirst = placedNodes(document).find(({ node: each }) => each.id === "first");
+    const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
+
+    expect(after.layout?.first).toMatchObject({ ...placedFirst?.position });
+  });
+
+  it("changes nothing semantic, so the diff and the solve cache ignore it", () => {
+    // Layout, not semantics — invariant 5. The same property a drag has, and the
+    // reason restacking needs no new command: it is a `move`.
+    const document = design(FLAT);
+    const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
+
+    expect(canonicalDesignForm(after)).toBe(canonicalDesignForm(document));
+  });
+
+  it("is undone exactly, back to the order it started in", () => {
+    const document = design({ ...FLAT, first: { x: 0, y: 0, layer: 5 } });
+    const plan = bringNodesToFront(document, selectNodes(["second", "third"]));
+    if (!plan) throw new Error("expected a restack");
+
+    const applied = applyCommands(document, plan.commands);
+    const reverted = applyCommands(applied.design, [applied.inverse]);
+
+    expect(painted(reverted.design)).toEqual(painted(document));
+    expect(reverted.design.layout).toEqual(document.layout);
+  });
+});
