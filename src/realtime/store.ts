@@ -9,6 +9,7 @@ import {
 } from "@/realtime/message";
 
 import type { Command } from "@/design/history";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The browser's half of a room: one socket, and who else is in it.
@@ -41,6 +42,12 @@ const CURSOR_INTERVAL_MS = 200;
 
 /** Backoff between reconnect attempts, in ms. Flat after the last one. */
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
+
+/**
+ * The throttle slot the traffic model shares with relayed commands. Safe
+ * alongside them because a command's key is its `ref`, and a ref is a UUID.
+ */
+const WORKLOAD_KEY = "workload";
 
 export type RealtimeStatus =
   /**
@@ -75,6 +82,11 @@ export interface RealtimeState {
    * is what the `persisted` report later ties a position to.
    */
   relay: (ref: string, command: Command, label: string) => void;
+  /**
+   * Send the traffic model for everyone to adopt. Whole and last-write-wins —
+   * it has no position, because it is not part of the document (invariant 4).
+   */
+  relayWorkload: (workload: WorkloadSpec) => void;
   /** Report what Postgres assigned, once a save has returned. */
   reportPersisted: (entries: readonly PersistedEntry[]) => void;
   requestLock: (entityId: string) => void;
@@ -100,6 +112,12 @@ export interface RealtimeOptions {
   onCommand: (ref: string, command: Command, label: string) => void;
   /** Positions for commands already applied — file them into the log. */
   onPersisted: (entries: readonly PersistedEntry[]) => void;
+  /**
+   * Somebody else's traffic model, to adopt wholesale. Never this client's own:
+   * an echo is recognised on the way in, unlike a command, where the receiver
+   * has a `ref` to match and a log entry to reconcile.
+   */
+  onWorkload?: (workload: WorkloadSpec) => void;
   /**
    * The gap was wider than the replay buffer, so nobody can say what was
    * missed. The caller refetches the document.
@@ -277,6 +295,31 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         return;
       }
 
+      if (message.kind === "workload") {
+        const encoded = JSON.stringify(message.workload);
+        const known = live.relayed.get(WORKLOAD_KEY);
+        // Ours, come back around — the channel carries it to its own sender.
+        // Already applied here before it went out, so there is nothing to do.
+        if (known?.encoded === encoded) return;
+
+        /*
+         * Recorded as what is on the wire, so applying it below cannot bounce
+         * it back out. Skipped while a trailing send is pending: this client is
+         * mid-drag, and overwriting the payload that timer is holding would
+         * publish somebody else's value under our own hand.
+         *
+         * `sentAt: 0` because THIS CLIENT did not send anything. The throttle
+         * governs how often we publish, so starting its clock on somebody
+         * else's message would make the next local change wait out a window it
+         * never earned.
+         */
+        if (known?.trailing == null) {
+          live.relayed.set(WORKLOAD_KEY, { encoded, sentAt: 0, trailing: null });
+        }
+        options.onWorkload?.(message.workload);
+        return;
+      }
+
       options.onCommand(message.ref, message.command, message.label);
     };
 
@@ -343,6 +386,47 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
     };
 
     /**
+     * Leading edge, then at most once per interval, then a trailing frame.
+     *
+     * `dispatch` fires at pointer rate during a drag, so an unthrottled relay
+     * would put ~120Hz of full payloads on a socket whose cursor budget is 5Hz.
+     * Leading edge keeps a discrete change — a stepper click, an insertion — at
+     * one publish with no added latency; the trailing frame guarantees the
+     * final state of a drag always lands.
+     *
+     * Idempotent by design: a key whose payload has not moved is dropped, so a
+     * caller can re-offer everything pending on every store change without
+     * having to track what it already sent.
+     *
+     * Keyed by a command's `ref` or by `WORKLOAD_KEY`, which cannot collide:
+     * refs are UUIDs.
+     */
+    const publishThrottled = (key: string, encoded: string, publish: (encoded: string) => void) => {
+      const known = live.relayed.get(key);
+      if (known?.encoded === encoded) return;
+
+      const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
+      if (elapsed >= CURSOR_INTERVAL_MS) {
+        live.relayed.set(key, { encoded, sentAt: Date.now(), trailing: null });
+        publish(encoded);
+        return;
+      }
+
+      // Inside the window: hold the newest payload and let one timer send it.
+      // `known` is defined here — `elapsed` is only finite when it is.
+      if (known === undefined) return;
+      if (known.trailing !== null) clearTimeout(known.trailing);
+      known.trailing = setTimeout(() => {
+        const latest = live.relayed.get(key);
+        if (latest === undefined) return;
+        latest.sentAt = Date.now();
+        latest.trailing = null;
+        publish(latest.encoded);
+      }, CURSOR_INTERVAL_MS - elapsed);
+      known.encoded = encoded;
+    };
+
+    /**
      * One timer, latest-position-wins — rather than a queue of frames.
      *
      * A queue would deliver a trail of stale positions after a fast drag, which
@@ -370,44 +454,28 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.pendingCursor = { at };
       },
 
-      /*
-       * Leading edge, then at most once per interval, then a trailing frame.
-       *
-       * `dispatch` fires at pointer rate during a drag, so an unthrottled relay
-       * would put ~120Hz of full command payloads on a socket whose cursor
-       * budget is 5Hz. Leading edge keeps a discrete edit — a stepper click, an
-       * insertion — at one publish with no added latency; the trailing frame
-       * guarantees the final position of a drag always lands.
-       *
-       * Idempotent by design: a ref whose payload has not moved is dropped, so
-       * the seam can re-offer the whole pending list on every store change
-       * without having to track what it already sent.
-       */
       relay: (ref, command, label) => {
-        const encoded = JSON.stringify({ command, label });
-        const known = live.relayed.get(ref);
-        if (known?.encoded === encoded) return;
-
-        const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
-        if (elapsed >= CURSOR_INTERVAL_MS) {
-          live.relayed.set(ref, { encoded, sentAt: Date.now(), trailing: null });
-          send({ kind: "command", ref, command, label });
-          return;
-        }
-
-        // Inside the window: hold the newest payload and let one timer send it.
-        // `known` is defined here — `elapsed` is only finite when it is.
-        if (known === undefined) return;
-        if (known.trailing !== null) clearTimeout(known.trailing);
-        known.trailing = setTimeout(() => {
-          const latest = live.relayed.get(ref);
-          if (latest === undefined) return;
-          latest.sentAt = Date.now();
-          latest.trailing = null;
-          const held = JSON.parse(latest.encoded) as { command: Command; label: string };
+        publishThrottled(ref, JSON.stringify({ command, label }), (encoded) => {
+          const held = JSON.parse(encoded) as { command: Command; label: string };
           send({ kind: "command", ref, command: held.command, label: held.label });
-        }, CURSOR_INTERVAL_MS - elapsed);
-        known.encoded = encoded;
+        });
+      },
+
+      /*
+       * The traffic model, on the same throttle as an edit and for the same
+       * reason: the read/write split is a range input, so dragging it fires at
+       * pointer rate.
+       *
+       * Whole rather than a delta — it is last-write-wins on the wire, matching
+       * what the column already does. Dropping an unchanged payload is what
+       * stops a received workload bouncing straight back out: applying one
+       * moves the document, the seam re-offers it, and it is recognised as the
+       * value already on the wire.
+       */
+      relayWorkload: (workload) => {
+        publishThrottled(WORKLOAD_KEY, JSON.stringify(workload), (encoded) => {
+          send({ kind: "workload", workload: JSON.parse(encoded) as WorkloadSpec });
+        });
       },
 
       reportPersisted: (entries) => {

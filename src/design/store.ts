@@ -226,6 +226,19 @@ export interface DesignStoreState {
   redo: () => void;
   setWorkload: (workload: WorkloadSpec) => void;
   /**
+   * Somebody else's traffic model, adopted wholesale.
+   *
+   * Separate from `setWorkload` for the reason `applyRemotePreview` is separate
+   * from `dispatch`: a viewer may not CHANGE the workload, but must still see
+   * it change. Routing this through the gated setter would refuse it and put a
+   * "you don't have permission" toast in front of someone who did nothing.
+   *
+   * No merge and no inverse. The workload is not part of the Design (invariant
+   * 4), so it has no position to order against — last write wins here exactly
+   * as it does in the column.
+   */
+  applyRemoteWorkload: (workload: WorkloadSpec) => void;
+  /**
    * Everything up to `logPosition` is now on the server. Monotonic — a save
    * that lands out of order cannot walk it backwards and re-send entries that
    * are already written.
@@ -694,6 +707,10 @@ export function createDesignStore(
           rejectReadOnly("change the traffic model");
           return;
         }
+        set({ workload });
+      },
+
+      applyRemoteWorkload: (workload) => {
         set({ workload });
       },
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRealtimeStore, otherUsersInRoom, roomUrl } from "@/realtime/store";
 
 import type { ClientMessage, ServerMessage } from "@/realtime/message";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * The client seam, driven with no browser and no network.
@@ -43,6 +44,8 @@ const sockets: FakeSocket[] = [];
 const previewed: { ref: string; label: string }[] = [];
 /** Positions, once their writer's save landed. */
 const confirmed: number[] = [];
+/** Traffic models adopted from somebody else, in arrival order. */
+const adoptedWorkloads: WorkloadSpec[] = [];
 const reloads = { count: 0 };
 
 /**
@@ -54,6 +57,7 @@ const store = (url: string | null = "ws://test/rooms/d1", initialLogPosition = 0
     initialLogPosition,
     onCommand: (ref, _command, label) => previewed.push({ ref, label }),
     onPersisted: (entries) => confirmed.push(...entries.map((each) => each.logPosition)),
+    onWorkload: (workload) => adoptedWorkloads.push(workload),
     onMustReload: () => {
       reloads.count += 1;
     },
@@ -85,6 +89,7 @@ beforeEach(() => {
   sockets.length = 0;
   previewed.length = 0;
   confirmed.length = 0;
+  adoptedWorkloads.length = 0;
   reloads.count = 0;
 });
 
@@ -308,6 +313,98 @@ describe("the relay budget", () => {
     realtime.getState().relay("ref-2", { op: "setReplicas", nodeId: "api", replicas: 3 }, "scaled");
 
     expect(latest().sent).toHaveLength(2);
+    realtime.getState().disconnect();
+  });
+});
+
+/**
+ * The traffic model is persisted but is not a `Command`, so nothing in the
+ * command path carries it — two people editing one saved value saw different
+ * numbers until a reload. It travels as its own kind, whole and
+ * last-write-wins, because it has no position to order against (invariant 4).
+ */
+describe("the traffic model", () => {
+  const workloadAt = (rps: number): WorkloadSpec => ({
+    rps,
+    segments: [{ id: "s1", label: "User traffic", source: "client", rate: { share: 1 } }],
+  });
+
+  it("goes out whole", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    realtime.getState().relayWorkload(workloadAt(100));
+
+    expect(latest().sent).toEqual([{ kind: "workload", workload: workloadAt(100) }]);
+    realtime.getState().disconnect();
+  });
+
+  /** The read/write split is a range input, so dragging it fires at pointer rate. */
+  it("collapses a drag to one leading frame and one trailing", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    for (const rps of [10, 20, 30, 40]) realtime.getState().relayWorkload(workloadAt(rps));
+    expect(latest().sent).toHaveLength(1);
+
+    vi.advanceTimersByTime(200);
+
+    expect(latest().sent).toHaveLength(2);
+    expect(latest().sent.at(-1)).toMatchObject({ kind: "workload", workload: { rps: 40 } });
+    realtime.getState().disconnect();
+  });
+
+  it("adopts somebody else's", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({ kind: "workload", connectionId: "them", workload: workloadAt(250) });
+
+    expect(adoptedWorkloads).toEqual([workloadAt(250)]);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * The channel carries a workload back to its own sender, exactly as it does a
+   * command. Applying that echo would be harmless but pointless; what matters
+   * is the pair below it, where adopting one must not send it straight back.
+   */
+  it("ignores its own, come back around", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().relayWorkload(workloadAt(100));
+
+    latest().deliver({ kind: "workload", connectionId: "me", workload: workloadAt(100) });
+
+    expect(adoptedWorkloads).toEqual([]);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * The loop this would otherwise be. Adopting a workload moves the document,
+   * the seam re-offers it, and it has to be recognised as the value already on
+   * the wire — or two clients trade the same payload forever.
+   */
+  it("does not send back one it just adopted", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    latest().deliver({ kind: "workload", connectionId: "them", workload: workloadAt(250) });
+    realtime.getState().relayWorkload(workloadAt(250));
+    vi.advanceTimersByTime(1_000);
+
+    expect(latest().sent).toEqual([]);
+    realtime.getState().disconnect();
+  });
+
+  it("still sends a change made on top of one it adopted", () => {
+    const realtime = store();
+    latest().onopen?.();
+    latest().deliver({ kind: "workload", connectionId: "them", workload: workloadAt(250) });
+
+    realtime.getState().relayWorkload(workloadAt(300));
+
+    expect(latest().sent).toEqual([{ kind: "workload", workload: workloadAt(300) }]);
     realtime.getState().disconnect();
   });
 });

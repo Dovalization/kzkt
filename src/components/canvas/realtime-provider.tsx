@@ -95,6 +95,14 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
         design.getState().confirmRemote(entries);
       },
       /**
+       * Not `setWorkload`: that one refuses a viewer, and a viewer watching the
+       * traffic model change did not change it. Same split as
+       * `applyRemotePreview` against `dispatch`.
+       */
+      onWorkload: (workload) => {
+        design.getState().applyRemoteWorkload(workload);
+      },
+      /**
        * The gap was wider than the replay buffer. Refetching the route is the
        * cheapest correct answer — the server component re-reads the design and
        * its history window, which is exactly the state a fresh join has.
@@ -147,6 +155,16 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       }
       if (state.lastPersisted !== previous.lastPersisted) {
         store.getState().reportPersisted(state.lastPersisted);
+      }
+      /*
+       * The traffic model is persisted but is NOT a command, so nothing above
+       * carries it — which is why two people editing one saved value saw
+       * different numbers until a reload. Offered whole on every change; the
+       * relay drops it when the payload has not moved, which is also what stops
+       * one just received from going straight back out.
+       */
+      if (state.workload !== previous.workload) {
+        store.getState().relayWorkload(state.workload);
       }
     });
 

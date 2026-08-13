@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { Command } from "@/design/history";
+import { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * What travels on a design's channel (`docs/MILESTONE-17.md`).
@@ -136,6 +137,21 @@ export const ClientMessage = z.discriminatedUnion("kind", [
    * `pendingHistory` — several commands can land in one transaction.
    */
   z.object({ kind: z.literal("persisted"), entries: z.array(PersistedEntry) }),
+  /**
+   * The whole traffic model, replaced.
+   *
+   * **Not a `command`, and that is the point.** The workload is not part of the
+   * Design (invariant 4) — it is a pinned input to `solve()` — so it has no
+   * `Command`, no log position and no inverse, which is the decision
+   * `workload-panel.tsx` records and this does not reopen. What it does have is
+   * a persisted column, and that is exactly why it needs to travel: two people
+   * were editing one saved value and seeing different numbers until a reload.
+   *
+   * Whole rather than a delta, because there is nothing to rebase onto. No
+   * position means no ordering, so this is last-write-wins on the wire, which
+   * is what `saveDesign` already does with the column.
+   */
+  z.object({ kind: z.literal("workload"), workload: WorkloadSpec }),
   /** Ask for, refresh, or give up a lock on one entity. */
   z.object({
     kind: z.literal("lock"),
@@ -199,6 +215,22 @@ export const ServerMessage = z.discriminatedUnion("kind", [
     kind: z.literal("persisted"),
     connectionId: z.string(),
     entries: z.array(PersistedEntry),
+  }),
+  /**
+   * Somebody changed the traffic model. Carries `connectionId` like the rest,
+   * even though nothing filters on it: a workload is published to the whole
+   * channel including its sender, exactly as a command is, and the sender
+   * recognising its own echo is the receiver's job.
+   *
+   * Liveness only — deliberately NOT buffered for a resume. There is no
+   * position to resume from, and a client that reconnects past the buffer
+   * refetches the design, whose row carries the workload. Replaying a stale
+   * one over a fresher save would be the only way this could do harm.
+   */
+  z.object({
+    kind: z.literal("workload"),
+    connectionId: z.string(),
+    workload: WorkloadSpec,
   }),
   /**
    * Who holds what. Sent as the whole map rather than a delta: it is small, it

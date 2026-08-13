@@ -182,6 +182,24 @@ export async function openSession(
     }
 
     /*
+     * The traffic model, whole.
+     *
+     * Published like a cursor rather than buffered like a command: it has no
+     * position, so there is nothing for a resume to replay it in order WITH,
+     * and a client that reconnects refetches the design whose row already
+     * carries it. Below the viewer gate, so a viewer changing the traffic model
+     * reaches nobody — the same defence in depth a command gets.
+     */
+    if (message.kind === "workload") {
+      await room.publish(designId, {
+        kind: "workload",
+        connectionId: self.connectionId,
+        workload: message.workload,
+      });
+      return;
+    }
+
+    /*
      * Ordering: the writer reporting what Postgres assigned.
      *
      * Taken on trust in the same sense the command above is — this connection
