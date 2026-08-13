@@ -593,6 +593,70 @@ looks exactly like a relay that does not work. Restart it after touching `src/re
 
 ---
 
+## Step 6 — the two-session run, 2026-08-13
+
+Recorded the way Phase 14's was: in the server log and the database, not only on screen.
+Two accounts on one design — Guilherme (owner) on `localhost:3000`, Bob Mercer (editor) on
+`127.0.0.1:3000`, which is what `allowedDevOrigins` and the hostname-from-the-page rule in
+`roomUrl` exist for.
+
+**It found three bugs that 1288 unit tests did not**, and that is the finding worth keeping.
+All three were in the seams between parts that each had their own passing tests.
+
+### Verified
+
+| Claim                                  | Evidence                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A command relays and is confirmed      | Guilherme dispatched `scaled to 11`; Bob reached `replicas: 11`, `pendingRemote: 0`, `persistedThrough: 41` |
+| Selecting claims, deselecting releases | Bob selected → Redis `locks` held `9ec7f77d… → 14e0f399…:1786588205596`; deselect emptied the hash          |
+| A held node refuses selection, by name | Guilherme's click left the selection empty and raised **"Bob Mercer is editing this"**                      |
+| A held node refuses a dispatch too     | Replica stepper: **"Bob Mercer is editing this / Your change wasn't applied"**, `replicas` unchanged at 77  |
+| An undo relays as an ordinary command  | Position 44 `undid scaled to 33` reached Bob live, then landed in his log at the same position              |
+| Order is `logPosition`                 | Both clients' logs read `43 scaled to 33`, `44 undid scaled to 33`, `45 scaled to 55` — matching Postgres   |
+| The traffic model relays               | `rps` 4242 and 1111 propagated both ways and settled, with no ping-pong                                     |
+| A disconnect leaves no stuck lock      | Closing Bob's tab emptied the Redis lock hash and cleared Guilherme's view within a second                  |
+| Presence drains on close               | With the last tab closed, `presence` and `participants` both reach 0 and stay there                         |
+
+### What it broke, in the order it broke
+
+**An undo reached nobody.** Applied locally, written to Postgres, never relayed —
+`reverseTopOf` minted no ref, and both `pendingRelay` and `persistedPatch` find an entry BY
+its ref. Autosave was unaffected, because `pendingHistory` needs none, which is why the
+database was right the whole time and only the other screen was wrong. **Position 42 of the
+test design is one of these**: `undid scaled to 11`, written and never relayed.
+
+**`router.refresh()` recovered nothing.** The store is built once from the `scene` prop and
+ignored a fresh one, so both recovery paths — the resume gap and the stale save — fetched the
+right document and went on displaying the stale one. `reseed` was the other half, written and
+never called. Wiring it up also surfaced that it set `base` to the incoming design rather than
+the seed's, which would have made `designAt` replay from the wrong end.
+
+**A closed tab kept heartbeating.** Two sessions stayed in the roster indefinitely, writing a
+heartbeat every ten seconds after their tabs were gone. The presence TTL could not collect
+them because it is pushed out by that same heartbeat — the ghost kept resetting the thing meant
+to collect it. Noticed as "three Guilhermes in Bob's screen", which is the kind of thing only a
+person watching a real screen reports.
+
+### Still owed
+
+- **The resume paths, both of them.** The server half is covered in `tests/db/room.db.test.ts`
+  ("returns what a client missed" and "gives up when the client is older than the buffer
+  reaches") and the client half in `tests/realtime-store.test.ts`, but the two have never been
+  run against each other over a real socket. `window.realtimeStore` was added in development
+  precisely for this: neither a reconnect nor a gap is reachable by clicking.
+- **A viewer's session**, and a socket refused against a design with no role on it.
+- **The denial-after-optimistic-apply rollback**, still unreproduced. It needs two clients
+  racing for one node inside a single Redis round trip, which is not something hands can do.
+- **A test for `openSession`.** There is no session test file at all, though its own docblock
+  argues it was built to be testable with a fake socket. The ungraceful-close path is exactly
+  what one would cover, and its absence is why the ghost shipped.
+
+Housekeeping: dev Redis held two orphan `room:{id}:seq` keys with no TTL and no code
+referencing them — left by step 2.5 deleting the sequence. Deleted. Nothing writes them, so
+they cannot come back.
+
+---
+
 ## Done when
 
 - Two browsers, two accounts, one design: cursors move live, presence shows who is in the
