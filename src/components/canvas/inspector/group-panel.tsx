@@ -35,7 +35,7 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
  *
  * Deletion has no button here, the same as a node's and an edge's panels —
  * Backspace/Delete on the selection is the one way to remove any of the
- * three, and `keyboard-controls.ts`'s `deletionFor` already reads "dissolve
+ * three, and `keyboard-controls.ts`'s `deleteSelection` already reads "dissolve
  * a group" as the group case of that one gesture.
  */
 export function GroupPanel({ group }: GroupPanelProps) {

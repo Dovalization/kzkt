@@ -8,7 +8,7 @@ import type { Design, NodeInstance } from "@/design/design";
 /**
  * What a pointer-down on a node or a group decides for selection and the
  * drag that follows. Pure, and exported for its own test on the same
- * reasoning `deletionFor` gives — see `tests/keyboard-deletion.test.ts`.
+ * reasoning `deleteSelection` gives — see `tests/keyboard-deletion.test.ts`.
  */
 
 const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
@@ -148,7 +148,7 @@ describe("clickOutcome — group target", () => {
   });
 
   it("still selects a group id the design no longer has, but starts no drag", () => {
-    // A selection outlives what it names, the same reasoning `deletionFor`
+    // A selection outlives what it names, the same reasoning `deleteSelection`
     // filters against — here there is nothing to filter against yet, so the
     // selection is set and the (empty) drag is simply skipped.
     const outcome = clickOutcome(

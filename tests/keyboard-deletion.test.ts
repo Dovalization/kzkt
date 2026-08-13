@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deletionFor, groupingFor } from "@/board/interaction/keyboard-controls";
+import { deleteSelection, groupNodes } from "@/board/interaction/keyboard-controls";
 import { applyCommand } from "@/design/commands";
 
 import type { Design } from "@/design/design";
@@ -37,14 +37,14 @@ const selection = (nodes: string[], edges: string[], groups: string[] = []) => (
   groups: new Set(groups),
 });
 
-describe("deletionFor", () => {
+describe("deleteSelection", () => {
   it("names nothing when the selection is empty", () => {
-    expect(deletionFor(design(), selection([], []))).toBeUndefined();
+    expect(deleteSelection(design(), selection([], []))).toBeUndefined();
   });
 
   it("puts every edge before every node", () => {
     // The ordering rule, and the reason is the next test.
-    const deletion = deletionFor(design(), selection(["api"], ["api-db"]));
+    const deletion = deleteSelection(design(), selection(["api"], ["api-db"]));
 
     expect(deletion?.commands.map((command) => command.op)).toEqual(["removeEdge", "removeNode"]);
   });
@@ -56,7 +56,7 @@ describe("deletionFor", () => {
      * no longer exists — and `requireEdge` throws rather than shrugging. A
      * marquee across two connected nodes produces exactly this selection.
      */
-    const deletion = deletionFor(design(), selection(["api", "db"], ["api-db"]));
+    const deletion = deleteSelection(design(), selection(["api", "db"], ["api-db"]));
     if (!deletion) throw new Error("expected a deletion");
 
     const applied = deletion.commands.reduce(
@@ -69,7 +69,7 @@ describe("deletionFor", () => {
   });
 
   it("cascades the edges of a node deleted on its own", () => {
-    const deletion = deletionFor(design(), selection(["api"], []));
+    const deletion = deleteSelection(design(), selection(["api"], []));
     if (!deletion) throw new Error("expected a deletion");
 
     const applied = deletion.commands.reduce(
@@ -86,52 +86,52 @@ describe("deletionFor", () => {
   it("drops ids the design no longer has", () => {
     // A selection outlives what it names: the history timeline can move the
     // document under one. Unfiltered, this throws in `requireNode`.
-    const deletion = deletionFor(design(), selection(["ghost"], ["vanished"]));
+    const deletion = deleteSelection(design(), selection(["ghost"], ["vanished"]));
 
     expect(deletion).toBeUndefined();
   });
 
   it("keeps the live half of a partly stale selection", () => {
-    const deletion = deletionFor(design(), selection(["api", "ghost"], []));
+    const deletion = deleteSelection(design(), selection(["api", "ghost"], []));
 
     expect(deletion?.commands).toEqual([{ op: "removeNode", nodeId: "api" }]);
   });
 
   it("counts what it deleted, for the history entry", () => {
-    expect(deletionFor(design(), selection(["api"], []))?.label).toBe("deleted 1 node");
-    expect(deletionFor(design(), selection(["api", "db"], ["api-db"]))?.label).toBe(
+    expect(deleteSelection(design(), selection(["api"], []))?.label).toBe("deleted 1 node");
+    expect(deleteSelection(design(), selection(["api", "db"], ["api-db"]))?.label).toBe(
       "deleted 2 nodes · 1 edge",
     );
   });
 
   it("dissolves a selected group rather than deleting it", () => {
-    const deletion = deletionFor(design(), selection([], [], ["zone"]));
+    const deletion = deleteSelection(design(), selection([], [], ["zone"]));
 
     expect(deletion?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
     expect(deletion?.label).toBe("dissolved 1 group");
   });
 
   it("words a mixed selection with both verbs", () => {
-    const deletion = deletionFor(design(), selection(["api"], [], ["zone"]));
+    const deletion = deleteSelection(design(), selection(["api"], [], ["zone"]));
 
     expect(deletion?.label).toBe("deleted 1 node, dissolved 1 group");
   });
 
   it("drops a stale group id the same way it drops stale nodes and edges", () => {
-    const deletion = deletionFor(design(), selection([], [], ["ghost"]));
+    const deletion = deleteSelection(design(), selection([], [], ["ghost"]));
 
     expect(deletion).toBeUndefined();
   });
 });
 
-describe("groupingFor", () => {
+describe("groupNodes", () => {
   it("names nothing for fewer than two nodes", () => {
-    expect(groupingFor(design(), selection(["api"], []), "new-group")).toBeUndefined();
-    expect(groupingFor(design(), selection([], []), "new-group")).toBeUndefined();
+    expect(groupNodes(design(), selection(["api"], []), "new-group")).toBeUndefined();
+    expect(groupNodes(design(), selection([], []), "new-group")).toBeUndefined();
   });
 
   it("boxes two or more selected nodes into a new group", () => {
-    const grouping = groupingFor(design(), selection(["client", "api"], []), "new-group");
+    const grouping = groupNodes(design(), selection(["client", "api"], []), "new-group");
 
     expect(grouping).toEqual({
       command: {
@@ -144,7 +144,7 @@ describe("groupingFor", () => {
   });
 
   it("drops ids the design no longer has before counting", () => {
-    const grouping = groupingFor(design(), selection(["client", "api", "ghost"], []), "new-group");
+    const grouping = groupNodes(design(), selection(["client", "api", "ghost"], []), "new-group");
 
     expect(grouping?.command).toEqual({
       op: "setGroup",
@@ -153,7 +153,7 @@ describe("groupingFor", () => {
   });
 
   it("produces a command `setGroup` accepts", () => {
-    const grouping = groupingFor(design(), selection(["client", "api"], []), "new-group");
+    const grouping = groupNodes(design(), selection(["client", "api"], []), "new-group");
     if (!grouping) throw new Error("expected a grouping");
 
     const applied = applyCommand(design(), grouping.command).design;

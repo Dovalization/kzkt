@@ -26,6 +26,7 @@ import { criticalPathEdges } from "@/simulation/critical-path";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "@/simulation/workload";
 
+import { BoardContextMenu } from "./board-context-menu";
 import { useDesignStore } from "./design-provider";
 import { EdgeHoverTooltip } from "./edge-hover-tooltip";
 import { EdgeStatusTooltip } from "./edge-status-tooltip";
@@ -493,7 +494,7 @@ export function Board() {
   };
 
   return (
-    <div className="board" ref={hostRef}>
+    <BoardContextMenu hostRef={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeStatusTooltip hostRef={hostRef} />
       <EdgeHoverTooltip hostRef={hostRef} />
@@ -509,6 +510,6 @@ export function Board() {
           onDismiss={dismiss}
         />
       )}
-    </div>
+    </BoardContextMenu>
   );
 }

@@ -21,10 +21,10 @@ simultaneous editing starts creating collisions to audit.
 | 2. `src/realtime/` — the client seam                  | done        |
 | 2.5 Three decisions the client seam forced            | settled     |
 | 3. Presence and cursors, rendered in Pixi             | done        |
-| 4. Command relay                                      | pending     |
-| 5. Node locking                                       | in progress |
+| 4. Command relay                                      | done        |
+| 5. Node locking — the lock IS the selection           | done        |
 | 5.5 A node context menu                               | scoped      |
-| 6. Two-session verification                           | pending     |
+| 6. Two-session verification                           | in progress |
 
 ---
 

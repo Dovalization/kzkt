@@ -1,8 +1,12 @@
 import { EMPTY_SELECTION, type InteractionStore, selectGroup } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
+import type { Point } from "@/board/projection";
 import type { Design } from "@/design/design";
 import type { Command } from "@/design/history";
+
+/** Far enough that a copy reads as a second card, not a misaligned first one. */
+const DUPLICATE_OFFSET = 40;
 
 /**
  * Keys, translated into commands.
@@ -81,7 +85,7 @@ const deletionLabel = (nodes: number, edges: number, groups: number): string => 
  * FILTERED against the live design, because a selection outlives what it names:
  * the history timeline can move the document under a selection made before it.
  */
-export const deletionFor = (
+export const deleteSelection = (
   design: Design,
   selection: {
     nodes: ReadonlySet<string>;
@@ -108,14 +112,14 @@ export const deletionFor = (
 
 /**
  * What grouping the selection dispatches, or nothing if there is nothing to
- * group. Pure, for the same reason `deletionFor` is.
+ * group. Pure, for the same reason `deleteSelection` is.
  *
  * Requires two or more nodes, matching `docs/MILESTONE-6.md`'s own "done
  * when": a box around one node says nothing that selecting the node alone
  * doesn't already. `setGroup` itself enforces no minimum — this is a board
  * affordance's choice, not a schema rule.
  */
-export const groupingFor = (
+export const groupNodes = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
   groupId: string,
@@ -133,14 +137,63 @@ export const groupingFor = (
   };
 };
 
+/**
+ * Copies of the selected nodes, offset so they do not land under the originals.
+ * Pure, for the same reason `deleteSelection` is.
+ *
+ * **No new `Command`.** Step 5.5 was scoped believing duplicate needed one, with
+ * an inverse and coalescing semantics of its own; it does not. `addNode` already
+ * carries the whole `NodeInstance` AND its layout, and its inverse is
+ * `removeNode` — so a duplicate is the command that already exists, applied to a
+ * copy under a fresh id. Several of them batch, like every other multi-part edit.
+ *
+ * Edges are NOT copied. "Duplicate this node" is a different request from
+ * "duplicate this subgraph", and guessing which endpoints to rewire has no right
+ * answer for a copy that is not connected to anything yet.
+ *
+ * Params are cloned by reference into a new object, which is safe because every
+ * command that changes one replaces the value rather than mutating it — invariant
+ * 3 keeps params sparse by rewriting, never by editing in place.
+ */
+export const duplicateNodes = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string> },
+  positions: ReadonlyMap<string, Point>,
+  newId: () => string,
+): { commands: Command[]; label: string; nodeIds: string[] } | undefined => {
+  const originals = design.nodes.filter((node) => selection.nodes.has(node.id));
+  if (originals.length === 0) return undefined;
+
+  const copies = originals.map((node) => {
+    const at = positions.get(node.id);
+    const copy = { ...node, id: newId() };
+    return {
+      command: {
+        op: "addNode" as const,
+        node: copy,
+        ...(at === undefined
+          ? {}
+          : { layout: { x: at.x + DUPLICATE_OFFSET, y: at.y + DUPLICATE_OFFSET } }),
+      },
+      id: copy.id,
+    };
+  });
+
+  return {
+    commands: copies.map((each) => each.command),
+    nodeIds: copies.map((each) => each.id),
+    label: originals.length === 1 ? "duplicated a node" : `duplicated ${originals.length} nodes`,
+  };
+};
+
 export function attachKeyboardControls({
   interaction,
   design,
 }: KeyboardControlsOptions): () => void {
   /** Everything selected, removed as ONE history entry. */
-  const deleteSelection = () => {
+  const onDeleteKey = () => {
     const { selection, setSelection } = interaction.getState();
-    const deletion = deletionFor(design.getState().design, selection);
+    const deletion = deleteSelection(design.getState().design, selection);
     if (!deletion) return;
 
     design
@@ -155,9 +208,9 @@ export function attachKeyboardControls({
   };
 
   /** The selected nodes, boxed into a freshly minted group and selected. */
-  const groupSelection = () => {
+  const onGroupKey = () => {
     const { selection, setSelection } = interaction.getState();
-    const grouping = groupingFor(design.getState().design, selection, crypto.randomUUID());
+    const grouping = groupNodes(design.getState().design, selection, crypto.randomUUID());
     if (!grouping) return;
 
     design.getState().dispatch(grouping.command, grouping.label);
@@ -188,13 +241,13 @@ export function attachKeyboardControls({
 
     if (isAccel && event.key.toLowerCase() === "g") {
       event.preventDefault();
-      groupSelection();
+      onGroupKey();
       return;
     }
 
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
-      deleteSelection();
+      onDeleteKey();
     }
   };
 
