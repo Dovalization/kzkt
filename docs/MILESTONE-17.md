@@ -26,6 +26,7 @@ simultaneous editing starts creating collisions to audit.
 | 5.5 A node context menu                               | scoped      |
 | 6. Two-session verification                           | in progress |
 | 7. The resume paths, over a real socket               | done        |
+| 8. A viewer's session, and a refusal with no role     | done        |
 
 ---
 
@@ -642,9 +643,8 @@ person watching a real screen reports.
 
 - ~~The resume paths, both of them, over a real socket.~~ **Done, and they were broken.**
   See below.
-- **A viewer's session** over a real socket, and a connection refused against a design with
-  no role on it. The session's own viewer gate is covered now; what is not is the route
-  deciding a role and refusing the upgrade.
+- ~~A viewer's session over a real socket, and a connection refused with no role.~~ **Done.**
+  See below.
 - **The denial-after-optimistic-apply rollback**, still unreproduced. It needs two clients
   racing for one node inside a single Redis round trip, which is not something hands can do.
 - ~~A test for `openSession`.~~ **Done** — `tests/session.test.ts`, 31 cases over a fake
@@ -920,6 +920,45 @@ tearing down. A third was written and deleted: "a `resumed` came back" passes wi
 the fix, since `receive`'s first `await` suspends either way and the frame lands by the time
 the assertion looks. Second vacuous test this file has produced, and the second caught by
 running the mutation rather than by reading it.
+
+## Step 8 — a viewer's session, over a real socket, 2026-08-13
+
+Signed in as `viewer-test@example.test` through the dev magic link — which prints to the
+`pnpm dev` console when Resend is unconfigured, and is the whole reason a second account
+needs no second GitHub login.
+
+**The socket opens, and the role is `viewer`.** The gate is at the upgrade, not after it.
+
+**Redaction holds on the wire.** Every roster entry the viewer received carried
+`connectionId`, `userId` and `role` and nothing else — no `name`, no `image`. The board drew
+two `?` avatars and "Someone else is here", which is exactly the intended reading: a viewer
+is told a connection exists and gets its colour, and is not told whose it is.
+
+**The write path refuses three times over, and each layer was checked separately.** The
+store's own gate returned `rejection: { reason: "read-only" }` with the document untouched.
+Below it, a `command` relayed straight from the console reached nobody, and a lock request
+was refused — both fall under `openSession`'s viewer gate, which sits above every branch
+except `resume` and `cursor`.
+
+**A connection with no role is refused at the upgrade.** Two designs the account has no
+collaborator row on both failed to open; the one with a `viewer` row opened. `404`, never
+`403`, matching every other read path — an id that answers differently when it exists is an
+enumeration oracle.
+
+### Two things found while doing it, neither a bug in this phase
+
+**Signing out does not close an already-open socket.** Authorisation happens once, at the
+upgrade, so a revoked session keeps its room connection — presence, cursors and relay
+included — until the socket happens to drop. Two owner connections stayed in the roster
+after signing out, and `lsof` confirmed them as genuinely established TCP connections rather
+than ghosts: they were another window's tabs, still holding sockets authorised before the
+sign-out. Worth deciding about rather than inheriting; the shape of a fix is a session
+version the heartbeat re-checks, which is more than this phase should take on.
+
+**The ghost fix holds over real sockets.** Closing those tabs took the presence set to empty
+and the established-connection count to zero, so every session was collected on its close
+event. That is the same property `tests/session.test.ts` pins with a fake socket, confirmed
+against the real one.
 
 ## Done when
 
