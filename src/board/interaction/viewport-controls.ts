@@ -19,7 +19,7 @@ import {
 import { type DesignStore } from "@/design/store";
 
 import { clickOutcome } from "./click-target";
-import { selectionAfterRightClick } from "./context-target";
+import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { hoveredAt } from "./hover-target";
 import { cameraAfterWheel } from "./wheel-camera";
 
@@ -283,16 +283,18 @@ export function attachViewportControls({
   const onContextMenu = (event: MouseEvent) => {
     if (!onBoardSurface(event)) return;
 
-    const hit = pickAt(
-      design.getState().design,
-      components,
-      projector(),
-      localPoint(event),
-      showing(),
-    );
+    const point = localPoint(event);
+    const currentDesign = design.getState().design;
+    const hit = pickAt(currentDesign, components, projector(), point, showing());
     const { selection, setSelection } = interaction.getState();
-    const next = selectionAfterRightClick(hit, selection);
 
+    // The bracket counts as a target, so a right-click in the GAP between two
+    // selected nodes is still about the selection rather than about the board.
+    const next = selectionAfterRightClick(
+      hit,
+      selection,
+      insideSelectionBracket(currentDesign, selection.nodes, projector().unprojectGround(point)),
+    );
     if (next) setSelection(next);
   };
 

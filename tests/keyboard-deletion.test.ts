@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { deleteSelection, groupNodes } from "@/board/interaction/keyboard-controls";
+import {
+  deleteSelection,
+  groupNodes,
+  ungroupSelection,
+} from "@/board/interaction/keyboard-controls";
 import { applyCommand } from "@/design/commands";
 
 import type { Design } from "@/design/design";
@@ -162,5 +166,77 @@ describe("groupNodes", () => {
       "client",
       "api",
     ]);
+  });
+});
+
+/**
+ * Reaching a group through a node it contains is the half worth testing.
+ *
+ * Selecting a group at all means clicking its own region, away from every node
+ * in it — a small target on a tight group and no target at all on one whose
+ * members fill it. So the selection that actually asks to ungroup is usually a
+ * NODE, and the group has to be found from it.
+ */
+describe("ungroupSelection", () => {
+  it("dissolves a group that is itself selected", () => {
+    expect(ungroupSelection(design(), selection([], [], ["zone"]))?.commands).toEqual([
+      { op: "removeGroup", groupId: "zone" },
+    ]);
+  });
+
+  it("dissolves the group a selected NODE is in", () => {
+    expect(ungroupSelection(design(), selection(["api"], []))?.commands).toEqual([
+      { op: "removeGroup", groupId: "zone" },
+    ]);
+  });
+
+  it("hands back the members, so what you dissolved stays in your hands", () => {
+    expect(ungroupSelection(design(), selection(["api"], []))?.nodeIds).toEqual(["api", "db"]);
+  });
+
+  it("dissolves a group once when both it and one of its nodes are selected", () => {
+    const dissolution = ungroupSelection(design(), selection(["api"], [], ["zone"]));
+
+    expect(dissolution?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
+    expect(dissolution?.label).toBe("dissolved 1 group");
+  });
+
+  it("does nothing for a selection that touches no group", () => {
+    expect(ungroupSelection(design(), selection(["client"], []))).toBeUndefined();
+  });
+
+  it("does nothing for an empty selection", () => {
+    expect(ungroupSelection(design(), selection([], []))).toBeUndefined();
+  });
+
+  it("dissolves every group the selection reaches", () => {
+    const twoGroups: Design = {
+      ...design(),
+      groups: [
+        { id: "zone", label: "Zone", tags: [], children: ["api", "db"] },
+        { id: "edge", label: "Edge", tags: [], children: ["client"] },
+      ],
+    };
+    const dissolution = ungroupSelection(twoGroups, selection(["api", "client"], []));
+
+    expect(dissolution?.commands).toEqual([
+      { op: "removeGroup", groupId: "zone" },
+      { op: "removeGroup", groupId: "edge" },
+    ]);
+    expect(dissolution?.label).toBe("dissolved 2 groups");
+  });
+
+  it("produces commands the reducer accepts", () => {
+    const dissolution = ungroupSelection(design(), selection(["api"], []));
+    if (!dissolution) throw new Error("expected a dissolution");
+
+    const applied = dissolution.commands.reduce(
+      (document, command) => applyCommand(document, command).design,
+      design(),
+    );
+
+    // Organisational only — the nodes survive, ungrouped.
+    expect(applied.groups ?? []).toEqual([]);
+    expect(applied.nodes.map((node) => node.id)).toEqual(["client", "api", "db"]);
   });
 });

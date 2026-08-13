@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { groupBounds, groupMemberNodeIds } from "@/board/layout";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { groupBounds, groupMemberNodeIds, selectionBounds } from "@/board/layout";
+import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { Design, Group, NodeInstance } from "@/design/design";
 
@@ -127,5 +127,59 @@ describe("groupMemberNodeIds", () => {
     if (!groupA) throw new Error("the fixture lost group `a`");
 
     expect(groupMemberNodeIds(cyclic, groupA)).toEqual([]);
+  });
+});
+
+/**
+ * The bracket round a multi-selection — what the board draws, and what a
+ * right-click tests against so the gap between two selected nodes is still
+ * about the selection. One function, so those two cannot come apart.
+ */
+describe("selectionBounds", () => {
+  const twoNodes = design([node("left"), node("right")], []);
+
+  it("is null for nothing selected", () => {
+    expect(selectionBounds(twoNodes, new Set())).toBeNull();
+  });
+
+  it("is null for ONE node, which already has an outline of its own", () => {
+    expect(selectionBounds(twoNodes, new Set(["left"]))).toBeNull();
+  });
+
+  it("is null when the selection names ids the design does not have", () => {
+    // A selection outlives what it names, the same way `deleteSelection` filters.
+    expect(selectionBounds(twoNodes, new Set(["ghost", "phantom"]))).toBeNull();
+  });
+
+  it("spans both nodes with room around them", () => {
+    const bounds = selectionBounds(twoNodes, new Set(["left", "right"]));
+    if (!bounds) throw new Error("expected bounds");
+
+    const left = nodeBounds({ x: 0, y: 0 });
+    const right = nodeBounds({ x: 400, y: 0 });
+
+    expect(bounds.minX).toBeLessThan(left.minX);
+    expect(bounds.maxX).toBeGreaterThan(right.maxX);
+    expect(bounds.minY).toBeLessThan(left.minY);
+    expect(bounds.maxY).toBeGreaterThan(left.maxY);
+  });
+
+  it("sits tighter than a group's panel round the same nodes", () => {
+    // A group is a thing in the document with room of its own; a selection is a
+    // bracket round what you happen to be holding, and the two must not read
+    // as the same object.
+    const grouped = design(
+      [node("left"), node("right")],
+      [{ id: "zone", label: "Zone", tags: [], children: ["left", "right"] }],
+    );
+    const zone = grouped.groups?.[0];
+    if (!zone) throw new Error("the fixture lost its group");
+
+    const panel = groupBounds(grouped, zone);
+    const bracket = selectionBounds(grouped, new Set(["left", "right"]));
+    if (!panel || !bracket) throw new Error("expected both");
+
+    expect(bracket.minX).toBeGreaterThan(panel.minX);
+    expect(bracket.maxX).toBeLessThan(panel.maxX);
   });
 });

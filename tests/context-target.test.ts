@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { selectionAfterRightClick } from "@/board/interaction/context-target";
+import {
+  insideSelectionBracket,
+  selectionAfterRightClick,
+} from "@/board/interaction/context-target";
 import { EMPTY_SELECTION, selectEdge, selectGroup, selectNodes } from "@/board/store";
 
 import type { Hit } from "@/board/picking";
+import type { Selection } from "@/board/store";
+import type { Design, NodeInstance } from "@/design/design";
 
 /**
  * What a right-click addresses.
@@ -14,17 +19,21 @@ import type { Hit } from "@/board/picking";
  * pointer — including the two that only matter for the lock.
  */
 
+/** Outside the bracket unless a case says otherwise, which is most of them. */
+const rightClick = (hit: Hit | undefined, selection: Selection, inside = false) =>
+  selectionAfterRightClick(hit, selection, inside);
+
 describe("selectionAfterRightClick", () => {
   it("clears the selection over bare board", () => {
     // Which is also a RELEASE — the selection is the lock — so this is the same
     // thing a left-click on empty board has always done.
-    expect(selectionAfterRightClick(undefined, selectNodes(["held"]))).toEqual(EMPTY_SELECTION);
+    expect(rightClick(undefined, selectNodes(["held"]))).toEqual(EMPTY_SELECTION);
   });
 
   it("selects the node it lands on", () => {
     const hit: Hit = { kind: "node", nodeId: "api" };
 
-    expect(selectionAfterRightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
   });
 
   it("keeps a multi-selection when it lands inside one", () => {
@@ -33,33 +42,31 @@ describe("selectionAfterRightClick", () => {
     // menu about all three rather than collapsing to the one under the pointer.
     const selection = selectNodes(["api", "cache", "db"]);
 
-    expect(selectionAfterRightClick({ kind: "node", nodeId: "cache" }, selection)).toBe(selection);
+    expect(rightClick({ kind: "node", nodeId: "cache" }, selection)).toBe(selection);
   });
 
   it("collapses to the node when it lands outside the selection", () => {
     const selection = selectNodes(["api", "cache"]);
 
-    expect(selectionAfterRightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(
-      selectNodes(["db"]),
-    );
+    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(selectNodes(["db"]));
   });
 
   it("selects the group it lands on", () => {
     const hit: Hit = { kind: "group", groupId: "zone" };
 
-    expect(selectionAfterRightClick(hit, selectNodes(["api"]))).toEqual(selectGroup("zone"));
+    expect(rightClick(hit, selectNodes(["api"]))).toEqual(selectGroup("zone"));
   });
 
   it("selects the edge it lands on", () => {
     const hit: Hit = { kind: "edge", edgeId: "api-db" };
 
-    expect(selectionAfterRightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
   });
 
   it("selects an edge from its disc, which belongs to that edge", () => {
     const hit: Hit = { kind: "edgeBadge", edgeId: "api-db", mark: "finding" };
 
-    expect(selectionAfterRightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
   });
 
   it("selects the node under a badge, a port and a stepper plate", () => {
@@ -74,7 +81,7 @@ describe("selectionAfterRightClick", () => {
     ];
 
     hits.forEach((hit) => {
-      expect(selectionAfterRightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
+      expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
     });
   });
 
@@ -83,8 +90,58 @@ describe("selectionAfterRightClick", () => {
     // parameter at all, which is the strongest form of that.
     const selection = selectNodes(["api"]);
 
-    expect(selectionAfterRightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(
-      selectNodes(["db"]),
+    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(selectNodes(["db"]));
+  });
+
+  it("keeps the selection in the GAP inside its own bracket", () => {
+    // The point of drawing the bracket: between two selected nodes there is
+    // nothing to hit, so without this a right-click aimed at "these two" would
+    // land on bare board and clear them.
+    const selection = selectNodes(["api", "db"]);
+
+    expect(rightClick(undefined, selection, true)).toBe(selection);
+  });
+
+  it("still clears on bare board outside the bracket", () => {
+    expect(rightClick(undefined, selectNodes(["api", "db"]), false)).toEqual(EMPTY_SELECTION);
+  });
+});
+
+describe("insideSelectionBracket", () => {
+  const node = (id: string): NodeInstance => ({
+    id,
+    component: "compute.app_server",
+    replicas: 1,
+  });
+
+  const design: Design = {
+    schema: "sdc/design@1",
+    id: "design-1",
+    title: "Bracket",
+    nodes: [node("left"), node("right")],
+    edges: [],
+    layout: { left: { x: 0, y: 0 }, right: { x: 600, y: 0 } },
+  };
+
+  it("is false for a point with no ground position", () => {
+    expect(insideSelectionBracket(design, new Set(["left", "right"]), null)).toBe(false);
+  });
+
+  it("is false below two nodes, because there is no bracket to be inside", () => {
+    // A box around one node is a second outline on a card that already has one,
+    // so `selectionBounds` draws none — and a region nobody can see must not be
+    // a region the pointer can hit.
+    expect(insideSelectionBracket(design, new Set(["left"]), { x: 0, y: 0 })).toBe(false);
+  });
+
+  it("is true in the gap between two selected nodes", () => {
+    // Midway between them, which is on no card at all.
+    expect(insideSelectionBracket(design, new Set(["left", "right"]), { x: 300, y: 0 })).toBe(true);
+  });
+
+  it("is false well outside them", () => {
+    expect(insideSelectionBracket(design, new Set(["left", "right"]), { x: 3000, y: 0 })).toBe(
+      false,
     );
   });
 });

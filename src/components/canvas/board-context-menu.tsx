@@ -10,7 +10,12 @@ import {
   Ungroup,
 } from "lucide-react";
 
-import { deleteSelection, duplicateNodes, groupNodes } from "@/board/interaction/keyboard-controls";
+import {
+  deleteSelection,
+  duplicateNodes,
+  groupNodes,
+  ungroupSelection,
+} from "@/board/interaction/keyboard-controls";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes } from "@/board/store";
@@ -22,7 +27,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 
-import { useDesignStore } from "./design-provider";
+import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
 import type { Command } from "@/design/history";
@@ -44,10 +49,10 @@ import type { ReactNode, RefObject } from "react";
  * selection is still the only way to address anything.
  *
  * So the menu varies by TARGET without ever asking what the target was. Nodes
- * get the node items, a group gets Ungroup, an edge gets Delete alone, and bare
- * board — which the right-click cleared the selection over — gets Select all.
- * Every item shown is one that applies, with one deliberate exception noted
- * below.
+ * get the node items, anything inside a group also gets Ungroup, an edge gets
+ * Delete alone, and bare board — which the right-click cleared the selection
+ * over — gets Select all. Every item shown is one that applies, with one
+ * deliberate exception noted below.
  *
  * Lock and Release were in this menu when it was scoped and are gone. The lock
  * IS the selection now (`docs/MILESTONE-17.md`, step 5), so an explicit Lock
@@ -73,6 +78,23 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const selectedNodeCount = selection.nodes.size;
   const selectedGroupCount = selection.groups.size;
   const hasSelection = selectedNodeCount + selectedGroupCount + selection.edges.size > 0;
+
+  /**
+   * Whether Ungroup has anything to dissolve — the one item whose applicability
+   * depends on the DOCUMENT rather than on the selection alone, since a selected
+   * node reaches the group that contains it.
+   *
+   * So it subscribes to the groups, rather than reading them through `getState`
+   * like every action below does. A component that only re-renders on selection
+   * change would keep offering Ungroup after a collaborator dissolved the group,
+   * and the subscription is what makes that impossible rather than unlikely.
+   */
+  const canUngroup = useDesign((state) =>
+    (state.design.groups ?? []).some(
+      (group) =>
+        selection.groups.has(group.id) || group.children.some((id) => selection.nodes.has(id)),
+    ),
+  );
 
   /** The one item for bare board, and the only one here that is not an edit. */
   const selectAll = () => {
@@ -135,19 +157,20 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   };
 
   const ungroup = () => {
-    const groupIds = [...interaction.getState().selection.groups];
-    if (groupIds.length === 0) return;
-
-    const label = `dissolved ${groupIds.length} group${groupIds.length === 1 ? "" : "s"}`;
-    design.getState().dispatch(
-      {
-        op: "batch",
-        label,
-        commands: groupIds.map((groupId) => ({ op: "removeGroup" as const, groupId })),
-      },
-      label,
+    const dissolution = ungroupSelection(
+      design.getState().design,
+      interaction.getState().selection,
     );
-    interaction.getState().setSelection(selectNodes([]));
+    if (!dissolution) return;
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: dissolution.label, commands: dissolution.commands },
+        dissolution.label,
+      );
+    // The members, so what you dissolved stays in your hands.
+    interaction.getState().setSelection(selectNodes(dissolution.nodeIds));
   };
 
   const remove = () => {
@@ -199,7 +222,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
             <ContextMenuSeparator />
           </>
         )}
-        {selectedGroupCount > 0 && (
+        {canUngroup && (
           <>
             <ContextMenuItem onClick={ungroup}>
               <Ungroup />

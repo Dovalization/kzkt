@@ -555,14 +555,61 @@ const renderUtilisationBar = (
     .lineTo(bottom.x, bottom.y)
     .stroke({ color: PALETTE.label, width: Math.max(0.8, 1.3 * scale), alpha: 0.9, cap: "round" });
 };
+/** How far along each side a corner tick runs, as a fraction of that side. */
+const SELECTION_TICK_RATIO = 0.18;
+
+/**
+ * The bracket round a multi-node selection: a faint box, and four firm corners.
+ *
+ * NO FILL, unlike the marquee. This one is drawn above the cards it surrounds —
+ * it has to be, or an overlapping node would hide the side that crosses it — and
+ * any fill up there tints every node inside the selection.
+ *
+ * Corner ticks rather than a heavier outline, because the box is doing two jobs
+ * at once. A continuous line says "these are one thing", which a group's panel
+ * already says about a group and this must not be mistaken for; the corners say
+ * "this is a region, and it ends here", which is what makes it read as a handle
+ * on a selection rather than as a container in the document. Square corners, for
+ * the same reason a node's card has them and a group's panel does not.
+ */
+const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: WorldRect): void => {
+  if (!traceRect(graphics, projector, bounds)) return;
+  graphics.stroke({ color: PALETTE.nodeSelected, width: 1, alpha: 0.35 });
+
+  const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
+  const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
+  const armX = (bottomRight.x - topLeft.x) * SELECTION_TICK_RATIO;
+  const armY = (bottomRight.y - topLeft.y) * SELECTION_TICK_RATIO;
+
+  (
+    [
+      [topLeft.x, topLeft.y, armX, armY],
+      [bottomRight.x, topLeft.y, -armX, armY],
+      [topLeft.x, bottomRight.y, armX, -armY],
+      [bottomRight.x, bottomRight.y, -armX, -armY],
+    ] as const
+  ).forEach(([x, y, alongX, alongY]) => {
+    graphics
+      .moveTo(x + alongX, y)
+      .lineTo(x, y)
+      .lineTo(x, y + alongY);
+  });
+
+  graphics.stroke({ color: PALETTE.nodeSelected, width: 1.6, alpha: 0.9, cap: "round" });
+};
+
 /** Screen space, so it stays a rectangle while everything under it does not. */
 export const renderOverlay = (
   graphics: Graphics,
   projector: Projector,
   rect: ScreenRect | undefined,
   pending: PendingConnection | undefined,
+  /** A multi-node selection's region, in WORLD space — it moves with the board. */
+  selection: WorldRect | null,
 ): void => {
   graphics.clear();
+
+  if (selection) drawSelectionBounds(graphics, projector, selection);
 
   if (rect) {
     graphics

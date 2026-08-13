@@ -177,6 +177,48 @@ export function groupBounds(
 }
 
 /**
+ * Half a grid cell around a multi-selection. Tighter than `GROUP_PADDING` on
+ * purpose: a group is a thing in the document with room of its own, and a
+ * selection is a bracket drawn round what you happen to be holding.
+ */
+const SELECTION_PADDING = 24;
+
+/**
+ * The region a multi-node selection occupies, or nothing when it names fewer
+ * than two nodes that exist.
+ *
+ * **Two or more**, because a box around one node is a second outline on a card
+ * that already has one. That threshold is the whole reason this is not just
+ * `unionOf` at the call site.
+ *
+ * Labels are excluded, unlike `designBounds` — that one frames a design nobody
+ * has seen and clipping a name reads as a bug, where this is drawn live around
+ * cards whose names are already on screen above it.
+ *
+ * Also what the pointer tests against, so a right-click in the GAP between two
+ * selected nodes is still about the selection rather than about the board
+ * behind it. Painter and pointer read the one function, the same way they read
+ * one `placedNodes`.
+ */
+export function selectionBounds(
+  design: Pick<Design, "nodes" | "layout">,
+  nodeIds: ReadonlySet<string>,
+): WorldRect | null {
+  const selected = placedNodes(design).filter(({ node }) => nodeIds.has(node.id));
+  if (selected.length < 2) return null;
+
+  const bounds = unionOf(selected.map(({ position }) => nodeBounds(position)));
+  if (!bounds) return null;
+
+  return {
+    minX: bounds.minX - SELECTION_PADDING,
+    maxX: bounds.maxX + SELECTION_PADDING,
+    minY: bounds.minY - SELECTION_PADDING,
+    maxY: bounds.maxY + SELECTION_PADDING,
+  };
+}
+
+/**
  * Every node id under a group, recursing into any child that is itself a
  * group — the same reasoning `groupBounds` recurses for, and the same cycle
  * guard for the same reason: `setGroup` validates a named `parent` exists,

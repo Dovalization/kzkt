@@ -1,3 +1,5 @@
+import { selectionBounds } from "@/board/layout";
+import { containsPoint } from "@/board/node-geometry";
 import { hitNodeId } from "@/board/picking";
 import { EMPTY_SELECTION, selectEdge } from "@/board/store";
 
@@ -5,7 +7,9 @@ import { selectionAfterClick } from "./click-target";
 
 import type { ClickTarget } from "./click-target";
 import type { Hit } from "@/board/picking";
+import type { Point } from "@/board/projection";
 import type { Selection } from "@/board/store";
+import type { Design } from "@/design/design";
 
 /**
  * What a right-click addresses, which is the whole of what a right-click does.
@@ -33,6 +37,25 @@ import type { Selection } from "@/board/store";
  */
 
 /**
+ * Whether a world point falls inside the bracket drawn round a multi-selection.
+ *
+ * The same `selectionBounds` the board paints, tested in the same world space it
+ * is painted in — one function, so the region you can see and the region you can
+ * hit cannot come apart. Nothing to be inside of below two nodes, which is the
+ * threshold `selectionBounds` itself enforces.
+ */
+export const insideSelectionBracket = (
+  design: Pick<Design, "nodes" | "layout">,
+  nodeIds: ReadonlySet<string>,
+  world: Point | null,
+): boolean => {
+  if (!world) return false;
+  const bracket = selectionBounds(design, nodeIds);
+
+  return bracket !== null && containsPoint(bracket, world);
+};
+
+/**
  * The new selection, or nothing to leave it exactly as it is.
  *
  * Absent only for a hit that addresses neither a node nor a group nor an edge,
@@ -44,10 +67,23 @@ import type { Selection } from "@/board/store";
 export const selectionAfterRightClick = (
   hit: Hit | undefined,
   selection: Selection,
+  /**
+   * Whether the pointer is inside the bracket drawn round a multi-selection.
+   *
+   * The GAP between two selected nodes is inside the selection and on top of
+   * nothing, so without this a right-click aimed at "these three" would land on
+   * bare board and clear them — the box would be a picture of a target rather
+   * than a target. Left-click is deliberately not given this: a right-click asks
+   * about what you are holding, a left-click changes what you are holding, and
+   * clicking into a gap to drop a selection is a gesture people already have.
+   */
+  insideSelectionBounds: boolean,
 ): Selection | undefined => {
-  // Bare board. The menu that opens is about the board, and the selection —
-  // the lock — is given back.
-  if (!hit) return EMPTY_SELECTION;
+  if (!hit) {
+    // Bare board. The menu that opens is about the board, and the selection —
+    // the lock — is given back.
+    return insideSelectionBounds ? selection : EMPTY_SELECTION;
+  }
 
   // The disc belongs to its edge, the same reading a left-click gives it.
   if (hit.kind === "edge" || hit.kind === "edgeBadge") return selectEdge(hit.edgeId);

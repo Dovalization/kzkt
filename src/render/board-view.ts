@@ -2,6 +2,7 @@ import { Application, Container, Graphics } from "pixi.js";
 
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
+import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroupsFor } from "@/board/node-badges";
 import { bodyRowsFor } from "@/board/node-figures";
 import {
@@ -463,7 +464,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       );
     });
     renderLabels(stageFor, labelPool, projector, renderables, loop.heldNodes);
-    renderOverlay(overlay, projector, loop.marquee, loop.pending);
+    renderOverlay(
+      overlay,
+      projector,
+      loop.marquee,
+      loop.pending,
+      // Derived here rather than pushed in, like `renderGroups`' own bounds: it is
+      // a function of the design AND the selection, and pushing it would mean
+      // recomputing it in both subscriptions plus on every frame of a drag.
+      loop.design ? selectionBounds(loop.design, loop.selection) : null,
+    );
     /*
      * On wall-clock `timestamp`, not `elapsed`.
      *

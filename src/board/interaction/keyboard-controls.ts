@@ -1,4 +1,5 @@
-import { EMPTY_SELECTION, type InteractionStore, selectGroup } from "@/board/store";
+import { groupMemberNodeIds } from "@/board/layout";
+import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
 import type { Point } from "@/board/projection";
@@ -138,6 +139,42 @@ export const groupNodes = (
 };
 
 /**
+ * The groups a selection would dissolve, or nothing if it names none.
+ *
+ * **A selected NODE dissolves the group it is in**, not only a selected group.
+ * Selecting a group at all means clicking its own region, away from every node
+ * in it — which is a small target on a tight group and no target at all on one
+ * whose members fill it. Reaching a group through a node it contains is the way
+ * every other tool spells this, and the group is unambiguous: membership is
+ * direct, so a node is in at most the groups that name it.
+ *
+ * DIRECT membership only. `children` may name another group — nesting is
+ * schema-legal — but no UI creates that shape, so recursing here would resolve
+ * a relationship nobody can author yet. `groupMemberNodeIds` recurses because
+ * dragging a group has to move everything under it; this does not, for the same
+ * reason the matcher does not.
+ */
+export const ungroupSelection = (
+  design: Design,
+  selection: { nodes: ReadonlySet<string>; groups: ReadonlySet<string> },
+): { commands: Command[]; label: string; nodeIds: string[] } | undefined => {
+  const dissolving = (design.groups ?? []).filter(
+    (group) =>
+      selection.groups.has(group.id) || group.children.some((id) => selection.nodes.has(id)),
+  );
+  if (dissolving.length === 0) return undefined;
+
+  return {
+    commands: dissolving.map((group): Command => ({ op: "removeGroup", groupId: group.id })),
+    // The members, so what you dissolved stays in your hands. Clearing instead
+    // would answer "ungroup these" by handing back nothing, and the nodes are
+    // the only thing left that the group used to be.
+    nodeIds: dissolving.flatMap((group) => groupMemberNodeIds(design, group)),
+    label: `dissolved ${String(dissolving.length)} group${dissolving.length === 1 ? "" : "s"}`,
+  };
+};
+
+/**
  * Copies of the selected nodes, offset so they do not land under the originals.
  * Pure, for the same reason `deleteSelection` is.
  *
@@ -217,6 +254,21 @@ export function attachKeyboardControls({
     setSelection(selectGroup(grouping.groupId));
   };
 
+  /** The group under the selection, dissolved — and its members handed back. */
+  const onUngroupKey = () => {
+    const { selection, setSelection } = interaction.getState();
+    const dissolution = ungroupSelection(design.getState().design, selection);
+    if (!dissolution) return;
+
+    design
+      .getState()
+      .dispatch(
+        { op: "batch", label: dissolution.label, commands: dissolution.commands },
+        dissolution.label,
+      );
+    setSelection(selectNodes(dissolution.nodeIds));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (isTyping(event.target)) return;
 
@@ -241,7 +293,9 @@ export function attachKeyboardControls({
 
     if (isAccel && event.key.toLowerCase() === "g") {
       event.preventDefault();
-      onGroupKey();
+      // Shift is ungroup, the pairing every tool with Cmd+G also has.
+      if (event.shiftKey) onUngroupKey();
+      else onGroupKey();
       return;
     }
 

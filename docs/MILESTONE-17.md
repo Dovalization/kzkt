@@ -772,12 +772,51 @@ bug was live, because in every one of them the right-click landed on what was **
 selected** — Group selects the group it just made, Select all selects the nodes. A check that
 cannot fail is not a check. The four that replaced it each change the selection.
 
+### A bracket round a multi-selection, which is also a target
+
+Two nodes selected used to be two outlined cards and nothing joining them, and the GAP
+between them belonged to the board — so a right-click aimed at "these two" landed on bare
+board and cleared them. `selectionBounds` draws the bracket and answers the hit test, one
+function, so the region you can see and the region you can hit cannot come apart.
+
+Two or more nodes, because a box round one is a second outline on a card that has one
+already. No fill, unlike the marquee: it is drawn above the cards it surrounds — it has to
+be, or an overlapping node hides the side that crosses it — and any fill up there tints
+every node inside. Corner ticks rather than a heavier line, because a continuous box says
+"these are one thing", which is what a group's panel says and this must not be mistaken
+for; the corners say "this is a region, and it ends here". Square corners and tighter
+padding than `GROUP_PADDING`, for the same reason.
+
+**Left-click deliberately does not get this.** A right-click asks about what you are
+holding; a left-click changes what you are holding, and clicking into a gap to drop a
+selection is a gesture people already have.
+
+### Ungroup reaches a group through a node in it
+
+Selecting a group at all means clicking its own region, away from every node in it — a
+small target on a tight group, and no target at all on one whose members fill it. So
+`ungroupSelection` dissolves the group a selected NODE belongs to as well as one that is
+selected outright, and hands the members back selected: clearing would answer "ungroup
+these" with nothing, and the nodes are all the group leaves behind.
+
+Direct membership only, matching the matcher — `children` may name another group, but no UI
+creates that shape, so recursing would resolve a relationship nobody can author yet.
+
+It also took **Cmd/Ctrl+Shift+G**, which is what makes it a pair with Group rather than a
+menu item that happens to live in a file called `keyboard-controls`.
+
+One consequence worth naming: the menu now subscribes to the design, via `useDesign`, for
+this one item. Every other item's applicability is a fact about the selection alone;
+Ungroup's is a fact about the document, and a component that only re-renders on selection
+change would go on offering it after a collaborator dissolved the group.
+
 ### Sizing
 
 `attachViewportControls` hit its 400-line budget again and split the same way it did for
-`click-target` and `hover-target`: `context-target.ts` (what a right-click addresses),
-`wheel-camera.ts` (the one input that touches nothing but the camera), and `boardShowing`,
-which moved to `picking.ts` to sit beside the `BoardShowing` type it builds.
+`click-target` and `hover-target`: `context-target.ts` (what a right-click addresses, and
+whether a point is inside the bracket), `wheel-camera.ts` (the one input that touches
+nothing but the camera), and `boardShowing`, which moved to `picking.ts` to sit beside the
+`BoardShowing` type it builds.
 
 ---
 
