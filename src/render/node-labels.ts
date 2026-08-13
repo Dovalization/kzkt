@@ -115,9 +115,14 @@ const buildLabels = (): NodeLabels => {
  * A `Text` per frame would rebuild a font atlas entry on every pan. These are
  * created once, moved and rescaled per frame, and destroyed only when their node
  * leaves the design.
+ *
+ * Drawn into the NODE's own container rather than one shared with every other
+ * node's text, which is what `containerFor` resolves. A single text layer over a
+ * single card layer put the back node's name on top of the front node's card
+ * wherever two of them overlapped — `NodeStage` has the reasoning.
  */
 export const renderLabels = (
-  container: Container,
+  containerFor: (nodeId: string) => Container | undefined,
   pool: Map<string, NodeLabels>,
   projector: Projector,
   renderables: RenderableNode[],
@@ -128,14 +133,22 @@ export const renderLabels = (
 
   [...pool.entries()].forEach(([id, labels]) => {
     if (live.has(id)) return;
+    // No `removeChild` beside it: `destroy` detaches from the parent itself, and
+    // the parent here is a stage that this node leaving has very likely already
+    // taken with it.
     everyText(labels).forEach((text) => {
-      container.removeChild(text);
       text.destroy();
     });
     pool.delete(id);
   });
 
   renderables.forEach((renderable) => {
+    // Looked up before anything is built, so a node with no stage yet costs no
+    // eleven orphaned `Text` objects. It cannot happen — `renderNodes` runs first
+    // and stages every renderable — which is exactly why it is cheap to honour.
+    const container = containerFor(renderable.id);
+    if (!container) return;
+
     const existing = pool.get(renderable.id);
     const labels = existing ?? buildLabels();
 

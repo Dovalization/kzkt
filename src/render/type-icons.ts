@@ -268,17 +268,26 @@ export interface IconPlacement {
  * is half the pool key and everything else goes straight to `placementsFor` untouched.
  * Widened when EDGES grew an icon: an edge is not a `RenderableLike` and never will be, and
  * the alternative was a second copy of the eviction pass for the one caller that is not a node.
+ *
+ * `containerFor` takes the SUBJECT's id rather than the pool key, because where an
+ * icon belongs is a fact about the thing it marks: a node's icons go into that
+ * node's own container, so they cannot land on the card in front of it, while
+ * every edge's badge goes into one shared layer beside the discs the edge layer
+ * drew under them. `NodeStage` has the reasoning.
  */
 export const renderIcons = <TSubject extends { id: string }>(
-  container: Container,
+  containerFor: (subjectId: string) => Container | undefined,
   pool: Map<string, PooledIcon>,
   renderables: readonly TSubject[],
   placementsFor: (renderable: TSubject) => readonly IconPlacement[],
 ): void => {
-  const wanted = new Map<string, IconPlacement>();
+  const wanted = new Map<string, { subjectId: string; placement: IconPlacement }>();
   renderables.forEach((renderable) => {
     placementsFor(renderable).forEach((placement) => {
-      wanted.set(`${renderable.id}\u0000${placement.slot}`, placement);
+      wanted.set(`${renderable.id}\u0000${placement.slot}`, {
+        subjectId: renderable.id,
+        placement,
+      });
     });
   });
 
@@ -286,21 +295,29 @@ export const renderIcons = <TSubject extends { id: string }>(
   // recovering from `saturated` to `healthy` keeps its id, and a pooled `Graphics`
   // left in the container would go on drawing the icon for a status it no longer has.
   // Same for a row whose figure has gone quiet.
+  //
+  // `destroy` detaches from the parent itself, which is what lets this evict an
+  // icon whose node has already taken its own container down.
   [...pool.entries()].forEach(([id, entry]) => {
     if (wanted.has(id)) return;
-    container.removeChild(entry.graphics);
     entry.graphics.destroy();
     pool.delete(id);
   });
 
-  [...wanted.entries()].forEach(([id, { icon, centre, radius }]) => {
+  [...wanted.entries()].forEach(([id, { subjectId, placement }]) => {
+    const { icon, centre, radius } = placement;
+    // Resolved before anything is built, so an icon with nowhere to go costs no
+    // parsed SVG. It cannot happen — `renderNodes` runs first and stages every
+    // renderable — which is exactly why it is cheap to honour.
+    const container = containerFor(subjectId);
+    if (!container) return;
+
     const strokeWidth = icon.strokeWidth ?? DEFAULT_STROKE_WIDTH;
     const key = `${icon.name}:${icon.colour.toString(16)}:${strokeWidth.toString()}`;
     const existing = pool.get(id);
 
     // A slot whose icon changed keeps its key and needs new geometry.
     if (existing && existing.key !== key) {
-      container.removeChild(existing.graphics);
       existing.graphics.destroy();
       pool.delete(id);
     }

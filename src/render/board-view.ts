@@ -21,6 +21,7 @@ import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-laye
 import { edgeBadges, renderEdges } from "./edge-layer";
 import {
   type HeldNode,
+  type NodeStage,
   type PendingConnection,
   renderableNodes,
   renderNodes,
@@ -215,9 +216,22 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const board = new Graphics();
   const groups = new Graphics();
   const edges = new Graphics();
-  const nodes = new Graphics();
-  const icons = new Container();
-  const labels = new Container();
+  /**
+   * One child per node, each holding that node's card and every glyph on it.
+   *
+   * There used to be a `nodes` Graphics, an `icons` container and a `labels`
+   * container in a row — every card, then every icon, then every word. Two
+   * overlapping nodes drew the back one's text over the front one's card, which
+   * is what a shared layer per KIND of mark buys you. `NodeStage` has the rest.
+   */
+  const nodes = new Container();
+  /**
+   * The badges on EDGES, which are not a node's and so cannot live on a node's
+   * stage. Under `nodes` rather than over it, beside the discs `renderEdges`
+   * drew for them — a glyph floating over a card whose disc is hidden behind it
+   * is the same bug one layer down.
+   */
+  const edgeIcons = new Container();
   const overlay = new Graphics();
   /**
    * Above everything, the overlay included: a cursor is the one mark on the
@@ -227,6 +241,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const cursors = new Graphics();
   const cursorLabels = new Container();
   const cursorPool: CursorPool = new Map();
+  const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
@@ -241,8 +256,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, edges, nodes, icons, labels, overlay, cursors, cursorLabels);
+  world.addChild(board, groups, edges, edgeIcons, nodes, overlay, cursors, cursorLabels);
   app.stage.addChild(world);
+
+  /**
+   * Where a node's icons and labels are drawn — its own stage, so a mark on one
+   * card can never land on the card in front of it.
+   *
+   * Undefined only for a node with no stage yet, which `renderNodes` running
+   * first rules out; the pools guard on it rather than assume it.
+   */
+  const stageFor = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
 
   const loop: LoopState = {
     frame: 0,
@@ -323,6 +347,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     } else edges.clear();
     renderNodes(
       nodes,
+      nodeStages,
       projector,
       renderables,
       loop.design
@@ -334,7 +359,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.heldNodes,
     );
     const typeIcon = typeIconFor(PALETTE.labelDim);
-    renderIcons(icons, iconPool, renderables, (renderable) => {
+    renderIcons(stageFor, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon
         ? [
@@ -355,7 +380,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * slots stopped being wanted. `statusBadgesFor` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
-    renderIcons(icons, badgePool, renderables, (renderable) => {
+    renderIcons(stageFor, badgePool, renderables, (renderable) => {
       const radius = Math.max(
         2.5,
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
@@ -400,7 +425,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the half of the key that separates them.
      */
     renderIcons(
-      icons,
+      () => edgeIcons,
       edgeBadgePool,
       loop.design ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings) : [],
       (badge) => [
@@ -421,7 +446,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the same node changed. The rows come from `bodyRowsFor`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
-    renderIcons(icons, rowIconPool, renderables, (renderable) => {
+    renderIcons(stageFor, rowIconPool, renderables, (renderable) => {
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
@@ -437,7 +462,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         },
       );
     });
-    renderLabels(labels, labelPool, projector, renderables, loop.heldNodes);
+    renderLabels(stageFor, labelPool, projector, renderables, loop.heldNodes);
     renderOverlay(overlay, projector, loop.marquee, loop.pending);
     /*
      * On wall-clock `timestamp`, not `elapsed`.

@@ -1,4 +1,4 @@
-import { type Graphics } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 
 import { placedNodes } from "@/board/layout";
 import { statusBadgeGroupsFor } from "@/board/node-badges";
@@ -82,9 +82,15 @@ export interface RenderableNode {
 }
 
 /**
- * Far to near, so a nearer node overdraws the one behind it — the same order
+ * Back to front, so a nearer node overdraws the one behind it — the same order
  * `pickAt` resolves overlaps in. If the two disagreed, clicking the node you
  * can see would hit the one hidden behind it.
+ *
+ * `placedNodes` decides that order, by layer and then by document position, and
+ * this passes it straight through. There WAS a far-to-near re-sort here, left
+ * over from the pitched camera: square-on it sorted a constant, so it survived
+ * as a stable no-op — and a no-op that silently outranks the layer the moment
+ * anything makes depth vary again is worse than no sort at all.
  */
 export const renderableNodes = (
   design: Design,
@@ -105,145 +111,227 @@ export const renderableNodes = (
       // Behind the camera, so there is nothing to draw and `project` would put it
       // on the wrong side of the vanishing point.
       .filter((renderable) => renderable.depth > 0)
-      .sort((left, right) => right.depth - left.depth)
   );
 };
 
+/**
+ * A node's own slice of the scene graph: its card, and above the card every
+ * icon and label drawn on that card.
+ *
+ * One container per node, replacing one `Graphics` holding every card plus two
+ * shared containers holding everybody's glyphs. That split painted all the
+ * cards, then all the icons, then all the text — so wherever two nodes
+ * overlapped, the BACK node's text landed on top of the FRONT node's card.
+ * Z-order inside a container is child order, and the containers were "every
+ * card" and "every glyph" rather than "node A" and "node B".
+ *
+ * The card is child zero and stays there: it is built with the container, and
+ * every icon and label is appended after it by a pool of its own. That is what
+ * keeps a badge's glyph on top of the disc this file drew under it.
+ */
+export interface NodeStage {
+  container: Container;
+  card: Graphics;
+}
+
+const buildStage = (): NodeStage => {
+  const container = new Container();
+  const card = new Graphics();
+  container.addChild(card);
+
+  return { container, card };
+};
+
+/** What a card wears beyond its own figures, decided once per node per frame. */
+interface CardContext {
+  selected: boolean;
+  /** Selected or under the pointer — what reveals the stepper plates and the ports. */
+  isAddressed: boolean;
+  /** True while an edge is being pulled, which is when every port matters. */
+  isConnecting: boolean;
+  /** The worst finding naming this node, or nothing on a design it never fired on. */
+  finding: Finding | undefined;
+  /**
+   * Who ELSE is editing it. Never this client's own hold — you are not shown to
+   * yourself, the same way the roster leaves you out and the server drops your
+   * own cursor echo.
+   */
+  held: HeldNode | undefined;
+}
+
+/**
+ * A stage per node, pooled by id and ordered back to front.
+ *
+ * The order is `renderables`' own, which `placedNodes` fixed and `pickAt`
+ * resolves overlaps in — painting and picking read the same list, so they cannot
+ * disagree about which of two stacked nodes is in front.
+ */
 export const renderNodes = (
-  graphics: Graphics,
+  container: Container,
+  stages: Map<string, NodeStage>,
   projector: Projector,
   renderables: RenderableNode[],
   selection: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
   hoveredNode: string | undefined,
-  /** True while an edge is being pulled, which is when every port matters. */
   isConnecting: boolean,
-  /** The worst finding naming each node. Empty is a design nothing fired on. */
   nodeFindings: ReadonlyMap<string, Finding>,
-  /**
-   * Nodes somebody ELSE is editing, and who. Never contains this client's own
-   * holds — you are not shown to yourself, the same way the roster leaves you
-   * out and the server drops your own cursor echo.
-   */
   heldNodes: ReadonlyMap<string, HeldNode>,
+): void => {
+  const live = new Set(renderables.map((renderable) => renderable.id));
+
+  [...stages.entries()].forEach(([id, stage]) => {
+    if (live.has(id)) return;
+    // Children deliberately NOT destroyed along with it: the icons and labels on
+    // this card belong to pools of their own, which evict them in the same frame.
+    // `destroy` detaches from its parent either way, so the passes can run in any
+    // order without one of them reaching into a dead container.
+    stage.container.destroy();
+    stages.delete(id);
+  });
+
+  renderables.forEach((renderable, index) => {
+    const existing = stages.get(renderable.id);
+    const stage = existing ?? buildStage();
+
+    if (!existing) {
+      container.addChild(stage.container);
+      stages.set(renderable.id, stage);
+    }
+
+    // Compared against whatever is already at this index rather than searched
+    // for, so a board nobody has restacked pays one comparison per node and no
+    // scene-graph write at all.
+    if (container.children[index] !== stage.container) {
+      container.setChildIndex(stage.container, index);
+    }
+
+    const selected = selection.has(renderable.id);
+
+    drawCard(stage.card, projector, renderable, {
+      selected,
+      // What the node reveals rather than states. The plates are gone, so this is
+      // now only about the ports — but hover still matters for them, and selection
+      // still counts because a touch pointer has no hover at all.
+      isAddressed: selected || hoveredNode === renderable.id,
+      isConnecting,
+      finding: nodeFindings.get(renderable.id),
+      held: heldNodes.get(renderable.id),
+    });
+  });
+};
+
+const drawCard = (
+  graphics: Graphics,
+  projector: Projector,
+  { position, component, state, replicas }: RenderableNode,
+  { selected, isAddressed, isConnecting, finding, held }: CardContext,
 ): void => {
   graphics.clear();
 
-  // Document order, which `renderableNodes` has already fixed. There WAS a second sort
-  // here putting open cards last, so a growing body drew over the node below rather
-  // than under it. Nothing grows now, and square-on every node shares one depth, so
-  // a second ordering pass would only be re-stating the first.
-  renderables.forEach(({ id, position, component, state, replicas }) => {
-    const selected = selection.has(id);
-    // What the node reveals rather than states. The plates are gone, so this is
-    // now only about the ports — but hover still matters for them, and selection
-    // still counts because a touch pointer has no hover at all.
-    const isAddressed = selected || hoveredNode === id;
-    const scale = projector.scaleAt(position);
-    const status = state?.status;
+  const scale = projector.scaleAt(position);
+  const status = state?.status;
 
-    const card = nodeBounds(position);
+  const card = nodeBounds(position);
 
-    // The replica stack, behind. Drawn before the card's own fill so the card
-    // covers all but the sliver of each that makes it read as depth.
-    Array.from({ length: stackDepth(replicas) }, (_, index) => index)
-      .reverse()
-      .forEach((index) => {
-        if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
+  // The replica stack, behind. Drawn before the card's own fill so the card
+  // covers all but the sliver of each that makes it read as depth.
+  Array.from({ length: stackDepth(replicas) }, (_, index) => index)
+    .reverse()
+    .forEach((index) => {
+      if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
 
-        graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
-          // Dimmer the further back, which is the only cue that says these are
-          // behind rather than beside.
-          color: PALETTE.nodeStroke,
-          width: Math.max(0.6, 1.2 * scale),
-          alpha: 0.75 / (index + 1),
-        });
+      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
+        // Dimmer the further back, which is the only cue that says these are
+        // behind rather than beside.
+        color: PALETTE.nodeStroke,
+        width: Math.max(0.6, 1.2 * scale),
+        alpha: 0.75 / (index + 1),
       });
+    });
 
-    if (traceRect(graphics, projector, card)) {
-      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
+  if (traceRect(graphics, projector, card)) {
+    graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
+  }
+
+  /*
+   * Held by somebody: tint the band above the rule, and mark the corner.
+   *
+   * Under the rule and the row's own contents, so the numbers stay readable —
+   * this says who is touching the node, not what it says.
+   */
+  if (held) {
+    if (traceRect(graphics, projector, headerBandBounds(position))) {
+      graphics.fill({ color: cursorColourFor(held.connectionId), alpha: 0.22 });
     }
 
-    /*
-     * Held by somebody: tint the band above the rule, and mark the corner.
-     *
-     * Under the rule and the row's own contents, so the numbers stay readable —
-     * this says who is touching the node, not what it says.
-     */
-    const held = heldNodes.get(id);
-    if (held) {
-      if (traceRect(graphics, projector, headerBandBounds(position))) {
-        graphics.fill({ color: cursorColourFor(held.connectionId), alpha: 0.22 });
-      }
-
-      // And a filled disc off the corner, which `renderLabels` writes the
-      // holder's initials into. Outlined in the field colour for the same
-      // reason a cursor is: it can sit over anything.
-      const centre = projector.project(holderMarkCentre(position));
-      graphics
-        .circle(centre.x, centre.y, Math.max(4, HOLDER_MARK_RADIUS * scale))
-        .fill({ color: cursorColourFor(held.connectionId) })
-        .stroke({ color: PALETTE.field, width: Math.max(1, 1.5 * scale) });
-    }
-
-    // The rule under the count, separating the one editable value from the readings.
-    const { divider } = cardBodyLayout(position);
-    const ruleFrom = projector.project({ x: divider.minX, y: divider.y });
-    const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
-
+    // And a filled disc off the corner, which `renderLabels` writes the
+    // holder's initials into. Outlined in the field colour for the same
+    // reason a cursor is: it can sit over anything.
+    const centre = projector.project(holderMarkCentre(position));
     graphics
-      .moveTo(ruleFrom.x, ruleFrom.y)
-      .lineTo(ruleTo.x, ruleTo.y)
-      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
+      .circle(centre.x, centre.y, Math.max(4, HOLDER_MARK_RADIUS * scale))
+      .fill({ color: cursorColourFor(held.connectionId) })
+      .stroke({ color: PALETTE.field, width: Math.max(1, 1.5 * scale) });
+  }
 
-    // The plates appear under the pointer or on selection, and the count is always there.
-    // Selection counts because a touch pointer has no hover at all.
-    renderStepper(graphics, projector, position, scale, isAddressed);
+  // The rule under the count, separating the one editable value from the readings.
+  const { divider } = cardBodyLayout(position);
+  const ruleFrom = projector.project({ x: divider.minX, y: divider.y });
+  const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
 
-    if (state) {
-      renderUtilisationBar(graphics, projector, position, state, component, scale);
-      renderStatusBadges(graphics, projector, position, state, scale, nodeFindings.get(id));
-    }
+  graphics
+    .moveTo(ruleFrom.x, ruleFrom.y)
+    .lineTo(ruleTo.x, ruleTo.y)
+    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
 
-    // The outline goes on LAST, so nothing filled inside the card eats its inner
-    // half — which shows up as one node in the graph having a thinner edge.
-    if (traceRect(graphics, projector, card)) {
-      /*
-       * Selection wins the outline, because you need to know what you are about to edit
-       * more than you need the status colour on that one node — and the meter is still
-       * carrying it.
-       *
-       * FAILING outranks the status colour, which it did not, and the card said so:
-       * a client reading `failing` with a red badge below it had a GREEN outline,
-       * because `status` is derived from capacity and stays `healthy` when a dependency
-       * is rejecting everything. Three surfaces on one node and the largest of them
-       * disagreed with the other two.
-       */
-      const outline = selected
-        ? PALETTE.nodeSelected
-        : state && isFailing(state)
-          ? PALETTE.error
-          : status && status !== "idle"
-            ? STATUS_COLOUR[status]
-            : PALETTE.nodeStroke;
+  // The plates appear under the pointer or on selection, and the count is always there.
+  // Selection counts because a touch pointer has no hover at all.
+  renderStepper(graphics, projector, position, scale, isAddressed);
 
-      graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
-    }
+  if (state) {
+    renderUtilisationBar(graphics, projector, position, state, component, scale);
+    renderStatusBadges(graphics, projector, position, state, scale, finding);
+  }
 
-    if (!component) return;
+  // The outline goes on LAST, so nothing filled inside the card eats its inner
+  // half — which shows up as one node in the graph having a thinner edge.
+  if (traceRect(graphics, projector, card)) {
+    /*
+     * Selection wins the outline, because you need to know what you are about to edit
+     * more than you need the status colour on that one node — and the meter is still
+     * carrying it.
+     *
+     * FAILING outranks the status colour, which it did not, and the card said so:
+     * a client reading `failing` with a red badge below it had a GREEN outline,
+     * because `status` is derived from capacity and stays `healthy` when a dependency
+     * is rejecting everything. Three surfaces on one node and the largest of them
+     * disagreed with the other two.
+     */
+    const outline = selected
+      ? PALETTE.nodeSelected
+      : state && isFailing(state)
+        ? PALETTE.error
+        : status && status !== "idle"
+          ? STATUS_COLOUR[status]
+          : PALETTE.nodeStroke;
 
-    // Six bright dots per node were competing with every state channel on the
-    // board for attention, and they are only actionable during a drag. Faded at
-    // rest, full while you are on the node or already pulling an edge — which is
-    // when you need to see every port, not just this node's.
-    const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
+    graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
+  }
 
-    portAnchors(position, component).forEach((anchor) => {
-      const centre = projector.project(anchor.point);
-      graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
-        color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
-        alpha: portAlpha,
-      });
+  if (!component) return;
+
+  // Six bright dots per node were competing with every state channel on the
+  // board for attention, and they are only actionable during a drag. Faded at
+  // rest, full while you are on the node or already pulling an edge — which is
+  // when you need to see every port, not just this node's.
+  const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
+
+  portAnchors(position, component).forEach((anchor) => {
+    const centre = projector.project(anchor.point);
+    graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
+      color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
+      alpha: portAlpha,
     });
   });
 };
