@@ -782,10 +782,28 @@ function, so the region you can see and the region you can hit cannot come apart
 Two or more nodes, because a box round one is a second outline on a card that has one
 already. No fill, unlike the marquee: it is drawn above the cards it surrounds — it has to
 be, or an overlapping node hides the side that crosses it — and any fill up there tints
-every node inside. Corner ticks rather than a heavier line, because a continuous box says
-"these are one thing", which is what a group's panel says and this must not be mistaken
-for; the corners say "this is a region, and it ends here". Square corners and tighter
-padding than `GROUP_PADDING`, for the same reason.
+every node inside. Tighter padding than `GROUP_PADDING`, because a group is a thing in the
+document with room of its own and a selection is a bracket round what you happen to be
+holding.
+
+**It is DASHED, and that is the whole of the visual language.** One broken rectangle, no
+corner furniture, no fill. The dash is carrying three distinctions at once: it is not the
+grid, which is solid and runs edge to edge; not a group's panel, which is solid, rounded,
+filled and drawn behind its members; and not the marquee, which is a screen rectangle with
+a faint fill in its own colour. A broken line says transient in a way no amount of tuning a
+solid one does, which is what a selection is against three neighbours that are all
+permanent.
+
+Dashed per SIDE rather than once round the perimeter, so every corner begins with a mark —
+carrying a phase round the loop lands a gap on a corner whenever the sides do not divide
+evenly, and a rectangle with a missing corner reads as a rendering fault. The period is
+fitted to each side rather than clipped at its end, or the four sides each stop a different
+distance short of their corner, which is the same fault by another route.
+
+A faint solid box with firm corner ticks was built first and is recorded as rejected: at a
+third of full alpha the box was indistinguishable from a grid line, and the ticks were a
+FRACTION of each side, so any selection that was not square drew four Ls with one long arm
+and one short one.
 
 **Left-click deliberately does not get this.** A right-click asks about what you are
 holding; a left-click changes what you are holding, and clicking into a gap to drop a

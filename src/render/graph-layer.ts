@@ -555,47 +555,84 @@ const renderUtilisationBar = (
     .lineTo(bottom.x, bottom.y)
     .stroke({ color: PALETTE.label, width: Math.max(0.8, 1.3 * scale), alpha: 0.9, cap: "round" });
 };
-/** How far along each side a corner tick runs, as a fraction of that side. */
-const SELECTION_TICK_RATIO = 0.18;
+/**
+ * The bracket's weave, in SCREEN pixels.
+ *
+ * Screen space for the reason `flow-dashes` gives: a world-length dash changes
+ * size with the zoom, so the same selection would read as a different kind of
+ * mark at a different scale. Shorter and sparser than `READ_DASH` — an edge's
+ * flow is a stream and wants near-continuous ink, where this is a boundary and
+ * wants to be legible as broken.
+ */
+const SELECTION_DASH = { length: 7, gap: 6 };
 
 /**
- * The bracket round a multi-node selection: a faint box, and four firm corners.
+ * One side of the bracket, dashed from its own start.
  *
- * NO FILL, unlike the marquee. This one is drawn above the cards it surrounds —
- * it has to be, or an overlapping node would hide the side that crosses it — and
- * any fill up there tints every node inside the selection.
+ * Per side rather than once round the perimeter, so every corner begins with a
+ * mark. Carrying a phase round the loop instead would land a GAP on a corner
+ * whenever the sides did not divide evenly, and a rectangle with a missing
+ * corner reads as a rendering fault rather than as a dashed line.
  *
- * Corner ticks rather than a heavier outline, because the box is doing two jobs
- * at once. A continuous line says "these are one thing", which a group's panel
- * already says about a group and this must not be mistaken for; the corners say
- * "this is a region, and it ends here", which is what makes it read as a handle
- * on a selection rather than as a container in the document. Square corners, for
- * the same reason a node's card has them and a group's panel does not.
+ * Fitted rather than clipped: the period is stretched to fit a whole number of
+ * marks into the side. A fixed period truncated at the end leaves each of the
+ * four sides stopping a different distance short of its corner, which is the
+ * same fault by another route.
+ */
+const dashSide = (graphics: Graphics, from: Point, to: Point): void => {
+  const spanX = to.x - from.x;
+  const spanY = to.y - from.y;
+  const span = Math.hypot(spanX, spanY);
+  if (span < 1) return;
+
+  const period = SELECTION_DASH.length + SELECTION_DASH.gap;
+  const marks = Math.max(1, Math.round(span / period));
+  const markFraction = SELECTION_DASH.length / period / marks;
+
+  Array.from({ length: marks }, (_, index) => index / marks).forEach((start) => {
+    const end = start + markFraction;
+    graphics
+      .moveTo(from.x + spanX * start, from.y + spanY * start)
+      .lineTo(from.x + spanX * end, from.y + spanY * end);
+  });
+};
+
+/**
+ * The bracket round a multi-node selection: one dashed rectangle, and nothing else.
+ *
+ * DASHED is the whole of the visual language, and it is carrying three
+ * distinctions at once. It is not the GRID, which is solid and runs edge to edge.
+ * It is not a GROUP's panel, which is solid, rounded, filled and drawn behind its
+ * members. And it is not the MARQUEE, which is a screen rectangle with a faint
+ * fill in its own colour. A broken line says transient in a way no amount of
+ * tuning a solid one does — which is what a selection is, against three
+ * neighbours that are all permanent.
+ *
+ * NO FILL. This is drawn above the cards it surrounds — it has to be, or an
+ * overlapping node would hide the side that crosses it — and any fill up there
+ * tints every node inside the selection.
+ *
+ * A faint solid box with firm corner ticks came first and is worth recording as
+ * rejected: at a third of full alpha the box was indistinguishable from a grid
+ * line, and the ticks were a FRACTION of each side, so any selection that was not
+ * square drew four Ls with one long arm and one short one.
  */
 const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: WorldRect): void => {
-  if (!traceRect(graphics, projector, bounds)) return;
-  graphics.stroke({ color: PALETTE.nodeSelected, width: 1, alpha: 0.35 });
+  const corners = [
+    { x: bounds.minX, y: bounds.maxY },
+    { x: bounds.maxX, y: bounds.maxY },
+    { x: bounds.maxX, y: bounds.minY },
+    { x: bounds.minX, y: bounds.minY },
+  ].map((corner) => projector.project(corner));
 
-  const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
-  const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
-  const armX = (bottomRight.x - topLeft.x) * SELECTION_TICK_RATIO;
-  const armY = (bottomRight.y - topLeft.y) * SELECTION_TICK_RATIO;
-
-  (
-    [
-      [topLeft.x, topLeft.y, armX, armY],
-      [bottomRight.x, topLeft.y, -armX, armY],
-      [topLeft.x, bottomRight.y, armX, -armY],
-      [bottomRight.x, bottomRight.y, -armX, -armY],
-    ] as const
-  ).forEach(([x, y, alongX, alongY]) => {
-    graphics
-      .moveTo(x + alongX, y)
-      .lineTo(x, y)
-      .lineTo(x, y + alongY);
+  corners.forEach((from, index) => {
+    const to = corners[(index + 1) % corners.length];
+    if (to) dashSide(graphics, from, to);
   });
 
-  graphics.stroke({ color: PALETTE.nodeSelected, width: 1.6, alpha: 0.9, cap: "round" });
+  // Butt caps, so a mark is the length it says it is. Round ones add half a
+  // width at each end, which at this size closes the gaps back up.
+  graphics.stroke({ color: PALETTE.nodeSelected, width: 1.5, alpha: 0.85, cap: "butt" });
 };
 
 /** Screen space, so it stays a rectangle while everything under it does not. */
