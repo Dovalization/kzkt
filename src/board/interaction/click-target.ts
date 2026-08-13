@@ -32,11 +32,42 @@ export interface ClickOutcome {
 }
 
 /**
+ * What a click puts in the selection, with no drag attached.
+ *
+ * Exported because a RIGHT-click wants exactly this half and nothing else: it
+ * addresses a target so the context menu is about that target, and it starts
+ * nothing. Threading `world: null` through `clickOutcome` would get the same
+ * answer by making the gesture fall out, which is an accident rather than a
+ * statement.
+ *
+ * Both outcomes below defer to it, so left and right click cannot come to
+ * different conclusions about what "click a node already in a multi-selection"
+ * means.
+ */
+export const selectionAfterClick = (
+  target: ClickTarget,
+  selection: Selection,
+  shiftKey: boolean,
+): Selection => {
+  if (target.kind === "group") return selectGroup(target.groupId);
+
+  /*
+   * Grabbing a node already inside a multi-selection keeps the whole
+   * selection — the same reading every other design tool gives this gesture.
+   * Shift always toggles just the one node; a plain click only collapses the
+   * selection down to it when it was not already part of one.
+   */
+  if (shiftKey) return toggledNode(selection, target.nodeId);
+  return selection.nodes.has(target.nodeId) ? selection : selectNodes([target.nodeId]);
+};
+
+/**
  * A group's own region, away from any node — selects it, and dragging moves
  * every node under it (recursively, through any nested group) via the same
  * multi-node `move` gesture a marquee selection already drives.
  */
 const groupClickOutcome = (
+  selection: Selection,
   groupId: string,
   design: Design,
   world: Point | null,
@@ -58,7 +89,7 @@ const groupClickOutcome = (
     group !== undefined && world !== null && !members.some((each) => heldByOthers.has(each));
 
   return {
-    selection: selectGroup(groupId),
+    selection,
     gesture:
       isDraggable && world
         ? { kind: "move", nodeIds: members, lastWorld: world, moved: false, coalesceKey }
@@ -66,28 +97,16 @@ const groupClickOutcome = (
   };
 };
 
-/**
- * Grabbing a node already inside a multi-selection drags the whole
- * selection — the same reading every other design tool gives this gesture.
- * Shift always toggles just the one node; a plain click only collapses the
- * selection down to it when it was not already part of one.
- */
+/** What a node click drags, given what it has already decided to select. */
 const nodeClickOutcome = (
-  nodeId: string,
   selection: Selection,
-  shiftKey: boolean,
+  nodeId: string,
   world: Point | null,
   coalesceKey: string,
   heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
-  const nextSelection = shiftKey
-    ? toggledNode(selection, nodeId)
-    : selection.nodes.has(nodeId)
-      ? selection
-      : selectNodes([nodeId]);
-
   // A shift-click that just REMOVED the node has nothing left to drag.
-  if (!nextSelection.nodes.has(nodeId)) return { selection: nextSelection, gesture: undefined };
+  if (!selection.nodes.has(nodeId)) return { selection, gesture: undefined };
 
   /*
    * A node somebody else is holding is selected by nobody and dragged by
@@ -96,21 +115,21 @@ const nodeClickOutcome = (
    * naming who has it. What must not survive is the gesture: a drag over a node
    * that cannot move dispatches a refusal per frame.
    */
-  if (heldByOthers.has(nodeId)) return { selection: nextSelection, gesture: undefined };
+  if (heldByOthers.has(nodeId)) return { selection, gesture: undefined };
 
   const gesture: Gesture | undefined = world
     ? {
         kind: "move",
         // Whoever is left after the gate. Grabbing a multi-selection that a
         // marquee already filtered cannot pick a held node back up.
-        nodeIds: [...nextSelection.nodes].filter((each) => !heldByOthers.has(each)),
+        nodeIds: [...selection.nodes].filter((each) => !heldByOthers.has(each)),
         lastWorld: world,
         moved: false,
         coalesceKey,
       }
     : undefined;
 
-  return { selection: nextSelection, gesture };
+  return { selection, gesture };
 };
 
 export function clickOutcome(
@@ -126,7 +145,9 @@ export function clickOutcome(
    */
   heldByOthers: ReadonlySet<string>,
 ): ClickOutcome {
+  const next = selectionAfterClick(target, selection, shiftKey);
+
   return target.kind === "group"
-    ? groupClickOutcome(target.groupId, design, world, coalesceKey, heldByOthers)
-    : nodeClickOutcome(target.nodeId, selection, shiftKey, world, coalesceKey, heldByOthers);
+    ? groupClickOutcome(next, target.groupId, design, world, coalesceKey, heldByOthers)
+    : nodeClickOutcome(next, target.nodeId, world, coalesceKey, heldByOthers);
 }

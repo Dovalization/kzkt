@@ -1,6 +1,14 @@
 "use client";
 
-import { BringToFront, Copy, Group, SendToBack, Trash2, Ungroup } from "lucide-react";
+import {
+  BringToFront,
+  Copy,
+  Group,
+  SendToBack,
+  SquareDashedMousePointer,
+  Trash2,
+  Ungroup,
+} from "lucide-react";
 
 import { deleteSelection, duplicateNodes, groupNodes } from "@/board/interaction/keyboard-controls";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
@@ -21,14 +29,25 @@ import type { Command } from "@/design/history";
 import type { ReactNode, RefObject } from "react";
 
 /**
- * Right-click on the board: the things you can do to a selection that are not
- * worth a permanent control.
+ * Right-click on the board: the things you can do to what you right-clicked
+ * that are not worth a permanent control.
  *
- * **It acts on the SELECTION, not on what is under the pointer**, which is the
- * whole reason it needs no hit test of its own. Selecting is already how you
- * address a node — and since step 5 it is also how you claim one — so a menu
- * that addressed something else would be a second, quieter way to reach a node
- * somebody is holding.
+ * **It still acts on the SELECTION, and still holds no hit test of its own.**
+ * What changed is that a right-click now MAKES the selection first — in
+ * `viewport-controls`, where the projector and the registry already are, so the
+ * board keeps exactly one hit test rather than growing a second one in React
+ * that could disagree about which of two stacked nodes you meant.
+ *
+ * That is also what keeps the lock honest, which was the original reason for
+ * refusing a hit test here: `setSelection` is the gate, so right-clicking a node
+ * somebody else holds refuses and names them exactly as a left-click does. The
+ * selection is still the only way to address anything.
+ *
+ * So the menu varies by TARGET without ever asking what the target was. Nodes
+ * get the node items, a group gets Ungroup, an edge gets Delete alone, and bare
+ * board — which the right-click cleared the selection over — gets Select all.
+ * Every item shown is one that applies, with one deliberate exception noted
+ * below.
  *
  * Lock and Release were in this menu when it was scoped and are gone. The lock
  * IS the selection now (`docs/MILESTONE-17.md`, step 5), so an explicit Lock
@@ -54,6 +73,13 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const selectedNodeCount = selection.nodes.size;
   const selectedGroupCount = selection.groups.size;
   const hasSelection = selectedNodeCount + selectedGroupCount + selection.edges.size > 0;
+
+  /** The one item for bare board, and the only one here that is not an edit. */
+  const selectAll = () => {
+    interaction
+      .getState()
+      .setSelection(selectNodes(design.getState().design.nodes.map(({ id }) => id)));
+  };
 
   const duplicate = () => {
     const document = design.getState().design;
@@ -143,38 +169,56 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem disabled={selectedNodeCount === 0} onClick={duplicate}>
-          {/* The same `Copy` the `replicas` row wears on a card, where it means
-              "there are several of these" — see `type-icons.ts`, `FIGURE_ICON`. */}
-          <Copy />
-          Duplicate
-        </ContextMenuItem>
-        {/* Nodes only. An edge is drawn under every card already, and a group's
-            panel under every node — neither has a layer to move it between. */}
-        <ContextMenuItem disabled={selectedNodeCount === 0} onClick={bringToFront}>
-          <BringToFront />
-          Bring to Front
-        </ContextMenuItem>
-        <ContextMenuItem disabled={selectedNodeCount === 0} onClick={sendToBack}>
-          <SendToBack />
-          Send to Back
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        {/* Two or more, matching Cmd/Ctrl+G: a box around one node says nothing
-            that selecting the node alone does not already. */}
-        <ContextMenuItem disabled={selectedNodeCount < 2} onClick={group}>
-          <Group />
-          Group
-        </ContextMenuItem>
-        <ContextMenuItem disabled={selectedGroupCount === 0} onClick={ungroup}>
-          <Ungroup />
-          Ungroup
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSelection} onClick={remove} variant="destructive">
-          <Trash2 />
-          Delete
-        </ContextMenuItem>
+        {selectedNodeCount > 0 && (
+          <>
+            <ContextMenuItem onClick={duplicate}>
+              {/* The same `Copy` the `replicas` row wears on a card, where it means
+                  "there are several of these" — see `type-icons.ts`, `FIGURE_ICON`. */}
+              <Copy />
+              Duplicate
+            </ContextMenuItem>
+            {/* Nodes only. An edge is drawn under every card already, and a group's
+                panel under every node — neither has a layer to move it between. */}
+            <ContextMenuItem onClick={bringToFront}>
+              <BringToFront />
+              Bring to Front
+            </ContextMenuItem>
+            <ContextMenuItem onClick={sendToBack}>
+              <SendToBack />
+              Send to Back
+            </ContextMenuItem>
+            {/* The deliberate exception: DISABLED below two rather than hidden.
+                Two or more matches Cmd/Ctrl+G — a box around one node says nothing
+                that selecting the node alone does not already — and that is a rule
+                worth teaching, which a row that simply is not there cannot do. It
+                is also never dead: one more node is always reachable. */}
+            <ContextMenuItem disabled={selectedNodeCount < 2} onClick={group}>
+              <Group />
+              Group
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
+        {selectedGroupCount > 0 && (
+          <>
+            <ContextMenuItem onClick={ungroup}>
+              <Ungroup />
+              Ungroup
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
+        {hasSelection ? (
+          <ContextMenuItem onClick={remove} variant="destructive">
+            <Trash2 />
+            Delete
+          </ContextMenuItem>
+        ) : (
+          <ContextMenuItem onClick={selectAll}>
+            <SquareDashedMousePointer />
+            Select all
+          </ContextMenuItem>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );

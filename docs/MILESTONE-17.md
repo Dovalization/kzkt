@@ -728,6 +728,57 @@ break quietly.
 Still open: a **layers panel**, Figma-style, listing nodes in paint order with direct
 reordering. `layer` is the field it would drive; nothing else is needed for it to exist.
 
+## The context menu became target-driven, without gaining a hit test
+
+The menu was scoped to act on the SELECTION and to hold no hit test of its own, and the
+reason was the lock: "a menu that addressed something else would be a second, quieter way to
+reach a node somebody is holding." Both halves survive. What changed is that a **right-click
+now makes the selection first**, in `viewport-controls`, where the board's one hit test
+already runs — so the menu varies by target without ever asking what the target was, and the
+lock stays honest because `setSelection` is still the only way in and still the gate.
+
+`selectionAfterRightClick` in `context-target.ts` is the whole of it: bare board clears
+(which is also a release — the selection IS the lock), an edge or its disc selects the edge,
+and everything else resolves to the node or group it is drawn on. It produces no gesture,
+which is the one thing that separates it from `clickOutcome`; both share
+`selectionAfterClick` so "clicked a node already in a multi-selection" cannot mean two
+different things.
+
+Which gives four menus: nodes get Duplicate / Bring to Front / Send to Back / Group / Delete,
+a group gets Ungroup and Delete, an edge gets Delete, and bare board gets Select all. Items
+are hidden rather than disabled when they do not apply — **except Group**, which stays greyed
+below two nodes because that rule is worth teaching and one more node is always reachable.
+
+### The bug that made all of it look broken
+
+Right-clicking never changed the selection, and the menu opened about whatever had been
+selected before. Not a React timing problem, which is what it looked like:
+
+```
+pointerdown  button=2  target=CANVAS  captured=true
+contextmenu            target=DIV     isCanvas=false
+```
+
+`onPointerDown` called `setPointerCapture` before it checked which button was pressed. While
+a pointer is captured the compatibility mouse events retarget to the capture element, so
+`contextmenu` arrived with the HOST as its target rather than the canvas, and
+`onBoardSurface` turned the board's own right-click away. The menu still opened — Base UI
+listens on the same element — which is what made it read as a hit test picking the wrong
+thing rather than as one that never ran. Capture now happens only for the buttons that start
+a gesture.
+
+Worth recording how it was nearly missed: the first four browser checks all passed while the
+bug was live, because in every one of them the right-click landed on what was **already
+selected** — Group selects the group it just made, Select all selects the nodes. A check that
+cannot fail is not a check. The four that replaced it each change the selection.
+
+### Sizing
+
+`attachViewportControls` hit its 400-line budget again and split the same way it did for
+`click-target` and `hover-target`: `context-target.ts` (what a right-click addresses),
+`wheel-camera.ts` (the one input that touches nothing but the camera), and `boardShowing`,
+which moved to `picking.ts` to sit beside the `BoardShowing` type it builds.
+
 ---
 
 ## Done when

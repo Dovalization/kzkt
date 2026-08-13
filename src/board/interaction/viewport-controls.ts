@@ -1,8 +1,13 @@
-import { panCamera, wheelZoomFactor, zoomCamera } from "@/board/camera";
+import { panCamera } from "@/board/camera";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { resolvePositions } from "@/board/layout";
-import { statusBadgeGroupsFor } from "@/board/node-badges";
-import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
+import {
+  boardShowing,
+  hitNodeId,
+  nodesInScreenRect,
+  pickAt,
+  screenRectFrom,
+} from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
 import {
   EMPTY_SELECTION,
@@ -14,7 +19,9 @@ import {
 import { type DesignStore } from "@/design/store";
 
 import { clickOutcome } from "./click-target";
+import { selectionAfterRightClick } from "./context-target";
 import { hoveredAt } from "./hover-target";
+import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
@@ -100,36 +107,19 @@ export function attachViewportControls({
 
   const projector = () => createProjector(interaction.getState().camera, screenSize());
 
-  /**
-   * What the board is currently DRAWING per node, which is what `pickAt` tests against —
-   * a control nobody can see must be a control nobody can hit.
-   *
-   * `statusBadgeGroupsFor` is the same function the badges are drawn from, so the
-   * shape of the row cannot drift from what is on screen — and it is the SHAPE now,
-   * not a count, because a grouped row is not evenly spaced. The addressed set is hover PLUS selection:
-   * selection is in there because a touch pointer has no hover at all, and without it the
-   * plates would be unreachable on a tablet.
-   */
+  /** What the board is drawing, which is what the pointer has to agree with. */
   const showing = () => {
     const { selection, hovered } = interaction.getState();
-    const nodes = solution()?.nodes ?? {};
-    const flagged = nodeFindings();
-    const marks = new Map(
-      Object.entries(nodes).map(([id, state]) => [
-        id,
-        statusBadgeGroupsFor(state, flagged.get(id)).map((group) => group.badges.length),
-      ]),
+    return boardShowing(
+      selection,
+      hoveredNodeId(hovered),
+      solution()?.nodes ?? {},
+      nodeFindings(),
+      edgeMarks(),
     );
-    const addressed = new Set(selection.nodes);
-    // A mark hover addresses its node too, so crossing the band does not make the node's
-    // own plates vanish under the pointer.
-    const onNode = hoveredNodeId(hovered);
-    if (onNode !== undefined) addressed.add(onNode);
-
-    return { marks, addressed, edgeMarks: edgeMarks() };
   };
 
-  const localPoint = (event: PointerEvent | WheelEvent): Point => {
+  const localPoint = (event: MouseEvent): Point => {
     const bounds = host.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
@@ -199,6 +189,21 @@ export function attachViewportControls({
     if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
 
     const point = localPoint(event);
+
+    /*
+     * Captured only for the buttons that start something — which is why this
+     * sits below the guard rather than above it, where it used to.
+     *
+     * A right-click captured too, and that broke the board's own context menu
+     * outright. While a pointer is captured the compatibility mouse events
+     * retarget to the capture element, so `contextmenu` arrived with the HOST
+     * as its target instead of the canvas, and `onBoardSurface` turned the
+     * board's own right-click away. The menu still opened — Base UI listens on
+     * the same element — so it opened about whatever had been selected before,
+     * which reads as the hit test picking the wrong thing rather than as
+     * `onContextMenu` never running at all.
+     */
+    if (event.button !== 0 && event.button !== 1) return;
     host.setPointerCapture(event.pointerId);
 
     // Middle-drag pans. There is no middle button on a trackpad, which is why
@@ -207,8 +212,6 @@ export function attachViewportControls({
       interaction.getState().setGesture({ kind: "pan", lastScreen: point });
       return;
     }
-
-    if (event.button !== 0) return;
 
     const hit = pickAt(design.getState().design, components, projector(), point, showing());
 
@@ -274,6 +277,23 @@ export function attachViewportControls({
     );
     setSelection(outcome.selection);
     if (outcome.gesture) setGesture(outcome.gesture);
+  };
+
+  /** A right-click addresses what it lands on; `context-target` decides what that is. */
+  const onContextMenu = (event: MouseEvent) => {
+    if (!onBoardSurface(event)) return;
+
+    const hit = pickAt(
+      design.getState().design,
+      components,
+      projector(),
+      localPoint(event),
+      showing(),
+    );
+    const { selection, setSelection } = interaction.getState();
+    const next = selectionAfterRightClick(hit, selection);
+
+    if (next) setSelection(next);
   };
 
   const dragNodes = (
@@ -437,30 +457,18 @@ export function attachViewportControls({
     event.preventDefault();
 
     const { camera, setCamera } = interaction.getState();
-    const size = screenSize();
-
-    // A trackpad pinch arrives as a ctrl-wheel. That is the platform's contract
-    // rather than a guess, and it is why pinch works without detecting hardware.
-    if (event.ctrlKey || event.metaKey) {
-      setCamera(zoomCamera(camera, size, localPoint(event), wheelZoomFactor(event.deltaY)));
-      return;
-    }
-
-    // Plain wheel pans, which is the trackpad-first default: two-finger scroll
-    // is a pan gesture people already have in their hands. A mouse user who
-    // expects wheel-to-zoom holds cmd. Anchored at the screen centre, which
-    // square-on is simply the middle of the board rather than the one point
-    // guaranteed to be below the horizon.
-    const centre = { x: size.width / 2, y: size.height / 2 };
     setCamera(
-      panCamera(camera, projector(), centre, {
-        x: centre.x - event.deltaX,
-        y: centre.y - event.deltaY,
+      cameraAfterWheel(camera, projector(), screenSize(), {
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        isZoom: event.ctrlKey || event.metaKey,
+        at: localPoint(event),
       }),
     );
   };
 
   host.addEventListener("pointerdown", onPointerDown);
+  host.addEventListener("contextmenu", onContextMenu);
   const onPointerLeave = () => {
     const { hovered, setHovered } = interaction.getState();
     if (hovered) setHovered(undefined);
@@ -475,6 +483,7 @@ export function attachViewportControls({
 
   return () => {
     host.removeEventListener("pointerdown", onPointerDown);
+    host.removeEventListener("contextmenu", onContextMenu);
     host.removeEventListener("pointermove", onPointerMove);
     host.removeEventListener("pointerleave", onPointerLeave);
     host.removeEventListener("pointerup", onPointerUp);

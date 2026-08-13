@@ -1,6 +1,7 @@
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
+import { statusBadgeGroupsFor } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
@@ -8,6 +9,7 @@ import { portAnchors, portBounds } from "./port-geometry";
 import type { Point, Projector } from "./projection";
 import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
+import type { Finding, NodeState } from "@/simulation/output";
 
 /**
  * Hit-testing, in world space.
@@ -28,6 +30,10 @@ import type { ComponentDef } from "@/registry/component";
  * Passed in rather than derived here, because both answers depend on the solve result and
  * `pickAt` is given a design. The caller has both, and keeping the dependency out of this
  * module is what stops a hit test needing to run the solver.
+ *
+ * `boardShowing` below ASSEMBLES one and lives here anyway, which does not walk that back:
+ * it still takes the solve result as an argument rather than reaching for it, so the
+ * dependency stays inverted and the type sits beside the one function that builds it.
  */
 export interface BoardShowing {
   /**
@@ -52,6 +58,40 @@ export interface BoardShowing {
    */
   edgeMarks?: ReadonlyMap<string, readonly EdgeMarkKind[]>;
 }
+
+/**
+ * What the board is drawing, assembled from the pieces the caller holds.
+ *
+ * `statusBadgeGroupsFor` is the same function the badges are drawn from, so the
+ * shape of a row cannot drift from what is on screen — and it is the SHAPE, not
+ * a count, because a grouped row is not evenly spaced.
+ *
+ * `addressed` is hover PLUS selection. Selection is in there because a touch
+ * pointer has no hover at all, and without it the stepper plates would be
+ * unreachable on a tablet. A mark hover addresses its node too, so crossing the
+ * badge row does not make the node's own plates vanish under the pointer.
+ */
+export const boardShowing = (
+  selection: { nodes: ReadonlySet<string> },
+  hoveredNode: string | undefined,
+  nodeStates: Readonly<Record<string, NodeState>>,
+  nodeFindings: ReadonlyMap<string, Finding>,
+  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
+): BoardShowing => {
+  const addressed = new Set(selection.nodes);
+  if (hoveredNode !== undefined) addressed.add(hoveredNode);
+
+  return {
+    marks: new Map(
+      Object.entries(nodeStates).map(([id, state]) => [
+        id,
+        statusBadgeGroupsFor(state, nodeFindings.get(id)).map((group) => group.badges.length),
+      ]),
+    ),
+    addressed,
+    edgeMarks,
+  };
+};
 
 export interface ScreenRect {
   minX: number;
