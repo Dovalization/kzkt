@@ -639,17 +639,35 @@ person watching a real screen reports.
 
 ### Still owed
 
-- **The resume paths, both of them.** The server half is covered in `tests/db/room.db.test.ts`
-  ("returns what a client missed" and "gives up when the client is older than the buffer
-  reaches") and the client half in `tests/realtime-store.test.ts`, but the two have never been
-  run against each other over a real socket. `window.realtimeStore` was added in development
-  precisely for this: neither a reconnect nor a gap is reachable by clicking.
-- **A viewer's session**, and a socket refused against a design with no role on it.
+- **The resume paths, both of them, over a real socket.** All three layers are now covered
+  separately — the room's replay in `tests/db/room.db.test.ts`, the session's answer to a
+  `resume` frame in `tests/session.test.ts` (both the gap and the `mustReload`), and the
+  client half in `tests/realtime-store.test.ts` — but they have never been run against each
+  other through an actual upgrade. `window.realtimeStore` was added in development precisely
+  for this: neither a reconnect nor a gap is reachable by clicking.
+- **A viewer's session** over a real socket, and a connection refused against a design with
+  no role on it. The session's own viewer gate is covered now; what is not is the route
+  deciding a role and refusing the upgrade.
 - **The denial-after-optimistic-apply rollback**, still unreproduced. It needs two clients
   racing for one node inside a single Redis round trip, which is not something hands can do.
-- **A test for `openSession`.** There is no session test file at all, though its own docblock
-  argues it was built to be testable with a fake socket. The ungraceful-close path is exactly
-  what one would cover, and its absence is why the ghost shipped.
+- ~~A test for `openSession`.~~ **Done** — `tests/session.test.ts`, 31 cases over a fake
+  socket, `room` stubbed. The seam is the one the module already drew: `room` is storage
+  primitives, covered against real Redis in `tests/db/room.db.test.ts`, and this is the
+  POLICY over them — who is told what, which frames are refused, what a close lets go of.
+
+  Every case was checked by reintroducing the bug it claims to guard, one at a time: the
+  ghost, the viewer gate, presence redaction, the send-after-close guard, releasing locks on
+  close, the empty-batch skip, dropping a client's own cursor echo, and not recording a lock
+  that was denied. Eight mutations, eight failures.
+
+  Two things worth keeping from writing it. The fake socket re-parses every frame with
+  `parseServerMessage`, so a session that sends something the schema rejects fails the test
+  that sent it rather than passing quietly. And frames going the other way are built through
+  a `clientFrame(message: ClientMessage)` helper rather than a bare `JSON.stringify` — a
+  viewer-gate case was passing **vacuously** because its `workload` payload did not match
+  `WorkloadSpec`, so `parseClientMessage` dropped it and the gate under test never ran. It
+  was caught only because the mutation battery failed to break it. Typing the parameter
+  moves that check to compile time and closes the class rather than the instance.
 
 Housekeeping: dev Redis held two orphan `room:{id}:seq` keys with no TTL and no code
 referencing them — left by step 2.5 deleting the sequence. Deleted. Nothing writes them, so
