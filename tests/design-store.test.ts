@@ -1158,6 +1158,54 @@ describe("what this client offers the room", () => {
     expect(offered[0]?.ref).toBe("ref-1");
   });
 
+  /**
+   * An undo is an ordinary command with an inverse in it (Phase 15), so it has
+   * to travel like one. It did not: `reverseTopOf` never minted a ref, and both
+   * `pendingRelay` and `persistedPatch` find an entry BY its ref — so an undo
+   * was applied locally, written to Postgres, and reached nobody. The other
+   * board went on showing the state that had just been taken back until
+   * somebody reloaded. Found by the two-session run, not by any of these.
+   */
+  it("offers an undo, which is an edit like any other", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+    design.getState().markPersisted([{ logPosition: 1, createdAt: "2026-08-12T00:00:00.000Z" }]);
+
+    design.getState().undo();
+
+    const offered = pendingRelay(design.getState());
+    expect(offered).toHaveLength(1);
+    expect(offered[0]?.label).toBe("undid scaled");
+  });
+
+  it("offers a redo too, for the same reason", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+    design.getState().undo();
+    design.getState().markPersisted([
+      { logPosition: 1, createdAt: "2026-08-12T00:00:00.000Z" },
+      { logPosition: 2, createdAt: "2026-08-12T00:00:00.000Z" },
+    ]);
+
+    design.getState().redo();
+
+    expect(pendingRelay(design.getState()).map((each) => each.label)).toEqual(["redid scaled"]);
+  });
+
+  /** A position with no ref is a position `lastPersisted` cannot report. */
+  it("reports an undo's position to the room once its save lands", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+    design.getState().undo();
+
+    design.getState().markPersisted([
+      { logPosition: 1, createdAt: "2026-08-12T00:00:00.000Z" },
+      { logPosition: 2, createdAt: "2026-08-12T00:00:00.000Z" },
+    ]);
+
+    expect(design.getState().lastPersisted.map((each) => each.logPosition)).toEqual([1, 2]);
+  });
+
   it("stops offering an edit once its save reports back", () => {
     const design = refStore();
     design.getState().dispatch(scale(2), "scaled");

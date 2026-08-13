@@ -569,6 +569,16 @@ export function createDesignStore(
         // A gesture cannot fold across an undo — the entry it would fold into
         // is no longer the last thing that happened.
         coalesceKey: undefined,
+        /*
+         * A reversal is relayed like any other edit, which takes a ref.
+         *
+         * Missing here until the two-session run caught it: `pendingRelay` and
+         * `persistedPatch` both find an entry by its ref, so an undo without
+         * one was applied locally, written to Postgres, and reached nobody —
+         * the other board kept showing the state that had just been taken back
+         * until somebody reloaded. Never folded, so this is always a fresh one.
+         */
+        ownRefs: new Map(state.ownRefs).set(newRef(), logPosition),
         dirty: mergeDirty(state.dirty, result.dirty),
       });
     };
