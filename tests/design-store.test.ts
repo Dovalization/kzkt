@@ -422,6 +422,100 @@ describe("a seeded window", () => {
     expect(designAt(state, 700)).toEqual(state.base);
   });
 
+  /**
+   * The recovery of last resort: a resume gap wider than the replay buffer, or
+   * a save refused as stale. It is `createDesignStore`'s seeding, re-run on a
+   * live store, so it has to land in the same state a fresh one would.
+   */
+  describe("reseeding from the server", () => {
+    const reseededTo = (from: number, count: number) => {
+      const design = seeded(801, 3);
+      const opened = chain();
+      const entries: HistoryEntry[] = Array.from({ length: count }, (_, index) => ({
+        logPosition: from + index,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        command: scale(index + 2),
+        label: `scaled to ${(index + 2).toString()}`,
+      }));
+      const current = applyCommands(
+        opened,
+        entries.map((each) => each.command),
+      ).design;
+
+      design.getState().reseed(current, createDefaultWorkload("client"), {
+        base: opened,
+        basePosition: from - 1,
+        history: entries,
+      });
+      return design;
+    };
+
+    it("lands where a store constructed with the same seed would", () => {
+      const state = reseededTo(900, 2).getState();
+      const fresh = seeded(900, 2).getState();
+
+      expect(state.basePosition).toBe(fresh.basePosition);
+      expect(state.persistedThrough).toBe(fresh.persistedThrough);
+      expect(state.base).toEqual(fresh.base);
+      expect(state.history).toEqual(fresh.history);
+      expect(state.design).toEqual(fresh.design);
+    });
+
+    /**
+     * The bug this had while it sat uncalled: it set `base` to the INCOMING
+     * design rather than the seed's. `basePosition` is the position OF `base`,
+     * so the pair disagreed and every reconstructed point but the tip came back
+     * wrong — silently, since `designAt` cannot tell.
+     */
+    it("replays inside the new window from the right end", () => {
+      const state = reseededTo(900, 2).getState();
+
+      expect(designAt(state, 899).nodes[1]?.replicas).toBe(1);
+      expect(designAt(state, 900).nodes[1]?.replicas).toBe(2);
+      expect(designAt(state, 901).nodes[1]?.replicas).toBe(3);
+    });
+
+    /** The stacks point at positions this log does not have. */
+    it("drops everything provisional", () => {
+      const design = seeded(801, 3);
+      design.getState().dispatch(scale(9), "scaled to 9");
+      expect(canUndo(design.getState())).toBe(true);
+
+      design.getState().reseed(chain(), createDefaultWorkload("client"), {
+        base: chain(),
+        basePosition: 900,
+        history: [],
+      });
+
+      const state = design.getState();
+      expect(canUndo(state)).toBe(false);
+      expect(state.pendingRemote).toEqual([]);
+      expect(pendingHistory(state)).toEqual([]);
+      expect(state.persistedThrough).toBe(900);
+    });
+
+    /** A document with no log at all still has to be adoptable. */
+    it("takes a document whose log starts here", () => {
+      const design = seeded(801, 3);
+
+      design.getState().reseed(chain(), createDefaultWorkload("client"));
+
+      const state = design.getState();
+      expect(state.basePosition).toBe(0);
+      expect(state.history).toEqual([]);
+      expect(state.base).toEqual(state.design);
+    });
+
+    /** The row brings the whole document, and the workload is part of it. */
+    it("adopts the workload that came with it", () => {
+      const design = seeded(801, 3);
+
+      design.getState().reseed(chain(), { ...createDefaultWorkload("client"), rps: 9999 });
+
+      expect(design.getState().workload.rps).toBe(9999);
+    });
+  });
+
   it("undoes an entry it was seeded with, not just one it made", () => {
     const design = seeded(801, 3);
     design.getState().dispatch(scale(42), "scaled to 42");

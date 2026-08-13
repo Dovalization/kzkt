@@ -11,7 +11,7 @@ import {
 } from "@/design/commands";
 
 import { normaliseParamCommand } from "./param-command";
-import { confirmedPatch, persistedPatch, rollbackPatch } from "./reconcile";
+import { confirmedPatch, persistedPatch, reseededPatch, rollbackPatch } from "./reconcile";
 
 import type { Design } from "@/design/design";
 import type { Command, HistoryEntry } from "@/design/history";
@@ -266,8 +266,13 @@ export interface DesignStoreState {
    * a save refused as stale against a log too far ahead to rebase onto. Unsaved
    * local work does not survive, which is why it is the fallback rather than
    * the first answer.
+   *
+   * Takes the workload too, because a document arriving from the server brings
+   * the whole row. It normally agrees with what is already here — the workload
+   * relays live — but this path exists precisely for the client that fell far
+   * enough behind to have missed those.
    */
-  reseed: (design: Design, basePosition: number, history: HistoryEntry[]) => void;
+  reseed: (design: Design, workload: WorkloadSpec, seed?: DesignSeed) => void;
   /**
    * Somebody else's command, relayed into this document
    * (`docs/MILESTONE-17.md`).
@@ -358,11 +363,21 @@ export interface DesignStoreOptions {
    * column stays authoritative for what the document IS, and the log is the
    * record of how it got there. They agree because they are written together.
    */
-  seed?: {
-    base: Design;
-    basePosition: number;
-    history: HistoryEntry[];
-  };
+  seed?: DesignSeed;
+}
+
+/**
+ * A window of persisted log, and the design it starts from.
+ *
+ * Named and exported rather than left inline on the option, because `reseed`
+ * takes the same thing: recovering from a divergence is re-running the seeding
+ * the constructor did, and two shapes for one concept could drift apart.
+ */
+export interface DesignSeed {
+  /** The design AT `basePosition` — what `designAt` replays forward from. */
+  base: Design;
+  basePosition: number;
+  history: HistoryEntry[];
 }
 
 /**
@@ -728,23 +743,8 @@ export function createDesignStore(
         if (patch !== null) set(patch);
       },
 
-      reseed: (design, basePosition, history) => {
-        set({
-          design,
-          basePosition,
-          history,
-          persistedThrough: history.at(-1)?.logPosition ?? basePosition,
-          base: design,
-          // Everything provisional goes: the stacks point at positions this log
-          // does not have, and the previews were never ours to keep.
-          undoable: [],
-          redoable: [],
-          pendingRemote: [],
-          ownRefs: new Map(),
-          lastPersisted: [],
-          coalesceKey: undefined,
-          dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
-        });
+      reseed: (design, workload, seed) => {
+        set(reseededPatch(get(), design, workload, seed));
       },
 
       applyRemotePreview: (ref, command, label) => {

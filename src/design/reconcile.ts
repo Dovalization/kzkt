@@ -2,16 +2,20 @@ import { applyCommand, claimedNodesOf, mergeDirty, wholeDesignDirty } from "@/de
 
 import { designAt, pendingHistory } from "./store";
 
-import type { DesignStoreState, PersistedCommand, PersistedRow } from "./store";
+import type { DesignSeed, DesignStoreState, PersistedCommand, PersistedRow } from "./store";
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * Reconciling what this client believes with what the server said.
  *
- * Three functions, all the same shape: take the state and one thing that
+ * Four functions, near enough one shape: take the state and one thing that
  * arrived, return the patch it implies, or `null` for nothing to do. Pure, so
  * the subtlest logic in the document — renumbering local work around somebody
  * else's edit, and taking back an edit the room refused — can be read and
- * tested without a store.
+ * tested without a store. `reseededPatch` is the odd one and never returns
+ * `null`: it replaces rather than reconciles, and its caller has already
+ * decided the server is ahead.
  *
  * Split out of `store.ts` when that file reached its size budget. The type-only
  * import back from `store.ts` is a cycle TypeScript erases; the two VALUE
@@ -57,6 +61,51 @@ export const persistedPatch = (
     // Their job is done: a ref only exists to tie a relay to the position that
     // follows it, and holding them would grow without bound.
     ownRefs: new Map([...state.ownRefs].filter(([, at]) => at > highest)),
+  };
+};
+
+/**
+ * The patch that adopts a document from the server wholesale.
+ *
+ * The recovery of last resort — a resume gap wider than the replay buffer, or a
+ * save refused as stale. Everything provisional goes, because the stacks point
+ * at positions this log does not have and the previews were never ours.
+ *
+ * Never `null`: unlike the three below it this is not reconciliation but
+ * replacement, and the caller has already decided the server is ahead.
+ */
+export const reseededPatch = (
+  state: DesignStoreState,
+  design: Design,
+  workload: WorkloadSpec,
+  seed?: DesignSeed,
+): Partial<DesignStoreState> => {
+  // Absent means a document whose log starts here, which is the same rule
+  // `createDesignStore` applies — one place decides what "no seed" means.
+  const { base, basePosition, history } = seed ?? { base: design, basePosition: 0, history: [] };
+
+  return {
+    design,
+    workload,
+    basePosition,
+    history,
+    persistedThrough: history.at(-1)?.logPosition ?? basePosition,
+    /*
+     * The seed's own base, NOT the incoming design.
+     *
+     * `basePosition` is the position OF `base`, so pairing that number with the
+     * current document would make `designAt` replay forward from the wrong end
+     * and hand back a wrong design for every position but the tip. Latent for
+     * as long as `reseed` had no caller, which is most of its life.
+     */
+    base,
+    undoable: [],
+    redoable: [],
+    pendingRemote: [],
+    ownRefs: new Map(),
+    lastPersisted: [],
+    coalesceKey: undefined,
+    dirty: mergeDirty(wholeDesignDirty(state.design), wholeDesignDirty(design)),
   };
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
@@ -91,6 +92,7 @@ export function DesignProvider({
 }: DesignProviderProps) {
   const { NODE_ENV } = getEnv();
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
+  const router = useRouter();
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
@@ -104,6 +106,40 @@ export function DesignProvider({
       ...(seed === undefined ? {} : { seed: { ...seed, history: seed.entries } }),
     });
   });
+
+  /**
+   * The server sent a document newer than this store's, so adopt it.
+   *
+   * **Without this, `router.refresh()` recovers nothing.** The store is built
+   * once, in the initialiser above, from the `scene` prop; a refresh re-runs the
+   * server component and hands down a fresh `scene`, and until now the store
+   * ignored it. Both recovery paths this phase relies on went through that
+   * refresh — the resume gap wider than the replay buffer, and the save refused
+   * as stale — so both fetched the right document and then displayed the stale
+   * one. `reseed` was written for exactly this and had no caller: it was the
+   * other half of a mechanism nobody had joined up.
+   *
+   * Gated on the log TIP rather than on the prop changing identity, because a
+   * server render produces a new object every time and refreshes happen for
+   * reasons that have nothing to do with this document. Only a server that is
+   * genuinely ahead of what this client has persisted may overwrite it —
+   * anything else would throw away unsaved local work on a routine re-render.
+   */
+  useEffect(() => {
+    if (scene.name !== "design") return;
+
+    const { design, workload, history } = scene.design;
+    const serverTip = history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0;
+    if (serverTip <= store.getState().persistedThrough) return;
+
+    store
+      .getState()
+      .reseed(
+        design,
+        workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""),
+        history === undefined ? undefined : { ...history, history: history.entries },
+      );
+  }, [store, scene]);
 
   /**
    * A signed-in visitor's progress on this scenario, loaded once on mount.
@@ -168,15 +204,22 @@ export function DesignProvider({
 
         if (result.success) return result.data;
 
-        // A 409 is the one autosave failure a person has to act on: their log
-        // moved somewhere else, and every further edit in this tab will be
-        // refused until they reload. Everything else stays a console warning,
-        // for the reason `startCloudAutosave` gives — a background write has
-        // nowhere to report to that would not interrupt the person editing.
+        /*
+         * A 409 means the log moved somewhere else, so every further edit in
+         * this tab would be refused until this store catches up.
+         *
+         * It used to ask the person to reload, which was the manual half of
+         * something the app can do itself — the effect above adopts whatever
+         * the refresh brings back. Told rather than done silently, because the
+         * recovery is destructive: unsaved edits here are gone, and a document
+         * changing under someone with no explanation is worse than the
+         * interruption.
+         */
         if (result.statusCode === 409) {
+          router.refresh();
           toast.add({
             title: "This design changed somewhere else",
-            description: "Reload to pick up the newer version. Edits here are not being saved.",
+            description: "Reloaded to the newer version. Unsaved edits here were lost.",
             type: "error",
           });
         } else {
@@ -196,7 +239,7 @@ export function DesignProvider({
     }
 
     return undefined;
-  }, [store, scene, isSignedIn, readOnly]);
+  }, [store, scene, isSignedIn, readOnly, router]);
 
   /**
    * Turns a rejected read-only mutation into visible feedback. The store itself
