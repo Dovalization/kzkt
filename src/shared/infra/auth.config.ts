@@ -1,6 +1,6 @@
 import GitHub from "next-auth/providers/github";
 
-import { getEnv } from "@/shared/infra/env";
+import { env } from "@/shared/infra/env";
 
 import type { NextAuthConfig } from "next-auth";
 
@@ -25,7 +25,7 @@ import type { NextAuthConfig } from "next-auth";
  * fires on every request and every server action rather than being deferred
  * to whichever one runs first.
  */
-const { AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, DATABASE_URL } = getEnv();
+const { AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, DATABASE_URL } = env;
 
 if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
   throw new Error(

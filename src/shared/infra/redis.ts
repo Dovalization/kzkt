@@ -2,7 +2,7 @@ import "server-only";
 
 import Redis from "ioredis";
 
-import { getEnv } from "./env";
+import { env } from "./env";
 
 /**
  * The Redis connection, as a lazily-created singleton — `prisma.ts`'s shape,
@@ -27,7 +27,7 @@ declare global {
 
 /** True when a room can be opened at all. Callers branch on this, not on a throw. */
 export function isRealtimeConfigured(): boolean {
-  return getEnv().REDIS_URL !== undefined;
+  return env.REDIS_URL !== undefined;
 }
 
 const connect = (url: string): Redis =>
@@ -45,7 +45,7 @@ const connect = (url: string): Redis =>
 export function getRedis(): Redis {
   if (globalThis.cachedRedisClient) return globalThis.cachedRedisClient;
 
-  const { REDIS_URL, NODE_ENV } = getEnv();
+  const { REDIS_URL, NODE_ENV } = env;
   if (!REDIS_URL) {
     throw new Error(
       "REDIS_URL is not set, so there is no room to join. This is a supported configuration — the board is single-player without it — which means something reached Redis on a path that should have checked `isRealtimeConfigured()` first.",
@@ -67,7 +67,7 @@ export function getRedis(): Redis {
  * it was listening for.
  */
 export function createSubscriber(): Redis {
-  const { REDIS_URL } = getEnv();
+  const { REDIS_URL } = env;
   if (!REDIS_URL) throw new Error("REDIS_URL is not set, so there is nothing to subscribe to.");
   return connect(REDIS_URL);
 }

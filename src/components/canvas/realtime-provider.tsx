@@ -13,7 +13,7 @@ import {
   type RealtimeStore,
   roomUrl,
 } from "@/realtime/store";
-import { getEnv } from "@/shared/infra/env";
+import { env } from "@/shared/infra/env";
 
 import { useDesignStore } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
@@ -41,6 +41,13 @@ import type { ReactNode } from "react";
  */
 const RealtimeStoreContext = createContext<RealtimeStore | null>(null);
 
+declare global {
+  interface Window {
+    /** Development only, alongside `designStore`; see the effect that sets it. */
+    realtimeStore?: RealtimeStore;
+  }
+}
+
 interface RealtimeProviderProps {
   children: ReactNode;
   /** Absent for a scene with no room: a scenario's scratch row is not shared. */
@@ -51,7 +58,7 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const router = useRouter();
-  const { NEXT_PUBLIC_REALTIME_PORT } = getEnv();
+  const { NEXT_PUBLIC_REALTIME_PORT } = env;
 
   /**
    * Built during render and connected in the effect below.
@@ -291,6 +298,25 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       unsubscribeRefused();
     };
   }, [store, design, interaction]);
+
+  /**
+   * The room, reachable from the console in development — the same reason the
+   * document and the camera are.
+   *
+   * More load-bearing here than for either of those: half of what this store
+   * does only happens on a reconnect or a gap, and both are states you cannot
+   * reach by clicking. Driving `disconnect()`/`connect()` and moving
+   * `seenLogPosition` by hand is what makes the resume paths testable at all
+   * against a real socket, rather than only against a fake one in a unit test.
+   */
+  useEffect(() => {
+    if (env.NODE_ENV === "production") return undefined;
+
+    window.realtimeStore = store;
+    return () => {
+      delete window.realtimeStore;
+    };
+  }, [store]);
 
   return (
     <RealtimeStoreContext value={designId === undefined ? null : store}>

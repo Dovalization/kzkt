@@ -3,7 +3,7 @@ import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
-import { getEnv } from "./env";
+import { env } from "./env";
 
 /**
  * The Prisma client, as a lazily-created singleton.
@@ -30,11 +30,11 @@ declare global {
 export function getPrisma(): PrismaClient {
   if (globalThis.cachedPrismaClient) return globalThis.cachedPrismaClient;
 
-  const { DATABASE_URL, NODE_ENV } = getEnv();
+  const { DATABASE_URL, NODE_ENV } = env;
 
   if (!DATABASE_URL) {
     throw new Error(
-      "DATABASE_URL is not set, so there is no database to talk to. This is a supported configuration — the canvas runs anonymously — which means something reached the database on a path that should have checked `DATABASE_URL` from `getEnv()` first.",
+      "DATABASE_URL is not set, so there is no database to talk to. This is a supported configuration — the canvas runs anonymously — which means something reached the database on a path that should have checked `DATABASE_URL` from `env` first.",
     );
   }
 

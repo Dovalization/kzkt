@@ -9,7 +9,7 @@ import {
   type InteractionState,
   type InteractionStore,
 } from "@/board/store";
-import { getEnv } from "@/shared/infra/env";
+import { env } from "@/shared/infra/env";
 
 import type { ReactNode } from "react";
 
@@ -37,7 +37,7 @@ interface InteractionProviderProps {
 
 export function InteractionProvider({ children }: InteractionProviderProps) {
   const [store] = useState(() => createInteractionStore());
-  const { NODE_ENV } = getEnv();
+  const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
 
   useEffect(() => {

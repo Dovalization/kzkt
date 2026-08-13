@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
 import { startCloudAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { getEnv } from "@/shared/infra/env";
+import { env } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import { components, scenarios } from "./registry";
@@ -90,7 +90,7 @@ export function DesignProvider({
   isSignedIn = true,
   readOnly = false,
 }: DesignProviderProps) {
-  const { NODE_ENV } = getEnv();
+  const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getEnv } from "./env";
+import { env } from "./env";
 
 export interface CollaboratorInviteEmail {
   to: string;
@@ -50,7 +50,7 @@ interface OutgoingEmail {
  * unset, so a fresh clone never needs a real key to exercise either flow.
  */
 async function sendEmail({ to, subject, html, fallbackLog }: OutgoingEmail): Promise<void> {
-  const { RESEND_API_KEY, RESEND_EMAIL_FROM } = getEnv();
+  const { RESEND_API_KEY, RESEND_EMAIL_FROM } = env;
 
   if (!RESEND_API_KEY || !RESEND_EMAIL_FROM) {
     console.log(

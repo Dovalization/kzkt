@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 /**
- * Environment, parsed once at import and read through `getEnv()`.
+ * Environment, parsed once at import and exported as a const.
  *
- * A const behind an accessor rather than a memo: there is exactly one process
- * environment and it does not change under us, so nothing here needs mutable
- * state, and parsing at import is what makes a bad environment a boot failure
- * instead of a failure on whichever request touches it first.
+ * A const rather than a memo: there is exactly one process environment and it
+ * does not change under us, so nothing here needs mutable state, and parsing at
+ * import is what makes a bad environment a boot failure instead of a failure on
+ * whichever request touches it first.
  *
  * **No `server-only` marker**, so a Client Component can ask this which
  * environment it is running in rather than reaching for a bare `process.env` at
@@ -103,8 +103,14 @@ const parseEnv = (): Env => {
   return result.data;
 };
 
-const env = parseEnv();
-
-export function getEnv(): Env {
-  return env;
-}
+/**
+ * The environment itself, not an accessor for it.
+ *
+ * There was a `getEnv()` in front of this and it bought nothing: the parse
+ * already happens once at import, so the function was never lazy, never
+ * memoised anything, and had no seam anybody used — no test mocks it, and
+ * `tests/setup-db.ts` deliberately reads `process.env` directly rather than
+ * going through here at all. What it did buy was fourteen call sites writing
+ * `getEnv().NODE_ENV` where `env.NODE_ENV` says the same thing.
+ */
+export const env = parseEnv();

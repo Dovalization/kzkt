@@ -5,7 +5,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 
 import authConfig from "@/shared/infra/auth.config";
 import { sendMagicLinkEmail } from "@/shared/infra/email";
-import { getEnv } from "@/shared/infra/env";
+import { env } from "@/shared/infra/env";
 import { getPrisma } from "@/shared/infra/prisma";
 
 import type { User } from "next-auth";
@@ -53,7 +53,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     ...authConfig.providers,
     Resend({
       apiKey: RESEND_KEY_UNUSED,
-      from: getEnv().RESEND_EMAIL_FROM ?? "onboarding@resend.dev",
+      from: env.RESEND_EMAIL_FROM ?? "onboarding@resend.dev",
       sendVerificationRequest: ({ identifier, url }) => sendMagicLinkEmail({ to: identifier, url }),
     }),
   ],
