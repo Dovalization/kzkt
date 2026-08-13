@@ -540,6 +540,45 @@ Cmd/Ctrl+G needed nothing: it acts on a selection, and a held node cannot be in 
 `tests/selection-locks.test.ts` is new, and is the first test the interaction store has ever
 had — the rule deciding whether two people can edit one node should not need a browser.
 
+### Found while verifying: the traffic model was shared and did not travel
+
+Changing the read/write split or a workload segment reached nobody until a reload. The
+workload is **persisted** — same row, same autosave — so two people were editing one saved
+value, seeing different numbers, and resolving it last-write-wins without either knowing.
+
+It never travelled because the relay carries `Command`s and the workload deliberately is not
+one: it is not part of the Design (invariant 4), so it has no position, no inverse and no
+place in the log. That decision stands. What it gets is **its own message kind**, sent whole,
+last-write-wins on the wire — which is exactly what the column already does. Liveness only,
+not buffered for a resume: there is no position to replay it in order with, and a client that
+reconnects past the buffer refetches the design, whose row carries it.
+
+**The traffic SLIDER is untouched and stays per-viewer.** Turning it up asks a question about
+a design rather than changing one — the same argument that keeps the camera out of the
+document. The two live in one popover and read as one feature, which is exactly why the split
+is worth writing down: one of them is a shared fact and the other is a question you are
+asking.
+
+Three things it needed beyond the message, each a consequence of the shape rather than of the
+feature:
+
+- **`applyRemoteWorkload`**, because `setWorkload` refuses a viewer — and a viewer watching
+  the traffic model change did not change it. Routing a remote change through the gated setter
+  would put a permission toast in front of somebody who did nothing. The same split as
+  `applyRemotePreview` against `dispatch`.
+- **The relay's throttle, extracted rather than reimplemented.** The read/write split is a
+  range input, so dragging it fires at pointer rate for the same reason a node drag does. One
+  throttle now serves both, keyed by a command's `ref` or by a reserved workload key that
+  cannot collide with one, since refs are UUIDs.
+- **Echo suppression**, which is what stops a loop: adopting a workload moves the document,
+  the seam re-offers it, and it has to be recognised as the value already on the wire. A test
+  caught the subtlety — recording the send clock on RECEIPT made the next local change wait
+  out a throttle window it never earned, so a receive records the payload and not the time.
+
+One operational note that cost a false negative here: **`pnpm dev:realtime` has no watch
+mode.** It was still running pre-change code and dropping the new kind as unparseable, which
+looks exactly like a relay that does not work. Restart it after touching `src/realtime/`.
+
 ---
 
 ## Decisions as proposed at scoping, kept for the reasoning
