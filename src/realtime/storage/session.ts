@@ -32,6 +32,16 @@ import * as room from "@/realtime/storage/room";
 /** As much of a WebSocket as a session needs. Both adapters satisfy it. */
 export interface RoomSocket {
   send: (data: string) => void;
+  /**
+   * Whether this socket is still connected, asked once per heartbeat.
+   *
+   * Required rather than optional so a new adapter has to answer it. Without
+   * it a session whose close event never arrived heartbeated forever, and
+   * because the presence TTL is pushed out BY that heartbeat, the safety net
+   * could never fire — the ghost kept resetting it. Two closed browser tabs
+   * left two participants in the roster indefinitely.
+   */
+  isOpen: () => boolean;
 }
 
 export interface RoomSession {
@@ -121,6 +131,22 @@ export async function openSession(
   await announce();
 
   connection.heartbeat = setInterval(() => {
+    /*
+     * Say nothing on behalf of a socket that is gone.
+     *
+     * The close event is the normal way a session ends, and this is what
+     * happens when it never arrives. Checked here rather than anywhere else
+     * because a heartbeat is the one thing that runs on its own: every other
+     * path is driven by a frame from a client that is, by definition, still
+     * there. A dead session that keeps asserting liveness is worse than one
+     * that lingers, since it also keeps pushing out the TTL meant to collect
+     * it.
+     */
+    if (!socket.isOpen()) {
+      void close();
+      return;
+    }
+
     void room.heartbeat(designId, self);
     /*
      * And the locks this connection holds, refreshed HERE rather than by the

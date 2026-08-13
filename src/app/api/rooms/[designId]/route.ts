@@ -70,6 +70,9 @@ export async function GET(_request: Request, context: RouteContext) {
       send: (data) => {
         socket.send(data);
       },
+      // 1 is `OPEN` — the numeric literal because this socket is the runtime's
+      // own object and does not carry the class constants a `ws` instance does.
+      isOpen: () => socket.readyState === 1,
     });
 
     socket.on("message", (data) => {

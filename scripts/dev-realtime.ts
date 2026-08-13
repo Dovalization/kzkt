@@ -109,6 +109,7 @@ server.on("upgrade", (request, socket, head) => {
           send: (data) => {
             ws.send(data);
           },
+          isOpen: () => ws.readyState === ws.OPEN,
         });
 
         ws.on("message", (data: Buffer | string) => {
