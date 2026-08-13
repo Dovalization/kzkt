@@ -104,22 +104,24 @@ server.on("upgrade", (request, socket, head) => {
     if (self === null) return refuse("404 Not Found");
 
     sockets.handleUpgrade(request, socket, head, (ws) => {
-      void (async () => {
-        const session = await openSession(designId, self, {
-          send: (data) => {
-            ws.send(data);
-          },
-          isOpen: () => ws.readyState === ws.OPEN,
-        });
+      // Synchronously, all of it. `openSession` returns before the join has
+      // finished precisely so the listener can go on now — a client sends
+      // `resume` the instant the handshake completes, and a frame that arrives
+      // before `ws` has a listener is dropped, not queued.
+      const session = openSession(designId, self, {
+        send: (data) => {
+          ws.send(data);
+        },
+        isOpen: () => ws.readyState === ws.OPEN,
+      });
 
-        ws.on("message", (data: Buffer | string) => {
-          void session.receive(typeof data === "string" ? data : data.toString());
-        });
-        ws.on("close", () => void session.close());
-        ws.on("error", () => void session.close());
+      ws.on("message", (data: Buffer | string) => {
+        void session.receive(typeof data === "string" ? data : data.toString());
+      });
+      ws.on("close", () => void session.close());
+      ws.on("error", () => void session.close());
 
-        console.log(`joined ${designId} as ${self.role} (${self.name ?? self.userId})`);
-      })();
+      console.log(`joined ${designId} as ${self.role} (${self.name ?? self.userId})`);
     });
   })();
 });

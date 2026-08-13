@@ -102,6 +102,20 @@ const fakeSocket = () => {
 };
 
 /**
+ * Opened AND joined, which is what `await openSession(...)` used to mean.
+ *
+ * It returns synchronously now, so an adapter can attach its message listener
+ * before the join finishes — the fix for a `resume` sent on `onopen` being
+ * dropped. Most cases here want the join done before they assert, and say so by
+ * awaiting `ready`; the one that does not is the race itself, at the bottom.
+ */
+const joined = async (self: Participant, socket: RoomSocket) => {
+  const session = openSession(DESIGN, self, socket);
+  await session.ready;
+  return session;
+};
+
+/**
  * A frame as a client would send it, TYPED on the way in.
  *
  * Not ceremony: a viewer-gate test here was passing vacuously because its
@@ -150,7 +164,7 @@ describe("openSession — joining", () => {
     // Both before anything happens, because a client that has to wait for the
     // first edit to learn who is here shows an empty roster until somebody moves.
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
 
     expect(room.join).toHaveBeenCalledWith(DESIGN, editor);
     expect(wire.sent.map((message) => message.kind)).toEqual(["presence", "locks"]);
@@ -158,7 +172,7 @@ describe("openSession — joining", () => {
 
   it("tells everybody else somebody arrived", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
 
     expect(room.publish).toHaveBeenCalledWith(DESIGN, {
       kind: "presence",
@@ -171,7 +185,7 @@ describe("openSession — joining", () => {
 
   it("withholds names from a viewer's own roster", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, viewer, wire.socket);
+    await joined(viewer, wire.socket);
 
     expect(wire.of("presence")[0]?.participants).toEqual([
       { connectionId: editor.connectionId, userId: editor.userId, role: editor.role },
@@ -180,7 +194,7 @@ describe("openSession — joining", () => {
 
   it("gives an editor the whole record", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
 
     expect(wire.of("presence")[0]?.participants).toEqual([editor]);
   });
@@ -189,7 +203,7 @@ describe("openSession — joining", () => {
 describe("openSession — the heartbeat", () => {
   it("says this connection is still here", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     await vi.advanceTimersByTimeAsync(BEAT);
 
     expect(room.heartbeat).toHaveBeenCalledWith(DESIGN, editor);
@@ -201,7 +215,7 @@ describe("openSession — the heartbeat", () => {
     // lock you held. The server has no such problem and already knows what this
     // connection has.
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "acquire" }));
     room.refreshLock.mockClear();
 
@@ -221,7 +235,7 @@ describe("openSession — the heartbeat", () => {
      * meant to collect it could never fire.
      */
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     wire.vanish();
 
     await vi.advanceTimersByTimeAsync(BEAT);
@@ -232,7 +246,7 @@ describe("openSession — the heartbeat", () => {
 
   it("stops beating once it has collected itself", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     wire.vanish();
 
     await vi.advanceTimersByTimeAsync(BEAT * 4);
@@ -247,7 +261,7 @@ describe("openSession — forwarding from the channel", () => {
     // editors" cannot be expressed by what is published — each socket strips
     // what its own reader is not entitled to.
     const wire = fakeSocket();
-    await openSession(DESIGN, viewer, wire.socket);
+    await joined(viewer, wire.socket);
     wire.sent.length = 0;
 
     channel.deliver(channelFrame({ kind: "presence", you: "", participants: [editor] }));
@@ -263,7 +277,7 @@ describe("openSession — forwarding from the channel", () => {
 
   it("drops a client's own cursor rather than echoing it back", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     wire.sent.length = 0;
 
     channel.deliver(
@@ -275,7 +289,7 @@ describe("openSession — forwarding from the channel", () => {
 
   it("forwards somebody else's cursor", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
 
     channel.deliver(
       channelFrame({ kind: "cursor", connectionId: "conn-other", at: { x: 1, y: 2 } }),
@@ -289,7 +303,7 @@ describe("openSession — forwarding from the channel", () => {
     // instance through a channel a half-rolled-out deploy may also be publishing
     // to is no more trusted than the browser.
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     wire.sent.length = 0;
 
     channel.deliver('{"kind":"nonsense"}');
@@ -312,7 +326,7 @@ describe("openSession — resume", () => {
     room.replaySince.mockResolvedValue(missed);
 
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "resume", sinceLogPosition: 6 }));
 
     expect(wire.of("resumed")[0]).toEqual({ kind: "resumed", mustReload: false, entries: missed });
@@ -324,7 +338,7 @@ describe("openSession — resume", () => {
     room.replaySince.mockResolvedValue(null);
 
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "resume", sinceLogPosition: 1 }));
 
     expect(wire.of("resumed")[0]).toEqual({ kind: "resumed", mustReload: true, entries: [] });
@@ -341,7 +355,7 @@ describe("openSession — the viewer gate", () => {
 
   it("relays an editor's command", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     room.publish.mockClear();
 
     await session.receive(command);
@@ -358,7 +372,7 @@ describe("openSession — the viewer gate", () => {
   it("relays a viewer's command to nobody", async () => {
     // Defence in depth behind the Server Action that already refuses the write.
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, viewer, wire.socket);
+    const session = await joined(viewer, wire.socket);
     room.publish.mockClear();
 
     await session.receive(command);
@@ -368,7 +382,7 @@ describe("openSession — the viewer gate", () => {
 
   it("relays a viewer's workload to nobody either", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, viewer, wire.socket);
+    const session = await joined(viewer, wire.socket);
     room.publish.mockClear();
 
     await session.receive(clientFrame({ kind: "workload", workload: { rps: 1000, segments: [] } }));
@@ -378,7 +392,7 @@ describe("openSession — the viewer gate", () => {
 
   it("still lets a viewer's cursor through, which is above the gate", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, viewer, wire.socket);
+    const session = await joined(viewer, wire.socket);
     room.publish.mockClear();
 
     await session.receive(clientFrame({ kind: "cursor", at: { x: 3, y: 4 } }));
@@ -396,7 +410,7 @@ describe("openSession — locks", () => {
 
   it("tells the asker it was granted, and everybody the map changed", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     room.publish.mockClear();
 
     await session.receive(acquire);
@@ -415,7 +429,7 @@ describe("openSession — locks", () => {
     room.acquireLock.mockResolvedValue({ granted: false, heldBy: "conn-other" });
 
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     room.publish.mockClear();
 
     await session.receive(acquire);
@@ -428,7 +442,7 @@ describe("openSession — locks", () => {
     room.acquireLock.mockResolvedValue({ granted: false, heldBy: "conn-other" });
 
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(acquire);
     await session.close();
 
@@ -437,7 +451,7 @@ describe("openSession — locks", () => {
 
   it("releases on request and says so", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(acquire);
     room.publish.mockClear();
 
@@ -449,7 +463,7 @@ describe("openSession — locks", () => {
 
   it("stops refreshing a lock it has released", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(acquire);
     await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "release" }));
     room.refreshLock.mockClear();
@@ -473,7 +487,7 @@ describe("openSession — persisted", () => {
     ];
 
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "persisted", entries }));
 
     expect(room.bufferPersisted).toHaveBeenCalledWith(DESIGN, {
@@ -485,7 +499,7 @@ describe("openSession — persisted", () => {
 
   it("buffers nothing for an empty batch", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "persisted", entries: [] }));
 
     expect(room.bufferPersisted).not.toHaveBeenCalled();
@@ -497,7 +511,7 @@ describe("openSession — closing", () => {
     // The TTL is the safety net for a close that never fires; when one does,
     // holding somebody else's entity for fifteen more seconds is just rudeness.
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "acquire" }));
     await session.receive(clientFrame({ kind: "lock", entityId: "node-2", intent: "acquire" }));
 
@@ -509,7 +523,7 @@ describe("openSession — closing", () => {
 
   it("leaves the roster and tells the room", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     room.roster.mockResolvedValue([]);
     room.publish.mockClear();
 
@@ -525,7 +539,7 @@ describe("openSession — closing", () => {
 
   it("stops listening to the channel", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
 
     await session.close();
 
@@ -536,7 +550,7 @@ describe("openSession — closing", () => {
     // The socket's own close event and the heartbeat's collection can both fire
     // for one session, and leaving twice would announce a departure nobody made.
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
 
     await session.close();
     await session.close();
@@ -546,7 +560,7 @@ describe("openSession — closing", () => {
 
   it("ignores anything that arrives after it", async () => {
     const wire = fakeSocket();
-    const session = await openSession(DESIGN, editor, wire.socket);
+    const session = await joined(editor, wire.socket);
     await session.close();
     room.publish.mockClear();
 
@@ -557,7 +571,7 @@ describe("openSession — closing", () => {
 
   it("sends nothing down a socket it has already closed", async () => {
     const wire = fakeSocket();
-    await openSession(DESIGN, editor, wire.socket);
+    await joined(editor, wire.socket);
     wire.vanish();
     await vi.advanceTimersByTimeAsync(BEAT);
     wire.sent.length = 0;
@@ -567,5 +581,70 @@ describe("openSession — closing", () => {
     );
 
     expect(wire.sent).toEqual([]);
+  });
+});
+
+/**
+ * The race the synchronous return exists to make unrepresentable.
+ *
+ * `openSession` was `async`, so an adapter could only attach its message
+ * listener after the join — four Redis round trips. A client sends `resume` the
+ * instant the handshake completes, and a socket with no listener yet drops the
+ * event rather than queueing it, so every reconnect asked what it had missed and
+ * was never heard: no gap, no `mustReload`, just a client quietly diverging.
+ *
+ * Found over a real socket rather than here, which is the point of the gate
+ * condition that asked for both resume paths to be exercised. What these two
+ * cases pin is the shape that fixed it — a frame is answered whether it arrives
+ * before the join finishes or after.
+ */
+describe("openSession — a frame that arrives mid-join", () => {
+  /** `room.join` held open, so the join is genuinely still in flight. */
+  const heldJoin = () => {
+    const gate: { release: () => void } = { release: () => undefined };
+    room.join.mockReturnValue(
+      new Promise<void>((resolve) => {
+        gate.release = resolve;
+      }),
+    );
+    return gate;
+  };
+
+  it("is answered, and after the join's own frames rather than before them", async () => {
+    /*
+     * One assertion rather than two, because the obvious pair does not
+     * discriminate: "a `resumed` came back" passes whether or not `receive`
+     * waits, since its first `await` suspends either way and the frame lands by
+     * the time the test looks. The ORDER is what only the fix produces.
+     *
+     * And order is what a client needs: presence and locks describe the room the
+     * gap is then applied to, so a `resumed` that overtook them would arrive
+     * against a roster the client had not been given yet.
+     */
+    const gate = heldJoin();
+    const wire = fakeSocket();
+    const session = openSession(DESIGN, editor, wire.socket);
+
+    const handled = session.receive(clientFrame({ kind: "resume", sinceLogPosition: 3 }));
+    gate.release();
+    await handled;
+
+    expect(wire.sent.map((message) => message.kind)).toEqual(["presence", "locks", "resumed"]);
+  });
+
+  it("tears down a session closed before its join finished", async () => {
+    // The other half of returning early: a socket that dies mid-setup would
+    // otherwise clear a subscription and an interval that do not exist yet, and
+    // the join would create both a moment later with nobody left to collect them.
+    const gate = heldJoin();
+    const wire = fakeSocket();
+    const session = openSession(DESIGN, editor, wire.socket);
+
+    const closing = session.close();
+    gate.release();
+    await closing;
+
+    expect(stopSubscription).toHaveBeenCalled();
+    expect(room.leave).toHaveBeenCalledWith(DESIGN, editor.connectionId);
   });
 });

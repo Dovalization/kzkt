@@ -65,8 +65,12 @@ export async function GET(_request: Request, context: RouteContext) {
     return new Response("Realtime is not configured", { status: 503 });
   }
 
-  return experimental_upgradeWebSocket(async (socket) => {
-    const session = await openSession(designId, self, {
+  return experimental_upgradeWebSocket((socket) => {
+    // Synchronously, all of it. `openSession` returns before the join has
+    // finished precisely so the listener can go on now — a client sends `resume`
+    // the instant the handshake completes, and a frame that arrives before this
+    // socket has a listener is dropped, not queued.
+    const session = openSession(designId, self, {
       send: (data) => {
         socket.send(data);
       },

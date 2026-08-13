@@ -45,6 +45,15 @@ export interface RoomSocket {
 }
 
 export interface RoomSession {
+  /**
+   * Resolves when the join has finished — the roster written, the channel
+   * subscribed, presence and locks sent.
+   *
+   * Exposed because it is a real fact about a session and not only a test seam:
+   * `receive` and `close` both wait on it, so a caller that wants to know the
+   * room is actually up asks the same question they do rather than a second one.
+   */
+  ready: Promise<void>;
   /** A frame arrived from this connection's client. */
   receive: (raw: string) => Promise<void>;
   /** The socket went away, gracefully or not. */
@@ -54,11 +63,23 @@ export interface RoomSession {
 /** How often a connection says it is still there, comfortably inside the 30s TTL. */
 const HEARTBEAT_MS = 10_000;
 
-export async function openSession(
-  designId: string,
-  self: Participant,
-  socket: RoomSocket,
-): Promise<RoomSession> {
+/**
+ * Returns SYNCHRONOUSLY, and that is load-bearing.
+ *
+ * It used to be `async`, so an adapter could only attach its message listener
+ * after this resolved — which is four Redis round trips. A client sends `resume`
+ * the instant the handshake completes, and a socket with no listener yet drops
+ * the event, so **every reconnect asked what it had missed and was never
+ * heard**: no gap, no `mustReload`, just a client quietly diverging. Found over
+ * a real socket by sending the identical frame a second later and watching it be
+ * answered.
+ *
+ * Returning synchronously makes that unrepresentable rather than merely fixed.
+ * An adapter attaches its listener immediately, `receive` queues behind `ready`,
+ * and a frame that arrives mid-join is handled after it — so the next adapter
+ * cannot get this wrong, because there is nothing left for it to remember.
+ */
+export function openSession(designId: string, self: Participant, socket: RoomSocket): RoomSession {
   /**
    * The one piece of mutable state here, isolated behind a const-owned object
    * — the house rule for when mutation is genuinely required.
@@ -116,58 +137,71 @@ export async function openSession(
     });
   };
 
-  await room.join(designId, self);
+  const ready = (async () => {
+    await room.join(designId, self);
 
-  connection.stopSubscription = room.subscribe(designId, forward);
+    connection.stopSubscription = room.subscribe(designId, forward);
 
-  // What a joiner needs before anything happens: who is here, and what is
-  // already taken.
-  send({
-    kind: "presence",
-    you: self.connectionId,
-    participants: (await room.roster(designId)).map((each) => visibleTo(each, self.role)),
-  });
-  send({ kind: "locks", held: await room.heldLocks(designId) });
-  await announce();
+    // What a joiner needs before anything happens: who is here, and what is
+    // already taken.
+    send({
+      kind: "presence",
+      you: self.connectionId,
+      participants: (await room.roster(designId)).map((each) => visibleTo(each, self.role)),
+    });
+    send({ kind: "locks", held: await room.heldLocks(designId) });
+    await announce();
 
-  connection.heartbeat = setInterval(() => {
-    /*
-     * Say nothing on behalf of a socket that is gone.
-     *
-     * The close event is the normal way a session ends, and this is what
-     * happens when it never arrives. Checked here rather than anywhere else
-     * because a heartbeat is the one thing that runs on its own: every other
-     * path is driven by a frame from a client that is, by definition, still
-     * there. A dead session that keeps asserting liveness is worse than one
-     * that lingers, since it also keeps pushing out the TTL meant to collect
-     * it.
-     */
-    if (!socket.isOpen()) {
-      void close();
-      return;
-    }
+    connection.heartbeat = setInterval(() => {
+      /*
+       * Say nothing on behalf of a socket that is gone.
+       *
+       * The close event is the normal way a session ends, and this is what
+       * happens when it never arrives. Checked here rather than anywhere else
+       * because a heartbeat is the one thing that runs on its own: every other
+       * path is driven by a frame from a client that is, by definition, still
+       * there. A dead session that keeps asserting liveness is worse than one
+       * that lingers, since it also keeps pushing out the TTL meant to collect
+       * it.
+       */
+      if (!socket.isOpen()) {
+        void close();
+        return;
+      }
 
-    void room.heartbeat(designId, self);
-    /*
-     * And the locks this connection holds, refreshed HERE rather than by the
-     * client.
-     *
-     * The client used to do it on a 7s timer against a 15s lease, which Chrome
-     * throttles to roughly once a minute the moment its tab is backgrounded —
-     * so switching tabs silently dropped every lock you held while you were
-     * still connected, and the next person to try the node was granted it.
-     * Found with two sessions; presence hid the same shape by already being
-     * refreshed from here.
-     *
-     * The server has no such problem, already runs this interval, and already
-     * knows exactly what this connection holds.
-     */
-    for (const entityId of connection.locks) {
-      void room.refreshLock(designId, entityId, self.connectionId);
-    }
-  }, HEARTBEAT_MS);
+      void room.heartbeat(designId, self);
+      /*
+       * And the locks this connection holds, refreshed HERE rather than by the
+       * client.
+       *
+       * The client used to do it on a 7s timer against a 15s lease, which Chrome
+       * throttles to roughly once a minute the moment its tab is backgrounded —
+       * so switching tabs silently dropped every lock you held while you were
+       * still connected, and the next person to try the node was granted it.
+       * Found with two sessions; presence hid the same shape by already being
+       * refreshed from here.
+       *
+       * The server has no such problem, already runs this interval, and already
+       * knows exactly what this connection holds.
+       */
+      for (const entityId of connection.locks) {
+        void room.refreshLock(designId, entityId, self.connectionId);
+      }
+    }, HEARTBEAT_MS);
+  })();
+
+  /*
+   * A session nobody ever sends to must not surface as an unhandled rejection.
+   * The failure still reaches `receive` and `close`, which await this same
+   * promise — this only says "somebody is looking".
+   */
+  void ready.catch(() => undefined);
 
   const receive = async (raw: string) => {
+    // Queued behind the join rather than racing it. Frames that arrive mid-join
+    // resume in arrival order, because that is the order they awaited in.
+    await ready.catch(() => undefined);
+
     const message = parseClientMessage(raw);
     if (message === null || connection.closed) return;
 
@@ -268,7 +302,19 @@ export async function openSession(
 
   const close = async () => {
     if (connection.closed) return;
+    // Latched BEFORE the wait, so a second close during it is still a no-op and
+    // the join's own presence and locks frames are suppressed on the way past.
     connection.closed = true;
+
+    /*
+     * Waits for the join even though it is being abandoned.
+     *
+     * A socket that dies mid-setup would otherwise tear down a subscription and
+     * an interval that do not exist yet, and the join would create both a moment
+     * later with nobody left to clear them — a leak per connection that fails
+     * early, which is exactly the connection most likely to fail again.
+     */
+    await ready.catch(() => undefined);
 
     if (connection.heartbeat !== null) clearInterval(connection.heartbeat);
     connection.stopSubscription?.();
@@ -286,5 +332,5 @@ export async function openSession(
     await room.publish(designId, { kind: "locks", held: await room.heldLocks(designId) });
   };
 
-  return { receive, close };
+  return { ready, receive, close };
 }

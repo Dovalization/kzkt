@@ -25,6 +25,7 @@ simultaneous editing starts creating collisions to audit.
 | 5. Node locking — the lock IS the selection           | done        |
 | 5.5 A node context menu                               | scoped      |
 | 6. Two-session verification                           | in progress |
+| 7. The resume paths, over a real socket               | done        |
 
 ---
 
@@ -639,12 +640,8 @@ person watching a real screen reports.
 
 ### Still owed
 
-- **The resume paths, both of them, over a real socket.** All three layers are now covered
-  separately — the room's replay in `tests/db/room.db.test.ts`, the session's answer to a
-  `resume` frame in `tests/session.test.ts` (both the gap and the `mustReload`), and the
-  client half in `tests/realtime-store.test.ts` — but they have never been run against each
-  other through an actual upgrade. `window.realtimeStore` was added in development precisely
-  for this: neither a reconnect nor a gap is reachable by clicking.
+- ~~The resume paths, both of them, over a real socket.~~ **Done, and they were broken.**
+  See below.
 - **A viewer's session** over a real socket, and a connection refused against a design with
   no role on it. The session's own viewer gate is covered now; what is not is the route
   deciding a role and refusing the upgrade.
@@ -855,6 +852,74 @@ nothing but the camera), and `boardShowing`, which moved to `picking.ts` to sit 
 `BoardShowing` type it builds.
 
 ---
+
+## Step 7 — the resume paths, and the frame nobody was listening for, 2026-08-13
+
+Driven from `window.realtimeStore` — `disconnect()` then `connect()` is a faithful reconnect,
+because `disconnect` deliberately leaves `hasOpened` and `seenLogPosition` alone, which is
+exactly the state a dropped socket is in. `window.WebSocket` was wrapped for the run so the
+evidence is the protocol rather than a symptom on screen.
+
+The first run recorded this, and it is the whole finding:
+
+```
+out {"kind":"resume","sinceLogPosition":74}
+in  {"kind":"presence",...}
+in  {"kind":"locks","held":[]}
+```
+
+The client asked. Nothing answered. Sending the **identical frame** a second later, on the
+same connection, was answered immediately — so the protocol was never wrong and the timing
+always was.
+
+### Why every reconnect silently failed
+
+Both adapters attached their message listener AFTER `await openSession(...)`, which is four
+Redis round trips. A client sends `resume` the instant the handshake completes, and a socket
+with no listener yet drops the event rather than queueing it. So the resume frame — the only
+frame a client ever sends immediately on open — was the one frame guaranteed to be lost.
+
+The failure is quiet, which is what made it survive three separately-passing test suites: the
+client believes it asked, the server never heard, and it neither receives what it missed nor
+is told to reload. It just diverges until something else brings it back into step.
+
+### The fix, and why it is the shape rather than the line
+
+`openSession` returns **synchronously** now. It does the join in the background as a `ready`
+promise, and `receive` and `close` both await it — so an adapter attaches its listener before
+the join finishes, and a frame that arrives mid-join is handled after it, in arrival order.
+
+The alternative was five lines of buffering in each adapter, and it was rejected for the
+reason this module exists at all: a third adapter would have to rediscover it. Returning
+early makes the mistake unrepresentable rather than merely absent.
+
+`close` waits on the same promise, which is the half that is easy to miss — a socket that
+dies mid-setup would otherwise clear a subscription and an interval that do not exist yet,
+and the join would create both a moment later with nobody left to collect them.
+
+`RoomSession.ready` is exposed rather than kept private. It is a real fact about a session,
+not test scaffolding: a caller that wants to know the room is up asks the same question
+`receive` does instead of a second one.
+
+### Verified, after
+
+Both paths, on the frame the client actually sends on open:
+
+| `sinceLogPosition` | buffer       | answer                                    | effect                    |
+| ------------------ | ------------ | ----------------------------------------- | ------------------------- |
+| 75                 | oldest is 76 | `resumed{mustReload:false, entries:[76]}` | `seenLogPosition` 75 → 76 |
+| 0                  | oldest is 76 | `resumed{mustReload:true, entries:[]}`    | `router.refresh()`        |
+
+And the ordering the client depends on holds: `presence`, `locks`, then `resumed`. Presence
+and locks describe the room the gap is applied to, so a `resumed` that overtook them would
+arrive against a roster the client had not been given yet.
+
+`tests/session.test.ts` pins the shape with two cases that discriminate — a mid-join frame
+answered after the join's own frames, and a session closed before its join finished still
+tearing down. A third was written and deleted: "a `resumed` came back" passes with or without
+the fix, since `receive`'s first `await` suspends either way and the frame lands by the time
+the assertion looks. Second vacuous test this file has produced, and the second caught by
+running the mutation rather than by reading it.
 
 ## Done when
 
