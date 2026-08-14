@@ -27,6 +27,7 @@ simultaneous editing starts creating collisions to audit.
 | 6. Two-session verification                           | in progress |
 | 7. The resume paths, over a real socket               | done        |
 | 8. A viewer's session, and a refusal with no role     | done        |
+| 9. The denied claim, and the relay it had beaten      | done        |
 
 ---
 
@@ -645,8 +646,11 @@ person watching a real screen reports.
   See below.
 - ~~A viewer's session over a real socket, and a connection refused with no role.~~ **Done.**
   See below.
-- **The denial-after-optimistic-apply rollback**, still unreproduced. It needs two clients
-  racing for one node inside a single Redis round trip, which is not something hands can do.
+- ~~**The denial-after-optimistic-apply rollback**, still unreproduced. It needs two clients
+  racing for one node inside a single Redis round trip, which is not something hands can do.~~
+  **Done, and the second half of the condition was false.** Reproduced by driving the stores
+  from the console rather than by racing hands — see step 9. The rollback was already
+  correct; the relay had beaten it out of the door.
 - ~~A test for `openSession`.~~ **Done** — `tests/session.test.ts`, 31 cases over a fake
   socket, `room` stubbed. The seam is the one the module already drew: `room` is storage
   primitives, covered against real Redis in `tests/db/room.db.test.ts`, and this is the
@@ -959,6 +963,99 @@ version the heartbeat re-checks, which is more than this phase should take on.
 and the established-connection count to zero, so every session was collected on its close
 event. That is the same property `tests/session.test.ts` pins with a fake socket, confirmed
 against the real one.
+
+## Step 9 — the denied claim, and the half of it that was never true, 2026-08-14
+
+The last open gate condition: _a lock denied after an optimistic local apply rolls back
+through the command's inverse, and the rolled-back command never reached the other client._
+The first clause held. The second was **false**, and had been since step 5 shipped.
+
+### The rollback itself was fine; an hour in two tabs could not show it
+
+The suspicion going in was the coalesced drag. Folding replaces a history entry rather than
+appending to it, so the log holds a drag's LAST frame and none before it — and a reversal
+computed against the wrong pre-state would put the node one frame back rather than where the
+drag started. Two tabs gave three different answers across four runs, because a denial there
+races an autosave and the runs were never controlled: **`granted: false` was not confirmed on
+any of them**, which is a method failing, not evidence.
+
+Settled in `tests/design-store.test.ts` instead, where the same arithmetic runs with the race
+taken out. It was already correct: `rollbackPatch` computes each inverse against
+`designAt(logPosition - 1)`, which is the document before the whole gesture, so a three-frame
+coalesced drag reverses to its starting point. Three cases now pin it — a placed node, a node
+with no hint (whose inverse is `unsetLayout`, not a move to where the auto-layout happened to
+put it), and a multi-node batch where one refused member takes the whole gesture back.
+
+Each was mutation-checked. The discriminating one is `claimedNodesOf`'s `batch` arm returning
+`[]`: it fails all three and **none** of the rollback tests that existed before, which is the
+evidence that the drag-shaped path was previously uncovered rather than merely untested.
+
+### The relay had already gone out
+
+`publishThrottled` is leading-edge — the first payload for a new key publishes immediately, by
+design, so a stepper click relays with no added latency. A claim is made on SELECTING, and its
+answer is a round trip away. So a click-and-drag dispatches inside that window, the first frame
+is on the socket at once, and the denial then takes it back **on this client and nowhere else**.
+Every other board keeps a move that no save will ever confirm, silently, and visible only to
+the other person. The comment in `realtime-provider.tsx` asserting nothing was relayed had been
+wrong for three steps.
+
+**The fix is a gate on the relay, not on the dispatch.** The board stays optimistic locally —
+invariant 6 — and what is withheld is only the broadcast. `RealtimeState.unansweredClaims`
+holds what this client has asked for and not been answered about; `pendingRelay` takes it as a
+**required** argument and drops any entry whose `claimedNodesOf` intersects it. Required rather
+than optional because there is no correct use of the unfiltered list, which is exactly the
+mistake that shipped.
+
+Three details the shape depends on:
+
+- **Keyed on `claimedNodesOf`, not on the locks map.** Most commands claim nothing — an edge, a
+  group — and `addNode` claims an id nobody could hold. Gating those on a lock nobody ever
+  asked for would hold them forever.
+- **Only a claim that was actually sent counts.** `send` now reports whether it went, so a
+  board with no room records nothing and gates nothing.
+- **A viewer's claim is refused out loud.** A viewer may still select, and `openSession`'s
+  viewer gate used to drop the acquire silently — a claim that could never resolve, which under
+  the new gate is a deadlock waiting for the day a viewer can dispatch. It answers
+  `granted: false` now, above the gate, without touching `acquireLock`.
+
+### And then the fix had the bug in it, one layer down
+
+First version cleared the claim BEFORE calling `onLockResult`, reasoning that the callback is
+where both answers are handled. Wrong, and the browser caught what neither store's tests could:
+zustand fires subscribers synchronously inside `set`, so clearing first ran the provider's
+re-offer with the claim already settled and the refused entry **not yet withdrawn**. The edit
+went out one step before the rollback removed it — the original bug, reintroduced by its own
+fix, and passing every unit test.
+
+Announced first, settled after. A denial rolls back, the document changes, the offer runs with
+the claim still outstanding and withholds; then the claim clears, the offer runs again, and
+there is nothing left to send. A grant does nothing in the callback, and the same clearing is
+what releases the held frames.
+
+Neither store can see this alone, which is why it survived to a live run. What is pinned now is
+the ordering itself: `onLockResult` observes `unansweredClaims.size === 1`.
+
+### Verified over two sockets
+
+- **The happy path, which is what this change risks breaking.** Claim and edit in the same
+  tick: zero `command` frames on the socket while the claim was outstanding, one after the
+  grant, and the other tab's document showed the edit exactly once.
+- **The gate condition, denied for real this time.** The other tab held the node —
+  `HGETALL room:{…}:locks` named its connection throughout, and the claim was refused. B's three
+  drag frames applied locally, **zero command frames left the socket**, and the node reverted
+  when the denial landed.
+
+### Found while verifying, and not fixed here
+
+**A previewed remote command can reach the `design` column without ever entering the log.**
+`applyRemotePreview` changes a client's document; that client's own autosave then writes its
+whole design, including the preview, while the history entry belongs to the originator and is
+only written when THEY save. The scratch design used for this run ends up with a row whose
+node position no `designAt` over its log reproduces. This run created it — a relayed command
+that was then abandoned is precisely the input — so the fix above closes the path that made it.
+It is not closed in general: an originator that dies between relaying and saving leaves the
+same divergence. A Phase 16 concern about who owns a row, not a Phase 17 one.
 
 ## Done when
 
