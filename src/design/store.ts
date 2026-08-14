@@ -80,15 +80,23 @@ export interface DesignStoreState {
   rollbackDenied: (nodeId: string) => void;
   /**
    * Set whenever a gated method refuses, for a React-layer listener to render.
-   * `occurrence` counts rejections rather than flagging one, so the same label
-   * refused twice is still two events a `useEffect` keyed on it will fire for.
+   * `occurrence` counts refusals rather than flagging one, so the same refusal
+   * twice running is two events a `useEffect` keyed on it fires for; it is not
+   * a position in anything.
+   *
+   * A union rather than one shape with a nullable holder. A read-only refusal
+   * has nobody to name, and the holder on the other arm is the connection the
+   * lock check just read out of `locks`, so it is never absent — which is a
+   * guard the reader used to have to write for itself.
+   *
+   * What was attempted is not carried. The store logs it, and both listeners
+   * report the refusal rather than the edit: one says you cannot edit this
+   * design at all, the other names who is holding the node.
    */
-  rejection: {
-    label: string;
-    reason: "read-only" | "held-by-another";
-    holderConnectionId: string | null;
-    occurrence: number;
-  } | null;
+  rejection:
+    | { reason: "read-only"; occurrence: number }
+    | { reason: "held-by-another"; holderConnectionId: string; occurrence: number }
+    | null;
 
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
@@ -268,24 +276,23 @@ export function createDesignStore(
   // `zustand/vanilla` rather than `create`, which returns a React hook: a
   // document layer that exports a hook cannot be driven headlessly.
   return createStore<DesignStoreState>()((set, get) => {
-    const refuse = (
-      label: string,
-      reason: "read-only" | "held-by-another",
-      holderConnectionId: string | null = null,
-    ) => {
-      console.warn(`${label}: ignored — ${reason}`);
-      set((state) => ({
-        rejection: {
-          label,
-          reason,
-          holderConnectionId,
-          occurrence: (state.rejection?.occurrence ?? 0) + 1,
-        },
-      }));
+    const nextOccurrence = (state: DesignStoreState): number =>
+      (state.rejection?.occurrence ?? 0) + 1;
+
+    const rejectReadOnly = (attempted: string) => {
+      console.warn(`${attempted}: ignored — this design is read-only`);
+      set((state) => ({ rejection: { reason: "read-only", occurrence: nextOccurrence(state) } }));
     };
 
-    const rejectReadOnly = (label: string) => {
-      refuse(label, "read-only");
+    const rejectHeld = (attempted: string, holderConnectionId: string) => {
+      console.warn(`${attempted}: ignored — that node is held by another editor`);
+      set((state) => ({
+        rejection: {
+          reason: "held-by-another",
+          holderConnectionId,
+          occurrence: nextOccurrence(state),
+        },
+      }));
     };
 
     /**
@@ -300,7 +307,7 @@ export function createDesignStore(
     const reverseTopOf = (direction: "undo" | "redo") => {
       const state = get();
       if (state.readOnly) {
-        rejectReadOnly(direction);
+        rejectReadOnly(direction === "undo" ? "undo the last edit" : "redo the last edit");
         return;
       }
 
@@ -392,12 +399,11 @@ export function createDesignStore(
          * replica stepper under the pointer, a rule's fix reaching a node
          * elsewhere — and the round trip between selecting and being told no.
          */
-        const heldNodeId = claimedNodesOf(command).find((nodeId) => {
-          const holder = state.locks.get(nodeId);
-          return holder !== undefined && holder !== state.selfConnectionId;
-        });
-        if (heldNodeId !== undefined) {
-          refuse(label, "held-by-another", state.locks.get(heldNodeId) ?? null);
+        const heldBy = claimedNodesOf(command)
+          .map((nodeId) => state.locks.get(nodeId))
+          .find((holder) => holder !== undefined && holder !== state.selfConnectionId);
+        if (heldBy !== undefined) {
+          rejectHeld(label, heldBy);
           return;
         }
 

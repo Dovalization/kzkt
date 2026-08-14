@@ -1081,28 +1081,22 @@ describe("readOnly", () => {
     expect(readOnlyStore().getState().rejection).toBeNull();
   });
 
-  it("records a rejection with the label of what was attempted, and why", () => {
+  it("records why an edit was refused, and names nobody", () => {
     const design = readOnlyStore();
 
     design.getState().dispatch(scale(4), "scaled api to 4");
 
-    expect(design.getState().rejection).toEqual({
-      label: "scaled api to 4",
-      reason: "read-only",
-      holderConnectionId: null,
-      occurrence: 1,
-    });
+    expect(design.getState().rejection).toEqual({ reason: "read-only", occurrence: 1 });
   });
 
-  it("bumps occurrence on every rejection, even a repeat of the same label", () => {
+  it("counts every refusal, so a repeat of the same one is still a new event", () => {
     const design = readOnlyStore();
 
     design.getState().undo();
     design.getState().undo();
     design.getState().redo();
 
-    expect(design.getState().rejection?.occurrence).toBe(3);
-    expect(design.getState().rejection?.label).toBe("redo");
+    expect(design.getState().rejection).toEqual({ reason: "read-only", occurrence: 3 });
   });
 });
 
@@ -1333,10 +1327,10 @@ describe("a node somebody else is editing", () => {
 
     expect(design.getState().design.nodes[1]?.replicas).toBe(1);
     expect(design.getState().history).toEqual([]);
-    expect(design.getState().rejection).toMatchObject({
-      label: "scaled",
+    expect(design.getState().rejection).toEqual({
       reason: "held-by-another",
       holderConnectionId: "them",
+      occurrence: 1,
     });
   });
 
