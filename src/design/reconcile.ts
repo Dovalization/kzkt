@@ -1,4 +1,10 @@
-import { applyCommand, claimedNodesOf, mergeDirty, wholeDesignDirty } from "@/design/commands";
+import {
+  applyCommand,
+  claimedNodesOf,
+  type DirtySet,
+  mergeDirty,
+  wholeDesignDirty,
+} from "@/design/commands";
 
 import { designAt, pendingHistory } from "./store";
 
@@ -119,22 +125,36 @@ export const rollbackPatch = (
   }
 
   try {
-    // Newest first, each inverse computed against the document as it stood
-    // before its own command.
-    const design = [...trailing].reverse().reduce((current, entry) => {
-      const before = designAt(state, entry.logPosition - 1);
-      return applyCommand(current, applyCommand(before, entry.command).inverse).design;
-    }, state.design);
+    /*
+     * Newest first, each inverse computed against the document as it stood
+     * before its own command — and the repaint set kept alongside the design,
+     * because `applyCommand` returns both halves of the same walk.
+     *
+     * Taking only the design and sweeping the OUTGOING one for dirt instead
+     * covers everything an inverse deletes and nothing an inverse restores: a
+     * refused delete put the node back in the document and left it off the
+     * screen. `undo` never had the bug, because it merges what the reducer
+     * hands it.
+     */
+    const rolledBack = [...trailing].reverse().reduce<{ design: Design; dirty: DirtySet }>(
+      (current, entry) => {
+        const before = designAt(state, entry.logPosition - 1);
+        const { inverse } = applyCommand(before, entry.command);
+        const applied = applyCommand(current.design, inverse);
+        return { design: applied.design, dirty: mergeDirty(current.dirty, applied.dirty) };
+      },
+      { design: state.design, dirty: state.dirty },
+    );
 
     const removed = new Set(trailing.map((entry) => entry.logPosition));
     return {
-      design,
+      design: rolledBack.design,
       history: state.history.filter((entry) => !removed.has(entry.logPosition)),
       undoable: state.undoable.filter((target) => !removed.has(target.logPosition)),
       redoable: state.redoable.filter((target) => !removed.has(target.logPosition)),
       ownRefs: new Map([...state.ownRefs].filter(([, at]) => !removed.has(at))),
       coalesceKey: undefined,
-      dirty: mergeDirty(state.dirty, wholeDesignDirty(state.design)),
+      dirty: rolledBack.dirty,
     };
   } catch (error) {
     console.error(`rollbackDenied: could not take back "${nodeId}" —`, error);

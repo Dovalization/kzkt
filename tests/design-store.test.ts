@@ -1562,6 +1562,72 @@ describe("a node somebody else is editing", () => {
     });
   });
 
+  /**
+   * The same claim `undo` already answers one describe up — "marks what an undo
+   * brings back, not just what it removes". A rollback restores through the
+   * identical inverses, so it owes the renderer the identical set.
+   *
+   * It did not pay it. The patch marked the design as it stood BEFORE the
+   * rollback, which covers everything an inverse deletes and nothing an inverse
+   * restores, so a refused delete put the node back in the document and left it
+   * off the screen until an unrelated edit repainted.
+   */
+  it("marks what a rollback brings back, not just what it removes", () => {
+    const design = store();
+    design.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    design.getState().takeDirty();
+
+    design.getState().rollbackDenied("api");
+
+    const dirty = design.getState().takeDirty();
+    expect([...dirty.nodes].sort()).toEqual(["api", "client"]);
+    expect([...dirty.edges]).toEqual(["client-api"]);
+  });
+
+  /**
+   * Two entries, so the merge across them is under test rather than just the
+   * last inverse's own set. Scaling a node and then deleting it is an ordinary
+   * pair to make inside one unanswered claim.
+   */
+  it("marks everything a multi-entry rollback touched, not only its last step", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled api");
+    design.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
+    design.getState().takeDirty();
+
+    design.getState().rollbackDenied("api");
+
+    const dirty = design.getState().takeDirty();
+    expect([...dirty.nodes].sort()).toEqual(["api", "client"]);
+    expect([...dirty.edges]).toEqual(["client-api"]);
+  });
+
+  /**
+   * A rollback is one more contributor to the set, never a fresh start: the
+   * renderer may not have painted since the last edit, and dropping what it
+   * still owes would strand an unrelated node.
+   */
+  it("keeps dirt the renderer has not taken yet", () => {
+    const design = store();
+    design.getState().dispatch(scaleClient(3), "scaled the client");
+    design.getState().dispatch(scale(7), "scaled the api");
+
+    design.getState().rollbackDenied("api");
+
+    expect([...design.getState().dirty.nodes].sort()).toEqual(["api", "client"]);
+  });
+
+  /** The common case, which the old whole-document sweep also covered. */
+  it("marks a node whose replica count it took back", () => {
+    const design = store();
+    design.getState().dispatch(scale(7), "scaled");
+    design.getState().takeDirty();
+
+    design.getState().rollbackDenied("api");
+
+    expect([...design.getState().takeDirty().nodes]).toEqual(["api"]);
+  });
+
   /** A design with no room has no locks, and must behave exactly as before. */
   it("is unaffected when there is no room", () => {
     const design = store();
