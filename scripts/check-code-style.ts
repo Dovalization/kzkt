@@ -880,6 +880,28 @@ function fileLineBudgetFindings(file: SourceFile): Finding[] {
   ];
 }
 
+/**
+ * **`info`, not `error` — decided 2026-08-14, and the only size rule that is.**
+ *
+ * `code-style.md` already says how to decide where a seam goes: "extract by
+ * responsibility, testability, and scanability, not line count alone." A rule
+ * that fails the build at 400 lines says the opposite, and when two rules
+ * disagree the one with teeth wins — so this number, not the principle, was
+ * choosing the seams.
+ *
+ * It shows in the code. `design/reconcile.ts` says in its own doc that it was
+ * split out "when that file reached its size budget", and three helpers came out
+ * of `createRealtimeStore` at 443 lines for no reason but arithmetic. Each
+ * shave makes the parent harder to name and the next shave likelier, which is
+ * the opposite of what a size rule is for.
+ *
+ * Still reported, because length IS evidence — a 400-line function is usually
+ * doing several things, and the list is a good place to start looking. It is
+ * just not evidence enough to block a commit on. The file budget stays an error:
+ * `b76e831` already raised it from 500 to 1000 for exactly this reason, and at
+ * that ceiling it catches genuine dumping grounds rather than long-but-coherent
+ * files.
+ */
 function functionLineBudgetFindings(file: SourceFile): Finding[] {
   if (isExemptFromSizeBudget(file)) return [];
 
@@ -893,10 +915,10 @@ function functionLineBudgetFindings(file: SourceFile): Finding[] {
     return [
       finding({
         ruleId: "CS012",
-        severity: "error" as const,
+        severity: "info" as const,
         path: file.path,
         line: lineForNode(file, node),
-        message: `Function \`${node.name.text}\` has ${lineCount} lines; split it before it exceeds the ${FUNCTION_LINE_BUDGET}-line budget.`,
+        message: `Function \`${node.name.text}\` has ${lineCount} lines — worth a look for a seam, if one is there on its merits.`,
         context: { functionName: node.name.text, lines: lineCount, budget: FUNCTION_LINE_BUDGET },
       }),
     ];
@@ -1607,7 +1629,7 @@ const codeShapeRules: Rule[] = [
   {
     id: "CS012",
     family: "CS",
-    description: "Top-level functions stay within the line budget.",
+    description: "Long top-level functions are reported, not refused.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(functionLineBudgetFindings),
   },
 ];

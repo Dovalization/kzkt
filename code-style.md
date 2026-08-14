@@ -179,11 +179,13 @@ Use `ComponentProps<typeof Primitive>` or `ComponentProps<"button">` for primiti
 
 ### Keep Files And Functions Within Budgets
 
-Use file and function size as a pressure signal.
+Use file and function size as a pressure signal — and note that only one of the two is a gate.
 
-Product files should stay below the project line budget. Top-level functions should stay below the function line budget.
+Product files should stay below the project line budget, and `CS011` fails the build when one does not. Top-level function length is reported by `CS012` at `info` and blocks nothing.
 
-When a file or function crosses the budget, extract a typed helper, local subcomponent, hook, schema owner, or feature-local module. Do not silence the budget by moving unrelated code into a generic dumping ground.
+That asymmetry is deliberate (2026-08-14). "Split Files By Responsibility" below already says extract by responsibility, testability and scanability rather than by line count — and a rule that fails at a fixed function length says the opposite. When the two disagreed, the number won, because it was the one with teeth: helpers appeared whose only justification was getting a parent under the ceiling, and every such shave leaves the parent harder to name. Length is still evidence that a function is doing several things, so it is still reported; it is not evidence enough to refuse a commit.
+
+When a file crosses its budget, extract a typed helper, local subcomponent, hook, schema owner, or feature-local module. Do not silence the budget by moving unrelated code into a generic dumping ground — that trades a long file for a badly named one.
 
 ## Components
 
@@ -1259,7 +1261,8 @@ Do not imply a rule is automated when it is only a review preference.
 | Static JSON Zod parsing              | Test/script-enforced | `ZD002`                            |
 | Result pattern                       | Test/script-enforced | `CS004`                            |
 | Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
-| File and function size budgets       | Test/script-enforced | `CS011`, `CS012`                   |
+| File size budget                     | Test/script-enforced | `CS011`                            |
+| Function length                      | Reported at `info`   | `CS012`                            |
 | Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
 | Complex JSX conditions               | Test/script-enforced | `PR004`                            |
 | Inline JSX callback shape            | Test/script-enforced | `PR005`                            |

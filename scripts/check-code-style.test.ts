@@ -377,6 +377,14 @@ export function readThing({ id }: { id: string }) {
     );
   });
 
+  /**
+   * The two size rules answer differently on purpose (2026-08-14). A file over
+   * budget fails; a long function is only reported, because `code-style.md`
+   * already says seams are chosen by responsibility rather than by line count,
+   * and a rule that refuses a commit at a fixed length overrules that principle
+   * every time the two disagree. Pinned here so flipping it back is a visible
+   * decision rather than a one-word edit.
+   */
   it("reports size budgets", () => {
     const repoRoot = createRepo();
     const longFunction = [
@@ -392,10 +400,30 @@ export function readThing({ id }: { id: string }) {
 
     expect(findings).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ ruleId: "CS011" }),
-        expect.objectContaining({ ruleId: "CS012" }),
+        expect.objectContaining({ ruleId: "CS011", severity: "error" }),
+        expect.objectContaining({ ruleId: "CS012", severity: "info" }),
       ]),
     );
+  });
+
+  /** An advisory rule that still failed the build would be advisory in name only. */
+  it("does not fail a build on function length alone", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/lib/long-but-fine.ts",
+      [
+        "export function longButFine(): number {",
+        ...Array.from({ length: 500 }, (_, index) => `  const value${index} = ${index};`),
+        "  return 1;",
+        "}",
+      ].join("\n"),
+    );
+
+    const findings = runChecks({ repoRoot, families: new Set(["CS"]) });
+
+    expect(findings.filter((each) => each.ruleId === "CS012")).not.toEqual([]);
+    expect(findings.filter((each) => each.severity === "error")).toEqual([]);
   });
 
   it("reports client files named actions and manual pending state", () => {
