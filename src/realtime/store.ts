@@ -72,6 +72,19 @@ export interface RealtimeState {
   locks: Map<string, string>;
   /** This socket's own connection, once the server has said. Null until then. */
   selfConnectionId: string | null;
+  /**
+   * Entities this client has asked for and has not been answered about.
+   *
+   * The window an optimistic edit lives in: a claim is made on selecting, the
+   * answer is a round trip away, and the board stays editable throughout. A
+   * command touching one of these may still be taken back by `rollbackDenied`,
+   * so `RealtimeProvider` holds its relay until this clears rather than putting
+   * an edit on everybody's board that this client may be about to un-make.
+   *
+   * Empty whenever the socket is not open: no answer is coming, and gating a
+   * relay forever is worse than sending one nothing will refuse.
+   */
+  unansweredClaims: ReadonlySet<string>;
   /** The highest relayed position this client has seen, for a resume. */
   seenLogPosition: number;
 
@@ -167,6 +180,57 @@ export function roomUrl(designId: string, devPort: string | undefined): string |
 const lastPosition = (entries: readonly PersistedEntry[]): number =>
   entries.reduce((highest, entry) => Math.max(highest, entry.logPosition), 0);
 
+/** What the throttle remembers per key: the last payload, when it went, and a held frame. */
+interface RelaySlot {
+  encoded: string;
+  sentAt: number;
+  trailing: ReturnType<typeof setTimeout> | null;
+}
+
+/**
+ * Leading edge, then at most once per interval, then a trailing frame.
+ *
+ * `dispatch` fires at pointer rate during a drag, so an unthrottled relay would
+ * put ~120Hz of full payloads on a socket whose cursor budget is 5Hz. Leading
+ * edge keeps a discrete change — a stepper click, an insertion — at one publish
+ * with no added latency; the trailing frame guarantees the final state of a drag
+ * always lands.
+ *
+ * Idempotent by design: a key whose payload has not moved is dropped, so a
+ * caller can re-offer everything pending on every store change without having to
+ * track what it already sent.
+ *
+ * Keyed by a command's `ref` or by `WORKLOAD_KEY`, which cannot collide: refs are
+ * UUIDs. A factory over the map rather than a closure inside the store, so the
+ * store factory stays inside its size budget.
+ */
+const throttledPublisher =
+  (relayed: Map<string, RelaySlot>) =>
+  (key: string, encoded: string, publish: (encoded: string) => void) => {
+    const known = relayed.get(key);
+    if (known?.encoded === encoded) return;
+
+    const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
+    if (elapsed >= CURSOR_INTERVAL_MS) {
+      relayed.set(key, { encoded, sentAt: Date.now(), trailing: null });
+      publish(encoded);
+      return;
+    }
+
+    // Inside the window: hold the newest payload and let one timer send it.
+    // `known` is defined here — `elapsed` is only finite when it is.
+    if (known === undefined) return;
+    if (known.trailing !== null) clearTimeout(known.trailing);
+    known.trailing = setTimeout(() => {
+      const latest = relayed.get(key);
+      if (latest === undefined) return;
+      latest.sentAt = Date.now();
+      latest.trailing = null;
+      publish(latest.encoded);
+    }, CURSOR_INTERVAL_MS - elapsed);
+    known.encoded = encoded;
+  };
+
 export function createRealtimeStore(url: string | null, options: RealtimeOptions): RealtimeStore {
   const openSocket = options.createSocket ?? ((target: string) => new WebSocket(target));
 
@@ -202,10 +266,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       /** Whether this store has ever had an open socket — see `onopen`. */
       hasOpened: boolean;
       /** Per-ref relay throttle: what was last sent, when, and a held frame. */
-      relayed: Map<
-        string,
-        { encoded: string; sentAt: number; trailing: ReturnType<typeof setTimeout> | null }
-      >;
+      relayed: Map<string, RelaySlot>;
     } = {
       socket: null,
       attempt: 0,
@@ -218,9 +279,21 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       relayed: new Map(),
     };
 
-    const send = (message: ClientMessage) => {
-      if (live.socket?.readyState !== WebSocket.OPEN) return;
+    /** Reports whether it went, which is what `requestLock` needs to know. */
+    const send = (message: ClientMessage): boolean => {
+      if (live.socket?.readyState !== WebSocket.OPEN) return false;
       live.socket.send(JSON.stringify(message));
+      return true;
+    };
+
+    /** A claim is settled — granted, refused, released, or never sent. */
+    const answered = (entityId: string) => {
+      set((state) => {
+        if (!state.unansweredClaims.has(entityId)) return {};
+        const rest = new Set(state.unansweredClaims);
+        rest.delete(entityId);
+        return { unansweredClaims: rest };
+      });
     };
 
     /**
@@ -236,7 +309,13 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
      * from — and so does the document, which no lost socket may touch.
      */
     const clearPresenceAndLocks = () => {
-      set({ participants: [], cursors: new Map(), locks: new Map(), selfConnectionId: null });
+      set({
+        participants: [],
+        cursors: new Map(),
+        locks: new Map(),
+        selfConnectionId: null,
+        unansweredClaims: new Set(),
+      });
     };
 
     const receive = (raw: string) => {
@@ -272,7 +351,21 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
 
       if (message.kind === "lockResult") {
         if (message.granted) live.held.add(message.entityId);
+        /*
+         * Announced first, and settled only afterwards. The order is the whole
+         * mechanism, and getting it the other way round shipped the bug this
+         * gate exists to prevent.
+         *
+         * A denial is handled by rolling the edit back, which changes the
+         * document — and a document change is what makes `RealtimeProvider`
+         * offer everything pending. Clearing this first meant the offer ran
+         * with the claim already settled and the entry not yet withdrawn, so
+         * the refused edit went out one step before it was taken back. Held
+         * until the callback has had its say, then cleared, which is itself the
+         * signal that releases anything a GRANT left standing.
+         */
         options.onLockResult?.(message.entityId, message.granted);
+        answered(message.entityId);
         return;
       }
 
@@ -385,46 +478,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       socket.onerror = () => {};
     };
 
-    /**
-     * Leading edge, then at most once per interval, then a trailing frame.
-     *
-     * `dispatch` fires at pointer rate during a drag, so an unthrottled relay
-     * would put ~120Hz of full payloads on a socket whose cursor budget is 5Hz.
-     * Leading edge keeps a discrete change — a stepper click, an insertion — at
-     * one publish with no added latency; the trailing frame guarantees the
-     * final state of a drag always lands.
-     *
-     * Idempotent by design: a key whose payload has not moved is dropped, so a
-     * caller can re-offer everything pending on every store change without
-     * having to track what it already sent.
-     *
-     * Keyed by a command's `ref` or by `WORKLOAD_KEY`, which cannot collide:
-     * refs are UUIDs.
-     */
-    const publishThrottled = (key: string, encoded: string, publish: (encoded: string) => void) => {
-      const known = live.relayed.get(key);
-      if (known?.encoded === encoded) return;
-
-      const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
-      if (elapsed >= CURSOR_INTERVAL_MS) {
-        live.relayed.set(key, { encoded, sentAt: Date.now(), trailing: null });
-        publish(encoded);
-        return;
-      }
-
-      // Inside the window: hold the newest payload and let one timer send it.
-      // `known` is defined here — `elapsed` is only finite when it is.
-      if (known === undefined) return;
-      if (known.trailing !== null) clearTimeout(known.trailing);
-      known.trailing = setTimeout(() => {
-        const latest = live.relayed.get(key);
-        if (latest === undefined) return;
-        latest.sentAt = Date.now();
-        latest.trailing = null;
-        publish(latest.encoded);
-      }, CURSOR_INTERVAL_MS - elapsed);
-      known.encoded = encoded;
-    };
+    const publishThrottled = throttledPublisher(live.relayed);
 
     /**
      * One timer, latest-position-wins — rather than a queue of frames.
@@ -448,6 +502,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       cursors: new Map(),
       locks: new Map(),
       selfConnectionId: null,
+      unansweredClaims: new Set(),
       seenLogPosition: options.initialLogPosition ?? 0,
 
       moveCursor: (at) => {
@@ -484,7 +539,11 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       },
 
       requestLock: (entityId) => {
-        send({ kind: "lock", entityId, intent: "acquire" });
+        // Only a claim that actually went out is outstanding. A board with no
+        // room sends nothing and so gates nothing, which is invariant 6 —
+        // mounting a room must not change whether editing works.
+        if (!send({ kind: "lock", entityId, intent: "acquire" })) return;
+        set((state) => ({ unansweredClaims: new Set(state.unansweredClaims).add(entityId) }));
       },
 
       connect: () => {
@@ -500,6 +559,9 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
 
       releaseLock: (entityId) => {
         live.held.delete(entityId);
+        // Deselected before the answer came back: nothing is waiting on it any
+        // more, and an entry left here would gate the relay indefinitely.
+        answered(entityId);
         send({ kind: "lock", entityId, intent: "release" });
       },
 

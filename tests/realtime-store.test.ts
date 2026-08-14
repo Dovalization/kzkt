@@ -611,6 +611,124 @@ describe("locks", () => {
   });
 });
 
+/**
+ * The window an optimistic edit lives in, which `RealtimeProvider` reads to
+ * decide whether an edit may go out yet (`docs/MILESTONE-17.md`, step 5).
+ *
+ * The store's job is only to say truthfully what is outstanding. What that
+ * gates is the provider's, and is covered where the two stores meet.
+ */
+describe("a claim waiting for an answer", () => {
+  it("is outstanding from the moment it is asked for", () => {
+    const realtime = store();
+    latest().onopen?.();
+
+    realtime.getState().requestLock("node-a");
+
+    expect([...realtime.getState().unansweredClaims]).toEqual(["node-a"]);
+    realtime.getState().disconnect();
+  });
+
+  it("is settled by a grant", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+
+    latest().deliver({ kind: "lockResult", entityId: "node-a", granted: true });
+
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  it("is settled by a refusal too", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+
+    latest().deliver({ kind: "lockResult", entityId: "node-a", granted: false });
+
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * Still outstanding WHILE the answer is announced, and settled only after.
+   *
+   * The order is the mechanism, and the other way round shipped the bug the
+   * gate exists to prevent. `onLockResult` is where a denial rolls the edit
+   * back, and rolling back changes the document — which is what makes the
+   * provider offer everything pending. Settling first meant that offer saw a
+   * claim already answered and an entry not yet withdrawn, so the refused edit
+   * reached the room one step before it was taken back. Found in two tabs, not
+   * here: neither store can see it alone.
+   */
+  it("is still outstanding while the answer is being announced", () => {
+    const seen: number[] = [];
+    const realtime = createRealtimeStore("ws://test/rooms/d1", {
+      onCommand: () => {},
+      onPersisted: () => {},
+      onMustReload: () => {},
+      onLockResult: () => seen.push(realtime.getState().unansweredClaims.size),
+      createSocket: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    });
+    realtime.getState().connect();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+
+    latest().deliver({ kind: "lockResult", entityId: "node-a", granted: false });
+
+    expect(seen).toEqual([1]);
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * Deselecting before the answer arrives. Nothing is waiting on it any more,
+   * and an entry left behind would hold that node's edits off the socket for
+   * the rest of the session.
+   */
+  it("is settled by giving the entity back before the answer lands", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+
+    realtime.getState().releaseLock("node-a");
+
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  /**
+   * A claim that never went out is not outstanding — invariant 6, at the seam
+   * where it is easiest to break: a board with no room must edit exactly as it
+   * did before this phase, and a gate keyed on an answer that can never come
+   * would stop relaying anything the moment the socket went.
+   */
+  it("is not recorded when there is no socket to carry it", () => {
+    const realtime = store(null);
+
+    realtime.getState().requestLock("node-a");
+
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+
+  it("is forgotten when the socket drops, since no answer is coming", () => {
+    const realtime = store();
+    latest().onopen?.();
+    realtime.getState().requestLock("node-a");
+
+    latest().onclose?.();
+
+    expect(realtime.getState().unansweredClaims.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+});
+
 describe("reading the room", () => {
   it("leaves you out of the roster, including your other tab", () => {
     const mine = { ...participant("c1"), userId: "me" };

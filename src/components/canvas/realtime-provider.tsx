@@ -18,6 +18,7 @@ import { env } from "@/shared/infra/env";
 import { useDesignStore } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
 
+import type { DesignStoreState } from "@/design/store";
 import type { ReactNode } from "react";
 
 /**
@@ -124,8 +125,13 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
        * takes a round trip to come back. The node goes out of the selection,
        * which is the claim itself; and anything already dispatched in that
        * window is taken back by inverse — which is usually nothing, and is a
-       * drag's first frames when it is not. Nothing was relayed either way, so
-       * no other client ever saw it.
+       * drag's first frames when it is not.
+       *
+       * That nobody else saw those frames is `relayPending`'s doing, not this
+       * function's, and it did not used to be true: the relay's leading edge put
+       * the first frame on the socket before the answer came back, and taking it
+       * back here left every other client holding a move no save would ever
+       * confirm.
        */
       onLockResult: (entityId, granted) => {
         if (granted) return;
@@ -152,13 +158,21 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
      * so the document cannot call out to a store that does not exist when it is
      * built. It offers, and this subscribes.
      */
+    /*
+     * Re-offering the whole pending list is deliberate: the relay drops a ref
+     * whose payload has not moved, so this needs no memory of what it sent, and
+     * an edit `pendingRelay` withheld goes out on the next offer once its claim
+     * has been answered.
+     */
+    const relayPending = (state: DesignStoreState) => {
+      for (const each of pendingRelay(state, store.getState().unansweredClaims)) {
+        store.getState().relay(each.ref, each.command, each.label);
+      }
+    };
+
     const unsubscribe = design.subscribe((state, previous) => {
-      // Re-offering the whole pending list is deliberate: the relay drops a ref
-      // whose payload has not moved, so this needs no memory of what it sent.
       if (state.history !== previous.history || state.design !== previous.design) {
-        for (const each of pendingRelay(state)) {
-          store.getState().relay(each.ref, each.command, each.label);
-        }
+        relayPending(state);
       }
       if (state.lastPersisted !== previous.lastPersisted) {
         store.getState().reportPersisted(state.lastPersisted);
@@ -205,6 +219,17 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
      * else" are different facts and only one of them refuses anything — and
      * only one of them draws a marker.
      */
+    /*
+     * A claim being answered is what releases the frames `relayPending` held.
+     * Its own subscription rather than a branch of the one below: the answer
+     * that matters most is a GRANT, which changes nothing about the locks map
+     * that this client did not already assume.
+     */
+    const unsubscribeClaims = store.subscribe((state, previous) => {
+      if (state.unansweredClaims === previous.unansweredClaims) return;
+      relayPending(design.getState());
+    });
+
     const unsubscribeLocks = store.subscribe((state, previous) => {
       const hasNewConnection = state.selfConnectionId !== previous.selfConnectionId;
       if (state.locks === previous.locks && !hasNewConnection) return;
@@ -230,6 +255,7 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
     return () => {
       unsubscribe();
       unsubscribeSelection();
+      unsubscribeClaims();
       unsubscribeLocks();
       store.getState().disconnect();
     };

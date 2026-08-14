@@ -1138,12 +1138,17 @@ describe("what this client offers the room", () => {
     });
   };
 
+  /** Every claim answered, which is the steady state and most of these cases. */
+  const SETTLED: ReadonlySet<string> = new Set();
+  const offered = (design: ReturnType<typeof refStore>, waitingOn = SETTLED) =>
+    pendingRelay(design.getState(), waitingOn);
+
   it("offers every unsaved edit, with a ref each", () => {
     const design = refStore();
     design.getState().dispatch(scale(2), "scaled");
     design.getState().dispatch(scaleClient(3), "scaled the client");
 
-    expect(pendingRelay(design.getState()).map((each) => each.ref)).toEqual(["ref-1", "ref-2"]);
+    expect(offered(design).map((each) => each.ref)).toEqual(["ref-1", "ref-2"]);
   });
 
   it("keeps one ref across a coalescing gesture", () => {
@@ -1153,9 +1158,9 @@ describe("what this client offers the room", () => {
     design.getState().dispatch(scale(3), "scaled", { coalesceKey });
     design.getState().dispatch(scale(4), "scaled", { coalesceKey });
 
-    const offered = pendingRelay(design.getState());
-    expect(offered).toHaveLength(1);
-    expect(offered[0]?.ref).toBe("ref-1");
+    const pending = offered(design);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.ref).toBe("ref-1");
   });
 
   /**
@@ -1173,9 +1178,9 @@ describe("what this client offers the room", () => {
 
     design.getState().undo();
 
-    const offered = pendingRelay(design.getState());
-    expect(offered).toHaveLength(1);
-    expect(offered[0]?.label).toBe("undid scaled");
+    const pending = offered(design);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.label).toBe("undid scaled");
   });
 
   it("offers a redo too, for the same reason", () => {
@@ -1189,7 +1194,7 @@ describe("what this client offers the room", () => {
 
     design.getState().redo();
 
-    expect(pendingRelay(design.getState()).map((each) => each.label)).toEqual(["redid scaled"]);
+    expect(offered(design).map((each) => each.label)).toEqual(["redid scaled"]);
   });
 
   /** A position with no ref is a position `lastPersisted` cannot report. */
@@ -1206,13 +1211,68 @@ describe("what this client offers the room", () => {
     expect(design.getState().lastPersisted.map((each) => each.logPosition)).toEqual([1, 2]);
   });
 
+  /**
+   * The other half of `rollbackDenied`, and the half that was missing.
+   *
+   * A claim is made on selecting and its answer is a round trip away, so a drag
+   * that starts on the same click dispatches inside that window. The relay's
+   * leading edge sent the first frame at once; the denial then took it back on
+   * this client and nowhere else, leaving every other board with a move no save
+   * would ever confirm. Silent, and only ever visible to the OTHER person.
+   */
+  it("withholds an edit whose claim has not been answered", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+
+    expect(offered(design, new Set(["api"]))).toEqual([]);
+  });
+
+  it("offers it the moment the claim is answered", () => {
+    const design = refStore();
+    design.getState().dispatch(scale(2), "scaled");
+    expect(offered(design, new Set(["api"]))).toEqual([]);
+
+    expect(offered(design).map((each) => each.ref)).toEqual(["ref-1"]);
+  });
+
+  /** One unanswered member holds the whole gesture, because a batch is one edit. */
+  it("withholds a multi-node drag when one member's claim is unanswered", () => {
+    const design = refStore();
+    design.getState().dispatch(
+      {
+        op: "batch",
+        label: "moved nodes",
+        commands: [
+          { op: "move", nodeId: "client", to: { x: 10, y: 0 } },
+          { op: "move", nodeId: "api", to: { x: 20, y: 0 } },
+        ],
+      },
+      "moved nodes",
+    );
+
+    expect(offered(design, new Set(["api"]))).toEqual([]);
+  });
+
+  /**
+   * A command that claims nothing is never gated, or an edge edit made while a
+   * node's claim was in flight would sit on this client forever.
+   */
+  it("offers an edge edit while a node's claim is still in flight", () => {
+    const design = refStore();
+    design
+      .getState()
+      .dispatch({ op: "patchEdge", edgeId: "client-api", patch: { mode: "async" } }, "made async");
+
+    expect(offered(design, new Set(["api"])).map((each) => each.label)).toEqual(["made async"]);
+  });
+
   it("stops offering an edit once its save reports back", () => {
     const design = refStore();
     design.getState().dispatch(scale(2), "scaled");
 
     design.getState().markPersisted([{ logPosition: 1, createdAt: "2026-08-12T00:00:00.000Z" }]);
 
-    expect(pendingRelay(design.getState())).toEqual([]);
+    expect(offered(design)).toEqual([]);
     // And hands the relay what to report, with Postgres's timestamp.
     expect(design.getState().lastPersisted).toEqual([
       {

@@ -847,17 +847,33 @@ export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
 
 /**
- * Local edits the room has not been told about, with the refs to tell it under.
+ * Local edits the room may be told about now, with the refs to tell it under.
  *
- * The same set `pendingHistory` returns — an unsaved local entry is exactly an
+ * Mostly the set `pendingHistory` returns — an unsaved local entry is exactly an
  * un-relayed one — read through `ownRefs` so the seam does not have to know how
  * a ref is attached to an entry. Safe to call on every change: the relay drops
  * a ref whose payload has not moved, so re-offering the same list costs nothing.
+ *
+ * `unansweredClaims` is the exception, and is a required argument rather than an
+ * optional one because there is no correct use of the unfiltered list. A claim
+ * is made on SELECTING and its answer is a round trip away, so an edit made in
+ * that window is optimistic in both directions: shown here at once, and taken
+ * back by `rollbackDenied` if the room refuses. Relaying it first is silent
+ * divergence — the throttle's leading edge puts a drag's first frame on the
+ * socket immediately, and the rollback that follows reaches this client and
+ * nobody else, leaving every other board with a move no save will confirm.
+ * Held here instead, and offered again once the claim is answered.
+ *
+ * Keyed on `claimedNodesOf`, so the commands that claim nothing — an edge, a
+ * group — are never gated on a lock nobody asked for.
  */
 export const pendingRelay = (
   state: DesignStoreState,
+  unansweredClaims: ReadonlySet<string>,
 ): { ref: string; command: Command; label: string }[] =>
   pendingHistory(state).flatMap((entry) => {
     const ref = [...state.ownRefs].find(([, at]) => at === entry.logPosition)?.[0];
-    return ref === undefined ? [] : [{ ref, command: entry.command, label: entry.label }];
+    if (ref === undefined) return [];
+    if (claimedNodesOf(entry.command).some((nodeId) => unansweredClaims.has(nodeId))) return [];
+    return [{ ref, command: entry.command, label: entry.label }];
   });
