@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { assertDesignIntegrity } from "@/design/integrity";
-import { createImportedDesign } from "@/design/kubernetes-import/create-imported-design";
+import { importManifests } from "@/design/kubernetes-import/import-manifests";
 import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
@@ -9,7 +9,7 @@ import { createDefaultWorkload } from "@/simulation/workload";
 import type { Design, NodeInstance } from "@/design/design";
 
 /**
- * `createImportedDesign`, Phase 8 step 3. The property that matters most
+ * `importManifests`, Phase 8 step 3. The property that matters most
  * throughout is invariant 6: whatever this produces has to run, without
  * edits, the same way `createSeedDesign`'s output always has — so most cases
  * here solve the result rather than only inspecting its shape.
@@ -80,9 +80,9 @@ spec:
 
 const CLEAN_BUNDLE = [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n");
 
-describe("createImportedDesign", () => {
+describe("importManifests", () => {
   it("builds a design that passes integrity and solves without edits", () => {
-    const { design } = createImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -98,7 +98,7 @@ describe("createImportedDesign", () => {
   });
 
   it("places a client, the app server and the store, connected in the right order", () => {
-    const { design } = createImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
 
     const app = nodeByLabel(design, "checkout-api");
     const db = nodeByLabel(design, "orders-db");
@@ -116,7 +116,7 @@ describe("createImportedDesign", () => {
   });
 
   it("reads replicas from the manifest", () => {
-    const { design } = createImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout-api")?.replicas).toBe(4);
     expect(nodeByLabel(design, "orders-db")?.replicas).toBe(3);
@@ -124,7 +124,7 @@ describe("createImportedDesign", () => {
 
   it("defaults replicas to 1 when a manifest omits it, Kubernetes' own default", () => {
     const noReplicas = CHECKOUT_API.replace("  replicas: 4\n", "");
-    const { design } = createImportedDesign(
+    const { design } = importManifests(
       createIdFactory(),
       now,
       [noReplicas, ORDERS_DB].join("\n---\n"),
@@ -134,7 +134,7 @@ describe("createImportedDesign", () => {
   });
 
   it("records derived provenance on the replica count, timestamped by `now`", () => {
-    const { design } = createImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout-api")?.provenance).toEqual({
       replicas: { source: "derived", createdAt: "2026-08-06T00:00:00.000Z" },
@@ -143,7 +143,7 @@ describe("createImportedDesign", () => {
 
   it("skips and reports a workload it cannot map, without breaking the rest of the import", () => {
     const unmappable = ORDERS_DB.replace("image: postgres:16", "image: example/custom-thing:1.0");
-    const { design, skipped } = createImportedDesign(
+    const { design, skipped } = importManifests(
       createIdFactory(),
       now,
       [CHECKOUT_API, unmappable, ORDERS_DB_SERVICE].join("\n---\n"),
@@ -177,7 +177,7 @@ spec:
     // orders-db has no caller in this bundle and would be an entry point by
     // the fallback too — the point is that the Ingress signal is what wins,
     // not merely that it agrees.
-    const { design } = createImportedDesign(
+    const { design } = importManifests(
       createIdFactory(),
       now,
       [ORDERS_DB, ORDERS_DB_SERVICE, ingress].join("\n---\n"),
@@ -208,7 +208,7 @@ spec:
         - name: nightly-worker
           image: example/nightly-worker:1.0
 `;
-    const { design } = createImportedDesign(
+    const { design } = importManifests(
       createIdFactory(),
       now,
       [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE, standaloneWorker].join("\n---\n"),
@@ -271,7 +271,7 @@ spec:
         - name: billing-worker
           image: example/billing-worker:1.0
 `;
-    const { design } = createImportedDesign(
+    const { design } = importManifests(
       createIdFactory(),
       now,
       [reportingWorker, billingWorker].join("\n---\n"),
@@ -299,7 +299,7 @@ spec:
   });
 
   it("degrades to a lone client node on input with nothing this importer recognizes", () => {
-    const { design, skipped } = createImportedDesign(
+    const { design, skipped } = importManifests(
       createIdFactory(),
       now,
       "not a manifest at all: {{{",
@@ -315,8 +315,8 @@ spec:
   });
 
   it("is deterministic given the same id sequence and clock", () => {
-    const first = createImportedDesign(createIdFactory("x"), now, CLEAN_BUNDLE);
-    const second = createImportedDesign(createIdFactory("x"), now, CLEAN_BUNDLE);
+    const first = importManifests(createIdFactory("x"), now, CLEAN_BUNDLE);
+    const second = importManifests(createIdFactory("x"), now, CLEAN_BUNDLE);
 
     expect(first.design.nodes).toEqual(second.design.nodes);
     expect(first.design.edges).toEqual(second.design.edges);

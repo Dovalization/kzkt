@@ -6,22 +6,7 @@ import { parseTraces } from "./trace";
 import type { DependencyEdge, InferredDependency } from "./dependencies";
 import type { InferredServiceEdge } from "./edges";
 import type { Design, Edge, NodeInstance } from "@/design/design";
-
-/**
- * A `Design` built from an OTLP trace export — the same
- * `(idFactory, now, source) => result` shape `createImportedDesign`
- * (`kubernetes-import/`) has: pure, client-safe, no store, no auth.
- */
-export interface OtelImportedDesign {
-  design: Design;
-  /**
-   * Every unrecognised `db.system`/`messaging.system` value this batch named,
-   * as the bare value (`"some-future-database"`) rather than the `kind/name`
-   * Kubernetes import reports: a span has no such identity, and
-   * `dependencyMappingFor` does not say which attribute matched.
-   */
-  skipped: string[];
-}
+import type { ImportResult } from "@/design/import-result";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
@@ -82,11 +67,21 @@ const resolvedEdge = (
   return [measuredEdge(idFactory, now, fromNodeId, toNodeId, inferred.fanout)];
 };
 
-export function createOtelImportedDesign(
+/**
+ * A `Design` built from an OTLP trace export — the same
+ * `(idFactory, now, source) => ImportResult` shape `importManifests` has:
+ * pure, client-safe, no store, no auth.
+ *
+ * `skipped` names every unrecognised `db.system`/`messaging.system` value the
+ * batch carried, as the bare value (`"some-future-database"`) rather than the
+ * `kind/name` the Kubernetes importer reports: a span has no such identity,
+ * and `dependencyMappingFor` does not say which attribute matched.
+ */
+export function importTraces(
   idFactory: () => string,
   now: () => string,
   traceJsonText: string,
-): OtelImportedDesign {
+): ImportResult {
   const spans = parseTraces(traceJsonText);
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 

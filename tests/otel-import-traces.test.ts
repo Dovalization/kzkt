@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { assertDesignIntegrity } from "@/design/integrity";
-import { createOtelImportedDesign } from "@/design/otel-import/create-imported-design";
+import { importTraces } from "@/design/otel-import/import-traces";
 import { loadComponentRegistry } from "@/registry/loader";
 import { solve } from "@/simulation/solver";
 import { createDefaultWorkload } from "@/simulation/workload";
@@ -9,8 +9,8 @@ import { createDefaultWorkload } from "@/simulation/workload";
 import type { Design, NodeInstance } from "@/design/design";
 
 /**
- * `createOtelImportedDesign`, Phase 10 step 3. The property that matters most
- * throughout is invariant 6, the same as `kubernetes-create-imported-design.test.ts`
+ * `importTraces`, Phase 10 step 3. The property that matters most
+ * throughout is invariant 6, the same as `kubernetes-import-manifests.test.ts`
  * for Phase 8: whatever this produces has to run, without edits — so most
  * cases here solve the result rather than only inspecting its shape.
  */
@@ -63,9 +63,9 @@ const CLEAN_BUNDLE = traceExport(
   }).flat(),
 );
 
-describe("createOtelImportedDesign", () => {
+describe("importTraces", () => {
   it("builds a design that passes integrity and solves without edits", () => {
-    const { design } = createOtelImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -81,7 +81,7 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("places a client, both services and the store, connected in the right order", () => {
-    const { design } = createOtelImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -102,7 +102,7 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("defaults every node's replicas to 1 — a trace carries no such signal", () => {
-    const { design } = createOtelImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout")?.replicas).toBe(1);
     expect(nodeByLabel(design, "inventory")?.replicas).toBe(1);
@@ -110,7 +110,7 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("records measured provenance on fanout, timestamped by `now`", () => {
-    const { design } = createOtelImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -135,7 +135,7 @@ describe("createOtelImportedDesign", () => {
         },
       ]),
     ]);
-    const { design, skipped } = createOtelImportedDesign(createIdFactory(), now, withUnrecognized);
+    const { design, skipped } = importTraces(createIdFactory(), now, withUnrecognized);
 
     expect(skipped).toEqual(["some-future-database"]);
     expect(design.nodes.map((node) => node.component)).not.toContain("storage.sql");
@@ -145,7 +145,7 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("connects the client to the service with the most spans entered from outside the batch", () => {
-    const { design } = createOtelImportedDesign(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -161,7 +161,7 @@ describe("createOtelImportedDesign", () => {
 
   it("stays valid and simulable with no cross-service calls at all — topology-only, invariant 6", () => {
     const soloService = traceExport([resource("standalone-worker", [{ spanId: "root" }])]);
-    const { design } = createOtelImportedDesign(createIdFactory(), now, soloService);
+    const { design } = importTraces(createIdFactory(), now, soloService);
 
     expect(design.nodes).toHaveLength(2); // client + the one service
     expect(design.edges).toHaveLength(1); // client -> the service, nothing else
@@ -184,7 +184,7 @@ describe("createOtelImportedDesign", () => {
       resource("checkout", [{ spanId: "checkout-entry", parentSpanId: "upstream-not-in-batch" }]),
       resource("inventory", [{ spanId: "inventory-call", parentSpanId: "checkout-entry" }]),
     ]);
-    const { design } = createOtelImportedDesign(createIdFactory(), now, partialCapture);
+    const { design } = importTraces(createIdFactory(), now, partialCapture);
 
     expect(design.nodes.map((node) => node.label)).not.toContain("upstream-not-in-batch");
 
@@ -210,7 +210,7 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("degrades to a lone client node on input with nothing this importer recognizes", () => {
-    const { design, skipped } = createOtelImportedDesign(
+    const { design, skipped } = importTraces(
       createIdFactory(),
       now,
       "not a trace export at all: {{{",
@@ -226,8 +226,8 @@ describe("createOtelImportedDesign", () => {
   });
 
   it("is deterministic given the same id sequence and clock", () => {
-    const first = createOtelImportedDesign(createIdFactory("x"), now, CLEAN_BUNDLE);
-    const second = createOtelImportedDesign(createIdFactory("x"), now, CLEAN_BUNDLE);
+    const first = importTraces(createIdFactory("x"), now, CLEAN_BUNDLE);
+    const second = importTraces(createIdFactory("x"), now, CLEAN_BUNDLE);
 
     expect(first.design.nodes).toEqual(second.design.nodes);
     expect(first.design.edges).toEqual(second.design.edges);

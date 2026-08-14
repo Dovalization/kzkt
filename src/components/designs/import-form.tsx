@@ -9,16 +9,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { ImportedDesign } from "@/design/kubernetes-import/create-imported-design";
+import type { ImportResult } from "@/design/import-result";
 
 /**
- * The two things this form can turn into a `Design` — `createImportedDesign`
- * (`kubernetes-import/`) and `createOtelImportedDesign` (`otel-import/`)
- * return the identical `{ design, skipped }` shape (`ImportedDesign` is
- * reused as the state type for both, rather than a second identical
- * interface), so everything past the parse call — preview, confirm, save —
- * is source-agnostic already. Only the parse call itself, and the label
- * around the text box, need to know which source is selected.
+ * The two things this form can turn into a `Design` — `importManifests`
+ * (`kubernetes-import/`) and `importTraces` (`otel-import/`) — both return
+ * `ImportResult`, so everything past the parse call is source-agnostic:
+ * preview, confirm, save. Only the parse call itself and the label around the
+ * text box need to know which source is selected.
  */
 type ImportSource = "kubernetes" | "otel";
 
@@ -26,7 +24,7 @@ interface SourceConfig {
   label: string;
   fileAccept: string;
   placeholder: string;
-  parse: (manifestText: string) => Promise<ImportedDesign>;
+  parse: (manifestText: string) => Promise<ImportResult>;
 }
 
 const SOURCES: Record<ImportSource, SourceConfig> = {
@@ -38,9 +36,8 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
       // every page load, only to whoever actually opens this form with this
       // source selected.
-      const { createImportedDesign } =
-        await import("@/design/kubernetes-import/create-imported-design");
-      return createImportedDesign(
+      const { importManifests } = await import("@/design/kubernetes-import/import-manifests");
+      return importManifests(
         () => crypto.randomUUID(),
         () => new Date().toISOString(),
         manifestText,
@@ -52,9 +49,8 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     fileAccept: ".json",
     placeholder: '{ "resourceSpans": [ ... ] }',
     parse: async (traceJsonText) => {
-      const { createOtelImportedDesign } =
-        await import("@/design/otel-import/create-imported-design");
-      return createOtelImportedDesign(
+      const { importTraces } = await import("@/design/otel-import/import-traces");
+      return importTraces(
         () => crypto.randomUUID(),
         () => new Date().toISOString(),
         traceJsonText,
@@ -64,7 +60,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
 };
 
 interface ImportPreviewProps {
-  preview: ImportedDesign;
+  preview: ImportResult;
   isPending: boolean;
   onConfirm: () => void;
   onStartOver: () => void;
@@ -93,7 +89,7 @@ export function ImportForm() {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
   const [manifestText, setManifestText] = useState("");
-  const [preview, setPreview] = useState<ImportedDesign | null>(null);
+  const [preview, setPreview] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 

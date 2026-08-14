@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { ImportForm } from "@/components/designs/import-form";
 
 /**
- * The source picker, Phase 10 step 4. `createImportedDesign` and
- * `createOtelImportedDesign` are exhaustively tested on their own — what
+ * The source picker, Phase 10 step 4. `importManifests` and
+ * `importTraces` are exhaustively tested on their own — what
  * isn't covered anywhere else is that this form actually switches which one
  * it would call, and doesn't leave stale state from one source lying around
  * once the other is selected.

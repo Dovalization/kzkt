@@ -5,24 +5,7 @@ import { isK8sWorkload, parseManifests } from "./manifest";
 import type { InferredWorkloadEdge } from "./edges";
 import type { K8sIngressResource, K8sResource, K8sWorkloadResource } from "./manifest";
 import type { Design, Edge, NodeInstance } from "@/design/design";
-
-/**
- * A `Design` built from a Kubernetes manifest set — pure, client-safe, no
- * store, no auth, the shape `new-design.ts`'s seeds already have.
- *
- * `now` is a parameter for the reason `idFactory` is: invariant 1's
- * no-ambient-state discipline reaches anything meant to be deterministic given
- * its inputs, and `Provenance.createdAt` is the only other clock here.
- */
-export interface ImportedDesign {
-  design: Design;
-  /**
-   * Every workload recognised but not mappable onto a registry component, as
-   * Kubernetes' own `"kind/name"`. Not a failure: invariant 6 requires the
-   * design that DOES get built to run, not that nothing was left out.
-   */
-  skipped: string[];
-}
+import type { ImportResult } from "@/design/import-result";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
@@ -66,11 +49,23 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
   fanout: PASS_THROUGH_FANOUT,
 });
 
-export function createImportedDesign(
+/**
+ * A `Design` built from a Kubernetes manifest set — pure, client-safe, no
+ * store, no auth, the shape `new-design.ts`'s seeds already have.
+ *
+ * `now` is a parameter for the reason `idFactory` is: invariant 1's
+ * no-ambient-state discipline reaches anything meant to be deterministic given
+ * its inputs, and `Provenance.createdAt` is the only other clock here.
+ *
+ * `skipped` names every workload recognised but not mappable onto a registry
+ * component, as Kubernetes' own `"kind/name"`. Not a failure: invariant 6 asks
+ * that the design which DOES get built runs, not that nothing was left out.
+ */
+export function importManifests(
   idFactory: () => string,
   now: () => string,
   manifestText: string,
-): ImportedDesign {
+): ImportResult {
   const resources = parseManifests(manifestText);
   const workloads = resources.filter(isK8sWorkload);
 
