@@ -40,8 +40,25 @@ import type { WorkloadSpec } from "@/simulation/workload";
  */
 const CURSOR_INTERVAL_MS = 200;
 
-/** Backoff between reconnect attempts, in ms. Flat after the last one. */
+/** Backoff for the first few reconnect attempts, in ms — the fast ramp. */
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
+
+/**
+ * How often to try once the fast ramp is spent, in ms. Forever, not a last
+ * attempt.
+ *
+ * The ramp used to END, latching `status: "refused"` on the reasoning that a
+ * 401 will still be a 401 in five seconds. True of a 401, and the browser gives
+ * no status for a failed handshake — so that same eighteen seconds also caught
+ * a deploy restarting the route, a laptop waking, and a tunnel dropping. Every
+ * open tab went silently single-player until somebody reloaded, which nobody
+ * does, because nothing said anything had happened.
+ *
+ * A refusal is now established by ASKING (`probeRefusal`) rather than inferred
+ * from a count, so this can keep going without ever hammering a door that is
+ * genuinely shut.
+ */
+const RECONNECT_IDLE_MS = 30_000;
 
 /**
  * The throttle slot the traffic model shares with relayed commands. Safe
@@ -51,15 +68,27 @@ const WORKLOAD_KEY = "workload";
 
 export type RealtimeStatus =
   /**
-   * Nothing is connected and nothing is trying: no `REDIS_URL`, the server said
-   * 503, or `disconnect()` was called. Single-player, and not an error.
+   * Nothing is connected and nothing is trying: no room for this scene, or
+   * `disconnect()` was called. Single-player, and not an error.
    */
   | "unavailable"
   | "connecting"
   | "open"
-  /** Dropped and retrying. The board stays editable throughout. */
+  /**
+   * Dropped, and still trying — forever, on a slow cadence once the fast ramp
+   * is spent. The board stays editable throughout.
+   *
+   * This is where an outage lives, and it used to time out into `"refused"`
+   * after eighteen seconds, which made a deploy or a sleeping laptop
+   * indistinguishable from being turned away.
+   */
   | "reconnecting"
-  /** Refused — 401 or 404. Retrying would not help, so nothing does. */
+  /**
+   * Turned away, established by asking rather than by giving up: `401` not
+   * signed in, `404` no role on this design, `503` no realtime on this
+   * deployment. Retrying genuinely would not help, so nothing does — not even
+   * coming back online, which grants nobody a role.
+   */
   | "refused";
 
 export interface RealtimeState {
@@ -156,6 +185,12 @@ export interface RealtimeOptions {
   initialLogPosition?: number;
   /** Injected so a test can drive one without a network. */
   createSocket?: (url: string) => WebSocket;
+  /**
+   * Whether a failed handshake was a refusal rather than an outage. Injected
+   * for the same reason `createSocket` is — see `probeByFetch` for what the
+   * real one asks and why it has to ask over HTTP.
+   */
+  probeRefusal?: (url: string) => Promise<boolean>;
 }
 
 /**
@@ -181,6 +216,41 @@ export function roomUrl(designId: string, devPort: string | undefined): string |
     ? `${scheme}//${window.location.host}/api/rooms/${designId}`
     : `${scheme}//${window.location.hostname}:${devPort}/rooms/${designId}`;
 }
+
+/**
+ * The same room, addressed over plain HTTP — which is where a real status code
+ * can be had.
+ *
+ * A WebSocket handshake that fails arrives as an abnormal close with nothing on
+ * it: no code, no reason, no way to tell "you may not" from "nobody answered".
+ * An ordinary request to the same path does get an answer, because every check
+ * the route makes happens BEFORE the upgrade and returns a plain `Response`.
+ */
+export const roomProbeUrl = (url: string): string => url.replace(/^ws/, "http");
+
+/**
+ * Whether the room is refusing this client, as opposed to being unreachable.
+ *
+ * `401` is not signed in and `404` is no role on this design — neither changes
+ * by asking again, so both stop the retry for good. `503` is the route saying
+ * realtime is not configured on this deployment, which is a fact about the
+ * deploy rather than the moment, so it stops too.
+ *
+ * Everything else — any other status, and a request that does not complete at
+ * all — means keep trying. A network error is the common case and is exactly
+ * what must NOT be mistaken for a refusal, since that mistake is the bug this
+ * exists to fix.
+ */
+const REFUSING_STATUSES = new Set([401, 404, 503]);
+
+const probeByFetch = async (url: string): Promise<boolean> => {
+  try {
+    const response = await fetch(roomProbeUrl(url), { method: "GET", cache: "no-store" });
+    return REFUSING_STATUSES.has(response.status);
+  } catch {
+    return false;
+  }
+};
 
 /** The furthest position in a batch. Ordered oldest-first, but not assumed to be. */
 const lastPosition = (entries: readonly PersistedEntry[]): number =>
@@ -237,8 +307,72 @@ const throttledPublisher =
     known.encoded = encoded;
   };
 
+/**
+ * The two announcements worth retrying on, wired to a caller's `retryNow`.
+ *
+ * A laptop waking and a network returning are the moments when a failed
+ * connection is most likely to succeed, and the browser says so — waiting out a
+ * thirty-second backoff past either is time spent detached for no reason.
+ *
+ * Started for the whole life of a connected store rather than only while it is
+ * reconnecting: `retryNow` is a no-op in every other state, and a listener that
+ * comes and goes is one more thing to get wrong on a path that only runs when
+ * something is already broken.
+ *
+ * A factory at module level rather than a closure in the store, so the store
+ * factory stays inside its size budget. `typeof window` guards both halves
+ * because this module is imported during SSR, where neither global exists.
+ */
+const changeWatcher = (retryNow: () => void): { start: () => void; stop: () => void } => {
+  const onVisible = () => {
+    if (document.visibilityState === "visible") retryNow();
+  };
+
+  return {
+    start: () => {
+      if (typeof window === "undefined") return;
+      window.addEventListener("online", retryNow);
+      document.addEventListener("visibilitychange", onVisible);
+    },
+    stop: () => {
+      if (typeof window === "undefined") return;
+      window.removeEventListener("online", retryNow);
+      document.removeEventListener("visibilitychange", onVisible);
+    },
+  };
+};
+
+/**
+ * Everything this client believed about who else is here, unbelieved.
+ *
+ * Both the starting state and what a lost socket falls back to, which are the
+ * same thing and were written twice until this was pulled out — a room you have
+ * not joined and a room you have dropped out of look identical from here.
+ *
+ * What goes is only ever the local VIEW: presence that lies is worse than none,
+ * so a socket that is gone shows nothing rather than a ghost cursor and a lock
+ * badge on a node nobody is editing. `seenLogPosition` deliberately survives —
+ * it is what the resume asks from — and so does the document, which no lost
+ * socket may touch.
+ *
+ * A factory rather than a shared const because three of the five fields are
+ * mutable collections, and handing every store the same `Map` would make one
+ * room's roster show up in another's.
+ */
+const noRoomView = (): Pick<
+  RealtimeState,
+  "participants" | "cursors" | "locks" | "selfConnectionId" | "unansweredClaims"
+> => ({
+  participants: [],
+  cursors: new Map(),
+  locks: new Map(),
+  selfConnectionId: null,
+  unansweredClaims: new Set(),
+});
+
 export function createRealtimeStore(url: string | null, options: RealtimeOptions): RealtimeStore {
   const openSocket = options.createSocket ?? ((target: string) => new WebSocket(target));
+  const probeRefusal = options.probeRefusal ?? probeByFetch;
 
   return createStore<RealtimeState>()((set, get) => {
     /** Mutation lives behind one const-owned object, per the house rule. */
@@ -302,27 +436,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       });
     };
 
-    /**
-     * Drop everything this client believed about who else is here.
-     *
-     * Named for the three fields it clears rather than for "the room", which
-     * would read as the Redis-side room this cannot reach. What goes is only
-     * ever the local VIEW: presence that lies is worse than none, so a socket
-     * that is gone shows nothing rather than a ghost cursor and a lock badge on
-     * a node nobody is editing.
-     *
-     * `seenLogPosition` deliberately survives — it is what the resume asks
-     * from — and so does the document, which no lost socket may touch.
-     */
-    const clearPresenceAndLocks = () => {
-      set({
-        participants: [],
-        cursors: new Map(),
-        locks: new Map(),
-        selfConnectionId: null,
-        unansweredClaims: new Set(),
-      });
-    };
+    const clearPresenceAndLocks = () => set(noRoomView());
 
     const receive = (raw: string) => {
       const message = parseServerMessage(raw);
@@ -478,19 +592,40 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         clearPresenceAndLocks();
         if (!live.running) return;
 
-        // 1008/1011-class refusals and the handshake failures behind them are
-        // not worth retrying — a 401 will still be a 401 in five seconds. The
-        // browser reports a failed handshake as an abnormal close, so this
-        // leans on the attempt count rather than a status nobody hands us.
-        if (live.attempt >= RETRY_DELAYS_MS.length) {
-          set({ status: "refused" });
+        set({ status: "reconnecting" });
+
+        /*
+         * Inside the fast ramp, just try again — an outage of a second or two is
+         * the overwhelmingly common case and does not deserve a round trip to
+         * classify it.
+         */
+        const fast = RETRY_DELAYS_MS[live.attempt];
+        if (fast !== undefined) {
+          live.attempt += 1;
+          live.retry = setTimeout(openConnection, fast);
           return;
         }
 
-        set({ status: "reconnecting" });
-        const delay = RETRY_DELAYS_MS[live.attempt] ?? RETRY_DELAYS_MS.at(-1) ?? 10_000;
+        /*
+         * Past the ramp, something is persistently wrong — and only now is it
+         * worth asking WHICH kind of wrong, because the two need opposite
+         * answers and a failed handshake cannot tell them apart.
+         *
+         * Asked on every slow attempt rather than once, so a design whose access
+         * is revoked DURING an outage still latches to refused rather than
+         * retrying against a door that closed while nobody was looking.
+         */
         live.attempt += 1;
-        live.retry = setTimeout(openConnection, delay);
+        void probeRefusal(url).then((refused) => {
+          // The store may have been torn down, or a re-arm may have opened a new
+          // socket, while this was in flight.
+          if (!live.running || live.socket !== null) return;
+          if (refused) {
+            set({ status: "refused" });
+            return;
+          }
+          live.retry = setTimeout(openConnection, RECONNECT_IDLE_MS);
+        });
       };
 
       // `onerror` is followed by `onclose`, so retry lives in one place.
@@ -515,13 +650,35 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       }, CURSOR_INTERVAL_MS);
     };
 
+    /**
+     * Try now, because a condition changed that makes trying worth it.
+     *
+     * The slow retry is thirty seconds, which is the right cadence for waiting
+     * on an outage and the wrong one for a laptop that just woke up or a network
+     * that just came back — both are moments when the answer has almost
+     * certainly changed, and both are announced by the browser. Waiting out a
+     * backoff after them is time spent detached for no reason.
+     *
+     * Deliberately does nothing from `"refused"`: that state is now reached only
+     * by ASKING and being told no, and coming back online does not grant anybody
+     * a role. Nor from `"open"`, `"connecting"` or `"unavailable"` — there is
+     * either a socket already or there was never going to be one.
+     */
+    const retryNow = () => {
+      if (!live.running || get().status !== "reconnecting") return;
+      if (live.retry !== null) clearTimeout(live.retry);
+      live.retry = null;
+      // Back to the top of the ramp: a changed condition is a fresh start, not
+      // a continuation of the last failure.
+      live.attempt = 0;
+      openConnection();
+    };
+
+    const changes = changeWatcher(retryNow);
+
     return {
       status: url === null ? "unavailable" : "connecting",
-      participants: [],
-      cursors: new Map(),
-      locks: new Map(),
-      selfConnectionId: null,
-      unansweredClaims: new Set(),
+      ...noRoomView(),
       seenLogPosition: options.initialLogPosition ?? 0,
 
       moveCursor: (at) => {
@@ -573,6 +730,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         live.running = true;
         live.attempt = 0;
         startTimers();
+        changes.start();
         openConnection();
       },
 
@@ -586,6 +744,7 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
 
       disconnect: () => {
         live.running = false;
+        changes.stop();
         if (live.retry !== null) clearTimeout(live.retry);
         if (live.cursorTimer !== null) clearInterval(live.cursorTimer);
         live.retry = null;

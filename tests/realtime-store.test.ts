@@ -61,6 +61,13 @@ const store = (url: string | null = "ws://test/rooms/d1", initialLogPosition = 0
     onMustReload: () => {
       reloads.count += 1;
     },
+    /*
+     * Never the real one, which would `fetch` a host that does not exist to
+     * decide whether a failure was a refusal. Unreachable is the answer that
+     * keeps the retry going, which is what every case here but the refusal ones
+     * assumes.
+     */
+    probeRefusal: () => Promise.resolve(false),
     createSocket: () => {
       const socket = new FakeSocket();
       sockets.push(socket);
@@ -142,6 +149,74 @@ describe("connecting", () => {
   });
 
   /**
+   * Everything past the fast ramp (`docs/MILESTONE-17.md`, step 11).
+   *
+   * The ramp used to END, latching `"refused"` on the reasoning that a 401 will
+   * still be a 401 in five seconds. True of a 401 — but the browser gives no
+   * status for a failed handshake, so the same eighteen seconds also caught a
+   * deploy restarting the route and a laptop waking up, and every open tab went
+   * silently single-player until somebody reloaded.
+   */
+  describe("once the fast ramp is spent", () => {
+    /** The ramp itself, so a failure is advanced by exactly the delay it schedules. */
+    const RAMP_DELAYS_MS = [500, 1_000, 2_000, 5_000, 10_000];
+
+    const dropping = async (refused: boolean) => {
+      const realtime = createRealtimeStore("ws://test/rooms/d1", {
+        onCommand: () => {},
+        onPersisted: () => {},
+        onMustReload: () => {},
+        probeRefusal: () => Promise.resolve(refused),
+        createSocket: () => {
+          const socket = new FakeSocket();
+          sockets.push(socket);
+          return socket as unknown as WebSocket;
+        },
+      });
+      realtime.getState().connect();
+      // Every attempt fails, which is what an outage looks like.
+      for (const delay of RAMP_DELAYS_MS) {
+        latest().onclose?.();
+        await vi.advanceTimersByTimeAsync(delay);
+      }
+      // One more failure, the first past the ramp: the one that asks whether the
+      // room is refusing. Flushed but not advanced, so no slow retry fires yet.
+      latest().onclose?.();
+      await vi.advanceTimersByTimeAsync(0);
+      return realtime;
+    };
+
+    it("keeps trying when the room is merely unreachable", async () => {
+      const realtime = await dropping(false);
+      const spent = sockets.length;
+
+      expect(realtime.getState().status).toBe("reconnecting");
+
+      latest().onclose?.();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(sockets.length).toBeGreaterThan(spent);
+      realtime.getState().disconnect();
+    });
+
+    it("stops for good when the room says it is refusing", async () => {
+      const realtime = await dropping(true);
+      const spent = sockets.length;
+
+      expect(realtime.getState().status).toBe("refused");
+
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(sockets).toHaveLength(spent);
+      realtime.getState().disconnect();
+    });
+
+    /*
+     * The re-arm on `online` and on the tab becoming visible needs a DOM, and
+     * this project is the node one — `tests/components/realtime-rearm.test.tsx`
+     * covers it under jsdom.
+     */
+  });
+
+  /**
    * StrictMode runs an effect mount → cleanup → mount, so this IS the sequence
    * a provider produces in development. A `stopped` latch that `connect()` never
    * cleared made the second mount a no-op, which meant no socket at all under
@@ -201,15 +276,24 @@ describe("connecting", () => {
     realtime.getState().disconnect();
   });
 
-  it("gives up after the backoff runs out rather than retrying forever", () => {
+  /**
+   * It used to give up here, latching `"refused"` — see the `once the fast ramp
+   * is spent` cases above for why that was wrong and what replaced it.
+   */
+  it("keeps trying after the backoff runs out, rather than giving up", async () => {
     const realtime = store();
-    // Five delays, so five reconnects and then a refusal on the sixth drop.
-    Array.from({ length: 6 }).forEach(() => {
+    // Five delays, so five reconnects and then the slow cadence on the sixth drop.
+    for (const delay of [500, 1_000, 2_000, 5_000, 10_000, 30_000]) {
       latest().onclose?.();
-      vi.advanceTimersByTime(20_000);
-    });
+      await vi.advanceTimersByTimeAsync(delay);
+    }
+    const spent = sockets.length;
 
-    expect(realtime.getState().status).toBe("refused");
+    expect(realtime.getState().status).toBe("reconnecting");
+
+    latest().onclose?.();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sockets.length).toBeGreaterThan(spent);
     realtime.getState().disconnect();
   });
 });
