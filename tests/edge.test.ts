@@ -124,7 +124,7 @@ describe("residual failure", () => {
     expect(residualFailure(0.5, 3)).toBeCloseTo(0.125, 9);
   });
 
-  it("stays certain when the callee is completely down", () => {
+  it("stays certain when the downstream service is completely down", () => {
     // Retrying something that is not there does not help, and this is what
     // carries that fact upstream into the caller's own error rate.
     expect(residualFailure(1, 5)).toBeCloseTo(1, 9);
@@ -380,7 +380,7 @@ describe("edgeWaitMs", () => {
 
   it("charges nothing extra for a retry policy nothing is triggering", () => {
     // The correction. A retry happens only if the previous attempt failed, so
-    // an `attempts: 3` edge into a healthy callee costs one attempt, not three.
+    // an `attempts: 3` edge into a healthy downstream service costs one attempt, not three.
     // Charging the budget made the tool report a bounded retry policy — the fix
     // for a storm — as a threefold latency regression.
     expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 0)).toBe(200);
@@ -398,7 +398,7 @@ describe("edgeWaitMs", () => {
   });
 
   it("truncates the wait at the timeout, per attempt", () => {
-    // A timed-out attempt has spent the timeout, not the callee's full latency,
+    // A timed-out attempt has spent the timeout, not the downstream service's full latency,
     // so the per-attempt cost is min(200, 50) before the multiplier applies.
     expect(edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 1)).toBe(
       150,

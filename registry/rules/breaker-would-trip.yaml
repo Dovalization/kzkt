@@ -16,7 +16,7 @@ explain: >-
   not be sitting closed.
   That matters for how much you trust the rest of the board. An open breaker
   fails fast instead of waiting, which lowers the caller's latency and RAISES
-  its error rate, and it sheds load off the callee — declare an open fraction
+  its error rate, and it sheds load off what it calls — declare an open fraction
   and that steady-state consequence is in these numbers. Leave it undeclared
   and read this edge's downstream figures as the case where the breaker never
   trips, because that is the case being drawn. Either way, the tripping
@@ -24,7 +24,7 @@ explain: >-
   a clock this solver does not have.
   None of that lowers the timeout rate itself, though — an open fraction only
   makes the OTHER numbers honest about a breaker that is already tripping.
-  What actually clears this finding is capacity: room on the callee brings
+  What actually clears this finding is capacity: room downstream brings
   its latency back under the timeout, which is what the fix below computes.
 
 # Real breaker defaults trip around a 50% error rate (Hystrix, resilience4j);
@@ -49,8 +49,8 @@ supersededBy:
   - solve.oscillates
   - solve.still-settling
 
-# Provably correct only when the callee's own latency explains the whole
-# timeout rate — a callee that itself waits on something further downstream
+# Provably correct only when the downstream service's own latency explains the
+# whole timeout rate — one that itself waits on something further downstream
 # needs capacity there instead, which this fix cannot see, and it throws
 # rather than guess. docs/MILESTONE-13.md.
 fix:

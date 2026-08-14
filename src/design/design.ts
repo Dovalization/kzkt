@@ -142,13 +142,13 @@ export const Edge = z.object({
        * How much of the time you ASSERT this breaker is open — the same bargain
        * `keySkew` and `hitRate` strike, since the model cannot know it without
        * a clock. That share of calls fails fast rather than reaching the
-       * callee. Absent behaves exactly like `0`.
+       * downstream service. Absent behaves like `0`.
        */
       openFraction: z.number().min(0).max(1).optional(),
     })
     .optional(),
   /**
-   * Caller degrades instead of failing when the callee is down.
+   * Caller degrades instead of failing when what it calls is down.
    *
    * `stale_cache` and `default_value` attenuate the residual an edge hands its
    * caller (`attenuateResidual`), turning inherited failure into a degraded

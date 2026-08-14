@@ -224,7 +224,7 @@ describe("resolveFix", () => {
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
-  it("retry.without-timeout: sets timeoutMs from the callee's own declared p99", () => {
+  it("retry.without-timeout: sets timeoutMs from the downstream service's own declared p99", () => {
     const rule = ruleFor("retry.without-timeout");
     const design: Design = {
       schema: "sdc/design@1",
@@ -261,12 +261,12 @@ describe("resolveFix", () => {
     expect(findingsFor(rule, repaired)).toEqual([]);
   });
 
-  it("sync.no-timeout-into-saturated: sets timeoutMs from the callee's own declared p99, not its solved (saturated) one", () => {
+  it("sync.no-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
     const rule = ruleFor("sync.no-timeout-into-saturated");
     const design: Design = {
       schema: "sdc/design@1",
       id: "design-1",
-      title: "Saturated callee",
+      title: "Saturated downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -407,7 +407,7 @@ describe("resolveFix", () => {
     const design: Design = {
       schema: "sdc/design@1",
       id: "design-1",
-      title: "Timing out, sharded callee",
+      title: "Timing out, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
@@ -464,7 +464,7 @@ describe("resolveFix", () => {
     );
   });
 
-  it("breaker.would-be-tripping: throws when the callee waits on something of its own", () => {
+  it("breaker.would-be-tripping: throws when the downstream service waits on something of its own", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
@@ -596,14 +596,14 @@ describe("resolveFix", () => {
   });
 
   it("throws rather than guessing when a value source doesn't match the field it names", () => {
-    // calleeServiceTime resolves timeoutMs, not replicas — every shipped
+    // downstreamServiceTime resolves timeoutMs, not replicas — every shipped
     // rule that fixes replicas uses one of the three capacity kinds
     // instead, so this mismatch is synthesized rather than real.
     const rule: Rule = {
       ...ruleFor("spof.single-instance-store"),
       fix: {
         field: "replicas",
-        valueFrom: { kind: "calleeServiceTime", percentile: "p99", margin: 2.0 },
+        valueFrom: { kind: "downstreamServiceTime", percentile: "p99", margin: 2.0 },
       },
     };
     const design: Design = {
@@ -620,7 +620,9 @@ describe("resolveFix", () => {
 
     expect(() =>
       resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution, input),
-    ).toThrow(/"calleeServiceTime" value source, which resolveFix cannot build a command for yet/);
+    ).toThrow(
+      /"downstreamServiceTime" value source, which resolveFix cannot build a command for yet/,
+    );
   });
 
   /**
@@ -687,7 +689,7 @@ describe("resolveFix", () => {
     const design: Design = {
       schema: "sdc/design@1",
       id: "design-1",
-      title: "Retry storm, sharded callee",
+      title: "Retry storm, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },

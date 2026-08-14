@@ -362,7 +362,7 @@ Don't resolve these silently — flag them.
 - ~~Async latency semantics~~ — **resolved (2026-08-06): `Edge.awaited`.** An async edge
   the caller genuinely waits on now widens `DesignIndex.waitEligibleEdges` — the walk's
   recursion set — exactly as if it were `sync`, so its latency, its failure and whether it
-  sets the critical path all follow for free from the same mechanism a synchronous callee
+  sets the critical path all follow for free from the same mechanism a synchronous downstream service
   already uses. Unawaited async is untouched: `awaited` defaults to absent, and the three
   tests pinning today's fire-and-forget behavior stayed green through the change with no
   edits. `docs/MILESTONE-7.md`

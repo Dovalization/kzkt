@@ -60,7 +60,7 @@ const envValues = (workload: K8sWorkloadResource): string[] =>
 
 /**
  * Every workload-to-workload edge this manifest set states, deduplicated by
- * caller/callee pair: naming the same Service in three env vars is one edge.
+ * pair of workloads: naming the same Service in three env vars is one edge.
  *
  * A Service matching no workload contributes none, and one matching several
  * contributes an edge to each — `docs/MILESTONE-8.md` has why.
@@ -75,8 +75,8 @@ export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadE
   const edges: InferredWorkloadEdge[] = [];
 
   services.forEach((service) => {
-    const callees = workloadsFrontedBy(service, workloads);
-    if (callees.length === 0) return;
+    const fronted = workloadsFrontedBy(service, workloads);
+    if (fronted.length === 0) return;
 
     workloads.forEach((caller) => {
       const hasServiceReference = envValues(caller).some((value) =>
@@ -84,14 +84,14 @@ export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadE
       );
       if (!hasServiceReference) return;
 
-      callees.forEach((callee) => {
-        if (callee === caller) return;
+      fronted.forEach((toWorkload) => {
+        if (toWorkload === caller) return;
 
-        const key = `${caller.metadata.name}->${callee.metadata.name}`;
+        const key = `${caller.metadata.name}->${toWorkload.metadata.name}`;
         if (seen.has(key)) return;
 
         seen.add(key);
-        edges.push({ from: caller, to: callee });
+        edges.push({ from: caller, to: toWorkload });
       });
     });
   });

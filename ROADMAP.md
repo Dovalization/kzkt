@@ -760,11 +760,11 @@ the exact `Command` for each, proven by re-solving after applying it, not just b
 `Command` shape looking right. 919 tests, up from 906.
 
 Step 2 shipped both Tier 1b rules on the value-source decision recorded above —
-`resolveFix` reads a callee's DECLARED `serviceTimeMs` via `resolveCapacity`, the same pure
+`resolveFix` reads a downstream service's DECLARED `serviceTimeMs` via `resolveCapacity`, the same pure
 function every solved-state predicate's resolution already goes through, never `solve()`.
 Proven against real registry numbers, not a mock: `compute.app_server`'s declared p99 (45)
 producing a 90ms timeout, `storage.nosql`'s (18) producing 36ms, the second case built with
-the callee actually saturated to confirm the fix reads the healthy declared number rather
+the downstream service actually saturated to confirm the fix reads the healthy declared number rather
 than the elevated solved one sitting next to it in the same solve. Both tiers are now live
 with no re-solve loop anywhere in `resolveFix`. 921 tests, up from 906.
 
@@ -813,7 +813,7 @@ action can never clear the finding it's attached to.
 | 4. Corpus and tests                                                                | done, folded into 1–3 |
 
 Step 0 widened `Fix.valueFrom` (`src/registry/rule.ts`) to a discriminated union of four
-kinds — `calleeServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
+kinds — `downstream serviceServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
 and `capacitySearch`, schema'd now and implemented in steps 1–3 — and widened `resolveFix`'s
 own return type from one `Command` to `readonly Command[]`, which the leader bound forces:
 `datastore.hot-partition`'s fix needs `shardCount` to rise alongside `replicas` once `replicas`
@@ -846,7 +846,7 @@ the same shared search helpers surfaced a real latent bug in the process: its `e
 formula capped an unsharded component's capacity at one replica's worth for any `replicas`
 beyond 1, unreachable for `datastore.hot-partition` (whose rule structurally excludes
 `shardCount: 1`) but not for a plain service — fixed for both fixes at once. Two new
-preconditions throw rather than guess: the callee must have no downstream call of its own,
+preconditions throw rather than guess: the downstream service must have no downstream call of its own,
 and the edge must declare no retry, both ways the "offered load stays fixed" assumption could
 otherwise quietly break. 938 tests, up from 932.
 

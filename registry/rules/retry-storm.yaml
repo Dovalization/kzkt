@@ -9,8 +9,8 @@ message: >-
 explain: >-
   Attempts are bounded, so this converges rather than running away — but it
   converges to a fixed point where the target absorbs several times the load a
-  single try would. The callee is over capacity, so it fails; the caller retries
-  because it failed; the retry lands on the same over-capacity node. Adding
+  single try would. The downstream service is over capacity, so it fails; the
+  caller retries because it failed; the retry lands on the same over-capacity node. Adding
   replicas can fix it and so can a timeout, but the thing that actually bounds
   it is a retry budget.
 

@@ -111,7 +111,7 @@ step 5's opening, not a gap in this one.
 `fallback: "none" | "stale_cache" | "default_value" | "shed"` has been declared since Phase
 0 and read by nothing.
 
-A fallback is a **steady-state claim needing no clock**: when the callee is failing, some
+A fallback is a **steady-state claim needing no clock**: when the downstream service is failing, some
 share of what would have been an error becomes a degraded success instead. That is
 attenuation on the residual `resolve.ts` already computes, and it is the difference between
 a design that fails and one that degrades — which is most of what resilience work actually
@@ -145,7 +145,7 @@ existing corpus, none of which declares `fallback`, moving zero parity-pinned nu
 `circuitBreaker` gains `openFraction`: how much of the time you assert the breaker is open.
 The solver then does the consequence, which is entirely steady-state — that share of calls
 fails fast rather than waiting, so the caller's latency falls and its error rate rises, and
-the callee sees that share of load removed.
+the downstream service sees that share of load removed.
 
 This is the same bargain `keySkew` and `hitRate` already strike: the model cannot know the
 number, the user asserts it, and everything downstream is honest arithmetic. What stays
@@ -190,7 +190,7 @@ on the `Edge` because you assert it, and its consequence belongs in the breakdow
 the solver derives it. Echoing an input back onto `EdgeState` would be neither.
 
 **Done when:** an asserted open fraction moves the caller's latency down and its errors up,
-removes that share of load from the callee, and an edge that declares no fraction solves
+removes that share of load from the downstream service, and an edge that declares no fraction solves
 exactly as it does today — and the rejected share is attributable in the breakdown rather
 than folded anonymously into `errorRate`.
 
@@ -198,7 +198,7 @@ than folded anonymously into `errorRate`.
 `advanceRound`'s offered load, `contributorsTo`'s derivation and `EdgeState.baseRps` all see
 the reduction for free rather than three copies of the same discount. `edgeWaitMs` discounts
 its own result by the same factor at the very end, after the retry arithmetic, so a call that
-never attempted the callee costs nothing rather than one attempt's worth of nothing. The
+never attempted the downstream service costs nothing rather than one attempt's worth of nothing. The
 residual feeding `inheritedRate` combines `breakerOpenFraction(edge)` in with
 `residualFailure(...)` via `combineFailures` before `attenuateResidual` runs — which turned
 out not to need a new combinator: `combineFailures(f, r) = f + (1−f)r` is algebraically the

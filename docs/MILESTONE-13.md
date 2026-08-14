@@ -122,18 +122,18 @@ symbolically through a `min()` case-split turned out to be the wrong amount of h
 to trust — step 2 searches instead, still without ever calling `solve()` more than the one time
 already sitting in `context.solution`. See step 2 below for what shipped and why.
 
-**Raising `timeoutMs` is ruled out, for the same reason a solved value was ruled out in Phase 12.** The callee's `p50`/`p99` feeding `exceedance` are inflated by the very saturation this
+**Raising `timeoutMs` is ruled out, for the same reason a solved value was ruled out in Phase 12.** The downstream service's `p50`/`p99` feeding `exceedance` are inflated by the very saturation this
 rule fires on; deriving a new threshold from them repeats the Tier 1b mistake this project
 already corrected once — and taken far enough, it stops being a timeout at all, which is the
 failure mode `retry.without-timeout` exists to flag elsewhere.
 
-**Open, not closed at the gate:** a callee's total latency can include latency from its own
-downstream calls (the walk is recursive). "Give the callee room" may mean capacity on a node
-further down the chain, not the immediate callee — still a one-way DAG walk, not a fixed
+**Open, not closed at the gate:** a downstream service's total latency can include latency from its own
+downstream calls (the walk is recursive). "Give the downstream service room" may mean capacity on a node
+further down the chain, not the immediate downstream service — still a one-way DAG walk, not a fixed
 point, but a longer derivation than this scoping pass has chased to the end. Settled during
 step 2, not before it, the same posture Phase 12 took toward the Tier 1b value source before
 correcting it. **Resolved narrow rather than chased to the end:** step 2 guards on it —
-`isWaitEligible` on the callee's own outgoing edges — and throws rather than attempt a fix
+`isWaitEligible` on the downstream service's own outgoing edges — and throws rather than attempt a fix
 whose latency it cannot attribute. Retries on the fixed edge itself turned out to be a second,
 independent way the same "offered load stays fixed" assumption can break, caught while
 implementing rather than at the gate; step 2 guards on that too.
@@ -148,7 +148,7 @@ fixable value already lives on the edge's `to` node exactly the way `cache.singl
 The corpus's own comment already says why nothing else works: "A retry budget is the real
 answer and this model has no term for one, so the repair the model can actually show is the
 other one the rule names" (`tests/rule-corpus.test.ts:286`) — capacity on the saturated
-callee. `amplification` (`src/simulation/solver/edge.ts:720`, `attemptedRps / baseRps`) is a
+downstream service. `amplification` (`src/simulation/solver/edge.ts:720`, `attemptedRps / baseRps`) is a
 genuine fixed-point output: retried load raises offered load, which raises failure rate, which
 raises retries. There is no algebraic shortcut through a cycle Phase 2 built specifically
 because it doesn't have one.
@@ -171,7 +171,7 @@ turned out to be an unneeded optimization rather than a real constraint.
 **Mechanism:** `field: to.replicas`, `valueFrom.kind: capacitySearch` — the one `valueFrom`
 kind in this phase whose resolution calls `solve()`. Everywhere else in `resolveFix` stays
 exactly as pure as Phase 12 left it. Neither of the other two capacity fixes' preconditions
-applies: no "leaf callee" guard, since a real `solve()` walks recursive latency correctly on
+applies: no "leaf downstream service" guard, since a real `solve()` walks recursive latency correctly on
 its own; no "no retry" guard, since retries are the entire reason this rule fires.
 
 ---
@@ -191,7 +191,7 @@ its own; no "no retry" guard, since retries are the entire reason this rule fire
 ## Step 0 — the fix mechanism, confirmed
 
 `Fix.valueFrom` (`src/registry/rule.ts`) widened from a single object to a `z.discriminatedUnion`
-carrying four kinds: `calleeServiceTime` unchanged from Phase 12, plus `capacityForUtilisation`,
+carrying four kinds: `downstreamServiceTime` unchanged from Phase 12, plus `capacityForUtilisation`,
 `capacityForTimeoutRate` and `capacitySearch` — schema'd now, none implemented yet. All three
 new kinds take no authored parameters: every number they need is either the boundary `match`
 already states or a value already sitting in `context.solution`, the same "nothing authored"
@@ -287,7 +287,7 @@ latent bug in the process.** The closed-form algebra's `effectiveRps` computatio
 that caps capacity at one replica's worth forever, since `min(replicas, 1)` is `1` no matter
 how large `replicas` gets. `datastore.hot-partition` never exercised this — `skewPenalty`
 cannot reach its `1.5` boundary on a `shardCount: 1` node in the first place, so the rule
-structurally excludes the case the bug lived in. `capacityForTimeoutRate`'s callee can be any
+structurally excludes the case the bug lived in. `capacityForTimeoutRate`'s downstream service can be any
 archetype, unsharded ones included, and would have hit it on the first ordinary service. The
 shared `effectiveRpsFor` now branches on `shardCount > 1` exactly the way the real
 `capacityFrom` does, closing the gap for both fixes at once. Step 1's four existing tests
@@ -295,8 +295,8 @@ passed unchanged after the refactor, confirming the search reproduces the old al
 answers exactly where the algebra was already correct.
 
 Two preconditions keep `offeredRps` valid across every candidate the search tries, both
-throwing rather than guessing: the callee must have no wait-eligible outgoing edge of its own
-(`isWaitEligible`, reused directly rather than re-derived — a callee waiting on something
+throwing rather than guessing: the downstream service must have no wait-eligible outgoing edge of its own
+(`isWaitEligible`, reused directly rather than re-derived — a downstream service waiting on something
 downstream has latency this fix cannot attribute), and the edge must declare no retry (a
 retried edge's offered load falls as its failure rate falls, exactly the feedback loop
 `solve.retry-storm` is scoped to search over instead). A third, narrower precondition also
@@ -305,10 +305,10 @@ throws: `timeoutMs` must be declared uniformly, not per segment, since the solve
 several different thresholds at once isn't built.
 
 Six new tests in `tests/resolve-fix.test.ts`, every clearing case verified by re-solving:
-`replicas` alone clearing it with an unsharded callee (`compute.app_server`, 1 → 6), the
-joint `replicas`/`shardCount` case with a sharded callee (`storage.nosql`, 4 → 5), a
-`timeoutMs` tighter than the callee's own baseline latency can ever clear, and the three
-guards — a callee with its own downstream call, a declared retry, and a per-segment
+`replicas` alone clearing it with an unsharded downstream service (`compute.app_server`, 1 → 6), the
+joint `replicas`/`shardCount` case with a sharded downstream service (`storage.nosql`, 4 → 5), a
+`timeoutMs` tighter than the downstream service's own baseline latency can ever clear, and the three
+guards — a downstream service with its own downstream call, a declared retry, and a per-segment
 `timeoutMs` — each throwing rather than returning a fix that might not hold. 938 tests, up
 from 932.
 
@@ -324,7 +324,7 @@ new code is the roughly ten lines connecting those three pieces and reading
 `candidateSolution.edges[edgeId].amplification` back out.
 
 **Neither of the other two fixes' preconditions survived contact with this rule, and for
-good reason.** "No downstream wait on the callee" existed specifically because a hand-rolled
+good reason.** "No downstream wait on the downstream service" existed specifically because a hand-rolled
 local formula cannot walk past one node; a real `solve()` call walks the whole graph
 correctly by construction, so the precondition has nothing left to protect against. "No
 retry on the fixed edge" existed to keep a local formula's fixed-`offeredRps` assumption
@@ -337,7 +337,7 @@ approximating and starts calling the real solver.
 left unverified since the gate: a new test re-solves the same design at `replicas` 1, 2 and 3
 and asserts `amplification` strictly decreases across all three — 2.61 → 2.10 → 1.0005 in the
 concrete numbers the test pins, the last value being the asymptotic floor once retries are no
-longer needed at all. Two more tests confirm the search itself: an unsharded callee clearing
+longer needed at all. Two more tests confirm the search itself: an unsharded downstream service clearing
 on `replicas` alone (1 → 3), and a sharded one needing the joint leader-bound case (4 → 5,
 `replicas` and `shardCount` together) — the same shape `datastore.hot-partition` and
 `breaker.would-be-tripping` each needed, now proven a third time against a genuinely

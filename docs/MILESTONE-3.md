@@ -794,7 +794,7 @@ into `registry/rules/` and watching the suite fail on both `ships six rules, not
 bite is a comment.
 
 Each case also names its repair — _"bound the wait with a timeout"_, _"batch the calls away"_ —
-so the generated test reads `goes quiet once you give the callee room`. A reader can check that
+so the generated test reads `goes quiet once you give the downstream service room`. A reader can check that
 the repair is a real fix rather than a differently-shaped scene that happens not to match, which
 is the only thing separating this guard from a second way of asserting the rule fires.
 

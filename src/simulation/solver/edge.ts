@@ -80,7 +80,7 @@ export function attemptMultiplier(failureRate: number, attempts: number): number
  *
  * `p^N` — the caller retried, and it did not help. This is the number that
  * propagates upstream as the caller's own error rate, and it is what makes
- * cascading failure emergent rather than a feature: a node whose callee is
+ * cascading failure emergent rather than a feature: a node whose downstream service is
  * unavailable becomes unavailable itself, without anything in the engine
  * knowing what a cascade is.
  */
@@ -388,7 +388,7 @@ export function edgeReach(
  * `hitRate: 0.9` reported ten times the load that actually flowed.
  *
  * A declared `circuitBreaker.openFraction` removes that share before it ever
- * reaches the target: the callee is offered `(1 − f)` of what this edge would
+ * reaches the target: the downstream service is offered `(1 − f)` of what this edge would
  * otherwise have sent it, `f` being asserted, not derived (invariant 1).
  */
 export function edgeContribution(
@@ -451,7 +451,7 @@ export const edgeFailureRate = (
 /**
  * What a retried call actually costs its caller, in wait time.
  *
- * A request that times out at T has spent T, not the callee's full latency —
+ * A request that times out at T has spent T, not the downstream service's full latency —
  * `min(targetLatencyMs, timeoutMs)` is exact rather than an approximation on
  * the p99 track, because truncating a distribution at T caps every quantile
  * at T.
@@ -463,7 +463,7 @@ export const edgeFailureRate = (
  * many times a call was made.
  *
  * Charging the budget unconditionally, which this did, meant `attempts: 3` on
- * a perfectly healthy edge tripled the callee's latency in its caller's budget.
+ * a perfectly healthy edge tripled the downstream service's latency in its caller's budget.
  * That is not conservatism: it made the tool penalise the practice it exists to
  * teach, since a bounded retry policy is the fix for a storm and this reported
  * it as a threefold latency regression.
@@ -479,7 +479,7 @@ export const edgeFailureRate = (
  *
  * A declared `circuitBreaker.openFraction` discounts the whole result by
  * `(1 − f)` at the end, never inside the retry arithmetic above: `f` of calls
- * never attempt the callee at all, so they cost nothing rather than one
+ * never attempt the downstream service at all, so they cost nothing rather than one
  * attempt's worth of nothing. The two populations average to `(1−f) ×`
  * the wait a call that actually goes through pays — which is exactly why the
  * caller's latency falls when a breaker is asserted open.
@@ -776,7 +776,7 @@ export const modelLimitsFrom = (edge: Edge): ModelLimit[] => [
           id: "circuit-breaker",
           caption:
             edge.circuitBreaker.openFraction !== undefined
-              ? "A circuit breaker is declared here with an asserted open fraction — that share of calls is modelled as failing fast and shedding load off the callee. What stays unmodelled is the tripping itself, the half-open probes, and how it recovers: `openMs` is a duration, and this solver has no clock to run it against."
+              ? "A circuit breaker is declared here with an asserted open fraction — that share of calls is modelled as failing fast and shedding load off the downstream service. What stays unmodelled is the tripping itself, the half-open probes, and how it recovers: `openMs` is a duration, and this solver has no clock to run it against."
               : "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. `openMs` is a duration, and this solver has no clock to run it against.",
         },
       ]
@@ -814,7 +814,7 @@ export const modelLimitsFrom = (edge: Edge): ModelLimit[] => [
           id: "async-latency",
           caption:
             edge.awaited === true
-              ? "Async, and awaited — this edge's latency and failure ARE on the caller's budget, modelled exactly as a synchronous callee's would be. What stays unmodelled is what a steady-state walk was never going to reach: queue depth as a bursty buffer, consistency lag, message ordering."
+              ? "Async, and awaited — this edge's latency and failure ARE on the caller's budget, modelled exactly as a synchronous downstream call's would be. What stays unmodelled is what a steady-state walk was never going to reach: queue depth as a bursty buffer, consistency lag, message ordering."
               : "Async, so this is outside the caller's latency budget. What it does add — queue depth, consistency lag, load on the consumer — is real and is not modelled.",
         },
       ]

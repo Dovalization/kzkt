@@ -91,7 +91,7 @@ called — closer to Phase 8's `IMAGE_MAPPINGS` hint table in spirit than to its
 default, and arguably a stronger signal than a substring match against a container tag.
 
 **A datastore or a queue usually has no span of its own.** Unlike a service-to-service
-call, which needs both a CLIENT span and (if the callee is instrumented) a SERVER span, a
+call, which needs both a CLIENT span and (if the downstream service is instrumented) a SERVER span, a
 database or broker is typically inferred purely from the CLIENT side — Postgres does not
 emit its own OTel spans in the common case. So a datastore/queue node is synthesized from
 CLIENT-span attributes (`db.system` + `server.address`/`net.peer.name`, or
@@ -169,7 +169,7 @@ is JSON — `JSON.parse` and a Zod schema, nothing else. Phase 8 got the same be
    `inferDependencies` and assembled in `create-imported-design.ts`. One refinement
    surfaced by building it: fanout for a dependency call needs the identical
    denominator `inferEdges` already computes for service-to-service calls — "how many
-   times was the caller entered from outside itself" doesn't care which kind of callee
+   times was the caller entered from outside itself" doesn't care which kind of downstream service
    is on the other end. Rather than duplicate that computation a second time,
    `edges.ts` now exports `invocationCountsFor` for both to share. Not the pattern Rule
    of Three warns against extracting early — that rule is about not sharing a _shape_

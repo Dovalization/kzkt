@@ -80,8 +80,8 @@ Two candidates, neither free of a real decision:
 - **A rule-authored constant.** Simple, predictable, but exactly the kind of unexplained
   number `ComponentDef.capacity.confidence` exists to put a tier and a note on elsewhere in
   this registry — a bare `timeoutMs: 100` on a Rule has no such mechanism today.
-- **Derived from the callee's own resolved latency**, already sitting in
-  `context.solution.nodes[to.node]` by the time the rule fired — e.g. callee p99 plus a
+- **Derived from the downstream service's own resolved latency**, already sitting in
+  `context.solution.nodes[to.node]` by the time the rule fired — e.g. downstream service p99 plus a
   margin. More honest, ties the fix to a real number already computed rather than an
   invented one, but the margin multiplier is itself a judgement call that needs the same
   "argued with" treatment `datastore.hot-partition`'s 1.5 skew threshold or
@@ -168,7 +168,7 @@ every rule had to fill in. Dropped in favor of one concept instead of two:
 fix:
   field: mode
   valueFrom: # Tier 1b only — omitted means "derive from this rule's own match predicate on `field`"
-    kind: calleeServiceTime
+    kind: downstreamServiceTime
     percentile: p99
     margin: 2.0
 ```
@@ -189,21 +189,21 @@ reintroducing that bug.
 
 Applied to all six:
 
-| Rule                             | field           | value                          |
-| -------------------------------- | --------------- | ------------------------------ |
-| `spof.single-instance-store`     | `replicas`      | derived: `{eq:1}` → `2`        |
-| `cache.single-instance`          | `from.replicas` | derived: `{eq:1}` → `2`        |
-| `fanout.into-loaded-dependency`  | `fanout`        | derived: `{gt:1}` → `1`        |
-| `network.cross-zone-sync-call`   | `mode`          | derived: the other enum value  |
-| `retry.without-timeout`          | `timeoutMs`     | `valueFrom: calleeServiceTime` |
-| `sync.no-timeout-into-saturated` | `timeoutMs`     | `valueFrom: calleeServiceTime` |
+| Rule                             | field           | value                              |
+| -------------------------------- | --------------- | ---------------------------------- |
+| `spof.single-instance-store`     | `replicas`      | derived: `{eq:1}` → `2`            |
+| `cache.single-instance`          | `from.replicas` | derived: `{eq:1}` → `2`            |
+| `fanout.into-loaded-dependency`  | `fanout`        | derived: `{gt:1}` → `1`            |
+| `network.cross-zone-sync-call`   | `mode`          | derived: the other enum value      |
+| `retry.without-timeout`          | `timeoutMs`     | `valueFrom: downstreamServiceTime` |
+| `sync.no-timeout-into-saturated` | `timeoutMs`     | `valueFrom: downstreamServiceTime` |
 
 **The Tier 1b value source changed from what this doc first proposed, and the correction is
-worth keeping on record.** The original idea — derive the timeout from the callee's
+worth keeping on record.** The original idea — derive the timeout from the downstream service's
 _solved_ p99 — is wrong: under the exact conditions that trigger these two rules (a
-saturated callee), the solved p99 is already elevated by queueing delay, so the derived
+saturated downstream service), the solved p99 is already elevated by queueing delay, so the derived
 timeout would be "however slow it currently is while broken," which barely protects the
-caller at all. The value source is instead the callee's **declared**
+caller at all. The value source is instead the downstream service's **declared**
 `capacity.serviceTimeMs.p99` — the component's own healthy service time, sitting on
 `context.components` with no solve needed at all. "Comfortably exceed how long this call
 takes when nothing is wrong, then give up" is what a timeout is for, and reading a declared
@@ -239,7 +239,7 @@ case) passed on the first run. 919 tests, up from 914.
 ## Step 2 — Tier 1b, live
 
 `resolveFix` gained `components: ReadonlyMap<string, ComponentDef>` as a fourth argument and
-a `calleeServiceTime` value source: given the edge a fix targets, resolve its `to` node's
+a `downstreamServiceTime` value source: given the edge a fix targets, resolve its `to` node's
 `ComponentDef` and call `resolveCapacity(node, component)` — the identical pure function
 `matchesNode` already uses to resolve every DECLARED capacity field, never `solve()` — read
 `.serviceTimeMs[percentile]`, multiply by `margin`, round. `resolveCapacity` accounting for
@@ -247,12 +247,12 @@ a node's own `params` override (and the p50/p99 ratio it preserves,
 `solver/node.ts`'s `scaleServiceTime`) came for free from reusing it rather than reading
 `ComponentDef.capacity` directly, which would have silently ignored a per-node override.
 
-Both rules carry `fix: { field: timeoutMs, valueFrom: { kind: calleeServiceTime, percentile:
+Both rules carry `fix: { field: timeoutMs, valueFrom: { kind: downstreamServiceTime, percentile:
 p99, margin: 2.0 } }` now. `tests/resolve-fix.test.ts` added two cases proving the exact
 computed value against real registry numbers rather than a mocked capacity —
 `compute.app_server`'s declared p99 of 45 producing a 90ms timeout for
 `retry.without-timeout`, `storage.nosql`'s declared p99 of 18 producing 36ms for
-`sync.no-timeout-into-saturated`, the second case deliberately built with the callee
+`sync.no-timeout-into-saturated`, the second case deliberately built with the downstream service
 actually saturated (`trafficFactor: 8`) to prove the fix reads the declared number and not
 the elevated solved one sitting right next to it in the same solve. All seven tests (six
 rules plus the no-fix-declared case) passed on the first run. 921 tests, up from 919.
@@ -296,7 +296,7 @@ pre-submission — `shouldWithholdFindings`, expected behavior, not a bug), the 
 appeared, "Preview fix" computed "p99 +0 ms / errors +0.0% / Clears: Retrying a call that
 can wait forever," and "Apply fix" produced a real history entry ("applied fix: Retrying a
 call that can wait forever"), set both segments' `Timeout (ms)` to `36` — `storage.nosql`'s
-declared p99 (18) × the rule's `margin` (2.0), confirming `calleeServiceTime` correctly
+declared p99 (18) × the rule's `margin` (2.0), confirming `downstreamServiceTime` correctly
 resolved the edge's `to` node rather than its `from` node — and the findings badge
 disappeared entirely, confirming the finding cleared for real rather than only in the
 preview. (Separately, this session hit a pre-existing `PrismaClientValidationError` —

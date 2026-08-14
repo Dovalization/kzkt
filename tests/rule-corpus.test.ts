@@ -87,7 +87,7 @@ const chain = (
   );
 
 /**
- * The repaired store, everywhere "give the callee room" is the repair.
+ * The repaired store, everywhere "give the downstream service room" is the repair.
  *
  * Shards move with replicas because a partitioned store is leader-bound: the
  * default four shards cap it at four replicas' worth of throughput no matter
@@ -145,7 +145,7 @@ const CASES: RuleCase[] = [
      * enough calls that one would not be sitting closed.
      *
      * The repair is the honest one: not "delete the breaker", which hides the
-     * claim rather than answers it, but give the callee room so the calls stop
+     * claim rather than answers it, but give the downstream service room so the calls stop
      * timing out and the breaker has nothing to trip on.
      *
      * The timeout is 40ms because the numbers were measured rather than
@@ -155,7 +155,7 @@ const CASES: RuleCase[] = [
      * timeout fires on a healthy store too and no amount of capacity clears it.
      */
     ruleId: "breaker.would-be-tripping",
-    repair: "give the callee room, so the calls stop timing out",
+    repair: "give the downstream service room, so the calls stop timing out",
     trips: {
       design: chain(6, 1, { timeoutMs: 40, circuitBreaker: BREAKER }),
       trafficFactor: 8,
@@ -201,7 +201,7 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "sync.no-timeout-into-saturated",
-    repair: "give the callee room",
+    repair: "give the downstream service room",
     trips: { design: chain(6, 1), trafficFactor: 8 },
     repaired: {
       design: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
@@ -284,7 +284,7 @@ const CASES: RuleCase[] = [
     ruleId: "solve.retry-storm",
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
-    repair: "give the callee room so the retries stop landing on a full node",
+    repair: "give the downstream service room so the retries stop landing on a full node",
     trips: { design: chain(6, 1, { retry: { attempts: 3 } }), trafficFactor: 8 },
     repaired: {
       design: chain(6, ROOMY_STORE.replicas, { retry: { attempts: 3 } }, ROOMY_STORE.params),
@@ -517,12 +517,12 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
   });
 
-  it("sync.no-timeout: nothing until the callee is actually saturated", () => {
+  it("sync.no-timeout: nothing until the downstream service is actually saturated", () => {
     expect(firedOn(chain(6, 1), 1)).not.toContain("sync.no-timeout-into-saturated");
   });
 
   it("sync.no-timeout: nothing when the caller bounds its own wait", () => {
-    // The other repair. Scaling the callee is one fix; a timeout is the other,
+    // The other repair. Scaling the downstream service is one fix; a timeout is the other,
     // and the rule has to accept both or it is really a rule about capacity.
     expect(firedOn(chain(6, 1, { timeoutMs: 50 }), 8)).not.toContain(
       "sync.no-timeout-into-saturated",

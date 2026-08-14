@@ -49,9 +49,9 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   const flow = propagate(designIndex, entries, segmentIds);
 
   // Latency has to resolve across the whole graph before any node's status can
-  // be decided, because a caller's occupancy depends on how long its callees
-  // keep it waiting — `propagate` already did that, per round, so this reads
-  // the settled answer rather than recomputing it.
+  // be decided, because a caller's occupancy depends on how long the services
+  // it calls keep it waiting — `propagate` already did that, per round, so this
+  // reads the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredBySegment = ratesAt(flow.offered, nodeId);
@@ -371,7 +371,7 @@ const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
     // restate what the panel already shows beside the row.
     message: () => "A synchronous cycle truncates the latency walk here — the numbers are a floor.",
     explain:
-      "The cycle guard returns a node's own latency on re-entry rather than walking its callees again, which under-reports latency, therefore timeout rate, therefore retries — in exactly the topology most likely to have a storm. What is shown is a lower bound, not a settled figure.",
+      "The cycle guard returns a node's own latency on re-entry rather than walking the services it calls again, which under-reports latency, therefore timeout rate, therefore retries — in exactly the topology most likely to have a storm. What is shown is a lower bound, not a settled figure.",
     when: ({ flow }) => flow.truncatedCycleNodeIds.length > 0,
     subjects: ({ flow }) => nodeSubjects(flow.truncatedCycleNodeIds),
   },

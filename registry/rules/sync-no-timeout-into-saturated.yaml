@@ -8,9 +8,10 @@ message: >-
   capacity — the caller inherits however long that takes.
 
 explain: >-
-  The board shows the callee is red. What it does not show is that nothing
-  caps how long this caller waits for it, so the saturation does not stay
-  where it started: the caller's own workers fill up holding requests open,
+  The board shows the downstream service is red. What it does not show is
+  that nothing caps how long this caller waits for it, so the saturation
+  does not stay where it started: the caller's own workers fill up holding
+  requests open,
   and its callers queue behind that. This is the shape a single overloaded
   dependency uses to take down everything upstream of it.
 
@@ -32,8 +33,8 @@ match:
         node:
           status: saturated
 
-# The callee's own status is a last-pass number at an unsettled solve, the
-# same reasoning `solve.retry-storm` already applies to its own solved-state
+# The downstream service's own status is a last-pass number at an unsettled
+# solve, the same reasoning `solve.retry-storm` applies to its own solved-state
 # field.
 supersededBy:
   - solve.did-not-converge
@@ -41,12 +42,12 @@ supersededBy:
   - solve.still-settling
 
 # Same value source as retry.without-timeout, for the same reason — the
-# callee's own declared p99 is its healthy latency, independent of the
-# saturation this rule fires on, unlike the callee's SOLVED p99 which is
+# downstream service's own declared p99 is its healthy latency, independent
+# of the saturation this rule fires on, unlike its SOLVED p99 which is
 # exactly what saturation inflates. docs/MILESTONE-12.md.
 fix:
   field: timeoutMs
   valueFrom:
-    kind: calleeServiceTime
+    kind: downstreamServiceTime
     percentile: p99
     margin: 2.0

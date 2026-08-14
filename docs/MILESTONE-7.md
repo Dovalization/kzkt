@@ -60,11 +60,11 @@ genuinely greenfield, not a partial feature with a missing edge.
 
 **Three tests already pin today's semantics as correctness properties, not as an oversight:**
 
-- `tests/solve.test.ts` — _"leaves an async callee out of the caller's budget, and says
+- `tests/solve.test.ts` — _"leaves an async downstream service out of the caller's budget, and says
   so"_ — asserts async latency stays out of the caller's total AND that `modelLimitsFrom`
   reports the `async-latency` limit.
 - `tests/solve.test.ts` — _"lets an async edge's retries add load without adding to the
-  caller's latency"_ — the load/latency split, pinned directly: retries raise the callee's
+  caller's latency"_ — the load/latency split, pinned directly: retries raise the downstream service's
   `offeredRps` while the caller's `latencyMs` stays bit-for-bit unchanged.
 - `tests/edge-caller-wait.test.ts` — _"says nothing at all about an async edge"_ — asserts
   `callerWaitMs`/`setsCallerWait` are `undefined`, not zero.

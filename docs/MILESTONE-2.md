@@ -116,7 +116,7 @@ Also build a `SceneIndex` once per `solve()`. `componentFor` and `capacityFor` c
 Plus `meanFromP99`, which was not in the original design and is load-bearing. `exp(−T/mean)`
 needs a mean; the solver has a p99, because that is what the registry states and what the
 queueing factor inflates. Feeding the p99 in directly reports a timeout set exactly at the
-callee's p99 as firing **37% of the time instead of 1%** — plausible-looking, and wrong in
+downstream service's p99 as firing **37% of the time instead of 1%** — plausible-looking, and wrong in
 the direction that makes every sensibly-configured timeout look catastrophic. The conversion
 calibrates against the one quantile the registry actually states, so it adds no second
 distributional assumption beyond the M/M/1 one already in play.
@@ -230,7 +230,7 @@ below 5,000 rps and looser above, which is exactly what step 1b exists to check.
 ## 3. Errors propagate upstream
 
 `SCHEMA.md:104` — rejection propagates upstream as error rate. A caller whose synchronous
-callee still fails after every retry inherits `residualFailure` into its own error rate.
+downstream service still fails after every retry inherits `residualFailure` into its own error rate.
 
 This is the line that makes cascading failure emergent rather than a feature, and it does
 **not** require retries to be present: with `attempts: 1` the multiplier is 1 and no load
@@ -287,7 +287,7 @@ and `waitMs = targetLatencyMs` — today's `own + max(...downstream)`, term for 
 
 Four simplifications to name in comments, each somewhere the model is knowingly thin:
 
-1. A request that times out at T has spent T, not the callee's full latency. This is also why
+1. A request that times out at T has spent T, not the downstream service's full latency. This is also why
    a timeout **lowers** the caller's p99 while **raising** its error rate — the trade the tool
    exists to make visible
 2. Expected attempts × per-attempt wait is not a p99. The p99 of a retried call is a

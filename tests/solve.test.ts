@@ -302,7 +302,7 @@ describe("saturation", () => {
 });
 
 describe("latency", () => {
-  it("adds a synchronous callee's latency to its caller", () => {
+  it("adds a synchronous downstream service's latency to its caller", () => {
     const result = solve(at(1), components);
     const api = result.nodes.api?.latencyMs ?? 0;
     const db = result.nodes.db?.latencyMs ?? 0;
@@ -337,12 +337,12 @@ describe("latency", () => {
     );
   });
 
-  it("leaves an async callee out of the caller's budget, and says so", () => {
+  it("leaves an async downstream service out of the caller's budget, and says so", () => {
     // Compared against the same graph wired synchronously, because the caller
     // has its own service time either way — the question is whether the
-    // callee's is added to it. Fan-out 1 on both, so the synchronous wait IS
-    // the callee's latency and the subtraction below is an identity — a
-    // fanned-out wait is wider than the callee (max of N), which is its own
+    // downstream service's is added to it. Fan-out 1 on both, so the synchronous wait IS
+    // the downstream service's latency and the subtraction below is an identity — a
+    // fanned-out wait is wider than the downstream service (max of N), which is its own
     // test, not this one.
     const syncDesign: Design = {
       ...chain(),
@@ -381,9 +381,9 @@ describe("async, awaited", () => {
   const unawaitedDesign = designWith({ mode: "async" });
   const awaitedDesign = designWith({ mode: "async", awaited: true });
 
-  it("puts the callee's latency back on the caller's budget, identically to the sync case", () => {
+  it("puts the downstream service's latency back on the caller's budget, identically to the sync case", () => {
     // Fan-out 1 on all three, same reasoning as the unawaited test above: the
-    // synchronous wait IS the callee's latency, so `awaited` should reproduce
+    // synchronous wait IS the downstream service's latency, so `awaited` should reproduce
     // it exactly rather than approximate it.
     const sync = solve(at(1, syncDesign), components).nodes.api?.latencyMs;
     const awaited = solve(at(1, awaitedDesign), components).nodes.api?.latencyMs;
@@ -393,7 +393,7 @@ describe("async, awaited", () => {
     expect(unawaited ?? 0).toBeLessThan(sync ?? 0);
   });
 
-  it("inherits the callee's failure once awaited, exactly as a sync callee would", () => {
+  it("inherits the downstream service's failure once awaited, exactly as a sync downstream call would", () => {
     // 8x saturates db (see "saturation" above), which is what gives it a
     // nonzero failure rate for the caller to inherit or not.
     const sync = solve(at(8, syncDesign), components).nodes.api?.errorRate;
@@ -453,7 +453,7 @@ describe("backpressure", () => {
   const roomy = { api: 20, db: 1 };
   const tightWorkers = { concurrency: 32 };
 
-  it("queues a node with throughput to spare when its callee is saturated", () => {
+  it("queues a node with throughput to spare when its downstream service is saturated", () => {
     const result = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
     const api = result.nodes.api;
     if (!api) throw new Error("api should be in the result");
@@ -466,7 +466,7 @@ describe("backpressure", () => {
     expect(api.queueDepth).toBeGreaterThan(0);
   });
 
-  it("leaves the same node healthy once the callee has room", () => {
+  it("leaves the same node healthy once the downstream service has room", () => {
     // The control. Same app server, same traffic, same utilisation — only the
     // datastore changes, and that alone is what flips the caller. Without this
     // the test above would also pass if `queueing` came from somewhere else.
@@ -948,7 +948,7 @@ describe("retries and timeouts", () => {
     expect(explicitOne.nodes.api?.latencyMs).toBeCloseTo(absent.nodes.api?.latencyMs ?? 0, 6);
   });
 
-  it("drives a caller's error rate up when its callee saturates, with no retry policy anywhere", () => {
+  it("drives a caller's error rate up when its downstream service saturates, with no retry policy anywhere", () => {
     // The step 3 acceptance criterion, verbatim: cascading failure is
     // emergent, not scripted, and does not require a retry policy to exist
     // anywhere in the design — `attempts: 1` still lets `residualFailure`
@@ -1137,7 +1137,7 @@ describe("circuit breakers", () => {
     ],
   });
 
-  it("removes the asserted share of load from the callee", () => {
+  it("removes the asserted share of load from the downstream service", () => {
     // 1x, well under saturation, so the only thing moving db's offered load
     // is the breaker itself, not admission control kicking in on top of it.
     const withoutBreaker = solve(at(1), components);
@@ -1271,7 +1271,7 @@ describe("param overrides", () => {
 
     // Fan-out 1, so api's wait is exactly db's latency and subtracting it
     // isolates api's own share — a fanned-out wait is the max of N calls,
-    // wider than the callee itself.
+    // wider than the downstream call itself.
     const fanoutOne = (design: Design): Design => ({
       ...design,
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
@@ -1428,14 +1428,14 @@ describe("the latency breakdown", () => {
     expect(heavy.queueing).toBeGreaterThan(light.queueing);
   });
 
-  it("splits a caller's wait between its own queueing and the callee's total", () => {
+  it("splits a caller's wait between its own queueing and the downstream service's total", () => {
     const api = partsOf(solve(at(8), components).nodes.api);
     const db = solve(at(8), components).nodes.db?.latencyMs ?? 0;
 
     expect(api.downstream).toBeGreaterThan(0);
     expect(api.queueing).toBeGreaterThan(0);
-    // The caller waits for the callee's WHOLE number, so its downstream term can
-    // never be less than what the callee reported — the fan-out widening can push
+    // The caller waits for the downstream service's WHOLE number, so its downstream term can
+    // never be less than what the downstream service reported — the fan-out widening can push
     // it above, never below.
     expect(api.downstream).toBeGreaterThanOrEqual(db - 1e-9);
   });
@@ -1468,7 +1468,7 @@ describe("the error breakdown", () => {
     expect(db?.inheritedRate).toBe(0);
   });
 
-  it("gives a caller a nonzero inherited term when its callee is struggling", () => {
+  it("gives a caller a nonzero inherited term when its downstream service is struggling", () => {
     const api = solve(at(8), components).nodes.api?.errorBreakdown;
 
     expect(api?.inheritedRate).toBeGreaterThan(0);

@@ -44,7 +44,7 @@ describe("inferEdges", () => {
     expect(inferEdges(spans)).toEqual([]);
   });
 
-  it("computes fanout as calls-to-callee per invocation-of-caller", () => {
+  it("computes fanout as calls-out per invocation-of-caller", () => {
     // Ten requests to checkout, each fanning out to inventory three times.
     const spans = Array.from({ length: 10 }, (_, index) => {
       const root = span(`root-${String(index)}`, "checkout");

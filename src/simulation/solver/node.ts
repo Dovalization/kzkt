@@ -585,7 +585,7 @@ interface WalkedFacts {
   /**
    * Per segment, the chance a request through this node ultimately fails —
    * the node's own base-error-and-shed term combined with what every
-   * synchronous callee still fails at after its retries are spent. Real
+   * synchronous downstream call still fails after its retries are spent. Real
    * whether or not any edge declares a retry: at `attempts: 1` the load
    * multiplier is exactly 1, but the residual still equals the failure rate
    * and still flows upward. That is the line that makes cascading failure
@@ -643,7 +643,7 @@ export const nodeStateFrom = (
   // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
   //
   // Offered was wrong: a request shed at admission is refused, not held, so it
-  // never occupies a worker for the callee's full wait. Counting it did — at 8×
+  // never occupies a worker for the downstream service's full wait. Counting it did — at 8×
   // on the milestone chain the store was offered 48,000 and served 12,000, so
   // occupancy read four times what the node was actually holding, and the
   // concurrency ratio that drives `queueing` inherited the same factor.

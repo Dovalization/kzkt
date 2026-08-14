@@ -199,7 +199,7 @@ export const segmentIdsFrom = (input: SolveInput): readonly string[] =>
 
 /**
  * One node, for one segment, in one round: its own latency and failure rate,
- * folded together with its synchronous callees'.
+ * folded together with the downstream services it waits on.
  *
  * A node's failure rate is the LAST thing computed at it, not the first —
  * `edgeTimeoutRate` needs only the target's latency, `edgeFailureRate` needs
@@ -326,7 +326,7 @@ function walkNode(
   if (visiting.has(nodeId)) {
     return {
       latencyMs: own,
-      // No downstream term: the guard is what stops us walking the callees, so
+      // No downstream term: the guard is what stops us walking downstream, so
       // charging any wait to them here would be inventing a number.
       breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
       latencyP50Ms: ownP50,
@@ -483,7 +483,7 @@ export interface RoundFacts {
   /**
    * Nodes whose walk, this round, was cut short by the cycle guard — the
    * signature of a genuine synchronous cycle. `latencyMs`/`failureRate` for
-   * these are a floor, not settled: the guard skips re-walking callees on
+   * these are a floor, not settled: the guard skips re-walking downstream on
    * re-entry, under-reporting latency and therefore retries — in exactly the
    * topology most likely to have a storm.
    */

@@ -6,7 +6,7 @@ id: sync.broken-path-matcher
 severity: error
 title: Unbounded call into a saturated store
 message: This call has no timeout and its target is saturated.
-explain: The caller inherits the callee's latency with nothing to cap it.
+explain: The caller inherits the downstream service's latency with nothing to cap it.
 match:
   kind: path
   steps:

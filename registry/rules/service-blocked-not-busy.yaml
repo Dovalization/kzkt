@@ -10,8 +10,8 @@ message: >-
 explain: >-
   Throughput headroom is not the constraint here. Every replica is occupied
   holding a synchronous call open downstream, so concurrency runs out long
-  before capacity does, and adding replicas buys nothing until the callee has
-  room. The number to read is not this node's percentage — it is what this
+  before capacity does, and adding replicas buys nothing until the downstream
+  service has room. The number to read is not this node's percentage — it is what this
   node is waiting on.
 
 # `statusFrom` (src/simulation/solver/node.ts) marks a node `queueing` on

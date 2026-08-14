@@ -1480,7 +1480,7 @@ hint, with a deliberate asymmetry: a `Deployment` with no recognized image defau
 unrecognized `StatefulSet` is left unmapped and reported, because Kubernetes reaches for a
 StatefulSet for stateful workloads in general, and guessing which KIND of stateful thing it
 is from nothing would be exactly the invented archetype invariant 9 rules out. `inferEdges`
-draws a caller → callee edge wherever a workload's env var names a Service that fronts
+draws a caller → downstream service edge wherever a workload's env var names a Service that fronts
 another workload — a bare hostname or a connection string embedding one, matched by
 substring, deduplicated by pair. `createImportedDesign` assembles the three into a `Design`,
 minting every id through the same `idFactory` parameter `createSeedDesign` already takes,
@@ -1655,11 +1655,11 @@ any code existed rather than discovered partway through and quietly dropped.
 `parseTraces` flattens a batch of OTLP `resourceSpans` into one span list tagged with
 each resource's `service.name`, tolerantly — a resource with no `service.name` at all is
 silently absent, the same posture Phase 8's `parseManifests` already takes toward a YAML
-document that isn't one of its four kinds. `inferEdges` draws a caller → callee edge
+document that isn't one of its four kinds. `inferEdges` draws a caller → downstream service edge
 wherever a span's parent resolves, inside the same batch, to a span belonging to a
 different service; a parent naming a span this export never captured is a real call this
 pipeline simply didn't see both ends of, not a plausible one to invent — invariant 6 needs
-two real nodes, not a guessed one. Fanout is calls-into-callee divided by
+two real nodes, not a guessed one. Fanout is calls-into-downstream service divided by
 calls-into-caller, both counted the same way: a root span, an unresolvable-parent span,
 and a cross-service-parent span all count as "entered from outside," since all three mean
 the same thing from inside the caller.
@@ -1852,13 +1852,13 @@ is not worth reintroducing a bug the rule was deliberately shaped to avoid.
 
 ### The Tier 1b correction, which inverted the value source
 
-The first proposal derived a timeout from the callee's **solved** p99. That is wrong, and
+The first proposal derived a timeout from the downstream service's **solved** p99. That is wrong, and
 wrong in a way that only shows up if you check it against the conditions the rule fires
-under: these two rules trigger on a _saturated_ callee, whose solved p99 is already inflated
+under: these two rules trigger on a _saturated_ downstream service, whose solved p99 is already inflated
 by queueing delay. The derived timeout would have been "however slow it currently is while
 broken" — a number that barely protects the caller at all, computed with great precision.
 
-The value source is the callee's **declared** `capacity.serviceTimeMs.p99` instead — its
+The value source is the downstream service's **declared** `capacity.serviceTimeMs.p99` instead — its
 healthy service time, sitting on `context.components` with no solve needed. "Comfortably
 exceed how long this call takes when nothing is wrong, then give up" is what a timeout is
 for. The correction also bought something the phase hadn't scoped: with Tier 1b reading a
@@ -1881,7 +1881,7 @@ same `setReplicas` twice) and batching distinct ones into a single undo entry.
 Verified in the browser rather than only headlessly, per this project's own standard.
 "The checkout that retries itself down" ships a starter design already tripping
 `retry.without-timeout`; apply set both segments' timeout to 36ms — `storage.nosql`'s
-declared p99 of 18 times the rule's margin of 2.0, which also confirms `calleeServiceTime`
+declared p99 of 18 times the rule's margin of 2.0, which also confirms `downstream serviceServiceTime`
 resolved the edge's `to` node and not its `from` — and the findings badge disappeared. The
 badge is the part that matters: the preview agreeing with itself proves nothing.
 
@@ -1935,7 +1935,7 @@ applied `min(replicas, shardCount)` unconditionally, so an unsharded component's
 was capped at one replica's worth forever — `min(replicas, 1)` is `1` however large
 `replicas` grows. `datastore.hot-partition` never exercised it, because `skewPenalty` cannot
 reach its boundary on a `shardCount: 1` node, so the rule structurally excludes the case the
-bug lived in. `breaker.would-be-tripping`'s callee can be any archetype, and would have hit
+bug lived in. `breaker.would-be-tripping`'s downstream service can be any archetype, and would have hit
 it on the first ordinary service. Refactoring is what found it: the bug was invisible for as
 long as only one caller existed.
 
@@ -1954,7 +1954,7 @@ and `searchCapacity` bisects unmodified from steps 1 and 2. The new code is abou
 reading `amplification` back out.
 
 Neither of the other two fixes' preconditions survived contact with it, and both for the
-same reason. "No downstream wait on the callee" existed because a hand-rolled local formula
+same reason. "No downstream wait on the downstream service" existed because a hand-rolled local formula
 cannot walk past one node — a real `solve()` walks the whole graph by construction. "No
 retry on the fixed edge" existed to protect a local formula's fixed-`offeredRps` assumption,
 and retries are the entire reason `amplification` exists as a field; requiring their absence

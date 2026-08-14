@@ -255,12 +255,12 @@ export const Fix = z.object({
   /**
    * Present only when `field` names something absent rather than out of
    * range — a boolean presence check like `hasTimeout` has no boundary to
-   * derive a replacement from. `calleeServiceTime` reads the edge's `to`
+   * derive a replacement from. `downstreamServiceTime` reads the edge's `to`
    * node's own DECLARED `capacity.serviceTimeMs`, never solved state: the
-   * solved p99 is exactly what a saturated callee inflates, so deriving a
-   * protective timeout from it would set the bound to "however slow it is
-   * while broken." The declared number is the callee's healthy latency,
-   * independent of current load, and needs no `solve()` to read.
+   * solved p99 is exactly what a saturated downstream service inflates, so
+   * deriving a protective timeout from it would set the bound to "however
+   * slow it is while broken." The declared number is that service's healthy
+   * latency, independent of current load, and needs no `solve()` to read.
    *
    * The other three kinds all clear a conjunct that IS solved state, by
    * inverting the closed-form arithmetic behind it rather than by
@@ -274,7 +274,7 @@ export const Fix = z.object({
   valueFrom: z
     .discriminatedUnion("kind", [
       z.object({
-        kind: z.literal("calleeServiceTime"),
+        kind: z.literal("downstreamServiceTime"),
         percentile: z.enum(["p50", "p99"]),
         /** Multiplier over the declared percentile. A judgement call — argue
          *  with it in the rule file that sets it, the same way `datastore

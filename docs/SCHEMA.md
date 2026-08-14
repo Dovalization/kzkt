@@ -90,8 +90,8 @@ it already beats a whiteboard.
 
 **With retries it stops being a forward pass and becomes a fixed point.**
 
-Offered load on a node depends on the failure rate of its callees. The failure rate
-of its callees depends on their offered load. So you iterate:
+Offered load on a node depends on the failure rate of its downstream services. The failure rate
+of its downstream services depends on their offered load. So you iterate:
 
 ```
 attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))

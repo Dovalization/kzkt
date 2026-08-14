@@ -119,7 +119,7 @@ export interface LatencySplit {
   serviceMs: number;
   /** What the queueing factor and the drain plateau added to its own work. */
   queueingMs: number;
-  /** Waiting on synchronous callees — the term a node does not control. */
+  /** Waiting on synchronous downstream work — the term a node does not control. */
   downstreamMs: number;
 }
 
@@ -323,7 +323,7 @@ export interface EdgeState {
    * to the walk — and zero would read as "instant" for something that is not
    * being waited on at all. `Edge.awaited` is the escape hatch for
    * request/reply over a queue: set it, and this field is present exactly as
-   * it would be for a synchronous callee.
+   * it would be for a synchronous downstream call.
    */
   callerWaitMs?: { p50: number; p99: number };
   /**

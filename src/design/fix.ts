@@ -250,23 +250,25 @@ const edgeNamedBy = (design: Design, edgeId: string): Edge => {
  * `valueSource` only shapes the message, so a rule that pairs one of the three
  * with a node subject is told which one it was.
  */
-const edgeAndCallee = (
+const edgeSubjectFor = (
   rule: Rule,
   subject: FindingSubject,
   design: Design,
   valueSource: string,
-): { edge: Edge; callee: NodeInstance } => {
+): { edge: Edge; toNode: NodeInstance } => {
   if (subject.kind !== "edge") {
     throw new Error(`resolveFix: "${rule.id}"'s ${valueSource} value source needs an edge subject`);
   }
 
   const edge = edgeNamedBy(design, subject.id);
-  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
-  if (!callee) {
-    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
+  const toNode = design.nodes.find((candidate) => candidate.id === edge.to.node);
+  if (!toNode) {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.node}", which is not in this design`,
+    );
   }
 
-  return { edge, callee };
+  return { edge, toNode };
 };
 
 /**
@@ -331,7 +333,7 @@ const capacityForTimeoutRate = (
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
 ): CapacityFix => {
-  const { edge, callee } = edgeAndCallee(rule, subject, design, "capacityForTimeoutRate");
+  const { edge, toNode } = edgeSubjectFor(rule, subject, design, "capacityForTimeoutRate");
 
   if (edge.retry !== undefined) {
     throw new Error(
@@ -346,21 +348,21 @@ const capacityForTimeoutRate = (
   const timeoutMs = edge.timeoutMs;
 
   const hasDownstreamWait = design.edges.some(
-    (candidate) => candidate.from.node === callee.id && isWaitEligible(candidate),
+    (candidate) => candidate.from.node === toNode.id && isWaitEligible(candidate),
   );
   if (hasDownstreamWait) {
     throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${callee.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${toNode.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
     );
   }
 
-  const offeredRps = solution.nodes[callee.id]?.offeredRps;
+  const offeredRps = solution.nodes[toNode.id]?.offeredRps;
   if (offeredRps === undefined) {
-    throw new Error(`resolveFix: node "${callee.id}" has no solved state to read offeredRps from`);
+    throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);
   }
 
   const threshold = thresholdFor(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
-  const resolved = resolveCapacity(callee, components.get(callee.component));
+  const resolved = resolveCapacity(toNode, components.get(toNode.component));
 
   // `walkNode`'s own congestion multiplier and bounded-queue drain cap
   // (`graph.ts`), replayed for a candidate. `shedAbove` still applies: a
@@ -386,7 +388,7 @@ const capacityForTimeoutRate = (
     rule,
     subject.id,
     resolved.sharding.shardCount,
-    paramKeyAffecting(components.get(callee.component), "shardCount"),
+    paramKeyAffecting(components.get(toNode.component), "shardCount"),
     clearsAt,
   );
 };
@@ -409,19 +411,19 @@ const capacitySearch = (
   components: ReadonlyMap<string, ComponentDef>,
   input: SolveInput,
 ): CapacityFix => {
-  const { callee } = edgeAndCallee(rule, subject, design, "capacitySearch");
+  const { toNode } = edgeSubjectFor(rule, subject, design, "capacitySearch");
 
   const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
-  const component = components.get(callee.component);
-  const resolved = resolveCapacity(callee, component);
+  const component = components.get(toNode.component);
+  const resolved = resolveCapacity(toNode, component);
   const shardParamKey = paramKeyAffecting(component, "shardCount");
 
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
-    const commands: Command[] = [{ op: "setReplicas", nodeId: callee.id, replicas }];
+    const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
     if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shardCount) {
       commands.push({
         op: "setParam",
-        nodeId: callee.id,
+        nodeId: toNode.id,
         key: shardParamKey,
         value: atShardCount,
       });
@@ -445,19 +447,19 @@ const capacitySearch = (
 
 /**
  * The edge's `to` node's own DECLARED `serviceTimeMs`, never solved state: a
- * saturated callee's solved p99 is exactly what this rule fires on, so a
- * timeout derived from it would be set to "however slow it is while broken".
+ * saturated downstream service's solved p99 is exactly what this rule fires on,
+ * so a timeout derived from it would be "however slow it is while broken".
  */
-const calleeServiceTime = (
-  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "calleeServiceTime" }>,
+const downstreamServiceTime = (
+  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
   rule: Rule,
   subject: FindingSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): number => {
-  const { callee } = edgeAndCallee(rule, subject, design, "calleeServiceTime");
+  const { toNode } = edgeSubjectFor(rule, subject, design, "downstreamServiceTime");
 
-  const resolved = resolveCapacity(callee, components.get(callee.component));
+  const resolved = resolveCapacity(toNode, components.get(toNode.component));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
 };
 
@@ -529,7 +531,7 @@ export const resolveFix = (
         case "capacitySearch":
           return capacitySearch(rule, subject, design, components, input);
         default:
-          // `calleeServiceTime` is the only remaining kind, and it names
+          // `downstreamServiceTime` is the only remaining kind, and it names
           // `timeoutMs` rather than `replicas`.
           throw new Error(
             `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
@@ -582,7 +584,7 @@ export const resolveFix = (
         `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
       );
     }
-    if (fix.valueFrom.kind !== "calleeServiceTime") {
+    if (fix.valueFrom.kind !== "downstreamServiceTime") {
       throw new Error(
         `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
       );
@@ -591,7 +593,9 @@ export const resolveFix = (
       {
         op: "patchEdge",
         edgeId: target.edgeId,
-        patch: { timeoutMs: calleeServiceTime(fix.valueFrom, rule, subject, design, components) },
+        patch: {
+          timeoutMs: downstreamServiceTime(fix.valueFrom, rule, subject, design, components),
+        },
       },
     ];
   }
