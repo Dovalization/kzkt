@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
+import { onSignedOutElsewhere } from "@/components/auth/session-channel";
 import { toast } from "@/components/ui/toast";
 import { pendingRelay } from "@/design/store";
 import {
@@ -133,6 +134,11 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
        * back here left every other client holding a move no save would ever
        * confirm.
        */
+      onLockResult: (entityId, granted) => {
+        if (granted) return;
+        design.getState().rollbackDenied(entityId);
+        interaction.getState().claimRefused(entityId);
+      },
       /**
        * Access was taken away while this tab was open.
        *
@@ -149,11 +155,6 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
           type: "error",
         });
         router.refresh();
-      },
-      onLockResult: (entityId, granted) => {
-        if (granted) return;
-        design.getState().rollbackDenied(entityId);
-        interaction.getState().claimRefused(entityId);
       },
     });
   });
@@ -269,11 +270,28 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       }
     });
 
+    /*
+     * Signed out in another tab.
+     *
+     * The tab that signs out disconnects by unmounting; the others have no idea
+     * — the cookie is gone browser-wide, so they would 401 on any reload, and
+     * they sit in the roster relaying edits until their socket drops. Two of
+     * them did exactly that during step 8's viewer run.
+     *
+     * Cooperative by necessity rather than by preference: a JWT session leaves
+     * nothing server-side to revoke, so no heartbeat check can see this the way
+     * `revalidate` sees a removed role. `session-channel.ts` has the reasoning.
+     */
+    const stopListeningForSignOut = onSignedOutElsewhere(() => {
+      store.getState().disconnect();
+    });
+
     return () => {
       unsubscribe();
       unsubscribeSelection();
       unsubscribeClaims();
       unsubscribeLocks();
+      stopListeningForSignOut();
       store.getState().disconnect();
     };
   }, [store, designId, design, interaction]);
