@@ -2,7 +2,7 @@
 
 **Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
 **Last updated:** 30 July 2026
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/engine/schema.ts`](../src/engine/schema.ts), `registry/`
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/design/design.ts`](../src/design/design.ts), `registry/`
 
 ---
 
@@ -164,7 +164,7 @@ axis §2 already ranks first: your own system, your own numbers.
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/engine/schema.ts`](../src/engine/schema.ts).
+Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/design/design.ts`](../src/design/design.ts) — each context owns its own types, and there is no barrel.
 
 Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
 `Scenario`) and one design the user authors (`Design`). All plain data, all diffable, none

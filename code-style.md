@@ -59,10 +59,11 @@ archetype       one of the seven behaviours the solver simulates
 node            an instance of a component on a board
 edge            a connection, and where the failure model lives
 group           a typed grouping — deployment, trust zone, ownership, logical
-scene           the document: nodes, edges, groups
-workload        rps and traffic segments, deliberately not part of the scene
+design          the document: nodes, edges, groups
+scene           a screen you are on — the menu, a scenario, a design
+workload        rps and traffic segments, deliberately not part of the design
 traffic segment read, write, batch, analytics — an open set
-solve           the pure function from scene to result
+solve           the pure function from design to result
 finding         something the solver or a rule noticed
 derivation      the equation behind a number, emitted per node
 scenario        a problem statement with a workload and SLOs

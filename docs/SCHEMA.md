@@ -170,10 +170,12 @@ absence vs presence. The cost is that a design isn't self-contained — it needs
 registry to be interpretable, which is why `SolveInput` pins `registryVersion`. A
 self-contained design is an _export_ format, not the storage format.
 
-**Provenance is deferred, not rejected.** Only `measured` and `derived` need storing
-(the other two are encoded by absence/presence), and import is post-v1. Shape is
-agreed: a sparse sidecar map on `NodeInstance` and `Edge`, with timestamps so stale
-imports can be greyed out rather than presented with false confidence. Purely additive.
+**Provenance is written but not yet read.** Only `measured` and `derived` need storing
+(the other two are encoded by absence/presence). Both importers stamp it — Kubernetes
+`derived` on `replicas`, OTel `measured` on `fanout` — as a sparse sidecar map on
+`NodeInstance` and `Edge`, timestamped with when the import ran rather than when the
+value was observed. What is still unbuilt is the reader: the UI that greys out a stale
+imported value rather than presenting it with false confidence.
 
 **Ports are required, and `accepts` ranks rather than forbids.** Drag-from-port is the
 primary insertion affordance, so ports are load-bearing UI and not just validation —
@@ -221,30 +223,29 @@ dropped 2026-08-11 once an audit found nothing verified it (`ROADMAP.md`, "Reope
 once, on the record"). The form itself is unchanged and is what the diff and the solve
 cache compare on, so reinstating a digest later is additive.
 
-That one canonicalisation pays for four things:
+That one canonicalisation pays for two things:
 
-- `SceneDiff` compares exactly this form, so equal hashes mean an empty diff
-- `solve` is pure, so the hash is its cache key — and semantically identical history
+- `DesignDiff`'s `differs` compares exactly this form, so an edit that cancels out
+  reports as no change
+- `solve` is pure, so the form is its cache key — and semantically identical history
   entries collapse without special handling
-- share links become integrity-checked: a URL mangled by a mail client reports as
-  damaged rather than rendering a subtly wrong design
-- a short prefix is quotable — "design `a3f9c2`" in a PR or an ADR
 
-Two accepted limits. Node ids are in the hash, so regenerating ids changes it even when
-the design is identical (id-independent hashing is graph isomorphism). And **it is not a
-secret** — recomputable by anyone from public content. An identifier, never a
-capability; don't let a long URL imply access control.
+The two the hash used to pay for — integrity-checked share links, and a quotable
+six-character prefix — went with it.
 
-**Implemented** in `src/design/content-hash.ts`, ahead of share links — Phase 1.5 needed
-it to store a saved design. Recursive key sort, `layout` excluded, SHA-256 over the
-result via Web Crypto so the same code runs on both sides. Non-finite numbers throw
-rather than hash inconsistently, because a hash that silently differs is worse than one
-that refuses. `canonicalSceneForm` is exported for the same reason: a hash you cannot
-inspect is a hash you cannot debug.
+One accepted limit survives the hash: node ids are part of the form, so regenerating ids
+changes what a design compares as even when it is otherwise identical. Id-independent
+comparison is graph isomorphism.
 
-Array order is preserved rather than sorted. Element order in `nodes` and `edges` carries
-no meaning today, but sorting them needs a stable ordering key, and inventing one here
-would quietly become part of the format.
+**Implemented** in `src/design/content-hash.ts` as `canonicalDesignForm` (the whole
+document, `layout` excluded) and `canonicalJson` (any value). Recursive key sort;
+non-finite numbers throw rather than compare inconsistently.
+
+**Id-bearing arrays are sorted**, which is what the paragraph above means by "sorted
+id-bearing arrays". This was added in Phase 15: `removeNode`'s inverse re-adds a node by
+appending, so without the sort an undo produced a design that compared as different from
+the one it restored. Arrays whose elements carry no `id` keep their order — there is no
+key to sort on, and order may itself be meaningful.
 
 ---
 
@@ -280,4 +281,5 @@ share/content-addressing: resolved — see above.)_
   key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
   values throw). What remains open is agreement across _independent_ implementations:
   nothing yet says a second implementation must produce the same bytes. Until that is
-  written down, treat the file as the spec — changing it invalidates every stored hash.
+  written down, treat the file as the spec — changing it changes what every stored design
+  compares as.
