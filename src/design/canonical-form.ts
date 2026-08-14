@@ -41,7 +41,7 @@ const canonicalise = (value: unknown): unknown => {
     // than one that refuses.
     if (typeof value === "number") {
       if (!Number.isFinite(value)) {
-        throw new Error(`Cannot hash a design containing a non-finite number: ${String(value)}`);
+        throw new Error(`Cannot canonicalise a non-finite number: ${String(value)}`);
       }
       return value === 0 ? 0 : value;
     }

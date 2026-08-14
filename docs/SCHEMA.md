@@ -233,11 +233,11 @@ That one canonicalisation pays for two things:
 The two the hash used to pay for — integrity-checked share links, and a quotable
 six-character prefix — went with it.
 
-One accepted limit survives the hash: node ids are part of the form, so regenerating ids
-changes what a design compares as even when it is otherwise identical. Id-independent
-comparison is graph isomorphism.
+One accepted limit: node ids are part of the form, so regenerating ids changes what a
+design compares as even when it is otherwise identical. Id-independent comparison is
+graph isomorphism.
 
-**Implemented** in `src/design/content-hash.ts` as `canonicalDesignForm` (the whole
+**Implemented** in `src/design/canonical-form.ts` as `canonicalDesignForm` (the whole
 document, `layout` excluded) and `canonicalJson` (any value). Recursive key sort;
 non-finite numbers throw rather than compare inconsistently.
 
@@ -286,7 +286,7 @@ share/content-addressing: resolved — see above.)_
   schema has nowhere to put one. So the registry's rules live on its schema and a design's
   live beside it, for reasons that are about what each can see rather than about taste.
 
-- **Canonicalisation spec** — narrowed, not closed. `src/design/content-hash.ts` pins
+- **Canonicalisation spec** — narrowed, not closed. `src/design/canonical-form.ts` pins
   key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
   values throw). What remains open is agreement across _independent_ implementations:
   nothing yet says a second implementation must produce the same bytes. Until that is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm } from "@/design/content-hash";
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { createSeedDesign } from "@/design/new-design";
 
 import type { Design } from "@/design/design";
@@ -58,10 +58,10 @@ describe("the canonical design form", () => {
     expect(canonicalDesignForm(backwards)).toBe(canonicalDesignForm(forwards));
   });
 
-  it("refuses a non-finite number rather than hashing it inconsistently", () => {
+  it("refuses a non-finite number rather than canonicalising it inconsistently", () => {
     const base = designWith({ id: "design-1" });
     // Reaching past the schema on purpose: this is the case where a bad value
-    // has already got in, and the hash must not paper over it.
+    // has already got in, and the canonical form must not paper over it.
     const withNaN: Design = {
       ...base,
       nodes: base.nodes.map((node) => ({ ...node, replicas: Number.NaN })),

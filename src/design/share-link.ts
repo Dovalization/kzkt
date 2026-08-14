@@ -30,12 +30,3 @@ export const ShareBundle = z.object({
   createdAt: z.string(),
 });
 export type ShareBundle = z.infer<typeof ShareBundle>;
-
-/** A recipient's copy stays pinned to the sender's defaults until they say otherwise. */
-export const RegistryBinding = z.object({
-  mode: z.enum(["pinned", "current"]),
-  /** Present while pinned. Detaching is an explicit user action, never silent. */
-  snapshot: RegistrySnapshot.optional(),
-  pinnedAt: z.string().optional(),
-});
-export type RegistryBinding = z.infer<typeof RegistryBinding>;

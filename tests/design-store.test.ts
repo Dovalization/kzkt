@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { applyCommands } from "@/design/commands";
-import { canonicalDesignForm } from "@/design/content-hash";
 import { normaliseParamCommand } from "@/design/param-command";
 import {
   canRedo,

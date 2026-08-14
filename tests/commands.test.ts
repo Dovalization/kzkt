@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { applyCommands, CommandError } from "@/design/commands";
-import { canonicalDesignForm } from "@/design/content-hash";
 import { findIntegrityProblems } from "@/design/integrity";
 import { loadComponentRegistry } from "@/registry/loader";
 

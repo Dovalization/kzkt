@@ -351,11 +351,11 @@ Don't resolve these silently — flag them.
   plus `affects`, not on a schedule. `docs/DESIGN.md` §3
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"`
-- Canonicalisation spec — **narrowed, not closed.** `src/design/content-hash.ts` settles
-  it for the storage path: recursive key sort, `layout` excluded, non-finite numbers
-  throw rather than hash inconsistently. What is still open is agreement across
-  independent implementations. Treat that file as a format decision — changing it
-  invalidates every stored hash
+- Canonicalisation spec — **narrowed, not closed.** `src/design/canonical-form.ts`
+  settles it for the storage path: recursive key sort, `layout` excluded, non-finite
+  numbers throw rather than compare inconsistently. What is still open is agreement
+  across independent implementations. Treat that file as a format decision — changing
+  it changes what every stored design compares as
 - ~~Registry validator~~ — resolved. `ComponentDef` is a Zod schema and the rules its
   shape cannot express are checks on it, so a malformed file fails at build, naming the
   file and field, rather than in review

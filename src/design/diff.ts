@@ -1,4 +1,4 @@
-import { canonicalJson } from "./content-hash";
+import { canonicalJson } from "./canonical-form";
 
 import type { Design, Edge, EdgePatch, Group, NodeInstance } from "@/design/design";
 import type { SolveResult } from "@/simulation/output";

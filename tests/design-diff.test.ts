@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { applyCommand } from "@/design/commands";
-import { canonicalDesignForm } from "@/design/content-hash";
 import { diffDesigns, isEmptyDiff } from "@/design/diff";
 
 import type { Design, Edge } from "@/design/design";

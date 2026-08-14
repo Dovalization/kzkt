@@ -4,8 +4,8 @@ import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-co
 import { moveTo } from "@/board/interaction/move-command";
 import { placedNodes } from "@/board/layout";
 import { selectNodes } from "@/board/store";
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { applyCommands } from "@/design/commands";
-import { canonicalDesignForm } from "@/design/content-hash";
 
 import type { Design, LayoutHint, NodeInstance } from "@/design/design";
 import type { Command } from "@/design/history";

@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "@/design/content-hash";
+import { canonicalDesignForm } from "@/design/canonical-form";
 
 import type { Design, NodeInstance } from "@/design/design";
 import type { RegistrySnapshot } from "@/design/share-link";

@@ -67,10 +67,12 @@ const predicateValueFor = (rule: Rule, field: string): unknown => {
 };
 
 /**
- * The boundary on the non-matching side of a predicate the `match` already
- * states — never a value invented beyond what the rule committed to.
+ * The first value past the boundary the rule's own `match` states — never one
+ * invented beyond what the rule committed to. For a DISCRETE field only, which
+ * is what "next value" needs to mean anything: `replicas` and `fanout` are
+ * counts, so `eq: 3` is cleared by 4.
  */
-const clearingNumericValue = (value: unknown, field: string): number => {
+const nextValuePastBoundary = (value: unknown, field: string): number => {
   const bounds: NumericPredicate =
     typeof value === "number" || (typeof value === "object" && value !== null)
       ? (value as NumericPredicate)
@@ -90,12 +92,11 @@ const clearingNumericValue = (value: unknown, field: string): number => {
 };
 
 /**
- * The boundary a `NumericPredicate` states, for a caller doing its own algebra
- * to approach it from below — distinct from `clearingNumericValue`, which names
- * the next DISCRETE value past a boundary. `utilisation` is a continuous ratio:
- * there is no "next value", only the threshold itself.
+ * The threshold a caller's own algebra has to approach from below. For a
+ * CONTINUOUS field, where there is no next value to step to — `utilisation` is
+ * a ratio, so the boundary itself is all a search can aim under.
  */
-const upperBoundOf = (value: unknown, field: string): number => {
+const boundaryToStayUnder = (value: unknown, field: string): number => {
   if (typeof value !== "object" || value === null) {
     throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
   }
@@ -264,7 +265,7 @@ const capacityForUtilisation = (
     throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
   }
 
-  const boundary = upperBoundOf(predicateValueFor(rule, "utilisation"), "utilisation");
+  const boundary = boundaryToStayUnder(predicateValueFor(rule, "utilisation"), "utilisation");
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
@@ -335,7 +336,7 @@ const capacityForTimeoutRate = (
     throw new Error(`resolveFix: node "${callee.id}" has no solved state to read offeredRps from`);
   }
 
-  const boundary = upperBoundOf(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
+  const boundary = boundaryToStayUnder(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(callee, components.get(callee.component));
 
   // `walkNode`'s own congestion multiplier and bounded-queue drain cap
@@ -397,7 +398,7 @@ const capacitySearch = (
     throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
   }
 
-  const boundary = upperBoundOf(predicateValueFor(rule, "amplification"), "amplification");
+  const boundary = boundaryToStayUnder(predicateValueFor(rule, "amplification"), "amplification");
   const component = components.get(callee.component);
   const resolved = resolveCapacity(callee, component);
   const shardParamKey = paramKeyAffecting(component, "shardCount");
@@ -512,7 +513,7 @@ export const resolveFix = (
         {
           op: "setReplicas",
           nodeId: target.nodeId,
-          replicas: clearingNumericValue(rawPredicateValue, fix.field),
+          replicas: nextValuePastBoundary(rawPredicateValue, fix.field),
         },
       ];
     }
@@ -568,7 +569,7 @@ export const resolveFix = (
       {
         op: "patchEdge",
         edgeId: target.edgeId,
-        patch: { fanout: clearingNumericValue(rawPredicateValue, fix.field) },
+        patch: { fanout: nextValuePastBoundary(rawPredicateValue, fix.field) },
       },
     ];
   }
