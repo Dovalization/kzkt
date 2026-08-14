@@ -7,30 +7,19 @@ import type { K8sIngressResource, K8sResource, K8sWorkloadResource } from "./man
 import type { Design, Edge, NodeInstance } from "@/design/design";
 
 /**
- * A `Design` built from a Kubernetes manifest set, the same
- * `(idFactory, source) => result` shape `createSeedDesign` and
- * `createScenarioSeedDesign` already have (`new-design.ts`) — pure,
- * client-safe, no store, no auth.
+ * A `Design` built from a Kubernetes manifest set — pure, client-safe, no
+ * store, no auth, the shape `new-design.ts`'s seeds already have.
  *
- * `now` is a parameter for the same reason `idFactory` is: invariant 1's
- * no-ambient-state discipline extends past `solve()` to anything meant to be
- * deterministic given its inputs, and a `Provenance.createdAt` timestamp is the one
- * other piece of ambient state this pipeline needs. A fixed clock makes the
- * whole function trivially testable the same way a fixed id sequence already
- * does.
- *
- * Deliberately returns `{ design, skipped }` rather than a `Design` alone —
- * the caller (Step 4's entry point) still owns pairing the result with
- * `createDefaultWorkload`, the same call every other entry point already
- * makes, and still owns deciding what to do with `skipped`.
+ * `now` is a parameter for the reason `idFactory` is: invariant 1's
+ * no-ambient-state discipline reaches anything meant to be deterministic given
+ * its inputs, and `Provenance.createdAt` is the only other clock here.
  */
 export interface ImportedDesign {
   design: Design;
   /**
-   * Every `Deployment`/`StatefulSet` this importer recognized but could not
-   * map onto a registry component, as `"kind/name"` — Kubernetes' own
-   * addressing shape. Not a failure: invariant 6 only requires the design
-   * that DOES get built to run, not that nothing was left out of it.
+   * Every workload recognised but not mappable onto a registry component, as
+   * Kubernetes' own `"kind/name"`. Not a failure: invariant 6 requires the
+   * design that DOES get built to run, not that nothing was left out.
    */
   skipped: string[];
 }
@@ -49,15 +38,10 @@ const ingressBackendServiceNames = (resources: readonly K8sResource[]): string[]
     .flatMap((path) => (path.backend?.service ? [path.backend.service.name] : []));
 
 /**
- * Which workloads external traffic reaches first — what the synthesized
- * client node connects to.
- *
- * An `Ingress` naming a Service is the stronger signal and wins whenever one
- * exists: it states outright that traffic enters here, where the fallback
- * only infers it by absence. Without an `Ingress` at all — the common case
- * for a manifest set that omits routing, or keeps it managed separately — a
- * workload nothing else in this set calls is the honest fallback: something
- * outside this upload must be what reaches it.
+ * Which workloads external traffic reaches first. An `Ingress` naming a Service
+ * states it outright and wins whenever one exists; without one — a manifest set
+ * that omits routing, or keeps it managed elsewhere — a workload nothing else
+ * calls is the honest fallback.
  */
 const entryPointWorkloads = (
   resources: readonly K8sResource[],
@@ -117,8 +101,8 @@ export function createImportedDesign(
   const workloadEdges: Edge[] = inferredEdges.flatMap((inferred) => {
     const fromNodeId = nodeIdByWorkload.get(inferred.from);
     const toNodeId = nodeIdByWorkload.get(inferred.to);
-    // Either endpoint may have been skipped above — an edge cannot name a
-    // node that was never created (invariant 6).
+    // Either endpoint may have been skipped above, and an edge cannot name a
+    // node that was never created.
     if (!fromNodeId || !toNodeId) return [];
 
     return [passThroughEdge(idFactory, fromNodeId, toNodeId)];

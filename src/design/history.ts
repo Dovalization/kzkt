@@ -3,30 +3,21 @@ import { z } from "zod";
 import { Design, Edge, EdgePatch, Group, LayoutHint, NodeInstance } from "./design";
 
 /**
- * Every mutation is a serialisable command. This is the decision that makes
- * three separately-scoped features fall out of one implementation:
- *
- *   undo/redo   walk the log
- *   diff        compare the design at any two points in the log
- *   run history re-solve an earlier snapshot (solve is pure, so this is exact)
- *
- * Built the usual way — an ad-hoc stack of inverse operations — you get undo,
- * and then rebuild the machinery twice.
+ * Every mutation is a serialisable command (invariant 8), which is what makes
+ * undo, diff and run history one mechanism rather than three.
  *
  * Recursive through `batch`; see the note on `Matcher` for why the type is
- * hand-written. Optionals are spelled `| undefined` to match what Zod infers
- * under `exactOptionalPropertyTypes`.
+ * hand-written rather than inferred. Optionals are spelled `| undefined` to
+ * match what Zod infers under `exactOptionalPropertyTypes`.
  */
 export type Command =
   /**
-   * `index` puts the node back where it was; absent appends, which is what
-   * every forward caller does. It exists because `removeNode`'s inverse has to
-   * restore position, not just presence: `placedNodes` falls back to
-   * `fallbackPosition(index)` for a node with no layout hint, so appending a
-   * restored node visibly reshuffles the auto-layout row — and every node in an
-   * imported design is unpositioned, since neither importer writes layout.
-   * `addEdge` and `setGroup` carry it for the same reason, one step subtler:
-   * `edge-layer` and `graph-layer` both draw in array order.
+   * `index` puts the node back where it was; absent appends, which is what every
+   * forward caller does. It exists because `removeNode`'s inverse has to restore
+   * position as well as presence: `placedNodes` falls back to
+   * `fallbackPosition(index)` for an unpositioned node, and every node in an
+   * imported design is unpositioned. `addEdge` and `setGroup` carry it because
+   * `edge-layer` and `graph-layer` draw in array order.
    */
   | {
       op: "addNode";
@@ -37,14 +28,9 @@ export type Command =
   | { op: "removeNode"; nodeId: string }
   | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
   /**
-   * Removes a param key, so the registry default is in force again.
-   *
-   * The twelfth variant rather than a nullable `setParam.value`: `null` has only
-   * ever meant genuine absence in this codebase, never an instruction, and
-   * overloading a value slot with an operation is the shape of bug sparse params
-   * exist to avoid. `docs/MILESTONE-15.md` step 0 has the full reasoning,
-   * including why normalising inside `applyCommand` was rejected — it needs the
-   * registry, and it makes replay depend on the registry version.
+   * Removes a param key, so the registry default is in force again. Its own
+   * variant rather than a nullable `setParam.value`, because overloading a value
+   * slot with an operation is the shape of bug sparse params exist to avoid.
    */
   | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
@@ -55,15 +41,10 @@ export type Command =
   | { op: "removeGroup"; groupId: string }
   | { op: "move"; nodeId: string; to: LayoutHint }
   /**
-   * Drops a node's layout hint, returning it to the auto-layout row.
-   *
-   * `unsetParam`'s twin, for the same reason and on the same shape: `layout` is
-   * a sparse map too, so the inverse of the FIRST drag on a node has to remove
-   * a key rather than write one. Reachable and not rare — neither importer
-   * writes layout, and a chain starter states none, so every node in an
-   * imported design is in exactly that state.
-   *
-   * Nothing dispatches this forward; it exists so `move` has an inverse.
+   * Drops a node's layout hint, returning it to the auto-layout row. `layout` is
+   * sparse too, so the inverse of the FIRST drag on a node has to remove a key
+   * rather than write one — and every node in an imported design is in exactly
+   * that state. Nothing dispatches this forward.
    */
   | { op: "unsetLayout"; nodeId: string }
   | { op: "batch"; label: string; commands: Command[] };
@@ -98,35 +79,27 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
 
 export const HistoryEntry = z.object({
   /**
-   * Where this entry sits in the log, 1-based, and never reused — the log is
-   * append-only, so a position identifies one entry for the document's life.
-   * `0` is the design before any command, which is the one position no entry
-   * holds. Not called an index because it is not one.
+   * 1-based and never reused, so a position identifies one entry for the
+   * document's life. `0` is the design before any command — the one position no
+   * entry holds. Not called an index because it is not one.
    */
   logPosition: z.number(),
   /**
-   * When this entry was created, ISO 8601. Written from the dispatching
-   * client's wall clock today and read by nothing — `logPosition` is what
-   * orders the log, and the timeline indexes by position. Phase 16 makes it
-   * visible and Phase 17 moves the stamp server-side, where a user's clock
-   * stops being trusted; neither changes what the field means.
+   * ISO 8601, from the dispatching client's clock. Never what orders the log —
+   * `logPosition` is — and the persisted log stamps its own `createdAt` from
+   * Postgres rather than trusting this one.
    */
   createdAt: z.string(),
   command: Command,
   /** Human label for the history timeline: "added cache", "scaled DB to 9". */
   label: z.string(),
   /**
-   * Present when this entry exists to reverse an earlier one, naming it.
+   * Present when this entry exists to reverse an earlier one, naming it. An undo
+   * is otherwise an ordinary entry carrying an ordinary command, and neither the
+   * timeline nor the persisted log can recover the fact from the command alone.
    *
-   * An undo is an ordinary entry carrying an ordinary command — the inverse —
-   * so nothing downstream has to know it was an undo. This says so anyway,
-   * because two readers need it and neither can recover it from the command:
-   * the timeline, so an entry reads "undid scaled api to 4" rather than as a
-   * bare inverse, and Phase 16's persisted log, where the same question gets
-   * asked of a document nobody has open.
-   *
-   * A redo names the undo it reverses, not the original edit, so the chain
-   * stays one-to-one: every entry is named by at most one later entry.
+   * A redo names the UNDO it reverses rather than the original edit, so every
+   * entry is named by at most one later entry.
    */
   undoesLogPosition: z.number().optional(),
   /** Full design every N commands, so replay stays cheap on long sessions. */

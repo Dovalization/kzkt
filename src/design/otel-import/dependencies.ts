@@ -4,17 +4,14 @@ import { invocationCountsFor } from "./edges";
 import type { OtelSpan } from "./trace";
 
 /**
- * Datastore/queue nodes and the edges into them, inferred from CLIENT span
- * attributes rather than from a call's parent — the structural difference
- * from `edges.ts`: a service-to-service edge is read off two spans (a parent
- * and a child in different services), where a dependency edge is read off
- * ONE span's own attributes, because the datastore or broker on the other
- * end usually emits no span of its own (Postgres doesn't speak OTel).
+ * Datastore and queue nodes, and the edges into them. The structural
+ * difference from `edges.ts`: a service-to-service edge is read off TWO spans,
+ * where a dependency edge is read off ONE span's own attributes, because the
+ * thing on the other end usually emits no span at all.
  */
 
 export interface InferredDependency {
-  /** Stable identity for this specific target — (system, target name) — so
-   *  two different Postgres instances don't collapse into one node. */
+  /** (system, target name), so two Postgres instances stay two nodes. */
   key: string;
   system: string;
   targetName: string | undefined;
@@ -25,19 +22,15 @@ export interface DependencyEdge {
   from: string;
   /** Matches an `InferredDependency.key`, not a service name. */
   to: string;
-  /** Same measured ratio `edges.ts`'s `InferredEdge.fanout` is — calls to
-   *  this dependency per invocation of `from`. */
+  /** Calls to this dependency per invocation of `from`. */
   fanout: number;
 }
 
 export interface InferDependenciesResult {
-  /** Only recognized dependencies — an unrecognized one has no node to be,
-   *  and is named in `skipped` instead (invariant 9: never an eighth
-   *  archetype). */
+  /** Recognised ones only; the rest are named in `skipped`. */
   dependencies: InferredDependency[];
   edges: DependencyEdge[];
-  /** Every unrecognized `db.system`/`messaging.system` value seen, each
-   *  named once regardless of how many spans claimed it. */
+  /** Each unrecognised value once, however many spans claimed it. */
   skipped: string[];
 }
 
@@ -45,11 +38,9 @@ const DB_TARGET_NAME_ATTRIBUTES = ["server.address", "net.peer.name"];
 const MESSAGING_TARGET_NAME_ATTRIBUTE = "messaging.destination.name";
 
 /**
- * Which specific instance a dependency call names — a hostname for a
- * database, a topic or queue name for messaging. Absent is a real, common
- * case (not every call site sets it), not a parse failure — a dependency
- * with no target name still gets a node, just one keyed on `system` alone,
- * per `dependencyKey` below.
+ * Which instance a dependency call names — a hostname, or a topic for
+ * messaging. Absent is common rather than a parse failure: the dependency
+ * still gets a node, keyed on `system` alone.
  */
 const targetNameFor = (attributes: Readonly<Record<string, string>>): string | undefined =>
   DB_TARGET_NAME_ATTRIBUTES.map((key) => attributes[key]).find((value) => value !== undefined) ??
@@ -59,24 +50,15 @@ const dependencyKey = (system: string, targetName: string | undefined): string =
   targetName ? `${system}:${targetName}` : system;
 
 /**
- * Every datastore/queue dependency this trace batch names, the edges into
- * each, and what this pipeline couldn't place.
+ * Every datastore and queue dependency this batch names, the edges into each,
+ * and what could not be placed. The fanout denominator is the same
+ * `invocationCountsFor` count `inferEdges` divides by.
  *
- * The fanout denominator is `invocationCountsFor` — the identical count
- * `inferEdges` divides by for service-to-service calls, applied here to
- * service→dependency ones instead. A dependency call is exactly as much "a
- * call this service made" as a call to another service is; the only
- * difference is which side of the call has a span.
- *
- * The denominator is never zero here for the same reason it never is in
- * `inferEdges`, not a new argument: a span `s` that names a dependency
- * belongs to some service, and `invocationCountsFor` either counts `s`
- * directly (no same-service parent) or, if `s` has one, counts whichever
- * span its same-service parent chain grounds out at — a finite chain that
- * can only end at a root span, an unresolvable-parent span, or a
- * cross-service-parent span, every one of which counts as an invocation of
- * that same service. So the service on the calling end of a dependency edge
- * always has at least one counted invocation before that edge can exist.
+ * That denominator is never missing: a span naming a dependency belongs to some
+ * service, and `invocationCountsFor` counts either that span or whichever one
+ * its same-service parent chain grounds out at — a finite chain ending at a
+ * root, unresolvable, or cross-service parent, each of which counts as an
+ * invocation. So the calling service always has one before the edge can exist.
  */
 export function inferDependencies(spans: readonly OtelSpan[]): InferDependenciesResult {
   const invocationCounts = invocationCountsFor(spans);
@@ -115,10 +97,8 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
 
     const callerInvocations = invocationCounts.get(from);
     if (callerInvocations === undefined) {
-      // Same non-null-assertion avoidance as `edges.ts`'s `inferEdges`, on
-      // the proof stated above this function — a missing count here means
-      // that proof broke, not that this is a real, reachable case to fall
-      // back on silently.
+      // A missing count means the argument above this function broke, not
+      // that this is a reachable case to fall back on silently.
       throw new Error(
         `inferDependencies: "${from}" has a call count but no counted invocation of it`,
       );

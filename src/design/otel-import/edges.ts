@@ -1,28 +1,21 @@
 import type { OtelSpan } from "./trace";
 
 /**
- * Service-to-service edges, inferred from a structural fact a trace states
- * outright rather than implies: a span's parent, when that parent belongs to
- * a different service, is a call across the boundary. Kubernetes manifests
- * can say two workloads call each other; only a trace can say how often.
+ * Service-to-service edges, from a fact a trace states outright: a span's
+ * parent in a different service is a call across the boundary. Kubernetes
+ * manifests can say two workloads call each other; only a trace says how often.
  *
- * `invocationCountsFor` is exported alongside `inferEdges` rather than kept
- * private to it — `dependencies.ts` needs the identical count (how many
- * times was a service entered from outside itself) for the same fanout
- * arithmetic, applied to service→dependency calls instead of
- * service→service ones. Computing the same fact once and sharing it is not
- * the pattern Rule of Three warns about extracting early; it is the same
- * number, asked for twice.
+ * `invocationCountsFor` is exported because `dependencies.ts` divides by the
+ * identical count — the same number asked for twice, not an early extraction.
  */
 
 export interface InferredEdge {
   from: string;
   to: string;
   /**
-   * Downstream calls to `to` per inbound call to `from` — a single ratio
-   * across the whole batch, not a per-trace average (`docs/MILESTONE-10.md`'s
-   * gate table). `1` is pass-through, matching the constant Kubernetes import
-   * has always used where this pipeline instead measures.
+   * Downstream calls to `to` per inbound call to `from` — one ratio across the
+   * whole batch, not a per-trace average. `1` is pass-through, which is the
+   * constant Kubernetes import uses where this pipeline measures.
    */
   fanout: number;
 }
@@ -32,10 +25,8 @@ const spanByIdOf = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =
 
 /**
  * Whether `span`'s parent is in the same service — an internal call, not a
- * boundary this pipeline reports an edge for. `inferEdges` below uses the
- * negation of this as its actual question: did this span get entered from
- * outside its own service, which a missing or unresolvable parent also
- * answers yes to.
+ * boundary. Callers use the NEGATION: was this span entered from outside its
+ * own service, which a missing or unresolvable parent also answers yes to.
  */
 const hasSameServiceParent = (span: OtelSpan, spanById: ReadonlyMap<string, OtelSpan>): boolean => {
   if (span.parentSpanId === undefined) return false;
@@ -44,11 +35,10 @@ const hasSameServiceParent = (span: OtelSpan, spanById: ReadonlyMap<string, Otel
 };
 
 /**
- * The parent span a cross-service edge should be attributed to — present only
- * when the parent both resolves within this batch and belongs to a different
- * service. A `parentSpanId` naming a span outside the batch is a real call
- * this pipeline simply didn't capture both ends of, not a plausible one to
- * invent an edge for (invariant 6 needs two real nodes, not a guessed one).
+ * The parent a cross-service edge is attributed to, present only when it
+ * resolves within this batch AND belongs to another service. A `parentSpanId`
+ * naming a span outside the batch is a call this pipeline did not capture both
+ * ends of, not one to invent an edge for.
  */
 const crossServiceParentOf = (
   span: OtelSpan,
@@ -60,12 +50,10 @@ const crossServiceParentOf = (
 };
 
 /**
- * How many times each service was entered from outside itself — a root span
- * (no parent at all, or a parent this batch didn't capture) counts exactly
- * the same as a span whose parent belongs to another service, because both
- * mean this call reached the service from somewhere this pipeline cannot see
- * inside of. An internal span — same-service parent — counts for neither an
- * edge nor an invocation; it is a sub-operation, not a fresh call.
+ * How many times each service was entered from outside itself. A root span
+ * counts the same as one whose parent is in another service, since both mean
+ * the call arrived from outside. An internal span is a sub-operation rather
+ * than a fresh call, and counts for neither an edge nor an invocation.
  */
 export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
   const spanById = spanByIdOf(spans);
@@ -80,17 +68,13 @@ export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<str
 }
 
 /**
- * The service with the most spans entered with no parent at all — the
- * trace-derived analogue of `kubernetes-import/edges.ts`'s
- * `entryPointWorkloads`, except positive (most called from outside the
- * batch entirely) rather than negative (nothing in the set calls it).
- * `undefined` for an empty batch — there is nothing to be the entry point of.
+ * The service with the most spans entered with no captured parent — the
+ * positive analogue of `kubernetes-import`'s `entryPointWorkloads`, which
+ * infers by absence instead. `undefined` for an empty batch.
  *
- * Deliberately narrower than `invocationCountsFor`: a span with a
- * *cross-service* parent was still entered from outside itself, but it was
- * entered from a service THIS batch already captured, which is a real edge,
- * not evidence of being the entry point. Only "no parent, or a parent this
- * batch never captured at all" counts here.
+ * Narrower than `invocationCountsFor` on purpose: a CROSS-SERVICE parent means
+ * the call came from a service this batch captured, which is a real edge rather
+ * than evidence of being the entry point.
  */
 export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined {
   const spanById = spanByIdOf(spans);

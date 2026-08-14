@@ -13,23 +13,14 @@ export const RegistrySnapshot = z.record(
 export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 
 /**
- * Storage is sparse and needs the registry. A share link is an EXPORT, so it
- * dense-resolves: the capacity actually used is embedded, and the link
- * reproduces forever with no infrastructure.
+ * Storage is sparse and needs the registry; a share link is an EXPORT, so it
+ * dense-resolves the capacity actually used and reproduces with no
+ * infrastructure. The alternative — hosting every past registry version — is a
+ * permanent operational burden for a benefit recipients do not want.
  *
- * The alternative — hosting every past registry version — is a permanent
- * operational burden for a benefit recipients don't want. If I open your link,
- * I want to see what you saw.
- *
- * `contentHash` identifies the DESIGN (see `content-hash.ts`), so it would catch
- * a link mangled in the design and not one mangled in the workload. Whole-bundle
- * integrity would be a third hash, and is open.
- *
- * **Nothing verifies it yet.** Share links are decided and unbuilt
- * (`docs/MILESTONE-9.md`), and a declared integrity check that nothing runs is
- * worse than no field at all, because it reads as protection. Whoever builds
- * the decode path either recomputes the hash and rejects a mismatch, or removes
- * this field — not neither.
+ * **Decided and unbuilt** (`docs/MILESTONE-9.md`). Nothing encodes or decodes
+ * this yet, and it carries no integrity field: the one it used to declare was
+ * never verified, which reads as protection while being none.
  */
 export const ShareBundle = z.object({
   schema: z.literal("sdc/share@1"),

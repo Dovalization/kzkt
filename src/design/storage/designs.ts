@@ -10,21 +10,6 @@ import { appendHistory, type NewHistoryEntry, type PersistedRow } from "@/design
 import { getPrisma } from "@/shared/infra/prisma";
 import { WorkloadSpec } from "@/simulation/workload";
 
-/**
- * Design persistence.
- *
- * **Every function here takes `userId` and every query filters on it.** That is
- * the authorization boundary, and it is deliberately not optional or defaulted
- * — a caller cannot forget to pass it, because it will not compile.
- *
- * Note the use of `updateMany`/`deleteMany` for single rows. `update` and
- * `delete` require a *unique* where clause, so scoping them by owner is not
- * expressible: you would have to fetch by id, check ownership in application
- * code, then write. The `*Many` variants take a compound filter, which pushes
- * the ownership check into the same statement as the write. One round trip, and
- * no window between the check and the write.
- */
-
 export interface DesignSummary {
   id: string;
   title: string;
@@ -67,30 +52,24 @@ export type SaveDesignFailure = "not-found" | "stale";
 
 /**
  * A save that happened: the row as it now stands, and what the log assigned.
- *
- * `persisted` is empty whenever no history was sent — a create, or a save that
- * only moved the workload. It is what the writer relays so everybody else can
- * file the commands they already applied at the positions Postgres chose.
+ * `persisted` is what the writer relays so everybody else can file the commands
+ * they already applied at the positions Postgres chose — empty when no history
+ * was sent.
  */
 export interface SaveDesignResult {
   record: DesignRecord;
   persisted: PersistedRow[];
 }
 
-/**
- * Narrows `saveDesign`'s result. A named guard rather than `typeof` at each
- * call site: what the check is really asking is "did this save happen", and
- * the shape it happens to test is not the interesting part.
- */
+/** Narrows `saveDesign`'s result. What the check asks is "did this save happen". */
 export const isSaveFailure = (
   result: SaveDesignResult | SaveDesignFailure,
 ): result is SaveDesignFailure => typeof result === "string";
 
 /**
- * The `design` column is `Json` — Prisma types it as `JsonValue`, which is
- * honest: nothing about the database guarantees it still matches the schema.
- * A migration, a manual edit, or an older writer could all have left something
- * else there, so it is parsed on the way out rather than cast.
+ * Nothing about the `Json` column guarantees it still matches the schema — a
+ * migration, a manual edit or an older writer could each have left something
+ * else there — so it is parsed on the way out rather than cast.
  */
 const parseRow = (row: {
   id: string;
@@ -108,23 +87,17 @@ const parseRow = (row: {
 
 /**
  * Prisma's `InputJsonValue` does not accept an arbitrary typed object, and the
- * usual workaround is `as unknown as Prisma.InputJsonValue` — an assertion that
- * asserts precisely the thing nobody has checked.
- *
- * A round trip through JSON checks it instead. These values come from Zod, so
- * they are already plain data, and this is what proves it: anything that is not
- * JSON-representable does not survive, so it cannot reach the column
- * unnoticed. The cost is one serialise per save, next to a query.
+ * usual workaround — `as unknown as Prisma.InputJsonValue` — asserts precisely
+ * the thing nobody has checked. A round trip checks it instead: anything not
+ * JSON-representable does not survive to reach the column unnoticed.
  */
 const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 /**
  * The design before each of these commands, given the design before the first.
- *
- * Only the snapshot rows actually use these, but computing the run is one
- * replay of a handful of commands and it keeps `appendHistory` from having to
- * know which positions will need one.
+ * Only the snapshot rows use them, but computing the whole run keeps
+ * `appendHistory` from having to know which positions will need one.
  */
 const designsBefore = (start: Design, entries: NewHistoryEntry[]): Design[] =>
   entries.reduce<Design[]>(
@@ -136,10 +109,8 @@ const designsBefore = (start: Design, entries: NewHistoryEntry[]): Design[] =>
   );
 
 /**
- * The write-access condition shared by every mutation past creation: the
- * owner, an editor-role collaborator, or a public link whose ceiling is
- * `"editor"`. Factored out once a fourth caller needed the identical `OR`
- * (`saveDesign`, `setVisibility`, `addCollaborator`, `removeCollaborator`).
+ * The write-access condition every mutation past creation shares: the owner, an
+ * editor-role collaborator, or a public link whose ceiling is `"editor"`.
  */
 const writableBy = (userId: string): Prisma.DesignWhereInput => ({
   OR: [
@@ -150,10 +121,8 @@ const writableBy = (userId: string): Prisma.DesignWhereInput => ({
 });
 
 /**
- * `scenarioId: null` excludes the rows Phase 9's scenario continuity writes —
- * those are scratch state for a scenario a user never chose to save under a
- * name, not something "Your designs" should list. See `getScenarioDesign`/
- * `saveScenarioDesign` below.
+ * `scenarioId: null` excludes scenario continuity rows: scratch state for a
+ * scenario nobody chose to save under a name is not a design to list.
  */
 export async function listDesigns(userId: string): Promise<DesignSummary[]> {
   return getPrisma().design.findMany({
@@ -164,11 +133,10 @@ export async function listDesigns(userId: string): Promise<DesignSummary[]> {
 }
 
 /**
- * Readable by the owner, an invited collaborator of any role, or anyone at
- * all once `visibility` is `"public"` — that last branch does not check
- * `publicRole`, because even a viewer-capped public link still has to read
- * the design to view it. `publicRole` only gates the write path, in
- * `saveDesign` below.
+ * Readable by the owner, a collaborator of any role, or anyone once
+ * `visibility` is `"public"`. That last branch does not check `publicRole`,
+ * because a viewer-capped link still has to read the design to view it;
+ * `publicRole` gates the write path only.
  */
 export async function getDesign(userId: string, id: string): Promise<DesignRecord | null> {
   const row = await getPrisma().design.findFirst({
@@ -181,24 +149,20 @@ export async function getDesign(userId: string, id: string): Promise<DesignRecor
 }
 
 /**
- * Returns a failure reason rather than a row when the save did not happen:
  * `"not-found"` for a row that is not the caller's — indistinguishable, on
  * purpose, from one that does not exist — and `"stale"` for a log that moved
  * under them.
  *
- * **The design and its history are written in one transaction.** That is what
- * makes a revert computed from the log sound: a log that is ahead of or behind
- * the `design` column produces inverses that do not compose back to the design
- * anybody is looking at. The `design` column is still authoritative for
- * loading; the log is the record of how it got there, and the two agree because
- * neither can land without the other.
+ * **The design and its history are written in one transaction**, which is what
+ * makes a revert computed from the log sound: a log ahead of or behind the
+ * `design` column produces inverses that do not compose back to the design
+ * anybody is looking at.
  */
 export async function saveDesign(
   input: SaveDesignInput,
 ): Promise<SaveDesignResult | SaveDesignFailure> {
-  // Re-parsed even though the type says `Design`: this value arrived from a
-  // client, and a client is not a trust boundary. This is what the schema being
-  // canonical is *for*.
+  // Re-parsed even though the type says `Design`: a client is not a trust
+  // boundary.
   const design = Design.parse(input.design);
   const workload = input.workload == null ? null : WorkloadSpec.parse(input.workload);
   const history = input.history ?? [];
@@ -234,10 +198,9 @@ export async function saveDesign(
   }
 
   const outcome = await getPrisma().$transaction(async (tx) => {
-    // Read inside the transaction, and read the DESIGN as well as the tip: the
-    // stored design is the state the caller's first pending command was applied
-    // to, which is exactly what `appendHistory` needs for its snapshot rows.
-    // Nothing else has to be sent for them.
+    // The DESIGN as well as the tip: the stored design is the state the
+    // caller's first pending command was applied to, which is what
+    // `appendHistory` needs for its snapshot rows.
     const existing = await tx.design.findFirst({
       where: { id, ...writableBy(input.userId) },
       select: { design: true },
@@ -274,15 +237,10 @@ export async function saveDesign(
 /**
  * The traffic model alone, leaving the document it is pinned to untouched.
  *
- * Narrow on purpose. The workload is not part of the Design (invariant 4) and
- * has no command, so a change to it has nothing pending and used to go through
- * `saveDesign`'s no-history path — which writes the whole record, `design`
- * column included. In a room that column may already carry a peer's previewed
- * command, and writing it here would make that command durable with no log
- * entry behind it: the same divergence the autosave gate closes for edits,
- * arriving through the one change an edit-shaped gate cannot see.
- *
- * `updatedAt` still moves, because it did before and the design list reads it.
+ * Narrow on purpose: a workload change has no command behind it, so routing it
+ * through `saveDesign` would write the whole record — and in a room the
+ * `design` column may already carry a peer's previewed command, which would go
+ * durable with no log entry behind it.
  */
 export async function saveWorkload(
   userId: string,
@@ -297,10 +255,8 @@ export async function saveWorkload(
 }
 
 /**
- * False when the design is not the caller's, or does not exist. Owner-only,
- * deliberately narrower than `saveDesign` — an invited or public editor can
- * change a design's content but not remove the row entirely. Flagged as an
- * assumption in the plan this shipped from, not a settled product decision.
+ * Owner-only, deliberately narrower than `saveDesign`: an invited or public
+ * editor can change a design's content but not remove the row.
  */
 export async function deleteDesign(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
@@ -332,17 +288,10 @@ export interface DesignAccess {
 }
 
 /**
- * The raw ingredients `designRoleFor` needs, for a design by id — deliberately
- * not scoped to a caller, unlike every other query in this file. Every Server
- * Action that calls this turns a `null` role into the same `notFound()` a
- * missing row would get, so "exists but you have no role" never becomes
- * observable to the caller — this is what makes an unscoped read safe to hand
- * back even though the check that follows hasn't run yet. `title` rides along
- * because the one caller that needs to notify someone (`inviteCollaborator`)
- * would otherwise need a second query for it. `owner` and
- * `collaborators[].name`/`email` ride along the same way for `SharePanel`,
- * which lists everyone with access by name — only `designRoleFor` reads
- * `userId`/`role` off these, and it ignores the rest.
+ * The raw ingredients `designRoleFor` needs — deliberately not scoped to a
+ * caller, unlike every other query here. Safe because every Server Action that
+ * calls this turns a `null` role into the same `notFound()` a missing row gets,
+ * so "exists but you have no role" never becomes observable.
  */
 export async function getDesignAccess(id: string): Promise<DesignAccess | null> {
   const row = await getPrisma().design.findUnique({
@@ -368,10 +317,8 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
 
   return {
     ...design,
-    // Prisma nests each joined row under `user`; flattened here so a caller
-    // never has to know a `Design`, a `DesignCollaborator` and a `User` are
-    // three tables. `owner` repeats `userId` rather than making the caller
-    // pair the two — the list `SharePanel` draws is one shape per row.
+    // Flattened out of Prisma's nesting so a caller never has to know a
+    // `Design`, a `DesignCollaborator` and a `User` are three tables.
     owner: { userId: row.userId, name: user.name, email: user.email, image: user.image },
     collaborators: row.collaborators.map((collaborator) => ({
       userId: collaborator.userId,
@@ -383,11 +330,7 @@ export async function getDesignAccess(id: string): Promise<DesignAccess | null> 
   };
 }
 
-/**
- * True on success. The caller must already hold `"owner"` or `"editor"` —
- * checked again here via `writableBy` rather than trusted from the Server
- * Action alone, matching every other mutation in this file.
- */
+/** Re-checks `writableBy` rather than trusting the Server Action's own gate. */
 export async function setVisibility(
   callerId: string,
   id: string,
@@ -402,15 +345,13 @@ export async function setVisibility(
 }
 
 /**
- * Invites or re-invites (upsert on the `[designId, userId]` unique
- * constraint — a second invite updates the role rather than duplicating a
- * row). `upsert` needs a unique where clause, which cannot also carry
- * `writableBy`'s condition on the *design* row rather than the collaborator
- * row being written — unlike this file's other mutations, permission and
- * target are two different tables, so this is a find-then-write rather than
- * one atomic statement. The window between them is a design's sharing
- * settings changing between two calls a fraction of a second apart, which
- * is not worth a transaction for an admin action like this one.
+ * Invites or re-invites, upserting on `[designId, userId]`.
+ *
+ * A find-then-write rather than this file's usual one atomic statement:
+ * permission is on the *design* row and the write is on the *collaborator* row,
+ * and `upsert`'s where clause has to be unique, so the two cannot be combined.
+ * The window is a design's sharing settings changing between two calls a
+ * fraction of a second apart.
  */
 export async function addCollaborator(
   callerId: string,
@@ -458,9 +399,8 @@ export interface SaveScenarioDesignInput {
 }
 
 /**
- * The design a signed-in visitor is mid-attempt on for one scenario — the
- * `Design` row `@@unique([userId, scenarioId])` guarantees is unique, not a
- * new storage shape (`docs/MILESTONE-9.md`).
+ * The design a visitor is mid-attempt on for one scenario — the `Design` row
+ * `@@unique([userId, scenarioId])` guarantees is unique, not a new shape.
  */
 export async function getScenarioDesign(
   userId: string,
@@ -473,11 +413,9 @@ export async function getScenarioDesign(
 }
 
 /**
- * Upsert rather than the create/update split `saveDesign` makes, because the
- * caller never knows in advance whether this scenario already has a row —
- * unlike a named design, there is no id to pass. The unique constraint is
- * what makes "insert or update the one row for this (user, scenario)" a
- * single statement rather than a read-then-write race.
+ * Upsert rather than `saveDesign`'s create/update split: there is no id to
+ * pass, so the caller never knows whether this scenario already has a row, and
+ * the unique constraint is what keeps that from being a read-then-write race.
  */
 export async function saveScenarioDesign(input: SaveScenarioDesignInput): Promise<DesignRecord> {
   const design = Design.parse(input.design);

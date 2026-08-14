@@ -11,39 +11,22 @@ import { getPrisma } from "@/shared/infra/prisma";
 import type { PrismaClient } from "@prisma/client";
 
 /**
- * A design's history, persisted (`docs/MILESTONE-16.md`).
+ * **`snapshot` here means the design BEFORE its own entry's command, the
+ * opposite of the store's convention.** A persisted log has to express *the
+ * design as created* and an after-the-entry snapshot cannot — there is no entry
+ * zero to hang one on — where a snapshot on position 1 gives it for free. The
+ * two conventions never meet: a client is handed a resolved `Design` by
+ * `historyWindow`, never a persisted snapshot.
  *
- * The store already keeps this log in memory (`src/design/store.ts`); this is
- * where it survives a reload, gains an author, and becomes readable by anyone
- * with access to the design. The `design` column stays authoritative for
- * loading — nothing here is replayed to answer "what does this design look like
- * now" — but the two are written in one transaction, so they cannot disagree.
- * That is what makes a revert computed from this log sound.
- *
- * **`snapshot` here means the design BEFORE its own entry's command, which is
- * the opposite of the store's convention.** Not an oversight, and the reason is
- * specific: a persisted log has to be able to express *the design as created*,
- * and an after-the-entry snapshot cannot — there is no entry zero to hang one
- * on. Writing one on position 1 under this convention gives it for free. The
- * two never meet: a client is handed a resolved `Design` by `historyWindow`
- * below and never sees a persisted snapshot at all, so the boundary where the
- * conventions differ is this file.
- */
-
-/**
- * How often a snapshot is written, matching the store's interval by coincidence
- * rather than by sharing a constant — they answer to different conventions, and
- * a shared number would imply the two are the same mechanism.
+ * The interval matches the store's by coincidence rather than by sharing a
+ * constant, since a shared number would imply one mechanism.
  */
 const SNAPSHOT_INTERVAL = 50;
 
 /**
- * How much of the log a client is seeded with. The rest is paged by the panel.
- *
- * Sized against the page payload, which is what a window actually saves: a
- * seeded entry is ~146 bytes serialised, so this is 29 KB against 1.4 MB for a
- * ten-thousand-entry log. The edit loop is not the reason — dispatch copies
- * pointers and stays under 0.007 ms even at five thousand entries.
+ * How much of the log a client is seeded with; the panel pages the rest. Sized
+ * against the page payload rather than the edit loop — `docs/MILESTONE-16.md`
+ * has the measurements.
  */
 export const WINDOW_SIZE = 200;
 
@@ -52,9 +35,8 @@ export interface HistoryAuthor {
   name: string | null;
   /**
    * The fallback when an account has no name, which is every magic-link
-   * sign-in. Shown to the same audience `SharePanel` already shows emails to —
-   * `withAuthors` is false below `editor`, so this whole object is absent
-   * rather than an email being served to a viewer.
+   * sign-in. Shown to the same audience `SharePanel` already shows emails to,
+   * since `withAuthors` is false below `editor`.
    */
   email: string | null;
   image: string | null;
@@ -67,10 +49,8 @@ export interface HistoryEntryRecord {
   label: string;
   undoesLogPosition: number | null;
   /**
-   * `null` for two different reasons that are deliberately not distinguished:
-   * the reader is below `editor` and does not get authorship at all, or the
-   * author's account is gone (`authorId` is `SetNull`). A caller that needs to
-   * tell those apart is asking a question this phase decided not to answer.
+   * `null` either because the reader is below `editor` or because the author's
+   * account is gone (`authorId` is `SetNull`) — deliberately not distinguished.
    */
   author: HistoryAuthor | null;
 }
@@ -93,12 +73,7 @@ interface HistoryRow {
   author: { id: string; name: string | null; email: string | null; image: string | null } | null;
 }
 
-/**
- * The `command` column is `Json`, which is honest — nothing about the database
- * guarantees it still matches the schema after a migration or a hand edit. So
- * it is parsed on the way out rather than cast, the same discipline
- * `designs.ts` applies to `design`.
- */
+/** Parsed on the way out rather than cast, as `designs.ts` does for `design`. */
 const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryRecord => ({
   logPosition: row.logPosition,
   createdAt: row.createdAt,
@@ -117,10 +92,9 @@ const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryReco
 });
 
 /**
- * Author identity is dropped in the SELECT rather than in the mapper when the
- * reader is not entitled to it, so a viewer's payload never contains a name to
- * leak. `docs/MILESTONE-16.md` step 0 — making a design public must not publish
- * the list of everyone who edited it.
+ * Dropped in the SELECT rather than in the mapper, so a payload a viewer
+ * receives never contains a name at all: making a design public must not
+ * publish the list of everyone who edited it.
  */
 const authorSelect = (withAuthors: boolean) =>
   withAuthors ? { select: { id: true, name: true, email: true, image: true } } : false;
@@ -136,16 +110,11 @@ const historySelect = (withAuthors: boolean) => ({
 
 /**
  * The design as it stood after the entry at `logPosition`; `0` is the design as
- * created.
+ * created. Under this file's before-the-entry convention the anchoring
+ * snapshot's own command is part of the replay, unlike the store's.
  *
- * Replays from the nearest snapshot at or before the target, which is the whole
- * reason snapshots exist — bounded by `SNAPSHOT_INTERVAL` rather than by the age
- * of the document. Under this file's before-the-entry convention the snapshot's
- * own command is part of the replay, unlike the store's.
- *
- * Throws if the log has no snapshot at or before the target, which means a row
- * was written without one where the interval required it. Loud rather than
- * silently replaying from the wrong start.
+ * Throws when no snapshot exists at or before the target, which means a row was
+ * written without one where the interval required it.
  */
 export async function designAtPosition(designId: string, logPosition: number): Promise<Design> {
   const anchor = await getPrisma().designHistoryEntry.findFirst({
@@ -180,12 +149,8 @@ export async function designAtPosition(designId: string, logPosition: number): P
 }
 
 /**
- * The tail of the log plus the design it starts from, for seeding a client.
- *
- * A window rather than the whole log to bound what every page load carries —
- * see `WINDOW_SIZE`. The panel pages the rest.
- *
- * The client is handed a resolved `base`, never a snapshot: that is what keeps
+ * The tail of the log plus the design it starts from, for seeding a client. The
+ * `base` is resolved here rather than sent as a snapshot, which is what keeps
  * this file's snapshot convention from escaping it.
  */
 export async function historyWindow(
@@ -244,12 +209,8 @@ export async function listHistory(
 
 /**
  * Everything after `afterPosition`, oldest first — what a revert has to undo.
- *
- * Unbounded on purpose, unlike every other read here: a revert to the very
- * first entry of a long log genuinely needs all of it, and a page would either
- * silently revert part of the way or need the caller to loop. The size is
- * bounded by how far back someone reverts, which is a deliberate act, not by
- * how long they have been editing.
+ * Unbounded on purpose, unlike every other read here: a page would either
+ * silently revert part of the way or make the caller loop.
  */
 export async function commandsSince(designId: string, afterPosition: number): Promise<Command[]> {
   const rows = await getPrisma().designHistoryEntry.findMany({
@@ -261,13 +222,7 @@ export async function commandsSince(designId: string, afterPosition: number): Pr
   return rows.map((row) => Command.parse(row.command));
 }
 
-/**
- * The tip of a design's log, or `0` for one nobody has edited.
- *
- * Read by the realtime room, which has to seed its own counter from wherever
- * Postgres left off — two allocators handing out the same `logPosition` is what
- * `@@unique([designId, logPosition])` would otherwise catch, loudly and late.
- */
+/** The tip of a design's log, or `0` for one nobody has edited. */
 export async function latestLogPosition(designId: string): Promise<number> {
   const tip = await getPrisma().designHistoryEntry.findFirst({
     where: { designId },
@@ -301,18 +256,12 @@ export const isRevertRefusal = (plan: RevertPlan | RevertRefusal): plan is Rever
  * The command that takes a design back to `toLogPosition`, for the caller to
  * dispatch. `0` is the design as created.
  *
- * **Owner-only, and checked here rather than in the Server Action.** Every
- * other authorization rule in this layer is a `where` clause — `deleteDesign`
- * is owner-only the same way — and putting this one beside them is what makes
- * it testable at all: `auth.ts` is stubbed in tests, so a gate that lives only
- * in an action is a gate nothing can prove. Narrower than `writableBy` on the
- * reasoning Phase 14 recorded for delete: an editor changing a field is
- * recoverable, rolling the whole document back over other people's work is a
- * different kind of act.
+ * **Owner-only, and checked here rather than in the Server Action**, which is
+ * what makes it testable at all: `auth.ts` is stubbed in tests, so a gate that
+ * lives only in an action is a gate nothing can prove.
  *
- * Reads nothing it does not need and writes nothing at all. The revert is an
- * ordinary command, so the caller's normal save path is what records it — which
- * is what keeps revert off a second write path.
+ * Writes nothing. The revert is an ordinary command, so the caller's normal
+ * save path records it rather than a second write path here.
  */
 export async function revertPlan(
   callerId: string,
@@ -343,31 +292,13 @@ export interface NewHistoryEntry {
   undoesLogPosition?: number | undefined;
 }
 
-/**
- * Prisma's `InputJsonValue` will not take an arbitrary typed object, and the
- * usual `as unknown as` asserts precisely what nobody checked. A round trip
- * through JSON checks it instead — same reasoning as `designs.ts`.
- */
+/** A round trip rather than `as unknown as`, for `designs.ts`'s reason. */
 const toJsonValue = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 /**
- * Append entries to a design's log, assigning positions and stamping the author.
- *
- * **Takes a transaction client**, because this must land with the design write
- * or not at all: a log that is ahead of or behind the `design` column produces a
- * revert that lands somewhere nobody asked for. `designs.ts`'s `saveDesign` is
- * the only caller.
- *
- * Positions are assigned here rather than trusted from the client. `designAfter`
- * is the design each entry produced, needed only for the snapshot rows — the
- * caller has them from the same replay it already did.
- */
-/**
- * What a write assigned, for the caller to relay.
- *
- * `createdAt` is serialised here rather than handed on as a `Date`, because
- * everything downstream of this is either a Server Action boundary or a socket
+ * What a write assigned, for the caller to relay. `createdAt` is serialised
+ * here because everything downstream is a Server Action boundary or a socket
  * payload, and both want a string.
  */
 export interface PersistedRow {
@@ -375,6 +306,14 @@ export interface PersistedRow {
   createdAt: string;
 }
 
+/**
+ * Append entries to a design's log, assigning positions and stamping the author.
+ *
+ * **Takes a transaction client**, because this must land with the design write
+ * or not at all: a log ahead of or behind the `design` column produces a revert
+ * that lands somewhere nobody asked for. Positions are assigned here rather
+ * than trusted from the client.
+ */
 export async function appendHistory(
   tx: Pick<PrismaClient, "designHistoryEntry">,
   designId: string,
@@ -391,18 +330,16 @@ export async function appendHistory(
   });
   const startAt = (tip?.logPosition ?? 0) + 1;
 
-  // `createManyAndReturn` rather than `createMany`: the relay reports what
-  // Postgres assigned, and `createdAt` is Postgres's to assign. Without the
-  // returned rows the only timestamp available is the sender's own clock, which
-  // would make a peer's live history panel disagree with the same panel after a
-  // reload.
+  // `createManyAndReturn` rather than `createMany`: without the returned rows
+  // the only timestamp available is the sender's clock, which would make a
+  // peer's live history panel disagree with the same panel after a reload.
   const created = await tx.designHistoryEntry.createManyAndReturn({
     select: { logPosition: true, createdAt: true },
     data: entries.map((entry, index) => {
       const logPosition = startAt + index;
       const before = designBefore[index];
       // Position 1 always carries one, which is what makes "the design as
-      // created" reachable at all — see this file's note on the convention.
+      // created" reachable at all.
       const isSnapshotPosition = logPosition === 1 || logPosition % SNAPSHOT_INTERVAL === 0;
 
       return {

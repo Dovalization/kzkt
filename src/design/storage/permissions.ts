@@ -1,16 +1,5 @@
 import type { CollaboratorRole, DesignVisibility } from "@prisma/client";
 
-/**
- * Who besides the owner can reach a design, computed from the same three
- * ingredients every access check below needs: the design's own
- * owner/visibility/publicRole, and the caller's row (if any) in
- * `DesignCollaborator`. Pure and DB-free on purpose — every branch is a unit
- * test, not an integration test.
- *
- * `"editor"` is treated as a strict superset of `"viewer"` everywhere this is
- * consumed (`prisma/schema.prisma`'s own doc comment on `CollaboratorRole`),
- * so this returns the caller's ceiling rather than two separate booleans.
- */
 export type DesignRole = "owner" | "editor" | "viewer";
 
 export interface DesignAccessRecord {
@@ -24,6 +13,13 @@ export interface CollaboratorGrant {
   role: CollaboratorRole;
 }
 
+/**
+ * The caller's ceiling on a design, or `null` for no access at all. Returns one
+ * role rather than two booleans because `"editor"` is a strict superset of
+ * `"viewer"` everywhere this is consumed (`prisma/schema.prisma`).
+ *
+ * Pure and DB-free on purpose: every branch is a unit test.
+ */
 export function designRoleFor(
   userId: string | null,
   design: DesignAccessRecord,
@@ -34,11 +30,9 @@ export function designRoleFor(
   const grant = userId === null ? undefined : collaborators.find((c) => c.userId === userId);
   if (grant !== undefined) return grant.role;
 
-  // `publicRole` is only ever set alongside `visibility: "public"` — checking
-  // it alone would be enough, but the schema's own doc comment on
-  // `DesignVisibility` calls it "meaningless otherwise", so this makes the
-  // dependency explicit rather than trusting a column that isn't the source
-  // of truth for it.
+  // Checking `publicRole` alone would be enough, since it is only ever set
+  // alongside `visibility: "public"` — spelled out rather than trusting a
+  // column the schema itself calls meaningless otherwise.
   if (design.visibility === "public" && design.publicRole !== null) return design.publicRole;
 
   return null;

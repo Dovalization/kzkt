@@ -2,24 +2,15 @@ import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 
 /**
- * The invariants `applyCommand` maintains, written down once so they can be
- * checked instead of assumed.
+ * The invariants `applyCommand` maintains, checked rather than assumed.
  *
- * These are not schema work, for two reasons. Every problem below is
- * well-shaped — a node naming a component that does not exist is a perfectly
- * good string, an edge pointing at a deleted node is a perfectly good reference
- * — so Zod parses all of them happily. And resolving component ids needs the
- * registry, which `engine/` may not load; it arrives as an argument, and a
- * schema has nowhere to put one.
+ * A function rather than schema checks, unlike the registry's: every problem
+ * here is well-shaped enough for Zod to parse happily, and resolving component
+ * ids needs a registry that arrives as an argument — which a schema has nowhere
+ * to put. `docs/SCHEMA.md` has the contrast.
  *
- * The failure this exists to prevent is the one the seed design shipped with:
- * it named `client` where the registry id is `traffic.client`, and because
- * nothing resolved component ids yet, every test passed. It would have
- * surfaced in the solver as a node with no capacity — a `NaN` three layers from
- * its cause.
- *
- * Run it where a design enters the system: load, import, paste. Not after every
- * command — the reducer is what keeps these true, and this is what proves it.
+ * Run where a design enters the system — load, import, paste — not after every
+ * command. The reducer is what keeps these true; this is what proves it.
  */
 export interface IntegrityProblem {
   /** The offending id, so a caller can highlight it rather than just report it. */
@@ -69,10 +60,8 @@ const nodeProblems = (
   );
 
 /**
- * A port key that resolves to nothing is checked here because drag-from-port is
- * how nodes get added, so these strings are written by the tool far more often
- * than by a human — and a typo in generated wiring is the kind that survives
- * review.
+ * Checked because drag-from-port is how nodes get added, so these strings are
+ * written by the tool far more often than by a human.
  */
 const portProblems = (
   design: Design,
@@ -143,10 +132,8 @@ const groupProblems = (design: Design): IntegrityProblem[] => {
 };
 
 /**
- * Every problem at once, rather than the first.
- *
- * A design that fails one of these usually fails several — a mistyped component
- * id is rarely alone — and reporting them one reload at a time turns a single
+ * Every problem at once rather than the first: a design that fails one of these
+ * usually fails several, and reporting them one reload at a time turns a single
  * fix into a queue.
  */
 export function findIntegrityProblems(

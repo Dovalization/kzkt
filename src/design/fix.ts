@@ -12,46 +12,11 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "@/simulat
 import type { ResolvedCapacity } from "@/simulation/solver/node";
 
 /**
- * Resolves a `Rule.fix` against one subject of a fired finding into the
- * `Command`s that clear it — more than one only when a single subject needs
- * more than one field changed, which the leader bound forces on a sharded
- * datastore (`docs/MILESTONE-13.md`): `replicas` alone cannot clear
- * `utilisation` past `shardCount × rpsPerReplica` no matter how high it
- * goes, so the fix raises `shardCount` too.
- *
- * Deliberately narrow: only `replicas` on a node and `mode`/`fanout`/
- * `timeoutMs` on an edge are wired, because those are the only fields the
- * six rules with a `fix` name as of `docs/MILESTONE-12.md`. A fix naming
- * anything else throws rather than guessing a `Command` shape for it — the
- * same posture `kubernetes-import`'s `componentIdFor` already takes toward a
- * resource it cannot confidently map.
- *
- * Pure and headless, matching `diff.ts`'s own precedent one file over: the
- * caller already has a fired `Finding` in hand, and every mechanism here
- * reads only what it needs to compute the `Command`s that would clear it —
- * never `evaluateRules`. Most of it also never calls `solve()`.
- * `resolveCapacity` resolves a node's DECLARED capacity from its params,
- * the identical pure lookup `matchesNode` already does for every
- * solved-state predicate. `capacityForUtilisation`/`capacityForTimeoutRate`
- * read the `solution` argument's already-computed `offeredRps` once, then
- * search a LOCAL, pure capacity formula for the minimum `replicas` that
- * clears the boundary — evaluating that formula many times is not the same
- * thing as calling `solve()` once. `capacitySearch` is the one exception:
- * `amplification` is a genuine fixed-point output with no local formula to
- * search instead, so it builds a candidate `Design` through the real
- * `Command`s this fix would issue and calls `solve()` on it directly, once
- * per candidate the search tries.
- */
-
-/**
- * Thrown only for "the search exhausted its bound without clearing" — every
- * other throw in this file means a rule declares a `fix` shape `resolveFix`
- * was never taught to build, an authoring bug in the rule itself. This one
- * means the mechanism worked and correctly found nothing capacity can do,
- * `docs/MILESTONE-13.md`'s own tested case for both `datastore.hot-partition`
- * and `breaker.would-be-tripping`. A caller resolving a fix on a user's
- * behalf — `fix-preview.tsx` — needs to tell those apart: one is a message
- * worth showing, the other is a bug worth crashing loudly over.
+ * Thrown only for "the search exhausted its bound without clearing". Every
+ * other throw here means a rule declares a `fix` shape this file was never
+ * taught to build — an authoring bug. A caller resolving a fix on a user's
+ * behalf (`fix-preview.tsx`) has to tell the two apart: one is a message worth
+ * showing, the other is a bug worth crashing loudly over.
  */
 export class FixUnreachable extends Error {}
 
@@ -63,20 +28,12 @@ const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: s
 };
 
 /**
- * The raw predicate `match` already states for `field` — read once and used
- * for two things: computing the clearing value, and (for `mode`, which
- * carries no numeric boundary) knowing what the "other" value even is.
- *
- * Only meaningful when a fix's clearing value is derived from `match`
- * itself (Tier 1a). A Tier 1b fix's `field` (`timeoutMs`) deliberately does
- * not appear in `match` at all — the rule states `hasTimeout: false`, a
- * presence check on a different field name — so this is never called for
- * those two rules; `resolveFix` reads `fix.valueFrom` instead.
+ * The raw predicate `match` already states for `field`. Only meaningful when a
+ * fix derives its clearing value from `match` itself — a fix with a `valueFrom`
+ * names a field the rule's `match` need not mention at all.
  *
  * `Record<string, unknown>` rather than a typed lookup because `field` is an
- * author-supplied string, not a literal this function knows ahead of time —
- * the same dynamism `EdgePredicate`'s own shape does not need, since a rule
- * writes `mode: sync` directly rather than through a path.
+ * author-supplied string, not a literal known ahead of time.
  */
 const predicateValueFor = (rule: Rule, field: string): unknown => {
   const { match } = rule;
@@ -110,11 +67,8 @@ const predicateValueFor = (rule: Rule, field: string): unknown => {
 };
 
 /**
- * The boundary on the non-matching side of a predicate `match` already
- * states — never a guess, and never a value invented beyond what the rule
- * itself already committed to. Only `eq`/`gt` exist across every fix shipped
- * so far; anything else is a rule this mechanism was never taught to clear,
- * and it says so rather than picking a boundary that might not.
+ * The boundary on the non-matching side of a predicate the `match` already
+ * states — never a value invented beyond what the rule committed to.
  */
 const clearingNumericValue = (value: unknown, field: string): number => {
   const bounds: NumericPredicate =
@@ -136,11 +90,10 @@ const clearingNumericValue = (value: unknown, field: string): number => {
 };
 
 /**
- * The boundary a `NumericPredicate` states, for a caller doing its own
- * algebra to approach it from below — distinct from `clearingNumericValue`,
- * which names the next DISCRETE value past a static boundary. `utilisation`
- * is a continuous ratio: there is no "next value," only the threshold
- * itself. Only `gte`/`gt` exist across every rule this reads today.
+ * The boundary a `NumericPredicate` states, for a caller doing its own algebra
+ * to approach it from below — distinct from `clearingNumericValue`, which names
+ * the next DISCRETE value past a boundary. `utilisation` is a continuous ratio:
+ * there is no "next value", only the threshold itself.
  */
 const upperBoundOf = (value: unknown, field: string): number => {
   if (typeof value !== "object" || value === null) {
@@ -156,23 +109,15 @@ const upperBoundOf = (value: unknown, field: string): number => {
 };
 
 /**
- * `capacityFrom`'s own effectiveRps formula (`src/simulation/solver
- * /node.ts`), replayed for a hypothetical `replicas`/`shardCount` rather
- * than a node's declared ones — the one piece of capacity arithmetic every
- * capacity-based fix in this file evaluates a candidate against. Never calls
- * `solve()`: every input is either declared capacity or a value already
- * read from the current solution.
+ * `capacityFrom`'s own effectiveRps formula (`simulation/solver/node.ts`),
+ * replayed for a hypothetical `replicas`/`shardCount` rather than a node's
+ * declared ones.
  *
- * The `shardCount > 1` branch matters on its own: an unsharded component
- * (`shardCount: 1`) scales linearly with `replicas` forever, no leader
- * bound at all. Capping `evenKeyRps` at `min(replicas, shardCount) ×
- * rpsPerReplica` unconditionally — an earlier version of this file did —
- * silently caps an ordinary service's capacity at one replica's worth for
- * any `replicas` beyond 1, since `min(replicas, 1)` is `1` regardless of
- * how large `replicas` gets. `datastore.hot-partition` never exercises this
- * gap (`skewPenalty` structurally cannot fire on a `shardCount: 1` node —
- * see below), which is how it shipped unnoticed; `capacityForTimeoutRate`,
- * whose callee is any archetype at all, would have hit it immediately.
+ * The `shardCount > 1` guard is load-bearing, not tidiness: capping
+ * `evenKeyRps` unconditionally — as an earlier version did — pins an unsharded
+ * component at one replica's worth of capacity for any `replicas` beyond 1,
+ * since `min(replicas, 1)` is `1`. `datastore.hot-partition` cannot exercise
+ * that gap, which is how it shipped unnoticed.
  */
 const effectiveRpsFor = (
   resolved: ResolvedCapacity,
@@ -218,16 +163,13 @@ const smallestClearing = (
   return bisect(from, upper);
 };
 
-/** Large enough that reaching it means a fix is genuinely out of capacity's
- *  reach, not that the search gave up early — `smallestClearing`'s doubling
- *  gets here in under twenty evaluations regardless of the starting point. */
+/** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
 
 /**
- * What a capacity search concluded. The param key travels with the shard
- * count rather than being re-derived where the command is built, because it
- * is the thing that had to exist before the search was allowed to propose a
- * shard move at all.
+ * What a capacity search concluded. The param key travels with the shard count
+ * rather than being re-derived at the command site, because its existence is
+ * what allowed the search to propose a shard move at all.
  */
 interface CapacityFix {
   replicas: number;
@@ -235,16 +177,13 @@ interface CapacityFix {
 }
 
 /**
- * The param key that feeds a solver field on this component, or `undefined`
- * if none does.
+ * The param key that feeds a solver field on this component, or `undefined`.
  *
- * A `setParam` command names a PARAM key, and `affects` is the only thing that
- * says which key feeds which solver field. Both shard-raising sites here used
- * to spell the literal `"shardCount"` — correct for three of the four sharded
- * components and wrong for `stream.log`, whose dial is `partitions`. Since
- * `overriddenCapacity` only walks keys the component declares, that literal
- * would have written a param nobody reads: a fix that reports success and
- * changes nothing.
+ * A `setParam` names a PARAM key, and `affects` is the only thing saying which
+ * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
+ * `stream.log`, whose dial is `partitions`, and since `overriddenCapacity`
+ * walks only declared keys it would write a param nobody reads — a fix that
+ * reports success and changes nothing.
  */
 const paramKeyAffecting = (
   component: ComponentDef | undefined,
@@ -254,26 +193,14 @@ const paramKeyAffecting = (
     ?.key;
 
 /**
- * The search shape every capacity-based fix in this file shares: unbounded
- * if the node isn't sharded at all, `replicas` alone below the leader
- * bound, `replicas = shardCount = N` jointly past it — raising `shardCount`
- * changes `hottestShardShare` too (a bigger key space dilutes the hot key's
- * share toward `keySkew`, never below it), so both move together rather
- * than as two independent searches. `clearsAt(replicas, atShardCount)` is
- * the one thing that differs between fixes; everything about WHERE to
- * search is identical.
+ * The search shape every capacity-based fix here shares: unbounded if the node
+ * is not sharded, `replicas` alone below the leader bound, `replicas =
+ * shardCount = N` jointly past it — raising `shardCount` moves
+ * `hottestShardShare` too, so the two cannot be searched independently.
+ * `clearsAt` is the only thing that differs between fixes.
  *
- * `shardParamKey` is what makes the joint branch legal. Every sharded
- * component in the corpus does expose a param reaching `shardCount` today, so
- * this guard is defensive rather than load-bearing — but nothing requires one,
- * and a component that declares `capacity.sharding` with no such param would
- * otherwise get a proposal it has no way to apply. Past the leader bound with
- * no key, the honest answer is that there is no fix within reach, which is the
- * same answer the search already gives when the numbers cannot clear.
- *
- * The bug that motivated this was the key itself, not the absence of one:
- * `stream.log` spells its dial `partitions`, and a hardcoded `"shardCount"`
- * wrote a param it does not declare.
+ * Without a `shardParamKey` the joint branch has no command to issue, so the
+ * honest answer past the leader bound is that no fix is within reach.
  */
 const searchCapacity = (
   rule: Rule,
@@ -308,18 +235,13 @@ const searchCapacity = (
 };
 
 /**
- * The minimum `replicas` — and, past the leader bound, `shardCount` too —
- * that brings a node's `utilisation` under the boundary its own rule
- * states. Reads the currently solved `offeredRps` once, safe here unlike
- * Tier 1b's rejected solved-p99 idea: `offeredRps` is upstream-determined,
- * not inflated by this node's own saturation. `docs/MILESTONE-13.md` has
- * the derivation.
+ * The minimum `replicas` — and, past the leader bound, `shardCount` too — that
+ * brings a node's `utilisation` under the boundary its rule states.
  *
- * `skewPenalty` never enters this: it reduces to `1 + keySkew ×
- * (shardCount − 1)`, independent of `replicas` entirely, so capacity can
- * only ever clear the `utilisation` conjunct — never the `skewPenalty` one,
- * which `keySkew` alone moves, and `keySkew` is off-limits as a fix
- * (asserted the same way `hitRate` is).
+ * Reading the solved `offeredRps` once is safe because it is
+ * upstream-determined, not inflated by this node's own saturation.
+ * `docs/MILESTONE-13.md` has the derivation, and why capacity can never clear
+ * the `skewPenalty` conjunct.
  */
 const capacityForUtilisation = (
   rule: Rule,
@@ -358,39 +280,14 @@ const capacityForUtilisation = (
 };
 
 /**
- * The minimum `replicas` on an edge's `to` node — and, past the leader
- * bound, `shardCount` too — that brings the edge's own `timeoutRate` under
- * the boundary its rule states.
+ * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * `shardCount` too — that brings the edge's own `timeoutRate` under the
+ * boundary its rule states. Searched rather than inverted: every stage is easy
+ * to evaluate forward, hard to invert as one expression, and the composition
+ * stays monotonic (`docs/MILESTONE-13.md`).
  *
- * Unlike `capacityForUtilisation`, there is no one clean formula to invert:
- * a node's own latency is `min(serviceTime × congestion, serviceTime +
- * drainTime)` — a bounded queue's drain-time cap, piecewise — before
- * `exceedance`'s log-normal survival function turns that into a timeout
- * rate. `docs/MILESTONE-13.md` has the reasoning for searching this rather
- * than inverting it symbolically: every stage is easy to evaluate FORWARD,
- * hard to invert as one expression, and the composed function is still
- * monotonic — more capacity never raises a timeout rate — so
- * `smallestClearing` finds the answer the same way bisection finds a root
- * with no formula for one.
- *
- * Two preconditions keep the currently-solved `offeredRps` valid across
- * every candidate this searches — the same reasoning that kept a saturated
- * callee's SOLVED p99 out of Tier 1b's timeout fix, generalized to two ways
- * a fixed `offeredRps` can quietly stop being true:
- *
- * - The callee must have no wait-eligible outgoing edge of its own
- *   (`isWaitEligible`). A callee that itself waits on something downstream
- *   has latency this fix cannot attribute — capacity here might not be
- *   where it is needed.
- * - The edge must declare no retry. A retried edge's offered load falls as
- *   the callee's failure rate falls, which is exactly the feedback loop
- *   `solve.retry-storm` is scoped to search over instead.
- *
- * Both throw rather than guess. A third precondition is narrower but real:
- * `timeoutMs` must be declared uniformly, not per segment — the solved
- * `timeoutRate` this rule reads is attempt-weighted across segments, and
- * inverting that against several different declared thresholds at once
- * is not built.
+ * The three guards below all protect one assumption — that the solved
+ * `offeredRps` stays true across every candidate searched.
  */
 const capacityForTimeoutRate = (
   rule: Rule,
@@ -441,12 +338,9 @@ const capacityForTimeoutRate = (
   const boundary = upperBoundOf(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(callee, components.get(callee.component));
 
-  // `capacityFrom`'s own capacity math feeds `queueingFactor`'s congestion
-  // multiplier and the drain-time cap `walkNode` (`graph.ts`) computes for a
-  // bounded queue, replayed here for a candidate rather than for the
-  // callee's declared numbers. `shedAbove` still applies: a shedding node's
-  // SERVED rate — not its offered one — sets the operating point, exactly
-  // as it does in the real walk.
+  // `walkNode`'s own congestion multiplier and bounded-queue drain cap
+  // (`graph.ts`), replayed for a candidate. `shedAbove` still applies: a
+  // shedding node's SERVED rate sets the operating point, as in the real walk.
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const effectiveRps = effectiveRpsFor(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
@@ -474,39 +368,15 @@ const capacityForTimeoutRate = (
 };
 
 /**
- * The minimum `replicas` on an edge's `to` node — and, past the leader
- * bound, `shardCount` too — that brings the edge's own `amplification`
- * under the boundary its rule states.
+ * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * `shardCount` too — that brings the edge's own `amplification` under the
+ * boundary its rule states.
  *
- * The one `valueFrom` kind that calls `solve()`. `amplification`
- * (`src/simulation/solver/edge.ts`, `attemptedRps / baseRps`) is a genuine
- * fixed-point output: retried load raises offered load, which raises
- * failure rate, which raises retries. There is no algebraic shortcut and no
- * local formula to search instead — through a cycle Phase 2 built
- * specifically because it doesn't have one. So `clearsAt` builds a
- * candidate `Design` through the exact `Command`s this fix would issue
- * (`applyCommands`, the same mutation path a hand-made edit takes) and
- * calls the real `solve()` on it, reusing `searchCapacity`'s shardCount-aware
- * three-phase search shape unchanged — only how a candidate is evaluated
- * differs from the other two capacity fixes, not where the search looks.
- *
- * Assumed monotonic — more capacity on the saturated callee strictly
- * reduces its own failure rate, hence the retries landing back on it, hence
- * `amplification` — confirmed by a test against real solved numbers, not
- * asserted here. A candidate that leaves the solve unsettled (still
- * converging, oscillating, or growing without bound) is never treated as
- * clearing: `amplification` at an unsettled solve is the last pass, not a
- * fixed point, the same reasoning the rule's own `supersededBy` already
- * applies to the un-searched case.
- *
- * Neither precondition the other two capacity fixes need applies here. "No
- * downstream wait on the callee" existed because a hand-rolled local
- * formula cannot attribute latency past one node — a real `solve()` call
- * walks the whole graph correctly regardless of how deep the callee's own
- * dependencies go. "No retry on the fixed edge" existed to keep a
- * local formula's fixed-`offeredRps` assumption valid — `solve()` has no
- * such assumption to protect, and retries are the entire reason this rule
- * fires in the first place.
+ * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
+ * fixed-point output with no local formula to search instead, so a candidate is
+ * evaluated by building the design this fix would produce and solving it.
+ * `docs/MILESTONE-13.md` has why the other two fixes' preconditions do not
+ * apply here, and why an unsettled solve never counts as clearing.
  */
 const capacitySearch = (
   rule: Rule,
@@ -554,15 +424,9 @@ const capacitySearch = (
 };
 
 /**
- * The one value source Tier 1b needs — the edge's `to` node's own DECLARED
- * `serviceTimeMs`, never solved state. A saturated callee's SOLVED p99 is
- * exactly what this rule fires on, so deriving a protective timeout from it
- * would set the bound to "however slow it is while broken." The declared
- * number — `resolveCapacity`'s pure resolution of the component default
- * against the node's own params, the identical lookup a solved-state
- * predicate never touches — is the callee's healthy latency, independent of
- * current load. `docs/MILESTONE-12.md`'s step 0 has the full reasoning for
- * why this replaced the solved-p99 idea the doc first proposed.
+ * The edge's `to` node's own DECLARED `serviceTimeMs`, never solved state: a
+ * saturated callee's solved p99 is exactly what this rule fires on, so a
+ * timeout derived from it would be set to "however slow it is while broken".
  */
 const calleeServiceTime = (
   valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "calleeServiceTime" }>,
@@ -591,9 +455,7 @@ const calleeServiceTime = (
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
 };
 
-/** The node or edge a fix actually mutates, resolved from one subject of the
- *  fired finding rather than from the rule in the abstract — the same
- *  subject named in `Finding.subjects`. */
+/** The node or edge a fix mutates, resolved from one subject of the fired finding. */
 const resolveMutationTarget = (
   rule: Rule,
   subject: FindingSubject,
@@ -665,8 +527,7 @@ export const resolveFix = (
           return capacitySearch(rule, subject, design, components, input);
         default:
           // `calleeServiceTime` is the only remaining kind, and it names
-          // `timeoutMs`, not `replicas` — a rule combining `field: replicas`
-          // with it is a rule this mechanism was never taught to clear.
+          // `timeoutMs` rather than `replicas`.
           throw new Error(
             `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
           );
@@ -739,21 +600,13 @@ export const resolveFix = (
 
 /**
  * `resolveFix` for every subject one finding names, as the single `Command`
- * applying "the fix" for that finding actually is.
+ * that applying "the fix" for that finding actually is.
  *
- * A finding names several subjects when a rule fires on more than one node
- * or edge at once (`findings-pipeline.ts`'s own "a rule firing on four edges
- * marks all four") — the claim is one rule, not one subject, so the fix is
- * one history entry too, wrapped in `batch` rather than applied as N
- * separate edits a single undo would only half reverse. Flattened before
- * deduplicating, not just mapped: `resolveFix` itself returns more than one
- * `Command` for a single subject when the leader bound forces both
- * `replicas` and `shardCount` to move (`docs/MILESTONE-13.md`), and those
- * belong in the same flat, deduplicated list a two-subject finding already
- * produces — not nested inside it. `cache.single-instance` firing on two
- * edges out of the same under-replicated cache resolves to the identical
- * `setReplicas` twice, and applying it once is the honest description of
- * what happened.
+ * One rule firing on four edges is one claim, so it is one history entry —
+ * `batch`, rather than N edits a single undo would only half reverse.
+ * Flattened before deduplicating because `resolveFix` returns more than one
+ * command for a single subject when the leader bound forces `shardCount` to
+ * move too, and two subjects can resolve to the identical `setReplicas`.
  */
 export const resolveFixForFinding = (
   rule: Rule,

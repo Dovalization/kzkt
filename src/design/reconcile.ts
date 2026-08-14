@@ -7,29 +7,15 @@ import type { Design } from "@/design/design";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
- * Reconciling what this client believes with what the server said.
+ * Reconciling what this client believes with what the server said: take the
+ * state and one thing that arrived, return the patch it implies or `null` for
+ * nothing to do. Pure, so the subtlest logic in the document can be read and
+ * tested without a store.
  *
- * Four functions, near enough one shape: take the state and one thing that
- * arrived, return the patch it implies, or `null` for nothing to do. Pure, so
- * the subtlest logic in the document — renumbering local work around somebody
- * else's edit, and taking back an edit the room refused — can be read and
- * tested without a store. `reseededPatch` is the odd one and never returns
- * `null`: it replaces rather than reconciles, and its caller has already
- * decided the server is ahead.
- *
- * Split out of `store.ts` when that file reached its size budget. The type-only
- * import back from `store.ts` is a cycle TypeScript erases; the two VALUE
- * imports are pure selectors that live there because every other reader of them
- * does.
+ * The type-only import back from `store.ts` is a cycle TypeScript erases.
  */
 
-/**
- * The patch a save's returned rows produce: what is durable, and what to relay.
- *
- * Pure and module-level for the same reason `confirmedPatch` and
- * `rollbackPatch` are — the pairing of a position to the ref its command went
- * out under is worth reading on its own, and the factory has a size budget.
- */
+/** The patch a save's returned rows produce: what is durable, and what to relay. */
 export const persistedPatch = (
   state: DesignStoreState,
   rows: readonly PersistedRow[],
@@ -65,14 +51,12 @@ export const persistedPatch = (
 };
 
 /**
- * The patch that adopts a document from the server wholesale.
+ * The patch that adopts a document from the server wholesale. Everything
+ * provisional goes, because the stacks point at positions this log does not
+ * have and the previews were never ours.
  *
- * The recovery of last resort — a resume gap wider than the replay buffer, or a
- * save refused as stale. Everything provisional goes, because the stacks point
- * at positions this log does not have and the previews were never ours.
- *
- * Never `null`: unlike the three below it this is not reconciliation but
- * replacement, and the caller has already decided the server is ahead.
+ * Never `null`: this replaces rather than reconciles, and the caller has
+ * already decided the server is ahead.
  */
 export const reseededPatch = (
   state: DesignStoreState,
@@ -112,22 +96,13 @@ export const reseededPatch = (
 /**
  * The patch that takes back this client's unsaved edits to one node, or `null`
  * when there is nothing safe to take back.
- *
- * Pure and module-level so the reversal can be read without a store, and so
- * `createDesignStore` stays inside its size budget.
  */
 export const rollbackPatch = (
   state: DesignStoreState,
   nodeId: string,
 ): Partial<DesignStoreState> | null => {
-  /*
-   * The trailing run of my unsaved edits claiming this node.
-   *
-   * Trailing because removing from the middle would leave a hole in a log
-   * that has to stay dense for `designAt` to slice it. In practice the
-   * denial lands within a Redis round trip of the first mutation, so this
-   * is one entry — usually the coalesced whole of a drag.
-   */
+  // The TRAILING run of my unsaved edits claiming this node: removing from the
+  // middle would leave a hole in a log that has to stay dense for `designAt`.
   const unsaved = pendingHistory(state);
   const keep = unsaved.filter((entry) => !claimedNodesOf(entry.command).includes(nodeId));
   const trailing = unsaved.slice(keep.length);
@@ -135,9 +110,8 @@ export const rollbackPatch = (
     trailing.length === 0 ||
     trailing.some((entry) => !claimedNodesOf(entry.command).includes(nodeId))
   ) {
-    // Somebody else's edit is interleaved with mine, so taking mine out
-    // would renumber theirs. Left standing and said out loud rather than
-    // half-done: the save will be refused and the reload will settle it.
+    // Somebody else's edit is interleaved with mine, so taking mine out would
+    // renumber theirs. Left standing rather than half-done.
     if (trailing.length > 0) {
       console.warn(`rollbackDenied: "${nodeId}" is not the tail of this client's edits`);
     }
@@ -172,26 +146,22 @@ export const rollbackPatch = (
  * The patch that files one persisted entry, making room for local work that
  * outran it — or `null` when there is nothing to do.
  *
- * Pure and module-level so the renumbering can be read and tested without a
- * store, and so `createDesignStore` stays inside its size budget.
+ * Local positions are provisional: a dispatch numbers its entry from what this
+ * client believes the tip is, and two people editing at once believe the same
+ * thing. When somebody else's edit lands at the position mine assumed, mine
+ * move up behind it.
  *
- * The renumbering is the part worth reading. Local positions are provisional:
- * a dispatch numbers its entry from what this client believes the tip is, and
- * two people editing at once both believe the same thing. When somebody
- * else's edit lands at the position mine assumed, mine move up behind it.
- *
- * That is a rebase of NUMBERS, not of content — the commands themselves
- * commute, which is what step 5's locks are for. It is also what keeps
- * `expectedTip` correct: after this, `pendingHistory` starts one past what
- * the server actually holds, so the next save is not spuriously stale.
+ * A rebase of NUMBERS, not of content — the commands themselves commute, which
+ * is what the locks are for. It is also what keeps `expectedTip` correct, so
+ * the next save is not spuriously stale.
  */
 export const confirmedPatch = (
   state: DesignStoreState,
   entry: PersistedCommand,
 ): Partial<DesignStoreState> | null => {
-  // Mine. A save that succeeded proves the position I assumed was right —
-  // `expectedTip` would have refused it otherwise — so `markPersisted` has
-  // already done everything there is to do.
+  // Mine, and `markPersisted` has already filed it. A save that succeeded
+  // proves the position I assumed was right, or `expectedTip` would have
+  // refused it.
   if (state.ownRefs.has(entry.ref)) return null;
 
   const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
@@ -231,18 +201,15 @@ export const confirmedPatch = (
           command: entry.command,
           label: entry.label,
         },
-        // A moved entry keeps its snapshot: that snapshot is the design AFTER
-        // its own command, which is a fact about the command and not about
-        // the number in front of it.
+        // A moved entry keeps its snapshot: that is a fact about the command,
+        // not about the number in front of it.
         ...state.history.slice(persistedCount).map(renumber),
       ],
       persistedThrough: entry.logPosition,
       // The stacks point at positions, so they move with them.
       undoable: state.undoable.map(renumber),
       redoable: state.redoable.map(renumber),
-      // And so do the refs — they are how a save reports which edit each
-      // position belongs to, so a ref left pointing at the old number would
-      // make the relay name somebody else's entry.
+      // And so do the refs, or the relay would name somebody else's entry.
       ownRefs: new Map(
         [...state.ownRefs].map(([ref, at]) => [ref, at > state.persistedThrough ? at + shift : at]),
       ),

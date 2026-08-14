@@ -2,26 +2,16 @@ import { parseAllDocuments } from "yaml";
 import { z } from "zod";
 
 /**
- * The Kubernetes resource subset this importer reads, and nothing past it.
- *
- * Not a Kubernetes API client — no `apiextensions`, no CRDs, no admission
- * webhooks. Four kinds, and only the fields the rest of the pipeline actually
- * consumes: enough to place a workload, size it, and connect it to what routes
- * traffic to it. Zod strips unknown keys by default, so a real-world manifest
- * carrying a hundred fields this schema never names still parses — it just
+ * The Kubernetes resource subset this importer reads, and nothing past it — not
+ * an API client. Four kinds, and only the fields the pipeline consumes; Zod
+ * strips unknown keys, so a real manifest carrying a hundred others parses and
  * contributes nothing beyond what is declared here.
  *
- * `yaml` is already a dependency (`scripts/build-registry.ts` uses it to read
- * the registry itself), but that use is deliberately build-time only — the
- * comment on `registry/yaml.ts` says the browser must never reach it, so the
- * ~40KB parser stays out of the client bundle. This module breaks that
- * pattern on purpose: invariant 12 promises the canvas works with no network
- * at all, and an uploaded manifest set has no build step to parse it ahead of
- * time — parsing has to happen in the browser, or import cannot work signed
- * out. The bundle-size cost that pattern was written to avoid is paid here
- * deliberately; Step 4 should load this module with a dynamic `import()` at
- * its one call site, so the cost is paid only by someone who opens the
- * import flow rather than by every page load.
+ * **This is the one module that ships the `yaml` parser to the browser.**
+ * Elsewhere that use is build-time only, to keep ~40KB out of the bundle
+ * (`registry/yaml.ts`), but an uploaded manifest has no build step ahead of it.
+ * `import-form.tsx` reaches this through a dynamic `import()`, so the cost
+ * falls on someone who opens the import flow rather than on every page load.
  */
 
 const K8sLabels = z.record(z.string(), z.string()).optional();

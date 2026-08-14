@@ -10,19 +10,15 @@ import type { Design, Edge, NodeInstance } from "@/design/design";
 /**
  * A `Design` built from an OTLP trace export — the same
  * `(idFactory, now, source) => result` shape `createImportedDesign`
- * (`kubernetes-import/`) already has, pure, client-safe, no store, no auth.
- * `docs/MILESTONE-10.md` has the full design; this is the assembly step
- * everything else in `otel-import/` was built to feed.
+ * (`kubernetes-import/`) has: pure, client-safe, no store, no auth.
  */
 export interface OtelImportedDesign {
   design: Design;
   /**
-   * Every unrecognized `db.system`/`messaging.system` value this batch
-   * named, as the bare value itself (`"some-future-database"`) — never a
-   * `kind/name` the way Kubernetes import reports one, because a span has no
-   * such identity, only the raw value that didn't match anything.
-   * `dependencyMappingFor` doesn't say which of the two attributes matched,
-   * so there's no key to prefix this with either.
+   * Every unrecognised `db.system`/`messaging.system` value this batch named,
+   * as the bare value (`"some-future-database"`) rather than the `kind/name`
+   * Kubernetes import reports: a span has no such identity, and
+   * `dependencyMappingFor` does not say which attribute matched.
    */
   skipped: string[];
 }
@@ -42,9 +38,8 @@ const measuredEdge = (
   to: { node: toNodeId },
   mode: "sync",
   fanout: { bySegment: { default: fanout } },
-  // The schema's first `measured` provenance entry (`docs/MILESTONE-10.md`) —
-  // every other imported field to date, Kubernetes' replica counts
-  // included, has been `derived`, never observed directly.
+  // The schema's only `measured` provenance: every other imported field,
+  // Kubernetes' replica counts included, is `derived`.
   provenance: { fanout: { source: "measured", createdAt: now() } },
 });
 
@@ -59,8 +54,8 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
 const serviceNode = (idFactory: () => string, serviceName: string): NodeInstance => ({
   id: idFactory(),
   component: DEFAULT_SERVICE_COMPONENT_ID,
-  // No signal in a trace says how many replicas serve a request — honest
-  // where Kubernetes' `spec.replicas` was a fact, not this pipeline's guess.
+  // No signal in a trace says how many replicas serve a request, where
+  // Kubernetes' `spec.replicas` was a stated fact.
   replicas: 1,
   label: serviceName,
 });
@@ -72,9 +67,8 @@ const dependencyNode = (idFactory: () => string, dependency: InferredDependency)
   label: dependency.targetName ?? dependency.system,
 });
 
-/** `InferredEdge`/`DependencyEdge` share the same `{from, to, fanout}` shape
- *  by construction — this just resolves each side's node id and drops the
- *  edge if either end never got a node (invariant 6 needs two real ones). */
+/** Drops the edge if either end never got a node — invariant 6 needs two real
+ *  ones. `InferredEdge` and `DependencyEdge` share a shape by construction. */
 const resolvedEdge = (
   idFactory: () => string,
   now: () => string,
@@ -131,8 +125,5 @@ export function createOtelImportedDesign(
     edges: [...edges, ...entryEdges],
   };
 
-  // Each entry is the bare system value (`"some-future-database"`), not
-  // `"db.system: some-future-database"` — `dependencyMappingFor` doesn't say
-  // which attribute matched, so there's no key to prefix it with.
   return { design, skipped };
 }

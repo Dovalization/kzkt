@@ -5,22 +5,12 @@ import type { SolveResult } from "@/simulation/output";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
- * What changed between two designs.
+ * What changed between two designs — computed from the designs rather than from
+ * the commands between them, so six edits that cancel out are no diff. Nothing
+ * here knows the log exists.
  *
- * Semantic rather than textual, and computed from the two designs rather than
- * from the commands between them. Replaying commands would give a narrative —
- * "added a cache, then removed it" — and the question this answers is the other
- * one: is the design different now, and how. Six edits that cancel out are no
- * diff, which is what someone comparing two points actually wants to know.
- *
- * Pure and headless, so a diff can be taken between any two designs: two points
- * in one session's history, a design and its last save, or two saved designs.
- * The store supplies the designs; nothing here knows the log exists.
- *
- * The solved `impact` block is deliberately not computed here. `solve()` needs
- * the registry, which the engine never loads — the caller pins one workload,
- * solves both sides, and attaches it. That split is also what keeps the
- * comparison ATTRIBUTABLE: both sides answer under today's traffic model, so a
+ * The solved `impact` block is attached by the caller, which is what keeps the
+ * comparison attributable: both sides answer under one pinned workload, so a
  * difference is a difference in the design and nothing else.
  */
 
@@ -38,12 +28,9 @@ const removedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<str
   [...before.keys()].filter((id) => !after.has(id));
 
 /**
- * Every key either side states, so a param going absent is a change.
- *
- * Params are sparse (invariant 3), so absence means "the registry's default is
- * in force" — a real value, and moving to or from it is a real edit. Reading
- * only `after`'s keys would report setting a param and stay silent on clearing
- * one.
+ * Every key EITHER side states: params are sparse, so absence means the
+ * registry's default is in force — a real value, and moving to or from it is a
+ * real edit. Reading only `after`'s keys would stay silent on clearing one.
  */
 const paramChangesFor = (
   before: NodeInstance,
@@ -62,14 +49,10 @@ const paramChangesFor = (
 };
 
 /**
- * The minimal patch that turns `before` into `after` — only the fields that
- * moved, with a cleared field present as `undefined`.
- *
- * That last part is the whole reason this is a patch rather than the new edge.
- * `commands.ts` reads a key present with `undefined` as "clear this" and an
- * absent key as "leave it alone", and a diff that dropped the cleared keys
- * would describe an edit that cannot be replayed: removing a timeout would read
- * as changing nothing.
+ * The minimal patch that turns `before` into `after`, with a cleared field
+ * present as `undefined` — which is the reason this is a patch rather than the
+ * new edge. Dropping cleared keys would describe an edit that cannot be
+ * replayed: removing a timeout would read as changing nothing.
  */
 const edgePatchFor = (before: Edge, after: Edge): EdgePatch => {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Edge>;
@@ -83,11 +66,8 @@ const edgePatchFor = (before: Edge, after: Edge): EdgePatch => {
 };
 
 /**
- * Items present on BOTH sides, paired.
- *
- * Both sides in hand rather than an id to look up again, which is what keeps
- * "this one is in both" a fact the compiler holds rather than a non-null
- * assertion restating what the filter above it already decided.
+ * Items present on BOTH sides, paired — so "this one is in both" is a fact the
+ * compiler holds rather than a non-null assertion at each call site.
  */
 const commonPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
@@ -105,20 +85,12 @@ const changedPairs = <T extends { id: string }>(
   commonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
 
 /**
- * Semantic, not textual — a YAML diff is useless for comparing topologies.
+ * Complete with respect to `canonicalDesignForm`, and tested as a property
+ * rather than field by field: if two designs differ in canonical form, this
+ * reports something. A diff that says "no changes" about two designs the
+ * storage layer calls different is worse than no diff.
  *
- * Complete with respect to `canonicalDesignForm`, and tested that way rather
- * than field by field: if two designs hash differently, this reports something.
- * A diff that can say "no changes" about two designs the storage layer calls
- * different is worse than no diff, because the whole point is deciding whether
- * an edit did anything.
- *
- * That property is what added `groupsChanged`. `setGroup` has been a
- * working command since Phase 0 — no UI reaches it, but the reducer and its
- * tests do — so a diff without it had a reachable hole, and the property found
- * it rather than someone remembering.
- *
- * `layout` is excluded, per invariant 11: moving a node is not a change to the
+ * `layout` is excluded, per invariant 11 — moving a node is not a change to the
  * design, and `canonicalDesignForm` drops it for the same reason.
  */
 export interface DesignDiff {
@@ -148,8 +120,8 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeGroups = byId<Group>(before.groups ?? []);
   const afterGroups = byId<Group>(after.groups ?? []);
 
-  // Nodes present on both sides, so a change is a change rather than an
-  // addition wearing one.
+  // Present on both sides, so a change is a change rather than an addition
+  // wearing one.
   const commonNodes = commonPairs(beforeNodes, afterNodes);
 
   return {
@@ -181,14 +153,9 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
 }
 
 /**
- * Whether a diff says anything at all.
- *
- * The surface needs this and so does the completeness test: "no changes" is a
- * claim, and it has to be one thing rather than seven emptiness checks written
- * out at each call site and one of them forgotten when a field is added.
- *
- * `impact` is not consulted. Two identical designs solve identically, so an
- * impact block on an empty diff says nothing changed in a longer form.
+ * Whether a diff says anything at all — one claim rather than ten emptiness
+ * checks written out at each call site, with one forgotten when a field is
+ * added. `impact` is not consulted: two identical designs solve identically.
  */
 export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.nodesAdded.length === 0 &&
