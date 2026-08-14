@@ -1090,8 +1090,13 @@ collaborators.
 
 ### Phase 17 — Presence, live cursors, and one editor per node
 
-**Scoped 2026-08-11, not started.** Full breakdown in `docs/MILESTONE-17.md`. Depends on 15
-and 16. The realtime half of the plan Phase 14 came from.
+**Scoped 2026-08-11, closed 2026-08-14.** Full breakdown in `docs/MILESTONE-17.md`. Depends on
+15 and 16. The realtime half of the plan Phase 14 came from.
+
+Two people open the same `/designs/[id]` and see each other work: cursors at 5Hz drawn in Pixi,
+a roster in the header, one editor per node, and a command dispatched in one board appearing in
+the other without a reload. Undo travels as the ordinary command Phase 15 made it, and the
+shared log Phase 16 persisted is what everybody orders against.
 
 **The transport decision is settled: Vercel WebSockets with Upstash Redis for room state**,
 chosen 2026-08-11 over PartyKit/Durable Objects. A Durable Object _is_ a room — a
@@ -1116,10 +1121,43 @@ gives up the guard that design exists for. The socket and live state go in
 `src/realtime/store.ts`, pointer-driven code in `src/realtime/interaction/` — both already
 match, and the pure half stays fenced with no exemption.
 
-Five questions remain at the gate: what a lock locks and when it is acquired (proposal: by
-entity id, on first mutation rather than on selection, since this is a tool where people look
-far more than they edit), the cursor publish budget, where a relayed command's timestamp comes
-from, whether a viewer joins the room, and what the board does when the socket drops.
+The five gate questions were answered, and one of them reversed its own proposal. **A lock is
+acquired on SELECTING, not on first mutation** — the proposal had it the other way on the
+grounds that people look more than they edit, which is true and is exactly why it was wrong:
+acquiring on the first keystroke means the keystroke is optimistic and may be taken back, where
+selecting is already the gesture that says "this one is mine". The rest: cursors at 5Hz with
+interpolation, a relayed command's position comes from Postgres rather than any clock, a viewer
+joins and is told who is present but not who they are, and a dropped socket leaves the board
+fully editable.
+
+**Eleven steps, and the last five were verification finding real defects.** Each is recorded in
+the milestone with what made it invisible, because that is the transferable part:
+
+- A `resume` sent on `onopen` was **dropped by every reconnect** — `openSession` was `async`, so
+  an adapter could not attach its listener until four Redis round trips had finished, and a
+  socket with no listener discards the event. Returning synchronously makes it unrepresentable.
+- A lock denied after an optimistic apply rolled back correctly, but **the relay had already
+  gone out**: the throttle's leading edge puts a drag's first frame on the socket immediately,
+  so the rollback reached this client and nobody else. Fixed by holding an edit off the socket
+  until its claim is answered — and the first version of that fix reintroduced the bug one layer
+  down, by clearing the claim before the callback that rolls back.
+- **Every peer wrote the whole `design` column on every edit.** Autosave could not tell a local
+  edit from a previewed remote one, and a spectator has nothing pending, so the save took a
+  no-history path with no tip check and no log entry. N−1 redundant full-row writes per edit,
+  and a row that keeps a command the log never got whenever its author's save does not land.
+- **Authorisation happened once, at the upgrade**, and a socket lives thirty minutes — so a
+  removed collaborator kept presence, cursors, locks and relay until it dropped. The heartbeat
+  re-checks the role now. Signing out is the half that cannot be enforced: sessions are JWTs, so
+  there is no server-side record to revoke, and other tabs are told over `BroadcastChannel`.
+- **An outage was indistinguishable from a refusal.** The retry ladder gave up after eighteen
+  seconds on the reasoning that a 401 stays a 401 — sound, except a failed handshake carries no
+  status, so a deploy or a sleeping laptop detached every tab permanently. A refusal is
+  established by asking over HTTP now, and nothing else ever stops trying.
+
+**Two things the phase found that are not realtime work.** Modelling KZKT itself failed on two
+missing archetypes (see "Not scheduled" below). And the renderer had no per-node z-order at all,
+which surfaced as an overlap bug the moment a context menu could reorder anything —
+`LayoutHint.layer` and per-node containers came out of that, with the reasoning in invariant 5.
 
 ## Not scheduled
 

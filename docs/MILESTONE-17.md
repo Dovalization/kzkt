@@ -1,6 +1,6 @@
 # Milestone 17 — Presence, live cursors, and one editor per node
 
-**Scoped 2026-08-11. In progress — gate settled 2026-08-12.**
+**Scoped 2026-08-11. Closed 2026-08-14 — gate settled 2026-08-12.**
 
 **Goal:** two people open the same `/designs/[id]` and see each other work. Cursors move,
 presence says who is here, a node someone is editing is visibly taken, and a command
