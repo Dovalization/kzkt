@@ -14,20 +14,20 @@ simultaneous editing starts creating collisions to audit.
 
 ## Status
 
-| Step                                                  | State       |
-| ----------------------------------------------------- | ----------- |
-| 0. Gate — the five questions below                    | settled     |
-| 1. The WebSocket route, and the Redis state behind it | done        |
-| 2. `src/realtime/` — the client seam                  | done        |
-| 2.5 Three decisions the client seam forced            | settled     |
-| 3. Presence and cursors, rendered in Pixi             | done        |
-| 4. Command relay                                      | done        |
-| 5. Node locking — the lock IS the selection           | done        |
-| 5.5 A node context menu                               | scoped      |
-| 6. Two-session verification                           | in progress |
-| 7. The resume paths, over a real socket               | done        |
-| 8. A viewer's session, and a refusal with no role     | done        |
-| 9. The denied claim, and the relay it had beaten      | done        |
+| Step                                                  | State   |
+| ----------------------------------------------------- | ------- |
+| 0. Gate — the five questions below                    | settled |
+| 1. The WebSocket route, and the Redis state behind it | done    |
+| 2. `src/realtime/` — the client seam                  | done    |
+| 2.5 Three decisions the client seam forced            | settled |
+| 3. Presence and cursors, rendered in Pixi             | done    |
+| 4. Command relay                                      | done    |
+| 5. Node locking — the lock IS the selection           | done    |
+| 5.5 A node context menu                               | scoped  |
+| 6. Two-session verification                           | done    |
+| 7. The resume paths, over a real socket               | done    |
+| 8. A viewer's session, and a refusal with no role     | done    |
+| 9. The denied claim, and the relay it had beaten      | done    |
 
 ---
 
