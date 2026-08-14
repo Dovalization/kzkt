@@ -1409,6 +1409,99 @@ describe("a node somebody else is editing", () => {
     expect(design.getState().design.nodes[0]?.replicas).toBe(9);
   });
 
+  /**
+   * A drag, in the shape `dragNodes` produces it: one `batch` of ABSOLUTE
+   * `move`s per frame, every frame folded into a single entry by a shared
+   * `coalesceKey`.
+   */
+  const dragTo = (
+    design: ReturnType<typeof store>,
+    positions: Record<string, { x: number; y: number }>,
+  ) => {
+    const label = Object.keys(positions).length > 1 ? "moved nodes" : "moved node";
+    const commands: Command[] = Object.entries(positions).map(([nodeId, to]) => ({
+      op: "move",
+      nodeId,
+      to,
+    }));
+    design.getState().dispatch({ op: "batch", label, commands }, label, {
+      coalesceKey: "one-drag",
+    });
+  };
+
+  const placed = (): Design => ({
+    ...chain(),
+    layout: { api: { x: 100, y: 100 }, client: { x: 0, y: 0 } },
+  });
+
+  /**
+   * The gate's own wording — an optimistic apply taken back by inverse — in the
+   * only shape that reaches it in practice.
+   *
+   * A denial lands within a Redis round trip of the first frame, so what is
+   * pending is one FOLDED entry rather than a run of them, and folding replaces
+   * the entry rather than appending to it: the log holds the drag's last frame
+   * and none of the ones before it. The reversal has to land where the drag
+   * STARTED, which it does only because the inverse is computed against
+   * `designAt(logPosition - 1)` — the document before the whole gesture — and
+   * not against the frame before its end.
+   *
+   * Written after an hour in two browser tabs could not settle it either way:
+   * the denial races an autosave there, while this is the same arithmetic with
+   * the race taken out.
+   */
+  it("takes back a whole coalesced drag, not just its last frame", () => {
+    const design = store(placed());
+
+    dragTo(design, { api: { x: 140, y: 100 } });
+    dragTo(design, { api: { x: 180, y: 100 } });
+    dragTo(design, { api: { x: 220, y: 100 } });
+    // One entry, not three. The fold is half of what is under test.
+    expect(design.getState().history).toHaveLength(1);
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.layout?.api).toEqual({ x: 100, y: 100 });
+    expect(design.getState().history).toEqual([]);
+    expect(design.getState().undoable).toEqual([]);
+  });
+
+  /**
+   * The same drag on a node the layout never pinned, where `move`'s inverse is
+   * `unsetLayout` rather than another `move`. Putting it back means leaving it
+   * to be laid out again, not pinning it where the auto-layout happened to
+   * place it.
+   */
+  it("takes back a drag of a node that had no hint, leaving it unplaced", () => {
+    const design = store();
+
+    dragTo(design, { api: { x: 40, y: 40 } });
+    dragTo(design, { api: { x: 80, y: 40 } });
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.layout?.api).toBeUndefined();
+  });
+
+  /**
+   * One refused member takes the whole gesture back, because a multi-node drag
+   * is one edit and `claimedNodesOf` reads a batch as claiming every node its
+   * children do. Half a drag surviving would be worse than none of it.
+   */
+  it("takes back every node a refused multi-node drag moved", () => {
+    const design = store(placed());
+
+    dragTo(design, { api: { x: 140, y: 100 }, client: { x: 40, y: 0 } });
+    dragTo(design, { api: { x: 180, y: 100 }, client: { x: 80, y: 0 } });
+
+    design.getState().rollbackDenied("api");
+
+    expect(design.getState().design.layout).toEqual({
+      api: { x: 100, y: 100 },
+      client: { x: 0, y: 0 },
+    });
+  });
+
   /** A design with no room has no locks, and must behave exactly as before. */
   it("is unaffected when there is no room", () => {
     const design = store();
