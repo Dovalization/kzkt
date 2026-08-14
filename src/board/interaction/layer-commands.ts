@@ -1,5 +1,7 @@
 import { placedNodes } from "@/board/layout";
 
+import { moveTo } from "./move-command";
+
 import type { Design } from "@/design/design";
 import type { Command } from "@/design/history";
 
@@ -74,17 +76,9 @@ const restack = (
     : Math.min(...stayingLayers) - moving.length;
 
   return {
-    commands: moving.map(({ node, position }, index): Command => {
-      // Spread first so a hint carrying renderer extras keeps them — `LayoutHint`
-      // is a loose object on purpose. `position` IS the hint when there is one, and
-      // the resolved fallback when there is not, which is why this needs no branch.
-      const hint = design.layout?.[node.id];
-      return {
-        op: "move",
-        nodeId: node.id,
-        to: { ...hint, x: position.x, y: position.y, layer: base + index },
-      };
-    }),
+    commands: moving.map(({ node, position }, index): Command =>
+      moveTo(design, node.id, position, base + index),
+    ),
     label: `${toFront ? "brought" : "sent"} ${countedAs(moving.length)} to the ${
       toFront ? "front" : "back"
     }`,

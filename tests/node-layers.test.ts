@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
+import { moveTo } from "@/board/interaction/move-command";
 import { placedNodes } from "@/board/layout";
 import { selectNodes } from "@/board/store";
 import { applyCommands } from "@/design/commands";
@@ -213,5 +214,54 @@ describe("a restack as a document edit", () => {
 
     expect(painted(reverted.design)).toEqual(painted(document));
     expect(reverted.design.layout).toEqual(document.layout);
+  });
+});
+
+/**
+ * `move` replaces the whole `LayoutHint`, so a caller that builds one from a
+ * position alone silently drops `layer`. Both callers go through `moveTo` for
+ * that reason.
+ *
+ * Found by a clarity review of `src/design/`, not by a test — dragging a node
+ * that had been brought to front dropped it behind everything again, and
+ * nothing here noticed.
+ */
+describe("moveTo", () => {
+  const placed = design({ ...FLAT, second: { x: 10, y: 20, layer: 7 } });
+
+  it("keeps the layer a node was already on", () => {
+    const moved = applyCommands(placed, [moveTo(placed, "second", { x: 40, y: 20 })]).design;
+
+    expect(moved.layout?.second).toEqual({ x: 40, y: 20, layer: 7 });
+  });
+
+  it("keeps renderer extras, since a hint is a loose object on purpose", () => {
+    const withExtras = design({ ...FLAT, second: { x: 0, y: 0, collapsed: true } as LayoutHint });
+
+    const moved = applyCommands(withExtras, [moveTo(withExtras, "second", { x: 5, y: 6 })]).design;
+
+    expect(moved.layout?.second).toMatchObject({ x: 5, y: 6, collapsed: true });
+  });
+
+  it("sets a layer when asked, which is what a restack does", () => {
+    const moved = applyCommands(placed, [moveTo(placed, "second", { x: 10, y: 20 }, 2)]).design;
+
+    expect(moved.layout?.second?.layer).toBe(2);
+  });
+
+  it("adds no layer to a node that never had one", () => {
+    const moved = applyCommands(placed, [moveTo(placed, "third", { x: 1, y: 2 })]).design;
+
+    expect(moved.layout?.third).toEqual({ x: 1, y: 2 });
+  });
+
+  /** The shape `dragNodes` builds — a batch of moves under one gesture. */
+  it("survives a whole drag, not just one frame", () => {
+    const frames = [40, 80, 120].reduce(
+      (document, x) => applyCommands(document, [moveTo(document, "second", { x, y: 20 })]).design,
+      placed,
+    );
+
+    expect(frames.layout?.second).toEqual({ x: 120, y: 20, layer: 7 });
   });
 });

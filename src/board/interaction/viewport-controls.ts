@@ -21,6 +21,7 @@ import { type DesignStore } from "@/design/store";
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { hoveredAt } from "./hover-target";
+import { moveTo } from "./move-command";
 import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
@@ -305,7 +306,8 @@ export function attachViewportControls({
     const world = projector().unprojectGround(point);
     if (!world) return;
 
-    const positions = resolvePositions(design.getState().design);
+    const dragged = design.getState().design;
+    const positions = resolvePositions(dragged);
     // By the world delta rather than snapping each node's centre to the
     // cursor, so a node grabbed by its corner keeps that grip — and every
     // dragged node keeps its own offset from the others.
@@ -315,7 +317,7 @@ export function attachViewportControls({
     const moves: Command[] = gesture.nodeIds.flatMap((nodeId) => {
       const position = positions.get(nodeId);
       return position
-        ? [{ op: "move" as const, nodeId, to: { x: position.x + deltaX, y: position.y + deltaY } }]
+        ? [moveTo(dragged, nodeId, { x: position.x + deltaX, y: position.y + deltaY })]
         : [];
     });
     if (moves.length === 0) return;
