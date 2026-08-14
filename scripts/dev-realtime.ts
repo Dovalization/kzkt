@@ -108,12 +108,18 @@ server.on("upgrade", (request, socket, head) => {
       // finished precisely so the listener can go on now — a client sends
       // `resume` the instant the handshake completes, and a frame that arrives
       // before `ws` has a listener is dropped, not queued.
-      const session = openSession(designId, self, {
-        send: (data) => {
-          ws.send(data);
+      const session = openSession(
+        designId,
+        self,
+        {
+          send: (data) => {
+            ws.send(data);
+          },
+          isOpen: () => ws.readyState === ws.OPEN,
         },
-        isOpen: () => ws.readyState === ws.OPEN,
-      });
+        // Same question the upgrade asked, asked again — see the route.
+        () => participantFor(designId, userId),
+      );
 
       ws.on("message", (data: Buffer | string) => {
         void session.receive(typeof data === "string" ? data : data.toString());

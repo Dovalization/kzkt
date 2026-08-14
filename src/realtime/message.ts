@@ -270,6 +270,17 @@ export const ServerMessage = z.discriminatedUnion("kind", [
      */
     entries: z.array(PersistedEntry),
   }),
+  /**
+   * This connection's role went away, or is no longer the one it joined with,
+   * so the socket is about to close.
+   *
+   * Sent rather than just closing, because a bare close is indistinguishable
+   * from a network drop and the client would spend its whole retry ladder
+   * finding out — several seconds of "reconnecting" for something that will
+   * never succeed. Carries no reason: whether the role was removed, downgraded
+   * or the link taken private is the owner's business, not the ex-collaborator's.
+   */
+  z.object({ kind: z.literal("revoked") }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
 

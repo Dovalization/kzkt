@@ -255,6 +255,113 @@ describe("openSession — the heartbeat", () => {
   });
 });
 
+/**
+ * Authorisation at the upgrade is a decision about a moment, and this socket
+ * lasts up to thirty minutes (`docs/MILESTONE-17.md`, step 10).
+ *
+ * So an owner who removed a collaborator, or took a public link back to
+ * private, was telling them nothing — they kept presence, cursors, locks and
+ * command relay until the socket happened to drop, and their relayed commands
+ * reached every other board on the way. The heartbeat asks Postgres again.
+ *
+ * It cannot see a sign-out: sessions are JWTs, so there is no server-side
+ * record to revoke. That half is cooperative, in the client.
+ */
+describe("openSession — access taken away mid-session", () => {
+  /** Six beats between checks, so a minute rather than every ten seconds. */
+  const REVALIDATE_AFTER = BEAT * 6;
+
+  /** What Postgres will say when the heartbeat next asks who this is. */
+  const withRole = async (answer: Participant | null, socket: RoomSocket) => {
+    const revalidate = vi.fn<() => Promise<Participant | null>>(() => Promise.resolve(answer));
+    const session = openSession(DESIGN, editor, socket, revalidate);
+    await session.ready;
+    return { session, revalidate };
+  };
+
+  it("does not ask on every beat, which would be a query per connection per ten seconds", async () => {
+    const wire = fakeSocket();
+    const { revalidate } = await withRole(editor, wire.socket);
+
+    await vi.advanceTimersByTimeAsync(BEAT * 5);
+    expect(revalidate).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(BEAT);
+    expect(revalidate).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a connection whose role is unchanged alone", async () => {
+    const wire = fakeSocket();
+    await withRole(editor, wire.socket);
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(wire.of("revoked")).toEqual([]);
+    expect(room.leave).not.toHaveBeenCalled();
+  });
+
+  it("closes a connection whose role was removed, and says so first", async () => {
+    const wire = fakeSocket();
+    await withRole(null, wire.socket);
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(wire.of("revoked")).toEqual([{ kind: "revoked" }]);
+    expect(room.leave).toHaveBeenCalledWith(DESIGN, editor.connectionId);
+  });
+
+  /** A downgrade closes too — reconnecting is how the new role is picked up. */
+  it("closes a connection downgraded to viewer", async () => {
+    const wire = fakeSocket();
+    await withRole({ ...editor, role: "viewer" }, wire.socket);
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(wire.of("revoked")).toHaveLength(1);
+    expect(room.leave).toHaveBeenCalledWith(DESIGN, editor.connectionId);
+  });
+
+  it("gives up the locks it was holding, like any other close", async () => {
+    const wire = fakeSocket();
+    const { session } = await withRole(null, wire.socket);
+    await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "acquire" }));
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(room.releaseLock).toHaveBeenCalledWith(DESIGN, "node-1", editor.connectionId);
+  });
+
+  /**
+   * A failed read is not a revocation. Postgres briefly unreachable would
+   * otherwise disconnect every editor in every room at once — an outage
+   * amplified into a stampede, to enforce a change that probably did not happen.
+   */
+  it("keeps the connection when the check itself fails", async () => {
+    const wire = fakeSocket();
+    const revalidate = vi.fn<() => Promise<Participant | null>>(() =>
+      Promise.reject(new Error("postgres is having a moment")),
+    );
+    const session = openSession(DESIGN, editor, wire.socket, revalidate);
+    await session.ready;
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(wire.of("revoked")).toEqual([]);
+    expect(room.leave).not.toHaveBeenCalled();
+  });
+
+  /** An adapter that cannot ask is no worse off than before this existed. */
+  it("beats on as before when no check was supplied", async () => {
+    const wire = fakeSocket();
+    await joined(editor, wire.socket);
+
+    await vi.advanceTimersByTimeAsync(REVALIDATE_AFTER);
+
+    expect(wire.of("revoked")).toEqual([]);
+    expect(room.heartbeat).toHaveBeenCalled();
+  });
+});
+
 describe("openSession — forwarding from the channel", () => {
   it("redacts presence on the way out, per reader", async () => {
     // One channel delivers one payload to everybody, so the rule "names only for

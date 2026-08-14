@@ -64,6 +64,18 @@ export interface RoomSession {
 const HEARTBEAT_MS = 10_000;
 
 /**
+ * How many heartbeats between asking Postgres whether this connection should
+ * still exist. Six, so a revoked role is out within a minute.
+ *
+ * Slower than the heartbeat on purpose: liveness is Redis and costs nothing,
+ * authorisation is a Postgres read and would otherwise be one query per
+ * connection every ten seconds for an answer that almost never changes. A
+ * minute is the honest trade — long enough to be cheap, short enough that
+ * "I removed them" is true before anyone asks again.
+ */
+const REVALIDATE_EVERY = 6;
+
+/**
  * Returns SYNCHRONOUSLY, and that is load-bearing.
  *
  * It used to be `async`, so an adapter could only attach its message listener
@@ -79,7 +91,39 @@ const HEARTBEAT_MS = 10_000;
  * and a frame that arrives mid-join is handled after it — so the next adapter
  * cannot get this wrong, because there is nothing left for it to remember.
  */
-export function openSession(designId: string, self: Participant, socket: RoomSocket): RoomSession {
+export function openSession(
+  designId: string,
+  self: Participant,
+  socket: RoomSocket,
+  /**
+   * Whether this person still has the role they connected with — asked again
+   * periodically, and `null` for gone.
+   *
+   * **Authorisation happens once, at the upgrade, and a socket lives up to
+   * thirty minutes.** So an owner who removes a collaborator, or takes a public
+   * link back to private, was telling them nothing: they kept presence,
+   * cursors, locks and command relay until the socket happened to drop. Their
+   * relayed commands reached every other board, and a peer's autosave could
+   * make them durable — which is the same revocation gap that showed up in
+   * `docs/MILESTONE-17.md`, step 10.
+   *
+   * Passed in rather than imported so this module keeps knowing nothing about
+   * where a role comes from — the same split that lets both adapters supply
+   * `participantFor` and neither invent its own permission model.
+   *
+   * Optional because the answer is only ever "close it", and a caller with no
+   * way to ask is no worse off than before this existed. A downgrade closes
+   * too: reconnecting picks the new role up through the path that already
+   * computes it, where mutating `self.role` live would need every branch below
+   * to be re-read for what it assumed at join.
+   *
+   * It cannot see a SIGN-OUT. Sessions are JWTs (`auth.ts`), so there is no
+   * server-side record to revoke — a signed-out cookie is gone from the
+   * browser and the token stays valid until it expires. That half is closed
+   * cooperatively, by the client dropping its own socket.
+   */
+  revalidate?: () => Promise<Participant | null>,
+): RoomSession {
   /**
    * The one piece of mutable state here, isolated behind a const-owned object
    * — the house rule for when mutation is genuinely required.
@@ -90,7 +134,9 @@ export function openSession(designId: string, self: Participant, socket: RoomSoc
     /** Entities this socket holds, so a close can let go of all of them. */
     locks: Set<string>;
     closed: boolean;
-  } = { stopSubscription: null, heartbeat: null, locks: new Set(), closed: false };
+    /** Heartbeats since the last authorisation check. */
+    beats: number;
+  } = { stopSubscription: null, heartbeat: null, locks: new Set(), closed: false, beats: 0 };
 
   const send = (message: ServerMessage) => {
     if (connection.closed) return;
@@ -187,6 +233,31 @@ export function openSession(designId: string, self: Participant, socket: RoomSoc
       for (const entityId of connection.locks) {
         void room.refreshLock(designId, entityId, self.connectionId);
       }
+
+      connection.beats += 1;
+      if (revalidate === undefined || connection.beats % REVALIDATE_EVERY !== 0) return;
+
+      void revalidate().then(
+        (still) => {
+          if (connection.closed) return;
+          // Gone, or not what they connected as. Closed rather than downgraded
+          // — see the parameter's own note.
+          if (still === null || still.role !== self.role) {
+            send({ kind: "revoked" });
+            void close();
+          }
+        },
+        () => {
+          /*
+           * A failed read is not a revocation.
+           *
+           * Postgres being briefly unreachable would otherwise disconnect every
+           * editor in every room at once — an outage amplified into a
+           * stampede, to enforce a change that probably did not happen. The
+           * next beat asks again.
+           */
+        },
+      );
     }, HEARTBEAT_MS);
   })();
 

@@ -70,14 +70,22 @@ export async function GET(_request: Request, context: RouteContext) {
     // finished precisely so the listener can go on now — a client sends `resume`
     // the instant the handshake completes, and a frame that arrives before this
     // socket has a listener is dropped, not queued.
-    const session = openSession(designId, self, {
-      send: (data) => {
-        socket.send(data);
+    const session = openSession(
+      designId,
+      self,
+      {
+        send: (data) => {
+          socket.send(data);
+        },
+        // 1 is `OPEN` — the numeric literal because this socket is the runtime's
+        // own object and does not carry the class constants a `ws` instance does.
+        isOpen: () => socket.readyState === 1,
       },
-      // 1 is `OPEN` — the numeric literal because this socket is the runtime's
-      // own object and does not carry the class constants a `ws` instance does.
-      isOpen: () => socket.readyState === 1,
-    });
+      // The same call this route already made to decide whether to upgrade,
+      // asked again while the socket is open — authorisation at the upgrade is a
+      // decision about a moment, and this one lasts half an hour.
+      () => participantFor(designId, userId),
+    );
 
     socket.on("message", (data) => {
       void session.receive(typeof data === "string" ? data : data.toString());

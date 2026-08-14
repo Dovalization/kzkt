@@ -139,6 +139,12 @@ export interface RealtimeOptions {
   /** The answer to a lock this client asked for. */
   onLockResult?: (entityId: string, granted: boolean) => void;
   /**
+   * Access to this design was taken away mid-session. The board is already
+   * stale — what it shows is a document this person may no longer read — so
+   * the caller's job is to say so and get a fresh answer from the route.
+   */
+  onRevoked?: () => void;
+  /**
    * Where this document's log already stands, so a resume asks for the right
    * window.
    *
@@ -346,6 +352,19 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
         set({
           locks: new Map(message.held.map((each) => [each.entityId, each.connectionId])),
         });
+        return;
+      }
+
+      /*
+       * Access was taken away while we were connected. The socket is closing
+       * behind this frame, and retrying would only be refused — so stop for
+       * good, exactly as a 401 at the upgrade does, rather than climbing the
+       * retry ladder to discover the same thing.
+       */
+      if (message.kind === "revoked") {
+        options.onRevoked?.();
+        get().disconnect();
+        set({ status: "refused" });
         return;
       }
 

@@ -133,6 +133,23 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
        * back here left every other client holding a move no save would ever
        * confirm.
        */
+      /**
+       * Access was taken away while this tab was open.
+       *
+       * `router.refresh()` rather than anything of our own: the route already
+       * knows how to answer for somebody with no role — it 404s — and letting
+       * it do that is one rule rather than two. The toast is what stops the
+       * refresh reading as the app breaking, since the board they were looking
+       * at a second ago is about to be gone.
+       */
+      onRevoked: () => {
+        toast.add({
+          title: "Your access to this design was removed",
+          description: "You can no longer edit or see live changes here.",
+          type: "error",
+        });
+        router.refresh();
+      },
       onLockResult: (entityId, granted) => {
         if (granted) return;
         design.getState().rollbackDenied(entityId);

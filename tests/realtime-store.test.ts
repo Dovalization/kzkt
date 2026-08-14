@@ -612,6 +612,70 @@ describe("locks", () => {
 });
 
 /**
+ * Access taken away while the socket was open (`docs/MILESTONE-17.md`, step 10).
+ *
+ * The server closes behind this frame, and the frame is what stops the client
+ * spending its whole retry ladder finding out — a bare close is
+ * indistinguishable from a network drop, so without it the board would say
+ * "reconnecting" for several seconds over something that will never succeed.
+ */
+describe("a room that no longer wants this connection", () => {
+  const revokedStore = (onRevoked: () => void) => {
+    const realtime = createRealtimeStore("ws://test/rooms/d1", {
+      onCommand: () => {},
+      onPersisted: () => {},
+      onMustReload: () => {},
+      onRevoked,
+      createSocket: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    });
+    realtime.getState().connect();
+    latest().onopen?.();
+    return realtime;
+  };
+
+  it("tells the caller, so it can say so and refetch", () => {
+    const told = { count: 0 };
+    const realtime = revokedStore(() => (told.count += 1));
+
+    latest().deliver({ kind: "revoked" });
+
+    expect(told.count).toBe(1);
+    realtime.getState().disconnect();
+  });
+
+  it("stops for good rather than retrying what will be refused", () => {
+    const realtime = revokedStore(() => {});
+    const before = sockets.length;
+
+    latest().deliver({ kind: "revoked" });
+    vi.advanceTimersByTime(60_000);
+
+    expect(realtime.getState().status).toBe("refused");
+    expect(sockets).toHaveLength(before);
+  });
+
+  it("forgets the room, so no ghost cursor or lock badge is left behind", () => {
+    const realtime = revokedStore(() => {});
+    latest().deliver({
+      kind: "presence",
+      you: "me",
+      participants: [participant("me"), participant("them")],
+    });
+    latest().deliver({ kind: "locks", held: [{ entityId: "node-a", connectionId: "them" }] });
+
+    latest().deliver({ kind: "revoked" });
+
+    expect(realtime.getState().participants).toEqual([]);
+    expect(realtime.getState().locks.size).toBe(0);
+    realtime.getState().disconnect();
+  });
+});
+
+/**
  * The window an optimistic edit lives in, which `RealtimeProvider` reads to
  * decide whether an edit may go out yet (`docs/MILESTONE-17.md`, step 5).
  *
