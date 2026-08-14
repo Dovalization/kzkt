@@ -23,12 +23,13 @@ simultaneous editing starts creating collisions to audit.
 | 3. Presence and cursors, rendered in Pixi             | done    |
 | 4. Command relay                                      | done    |
 | 5. Node locking — the lock IS the selection           | done    |
-| 5.5 A node context menu                               | scoped  |
+| 5.5 A node context menu                               | done    |
 | 6. Two-session verification                           | done    |
 | 7. The resume paths, over a real socket               | done    |
 | 8. A viewer's session, and a refusal with no role     | done    |
 | 9. The denied claim, and the relay it had beaten      | done    |
 | 10. Who may write the row, and for how long           | done    |
+| 11. Losing the socket, and noticing                   | done    |
 
 ---
 
@@ -1166,6 +1167,68 @@ an old link. So the status stays uniform and the navigation carries the kindness
 first version refreshed in place and left somebody on a bare 404 with no way back; the answer to a
 request and the answer to a person are different things.
 
+## Step 11 — losing the socket, and noticing, 2026-08-14
+
+The last unverified `Done when` bullet: _losing the socket leaves the board usable and the
+presence UI honest._ Half of it was already true. The other half was two defects.
+
+### The board half passes, and is worth stating precisely
+
+With the room server killed mid-session: the edit applied, no rejection, and autosave wrote
+BOTH the `design` column and the history entry to Postgres. Invariant 6 holds through a dead
+socket — the room is an addition to the board, never a dependency of it.
+
+Presence drained correctly too: no ghost participants, cursors or locks, and `unansweredClaims`
+stayed empty, which is the specific thing step 10's relay gate could have broken. A gate keyed
+on an answer that can never arrive would have held every edit off the socket forever; it does
+not, because a claim that was never sent is never recorded.
+
+### An outage was indistinguishable from a refusal
+
+`RETRY_DELAYS_MS` is five attempts, about eighteen seconds, after which the store latched
+`"refused"` on the reasoning that _a 401 will still be a 401 in five seconds_. That is true of a 401. The trouble is that the browser reports a failed handshake as an abnormal close **with no
+status on it**, so the count was the only evidence available — and eighteen seconds of failure
+is also what a deploy restarting the route looks like, or a laptop waking, or a tunnel dropping.
+Every open tab went single-player permanently: `connect()` is called once, on mount, and nothing
+re-armed it. Confirmed by bringing the server back and watching the client never return.
+
+**A refusal is established by asking now.** Every check the route makes happens BEFORE the
+upgrade and returns a plain `Response`, so an ordinary GET to the same path yields the status a
+handshake cannot — `401` not signed in, `404` no role, `503` no realtime on this deployment, all
+genuinely terminal. Anything else, including a request that does not complete at all, means keep
+trying: forever, on a thirty-second cadence, because there is no longer any reason to stop.
+
+Asked on every slow attempt rather than once, so access revoked DURING an outage still latches
+instead of retrying against a door that closed while nobody was looking.
+
+**And retry at once when a condition changes.** Thirty seconds is the right cadence for waiting
+out an outage and the wrong one for a laptop that just woke: `online` and the tab becoming
+visible are precisely the moments the answer has probably changed, and the browser announces
+both. Each re-enters at the top of the ramp rather than continuing the last failure. Never from
+`"refused"` — coming back online grants nobody a role, which is what makes that state safe to
+treat as final now that it means what it says.
+
+### And nothing said any of it out loud
+
+`presence-roster.tsx` read `status` zero times. An empty roster after a drop is pixel-identical
+to being the only person in the room, so the failure mode was: keep editing, nobody sees it,
+nothing on screen differs from a quiet afternoon alone. For a tool whose premise is watching
+each other work, that is the one state that must not look like the ordinary one.
+
+The roster shows it now, and the sentence that matters is **"your edits are still being saved"**
+— true (the autosave is a Server Action with nothing to do with the socket), and without it a
+connection warning reads as _stop working_, which is the opposite of what this promises.
+`CONNECTION_NOTICE` is a TOTAL map over `RealtimeStatus` rather than a partial one, so adding a
+status fails the build until somebody decides whether it is worth interrupting for.
+
+### Verified over a real socket
+
+Killed the room server, watched the header change to "Reconnecting", waited well past the old
+eighteen-second cutoff — still reconnecting, where it used to be refused for good — then
+restarted the server and watched the client rejoin **on its own**, with no reload and no
+interaction. `pnpm dev:realtime` has no watch mode, which is worth remembering: a stale server is
+indistinguishable from a fix that does not work.
+
 ## Done when
 
 - Two browsers, two accounts, one design: cursors move live, presence shows who is in the
@@ -1183,7 +1246,8 @@ request and the answer to a person are different things.
   path sorts by `createdAt`.
 - A viewer's session behaves as the gate decided, and a connection cannot be opened against a
   design the holder has no role on.
-- Losing the socket leaves the board usable and the presence UI honest.
+- ~~Losing the socket leaves the board usable and the presence UI honest.~~ **Done, and the
+  second half was false twice over** — step 11.
 - `pnpm check` is green, and the two-session run is recorded here the way Phase 14's was — in
   the server log and the database, not only on screen.
 
