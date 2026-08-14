@@ -5,7 +5,7 @@ import { SchemaFileBase, Unit } from "@/shared/lib/primitives";
 import { WorkloadSpec } from "@/simulation/workload";
 
 /**
- * The unit each metric has to be written in, which is what makes `engine/slo.ts`
+ * The unit each metric has to be written in, which is what makes `slo.ts`
  * total: it converts fractions to percent, and that is only right if those two
  * cannot arrive spelled any other way. `errorRate: 0.01, unit: count` is the
  * failure — it parses, reads as one percent, and grades against a threshold a

@@ -5,8 +5,7 @@ import { NumericValue } from "@/shared/lib/primitives";
 /**
  * The load a design is asked to carry, and the questions asked about it.
  *
- * The shape and its operations in one module. They were two files — the schema
- * under `engine/schema/` and the helpers beside the solver — which put
+ * The shape and its operations in one module. They were two files, which put
  * `WorkloadSpec` next to `Scenario` purely because both were parsed from YAML.
  * That is a filing system, not a boundary: a scenario DECLARES a workload, and
  * the workload is what `solve()` consumes. Invariant 4 already says the

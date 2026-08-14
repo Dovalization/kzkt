@@ -9,7 +9,7 @@ import type { EdgeState } from "@/simulation/output";
  * findings or traffic segments, and this takes the document and knows nothing
  * about curves.
  *
- * In `engine/` rather than `render/` because every one of these is a fact about
+ * In `board/` rather than `render/` because every one of these is a fact about
  * the design, and three layers need the same answer — the discs, the glyphs
  * knocked out of them, and the hit test. `flowKindsOf` moved here with it: it
  * reads an `EdgeState` and returns booleans, and there was never anything

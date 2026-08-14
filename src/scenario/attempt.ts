@@ -31,7 +31,7 @@ import type { SolveInput } from "@/simulation/output";
  *
  * `submittedAt` is epoch milliseconds rather than an ISO string: it sorts as a
  * number and carries no timezone to be misread. It arrives as data because
- * invariant 1 forbids `engine/` reading a clock — the caller stamps it, the
+ * invariant 1 forbids reading a clock here — the caller stamps it, the
  * same way `idFactory` is a parameter rather than a `crypto.randomUUID()` call.
  */
 export const Attempt = z.object({

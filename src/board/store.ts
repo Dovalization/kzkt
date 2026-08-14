@@ -9,8 +9,8 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
  *
  * Camera and selection never go through `Command` and never reach the design.
  * Panning is not an edit — undo has no business walking the viewport backwards
- * — and it is also what keeps the content hash meaning what it says: two people
- * looking at one design from different angles are looking at one design.
+ * — and it is also what keeps a design's canonical form meaning what it says:
+ * two people looking at one design from different angles see one design.
  */
 
 /**
@@ -167,7 +167,7 @@ export interface InteractionState {
   /**
    * The traffic slider. Interaction state, not document state: turning the
    * traffic up asks a question about a design, it does not change one — which
-   * is why `contentHash` excludes it and `solveKey` includes it.
+   * is why `canonicalDesignForm` excludes it and `solveKey` includes it.
    */
   trafficFactor: number;
   /**
@@ -178,9 +178,9 @@ export interface InteractionState {
    *
    * Interaction state on the same reasoning as `trafficFactor`: two people
    * costing one design at different blended rates are looking at one design,
-   * so this must not enter `contentHash` and must not survive into a saved
-   * document. `solveKey` has no reason to include it either — it prices a
-   * solve's output, and never reaches `solve()` itself.
+   * so this must not enter `canonicalDesignForm` and must not survive into a
+   * saved document. `solveKey` has no reason to include it either — it prices
+   * a solve's output, and never reaches `solve()` itself.
    */
   costRate: number | undefined;
   /**

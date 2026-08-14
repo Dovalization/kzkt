@@ -122,7 +122,7 @@ export interface BoardViewState {
    *
    * Walked from the workload's sources rather than read off `setsCallerWait`
    * directly — that flag is per CALLER, so every node with a sync child carries
-   * one and the raw set is a spanning forest. `engine/critical-path` says why
+   * one and the raw set is a spanning forest. `simulation/critical-path.ts` says why
    * the distinction matters. Resolved before it crosses this seam, like
    * `writeSegmentIds`: the renderer draws what it is handed.
    */

@@ -11,10 +11,10 @@ import type { SolveInput, SolveResult } from "@/simulation/output";
  * ambient state. That is invariant 1 spending itself on something: a cache in
  * front of an impure solver is a bug generator.
  *
- * **Here rather than in `engine/`, deliberately.** The engine is pure and
- * cacheless; caching is a decision about a session, it holds state, and putting
- * it behind the same door as `solve()` would make purity a thing you have to
- * check rather than a thing the boundary gives you.
+ * **Beside `solver/` rather than inside it, deliberately.** The solver is pure
+ * and cacheless; caching is a decision about a session, it holds state, and
+ * putting it behind the same door as `solve()` would make purity a thing you
+ * have to check rather than a thing the boundary gives you.
  *
  * ── What it does and does not buy ────────────────────────────
  *

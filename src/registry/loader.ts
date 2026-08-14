@@ -120,11 +120,9 @@ export const SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
  * ever cached in their own right they need their own version, not a share of
  * this one.
  *
- * FNV-1a over the generated documents rather than `engine/content-hash.ts`'s
- * `crypto.subtle.digest`: that hash is Design-shaped and async, and this needs
- * to be a plain synchronous value computable at module scope. Not
- * cryptographic and does not need to be — the only property that matters is
- * that it changes when the registry does, which a 32-bit hash gives cheaply.
+ * FNV-1a rather than anything cryptographic, because this has to be a plain
+ * synchronous value computable at module scope, and the only property that
+ * matters is that it changes when the registry does.
  */
 const fnv1a = (input: string): string =>
   (

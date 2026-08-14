@@ -130,9 +130,10 @@ function NumberField({
    *
    * `Number.isFinite` rather than `!Number.isNaN`: a numeric input accepts
    * exponent notation, so `1e999` parses to `Infinity` and sails past a NaN
-   * guard. It then reaches `hashDesign`, which refuses to hash a non-finite
-   * number, inside `saveDesign` — and `startCloudAutosave` swallows failures
-   * by design. The whole design stops persisting with nothing shown anywhere.
+   * guard. Downstream it throws twice over — `canonicalDesignForm` refuses a
+   * non-finite number, and `z.number()` rejects one — so the solve cache and
+   * then `saveDesign` both fail, the second silently, since autosave has
+   * nowhere to report to. The design stops persisting with nothing shown.
    */
   const handleChange = (raw: string): void => {
     setText(raw);

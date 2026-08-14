@@ -17,7 +17,7 @@ import type { NodeState } from "@/simulation/output";
  * one: this decides what there is to say and `render/node-labels` decides how to typeset
  * it. One has no idea `Text` exists; the other has no opinion about archetypes.
  *
- * In `engine/` rather than `render/`, for the same reason `node-geometry` is: it imports
+ * In `board/` rather than `render/`, for the same reason `node-geometry` is: it imports
  * nothing but `format` and the schema types, so it is pure and testable without a renderer
  * — and `interaction/` needs it to keep `pickAt` agreeing with what is drawn, which it
  * cannot do through `@/render` (Pixi touches `window` at import, and BD001 exists to stop

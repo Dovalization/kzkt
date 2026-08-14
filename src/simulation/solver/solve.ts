@@ -34,7 +34,7 @@ import type {
  */
 
 export interface SolveOptions {
-  /** The registry, as an argument — `engine/` never loads it. */
+  /** The registry, as an argument — the solver never loads it. */
   components: ReadonlyMap<string, ComponentDef>;
 }
 

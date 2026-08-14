@@ -63,9 +63,9 @@ const signedFixed = (value: number, unit: string, digits = 0): string =>
  *
  * `solve()` is pure, so this is a second call rather than a second engine.
  * **It produces a design to solve, never a design to keep**: not a `Command`,
- * must not enter the history, must not touch `contentHash`, must never be
- * applied so the user can "see it" — a node kill in the undo stack would
- * change a design's identity in order to ask a question about it.
+ * must not enter the history, must never be applied so the user can "see it"
+ * — a node kill in the undo stack would change a design's identity in order to
+ * ask a question about it.
  *
  * `replicas: 0` is the whole mechanism and needs no schema support: the
  * solver already reports `down` for a node with capacity and no replicas

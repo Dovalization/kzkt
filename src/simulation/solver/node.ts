@@ -72,7 +72,7 @@ export interface ResolvedCapacity {
 /**
  * The registry states a default; a node's sparse `params` can override some of
  * it. `ParamSpec.affects` is the declared bridge between the two — this is
- * where it actually gets walked. Before this, nothing in `engine/` read
+ * where it actually gets walked. Before this, nothing in the solver read
  * `node.params` at all, so the bridge was declared and dead.
  *
  * Walked in registry-declared order, not `Object.keys(node.params)` order:

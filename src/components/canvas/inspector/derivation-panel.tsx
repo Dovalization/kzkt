@@ -17,7 +17,7 @@ const round = (value: number) =>
 
 /**
  * A `percent` term stores the same 0–1 fraction every status readout in the
- * inspector does (see `engine/format.ts`'s `formatUtilisation`) — it is
+ * inspector does (see `shared/lib/format.ts`'s `formatUtilisation`) — it is
  * not pre-scaled, so the renderer is what turns it into the number and the
  * `%` a reader expects, the same way every other percent in this app is shown.
  *
