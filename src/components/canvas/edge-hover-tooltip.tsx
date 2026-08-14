@@ -6,6 +6,7 @@ import { Eye, Pencil } from "lucide-react";
 
 import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";
@@ -65,7 +66,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   if (hovered?.kind !== "edge") return null;
 
   // Gone between the hover and this render — a delete, most often.
-  const edge = design.edges.find((each) => each.id === hovered.id);
+  const edge = edgeById(design, hovered.id);
   const state = solution.edges[hovered.id];
   if (!edge || !state) return null;
 

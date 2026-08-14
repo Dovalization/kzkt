@@ -1,3 +1,5 @@
+import { nodeById } from "@/design/lookup";
+
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -325,7 +327,7 @@ const edgeSpan = (
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
-    const node = design.nodes.find((each) => each.id === nodeId);
+    const node = nodeById(design, nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   });
 

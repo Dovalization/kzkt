@@ -6,6 +6,7 @@ import {
   type LayoutHint,
   type NodeInstance,
 } from "@/design/design";
+import { edgeById, groupById, nodeById } from "@/design/lookup";
 
 import type { Command } from "@/design/history";
 
@@ -93,19 +94,19 @@ export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
 });
 
 const requireNode = (design: Design, op: Command["op"], nodeId: string): NodeInstance => {
-  const node = design.nodes.find((candidate) => candidate.id === nodeId);
+  const node = nodeById(design, nodeId);
   if (!node) throw new CommandError(op, `this design has no node \`${nodeId}\``);
   return node;
 };
 
 const requireEdge = (design: Design, op: Command["op"], edgeId: string): Edge => {
-  const edge = design.edges.find((candidate) => candidate.id === edgeId);
+  const edge = edgeById(design, edgeId);
   if (!edge) throw new CommandError(op, `this design has no edge \`${edgeId}\``);
   return edge;
 };
 
 const requireGroup = (design: Design, op: Command["op"], groupId: string): Group => {
-  const group = (design.groups ?? []).find((candidate) => candidate.id === groupId);
+  const group = groupById(design, groupId);
   if (!group) throw new CommandError(op, `this design has no group \`${groupId}\``);
   return group;
 };
@@ -445,7 +446,7 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
     );
   }
 
-  const existing = groups.find((candidate) => candidate.id === group.id);
+  const existing = groupById(design, group.id);
   const before = existing?.children ?? [];
   // A node draws differently inside a box than outside one, so anything that
   // joined or left repaints even though nothing about it changed.

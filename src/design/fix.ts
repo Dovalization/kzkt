@@ -1,3 +1,4 @@
+import { edgeById, nodeById } from "@/design/lookup";
 import { solve } from "@/simulation/solver";
 import { exceedance, isWaitEligible } from "@/simulation/solver/edge";
 import { queueingFactor, resolveCapacity } from "@/simulation/solver/node";
@@ -252,7 +253,7 @@ interface FixContext {
 
 /** The edge a finding named, or a throw. */
 const edgeNamedBy = (design: Design, edgeId: string): Edge => {
-  const edge = design.edges.find((candidate) => candidate.id === edgeId);
+  const edge = edgeById(design, edgeId);
   if (!edge) {
     throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
   }
@@ -277,7 +278,7 @@ const edgeSubjectFor = (
   }
 
   const edge = edgeNamedBy(design, subject.id);
-  const toNode = design.nodes.find((candidate) => candidate.id === edge.to.node);
+  const toNode = nodeById(design, edge.to.node);
   if (!toNode) {
     throw new Error(
       `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.node}", which is not in this design`,
@@ -304,7 +305,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
       `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
     );
   }
-  const node = design.nodes.find((candidate) => candidate.id === subject.id);
+  const node = nodeById(design, subject.id);
   if (!node) {
     throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
   }

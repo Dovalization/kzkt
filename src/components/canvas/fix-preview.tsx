@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { applyCommand } from "@/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
+import { nodeById } from "@/design/lookup";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
 import { compareSolves } from "@/simulation/solve-diff";
@@ -92,7 +93,7 @@ const paramLabel = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): string => {
-  const node = design.nodes.find((candidate) => candidate.id === nodeId);
+  const node = nodeById(design, nodeId);
   const component = node ? components.get(node.component) : undefined;
   return component?.params.find((param) => param.key === key)?.label ?? key;
 };

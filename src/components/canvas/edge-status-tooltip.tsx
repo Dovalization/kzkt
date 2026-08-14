@@ -5,6 +5,7 @@ import { type RefObject } from "react";
 import { RotateCwFadingClock } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { edgeById } from "@/design/lookup";
 import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/shared/lib/palette";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
@@ -66,7 +67,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
    * the keyboard or a command can remove has to be re-checked here — the same
    * defence `status-badge-tooltip` makes for a packed badge row.
    */
-  const isStillAsync = design.edges.find((edge) => edge.id === hovered.id)?.mode === "async";
+  const isStillAsync = edgeById(design, hovered.id)?.mode === "async";
   if (hovered.mark === "finding" ? !finding : !isStillAsync) return null;
 
   const { screen } = hovered;

@@ -16,6 +16,7 @@ import {
   selectEdge,
   withoutHeldNodes,
 } from "@/board/store";
+import { nodeById } from "@/design/lookup";
 import { type DesignStore } from "@/design/store";
 
 import { clickOutcome } from "./click-target";
@@ -132,7 +133,7 @@ export function attachViewportControls({
    * so the command belongs with the other gestures rather than in a component.
    */
   const stepReplicas = (nodeId: string, delta: -1 | 1) => {
-    const node = design.getState().design.nodes.find((each) => each.id === nodeId);
+    const node = nodeById(design.getState().design, nodeId);
     if (!node) return;
 
     const replicas = Math.max(0, node.replicas + delta);

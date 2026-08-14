@@ -12,6 +12,7 @@ import {
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, screenRectFrom } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
+import { nodeById } from "@/design/lookup";
 import { attachCursorSource } from "@/realtime/interaction/cursor-source";
 import {
   type BoardView,
@@ -118,7 +119,7 @@ const pendingFor = (
   if (gesture.kind !== "connect") return undefined;
 
   const designDocument = design.getState().design;
-  const node = designDocument.nodes.find((each) => each.id === gesture.fromNode);
+  const node = nodeById(designDocument, gesture.fromNode);
   const position = resolvePositions(designDocument).get(gesture.fromNode);
   const component = node ? components.get(node.component) : undefined;
   if (!position || !component) return undefined;
@@ -484,7 +485,7 @@ export function Board() {
   };
 
   const acceptsFor = (request: InsertionRequest) => {
-    const node = designStore.getState().design.nodes.find((each) => each.id === request.fromNode);
+    const node = nodeById(designStore.getState().design, request.fromNode);
     const component = node ? components.get(node.component) : undefined;
     return component?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
   };

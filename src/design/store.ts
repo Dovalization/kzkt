@@ -9,6 +9,7 @@ import {
   mergeDirty,
   wholeDesignDirty,
 } from "@/design/commands";
+import { nodeById } from "@/design/lookup";
 
 import { normaliseParamCommand } from "./param-command";
 import { confirmedPatch, persistedPatch, reseededPatch, rollbackPatch } from "./reconcile";
@@ -262,7 +263,7 @@ export function createDesignStore(
   const commandToLog = (command: Command, design: Design): Command | null => {
     if (command.op !== "setParam") return command;
 
-    const node = design.nodes.find((each) => each.id === command.nodeId);
+    const node = nodeById(design, command.nodeId);
     const component = node ? components?.get(node.component) : undefined;
     const spec = component?.params.find((each) => each.key === command.key);
 

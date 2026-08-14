@@ -1,3 +1,5 @@
+import { edgeById, nodeById } from "@/design/lookup";
+
 import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 
@@ -22,7 +24,7 @@ export const nodeLabel = (
   design: Pick<Design, "nodes">,
   components: ReadonlyMap<string, ComponentDef>,
 ): string => {
-  const node = design.nodes.find((each) => each.id === nodeId);
+  const node = nodeById(design, nodeId);
   if (node?.label) return node.label;
 
   return components.get(node?.component ?? "")?.name ?? nodeId.slice(0, 8);
@@ -39,7 +41,7 @@ export const edgeLabel = (
   design: Pick<Design, "nodes" | "edges">,
   components: ReadonlyMap<string, ComponentDef>,
 ): string => {
-  const edge = design.edges.find((each) => each.id === edgeId);
+  const edge = edgeById(design, edgeId);
   if (!edge) return edgeId.slice(0, 8);
 
   return `${nodeLabel(edge.from.node, design, components)} → ${nodeLabel(edge.to.node, design, components)}`;

@@ -1,3 +1,5 @@
+import { nodeById } from "@/design/lookup";
+
 import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 
@@ -68,7 +70,7 @@ const portProblems = (
   components: ReadonlyMap<string, ComponentDef>,
 ): IntegrityProblem[] => {
   const portsOf = (nodeId: string, side: "in" | "out"): string[] | undefined => {
-    const node = design.nodes.find((candidate) => candidate.id === nodeId);
+    const node = nodeById(design, nodeId);
     const ports = node && components.get(node.component)?.ports[side];
     return ports?.map((port) => port.key);
   };

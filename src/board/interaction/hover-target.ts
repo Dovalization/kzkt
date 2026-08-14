@@ -3,6 +3,7 @@ import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/board/picking";
 import { type Point, type Projector } from "@/board/projection";
+import { edgeById, nodeById } from "@/design/lookup";
 
 import type { Hovered } from "@/board/hovered";
 import type { WorldRect } from "@/board/node-geometry";
@@ -41,7 +42,7 @@ const spanOf = (
   components: ReadonlyMap<string, ComponentDef>,
   edgeId: string,
 ): [Point, Point] | undefined => {
-  const edge = design.edges.find((each) => each.id === edgeId);
+  const edge = edgeById(design, edgeId);
   if (!edge) return undefined;
 
   const positions = resolvePositions(design);
@@ -50,7 +51,7 @@ const spanOf = (
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
-    const node = design.nodes.find((each) => each.id === nodeId);
+    const node = nodeById(design, nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   });
 };

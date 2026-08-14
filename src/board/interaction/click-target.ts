@@ -1,5 +1,6 @@
 import { groupMemberNodeIds } from "@/board/layout";
 import { selectGroup, selectNodes, toggledNode } from "@/board/store";
+import { groupById } from "@/design/lookup";
 
 import type { Point } from "@/board/projection";
 import type { Gesture, Selection } from "@/board/store";
@@ -74,7 +75,7 @@ const groupClickOutcome = (
   coalesceKey: string,
   heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
-  const group = (design.groups ?? []).find((candidate) => candidate.id === groupId);
+  const group = groupById(design, groupId);
   const members = group ? groupMemberNodeIds(design, group) : [];
 
   /*

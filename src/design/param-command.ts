@@ -1,3 +1,5 @@
+import { nodeById } from "@/design/lookup";
+
 import type { Design } from "./design";
 import type { Command } from "./history";
 import type { ParamSpec } from "@/registry/component";
@@ -27,7 +29,7 @@ export const normaliseParamCommand = (
   if (spec === undefined || spec.kind === "text") return command;
   if (command.value !== spec.default) return command;
 
-  const node = design.nodes.find((each) => each.id === command.nodeId);
+  const node = nodeById(design, command.nodeId);
   const wasPresent = node?.params !== undefined && command.key in node.params;
 
   return wasPresent ? { op: "unsetParam", nodeId: command.nodeId, key: command.key } : null;

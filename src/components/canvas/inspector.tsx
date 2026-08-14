@@ -1,5 +1,7 @@
 "use client";
 
+import { edgeById, nodeById } from "@/design/lookup";
+
 import { useDesign } from "./design-provider";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
@@ -28,14 +30,10 @@ export function Inspector() {
   // Both selectors run unconditionally, ahead of the early returns below —
   // hooks cannot be called conditionally.
   const [edgeId] = [...selection.edges];
-  const edge = useDesign((state) =>
-    edgeId ? state.design.edges.find((each) => each.id === edgeId) : undefined,
-  );
+  const edge = useDesign((state) => (edgeId ? edgeById(state.design, edgeId) : undefined));
 
   const [nodeId] = [...selection.nodes];
-  const node = useDesign((state) =>
-    nodeId ? state.design.nodes.find((each) => each.id === nodeId) : undefined,
-  );
+  const node = useDesign((state) => (nodeId ? nodeById(state.design, nodeId) : undefined));
 
   const [groupId] = [...selection.groups];
   const group = useDesign((state) =>
