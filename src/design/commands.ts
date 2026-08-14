@@ -5,10 +5,10 @@ import {
   type Group,
   type LayoutHint,
   type NodeInstance,
-} from "@/design/design";
-import { edgeById, groupById, nodeById } from "@/design/lookup";
+} from "./design";
+import { edgeById, groupById, nodeById } from "./lookup";
 
-import type { Command } from "@/design/history";
+import type { Command } from "./history";
 
 /**
  * Which objects the renderer has to repaint — a lower bound on what changed,

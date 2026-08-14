@@ -1,6 +1,6 @@
 import { canonicalJson } from "./canonical-form";
 
-import type { Design, Edge, EdgePatch, Group, NodeInstance } from "@/design/design";
+import type { Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
 import type { SolveResult } from "@/simulation/output";
 import type { WorkloadSpec } from "@/simulation/workload";
 

@@ -1,4 +1,4 @@
-import { nodeById } from "@/design/lookup";
+import { nodeById } from "./lookup";
 
 import type { Design } from "./design";
 import type { Command } from "./history";

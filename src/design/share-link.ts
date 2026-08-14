@@ -1,16 +1,9 @@
 import { z } from "zod";
 
-import { componentDefBase } from "@/registry/component";
+import { RegistrySnapshot } from "@/registry/component";
 import { WorkloadSpec } from "@/simulation/workload";
 
 import { Design } from "./design";
-
-/** Only the components a design actually uses. Hundreds of bytes. */
-export const RegistrySnapshot = z.record(
-  z.string(),
-  componentDefBase.pick({ id: true, name: true, archetype: true, capacity: true, params: true }),
-);
-export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 
 /**
  * Storage is sparse and needs the registry; a share link is an EXPORT, so it

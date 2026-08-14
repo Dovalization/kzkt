@@ -1,6 +1,6 @@
-import { nodeById } from "@/design/lookup";
+import { nodeById } from "./lookup";
 
-import type { Design } from "@/design/design";
+import type { Design } from "./design";
 import type { ComponentDef } from "@/registry/component";
 
 /**

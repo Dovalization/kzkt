@@ -1,7 +1,7 @@
-import { applyCommand } from "@/design/commands";
+import { applyCommand } from "./commands";
 
-import type { Design } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design } from "./design";
+import type { Command } from "./history";
 
 /**
  * Going back to a point in the log, as one ordinary command.

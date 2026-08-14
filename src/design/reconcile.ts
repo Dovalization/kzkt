@@ -4,12 +4,11 @@ import {
   type DirtySet,
   mergeDirty,
   wholeDesignDirty,
-} from "@/design/commands";
-
+} from "./commands";
 import { designAt, localRefAt, pendingHistory } from "./store";
 
+import type { Design } from "./design";
 import type { DesignSeed, DesignStoreState, PersistedCommand, PersistedRow } from "./store";
-import type { Design } from "@/design/design";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**

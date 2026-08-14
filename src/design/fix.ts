@@ -1,9 +1,9 @@
-import { edgeById, nodeById } from "@/design/lookup";
 import { solve } from "@/simulation/solver";
 import { exceedance, isWaitEligible } from "@/simulation/solver/edge";
 import { queueingFactor, resolveCapacity } from "@/simulation/solver/node";
 
 import { applyCommands } from "./commands";
+import { edgeById, nodeById } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";

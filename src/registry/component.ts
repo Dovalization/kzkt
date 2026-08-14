@@ -324,6 +324,21 @@ export const componentDefBase = SchemaFileBase.extend({
  * the one that fails silently: a `confidence` entry for a field the component
  * doesn't set is a typo that looks like diligence.
  */
+/**
+ * The registry as a design carries it: only the components that design uses,
+ * and only the fields the solver reads off them.
+ *
+ * Lives here rather than with the share bundle that first needed it. It is a
+ * projection of `ComponentDef`, and the solve cache key already keys on one —
+ * a type the engine reads should not come from an export format that is still
+ * unbuilt.
+ */
+export const RegistrySnapshot = z.record(
+  z.string(),
+  componentDefBase.pick({ id: true, name: true, archetype: true, capacity: true, params: true }),
+);
+export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
+
 export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
   // Ports are load-bearing UI, not validation: drag-from-port is the primary
   // insertion affordance. A component with none degrades the insertion menu to

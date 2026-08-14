@@ -1,8 +1,7 @@
 import { canonicalDesignForm } from "@/design/canonical-form";
 
 import type { Design, NodeInstance } from "@/design/design";
-import type { RegistrySnapshot } from "@/design/share-link";
-import type { ComponentDef } from "@/registry/component";
+import type { ComponentDef, RegistrySnapshot } from "@/registry/component";
 import type { SolveInput } from "@/simulation/output";
 
 /**

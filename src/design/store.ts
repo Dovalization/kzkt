@@ -8,14 +8,13 @@ import {
   emptyDirty,
   mergeDirty,
   wholeDesignDirty,
-} from "@/design/commands";
-import { nodeById } from "@/design/lookup";
-
+} from "./commands";
+import { nodeById } from "./lookup";
 import { normaliseParamCommand } from "./param-command";
 import { confirmedPatch, persistedPatch, reseededPatch, rollbackPatch } from "./reconcile";
 
-import type { Design } from "@/design/design";
-import type { Command, HistoryEntry } from "@/design/history";
+import type { Design } from "./design";
+import type { Command, HistoryEntry } from "./history";
 import type { ComponentDef } from "@/registry/component";
 import type { WorkloadSpec } from "@/simulation/workload";
 
@@ -270,7 +269,7 @@ export function createDesignStore(
     return normaliseParamCommand(command, spec, design);
   };
 
-  /** The tip of the window plus one, or `basePosition` for an empty window. */
+  /** One past the tip of the window, or past `basePosition` when it is empty. */
   const nextPosition = (state: DesignStoreState): number =>
     (state.history.at(-1)?.logPosition ?? state.basePosition) + 1;
 
@@ -418,10 +417,10 @@ export function createDesignStore(
           // A drag is one edit, not forty.
           const isSameGestureAsLast =
             options.coalesceKey !== undefined && options.coalesceKey === state.coalesceKey;
-          const folded = isSameGestureAsLast ? state.history.at(-1) : undefined;
+          const foldedEntry = isSameGestureAsLast ? state.history.at(-1) : undefined;
 
-          const kept = folded ? state.history.slice(0, -1) : state.history;
-          const logPosition = folded?.logPosition ?? nextPosition(state);
+          const kept = foldedEntry ? state.history.slice(0, -1) : state.history;
+          const logPosition = foldedEntry?.logPosition ?? nextPosition(state);
 
           /*
            * One ref per LOG ENTRY, so a coalescing drag keeps the one it
@@ -429,7 +428,7 @@ export function createDesignStore(
            * forty frames of a drag into one edit on everybody else's board. A
            * ref per dispatch would relay forty commands for an edit that is one.
            */
-          const existingRef = folded ? localRefAt(state, logPosition) : undefined;
+          const existingRef = foldedEntry ? localRefAt(state, logPosition) : undefined;
           const ref = existingRef ?? newRef();
 
           const entry: HistoryEntry = {
@@ -446,7 +445,7 @@ export function createDesignStore(
             // Folding rewrites the entry undo already points at rather than
             // adding one, so the stack replaces its top instead of growing.
             undoable: [
-              ...(folded ? state.undoable.slice(0, -1) : state.undoable),
+              ...(foldedEntry ? state.undoable.slice(0, -1) : state.undoable),
               { logPosition, editLabel: label },
             ],
             // Editing after an undo discards what was undone from the redo

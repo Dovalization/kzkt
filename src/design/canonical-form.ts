@@ -1,4 +1,4 @@
-import type { Design } from "@/design/design";
+import type { Design } from "./design";
 
 /**
  * One canonical form for a design, so "are these two the same?" has one answer.

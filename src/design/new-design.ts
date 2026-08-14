@@ -1,6 +1,6 @@
 import { SCENARIO_ENTRY_NODE_ID } from "@/scenario/scenario";
 
-import type { Design } from "@/design/design";
+import type { Design } from "./design";
 import type { Scenario } from "@/scenario/scenario";
 
 export { SCENARIO_ENTRY_NODE_ID };
