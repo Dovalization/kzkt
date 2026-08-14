@@ -272,6 +272,31 @@ export async function saveDesign(
 }
 
 /**
+ * The traffic model alone, leaving the document it is pinned to untouched.
+ *
+ * Narrow on purpose. The workload is not part of the Design (invariant 4) and
+ * has no command, so a change to it has nothing pending and used to go through
+ * `saveDesign`'s no-history path — which writes the whole record, `design`
+ * column included. In a room that column may already carry a peer's previewed
+ * command, and writing it here would make that command durable with no log
+ * entry behind it: the same divergence the autosave gate closes for edits,
+ * arriving through the one change an edit-shaped gate cannot see.
+ *
+ * `updatedAt` still moves, because it did before and the design list reads it.
+ */
+export async function saveWorkload(
+  userId: string,
+  id: string,
+  workload: WorkloadSpec,
+): Promise<boolean> {
+  const { count } = await getPrisma().design.updateMany({
+    where: { id, ...writableBy(userId) },
+    data: { workload: toJsonValue(workload) },
+  });
+  return count > 0;
+}
+
+/**
  * False when the design is not the caller's, or does not exist. Owner-only,
  * deliberately narrower than `saveDesign` — an invited or public editor can
  * change a design's content but not remove the row entirely. Flagged as an

@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
-import { saveDesign as saveDesignAction } from "@/app/designs/actions";
+import {
+  saveDesign as saveDesignAction,
+  saveWorkload as saveWorkloadAction,
+} from "@/app/designs/actions";
 import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
 import { toast } from "@/components/ui/toast";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
@@ -190,6 +193,21 @@ export function DesignProvider({
       return startCloudAutosave(
         store,
         async (document) => {
+          /*
+           * Nothing pending, on a sink that keeps a log, means the flush was
+           * the traffic model's — it is the one change with no command behind
+           * it (invariant 4), so it is the only one that can reach here alone.
+           * Written on its own, because the `design` in hand may carry a peer's
+           * previewed command that is not this client's to make durable.
+           */
+          if (document.history.length === 0) {
+            const written = await saveWorkloadAction(id, document.workload);
+            if (!written.success) {
+              console.warn(`Autosave failed for design ${id}: ${written.message}`);
+            }
+            return [];
+          }
+
           const result = await saveDesignAction(
             id,
             document.design,

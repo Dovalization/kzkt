@@ -182,6 +182,32 @@ export async function saveDesign(
   return succeed(saved.persisted);
 }
 
+/**
+ * The traffic model alone — what a change to it costs, now that it no longer
+ * drags the whole document along with it.
+ *
+ * Separate from `saveDesign` rather than a flag on it: the workload has no
+ * command and so nothing pending, so a flush carrying only a workload would
+ * otherwise take the no-history path and write the `design` column too. See
+ * `designs.saveWorkload`.
+ */
+export async function saveWorkload(id: unknown, workload: unknown): Promise<Result<null>> {
+  const userId = await requireUserId();
+  if (!userId) return unauthorized();
+
+  const parsedId = DesignId.safeParse(id);
+  if (!parsedId.success) return fail("That does not look like a design id.", 400);
+
+  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
+
+  const saved = await designs.saveWorkload(userId, parsedId.data, parsedWorkload.data);
+  if (!saved) return notFound();
+
+  revalidatePath("/designs");
+  return succeed(null);
+}
+
 export async function removeDesign(id: unknown): Promise<Result<null>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();

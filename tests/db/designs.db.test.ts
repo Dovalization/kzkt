@@ -14,10 +14,12 @@ import {
   saveDesign,
   type SaveDesignInput,
   saveScenarioDesign,
+  saveWorkload,
   setVisibility,
 } from "@/design/storage/designs";
 import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { getPrisma } from "@/shared/infra/prisma";
+import { createDefaultWorkload } from "@/simulation/workload";
 
 /**
  * Integration tests against a real Postgres.
@@ -329,6 +331,80 @@ describe("sharing management", () => {
 
   it("getDesignAccess returns null for a design that does not exist", async () => {
     expect(await getDesignAccess(crypto.randomUUID())).toBeNull();
+  });
+});
+
+/**
+ * The traffic model is not part of the Design (invariant 4) and has no command,
+ * so a change to it has nothing pending — which used to mean it went through
+ * `saveDesign`'s no-history path and rewrote the whole record, `design` column
+ * included. In a room that column may already carry a peer's previewed command,
+ * and making it durable here would leave it in the row with no log entry behind
+ * it (`docs/MILESTONE-17.md`, step 10).
+ */
+describe("saving the workload on its own", () => {
+  it("writes the workload and leaves the design exactly as it was", async () => {
+    const alice = await createUser("alice@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Alice's");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: seed,
+      workload: createDefaultWorkload(seed.nodes[0]?.id ?? ""),
+    });
+
+    expect(await saveWorkload(alice.id, hers.id, { rps: 4321, segments: [] })).toBe(true);
+
+    const after = await getDesign(alice.id, hers.id);
+    expect(after?.workload?.rps).toBe(4321);
+    expect(after?.design).toEqual(hers.design);
+  });
+
+  it("refuses a design that is not the caller's, and changes nothing", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Alice's");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: seed,
+      workload: createDefaultWorkload(seed.nodes[0]?.id ?? ""),
+    });
+
+    expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(false);
+    expect((await getDesign(alice.id, hers.id))?.workload?.rps).not.toBe(4321);
+  });
+
+  /** Same ceiling the write path applies everywhere else: a viewer may not. */
+  it("refuses a viewer collaborator", async () => {
+    const alice = await createUser("alice@example.test");
+    const bob = await createUser("bob@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Alice's");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: seed,
+      workload: createDefaultWorkload(seed.nodes[0]?.id ?? ""),
+    });
+    await addCollaborator(alice.id, hers.id, bob.id, "viewer");
+
+    expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(false);
+
+    await addCollaborator(alice.id, hers.id, bob.id, "editor");
+    expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(true);
+  });
+
+  /** No entry, because the workload has no command to log. */
+  it("appends nothing to the log", async () => {
+    const alice = await createUser("alice@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Alice's");
+    const hers = await saveOrFail({
+      userId: alice.id,
+      design: seed,
+      workload: createDefaultWorkload(seed.nodes[0]?.id ?? ""),
+    });
+    const before = await prisma.designHistoryEntry.count({ where: { designId: hers.id } });
+
+    await saveWorkload(alice.id, hers.id, { rps: 4321, segments: [] });
+
+    expect(await prisma.designHistoryEntry.count({ where: { designId: hers.id } })).toBe(before);
   });
 });
 
