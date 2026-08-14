@@ -32,9 +32,20 @@ A client is not a trust boundary. Every Server Action re-parses what it was hand
 
 ### Prefer Self-Documenting Code
 
-Names should carry the meaning first. Comments must earn their keep by explaining constraints, version-specific bugs, counterintuitive behavior, invariants, external contracts, accessibility intent, or lint exceptions.
+Names carry the meaning. A comment is for what the code cannot say, and nothing else:
 
-Do not write comments that restate the next line of code.
+- a library bug, or behaviour specific to a version
+- a constraint that is not visible from where the reader is standing
+- a workaround, and what it works around
+- a lint or type exception
+
+Refactor first. If a name, a type, or an extracted function can carry it, that is not a comment.
+
+Do not restate the next line. Do not describe what a function does when its name and signature already say it.
+
+**Decisions belong in the docs, not beside the code.** Why an alternative was rejected, what a phase changed, what went wrong last time — those go to `docs/DESIGN.md`, the milestone files, or `DEVLOG.md`.
+
+A decision written in two places drifts, and the copy next to the code is the one that rots, because the docs get revisited when the decision is revisited and the comment does not. Audited 2026-08-14 across `src/design/`, every stale comment found was of exactly this kind: `Edge.fallback` documented as read by nothing while the solver read it in three places; `Provenance` documented as unimplemented while both importers wrote it; four comments citing a content hash deleted by the invariant one of them cited as its authority. Each was long, well argued, and false — which is worse than absent, because length reads as authority.
 
 ## Naming
 

@@ -270,6 +270,11 @@ matches nothing enforces nothing, silently.
 
 ## Conventions
 
+- **Comments are for what the code cannot say** — a library bug, a constraint invisible from
+  here, a workaround, a lint exception. Nothing else, and refactor before reaching for one.
+  **Decisions go in the docs**, not beside the code: a decision written twice drifts, and the
+  copy in the source is the one that rots. `code-style.md`, "Prefer Self-Documenting Code",
+  has the audit that settled this
 - Hit-testing in world space, not through Pixi's event tree
 - Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file
