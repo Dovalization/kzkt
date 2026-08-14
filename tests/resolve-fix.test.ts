@@ -623,6 +623,34 @@ describe("resolveFix", () => {
     ).toThrow(/"calleeServiceTime" value source, which resolveFix cannot build a command for yet/);
   });
 
+  /**
+   * A node-kind rule reaching for a value source that reads an edge. The three
+   * that do share one resolver now, so the kind they were handed has to survive
+   * into the message — it is the only thing telling an author which of their
+   * `valueFrom`s was pointed at the wrong subject.
+   */
+  it("names the value source when one that needs an edge is given a node", () => {
+    const rule: Rule = {
+      ...ruleFor("spof.single-instance-store"),
+      fix: { field: "replicas", valueFrom: { kind: "capacityForTimeoutRate" } },
+    };
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Solo store",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design);
+
+    expect(() =>
+      resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution, input),
+    ).toThrow(/capacityForTimeoutRate value source needs an edge subject/);
+  });
+
   it("solve.retry-storm: bumps replicas alone, no downstream dependency", () => {
     const rule = ruleFor("solve.retry-storm");
     const design: Design = {

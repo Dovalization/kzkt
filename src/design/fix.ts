@@ -4,7 +4,7 @@ import { queueingFactor, resolveCapacity } from "@/simulation/solver/node";
 
 import { applyCommands } from "./commands";
 
-import type { Design } from "./design";
+import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
 import type { ComponentDef, SolverField } from "@/registry/component";
 import type { Fix, NumericPredicate, Rule } from "@/registry/rule";
@@ -234,6 +234,41 @@ const smallestClearingCapacity = (
   return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
 };
 
+/** The edge a finding named, or a throw. */
+const edgeNamedBy = (design: Design, edgeId: string): Edge => {
+  const edge = design.edges.find((candidate) => candidate.id === edgeId);
+  if (!edge) {
+    throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
+  }
+  return edge;
+};
+
+/**
+ * The edge a `valueFrom` was pointed at, and the node on the receiving end of
+ * it — which is the node every edge-subject fix actually changes.
+ *
+ * `valueSource` only shapes the message, so a rule that pairs one of the three
+ * with a node subject is told which one it was.
+ */
+const edgeAndCallee = (
+  rule: Rule,
+  subject: FindingSubject,
+  design: Design,
+  valueSource: string,
+): { edge: Edge; callee: NodeInstance } => {
+  if (subject.kind !== "edge") {
+    throw new Error(`resolveFix: "${rule.id}"'s ${valueSource} value source needs an edge subject`);
+  }
+
+  const edge = edgeNamedBy(design, subject.id);
+  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
+  if (!callee) {
+    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
+  }
+
+  return { edge, callee };
+};
+
 /**
  * The minimum `replicas` — and, past the leader bound, `shardCount` too — that
  * brings a node's `utilisation` under the threshold its rule states.
@@ -296,15 +331,8 @@ const capacityForTimeoutRate = (
   components: ReadonlyMap<string, ComponentDef>,
   solution: SolveResult,
 ): CapacityFix => {
-  if (subject.kind !== "edge") {
-    throw new Error(
-      `resolveFix: "${rule.id}"'s capacityForTimeoutRate value source needs an edge subject`,
-    );
-  }
-  const edge = design.edges.find((candidate) => candidate.id === subject.id);
-  if (!edge) {
-    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
-  }
+  const { edge, callee } = edgeAndCallee(rule, subject, design, "capacityForTimeoutRate");
+
   if (edge.retry !== undefined) {
     throw new Error(
       `resolveFix: "${rule.id}" cannot fix "${subject.id}" — a declared retry makes its offered load depend on the very capacity this fix would change`,
@@ -317,10 +345,6 @@ const capacityForTimeoutRate = (
   }
   const timeoutMs = edge.timeoutMs;
 
-  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
-  if (!callee) {
-    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
-  }
   const hasDownstreamWait = design.edges.some(
     (candidate) => candidate.from.node === callee.id && isWaitEligible(candidate),
   );
@@ -385,17 +409,7 @@ const capacitySearch = (
   components: ReadonlyMap<string, ComponentDef>,
   input: SolveInput,
 ): CapacityFix => {
-  if (subject.kind !== "edge") {
-    throw new Error(`resolveFix: "${rule.id}"'s capacitySearch value source needs an edge subject`);
-  }
-  const edge = design.edges.find((candidate) => candidate.id === subject.id);
-  if (!edge) {
-    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
-  }
-  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
-  if (!callee) {
-    throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
-  }
+  const { callee } = edgeAndCallee(rule, subject, design, "capacitySearch");
 
   const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
   const component = components.get(callee.component);
@@ -441,21 +455,7 @@ const calleeServiceTime = (
   design: Design,
   components: ReadonlyMap<string, ComponentDef>,
 ): number => {
-  if (subject.kind !== "edge") {
-    throw new Error(
-      `resolveFix: "${rule.id}"'s calleeServiceTime value source needs an edge subject`,
-    );
-  }
-  const edge = design.edges.find((candidate) => candidate.id === subject.id);
-  if (!edge) {
-    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
-  }
-  const callee = design.nodes.find((candidate) => candidate.id === edge.to.node);
-  if (!callee) {
-    throw new Error(
-      `resolveFix: "${rule.id}"'s callee node "${edge.to.node}" is not in this design`,
-    );
-  }
+  const { callee } = edgeAndCallee(rule, subject, design, "calleeServiceTime");
 
   const resolved = resolveCapacity(callee, components.get(callee.component));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
@@ -482,10 +482,7 @@ const resolveMutationTarget = (
   }
   if (!endpoint) return { kind: "edge", edgeId: subject.id };
 
-  const edge = design.edges.find((candidate) => candidate.id === subject.id);
-  if (!edge) {
-    throw new Error(`resolveFix: edge "${subject.id}" named by the finding is not in this design`);
-  }
+  const edge = edgeNamedBy(design, subject.id);
   return { kind: "node", nodeId: endpoint === "from" ? edge.from.node : edge.to.node };
 };
 
