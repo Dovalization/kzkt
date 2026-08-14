@@ -226,7 +226,22 @@ export function openSession(designId: string, self: Participant, socket: RoomSoc
 
     // Defence in depth behind the Server Action that already refuses the
     // write: a viewer's command never reaches anybody else's board either.
-    if (self.role === "viewer") return;
+    if (self.role === "viewer") {
+      /*
+       * With one answer owed on the way past.
+       *
+       * A viewer may still SELECT, and selecting is what claims a node, so a
+       * viewer's acquire arrives here like anybody's. Refused — a viewer
+       * holding a node would block an editor over an edit it cannot make — but
+       * refused OUT LOUD, because the asker holds its own unsaved edits back
+       * until every claim it made has been settled (`pendingRelay`). Dropping
+       * this silently is a claim that never resolves.
+       */
+      if (message.kind === "lock" && message.intent === "acquire") {
+        send({ kind: "lockResult", entityId: message.entityId, granted: false });
+      }
+      return;
+    }
 
     // Liveness: straight to the channel, no position and no buffer. Nothing
     // here is durable until its writer says Postgres took it, below.

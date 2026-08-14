@@ -390,6 +390,36 @@ describe("openSession — the viewer gate", () => {
     expect(room.publish).not.toHaveBeenCalled();
   });
 
+  /**
+   * A viewer may still select, and selecting is what claims a node — so the
+   * refusal has to be spoken rather than implied by silence. The asker holds
+   * its own edits off the socket until every claim it made is settled, so a
+   * dropped acquire is a claim that never resolves.
+   */
+  it("refuses a viewer's claim out loud rather than dropping it", async () => {
+    const wire = fakeSocket();
+    const session = await joined(viewer, wire.socket);
+    wire.sent.length = 0;
+
+    await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "acquire" }));
+
+    expect(wire.of("lockResult")).toEqual([
+      { kind: "lockResult", entityId: "node-1", granted: false },
+    ]);
+    expect(room.acquireLock).not.toHaveBeenCalled();
+  });
+
+  it("says nothing about a viewer's release, which claimed nothing to begin with", async () => {
+    const wire = fakeSocket();
+    const session = await joined(viewer, wire.socket);
+    wire.sent.length = 0;
+
+    await session.receive(clientFrame({ kind: "lock", entityId: "node-1", intent: "release" }));
+
+    expect(wire.sent).toEqual([]);
+    expect(room.releaseLock).not.toHaveBeenCalled();
+  });
+
   it("still lets a viewer's cursor through, which is above the gate", async () => {
     const wire = fakeSocket();
     const session = await joined(viewer, wire.socket);
