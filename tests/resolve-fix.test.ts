@@ -626,6 +626,34 @@ describe("resolveFix", () => {
   });
 
   /**
+   * `replicas` is the only node field any shipped rule fixes, so the guard that
+   * says so has never had a rule to fire against. Pinned here because a fix
+   * naming another node field would otherwise be answered with a `setReplicas`
+   * that has nothing to do with what it asked for.
+   */
+  it("refuses a node field it has no command for, rather than setting replicas", () => {
+    const rule: Rule = {
+      ...ruleFor("spof.single-instance-store"),
+      fix: { field: "concurrency" },
+    };
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Solo store",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "db", component: "storage.nosql", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design);
+
+    expect(() =>
+      resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution, input),
+    ).toThrow(/fixes node field "concurrency", which resolveFix cannot build a command for yet/);
+  });
+
+  /**
    * A node-kind rule reaching for a value source that reads an edge. The three
    * that do share one resolver now, so the kind they were handed has to survive
    * into the message — it is the only thing telling an author which of their

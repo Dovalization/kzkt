@@ -234,6 +234,22 @@ const smallestClearingCapacity = (
   return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
 };
 
+/**
+ * Everything a value source may read, gathered once.
+ *
+ * Passed whole rather than positionally because the five resolvers below each
+ * need a different four of these six, and a `solution` landing where an `input`
+ * was meant is the kind of mistake five same-shaped parameter lists invite.
+ */
+interface FixContext {
+  rule: Rule;
+  subject: FindingSubject;
+  design: Design;
+  components: ReadonlyMap<string, ComponentDef>;
+  solution: SolveResult;
+  input: SolveInput;
+}
+
 /** The edge a finding named, or a throw. */
 const edgeNamedBy = (design: Design, edgeId: string): Edge => {
   const edge = design.edges.find((candidate) => candidate.id === edgeId);
@@ -251,11 +267,11 @@ const edgeNamedBy = (design: Design, edgeId: string): Edge => {
  * with a node subject is told which one it was.
  */
 const edgeSubjectFor = (
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
+  context: FixContext,
   valueSource: string,
 ): { edge: Edge; toNode: NodeInstance } => {
+  const { rule, subject, design } = context;
+
   if (subject.kind !== "edge") {
     throw new Error(`resolveFix: "${rule.id}"'s ${valueSource} value source needs an edge subject`);
   }
@@ -280,13 +296,9 @@ const edgeSubjectFor = (
  * `docs/MILESTONE-13.md` has the derivation, and why capacity can never clear
  * the `skewPenalty` conjunct.
  */
-const capacityForUtilisation = (
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
-  solution: SolveResult,
-): CapacityFix => {
+const capacityForUtilisation = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, solution } = context;
+
   if (subject.kind !== "node") {
     throw new Error(
       `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
@@ -326,14 +338,10 @@ const capacityForUtilisation = (
  * The three guards below all protect one assumption — that the solved
  * `offeredRps` stays true across every candidate searched.
  */
-const capacityForTimeoutRate = (
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
-  solution: SolveResult,
-): CapacityFix => {
-  const { edge, toNode } = edgeSubjectFor(rule, subject, design, "capacityForTimeoutRate");
+const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, solution } = context;
+
+  const { edge, toNode } = edgeSubjectFor(context, "capacityForTimeoutRate");
 
   if (edge.retry !== undefined) {
     throw new Error(
@@ -404,14 +412,10 @@ const capacityForTimeoutRate = (
  * `docs/MILESTONE-13.md` has why the other two fixes' preconditions do not
  * apply here, and why an unsettled solve never counts as clearing.
  */
-const capacitySearch = (
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
-  input: SolveInput,
-): CapacityFix => {
-  const { toNode } = edgeSubjectFor(rule, subject, design, "capacitySearch");
+const capacitySearch = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, input } = context;
+
+  const { toNode } = edgeSubjectFor(context, "capacitySearch");
 
   const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
   const component = components.get(toNode.component);
@@ -451,13 +455,11 @@ const capacitySearch = (
  * so a timeout derived from it would be "however slow it is while broken".
  */
 const downstreamServiceTime = (
+  context: FixContext,
   valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
 ): number => {
-  const { toNode } = edgeSubjectFor(rule, subject, design, "downstreamServiceTime");
+  const { components } = context;
+  const { toNode } = edgeSubjectFor(context, "downstreamServiceTime");
 
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
@@ -465,11 +467,10 @@ const downstreamServiceTime = (
 
 /** The node or edge a fix mutates, resolved from one subject of the fired finding. */
 const resolveMutationTarget = (
-  rule: Rule,
-  subject: FindingSubject,
-  design: Design,
+  context: FixContext,
   field: string,
 ): { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string } => {
+  const { rule, subject, design } = context;
   const { endpoint } = parseFieldPath(field);
 
   if (rule.match.kind === "node") {
@@ -488,6 +489,108 @@ const resolveMutationTarget = (
   return { kind: "node", nodeId: endpoint === "from" ? edge.from.node : edge.to.node };
 };
 
+/** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */
+const capacityFor = (
+  context: FixContext,
+  valueFrom: NonNullable<Fix["valueFrom"]>,
+): CapacityFix => {
+  switch (valueFrom.kind) {
+    case "capacityForUtilisation":
+      return capacityForUtilisation(context);
+    case "capacityForTimeoutRate":
+      return capacityForTimeoutRate(context);
+    case "capacitySearch":
+      return capacitySearch(context);
+    default:
+      // `downstreamServiceTime` is the only remaining kind, and it names
+      // `timeoutMs` rather than `replicas`.
+      throw new Error(
+        `resolveFix: "${context.rule.id}" fixes "replicas" from a "${valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+      );
+  }
+};
+
+/**
+ * What a fix on a node changes. `replicas` is the only node field any shipped
+ * rule names, and a capacity search may raise `shardCount` with it when the
+ * leader bound puts the answer past what replicas alone can reach.
+ */
+const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
+  const { rule } = context;
+  const { bareField } = parseFieldPath(fix.field);
+
+  if (bareField !== "replicas") {
+    throw new Error(
+      `resolveFix: "${rule.id}" fixes node field "${bareField}", which resolveFix cannot build a command for yet`,
+    );
+  }
+
+  // No `valueFrom` is Tier 1a: the clearing value comes straight off this
+  // rule's own `match` threshold.
+  if (fix.valueFrom === undefined) {
+    const stated = predicateValueFor(rule, fix.field);
+    return [{ op: "setReplicas", nodeId, replicas: clearingValueFor(stated, fix.field) }];
+  }
+
+  const capacity = capacityFor(context, fix.valueFrom);
+  const commands: Command[] = [{ op: "setReplicas", nodeId, replicas: capacity.replicas }];
+  if (capacity.shard) {
+    commands.push({
+      op: "setParam",
+      nodeId,
+      key: capacity.shard.paramKey,
+      value: capacity.shard.count,
+    });
+  }
+  return commands;
+};
+
+/** What a fix on an edge changes, by the field it names. */
+const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonly Command[] => {
+  const { rule } = context;
+  const { bareField } = parseFieldPath(fix.field);
+
+  switch (bareField) {
+    case "mode": {
+      const stated = predicateValueFor(rule, fix.field);
+      if (stated !== "sync" && stated !== "async") {
+        throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
+      }
+      return [{ op: "patchEdge", edgeId, patch: { mode: stated === "sync" ? "async" : "sync" } }];
+    }
+
+    case "fanout": {
+      const stated = predicateValueFor(rule, fix.field);
+      return [{ op: "patchEdge", edgeId, patch: { fanout: clearingValueFor(stated, fix.field) } }];
+    }
+
+    case "timeoutMs": {
+      if (!fix.valueFrom) {
+        throw new Error(
+          `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
+        );
+      }
+      if (fix.valueFrom.kind !== "downstreamServiceTime") {
+        throw new Error(
+          `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+        );
+      }
+      return [
+        {
+          op: "patchEdge",
+          edgeId,
+          patch: { timeoutMs: downstreamServiceTime(context, fix.valueFrom) },
+        },
+      ];
+    }
+
+    default:
+      throw new Error(
+        `resolveFix: "${rule.id}" fixes edge field "${bareField}", which resolveFix cannot build a command for yet`,
+      );
+  }
+};
+
 export const resolveFix = (
   rule: Rule,
   subject: FindingSubject,
@@ -499,110 +602,12 @@ export const resolveFix = (
   const { fix } = rule;
   if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
 
-  const target = resolveMutationTarget(rule, subject, design, fix.field);
-  const { bareField } = parseFieldPath(fix.field);
+  const context: FixContext = { rule, subject, design, components, solution, input };
+  const target = resolveMutationTarget(context, fix.field);
 
-  if (target.kind === "node") {
-    if (bareField !== "replicas") {
-      throw new Error(
-        `resolveFix: "${rule.id}" fixes node field "${bareField}", which resolveFix cannot build a command for yet`,
-      );
-    }
-
-    // `undefined` is Tier 1a: the clearing value comes straight off this
-    // rule's own `match` threshold.
-    if (fix.valueFrom === undefined) {
-      const rawPredicateValue = predicateValueFor(rule, fix.field);
-      return [
-        {
-          op: "setReplicas",
-          nodeId: target.nodeId,
-          replicas: clearingValueFor(rawPredicateValue, fix.field),
-        },
-      ];
-    }
-
-    const capacity = ((): CapacityFix => {
-      switch (fix.valueFrom.kind) {
-        case "capacityForUtilisation":
-          return capacityForUtilisation(rule, subject, design, components, solution);
-        case "capacityForTimeoutRate":
-          return capacityForTimeoutRate(rule, subject, design, components, solution);
-        case "capacitySearch":
-          return capacitySearch(rule, subject, design, components, input);
-        default:
-          // `downstreamServiceTime` is the only remaining kind, and it names
-          // `timeoutMs` rather than `replicas`.
-          throw new Error(
-            `resolveFix: "${rule.id}" fixes "replicas" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
-          );
-      }
-    })();
-
-    const commands: Command[] = [
-      { op: "setReplicas", nodeId: target.nodeId, replicas: capacity.replicas },
-    ];
-    if (capacity.shard) {
-      commands.push({
-        op: "setParam",
-        nodeId: target.nodeId,
-        key: capacity.shard.paramKey,
-        value: capacity.shard.count,
-      });
-    }
-    return commands;
-  }
-
-  if (bareField === "mode") {
-    const rawPredicateValue = predicateValueFor(rule, fix.field);
-    if (rawPredicateValue !== "sync" && rawPredicateValue !== "async") {
-      throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
-    }
-    return [
-      {
-        op: "patchEdge",
-        edgeId: target.edgeId,
-        patch: { mode: rawPredicateValue === "sync" ? "async" : "sync" },
-      },
-    ];
-  }
-
-  if (bareField === "fanout") {
-    const rawPredicateValue = predicateValueFor(rule, fix.field);
-    return [
-      {
-        op: "patchEdge",
-        edgeId: target.edgeId,
-        patch: { fanout: clearingValueFor(rawPredicateValue, fix.field) },
-      },
-    ];
-  }
-
-  if (bareField === "timeoutMs") {
-    if (!fix.valueFrom) {
-      throw new Error(
-        `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
-      );
-    }
-    if (fix.valueFrom.kind !== "downstreamServiceTime") {
-      throw new Error(
-        `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
-      );
-    }
-    return [
-      {
-        op: "patchEdge",
-        edgeId: target.edgeId,
-        patch: {
-          timeoutMs: downstreamServiceTime(fix.valueFrom, rule, subject, design, components),
-        },
-      },
-    ];
-  }
-
-  throw new Error(
-    `resolveFix: "${rule.id}" fixes edge field "${bareField}", which resolveFix cannot build a command for yet`,
-  );
+  return target.kind === "node"
+    ? nodeFixCommands(context, fix, target.nodeId)
+    : edgeFixCommands(context, fix, target.edgeId);
 };
 
 /**
