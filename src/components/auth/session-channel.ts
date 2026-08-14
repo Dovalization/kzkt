@@ -57,8 +57,7 @@ export function onSignedOutElsewhere(onSignOut: () => void): () => void {
   };
   listening.addEventListener("message", handle);
 
-  return () => {
-    listening.removeEventListener("message", handle);
-    listening.close();
-  };
+  // Closing is enough: each listener gets its own channel, so there is nothing
+  // shared left attached to it.
+  return () => listening.close();
 }
