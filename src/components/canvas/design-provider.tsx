@@ -187,46 +187,52 @@ export function DesignProvider({
 
     if (scene.name === "design") {
       const { id } = scene.design;
-      return startCloudAutosave(store, async (document) => {
-        const result = await saveDesignAction(
-          id,
-          document.design,
-          document.workload,
-          document.history.map((entry) => ({
-            command: entry.command,
-            label: entry.label,
-            ...(entry.undoesLogPosition === undefined
-              ? {}
-              : { undoesLogPosition: entry.undoesLogPosition }),
-          })),
-          document.expectedTip,
-        );
+      return startCloudAutosave(
+        store,
+        async (document) => {
+          const result = await saveDesignAction(
+            id,
+            document.design,
+            document.workload,
+            document.history.map((entry) => ({
+              command: entry.command,
+              label: entry.label,
+              ...(entry.undoesLogPosition === undefined
+                ? {}
+                : { undoesLogPosition: entry.undoesLogPosition }),
+            })),
+            document.expectedTip,
+          );
 
-        if (result.success) return result.data;
+          if (result.success) return result.data;
 
-        /*
-         * A 409 means the log moved somewhere else, so every further edit in
-         * this tab would be refused until this store catches up.
-         *
-         * It used to ask the person to reload, which was the manual half of
-         * something the app can do itself — the effect above adopts whatever
-         * the refresh brings back. Told rather than done silently, because the
-         * recovery is destructive: unsaved edits here are gone, and a document
-         * changing under someone with no explanation is worse than the
-         * interruption.
-         */
-        if (result.statusCode === 409) {
-          router.refresh();
-          toast.add({
-            title: "This design changed somewhere else",
-            description: "Reloaded to the newer version. Unsaved edits here were lost.",
-            type: "error",
-          });
-        } else {
-          console.warn(`Autosave failed for design ${id}: ${result.message}`);
-        }
-        return null;
-      });
+          /*
+           * A 409 means the log moved somewhere else, so every further edit in
+           * this tab would be refused until this store catches up.
+           *
+           * It used to ask the person to reload, which was the manual half of
+           * something the app can do itself — the effect above adopts whatever
+           * the refresh brings back. Told rather than done silently, because the
+           * recovery is destructive: unsaved edits here are gone, and a document
+           * changing under someone with no explanation is worse than the
+           * interruption.
+           */
+          if (result.statusCode === 409) {
+            router.refresh();
+            toast.add({
+              title: "This design changed somewhere else",
+              description: "Reloaded to the newer version. Unsaved edits here were lost.",
+              type: "error",
+            });
+          } else {
+            console.warn(`Autosave failed for design ${id}: ${result.message}`);
+          }
+          return null;
+        },
+        // A named design keeps a log, so nothing pending means the change came
+        // from a peer and belongs in THEIR save.
+        { keepsLog: true },
+      );
     }
 
     if (scene.name === "scenario" && isSignedIn) {
