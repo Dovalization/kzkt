@@ -378,12 +378,12 @@ export function createDesignStore(
          * replica stepper under the pointer, a rule's fix reaching a node
          * elsewhere — and the round trip between selecting and being told no.
          */
-        const takenBy = claimedNodesOf(command).find((nodeId) => {
+        const heldNodeId = claimedNodesOf(command).find((nodeId) => {
           const holder = state.locks.get(nodeId);
           return holder !== undefined && holder !== state.selfConnectionId;
         });
-        if (takenBy !== undefined) {
-          refuse(label, "held-by-another", state.locks.get(takenBy) ?? null);
+        if (heldNodeId !== undefined) {
+          refuse(label, "held-by-another", state.locks.get(heldNodeId) ?? null);
           return;
         }
 

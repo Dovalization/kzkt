@@ -5,18 +5,19 @@ import type { HistoryEntry } from "@/design/history";
 import type { DesignStore, PersistedRow } from "@/design/store";
 import type { WorkloadSpec } from "@/simulation/workload";
 
-export interface CloudAutosaveOptions {
+export interface AutosaveOptions {
   debounceMs?: number;
   /**
-   * Whether this sink keeps a command log, and so can tell whose edit moved the
-   * document. A peer's edit reaches the row through THEIR save, in the same
-   * transaction that appends its log entry, so writing it here too would put a
-   * command in the `design` column with no entry behind it.
-   *
-   * Off by default: a sink with no log has nothing pending EVER, and the same
+   * Hold back a flush whose change came from a peer rather than from here. Only
+   * a sink that keeps a command log can tell the two apart, which is why this
+   * is off by default: one with no log has nothing pending EVER, and the same
    * rule would stop it saving at all.
+   *
+   * A peer's edit reaches the row through THEIR save, in the same transaction
+   * that appends its log entry. Writing it here too would put a command in the
+   * `design` column with no entry behind it.
    */
-  keepsLog?: boolean;
+  onlySaveOwnEdits?: boolean;
 }
 
 const DEBOUNCE_MS = 500;
@@ -52,13 +53,13 @@ export interface AutosaveDocument {
  * warn. Entries are marked persisted only once `save` reports it landed, never
  * optimistically, so a failed write leaves them pending for the next flush.
  */
-export function startCloudAutosave(
+export function startAutosave(
   store: DesignStore,
   save: (document: AutosaveDocument) => Promise<PersistedRow[] | null>,
-  options: CloudAutosaveOptions = {},
+  options: AutosaveOptions = {},
 ): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
-  const keepsLog = options.keepsLog ?? false;
+  const onlySaveOwnEdits = options.onlySaveOwnEdits ?? false;
 
   // The one piece of mutable state here, isolated behind a const-owned object.
   const pending: {
@@ -102,7 +103,7 @@ export function startCloudAutosave(
      * moves both, and brings the redundant write straight back.
      */
     const hasOwnEditToWrite = state.history !== previous.history && pendingOwn.length > 0;
-    if (keepsLog && !hasOwnEditToWrite && !hasWorkloadChanged) return;
+    if (onlySaveOwnEdits && !hasOwnEditToWrite && !hasWorkloadChanged) return;
 
     pending.document = {
       design: state.design,

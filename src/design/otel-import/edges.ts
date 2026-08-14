@@ -9,7 +9,7 @@ import type { OtelSpan } from "./trace";
  * identical count — the same number asked for twice, not an early extraction.
  */
 
-export interface InferredEdge {
+export interface InferredServiceEdge {
   from: string;
   to: string;
   /**
@@ -110,7 +110,7 @@ export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined 
  * So `from` always has at least one counted invocation by the time a pair
  * naming it as caller exists at all.
  */
-export function inferEdges(spans: readonly OtelSpan[]): InferredEdge[] {
+export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
   const spanById = spanByIdOf(spans);
   const invocationCounts = invocationCountsFor(spans);
   const callCounts = new Map<string, number>();

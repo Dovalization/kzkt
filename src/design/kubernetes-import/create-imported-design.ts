@@ -2,7 +2,7 @@ import { componentIdFor } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, parseManifests } from "./manifest";
 
-import type { InferredEdge } from "./edges";
+import type { InferredWorkloadEdge } from "./edges";
 import type { K8sIngressResource, K8sResource, K8sWorkloadResource } from "./manifest";
 import type { Design, Edge, NodeInstance } from "@/design/design";
 
@@ -45,7 +45,7 @@ const ingressBackendServiceNames = (resources: readonly K8sResource[]): string[]
  */
 const entryPointWorkloads = (
   resources: readonly K8sResource[],
-  edges: readonly InferredEdge[],
+  edges: readonly InferredWorkloadEdge[],
 ): K8sWorkloadResource[] => {
   const viaIngress = [
     ...new Set(

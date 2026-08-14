@@ -27,7 +27,8 @@ export function designRoleFor(
 ): DesignRole | null {
   if (userId !== null && userId === design.userId) return "owner";
 
-  const grant = userId === null ? undefined : collaborators.find((c) => c.userId === userId);
+  const grant =
+    userId === null ? undefined : collaborators.find((candidate) => candidate.userId === userId);
   if (grant !== undefined) return grant.role;
 
   // Checking `publicRole` alone would be enough, since it is only ever set

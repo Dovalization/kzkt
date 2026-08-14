@@ -198,8 +198,8 @@ export interface SimpleWorkload {
   writeShare: number;
 }
 
-export const READ_SEGMENT_ID = "read";
-export const WRITE_SEGMENT_ID = "write";
+const READ_SEGMENT_ID = "read";
+const WRITE_SEGMENT_ID = "write";
 
 const FLOAT_TOLERANCE = 1e-6;
 

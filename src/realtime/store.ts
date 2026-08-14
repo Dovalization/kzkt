@@ -226,7 +226,7 @@ export function roomUrl(designId: string, devPort: string | undefined): string |
  * An ordinary request to the same path does get an answer, because every check
  * the route makes happens BEFORE the upgrade and returns a plain `Response`.
  */
-export const roomProbeUrl = (url: string): string => url.replace(/^ws/, "http");
+const roomProbeUrl = (url: string): string => url.replace(/^ws/, "http");
 
 /**
  * Whether the room is refusing this client, as opposed to being unreachable.

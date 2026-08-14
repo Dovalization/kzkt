@@ -4,7 +4,7 @@ import { entryServiceFor, inferEdges } from "./edges";
 import { parseTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
-import type { InferredEdge } from "./edges";
+import type { InferredServiceEdge } from "./edges";
 import type { Design, Edge, NodeInstance } from "@/design/design";
 
 /**
@@ -68,12 +68,12 @@ const dependencyNode = (idFactory: () => string, dependency: InferredDependency)
 });
 
 /** Drops the edge if either end never got a node — invariant 6 needs two real
- *  ones. `InferredEdge` and `DependencyEdge` share a shape by construction. */
+ *  ones. `InferredServiceEdge` and `DependencyEdge` share a shape by construction. */
 const resolvedEdge = (
   idFactory: () => string,
   now: () => string,
   nodeIdByName: ReadonlyMap<string, string>,
-  inferred: InferredEdge | DependencyEdge,
+  inferred: InferredServiceEdge | DependencyEdge,
 ): Edge[] => {
   const fromNodeId = nodeIdByName.get(inferred.from);
   const toNodeId = nodeIdByName.get(inferred.to);

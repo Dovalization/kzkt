@@ -8,7 +8,7 @@ import type { K8sResource, K8sServiceResource, K8sWorkloadResource } from "./man
  * var naming that Service names who calls it. Terraform gives neither.
  */
 
-export interface InferredEdge {
+export interface InferredWorkloadEdge {
   from: K8sWorkloadResource;
   to: K8sWorkloadResource;
 }
@@ -65,14 +65,14 @@ const envValues = (workload: K8sWorkloadResource): string[] =>
  * A Service matching no workload contributes none, and one matching several
  * contributes an edge to each — `docs/MILESTONE-8.md` has why.
  */
-export const inferEdges = (resources: readonly K8sResource[]): InferredEdge[] => {
+export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadEdge[] => {
   const workloads = resources.filter(isK8sWorkload);
   const services = resources.filter(
     (resource): resource is K8sServiceResource => resource.kind === "Service",
   );
 
   const seen = new Set<string>();
-  const edges: InferredEdge[] = [];
+  const edges: InferredWorkloadEdge[] = [];
 
   services.forEach((service) => {
     const callees = workloadsFrontedBy(service, workloads);

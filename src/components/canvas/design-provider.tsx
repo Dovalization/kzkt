@@ -12,7 +12,7 @@ import {
 import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
 import { toast } from "@/components/ui/toast";
 import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { startCloudAutosave } from "@/design/storage/autosave";
+import { startAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { env } from "@/shared/infra/env";
 import { createDefaultWorkload } from "@/simulation/workload";
@@ -179,7 +179,7 @@ export function DesignProvider({
    * happens on its own has nothing left to add.
    *
    * For a signed-in `"scenario"` visit, the sink is `saveScenarioProgress`
-   * instead — same `startCloudAutosave`, a different `save` function, which
+   * instead — same `startAutosave`, a different `save` function, which
    * is the whole reason it takes one as a parameter.
    */
   useEffect(() => {
@@ -190,7 +190,7 @@ export function DesignProvider({
 
     if (scene.name === "design") {
       const { id } = scene.design;
-      return startCloudAutosave(
+      return startAutosave(
         store,
         async (document) => {
           /*
@@ -249,7 +249,7 @@ export function DesignProvider({
         },
         // A named design keeps a log, so nothing pending means the change came
         // from a peer and belongs in THEIR save.
-        { keepsLog: true },
+        { onlySaveOwnEdits: true },
       );
     }
 
@@ -257,7 +257,7 @@ export function DesignProvider({
       const { scenarioId } = scene;
       // No log: a scenario's row is scratch state for an attempt, not a shared
       // document with a record (`docs/MILESTONE-16.md`).
-      return startCloudAutosave(store, (document) =>
+      return startAutosave(store, (document) =>
         saveScenarioProgress(scenarioId, document.design, document.workload).then(() => []),
       );
     }

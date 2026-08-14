@@ -193,16 +193,16 @@ const paramKeyAffecting = (
     ?.key;
 
 /**
- * The search shape every capacity-based fix here shares: unbounded if the node
- * is not sharded, `replicas` alone below the leader bound, `replicas =
- * shardCount = N` jointly past it — raising `shardCount` moves
- * `hottestShardShare` too, so the two cannot be searched independently.
- * `clearsAt` is the only thing that differs between fixes.
+ * The smallest capacity that clears, in the shape every capacity-based fix here
+ * shares: unbounded if the node is not sharded, `replicas` alone below the
+ * leader bound, `replicas = shardCount = N` jointly past it — raising
+ * `shardCount` moves `hottestShardShare` too, so the two cannot be searched
+ * independently. `clearsAt` is the only thing that differs between fixes.
  *
  * Without a `shardParamKey` the joint branch has no command to issue, so the
  * honest answer past the leader bound is that no fix is within reach.
  */
-const searchCapacity = (
+const smallestClearingCapacity = (
   rule: Rule,
   subjectId: string,
   shardCount: number,
@@ -270,7 +270,7 @@ const capacityForUtilisation = (
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
     offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < threshold;
 
-  return searchCapacity(
+  return smallestClearingCapacity(
     rule,
     subject.id,
     resolved.sharding.shardCount,
@@ -358,7 +358,7 @@ const capacityForTimeoutRate = (
     return exceedance(ownP50, ownP99, timeoutMs) < threshold;
   };
 
-  return searchCapacity(
+  return smallestClearingCapacity(
     rule,
     subject.id,
     resolved.sharding.shardCount,
@@ -420,7 +420,13 @@ const capacitySearch = (
     return amplification !== undefined && amplification < threshold;
   };
 
-  return searchCapacity(rule, subject.id, resolved.sharding.shardCount, shardParamKey, clearsAt);
+  return smallestClearingCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    shardParamKey,
+    clearsAt,
+  );
 };
 
 /**

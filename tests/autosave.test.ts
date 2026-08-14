@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSeedDesign } from "@/design/new-design";
-import { type AutosaveDocument, startCloudAutosave } from "@/design/storage/autosave";
+import { type AutosaveDocument, startAutosave } from "@/design/storage/autosave";
 import { createDesignStore, type PersistedRow } from "@/design/store";
 import { createDefaultWorkload } from "@/simulation/workload";
 
@@ -52,13 +52,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("startCloudAutosave", () => {
+describe("startAutosave", () => {
   it("calls save after the design settles, not on every change", () => {
     const design = store();
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
     expect(save).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
     const target = nodeId(design);
 
     [2, 3, 4].forEach((replicas) => {
@@ -100,7 +100,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 6 }, "up");
     stop();
@@ -114,7 +114,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
     stop();
     save.mockClear();
 
@@ -129,7 +129,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().takeDirty();
     vi.advanceTimersByTime(1000);
@@ -145,7 +145,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().setWorkload({
       rps: 5000,
@@ -167,7 +167,7 @@ describe("startCloudAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().setWorkload({ rps: 9000, segments: [] });
     vi.advanceTimersByTime(500);
@@ -210,7 +210,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("is not written by a sink that keeps a log", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500, keepsLog: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
 
     peerEdit(design);
     vi.advanceTimersByTime(500);
@@ -227,7 +227,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("does not reset the debounce on a flush this client already owes", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500, keepsLog: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "mine");
     vi.advanceTimersByTime(400);
@@ -241,7 +241,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("still lets this client's own edit through", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500, keepsLog: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
 
     peerEdit(design);
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "mine");
@@ -258,7 +258,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("does not stop a workload change, which no log would carry anyway", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500, keepsLog: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
 
     peerEdit(design);
     design.getState().setWorkload({ rps: 9000, segments: [] });
@@ -281,7 +281,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("is not written when it arrives as a position rather than a preview", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500, keepsLog: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
 
     design.getState().confirmRemote([
       {
@@ -306,7 +306,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("is written by a sink with no log, which has no way to tell", () => {
     const design = store();
     const save = saver();
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     peerEdit(design);
     vi.advanceTimersByTime(500);
@@ -327,7 +327,7 @@ describe("the history a flush carries", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 4 }, "up");
@@ -344,7 +344,7 @@ describe("the history a flush carries", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
       Promise.resolve(persistedThrough(document)),
     );
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
     vi.advanceTimersByTime(500);
@@ -372,7 +372,7 @@ describe("the history a flush carries", () => {
       .fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>()
       .mockResolvedValueOnce(null)
       .mockResolvedValue([]);
-    const stop = startCloudAutosave(design, save, { debounceMs: 500 });
+    const stop = startAutosave(design, save, { debounceMs: 500 });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "up");
     vi.advanceTimersByTime(500);
