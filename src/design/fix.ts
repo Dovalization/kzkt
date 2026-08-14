@@ -67,12 +67,11 @@ const predicateValueFor = (rule: Rule, field: string): unknown => {
 };
 
 /**
- * The first value past the boundary the rule's own `match` states — never one
- * invented beyond what the rule committed to. For a DISCRETE field only, which
- * is what "next value" needs to mean anything: `replicas` and `fanout` are
- * counts, so `eq: 3` is cleared by 4.
+ * The nearest value that stops the rule's own `match` matching — never one
+ * invented beyond what the rule committed to. For a DISCRETE field only:
+ * `eq: 3` is cleared by 4, `gt: 3` by 3 itself.
  */
-const nextValuePastBoundary = (value: unknown, field: string): number => {
+const clearingValueFor = (value: unknown, field: string): number => {
   const bounds: NumericPredicate =
     typeof value === "number" || (typeof value === "object" && value !== null)
       ? (value as NumericPredicate)
@@ -92,11 +91,11 @@ const nextValuePastBoundary = (value: unknown, field: string): number => {
 };
 
 /**
- * The threshold a caller's own algebra has to approach from below. For a
- * CONTINUOUS field, where there is no next value to step to — `utilisation` is
- * a ratio, so the boundary itself is all a search can aim under.
+ * The threshold a rule's own `match` states. For a CONTINUOUS field, where
+ * there is no next value to step to — `utilisation` is a ratio, so the
+ * threshold itself is all a search can aim under.
  */
-const boundaryToStayUnder = (value: unknown, field: string): number => {
+const thresholdFor = (value: unknown, field: string): number => {
   if (typeof value !== "object" || value === null) {
     throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
   }
@@ -237,7 +236,7 @@ const searchCapacity = (
 
 /**
  * The minimum `replicas` — and, past the leader bound, `shardCount` too — that
- * brings a node's `utilisation` under the boundary its rule states.
+ * brings a node's `utilisation` under the threshold its rule states.
  *
  * Reading the solved `offeredRps` once is safe because it is
  * upstream-determined, not inflated by this node's own saturation.
@@ -265,11 +264,11 @@ const capacityForUtilisation = (
     throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
   }
 
-  const boundary = boundaryToStayUnder(predicateValueFor(rule, "utilisation"), "utilisation");
+  const threshold = thresholdFor(predicateValueFor(rule, "utilisation"), "utilisation");
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
-    offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < boundary;
+    offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < threshold;
 
   return searchCapacity(
     rule,
@@ -283,7 +282,7 @@ const capacityForUtilisation = (
 /**
  * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
  * `shardCount` too — that brings the edge's own `timeoutRate` under the
- * boundary its rule states. Searched rather than inverted: every stage is easy
+ * threshold its rule states. Searched rather than inverted: every stage is easy
  * to evaluate forward, hard to invert as one expression, and the composition
  * stays monotonic (`docs/MILESTONE-13.md`).
  *
@@ -336,7 +335,7 @@ const capacityForTimeoutRate = (
     throw new Error(`resolveFix: node "${callee.id}" has no solved state to read offeredRps from`);
   }
 
-  const boundary = boundaryToStayUnder(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
+  const threshold = thresholdFor(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(callee, components.get(callee.component));
 
   // `walkNode`'s own congestion multiplier and bounded-queue drain cap
@@ -356,7 +355,7 @@ const capacityForTimeoutRate = (
       resolved.serviceTimeMs.p50 * congestion,
       resolved.serviceTimeMs.p50 + drainMs,
     );
-    return exceedance(ownP50, ownP99, timeoutMs) < boundary;
+    return exceedance(ownP50, ownP99, timeoutMs) < threshold;
   };
 
   return searchCapacity(
@@ -371,7 +370,7 @@ const capacityForTimeoutRate = (
 /**
  * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
  * `shardCount` too — that brings the edge's own `amplification` under the
- * boundary its rule states.
+ * threshold its rule states.
  *
  * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
  * fixed-point output with no local formula to search instead, so a candidate is
@@ -398,7 +397,7 @@ const capacitySearch = (
     throw new Error(`resolveFix: "${rule.id}"'s callee "${edge.to.node}" is not in this design`);
   }
 
-  const boundary = boundaryToStayUnder(predicateValueFor(rule, "amplification"), "amplification");
+  const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
   const component = components.get(callee.component);
   const resolved = resolveCapacity(callee, component);
   const shardParamKey = paramKeyAffecting(component, "shardCount");
@@ -418,7 +417,7 @@ const capacitySearch = (
     if (candidateSolution.outcome !== "settled") return false;
 
     const amplification = candidateSolution.edges[subject.id]?.amplification;
-    return amplification !== undefined && amplification < boundary;
+    return amplification !== undefined && amplification < threshold;
   };
 
   return searchCapacity(rule, subject.id, resolved.sharding.shardCount, shardParamKey, clearsAt);
@@ -506,14 +505,14 @@ export const resolveFix = (
     }
 
     // `undefined` is Tier 1a: the clearing value comes straight off this
-    // rule's own `match` boundary.
+    // rule's own `match` threshold.
     if (fix.valueFrom === undefined) {
       const rawPredicateValue = predicateValueFor(rule, fix.field);
       return [
         {
           op: "setReplicas",
           nodeId: target.nodeId,
-          replicas: nextValuePastBoundary(rawPredicateValue, fix.field),
+          replicas: clearingValueFor(rawPredicateValue, fix.field),
         },
       ];
     }
@@ -569,7 +568,7 @@ export const resolveFix = (
       {
         op: "patchEdge",
         edgeId: target.edgeId,
-        patch: { fanout: nextValuePastBoundary(rawPredicateValue, fix.field) },
+        patch: { fanout: clearingValueFor(rawPredicateValue, fix.field) },
       },
     ];
   }
