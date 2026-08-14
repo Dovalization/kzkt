@@ -28,6 +28,7 @@ simultaneous editing starts creating collisions to audit.
 | 7. The resume paths, over a real socket               | done    |
 | 8. A viewer's session, and a refusal with no role     | done    |
 | 9. The denied claim, and the relay it had beaten      | done    |
+| 10. Who may write the row, and for how long           | done    |
 
 ---
 
@@ -1046,7 +1047,7 @@ the ordering itself: `onLockResult` observes `unansweredClaims.size === 1`.
   drag frames applied locally, **zero command frames left the socket**, and the node reverted
   when the denial landed.
 
-### Found while verifying, and not fixed here
+### Found while verifying, and fixed in step 10
 
 **A previewed remote command can reach the `design` column without ever entering the log.**
 `applyRemotePreview` changes a client's document; that client's own autosave then writes its
@@ -1056,6 +1057,105 @@ node position no `designAt` over its log reproduces. This run created it — a r
 that was then abandoned is precisely the input — so the fix above closes the path that made it.
 It is not closed in general: an originator that dies between relaying and saving leaves the
 same divergence. A Phase 16 concern about who owns a row, not a Phase 17 one.
+
+**Both of those readings were wrong, and step 10 has the corrected version.** It is not the
+narrow originator-dies case — every peer in a room wrote the whole row on every edit — and it is
+not somebody else's phase, since Phase 17 is what created the concurrency that exposed it.
+
+## Step 10 — two holes step 9 opened onto, 2026-08-14
+
+Step 9 ended by flagging two things as "found while verifying, not fixed here". Reading the
+code properly made one of them bigger than the note said and split the other in half.
+
+### The row and the log: not an edge case, the normal path
+
+The note blamed an originator dying between relay and save. The chain is four links and none
+of them is exotic:
+
+1. `applyRemotePreview` produces a new `design` object — its whole job.
+2. `startCloudAutosave` subscribed on `state.design !== previous.design`, which cannot tell a
+   local edit from a previewed remote one.
+3. For a pure spectator `pendingHistory` is empty.
+4. `saveDesign` with no history takes a short path — a blind `updateMany` of the whole record,
+   **no `expectedTip` check, no history append**.
+
+So one edit in a room of N produced one authoritative write and N−1 blind full-row writes. The
+tip check cannot help: a blind write never touches `design_history`, so there is nothing for it
+to catch. Three consequences, of decreasing certainty:
+
+- **Write amplification**, unconditional — every peer writes the whole row on every edit, all
+  serialising on the same row.
+- **Divergence**, realistic — if the author's save never lands, the row keeps a command the log
+  never got. This is what the step 9 scratch design was showing, and the trigger was step 9's
+  own bug: B relayed a move, rolled it back so never logged it, and A's blind autosave made it
+  durable anyway.
+- **Snapshot corruption**, narrow — `saveDesign` reads `existing.design` inside the transaction
+  and feeds it to `designsBefore`, whose output becomes the `snapshot` column, the design
+  BEFORE each command. A peer's blind write landing first makes that "before" already contain
+  the command being logged, and position 1 always carries a snapshot. The author normally wins
+  by about one RTT, so this needs their flush delayed past a peer's — not claimed as live.
+
+**Fixed by making the log the test rather than the design.** This client's own work always moves
+`history`; a previewed command waits in `pendingRemote` instead. Both halves of the condition are
+load-bearing — without the identity check a peer typing steadily resets our debounce and holds our
+own unsaved work back, and without the pending check a `confirmRemote` that APPLIES an entry we
+never previewed brings the redundant write straight back. Off by default, because the scenario
+scratch row keeps no log and the same rule would stop it saving at all.
+
+**And the seam an edit-shaped gate cannot see.** The workload is not part of the Design
+(invariant 4) and has no command, so a change to it has nothing pending — it took the same
+no-history path and rewrote `design` too. Dragging the traffic slider could make a peer's unsaved
+edit durable. `saveWorkload` writes one column, scoped by the same `writableBy`, and appends
+nothing to the log because there is nothing to append.
+
+**What is left, and it is a real residue.** A client that has its own pending work AND a peer's
+preview still writes both, so the row can be briefly ahead of the log — self-healing when the peer
+saves, permanent if they never do. Closing it means writing `designAt(tip)` rather than
+`state.design`: by construction the row would then equal replay of the log. Not done, because it
+turns "the screen and the row disagree" from impossible into a silent data-loss vector if anything
+upstream ever diverges for a reason other than a preview, and that is a bigger blast radius for a
+background write than the residue justifies. Named here rather than left to be rediscovered.
+
+### Signing out is two problems, and `strategy: "jwt"` decides which is fixable
+
+**Revoked access is authorisation, and is enforceable.** Authorisation happened once, at the
+upgrade, and a socket lives up to `maxDuration` — thirty minutes. An owner removing a
+collaborator, or taking a public link private, was telling them nothing: presence, cursors, locks
+and command relay all continued, and under the bug above a peer's autosave could make their
+relayed commands durable. The two composed into "a revoked editor can still write to a design
+through somebody else's browser."
+
+`openSession` takes a `revalidate` rather than importing `participantFor` — the same split that
+keeps both adapters from inventing a permission model. Asked every sixth beat: liveness is Redis
+and free, authorisation is a Postgres read, and a minute is short enough that "I removed them" is
+true before anyone asks again. A downgrade closes too, because reconnecting picks the new role up
+through the path that already computes it, where mutating `self.role` live would mean re-reading
+every branch below for what it assumed at join. **A failed read is not a revocation** — Postgres
+briefly unreachable would otherwise disconnect every editor in every room at once, an outage
+amplified into a stampede to enforce a change that probably did not happen.
+
+The `revoked` frame goes out before the close because a bare close is indistinguishable from a
+network drop, and the client would spend its whole retry ladder discovering something that will
+never succeed.
+
+**Signing out is not enforceable, and saying so is the honest answer.** Sessions are JWTs
+(`auth.ts`, and for a stated reason — the database strategy costs a query per session read), so
+signing out deletes a cookie and leaves no server-side record to revoke. No heartbeat check could
+see it. What was actually observed in step 8 was narrower than "signing out keeps the room"
+anyway: the tab you sign out IN navigates away and its provider cleanup disconnects, and it was
+the browser's OTHER tabs that lingered. `BroadcastChannel` tells them — it stores nothing, so
+there is no key to clean up and nothing to reconcile with invariant 12, and a message never
+reaches the context that posted it. Cooperative only, with the thirty-minute ceiling as the
+backstop for a client that wants to hold its socket open.
+
+### Verified over a real socket
+
+A design owned by a fixture user with the signed-in account as an `editor` collaborator — which
+is what makes a one-browser revocation test possible at all, since an owner cannot be revoked
+from their own row. Joined as `editor`, the collaborator row deleted directly in Postgres, and
+within one revalidation interval: the `revoked` frame arrived, the toast explained it, the refresh
+returned **404** — the same answer a stranger gets, never 403 — and the room's Redis roster went
+empty, so the session closed and let go of everything on the way out.
 
 ## Done when
 
