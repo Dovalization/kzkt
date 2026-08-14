@@ -277,6 +277,15 @@ share/content-addressing: resolved — see above.)_
   the shape cannot express — confidence coverage in both directions, and a component
   declaring no ports — are checks on it. They fail at build rather than in CI, so a
   contributor sees them before opening a PR rather than after.
+
+  **A design's integrity checks go the other way, and the contrast is the point.**
+  `src/design/integrity.ts` is a function, not a schema, because every problem it finds is
+  well-shaped: a node naming a component that does not exist is a perfectly good string, an
+  edge pointing at a deleted node is a perfectly good reference, and Zod parses both happily.
+  Resolving a component id also needs the registry, which arrives as an argument — and a
+  schema has nowhere to put one. So the registry's rules live on its schema and a design's
+  live beside it, for reasons that are about what each can see rather than about taste.
+
 - **Canonicalisation spec** — narrowed, not closed. `src/design/content-hash.ts` pins
   key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
   values throw). What remains open is agreement across _independent_ implementations:

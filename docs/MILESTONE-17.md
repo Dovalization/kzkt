@@ -395,6 +395,16 @@ codebase already uses for exactly this state — `persistedThrough`, `markPersis
 
 Three decisions before building, and one piece deliberately pushed out.
 
+**What a command claims is not what it dirties, and `DirtySet` was the wrong key.** It is
+already computed and already guaranteed to agree with the reducer, which is exactly what makes
+it tempting — but it includes what a command touches INDIRECTLY. Dragging a node dirties the
+edges hanging off it, so locking by dirtiness would make those unavailable to everyone else for
+fifteen seconds over an edit that never named them. `claimedNodesOf` is the narrower question.
+
+It is node-scoped, because the phase is one editor per NODE. An edge or group command claims
+nothing, so two people can still collide there — accepted rather than hidden: that collision is
+visible in the history and neither edit is lost, where a wrong lock is silent and blocks work.
+
 **A held node is shown by tinting its HEADER BAND, not its outline.** The obvious answer —
 colour the border in the holder's cursor colour — is unavailable: the outline is already the
 status colour, so a held-and-saturated node would have to choose which fact to tell. The header

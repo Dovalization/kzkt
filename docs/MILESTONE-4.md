@@ -199,6 +199,12 @@ written once, ahead of any design that will answer it. `SCENARIO_ENTRY_NODE_ID =
 scenario-seeded design's entry node that fixed id, so every scenario's `source: client` is
 true by construction rather than by convention nobody enforces.
 
+**Two seed functions rather than one with an argument.** `createScenarioSeedDesign` is
+deliberately not `createSeedDesign` with a flag: the two mint the entry node's id from
+opposite sources — random would be wrong for a scenario for the same reason fixed would be
+wrong for a blank design — and a shared function hiding that behind a parameter reads as one
+case of the other rather than as the two different guarantees they are.
+
 **One finding that widened this step's blast radius.** `workloadForSolve` fixed what
 `solve()` itself uses, but four OTHER consumers read `state.workload` straight from the
 design store, independently of `solution-provider.tsx`: `TrafficBar`'s per-class breakdown,

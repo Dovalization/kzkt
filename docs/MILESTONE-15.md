@@ -94,6 +94,13 @@ the work wandered — see below._
 has — **without the registry**, which step 0 explains is the constraint that shaped the
 whole design.
 
+**Why `dirty` is derived in the reducer rather than diffed afterwards.** The reducer already
+knows what it touched; a diff would rediscover the same answer by walking two whole designs and
+comparing them. And it is a LOWER BOUND on what changed, never an exact account — where a
+command's blast radius is arguable it errs wide, deliberately. Repainting something clean costs
+a frame; missing something dirty leaves a wrong pixel on screen until an unrelated edit happens
+to repaint it, and that gets blamed on the renderer for a week.
+
 | Command       | Inverse                                                             | Needs pre-state |
 | ------------- | ------------------------------------------------------------------- | --------------- |
 | `addNode`     | `removeNode(id)`                                                    | no              |

@@ -156,6 +156,12 @@ Confirmed. All five landed as proposed.
 | Signed-out support                    | Yes — the importer itself is pure and client-safe, same as `createSeedDesign`.                                                                                                   | Invariant 12: the engine works signed out. Only the OPTION to save to an account needs auth; building the design from a manifest does not.                                                                                                        |
 | Manual cleanup expected after import  | Yes, and that's the point, not a gap.                                                                                                                                            | Invariant 6 requires the result to run, not to be complete. Fixing a mis-inferred edge or connecting a skipped resource by hand is the same workflow as building up from a blank client node — import gives a head start, not a finished diagram. |
 
+**A `Service` matching more than one workload contributes an edge to each.** An unusual shape
+in practice but a real one, and picking one match over another would invent a preference the
+manifest never stated. The mirror case is a `Service` matching NO workload in the upload —
+its backend was not included, or it routes outside the cluster — which contributes no edges
+and is not an error, just nothing this pipeline can connect.
+
 One entry-point detail the central design left open got settled during Step 3: which workload the synthesized client connects to when a manifest set has no `Ingress` at all. Resolved as "every workload with no incoming inferred edge" — nothing else in the set calls it, so external traffic is the only thing left that could reach it. An `Ingress` naming a Service, where one exists, wins outright over that fallback rather than merely agreeing with it.
 
 Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. `DEVLOG.md` has the full account.

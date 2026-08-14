@@ -106,6 +106,12 @@ existing component sharing its archetype. Reskins that clear neither bar stay ou
    not a source of truth — distinct from both existing datastore components. **Fixes a
    real bug, same as Phase 10's SQL/NoSQL split.**
 
+**`cockroach` stays under `storage.nosql`, on the call the import table already made.**
+CockroachDB is distributed SQL and fits neither component's `caveats` claims perfectly —
+`storage.sql` assumes a single writer per shard, `storage.nosql` does not offer the
+cross-shard transactions Cockroach does. Left where it was rather than relitigated here;
+naming it so the next person finds a decision instead of an oversight.
+
 2. **`storage.vector`** (datastore archetype). Not in the registry at all today. A vector
    store's `caveats` is genuinely different from `storage.nosql`'s — approximate rather
    than exact results, no relational structure, recall/latency trade off against index
