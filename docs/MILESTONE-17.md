@@ -1153,9 +1153,18 @@ backstop for a client that wants to hold its socket open.
 A design owned by a fixture user with the signed-in account as an `editor` collaborator — which
 is what makes a one-browser revocation test possible at all, since an owner cannot be revoked
 from their own row. Joined as `editor`, the collaborator row deleted directly in Postgres, and
-within one revalidation interval: the `revoked` frame arrived, the toast explained it, the refresh
-returned **404** — the same answer a stranger gets, never 403 — and the room's Redis roster went
-empty, so the session closed and let go of everything on the way out.
+within one revalidation interval: the `revoked` frame arrived, the toast explained it, the client
+landed on `/designs`, and the room's Redis roster went empty — so the session closed and let go of
+everything on the way out. `history.length` did not move, which is the `replace` doing its job:
+Back cannot walk into the design that just went away.
+
+**The route still 404s, and that is not the same question.** A design you have no role on is
+indistinguishable from one that does not exist, which is what stops the status being an
+enumeration oracle — and the revoked case cannot be excused from it, because a route that answered
+403 to "you used to have a row" would be exactly the oracle, readable by anyone holding an id from
+an old link. So the status stays uniform and the navigation carries the kindness instead. The
+first version refreshed in place and left somebody on a bare 404 with no way back; the answer to a
+request and the answer to a person are different things.
 
 ## Done when
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useStore } from "zustand";
 
+import { sceneHref } from "@/app/scenes";
 import { onSignedOutElsewhere } from "@/components/auth/session-channel";
 import { toast } from "@/components/ui/toast";
 import { pendingRelay } from "@/design/store";
@@ -142,11 +143,18 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
       /**
        * Access was taken away while this tab was open.
        *
-       * `router.refresh()` rather than anything of our own: the route already
-       * knows how to answer for somebody with no role — it 404s — and letting
-       * it do that is one rule rather than two. The toast is what stops the
-       * refresh reading as the app breaking, since the board they were looking
-       * at a second ago is about to be gone.
+       * Sent somewhere rather than refreshed in place. The route is right to
+       * 404 — a design you have no role on is indistinguishable from one that
+       * does not exist, which is what stops it being an enumeration oracle —
+       * but that is the answer to a REQUEST, and leaving somebody on a bare
+       * 404 with no way back is not the answer to a person. The status stays
+       * uniform; where the client goes afterwards is a separate choice.
+       *
+       * `replace`, not `push`: the design must not stay in history, or Back
+       * walks straight into the 404 this just stepped around.
+       *
+       * The toast is what makes the navigation legible — a board that vanishes
+       * and lands you on a list reads as the app breaking without it.
        */
       onRevoked: () => {
         toast.add({
@@ -154,7 +162,7 @@ export function RealtimeProvider({ children, designId }: RealtimeProviderProps) 
           description: "You can no longer edit or see live changes here.",
           type: "error",
         });
-        router.refresh();
+        router.replace(sceneHref.designs());
       },
     });
   });
