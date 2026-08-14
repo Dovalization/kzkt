@@ -1169,7 +1169,7 @@ describe("circuit breakers", () => {
     // Still reconstructs errorRate exactly, the same identity the plain
     // own/inherited split holds — a third named field is not a third thing
     // to add on top of the first two.
-    const reconstructed = combineFailures(breakdown?.ownRate ?? 0, breakdown?.inheritedRate ?? 0);
+    const reconstructed = combineFailures(breakdown?.nodeRate ?? 0, breakdown?.inheritedRate ?? 0);
     expect(reconstructed).toBeCloseTo(result.nodes.api?.errorRate ?? -1, 9);
   });
 
@@ -1456,7 +1456,7 @@ describe("the error breakdown", () => {
         const breakdown = state.errorBreakdown;
         if (!breakdown) return;
 
-        const reconstructed = combineFailures(breakdown.ownRate, breakdown.inheritedRate);
+        const reconstructed = combineFailures(breakdown.nodeRate, breakdown.inheritedRate);
         expect(reconstructed, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.errorRate, 9);
       });
     });
@@ -1485,7 +1485,7 @@ describe("the error breakdown", () => {
       ?.errorBreakdown;
     const strained = solve(at(8, chain({ api: 6, db: 1 })), components).nodes.api?.errorBreakdown;
 
-    expect(strained?.ownRate).toBeCloseTo(comfortable?.ownRate ?? -1, 6);
+    expect(strained?.nodeRate).toBeCloseTo(comfortable?.nodeRate ?? -1, 6);
     expect(strained?.inheritedRate ?? 0).toBeGreaterThan(comfortable?.inheritedRate ?? 0);
   });
 });

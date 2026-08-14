@@ -17,7 +17,7 @@ export interface AutosaveOptions {
    * that appends its log entry. Writing it here too would put a command in the
    * `design` column with no entry behind it.
    */
-  onlySaveOwnEdits?: boolean;
+  onlySaveLocalEdits?: boolean;
 }
 
 const DEBOUNCE_MS = 500;
@@ -59,7 +59,7 @@ export function startAutosave(
   options: AutosaveOptions = {},
 ): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
-  const onlySaveOwnEdits = options.onlySaveOwnEdits ?? false;
+  const onlySaveLocalEdits = options.onlySaveLocalEdits ?? false;
 
   // The one piece of mutable state here, isolated behind a const-owned object.
   const pending: {
@@ -90,7 +90,7 @@ export function startAutosave(
     const hasWorkloadChanged = state.workload !== previous.workload;
     if (!hasDesignChanged && !hasWorkloadChanged) return;
 
-    const pendingOwn = pendingHistory(state);
+    const pendingLocal = pendingHistory(state);
 
     /*
      * Whose edit moved the document. The LOG is the test, not the design: this
@@ -102,13 +102,13 @@ export function startAutosave(
      * pending check, a `confirmRemote` for an entry this client never previewed
      * moves both, and brings the redundant write straight back.
      */
-    const hasOwnEditToWrite = state.history !== previous.history && pendingOwn.length > 0;
-    if (onlySaveOwnEdits && !hasOwnEditToWrite && !hasWorkloadChanged) return;
+    const hasLocalEditToWrite = state.history !== previous.history && pendingLocal.length > 0;
+    if (onlySaveLocalEdits && !hasLocalEditToWrite && !hasWorkloadChanged) return;
 
     pending.document = {
       design: state.design,
       workload: state.workload,
-      history: pendingOwn,
+      history: pendingLocal,
       expectedTip: state.persistedThrough,
     };
     if (pending.timer !== null) clearTimeout(pending.timer);

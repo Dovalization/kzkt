@@ -6,7 +6,7 @@ import {
   wholeDesignDirty,
 } from "@/design/commands";
 
-import { designAt, pendingHistory } from "./store";
+import { designAt, localRefAt, pendingHistory } from "./store";
 
 import type { DesignSeed, DesignStoreState, PersistedCommand, PersistedRow } from "./store";
 import type { Design } from "@/design/design";
@@ -32,7 +32,7 @@ export const persistedPatch = (
   // match the position to the edit they already applied.
   const lastPersisted = rows.flatMap<PersistedCommand>((row) => {
     const entry = state.history.find((each) => each.logPosition === row.logPosition);
-    const ref = [...state.ownRefs].find(([, at]) => at === row.logPosition)?.[0];
+    const ref = localRefAt(state, row.logPosition);
     return entry === undefined || ref === undefined
       ? []
       : [
@@ -52,7 +52,7 @@ export const persistedPatch = (
     lastPersisted,
     // Their job is done: a ref only exists to tie a relay to the position that
     // follows it, and holding them would grow without bound.
-    ownRefs: new Map([...state.ownRefs].filter(([, at]) => at > highest)),
+    localRefs: new Map([...state.localRefs].filter(([, at]) => at > highest)),
   };
 };
 
@@ -92,7 +92,7 @@ export const reseededPatch = (
     undoable: [],
     redoable: [],
     pendingRemote: [],
-    ownRefs: new Map(),
+    localRefs: new Map(),
     lastPersisted: [],
     coalesceKey: undefined,
     dirty: mergeDirty(wholeDesignDirty(state.design), wholeDesignDirty(design)),
@@ -152,7 +152,7 @@ export const rollbackPatch = (
       history: state.history.filter((entry) => !removed.has(entry.logPosition)),
       undoable: state.undoable.filter((target) => !removed.has(target.logPosition)),
       redoable: state.redoable.filter((target) => !removed.has(target.logPosition)),
-      ownRefs: new Map([...state.ownRefs].filter(([, at]) => !removed.has(at))),
+      localRefs: new Map([...state.localRefs].filter(([, at]) => !removed.has(at))),
       coalesceKey: undefined,
       dirty: rolledBack.dirty,
     };
@@ -182,7 +182,7 @@ export const confirmedPatch = (
   // Mine, and `markPersisted` has already filed it. A save that succeeded
   // proves the position I assumed was right, or `expectedTip` would have
   // refused it.
-  if (state.ownRefs.has(entry.ref)) return null;
+  if (state.localRefs.has(entry.ref)) return null;
 
   const wasPreviewed = state.pendingRemote.some((each) => each.ref === entry.ref);
   const pendingRemote = state.pendingRemote.filter((each) => each.ref !== entry.ref);
@@ -230,8 +230,11 @@ export const confirmedPatch = (
       undoable: state.undoable.map(renumber),
       redoable: state.redoable.map(renumber),
       // And so do the refs, or the relay would name somebody else's entry.
-      ownRefs: new Map(
-        [...state.ownRefs].map(([ref, at]) => [ref, at > state.persistedThrough ? at + shift : at]),
+      localRefs: new Map(
+        [...state.localRefs].map(([ref, at]) => [
+          ref,
+          at > state.persistedThrough ? at + shift : at,
+        ]),
       ),
     };
   } catch (error) {

@@ -117,10 +117,10 @@ const WAITING: Figure = {
 const errorsDescription = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
   if (!breakdown || breakdown.inheritedRate < ERROR_FLOOR) {
-    return "Requests that did not get an answer — this node's own failures plus whatever it inherited from what it calls.";
+    return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.ownRate)} this node's own, ${formatErrorRate(breakdown.inheritedRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeRate)} from this node, ${formatErrorRate(breakdown.inheritedRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_MARKS: readonly (Figure & { description: (state: NodeState) => string })[] = [

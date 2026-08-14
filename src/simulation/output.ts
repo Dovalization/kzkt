@@ -128,12 +128,12 @@ export interface LatencySplit {
  *
  * Unlike `LatencySplit`, this does not SUM to `errorRate` — failure combines as
  * `1 - (1-a)(1-b)`, not by addition, because two independent chances to fail are
- * not additive. `combineFailures(ownRate, inheritedRate)` reconstructs the total
+ * not additive. `combineFailures(nodeRate, inheritedRate)` reconstructs the total
  * instead, the same function that produced it.
  */
 export interface ErrorBreakdown {
   /** This node's own failures: its declared baseline, plus whatever it sheds at the door. */
-  ownRate: number;
+  nodeRate: number;
   /** Inherited from what it calls synchronously — reach-weighted, retry- and fan-out-amplified. */
   inheritedRate: number;
   /**
@@ -180,7 +180,7 @@ export interface NodeState {
    * inherited from what it calls. Absent only before the first solve.
    *
    * Saturation drives failure via shedding, so the two correlate, but not
-   * one-to-one: a generous `shedAbove` keeps `ownRate` low even while saturated,
+   * one-to-one: a generous `shedAbove` keeps `nodeRate` low even while saturated,
    * and a struggling dependency can push `inheritedRate` up while this node's own
    * capacity is fine. Reading `errorRate` alone cannot tell those apart.
    */
@@ -380,7 +380,7 @@ export interface EdgeState {
  * OPEN NOW; restoring the boolean would be worse than before, since a `breakerOpen: false`
  * sitting beside an `openFraction: 0.2` reads as a contradiction rather than as an absence.
  * What is real is the thing underneath the question — with a fraction declared, the
- * caller's error rate has a source `ErrorBreakdown.ownRate`/`inheritedRate` cannot name on
+ * caller's error rate has a source `ErrorBreakdown.nodeRate`/`inheritedRate` cannot name on
  * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate
  * rather than a state about a moment. `docs/MILESTONE-5.md` §4, `CLAUDE.md` "Circuit
  * breaking, and where it belongs".

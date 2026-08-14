@@ -139,7 +139,7 @@ export interface DesignStoreState {
    * you; this is how it is recognised, and applying it again would double every
    * edit you make.
    */
-  ownRefs: Map<string, number>;
+  localRefs: Map<string, number>;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
@@ -205,6 +205,20 @@ export const designAt = (
 
   return applyCommands(start, since).design;
 };
+
+/**
+ * The ref this client relayed the entry at `logPosition` under, or `undefined`
+ * for a peer's entry and for one already saved — `persistedPatch` drops a ref
+ * once the position it names is durable.
+ *
+ * A scan rather than a second index kept in step with the first. `localRefs` is
+ * keyed by ref because the hot read is the other direction: every frame the
+ * relay delivers asks whether it is this client's own echo.
+ */
+export const localRefAt = (
+  state: Pick<DesignStoreState, "localRefs">,
+  logPosition: number,
+): string | undefined => [...state.localRefs].find(([, at]) => at === logPosition)?.[0];
 
 /**
  * Keeps a workload pointing at a node that exists. Returns the same object when
@@ -334,7 +348,7 @@ export function createDesignStore(
         coalesceKey: undefined,
         // A reversal is relayed like any other edit, which takes a ref. Never
         // folded, so this is always a fresh one.
-        ownRefs: new Map(state.ownRefs).set(newRef(), logPosition),
+        localRefs: new Map(state.localRefs).set(newRef(), logPosition),
         dirty: mergeDirty(state.dirty, result.dirty),
       });
     };
@@ -353,7 +367,7 @@ export function createDesignStore(
       // A seeded window came FROM the server, so its tip is already durable.
       persistedThrough: seed?.history.at(-1)?.logPosition ?? seed?.basePosition ?? 0,
       pendingRemote: [],
-      ownRefs: new Map(),
+      localRefs: new Map(),
       lastPersisted: [],
       undoable: [],
       redoable: [],
@@ -408,9 +422,7 @@ export function createDesignStore(
            * forty frames of a drag into one edit on everybody else's board. A
            * ref per dispatch would relay forty commands for an edit that is one.
            */
-          const existingRef = folded
-            ? [...state.ownRefs].find(([, at]) => at === logPosition)?.[0]
-            : undefined;
+          const existingRef = folded ? localRefAt(state, logPosition) : undefined;
           const ref = existingRef ?? newRef();
 
           const entry: HistoryEntry = {
@@ -434,10 +446,10 @@ export function createDesignStore(
             // stack, never from the log — nothing a co-editor did is deleted.
             redoable: [],
             coalesceKey: options.coalesceKey,
-            ownRefs:
+            localRefs:
               existingRef === undefined
-                ? new Map(state.ownRefs).set(ref, logPosition)
-                : state.ownRefs,
+                ? new Map(state.localRefs).set(ref, logPosition)
+                : state.localRefs,
             dirty: mergeDirty(state.dirty, result.dirty),
           });
         } catch (error) {
@@ -491,7 +503,7 @@ export function createDesignStore(
         const state = get();
         // Your own edit, come back around: it is already in `history` from the
         // dispatch that sent it.
-        if (state.ownRefs.has(ref)) return;
+        if (state.localRefs.has(ref)) return;
         // Already previewed, and replaying a command twice is not idempotent.
         if (state.pendingRemote.some((each) => each.ref === ref)) return;
 
@@ -530,7 +542,7 @@ export function createDesignStore(
           undoable: [],
           redoable: [],
           pendingRemote: [],
-          ownRefs: new Map(),
+          localRefs: new Map(),
           lastPersisted: [],
           coalesceKey: undefined,
           // Everything on screen is stale, including whatever the outgoing
@@ -577,7 +589,7 @@ export const pendingRelay = (
   unansweredClaims: ReadonlySet<string>,
 ): { ref: string; command: Command; label: string }[] =>
   pendingHistory(state).flatMap((entry) => {
-    const ref = [...state.ownRefs].find(([, at]) => at === entry.logPosition)?.[0];
+    const ref = localRefAt(state, entry.logPosition);
     if (ref === undefined) return [];
     if (claimedNodesOf(entry.command).some((nodeId) => unansweredClaims.has(nodeId))) return [];
     return [{ ref, command: entry.command, label: entry.label }];

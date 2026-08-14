@@ -249,7 +249,7 @@ export function DesignProvider({
         },
         // A named design keeps a log, so nothing pending means the change came
         // from a peer and belongs in THEIR save.
-        { onlySaveOwnEdits: true },
+        { onlySaveLocalEdits: true },
       );
     }
 

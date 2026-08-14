@@ -74,7 +74,7 @@ export interface DesignIndex {
   /**
    * The post-order walk's recursion set, grouped by source: every edge
    * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
-   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s own
+   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s nodeP99
    * local `waitOn` reads its children from exactly this set. Load never
    * reads it; `advanceRound` walks `edges` directly.
    */
@@ -198,12 +198,12 @@ export const segmentIdsFrom = (input: SolveInput): readonly string[] =>
   input.workload.segments.map((each) => each.id);
 
 /**
- * One node, for one segment, in one round: its own latency and failure rate,
+ * One node, for one segment, in one round: its nodeP99 latency and failure rate,
  * folded together with the downstream services it waits on.
  *
  * A node's failure rate is the LAST thing computed at it, not the first —
  * `edgeTimeoutRate` needs only the target's latency, `edgeFailureRate` needs
- * that plus the target's own failure rate, and `residualFailure` feeds the
+ * that plus the target's nodeP99 failure rate, and `residualFailure` feeds the
  * CALLER's failure rate one level up. Latency and failure are computed
  * together in one post-order walk (children before parent) because at each
  * node both are pure functions of children already final — sequencing them
@@ -217,7 +217,7 @@ export const segmentIdsFrom = (input: SolveInput): readonly string[] =>
  * segment's, taken in `solve.ts` — because the board has one line, not
  * because the walk is segment-blind.
  *
- * Memoized on `(nodeId, segmentId)`, but only when the walk did not hit its own
+ * Memoized on `(nodeId, segmentId)`, but only when the walk did not hit its nodeP99
  * cycle guard — caching a truncated result would make a cyclic design's answer
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
@@ -235,7 +235,7 @@ interface WalkResult {
    *
    * Emitted because "343ms" alone cannot answer the question a reader actually
    * has, which is whether this node is slow or merely WAITING on something slow.
-   * A client with no service time of its own reads 100% downstream, which is the
+   * A client with no service time of its nodeP99 reads 100% downstream, which is the
    * honest reading of a source that only forwards.
    */
   breakdown: LatencySplit;
@@ -286,11 +286,11 @@ function walkNode(
 
   // The SERVED rate sets the operating point, not the offered one. A shedder
   // refuses work before saturation precisely so the requests it accepts see a
-  // bounded queue — `servedFraction`'s own rationale — and dividing offered by
+  // bounded queue — `servedFraction`'s nodeP99 rationale — and dividing offered by
   // capacity here meant the survivors were charged the full clamp anyway, as
   // if the admission control they paid for did nothing. Served can never
   // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
-  // plateaus at its own declared threshold with no extra clamp: 10× for a 0.9,
+  // plateaus at its nodeP99 declared threshold with no extra clamp: 10× for a 0.9,
   // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
   // whose served rate runs all the way to capacity.
   const utilisation =
@@ -300,7 +300,7 @@ function walkNode(
   // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
   const congestion = queueingFactor(utilisation);
 
-  // A bounded queue cannot hold more wait than its own drain time. At the
+  // A bounded queue cannot hold more wait than its nodeP99 drain time. At the
   // ceiling, a request's worst case is the whole declared queue ahead of it,
   // which drains at the node's full service rate: `queueDepth × replicas ÷
   // effectiveRps`. So the latency plateau past saturation is a number the
@@ -315,23 +315,23 @@ function walkNode(
       ? (queueSlots / entry.capacity.effectiveRps) * 1000
       : Infinity;
 
-  const ownServiceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
-  const ownServiceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
-  const own = Math.min(ownServiceP99 * congestion, ownServiceP99 + drainMs);
-  const ownP50 = Math.min(ownServiceP50 * congestion, ownServiceP50 + drainMs);
+  const serviceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
+  const serviceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
+  const nodeP99 = Math.min(serviceP99 * congestion, serviceP99 + drainMs);
+  const nodeP50 = Math.min(serviceP50 * congestion, serviceP50 + drainMs);
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
-  const ownFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+  const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
   if (visiting.has(nodeId)) {
     return {
-      latencyMs: own,
+      latencyMs: nodeP99,
       // No downstream term: the guard is what stops us walking downstream, so
       // charging any wait to them here would be inventing a number.
-      breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs: 0 },
-      latencyP50Ms: ownP50,
-      failureRate: ownFailureRate,
-      failureBreakdown: { ownRate: ownFailureRate, inheritedRate: 0, breakerRejectedRate: 0 },
+      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs: 0 },
+      latencyP50Ms: nodeP50,
+      failureRate: nodeFailureRate,
+      failureBreakdown: { nodeRate: nodeFailureRate, inheritedRate: 0, breakerRejectedRate: 0 },
       wasTruncatedByCycleGuard: true,
     };
   }
@@ -339,7 +339,7 @@ function walkNode(
   const seen = new Set(visiting).add(nodeId);
 
   // What fraction of this node's requests, for this segment, actually make
-  // the call down each edge: the node's own forwarded fraction (a cache
+  // the call down each edge: the node's nodeP99 forwarded fraction (a cache
   // sends only its misses), times the edge's share, and zero outright when
   // `carries` excludes the segment. One number drives both halves below, because the wait
   // a request might suffer and the failure it might inherit are both
@@ -386,10 +386,10 @@ function walkNode(
   // crossing 1−q moves that track in a step, not a slide.
   //
   // A fanned-out edge waits for the slowest of its N parallel calls, so the
-  // target's latency is widened through `maxOfN` — its own two walked
+  // target's latency is widened through `maxOfN` — its nodeP99 two walked
   // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
   // The timeout side stays per call, deliberately: each of the N calls races
-  // the timeout on its own, and what fan-out multiplies about FAILURE is
+  // the timeout on its nodeP99, and what fan-out multiplies about FAILURE is
   // already `fanoutAmplifiedFailure`'s to say.
   const waitOn = (q: number): number =>
     Math.max(
@@ -404,13 +404,13 @@ function walkNode(
     );
 
   const downstreamMs = waitOn(0.99);
-  const latencyMs = own + downstreamMs;
-  const latencyP50Ms = ownP50 + waitOn(0.5);
+  const latencyMs = nodeP99 + downstreamMs;
+  const latencyP50Ms = nodeP50 + waitOn(0.5);
 
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
     if (reach <= 0) return 0;
 
-    // A declared breaker's own guaranteed rejection is combined in BEFORE
+    // A declared breaker's nodeP99 guaranteed rejection is combined in BEFORE
     // `attenuateResidual`, so a fallback declared alongside it also catches
     // what the breaker itself rejects. `combineFailures` reads as "two
     // independent chances the same attempt fails", but its algebra —
@@ -431,7 +431,7 @@ function walkNode(
     return reach * fanoutAmplifiedFailure(residual, fanout);
   });
 
-  // The SAME shape as `residuals` above, isolating just the breaker's own
+  // The SAME shape as `residuals` above, isolating just the breaker's nodeP99
   // guaranteed-fail share — `ErrorBreakdown.breakerRejectedRate`'s working. No
   // `fanoutAmplifiedFailure` here: a breaker gates the logical request once,
   // not each of its fanned-out calls independently, so the probability this
@@ -446,16 +446,16 @@ function walkNode(
 
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
   const inheritedFailureRate = combineFailures(...residuals);
-  const failureRate = combineFailures(ownFailureRate, inheritedFailureRate);
+  const failureRate = combineFailures(nodeFailureRate, inheritedFailureRate);
   const wasTruncatedByCycleGuard = children.some(({ result }) => result.wasTruncatedByCycleGuard);
 
   const walkResult: WalkResult = {
     latencyMs,
-    breakdown: { serviceMs: ownServiceP99, queueingMs: own - ownServiceP99, downstreamMs },
+    breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
     latencyP50Ms,
     failureRate,
     failureBreakdown: {
-      ownRate: ownFailureRate,
+      nodeRate: nodeFailureRate,
       inheritedRate: inheritedFailureRate,
       breakerRejectedRate: combineFailures(...breakerResiduals),
     },
@@ -557,9 +557,9 @@ export function resolveRoundFacts(
  * combined factor. Shedding happens once, at the SOURCE, baked into `served`
  * before an edge is even considered — admission control: "I refuse to try."
  * Retrying happens AT THE EDGE, on top of that already-shed value —
- * "I tried, it didn't land, I try again." Because a shedding node's own
+ * "I tried, it didn't land, I try again." Because a shedding node's nodeP99
  * failure rate feeds every caller's edge failure rate and therefore that
- * caller's own multiplier, a saturated node's rejections cause MORE retried
+ * caller's nodeP99 multiplier, a saturated node's rejections cause MORE retried
  * load to land back on it next round — the loop that makes cascading
  * failure and retry storms emergent rather than scripted.
  *
@@ -568,7 +568,7 @@ export function resolveRoundFacts(
  * publish is real load — sourced from `resolveRoundFacts`, which computes a
  * result for every node regardless of how (or whether) it's walk-reachable.
  * What keeps an UNAWAITED async edge out of the caller's latency and failure
- * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's own
+ * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's nodeP99
  * recursion, not a check here. `awaited: true` puts it back in that set —
  * see `Edge.awaited` — and this function needs no change to honour that,
  * because it was never looking at `mode` to begin with.
@@ -688,7 +688,7 @@ const hasConverged = (
  * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
  * feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
- * oscillates reaches a non-decreasing, convergent sequence on its own —
+ * oscillates reaches a non-decreasing, convergent sequence on its nodeP99 —
  * damping exists only for the one non-monotonicity this model has:
  * per-segment `fanout`/`share`/`carries` combined with proportional
  * shedding, where one segment's growth can push another's served share down
@@ -846,7 +846,7 @@ const highestScoring = (
 /**
  * The worst node to name when the iteration did not settle.
  *
- * Furthest past its own ceiling, when any node has one. That measure reads `0`
+ * Furthest past its nodeP99 ceiling, when any node has one. That measure reads `0`
  * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
  * the design that most often reaches this function — scores zero everywhere and
  * picks nobody; the finding used to ship naming no node at all. The fallback
@@ -854,7 +854,7 @@ const highestScoring = (
  * load, and how fast that load is still moving.
  *
  * The two answers are different quantities, so `Divergence` is a union and each
- * arm names its own. See the note there.
+ * arm names its nodeP99. See the note there.
  */
 export const divergenceAt = (
   designIndex: DesignIndex,
@@ -892,7 +892,7 @@ export const divergenceAt = (
 };
 
 /**
- * Where the iteration stopped, and why. All `settle` can answer on its own:
+ * Where the iteration stopped, and why. All `settle` can answer on its nodeP99:
  * everything derived FROM the fixed point — served rates, latency, failure —
  * is walked once afterwards, by `propagate`.
  */

@@ -210,7 +210,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("is not written by a sink that keeps a log", () => {
     const design = store();
     const save = saver();
-    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveLocalEdits: true });
 
     peerEdit(design);
     vi.advanceTimersByTime(500);
@@ -227,7 +227,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("does not reset the debounce on a flush this client already owes", () => {
     const design = store();
     const save = saver();
-    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveLocalEdits: true });
 
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "mine");
     vi.advanceTimersByTime(400);
@@ -241,7 +241,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("still lets this client's own edit through", () => {
     const design = store();
     const save = saver();
-    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveLocalEdits: true });
 
     peerEdit(design);
     design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 3 }, "mine");
@@ -258,7 +258,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("does not stop a workload change, which no log would carry anyway", () => {
     const design = store();
     const save = saver();
-    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveLocalEdits: true });
 
     peerEdit(design);
     design.getState().setWorkload({ rps: 9000, segments: [] });
@@ -281,7 +281,7 @@ describe("a peer's edit, previewed onto the board", () => {
   it("is not written when it arrives as a position rather than a preview", () => {
     const design = store();
     const save = saver();
-    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveOwnEdits: true });
+    const stop = startAutosave(design, save, { debounceMs: 500, onlySaveLocalEdits: true });
 
     design.getState().confirmRemote([
       {

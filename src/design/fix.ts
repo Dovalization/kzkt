@@ -373,15 +373,15 @@ const capacityForTimeoutRate = (
     const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
     const congestion = queueingFactor(servedRps / effectiveRps);
     const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
-    const ownP99 = Math.min(
+    const nodeP99 = Math.min(
       resolved.serviceTimeMs.p99 * congestion,
       resolved.serviceTimeMs.p99 + drainMs,
     );
-    const ownP50 = Math.min(
+    const nodeP50 = Math.min(
       resolved.serviceTimeMs.p50 * congestion,
       resolved.serviceTimeMs.p50 + drainMs,
     );
-    return exceedance(ownP50, ownP99, timeoutMs) < threshold;
+    return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
   };
 
   return smallestClearingCapacity(
