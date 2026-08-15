@@ -32,7 +32,7 @@ import type { Finding, NodeState } from "@/simulation/output";
  *
  * Both were dropped as marks of their own because neither was a second fact: `shed` is
  * already folded into `errorRate` — `combineFailures(baseErrorRate, shedRate)` in
- * `resolve.ts` — and `queued` overlapped `queueing`'s own `inFlightRatio >= 1` trigger,
+ * `solver/edge.ts` — and `queued` overlapped `queueing`'s own `inFlightRatio >= 1` trigger,
  * the exact point `queueDepth` turns positive. The number was real, just doubling a
  * word that already said it; putting it ON that word rather than beside it keeps the
  * number without the second badge.

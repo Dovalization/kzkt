@@ -9,9 +9,9 @@ import { Attempt } from "@/scenario/attempt";
  * so submitting still computes and reveals a verdict locally (interaction is
  * free) but persists nothing. Choosing to save it is the moment that needs a
  * session, and the OAuth round trip that gets one would otherwise drop the
- * in-memory attempt entirely. This bridges exactly that gap, the same shape
- * `design/storage/pending-import.ts` used for import → creation before it was
- * deleted alongside `/draft` in this same phase: `sessionStorage`, not
+ * in-memory attempt entirely. This bridges exactly that gap, the same shape the
+ * import handoff used for import → creation before it was deleted alongside
+ * `/draft` in this same phase: `sessionStorage`, not
  * Postgres — a same-tab, one-navigation relay, not persistence.
  */
 
@@ -31,7 +31,7 @@ export function stashPendingAttempt(document: PendingAttempt): void {
  * nothing pending rather than re-submitting it forever.
  *
  * A malformed or missing entry reads as "nothing pending" rather than a
- * crash, the same posture `pending-import.ts` took: nothing stops a stale
+ * crash, the same posture the import handoff took: nothing stops a stale
  * tab or a browser extension from having written something else under this
  * key, and this boundary is trusted even less than that one was.
  */

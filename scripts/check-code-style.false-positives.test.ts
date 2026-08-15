@@ -33,6 +33,79 @@ function writeRepoFile(repoRoot: string, filePath: string, content: string): voi
 const findingsFor = (repoRoot: string, ruleId: string) =>
   runChecks({ repoRoot }).filter((finding) => finding.ruleId === ruleId);
 
+describe("CS013 — comment path references", () => {
+  it("keeps every backticked thing that is not a path into this repo", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/notes.ts",
+      `
+/**
+ * Built on \`zustand/vanilla\` rather than \`create\`, and \`next/server\` is
+ * resolved through an export condition. The tail is \`q^(1/N)\`, utilisation is
+ * \`offered / (replicas × rpsPerReplica)\`, the route is \`/designs\`, the class
+ * is \`dark:hover:bg-muted/50\`, the alias is \`@/render\`, the sibling is
+ * \`../workload\`, and the icon glob is \`dist/esm/icons/*.mjs\`.
+ *
+ * A known root is not enough on its own: \`simulation/output.ts and its twin\`
+ * is a sentence, and \`design / 2\` is arithmetic.
+ */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS013")).toEqual([]);
+  });
+
+  it("keeps a reference that resolves, however the writer spelled the root", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/registry/yaml.ts", "export const YAML = 1;");
+    writeRepoFile(repoRoot, "src/render/node-labels.ts", "export const LABELS = 1;");
+    writeRepoFile(repoRoot, "docs/MILESTONE-1.md", "# One");
+    writeRepoFile(
+      repoRoot,
+      "src/design/notes.ts",
+      `
+/**
+ * Context-relative \`registry/yaml.ts\`, extensionless \`render/node-labels\`,
+ * repo-rooted \`docs/MILESTONE-1.md\`, and a bare \`yaml.ts\`.
+ */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS013")).toEqual([]);
+  });
+
+  it("flags the path that resembles those and is not there", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/notes.ts",
+      `
+/** Extracted from \`design/gone.ts\`, which nobody can grep for. */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
+  });
+
+  it("flags a bare filename nothing in the repo carries", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/notes.ts",
+      `
+/** The same posture \`interaction-store.ts\` took before it was renamed. */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
+  });
+});
+
 describe("CS005 — narration comments", () => {
   it("keeps a comment that explains why, even when it opens with a narration verb", () => {
     const repoRoot = createRepo();

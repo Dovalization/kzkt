@@ -5,7 +5,7 @@ import type { SolveResult } from "@/simulation/output";
  * What changed between two solves of one shape of question or another.
  *
  * Generic over WHY there are two: `blast-radius.tsx` diffs a real solve
- * against `withNodeDown`'s hypothetical one (`counterfactual.ts`);
+ * against its own `withNodeDown`'s hypothetical one;
  * `design-diff.tsx` diffs the design's own solve before and after a real
  * edit, no counterfactual involved. Both need the same answer to "what moved
  * and by how much", so it lives once, here, rather than twice with the two

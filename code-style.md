@@ -195,6 +195,18 @@ Use file and function size as a pressure signal — and note that only one of th
 
 Product files should stay below the project line budget, and `CS011` fails the build when one does not. Top-level function length is reported by `CS012` at `info` and blocks nothing.
 
+`CS013` holds a comment to the paths it cites. A backticked token that names a
+file in this repo — `docs/MILESTONE-9.md`, `design/store.ts`, a bare
+`proxy.ts` — has to resolve, because a reader who greps a dead one finds
+nothing and cannot tell whether the note is stale or they are.
+
+It judges only what is unambiguously ours. A first segment this repo owns, or a
+bare filename with a source extension; everything else — `zustand/vanilla`,
+`/designs`, `@/render`, `q^(1/N)`, `dark:hover:bg-muted/50` — is left alone.
+The known miss is a wrong directory in front of a right filename: `engine/format.ts`
+passes on the strength of `shared/lib/format.ts`. A rule that misses is
+recoverable; one that cries wolf gets switched off.
+
 That asymmetry is deliberate (2026-08-14). "Split Files By Responsibility" below already says extract by responsibility, testability and scanability rather than by line count — and a rule that fails at a fixed function length says the opposite. When the two disagreed, the number won, because it was the one with teeth: helpers appeared whose only justification was getting a parent under the ceiling, and every such shave leaves the parent harder to name. Length is still evidence that a function is doing several things, so it is still reported; it is not evidence enough to refuse a commit.
 
 When a file crosses its budget, extract a typed helper, local subcomponent, hook, schema owner, or feature-local module. Do not silence the budget by moving unrelated code into a generic dumping ground — that trades a long file for a badly named one.
@@ -1275,6 +1287,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
 | File size budget                     | Test/script-enforced | `CS011`                            |
 | Function length                      | Reported at `info`   | `CS012`                            |
+| Comment path references resolve      | Test/script-enforced | `CS013`                            |
 | Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
 | Complex JSX conditions               | Test/script-enforced | `PR004`                            |
 | Inline JSX callback shape            | Test/script-enforced | `PR005`                            |

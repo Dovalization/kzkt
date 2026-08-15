@@ -1532,6 +1532,131 @@ function manualPendingStateFindings(file: SourceFile): Finding[] {
   });
 }
 
+/**
+ * Every path in the repo, once.
+ *
+ * CS013 asks about each backticked token it judges, and a rule that walked the
+ * tree per token would be the slowest thing in the checker. Cached on
+ * `repoRoot`, which does not change within a run.
+ */
+const repoInventoryCache = new Map<string, { paths: Set<string>; basenames: Set<string> }>();
+
+function repoInventory(repoRoot: string): { paths: Set<string>; basenames: Set<string> } {
+  const cached = repoInventoryCache.get(repoRoot);
+  if (cached) return cached;
+
+  const paths = new Set<string>();
+  const basenames = new Set<string>();
+
+  const walk = (absolutePath: string): void => {
+    const name = path.basename(absolutePath);
+    if (EXCLUDED_DIRECTORIES.has(name) || name === ".git") return;
+
+    const relative = relativePath(repoRoot, absolutePath);
+    if (relative !== "") {
+      paths.add(relative);
+      basenames.add(name);
+    }
+
+    if (!statSync(absolutePath).isDirectory()) return;
+    for (const entry of readdirSync(absolutePath)) walk(path.join(absolutePath, entry));
+  };
+
+  walk(repoRoot);
+  const inventory = { paths, basenames };
+  repoInventoryCache.set(repoRoot, inventory);
+  return inventory;
+}
+
+/**
+ * Repo paths a comment can be held to.
+ *
+ * Only a first segment this repo owns is resolved. `zustand/vanilla`,
+ * `next/server` and `bases/base/ui/progress.tsx` are somebody else's tree, and
+ * guessing at them is how this rule would earn a reputation for crying wolf.
+ */
+const COMMENT_PATH_ROOTS = new Set(["src", "docs", "tests", "registry", "scripts", "prisma"]);
+const COMMENT_PATH_CONTEXTS = new Set([
+  "app",
+  "board",
+  "components",
+  "design",
+  "realtime",
+  "registry",
+  "render",
+  "scenario",
+  "shared",
+  "simulation",
+]);
+
+/** Path characters only. Anything else is prose, maths, CSS or JSX. */
+const PATH_SHAPED = /^[\w.\-[\]]+(?:\/[\w.\-[\]]+)*\/?$/;
+const REPO_FILE_EXTENSION = /\.(?:ts|tsx|md|ya?ml|json|prisma)$/;
+const BACKTICKED = /`([^`\n]{2,80})`/g;
+
+/**
+ * Whether a backticked token in a comment names something that is still there,
+ * or `undefined` when it is not this rule's business.
+ *
+ * `undefined` covers most of what comments backtick — identifiers, enum values,
+ * routes, package specifiers, arithmetic. The rule only judges what is
+ * unambiguously a path into this repo.
+ */
+function commentPathResolves(
+  token: string,
+  repoPaths: ReadonlySet<string>,
+  repoBasenames: ReadonlySet<string>,
+): boolean | undefined {
+  // Routes (`/designs`), aliases and scoped packages (`@/render`,
+  // `@vercel/functions`) carry characters this does not admit, so they never
+  // reach the resolution below.
+  if (!PATH_SHAPED.test(token)) return undefined;
+
+  const path = token.replace(/\/$/, "");
+  const head = path.split("/")[0] ?? "";
+
+  if (path.includes("/")) {
+    // `registry` is both a repo root and a context under `src/`, so try every
+    // root a known first segment could mean rather than stopping at the first.
+    const roots = [
+      ...(COMMENT_PATH_ROOTS.has(head) ? [""] : []),
+      ...(COMMENT_PATH_CONTEXTS.has(head) ? ["src/"] : []),
+    ];
+    if (roots.length > 0) {
+      // A module reference may omit the extension the file carries.
+      return roots.some((root) =>
+        ["", ".ts", ".tsx"].some((extension) => repoPaths.has(`${root}${path}${extension}`)),
+      );
+    }
+  }
+
+  if (!REPO_FILE_EXTENSION.test(path)) return undefined;
+  return repoBasenames.has(path.split("/").at(-1) ?? path);
+}
+
+function commentPathFindings(
+  file: SourceFile,
+  repoPaths: ReadonlySet<string>,
+  repoBasenames: ReadonlySet<string>,
+): Finding[] {
+  return file.lines.flatMap((line, index) => {
+    if (!isCommentLine(line)) return [];
+    return [...line.matchAll(BACKTICKED)].flatMap((match) => {
+      const token = match[1] ?? "";
+      if (commentPathResolves(token, repoPaths, repoBasenames) !== false) return [];
+      return [
+        finding({
+          ruleId: "CS013",
+          severity: "error",
+          path: file.path,
+          line: index + 1,
+          message: `This comment points at \`${token}\`, which is not in the repo. A reader who greps it finds nothing — rename the reference or drop it.`,
+        }),
+      ];
+    });
+  });
+}
+
 const codeShapeRules: Rule[] = [
   {
     id: "CS001",
@@ -1631,6 +1756,15 @@ const codeShapeRules: Rule[] = [
     family: "CS",
     description: "Long top-level functions are reported, not refused.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(functionLineBudgetFindings),
+  },
+  {
+    id: "CS013",
+    family: "CS",
+    description: "Comments point at files that exist.",
+    run: ({ repoRoot, sourceFiles }) => {
+      const { paths, basenames } = repoInventory(repoRoot);
+      return sourceFiles.flatMap((file) => commentPathFindings(file, paths, basenames));
+    },
   },
 ];
 

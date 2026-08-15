@@ -4,7 +4,7 @@ import { type ScreenRect } from "@/board/picking";
 /**
  * What the pointer is over, and the two questions everything asks about it.
  *
- * Extracted from `interaction-store.ts`, where it was written and where it did
+ * Extracted from `board/store.ts`, where it was written and where it did
  * not belong. None of this is store state: `Hovered` is the vocabulary three
  * layers share — the renderer draws by it, hit-testing produces it, the store
  * merely holds one — and both functions are pure predicates over a value.

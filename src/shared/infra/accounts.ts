@@ -11,7 +11,7 @@ import { getPrisma } from "@/shared/infra/prisma";
  * needed it, not a CRUD surface built ahead of one.
  *
  * Deliberately its own file rather than living in `auth.ts` alongside
- * `currentUser`: `tests/vitest.config.ts` aliases `@/shared/infra/auth` to
+ * `currentUser`: `vitest.config.ts` aliases `@/shared/infra/auth` to
  * `tests/stubs/auth.ts` in every test project, because importing the real
  * module pulls in `next-auth`, which resolves `next/server` through an
  * export condition only Next's bundler sets up. A plain Prisma query like

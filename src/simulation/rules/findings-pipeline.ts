@@ -69,7 +69,7 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
  * deferring to the other silence each other here just as they would under a
  * fixed point, and the design's actual problem gets reported by neither. That
  * is a corpus defect rather than an evaluation-time one, so it is rejected
- * where rules enter the process (`registry-validate.ts`) instead of being
+ * where rules enter the process (`registry/validate.ts`) instead of being
  * worked around here. A rule that stops firing is the harder failure to notice,
  * which is exactly why it fails at build.
  */

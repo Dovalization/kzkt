@@ -221,7 +221,7 @@ src/
   app/           routes, layouts, server actions   ← global CSS lives here, only here
   components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
 
-  simulation/    solver/ rules/ workload output counterfactual critical-path
+  simulation/    solver/ rules/ workload output solve-diff critical-path
                  cache.ts                          ← impure: memoises
   design/        the document — commands, diff, integrity, canonical form, history
                  store.ts  storage/                ← impure: zustand, IndexedDB, Prisma
