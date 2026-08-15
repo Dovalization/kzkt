@@ -252,6 +252,9 @@ const probeByFetch = async (url: string): Promise<boolean> => {
   }
 };
 
+/** Stands in where a slot records the wire rather than a send of our own. */
+const noSend = (): void => undefined;
+
 /** The furthest position in a batch. Ordered oldest-first, but not assumed to be. */
 const lastPosition = (entries: readonly PersistedEntry[]): number =>
   entries.reduce((highest, entry) => Math.max(highest, entry.logPosition), 0);
@@ -261,6 +264,15 @@ interface RelaySlot {
   encoded: string;
   sentAt: number;
   trailing: ReturnType<typeof setTimeout> | null;
+  /**
+   * The newest caller's own send.
+   *
+   * Kept because a trailing frame has to publish the NEWEST payload, not the
+   * one belonging to the call that happened to schedule the timer. The
+   * alternative was decoding `encoded` back into arguments, which cost two type
+   * assertions to undo a `JSON.stringify` that exists only to compare with.
+   */
+  publish: () => void;
 }
 
 /**
@@ -276,20 +288,18 @@ interface RelaySlot {
  * caller can re-offer everything pending on every store change without having to
  * track what it already sent.
  *
- * Keyed by a command's `ref` or by `WORKLOAD_KEY`, which cannot collide: refs are
- * UUIDs. A factory over the map rather than a closure inside the store, so the
- * store factory stays inside its size budget.
+ * Keyed by a command's `ref` or by `WORKLOAD_KEY`, which cannot collide: refs
+ * are UUIDs.
  */
 const throttledPublisher =
-  (relayed: Map<string, RelaySlot>) =>
-  (key: string, encoded: string, publish: (encoded: string) => void) => {
+  (relayed: Map<string, RelaySlot>) => (key: string, encoded: string, publish: () => void) => {
     const known = relayed.get(key);
     if (known?.encoded === encoded) return;
 
     const elapsed = known === undefined ? Infinity : Date.now() - known.sentAt;
     if (elapsed >= CURSOR_INTERVAL_MS) {
-      relayed.set(key, { encoded, sentAt: Date.now(), trailing: null });
-      publish(encoded);
+      relayed.set(key, { encoded, sentAt: Date.now(), trailing: null, publish });
+      publish();
       return;
     }
 
@@ -302,9 +312,10 @@ const throttledPublisher =
       if (latest === undefined) return;
       latest.sentAt = Date.now();
       latest.trailing = null;
-      publish(latest.encoded);
+      latest.publish();
     }, CURSOR_INTERVAL_MS - elapsed);
     known.encoded = encoded;
+    known.publish = publish;
   };
 
 /**
@@ -319,9 +330,8 @@ const throttledPublisher =
  * comes and goes is one more thing to get wrong on a path that only runs when
  * something is already broken.
  *
- * A factory at module level rather than a closure in the store, so the store
- * factory stays inside its size budget. `typeof window` guards both halves
- * because this module is imported during SSR, where neither global exists.
+ * `typeof window` guards both halves because this module is imported during
+ * SSR, where neither global exists.
  */
 const changeWatcher = (retryNow: () => void): { start: () => void; stop: () => void } => {
   const onVisible = () => {
@@ -443,10 +453,12 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       if (message === null) return;
 
       if (message.kind === "presence") {
-        set({ participants: message.participants, selfConnectionId: message.you });
-        // Somebody who left keeps no cursor behind.
+        // One `set`, because zustand notifies synchronously: two would leave a
+        // subscriber reading the new roster beside the departed's cursor.
         const present = new Set(message.participants.map((each) => each.connectionId));
         set((state) => ({
+          participants: message.participants,
+          selfConnectionId: message.you,
           cursors: new Map([...state.cursors].filter(([id]) => present.has(id))),
         }));
         return;
@@ -540,7 +552,10 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
          * never earned.
          */
         if (known?.trailing == null) {
-          live.relayed.set(WORKLOAD_KEY, { encoded, sentAt: 0, trailing: null });
+          // No `publish`: this records what is already on the wire so the
+          // dedupe recognises it. Any later local change replaces it with its
+          // own send before a timer could reach for one.
+          live.relayed.set(WORKLOAD_KEY, { encoded, sentAt: 0, trailing: null, publish: noSend });
         }
         options.onWorkload?.(message.workload);
         return;
@@ -686,9 +701,8 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
       },
 
       relay: (ref, command, label) => {
-        publishThrottled(ref, JSON.stringify({ command, label }), (encoded) => {
-          const held = JSON.parse(encoded) as { command: Command; label: string };
-          send({ kind: "command", ref, command: held.command, label: held.label });
+        publishThrottled(ref, JSON.stringify({ command, label }), () => {
+          send({ kind: "command", ref, command, label });
         });
       },
 
@@ -704,8 +718,8 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
        * value already on the wire.
        */
       relayWorkload: (workload) => {
-        publishThrottled(WORKLOAD_KEY, JSON.stringify(workload), (encoded) => {
-          send({ kind: "workload", workload: JSON.parse(encoded) as WorkloadSpec });
+        publishThrottled(WORKLOAD_KEY, JSON.stringify(workload), () => {
+          send({ kind: "workload", workload });
         });
       },
 

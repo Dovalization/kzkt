@@ -6,31 +6,20 @@ import { WorkloadSpec } from "@/simulation/workload";
 /**
  * What travels on a design's channel (`docs/MILESTONE-17.md`).
  *
- * **One channel per design carrying a discriminated union**, not a channel per
- * kind. A connection needs all four anyway, so N channels means N subscriptions
- * and N times the subscribe cost for a separation nothing benefits from. A
- * discriminant is also how this codebase already models "several shapes, one
- * slot" — `Command.op`, `ParamSpec.kind`, `Fix.valueFrom.kind`.
+ * Parsed on arrival in BOTH directions: the server does not trust the browser,
+ * and the browser does not trust a payload that reached it through Redis,
+ * because a rollout can have two versions publishing to one channel.
  *
- * Parsed on arrival like everything else crossing a boundary. A socket is a
- * boundary in both directions here: the server does not trust the browser, and
- * the browser does not trust a payload that reached it through Redis, because a
- * deploy in the middle of a rollout can have two versions publishing to one
- * channel.
- *
- * This file is the context's pure half and stays fenced with no exemption —
- * schemas only, no socket, no Redis, no React.
+ * The context's pure half — schemas only, no socket, no Redis, no React.
  */
 
 /**
  * Who someone is, as far as anyone else in the room is told.
  *
- * **`name` and `image` are absent unless the reader is an editor or the owner.**
- * Same rule as `listHistory`'s authorship and settled for the same reason: a
- * `public` design puts anyone with the link in the room, and serving identity to
- * all of them would broadcast every reader to every other reader
- * (`docs/MILESTONE-17.md` step 0). `connectionId` is always present, because the
- * cursors have to be told apart even when the people cannot be named.
+ * **`name` and `image` are absent unless the reader is an editor or the owner**
+ * — a `public` design puts anyone with the link in the room. `connectionId` is
+ * always present, because cursors have to be told apart even when the people
+ * cannot be named.
  */
 export const Participant = z.object({
   /** Unique per socket, not per person: one person with two tabs is two. */
@@ -46,17 +35,11 @@ export type Participant = z.infer<typeof Participant>;
 /**
  * What one participant is allowed to know about another.
  *
- * **Redaction happens at the socket, not in the channel.** One design has one
- * channel and a `PUBLISH` delivers the same bytes to every subscriber, so the
- * rule "names only for editors and the owner" cannot be expressed by what is
- * published. What travels between server instances is the full record — that
- * hop is server-to-server and already trusted — and each socket strips what its
- * own reader is not entitled to on the way out.
- *
- * Which is the same shape `listHistory` uses, one layer further out: there the
- * names are dropped in the SELECT so a viewer's payload never contains them;
- * here they are dropped in the send for the same reason. The boundary is
- * wherever the untrusted reader is.
+ * **Redaction happens at the socket, not in the channel.** One `PUBLISH`
+ * delivers the same bytes to every subscriber, so "names only for editors and
+ * the owner" cannot be expressed by what is published: the full record travels
+ * server-to-server, and each socket strips what its own reader is not entitled
+ * to on the way out.
  */
 export const visibleTo = (
   participant: Participant,
