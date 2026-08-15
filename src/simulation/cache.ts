@@ -60,7 +60,7 @@ export function createSolveCache(
 ): SolveCache {
   const capacity = options.capacity ?? DEFAULT_CAPACITY;
 
-  // The mutable part, isolated behind one const-owned object rather than three
+  // The mutable part, gathered rather than spread across three
   // free-floating `let`s.
   const state = {
     entries: new Map<string, SolveResult>(),

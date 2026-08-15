@@ -22,6 +22,22 @@ Avoid `let`, mutable accumulators, and in-place mutation. Prefer small helpers, 
 
 Use mutation only when it is genuinely clearer for imperative control flow, such as algorithmic loops, side effects, early exit, or ordered async work. Call it out in review if the choice is not obvious.
 
+Where mutation is genuinely required, gather it into **one `const`-owned
+object** rather than several `let`s. `no-restricted-syntax` bans `let`, and the
+long-lived places that need mutable state — a socket's connection, a debounce's
+pending write, a memo's cache — all reached the same shape independently:
+
+```ts
+const live: { socket: WebSocket | null; retry: Timeout | null } = {
+  socket: null,
+  retry: null,
+};
+```
+
+One object says what the mutable surface is, keeps it out of the closure's
+namespace, and lets a teardown clear it in one place. Four modules were each
+explaining this in a comment before it was written down here.
+
 ### Prefer Runtime Validation At Boundaries
 
 All external or persisted data should be parsed before app code consumes it.

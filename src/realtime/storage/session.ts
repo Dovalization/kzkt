@@ -124,10 +124,6 @@ export function openSession(
    */
   revalidate?: () => Promise<Participant | null>,
 ): RoomSession {
-  /**
-   * The one piece of mutable state here, isolated behind a const-owned object
-   * — the house rule for when mutation is genuinely required.
-   */
   const connection: {
     stopSubscription: (() => void) | null;
     heartbeat: ReturnType<typeof setInterval> | null;
@@ -364,6 +360,8 @@ export function openSession(
       return;
     }
 
+    // Only `lock` is left, so what remains reads its `intent` rather than the
+    // kind again.
     if (message.intent === "release") {
       connection.locks.delete(message.entityId);
       await room.releaseLock(designId, message.entityId, self.connectionId);
@@ -386,7 +384,7 @@ export function openSession(
     }
   };
 
-  const close = async () => {
+  async function close(): Promise<void> {
     if (connection.closed) return;
     // Latched BEFORE the wait, so a second close during it is still a no-op and
     // the join's own presence and locks frames are suppressed on the way past.
@@ -416,7 +414,7 @@ export function openSession(
     await room.leave(designId, self.connectionId);
     await announce();
     await room.publish(designId, { kind: "locks", held: await room.heldLocks(designId) });
-  };
+  }
 
   return { ready, receive, close };
 }

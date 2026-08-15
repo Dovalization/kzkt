@@ -61,7 +61,6 @@ export function startAutosave(
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
   const onlySaveLocalEdits = options.onlySaveLocalEdits ?? false;
 
-  // The one piece of mutable state here, isolated behind a const-owned object.
   const pending: {
     timer: ReturnType<typeof setTimeout> | null;
     document: AutosaveDocument | null;

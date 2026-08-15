@@ -385,7 +385,6 @@ export function createRealtimeStore(url: string | null, options: RealtimeOptions
   const probeRefusal = options.probeRefusal ?? probeByFetch;
 
   return createStore<RealtimeState>()((set, get) => {
-    /** Mutation lives behind one const-owned object, per the house rule. */
     const live: {
       socket: WebSocket | null;
       attempt: number;
