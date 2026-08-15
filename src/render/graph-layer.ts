@@ -15,11 +15,10 @@ import {
   stepperLayout,
   utilisationBarBounds,
   utilisationFillBounds,
-  type WorldRect,
 } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
-import { type Point, type Projector } from "@/board/projection";
+import { type Point, type Projector, type WorldRect } from "@/board/projection";
 import { isFailing } from "@/shared/lib/format";
 import { badgeLevelColour, cursorColourFor, PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 

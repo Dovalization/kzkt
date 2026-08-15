@@ -1,7 +1,6 @@
 import { portAnchors } from "./port-geometry";
 
-import type { WorldRect } from "./node-geometry";
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 import type { Edge } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 

@@ -1,6 +1,6 @@
-import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
+import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
 
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 
 /**
  * What sits AROUND a node's card: the label line above it, and the status badge row below.

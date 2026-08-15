@@ -1,6 +1,6 @@
-import { LABEL_HEIGHT, nodeBounds, type WorldRect } from "./node-geometry";
+import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
 
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 import type { Design, Group, NodeInstance } from "@/design/design";
 
 /**

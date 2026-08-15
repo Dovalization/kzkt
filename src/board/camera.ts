@@ -4,6 +4,7 @@ import {
   type Point,
   type Projector,
   type ScreenSize,
+  type WorldRect,
 } from "./projection";
 
 /**
@@ -98,13 +99,6 @@ export function zoomCamera(
   };
 }
 
-export interface WorldBounds {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
 /**
  * A tenth of the fitted zoom, kept back so the framing has an edge rather than
  * ending exactly at one.
@@ -129,7 +123,7 @@ const FIT_MARGIN = 0.9;
  * with the receding grid above it. Square-on that offset would just be a design
  * that looks misaligned.
  */
-export function fitCamera(camera: Camera, bounds: WorldBounds, screen: ScreenSize): Camera {
+export function fitCamera(camera: Camera, bounds: WorldRect, screen: ScreenSize): Camera {
   const width = Math.max(bounds.maxX - bounds.minX, 1);
   const height = Math.max(bounds.maxY - bounds.minY, 1);
 

@@ -1,4 +1,4 @@
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 
 /**
  * Where the parts of a node are, on the ground, in world units.
@@ -85,13 +85,6 @@ export const LABEL_HEIGHT = 18;
 
 /** Four minor grid cells wide, two and a half tall. */
 export const NODE_FOOTPRINT = { width: 192, height: 120 };
-
-export interface WorldRect {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
 
 export const nodeBounds = (position: Point): WorldRect => ({
   minX: position.x - NODE_FOOTPRINT.width / 2,

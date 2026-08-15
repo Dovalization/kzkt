@@ -1,6 +1,6 @@
-import { nodeBounds, type WorldRect } from "./node-geometry";
+import { nodeBounds } from "./node-geometry";
 
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 import type { ComponentDef } from "@/registry/component";
 
 /**

@@ -2,11 +2,10 @@ import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/board/edge-geometr
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/board/picking";
-import { type Point, type Projector } from "@/board/projection";
+import { type Point, type Projector, type WorldRect } from "@/board/projection";
 import { edgeById, nodeById } from "@/design/lookup";
 
 import type { Hovered } from "@/board/hovered";
-import type { WorldRect } from "@/board/node-geometry";
 import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
 

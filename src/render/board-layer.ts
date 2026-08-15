@@ -1,6 +1,12 @@
 import { type Graphics } from "pixi.js";
 
-import { type Camera, type Point, type Projector, type ScreenSize } from "@/board/projection";
+import {
+  type Camera,
+  type Point,
+  type Projector,
+  type ScreenSize,
+  type WorldRect,
+} from "@/board/projection";
 import { PALETTE } from "@/shared/lib/palette";
 
 /**
@@ -69,13 +75,6 @@ interface GridLine {
   falloff: number;
 }
 
-export interface BoardRect {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
 /**
  * The world rectangle the screen can see, plus a step of margin.
  *
@@ -94,7 +93,7 @@ export interface BoardRect {
  * visible region IS an axis-aligned rectangle in world space, which is the
  * other thing the reduction bought.
  */
-export const visibleRect = (projector: Projector, screen: ScreenSize): BoardRect | null => {
+export const visibleRect = (projector: Projector, screen: ScreenSize): WorldRect | null => {
   const topLeft = projector.unprojectGround({ x: 0, y: 0 });
   const bottomRight = projector.unprojectGround({ x: screen.width, y: screen.height });
   if (!topLeft || !bottomRight) return null;
@@ -123,7 +122,7 @@ const stepsBetween = (from: number, to: number, step: number): number[] => {
  * modulo over a step nobody is drawing would iterate five times as many indices
  * to keep one in five.
  */
-const linesAt = (rect: BoardRect, camera: Camera, step: number, major: boolean): GridLine[] => {
+const linesAt = (rect: WorldRect, camera: Camera, step: number, major: boolean): GridLine[] => {
   const halfWidth = (rect.maxX - rect.minX) / 2;
   const halfHeight = (rect.maxY - rect.minY) / 2;
   const fade = (offset: number, halfExtent: number) =>

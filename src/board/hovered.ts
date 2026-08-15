@@ -78,11 +78,28 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
  * reveal its stepper, because the mark belongs to it. Without this, a pointer crossing the
  * status badge row would make the node's own controls disappear.
  *
- * Written as "these two kinds carry a node id" rather than "anything that is not an edge".
- * The negative form was correct with three kinds and became a bug with four: `edgeBadge.id`
- * is an EDGE's, and `!== "edge"` would have handed it back as a node's — reaching the
- * stepper's addressed set and `renderNodes`, where a UUID that matches no node fails silently
- * rather than loudly.
+ * Answered kind by kind rather than as "anything that is not an edge". The negative
+ * form was right with three kinds and became a bug with four: `edgeBadge.id` is an
+ * EDGE's, and `!== "edge"` handed it back as a node's — reaching the stepper's
+ * addressed set and `renderNodes`, where a UUID matching no node fails silently.
+ *
+ * The `never` is what stops that happening a second time, and is the same guard
+ * `hitNodeId` uses for the same question about a `Hit`: a fifth kind does not
+ * compile until somebody says which side it falls on.
  */
-export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined =>
-  hovered?.kind === "node" || hovered?.kind === "badge" ? hovered.id : undefined;
+export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined => {
+  if (!hovered) return undefined;
+
+  switch (hovered.kind) {
+    case "node":
+    case "badge":
+      return hovered.id;
+    case "edge":
+    case "edgeBadge":
+      return undefined;
+    default: {
+      const exhaustive: never = hovered;
+      return exhaustive;
+    }
+  }
+};

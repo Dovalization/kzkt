@@ -41,6 +41,25 @@ const EPSILON = 1e-9;
  */
 const FOCAL_LENGTH = 1400;
 
+/**
+ * An axis-aligned rectangle on the ground plane.
+ *
+ * Here rather than in `node-geometry` because a rectangle is not a node's idea:
+ * the camera fits one, the grid draws inside one, and edges and ports both read
+ * them. It was three identical interfaces — `WorldRect`, `WorldBounds` and
+ * `BoardRect` — before that was noticed.
+ *
+ * `ScreenRect` in `picking.ts` stays separate. Structurally the same and
+ * deliberately not merged: the two are different spaces, and one name for both
+ * would make mixing them read as ordinary.
+ */
+export interface WorldRect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
 export interface Camera {
   /** Ground point the camera orbits and looks at. */
   focusX: number;
