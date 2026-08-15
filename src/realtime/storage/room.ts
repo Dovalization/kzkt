@@ -45,6 +45,12 @@ const PRESENCE_TTL_MS = 30_000;
  */
 const REPLAY_LENGTH = 200;
 
+/**
+ * `{designId}` is braced in every key so Redis Cluster hashes them to one slot.
+ * Upstash is not a cluster today, but a multi-key operation across slots is the
+ * kind of thing that works locally and fails only in production, and the braces
+ * cost nothing to write now.
+ */
 const keys = {
   /** ZSET: connectionId → last heartbeat, ms. Score is what makes staleness readable. */
   presence: (designId: string) => `room:{${designId}}:presence`,
@@ -63,61 +69,39 @@ const keys = {
 };
 
 /**
- * `{designId}` is braced in every key above so Redis Cluster hashes them to one
- * slot. Upstash is not a cluster today, but a multi-key operation across slots
- * is the kind of thing that works locally and fails only in production — and
- * the braces cost nothing to write now.
- */
-
-/**
- * Announce a connection and take the current roster.
+ * Assert that this participant is in the room, now.
  *
- * One pipeline rather than four round trips — latency as much as price, since
- * Upstash bills per command.
+ * **The whole record every time**, not just the score. `heartbeat` was once a
+ * lone `ZADD` while `join` wrote four commands, and the difference took two
+ * live sessions to see: `join` puts a TTL on both keys and the old `heartbeat`
+ * refreshed neither, so five minutes after the last join both expired — and the
+ * next `ZADD` recreated the presence set while the participants hash stayed
+ * gone. `roster` then read live connection ids, `HMGET` returned nulls, and
+ * everyone vanished from everyone's screen while still connected and still
+ * heartbeating every ten seconds.
+ *
+ * The two are one function now, so they cannot drift apart again. Four commands
+ * rather than one is the cost of having no room process holding the membership
+ * list in memory, and one pipeline rather than four round trips is latency as
+ * much as price — Upstash bills per command.
  */
-export async function join(designId: string, participant: Participant): Promise<void> {
-  const now = Date.now();
+async function assertPresent(designId: string, participant: Participant): Promise<void> {
   await getRedis()
     .pipeline()
-    .zadd(keys.presence(designId), now, participant.connectionId)
+    .zadd(keys.presence(designId), Date.now(), participant.connectionId)
     .hset(keys.participants(designId), participant.connectionId, JSON.stringify(participant))
-    // Nothing is durable here, so everything expires. A room nobody has been in
+    // Nothing here is durable, so everything expires: a room nobody has been in
     // for an hour should not still be occupying memory.
     .pexpire(keys.presence(designId), PRESENCE_TTL_MS * 10)
     .pexpire(keys.participants(designId), PRESENCE_TTL_MS * 10)
     .exec();
 }
 
-/**
- * Keep this connection in the roster, and keep the roster itself alive.
- *
- * **A heartbeat re-asserts the whole record**, rather than only touching the
- * score. This was one `ZADD`, which was wrong in a way that took two live
- * sessions to see: `join` puts a TTL on both keys and `heartbeat` refreshed
- * neither, so five minutes after the last join both expired — and the next
- * `ZADD` recreated the presence set while the participants hash stayed gone.
- * `roster` then read two live connection ids, `HMGET` returned two nulls, and
- * both were dropped. Everyone vanished from everyone's screen while still
- * connected and still heartbeating every ten seconds.
- *
- * Four commands rather than one, which is the cost of having no room process
- * holding the membership list in memory. Cheap against the 5Hz cursor stream,
- * and it buys a room that repairs itself rather than one that merely avoids
- * breaking.
- */
-export async function heartbeat(designId: string, participant: Participant): Promise<void> {
-  await getRedis()
-    .pipeline()
-    .zadd(keys.presence(designId), Date.now(), participant.connectionId)
-    // Re-asserted, not just kept alive. Refreshing a TTL cannot bring back a key
-    // that already went, so a heartbeat that only pushed the expiry out would
-    // prevent the state and never recover from it — and an empty roster nobody
-    // can rejoin their way out of is the worst version of this.
-    .hset(keys.participants(designId), participant.connectionId, JSON.stringify(participant))
-    .pexpire(keys.presence(designId), PRESENCE_TTL_MS * 10)
-    .pexpire(keys.participants(designId), PRESENCE_TTL_MS * 10)
-    .exec();
-}
+/** Announce a connection. */
+export const join = assertPresent;
+
+/** Say it is still there — the same assertion, on a timer. */
+export const heartbeat = assertPresent;
 
 export async function leave(designId: string, connectionId: string): Promise<void> {
   await getRedis()
@@ -312,8 +296,11 @@ export async function acquireLock(
     PRESENCE_TTL_MS * 10,
   );
 
-  const held = typeof holder === "string" ? holder : connectionId;
-  return { granted: held === connectionId, heldBy: held };
+  // The script always returns a holder. If something else came back, fail
+  // CLOSED — granting on an answer nobody understood is how two people end up
+  // editing one node, where a spurious denial only costs a rollback.
+  if (typeof holder !== "string") return { granted: false, heldBy: "" };
+  return { granted: holder === connectionId, heldBy: holder };
 }
 
 export async function refreshLock(
@@ -355,16 +342,16 @@ export async function heldLocks(
   const all = await redis.hgetall(keys.locks(designId));
   const now = Date.now();
 
-  const live = Object.entries(all).flatMap(([entityId, raw]) => {
-    const parsed = heldBy(raw);
-    return parsed === null || parsed.expiresAt <= now
-      ? []
-      : [{ entityId, connectionId: parsed.connectionId }];
-  });
+  // Read once and sorted once. Deriving `lapsed` by asking whether each entity
+  // is missing from `live` re-decides what this pass already knew, and does it
+  // against every live entry.
+  const read = Object.entries(all).map(([entityId, raw]) => ({ entityId, held: heldBy(raw) }));
+  const isLive = (held: ReturnType<typeof heldBy>) => held !== null && held.expiresAt > now;
 
-  const lapsed = Object.keys(all).filter(
-    (entityId) => !live.some((each) => each.entityId === entityId),
+  const live = read.flatMap(({ entityId, held }) =>
+    isLive(held) && held !== null ? [{ entityId, connectionId: held.connectionId }] : [],
   );
+  const lapsed = read.filter(({ held }) => !isLive(held)).map(({ entityId }) => entityId);
   if (lapsed.length > 0) await redis.hdel(keys.locks(designId), ...lapsed);
 
   return live;
