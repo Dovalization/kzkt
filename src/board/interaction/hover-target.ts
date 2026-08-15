@@ -13,11 +13,10 @@ import type { ComponentDef } from "@/registry/component";
 /**
  * A hit, turned into hover state — which means resolving where the thing IS.
  *
- * Split out of `viewport-controls` at the 500-line budget, and the seam is a
- * real one rather than a size convenience. Everything left in that file turns
- * pointer events into gestures, selection and commands; this answers one
- * question with no side effects at all, and the marks that need a rectangle are
- * the only reason it needs a projector.
+ * Separate from `viewport-controls`, which turns pointer events into gestures,
+ * selection and commands. This answers one question with no side effects at
+ * all, and the marks that need a rectangle are the only reason it needs a
+ * projector.
  *
  * ── Why the rectangle is computed HERE ───────────────────────
  *

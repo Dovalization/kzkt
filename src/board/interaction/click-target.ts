@@ -9,9 +9,8 @@ import type { Design } from "@/design/design";
 /**
  * What a pointer-down on a node or a group does to selection and the drag
  * that follows, worked out here so `onPointerDown` only has to apply the
- * answer. Split out of `viewport-controls` at the 400-line budget — the same
- * reason `hover-target.ts` was — and this seam is a real one too: deciding
- * the outcome has no side effects, only setting it does.
+ * answer. Separate from `viewport-controls` for the reason `hover-target.ts`
+ * is: deciding the outcome has no side effects, only setting it does.
  *
  * A resolved id pair rather than the raw `Hit`: a `badge` or an inward
  * `port` hit reaches this same logic today, addressing the node under it

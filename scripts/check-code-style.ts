@@ -1607,12 +1607,16 @@ function commentPathResolves(
   repoPaths: ReadonlySet<string>,
   repoBasenames: ReadonlySet<string>,
 ): boolean | undefined {
-  // Routes (`/designs`), aliases and scoped packages (`@/render`,
-  // `@vercel/functions`) carry characters this does not admit, so they never
-  // reach the resolution below.
-  if (!PATH_SHAPED.test(token)) return undefined;
+  // `@/x` is this repo's own alias for `src/x` (tsconfig `paths`), so it is
+  // checkable — unlike `@vercel/functions`, which is somebody's package. The
+  // slash right after the `@` is what tells them apart.
+  const aliased = token.startsWith("@/") ? `src/${token.slice(2)}` : token;
 
-  const path = token.replace(/\/$/, "");
+  // Routes (`/designs`) and scoped packages carry characters this does not
+  // admit, so they never reach the resolution below.
+  if (!PATH_SHAPED.test(aliased)) return undefined;
+
+  const path = aliased.replace(/\/$/, "");
   const head = path.split("/")[0] ?? "";
 
   if (path.includes("/")) {

@@ -27,10 +27,10 @@ import type { EdgeState, Finding, SolveResult } from "@/simulation/output";
 /**
  * Edges, their flow and their arrowheads.
  *
- * Split from `graph-layer` at the 500-line budget, along the seam that was
- * already there: nodes are quads traced on the ground plane and edges are
- * curves bowed off it, and the two share no drawing primitive — `traceRect`
- * belongs to one and the quadratic sampling to the other.
+ * Separate from `graph-layer` along the seam that was already there: nodes are
+ * quads traced on the ground plane and edges are curves bowed off it, and the
+ * two share no drawing primitive — `traceRect` belongs to one and the quadratic
+ * sampling to the other.
  */
 
 /**

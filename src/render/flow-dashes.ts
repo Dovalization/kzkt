@@ -4,9 +4,8 @@ import type { Graphics } from "pixi.js";
 /**
  * The moving dashes that show traffic flowing along an edge.
  *
- * Split from `graph-layer` when that file passed its line budget, and the seam
- * holds up on its own: everything here is screen-space geometry with no idea
- * what a node or a registry is. It takes three points and a phase, and draws.
+ * Separate from `graph-layer`: everything here is screen-space geometry with no
+ * idea what a node or a registry is. It takes three points and a phase, and draws.
  *
  * Screen space is the load-bearing part. Dashing in world space would be wrong
  * under the pitched camera — a world-length dash shrinks with depth, so a

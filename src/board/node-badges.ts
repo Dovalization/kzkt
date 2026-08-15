@@ -15,15 +15,14 @@ import type { Finding, NodeState } from "@/simulation/output";
 /**
  * The marks UNDER a card, and how bad each one is.
  *
- * Split from `node-figures` at the 500-line budget, along the seam the geometry
- * already uses: `node-geometry` is what is inside the card and `node-frame` is
- * the bands that frame it. Same division here — `node-figures` decides what the
- * card's BODY says, and this decides what the row below it says.
+ * Separate from `node-figures` along the seam the geometry already uses:
+ * `node-geometry` is what is inside the card and `node-frame` is the bands that
+ * frame it. Same division here — `node-figures` decides what the card's BODY
+ * says, and this decides what the row below it says.
  *
- * The split earns itself beyond the line count: everything here is about
- * severity and grouping, which the body rows know nothing about, and the level
- * vocabulary now has one home rather than being a thing the renderer inferred
- * from a label.
+ * Everything here is about severity and grouping, which the body rows know
+ * nothing about, and the level vocabulary has one home rather than being a
+ * thing the renderer inferred from a label.
  */
 
 /**

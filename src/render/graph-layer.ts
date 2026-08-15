@@ -31,9 +31,8 @@ import type { Finding, NodeState, SolveResult } from "@/simulation/output";
  * Everything on the board that is not the board: nodes, their faces, the edges
  * between them, and the two screen-space overlays.
  *
- * Split out of `design.ts` when that file passed its line budget. The seam is a
- * real one — this module is pure drawing given a projector and a document,
- * while `design.ts` owns the Pixi application and the frame loop.
+ * Separate from `board-view.ts`, which owns the Pixi application and the frame
+ * loop: this module is pure drawing given a projector and a document.
  */
 
 export interface PendingConnection {

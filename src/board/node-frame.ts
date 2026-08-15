@@ -5,9 +5,8 @@ import type { Point } from "./projection";
 /**
  * What sits AROUND a node's card: the label line above it, and the status badge row below.
  *
- * Split out of `node-geometry` when that file passed its line budget, and the seam is a
- * real one rather than a size convenience: everything left in there is INSIDE the card —
- * the meter, the body rows, the stepper — while these are the two bands that frame it.
+ * Separate from `node-geometry` because everything in there is INSIDE the card — the
+ * meter, the body rows, the stepper — while these are the two bands that frame it.
  * That is also the reading order the whole layout is built on: identity above, mechanism
  * inside, consequences below.
  *

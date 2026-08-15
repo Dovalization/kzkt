@@ -14,10 +14,9 @@ import type { Design } from "@/design/design";
 /**
  * What a right-click addresses, which is the whole of what a right-click does.
  *
- * Its own module for the reason `click-target` and `hover-target` are: this is
- * decision logic, deciding has no side effects, and `viewport-controls` was at
- * its line budget again. The seam is the same one — that file applies answers,
- * these files work them out.
+ * Its own module for the reason `click-target` and `hover-target` are:
+ * `viewport-controls` applies answers, these files work them out, and deciding
+ * has no side effects.
  *
  * ── Why a right-click selects at all ─────────────────────────
  *

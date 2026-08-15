@@ -7,11 +7,11 @@ import authConfig from "@/shared/infra/auth.config";
 /**
  * Next 16's name for middleware.
  *
- * Built from `auth.config` and **not** from `@/auth` — the latter carries the
- * Prisma adapter, and this runs on the edge runtime where Prisma cannot. axm
- * re-exports from `@/auth` and gets away with it because its adapter is Upstash
- * Redis, which is edge-safe. Copying that here would build clean and fail on
- * deploy.
+ * Built from `@/shared/infra/auth.config` and **not** from
+ * `@/shared/infra/auth` — the latter carries the Prisma adapter, and this runs
+ * on the edge runtime where Prisma cannot. axm re-exports from its own auth
+ * module and gets away with it because its adapter is Upstash Redis, which is
+ * edge-safe. Copying that here would build clean and fail on deploy.
  *
  * An account is required now (invariant 12, reversed 2026-08-07,
  * `docs/MILESTONE-9.md`) — this is the actual gate, not a cookie refresh with

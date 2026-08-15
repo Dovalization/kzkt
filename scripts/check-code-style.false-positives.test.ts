@@ -44,7 +44,7 @@ describe("CS013 — comment path references", () => {
  * Built on \`zustand/vanilla\` rather than \`create\`, and \`next/server\` is
  * resolved through an export condition. The tail is \`q^(1/N)\`, utilisation is
  * \`offered / (replicas × rpsPerReplica)\`, the route is \`/designs\`, the class
- * is \`dark:hover:bg-muted/50\`, the alias is \`@/render\`, the sibling is
+ * is \`dark:hover:bg-muted/50\`, the scoped package is \`@vercel/functions\`, the sibling is
  * \`../workload\`, and the icon glob is \`dist/esm/icons/*.mjs\`.
  *
  * A known root is not enough on its own: \`simulation/output.ts and its twin\`
@@ -68,13 +68,33 @@ export const NOTE = 1;
       `
 /**
  * Context-relative \`registry/yaml.ts\`, extensionless \`render/node-labels\`,
- * repo-rooted \`docs/MILESTONE-1.md\`, and a bare \`yaml.ts\`.
+ * repo-rooted \`docs/MILESTONE-1.md\`, a bare \`yaml.ts\`, and the alias
+ * \`@/render/node-labels\`.
  */
 export const NOTE = 1;
 `.trim(),
     );
 
     expect(findingsFor(repoRoot, "CS013")).toEqual([]);
+  });
+
+  /**
+   * `@/x` is this repo's own alias for `src/x`, so it is held to the same
+   * standard as any other path — unlike `@scope/package`, which is not ours to
+   * resolve. The slash right after the `@` is the whole difference.
+   */
+  it("flags an alias that resolves to nothing, and leaves a scoped package alone", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/notes.ts",
+      `
+/** Reaches \`@/store/interaction-store\`, unlike \`@vercel/functions\`. */
+export const NOTE = 1;
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
   });
 
   it("flags the path that resembles those and is not there", () => {

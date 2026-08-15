@@ -6,10 +6,9 @@ import type { ComponentDef } from "@/registry/component";
 /**
  * Where a node's ports are, and how big a target each one is.
  *
- * Split from `node-geometry` when that file passed its line budget, and the seam
- * is a real one rather than a size convenience: everything left in there is about
- * how a card PRESENTS itself — a meter, a stepper, a label — while a port is part
- * of the GRAPH. Edges terminate on ports, `edge-geometry` reads them, and none of
+ * Separate from `node-geometry` because everything in there is about how a card
+ * PRESENTS itself — a meter, a stepper, a label — while a port is part of the
+ * GRAPH. Edges terminate on ports, `edge-geometry` reads them, and none of
  * it has anything to do with what the card looks like.
  *
  * Still derived from `nodeBounds`, because a port sits on the card's edge. That

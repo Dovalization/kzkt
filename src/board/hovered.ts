@@ -9,11 +9,11 @@ import { type ScreenRect } from "@/board/picking";
  * layers share — the renderer draws by it, hit-testing produces it, the store
  * merely holds one — and both functions are pure predicates over a value.
  *
- * The tell was `render/board-view.ts` importing `@/store/interaction-store`,
- * which reads as the renderer reaching into a store and is the one thing it is
- * not allowed to do. It never was: it wanted a type and a helper. Moving them
- * makes "the renderer never reads a store" true by construction rather than
- * true on inspection, which is what lets a lint rule say it.
+ * The tell was `render/board-view.ts` importing the interaction store, which
+ * reads as the renderer reaching into one and is the one thing it may not do.
+ * It never was: it wanted a type and a helper. Moving them makes "the renderer
+ * never reads a store" true by construction rather than on inspection, which is
+ * what lets a lint rule say it.
  */
 
 /**
@@ -22,46 +22,33 @@ import { type ScreenRect } from "@/board/picking";
  * Ports and steppers resolve to their node: a hover is about which THING you
  * are addressing, and the parts of a node face are not separately hoverable —
  * they are what the node reveals once you are on it.
+ *
+ * **Every `screen` below is the MARK's own box, snapshotted at hover-enter.**
+ * Never the pointer, which was tried and jitters — entering one disc from the
+ * left and from the right put the same tooltip in two places. Never a live
+ * projection either: projecting inside React re-renders on every pan, the exact
+ * cost that got the per-node HTML overlay deleted. `viewport-controls` clears
+ * hover the moment a gesture starts, so a stale rect is never a visible one.
  */
 export type Hovered =
   | { kind: "node"; id: string }
   /**
-   * A hover on the edge's own line — not a disc on it — and where a tooltip
-   * naming its tracks anchors.
+   * A hover on the edge's own line, not a disc on it.
    *
-   * `screen` is the projected APEX (`edgeApexPoint`), not the pointer's
-   * position, for the same reason a badge's rect is the mark's own box: the
-   * pointer can enter this edge's generous hit tolerance from either side of
-   * the curve, and both have to land the tooltip in the same place or it reads
-   * as jitter rather than as pointing at anything. Snapshotted once at
-   * hover-enter, since `sameHovered` does not compare it and moving along the
-   * same edge never re-fires `setHovered`.
+   * A curve has no box, so `screen` is the projected APEX (`edgeApexPoint`) —
+   * the pointer can enter this edge's generous tolerance from either side and
+   * both have to land the tooltip in one place.
    */
   | { kind: "edge"; id: string; screen: ScreenRect }
-  /**
-   * A badge in a node's status badge row, and the rectangle it occupies on screen.
-   *
-   * The MARK's rect, not the pointer's position. Anchoring to the pointer was tried and is
-   * wrong: entering a disc from the left and from the right gave the same badge a tooltip in
-   * two different places, which reads as jitter rather than as pointing at anything.
-   *
-   * A snapshot rather than a live projection, which is what keeps a tooltip from tracking
-   * the camera — projecting inside React would re-render it on every pan, the exact cost
-   * that got the per-node HTML overlay deleted. `viewport-controls` clears hover the moment
-   * a gesture starts, so a stale rect is never a visible one.
-   */
+  /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; id: string; index: number; screen: ScreenRect }
   /**
-   * A disc on an edge — its worst finding, or its mode — and the rectangle it
-   * occupies on screen.
+   * A disc on an edge — its worst finding, or its mode.
    *
    * `id` is the EDGE's. `mark` names WHICH disc rather than indexing a row: the
-   * two sit at fixed points on the curve and each means one thing, where a node's
-   * badge row is packed and only an index can say which fault the third disc is.
-   *
-   * Everything said above about the rect applies unchanged — it is the disc's own
-   * box, snapshotted, because anchoring to the pointer jitters and projecting in
-   * React re-renders on every pan.
+   * two sit at fixed points on the curve and each means one thing, where a
+   * node's badge row is packed and only an index can say which fault the third
+   * disc is.
    */
   | { kind: "edgeBadge"; id: string; mark: EdgeMarkKind; screen: ScreenRect };
 

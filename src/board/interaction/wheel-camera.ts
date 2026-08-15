@@ -6,10 +6,9 @@ import type { Camera, Point, Projector } from "@/board/projection";
  * The wheel, translated into a camera.
  *
  * Its own module for the reason `click-target`, `hover-target` and
- * `context-target` are — `viewport-controls` reached its line budget again —
- * and the seam here is the cleanest of the four: this is the only input that
- * touches nothing but the camera. No selection, no design, no commands, no
- * registry, no hit test.
+ * `context-target` are, and the cleanest of the four: this is the only input
+ * that touches nothing but the camera. No selection, no design, no commands,
+ * no registry, no hit test.
  *
  * Pure, so both branches are answerable without a pointer or a DOM.
  */

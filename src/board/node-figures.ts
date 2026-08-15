@@ -13,9 +13,9 @@ import type { NodeState } from "@/simulation/output";
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.
  *
- * Split out of `node-labels` when that file passed its line budget, and the seam is a real
- * one: this decides what there is to say and `render/node-labels` decides how to typeset
- * it. One has no idea `Text` exists; the other has no opinion about archetypes.
+ * Separate from `render/node-labels` because this decides what there is to say and that
+ * decides how to typeset it. One has no idea `Text` exists; the other has no opinion
+ * about archetypes.
  *
  * In `board/` rather than `render/`, for the same reason `node-geometry` is: it imports
  * nothing but `format` and the schema types, so it is pure and testable without a renderer
