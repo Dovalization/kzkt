@@ -38,8 +38,11 @@ export const cameraAfterWheel = (
    * a pan gesture people already have in their hands. A mouse user who expects
    * wheel-to-zoom holds cmd.
    *
-   * Anchored at the screen CENTRE, which square-on is simply the middle of the
-   * board rather than the one point guaranteed to be below the horizon.
+   * The anchor is arbitrary square-on and the centre is only the tidiest one:
+   * scale is uniform across the plane, so any two screen points a delta apart
+   * unproject to the same world delta. Under the pitched camera it mattered —
+   * the centre was the point guaranteed to be below the horizon — and that is
+   * the only reason this reads like a choice.
    */
   const centre = { x: size.width / 2, y: size.height / 2 };
 
