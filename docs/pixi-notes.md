@@ -52,33 +52,6 @@ This is not a dev-only concern dressed up as one: any component that unmounts
 its canvas hits the same race in production, StrictMode just makes it fire
 every single time instead of occasionally.
 
-## Board extent has to respect camera distance
-
-The camera sits behind the focus by `distance * cos(pitch)` in ground units. A
-board that reaches as far _toward_ the viewer as it does away from them puts its
-near edge on top of the lens, where `scaleAt` diverges.
-
-Concretely: at `distance` 1400 and pitch 55 degrees the camera's ground position
-is roughly 800 units in front of the focus. A symmetric board with a 2400-unit
-half-extent put its near edge at depth ~24 — scale ~58x — and the bottom of the
-grid fanned out into noise.
-
-**Rule:** near extent must stay meaningfully below `distance * cos(pitch)`. The
-board is asymmetric on purpose — see `BOARD` in `src/render/design.ts` — and
-reaching further away than toward is what you want to see under a pitched
-camera anyway.
-
-## Guard `depthAt` before projecting
-
-Points behind the camera do not error, they project to garbage: the perspective
-divide happily accepts a negative depth and returns a mirrored, inverted point
-somewhere plausible-looking on screen.
-
-Check `projector.depthAt(point) > 0` before drawing anything derived from it.
-`unprojectAt` already returns `null` for the inverse direction — above the
-horizon, or where the ray never meets the plane — so callers must handle null
-rather than assume a hit.
-
 ## `ResizePlugin` nulls its own methods on destroy
 
 Application plugins install their methods with `Object.defineProperty` during

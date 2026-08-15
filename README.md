@@ -54,7 +54,7 @@ variables configured the app runs and the sign-in button is absent, not disabled
 The registry is compiled into the bundle at build time for the same reason —
 putting it behind a server round trip would make the tool depend on one.
 
-`src/render/projection.ts` is the camera seam: dependency-free, exact
+`src/board/projection.ts` is the camera seam: dependency-free, exact
 closed-form inverse, and the only place the world-to-screen convention lives.
 Picking will unproject the pointer into a world-space ray and intersect there —
 never project candidates into screen space.
@@ -183,10 +183,10 @@ it either. Reinstating is one arm on a union, so the cost of waiting is nil.
 Re-ask when a real component cannot be expressed by an archetype plus `affects`
 — not on a schedule. `docs/DESIGN.md` §3.
 
-Canonicalisation is narrowed rather than open. `src/design/content-hash.ts`
+Canonicalisation is narrowed rather than open. `src/design/canonical-form.ts`
 settles it for the storage path; agreement across independent implementations is
-what remains. Treat that file as a format decision — changing it invalidates
-every stored hash.
+what remains. Treat that file as a format decision — changing it changes what
+every stored design compares as.
 
 ## Before writing more
 

@@ -575,23 +575,21 @@ Parse failures that can reach a user, log, or API response need route-specific o
 
 ### Keep Schema Ownership Feature-Local
 
-Keep schemas near the feature or boundary that owns them.
-
-Use `src/types.ts` only for truly cross-cutting domain types.
-
-Feature-specific schemas belong near the feature:
+Each context owns its types, and there is no barrel — `CLAUDE.md` names the
+contexts and `docs/strategic-ddd.md` draws the map. A schema lives with the
+thing it describes:
 
 ```txt
-src/app/studio/studio-schemas.ts
-src/data/scenarios/scenario-schemas.ts
-src/design/storage/persistence-schemas.ts
+src/design/design.ts        the document
+src/registry/component.ts   a component definition
+src/registry/rule.ts        a rule
+src/simulation/workload.ts  the load a design is asked to carry
+src/scenario/scenario.ts    a scenario and its SLOs
 ```
 
 Avoid re-export-only `types` files unless they reduce coupling. Re-exports that hide the true owner make import-boundary rules harder.
 
 ### Separate Data From Logic
-
-Static product data belongs in `src/data/*`.
 
 Pure logic that evaluates data belongs in the context that owns it — see `docs/strategic-ddd.md`.
 
@@ -803,9 +801,8 @@ Server Actions are not public API contracts. Do not use them when another client
 Server Actions live near the feature that owns them:
 
 ```txt
-src/app/studio/actions.ts
-src/app/studio/gen/[id]/actions.ts
-src/app/(app)/(game)/profile/actions.ts
+src/app/designs/actions.ts
+src/app/scenarios/actions.ts
 ```
 
 ### Use Route Handlers For HTTP Endpoints

@@ -116,10 +116,12 @@ disagreement, it's rework.
 
     The rule is narrower than "no browser storage" — it's **no Design data is durable
     anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one
-    action is not what this bans: `pending-import.ts`'s sessionStorage handoff between
-    `/import` and wherever the design lands gets simpler under this invariant, not
-    removed — it loses its signed-out branch but keeps the handoff itself, since both
-    ends already require a session. Same for non-Design UI state — which panel is
+    action is not what this bans. The import flow's own sessionStorage handoff was
+    read this way and then turned out not to need the exception at all: with both
+    ends behind a session, `/import` hands its design straight to `createDesignFrom`
+    and the relay was deleted. `scenario/storage/pending-attempt.ts` is the shape
+    that survives, bridging an attempt across the OAuth round trip. Same for
+    non-Design UI state — which panel is
     open, theme, and the like. The test: would this storage let someone use the tool
     across a reload without ever having an account? If yes, it's the kind that's gone.
     If no — it dies with the tab, or it isn't Design data at all — it was never the
