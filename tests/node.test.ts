@@ -63,6 +63,87 @@ const nodeWith = (component: string, params?: NodeInstance["params"]): NodeInsta
   ...(params ? { params } : {}),
 });
 
+/**
+ * A component whose ceiling is stated in slots rather than in requests: a socket
+ * server, a long poll. No `rpsPerReplica` to author, because the rate it can
+ * sustain is not a fact anyone measures directly — it falls out of how many it
+ * holds and for how long.
+ */
+const connectionBound: ComponentDef = {
+  ...allFields,
+  id: "test.connection-bound",
+  params: [numberParam("concurrency", ["concurrency"])],
+  capacity: {
+    concurrency: 1000,
+    // Half an hour, which is what makes this different from a request handler.
+    serviceTimeMs: { p50: 1_800_000, p99: 1_800_000 },
+  },
+};
+
+describe("a ceiling stated in slots", () => {
+  const rateOf = (component: ComponentDef, params?: NodeInstance["params"]) =>
+    resolveCapacity(nodeWith(component.id, params), component).rpsPerReplica;
+
+  /** Little's Law: 1000 slots each held 1800s sustain 1000/1800 arrivals. */
+  it("derives the arrival rate the slots and the hold imply", () => {
+    expect(rateOf(connectionBound)).toBeCloseTo(1000 / 1800, 10);
+  });
+
+  /**
+   * The point of the derivation. Before it, `utilisation` read `rpsPerReplica`
+   * and nothing else, so doubling the connection ceiling — the single most
+   * important capacity fact about a socket server — moved no number the tool
+   * reported.
+   */
+  it("responds to the dial, which is why it exists", () => {
+    expect(rateOf(connectionBound, { concurrency: 2000 })).toBeCloseTo(2000 / 1800, 10);
+  });
+
+  it("halves when the hold doubles", () => {
+    const longer: ComponentDef = {
+      ...connectionBound,
+      capacity: { ...connectionBound.capacity, serviceTimeMs: { p50: 3_600_000, p99: 3_600_000 } },
+    };
+
+    expect(rateOf(longer)).toBeCloseTo(rateOf(connectionBound) / 2, 10);
+  });
+
+  /**
+   * A stated rate is never second-guessed. Every shipped component states one,
+   * which is why this change moved no figure in `solver-parity.test.ts`.
+   */
+  it("leaves a component that states its own rate alone", () => {
+    expect(rateOf(allFields)).toBe(1000);
+  });
+
+  /**
+   * `rpsPerReplica: 0` means "traffic source, not a server" — `servedFraction`
+   * and `statusFrom` both discriminate on it, and it is why a client with no
+   * replicas is not `down`. A client states no concurrency either, so the
+   * derivation cannot reach it.
+   */
+  it("leaves a source with no ceiling of any kind a source", () => {
+    const client: ComponentDef = {
+      ...allFields,
+      id: "test.source",
+      params: [],
+      capacity: { serviceTimeMs: { p50: 0, p99: 0 } },
+    };
+
+    expect(rateOf(client)).toBe(0);
+  });
+
+  /** Slots with no hold state no rate: dividing by zero is not a ceiling. */
+  it("declines to derive from slots alone", () => {
+    const noHold: ComponentDef = {
+      ...connectionBound,
+      capacity: { concurrency: 1000 },
+    };
+
+    expect(rateOf(noHold)).toBe(0);
+  });
+});
+
 describe("resolveCapacity", () => {
   /** The registry's own numbers, with the solver's defaults filled in around them. */
   const allFieldsResolved = {

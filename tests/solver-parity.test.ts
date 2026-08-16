@@ -19,6 +19,15 @@ import type { NodeState, SolveInput } from "@/simulation/output";
  * point of a parity test. When a later step changes one on purpose, update it
  * here with the reason recorded in `docs/MILESTONE-2.md`, not silently.
  *
+ * ── Changes that deliberately moved nothing ─────────────────
+ *
+ * `withSolverDefaults` derives `rpsPerReplica` from `concurrency / hold` when a
+ * component states a ceiling in slots and no rate. Every figure below is
+ * unchanged, and that is the point: each shipped component states its own rate,
+ * and a stated rate always wins, so the derivation is unreachable from this
+ * corpus. It exists for components whose capacity is connections rather than
+ * requests — see `tests/node.test.ts`, "a ceiling stated in slots".
+ *
  * ── Deliberate moves since the pin ───────────────────────────
  *
  * `queueDepth`, six values, at the math audit. Two corrections landed on the

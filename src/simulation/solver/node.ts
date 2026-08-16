@@ -126,8 +126,35 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * `shedAbove` and `costUnits` stay unclamped: no `SolverField` maps to either,
  * so no param can reach them and the registry is their only author.
  */
+/**
+ * The arrival rate a bounded-concurrency component can sustain, when it states
+ * a ceiling in slots rather than in requests.
+ *
+ * Little's Law, the same relation `inFlightRatio` already reads in the other
+ * direction: N slots each held for W seconds sustain N/W arrivals. A component
+ * that holds a connection for the length of a session — a socket server, a long
+ * poll — has no natural rate to author, and the one it does have is this.
+ *
+ * Reached only when `rpsPerReplica` is absent — the `??` below is what says a
+ * stated rate always wins — and only above zero concurrency, which keeps the `0`
+ * sentinel meaning what it always has. No shipped component reaches it: they all
+ * state both, and a param can only set a field rather than remove one.
+ *
+ * Slots with no hold derive nothing. Dividing by a zero wait is not a ceiling,
+ * and a component that states neither is a traffic source.
+ */
+const rateFromConcurrency = (capacity: CapacitySpec): number | undefined => {
+  const holdMs = capacity.serviceTimeMs?.p50 ?? 0;
+  if (!capacity.concurrency || holdMs <= 0) return undefined;
+
+  return capacity.concurrency / (holdMs / 1000);
+};
+
 const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
-  rpsPerReplica: clampToSolverFieldDomain("rpsPerReplica", capacity.rpsPerReplica ?? 0),
+  rpsPerReplica: clampToSolverFieldDomain(
+    "rpsPerReplica",
+    capacity.rpsPerReplica ?? rateFromConcurrency(capacity) ?? 0,
+  ),
   serviceTimeMs: {
     p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
     p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
