@@ -1186,6 +1186,37 @@ are not mistaken for oversights.
   second should be found before either is built. Third-party calls with no scaling story of
   their own (Resend, the OAuth provider) are a smaller third gap noticed at the same time.
 
+  **Re-tested 2026-08-16, before hunting for that second case: no archetype is needed, and
+  the engine change is off.** Two mistakes in the diagnosis above.
+
+  `serviceTimeMs` is not "capped at 2000 in the schema". The cap is a param bound in
+  `registry/components/app-server.yaml`, which is the right bound for a request handler and
+  says nothing about any other component; `SOLVER_FIELD_DOMAIN` allows the field up to
+  Infinity. And modelling the socket as a `sync` edge is what put a 30-minute hold on the
+  caller's latency budget — a browser holds a socket, it does not wait on one.
+
+  Modelled as an `async` edge into a `service` whose `concurrency` is the socket ceiling and
+  whose `serviceTimeMs` is the session length, the existing engine already gets it right:
+  2000 slots held 1800s saturates just past the 1.11 joins/s Little's Law predicts, `status`
+  moves healthy → queueing → saturated across that boundary, and the headline `system.p99`
+  stays at 0.1s instead of the 2731s the `sync` version reported. Nothing in `simulation/`
+  had to change to run any of that.
+
+  So what is left is REGISTRY AUTHORING, which invariant 9 does not govern:
+
+  - A held-connection component — same `service` archetype, param bounds that admit a
+    session-length hold, and copy in connections and sessions rather than requests and
+    service time.
+  - A coordination-store component. This half survives, but as a copy problem rather than a
+    modelling one: a `datastore` component carries the numbers fine, and what is wrong is
+    that `cache.redis` is the only Redis-shaped thing in the registry while all three of its
+    caveats — does not help writes, a stale hit is a hit, eviction bounds memory — are false
+    of coordination state, which has no datastore behind it to be stale against.
+
+  The `async` framing is worth writing into the held-connection component's own summary when
+  it is authored. It is the whole difference between an honest headline and a nonsense one,
+  and nothing in the UI would lead somebody to it.
+
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
   per-document half. Org-level ownership, team accounts and anything billed stay unscheduled
