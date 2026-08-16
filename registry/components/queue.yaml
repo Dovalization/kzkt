@@ -16,6 +16,11 @@ caveats:
 
 icon: queue
 
+# An edge INTO a queue starts async: handing work over is the whole point, and a
+# caller that genuinely waits for the answer says so with `awaited`. Without this
+# the first guess contradicted this component's own summary.
+inboundEdgeMode: async
+
 ports:
   in:
     - key: publish

@@ -313,6 +313,21 @@ export const componentDefBase = SchemaFileBase.extend({
    * catalogue.
    */
   ports: z.object({ in: z.array(PortSpec).optional(), out: z.array(PortSpec).optional() }),
+  /**
+   * What an edge ARRIVING here starts as, when a person draws one rather than
+   * setting it. Absent means `sync`, which is what every edge has always been.
+   *
+   * The target decides rather than the source, because the mode is a fact about
+   * the callee: publishing to a queue is fire-and-forget whoever publishes, and
+   * a held connection is held whoever opened it. It also matches the gesture —
+   * you drag out of a node, pick the thing to connect to, and what you picked
+   * is what sets it.
+   *
+   * A default rather than a constraint. `mode` stays editable on every edge and
+   * a rule, not the schema, is what argues with a questionable one (invariant
+   * 7). This only decides which way the first guess falls.
+   */
+  inboundEdgeMode: z.enum(["sync", "async"]).optional(),
   params: z.array(ParamSpec),
   capacity: CapacitySpec,
 });

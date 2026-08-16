@@ -150,6 +150,10 @@ export function attachViewportControls({
     toNode: string,
     toPort: string | undefined,
   ) => {
+    // The thing being connected TO decides, per `ComponentDef.inboundEdgeMode`.
+    const target = nodeById(design.getState().design, toNode);
+    const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
+
     design.getState().dispatch(
       {
         op: "addEdge",
@@ -157,7 +161,7 @@ export function attachViewportControls({
           id: crypto.randomUUID(),
           from: { node: fromNode, port: fromPort },
           to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
-          mode: "sync",
+          mode: mode ?? "sync",
           fanout: 1,
         },
       },

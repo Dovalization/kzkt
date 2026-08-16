@@ -472,7 +472,9 @@ export function Board() {
               id: crypto.randomUUID(),
               from: { node: request.fromNode, port: request.fromPort },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-              mode: "sync",
+              // The component just chosen from the menu is the one being
+              // connected TO, so it is the one that decides.
+              mode: component.inboundEdgeMode ?? "sync",
               fanout: 1,
             },
           },

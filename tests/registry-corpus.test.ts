@@ -68,6 +68,28 @@ describe("registry/components", () => {
     expect([...Archetype.options].filter((archetype) => !covered.has(archetype))).toEqual([]);
   });
 
+  /**
+   * `inboundEdgeMode` decides what a freshly drawn edge INTO a component starts
+   * as, and it is a product claim rather than a mechanism: handing work to a
+   * queue or appending to a log is fire-and-forget, and a caller that genuinely
+   * waits says so with `awaited`. Everything else waits by default.
+   *
+   * Pinned here because the mechanism is two `??` expressions at the insertion
+   * sites — there is nothing to get wrong there, and everything to get wrong in
+   * which components claim it.
+   */
+  it("starts an inbound edge async only where handing over is the point", () => {
+    const declared = [...registry.values()]
+      .filter((component) => component.inboundEdgeMode !== undefined)
+      .map((component) => [component.id, component.inboundEdgeMode] as const)
+      .sort();
+
+    expect(declared).toEqual([
+      ["queue.broker", "async"],
+      ["stream.log", "async"],
+    ]);
+  });
+
   it("derives its archetype list from the schema", () => {
     // Guards the drift this file used to carry: a hand-maintained copy of the
     // union that could fall out of step with it silently.
