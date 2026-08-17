@@ -1928,3 +1928,61 @@ describe("a relayed command", () => {
     loggedError.mockRestore();
   });
 });
+
+describe("an edit that stays off the undo stack", () => {
+  /**
+   * Renaming the document is a mutation nobody reaches for Cmd+Z to reverse —
+   * a mistyped name gets retyped. Left on the stack it is worse than useless:
+   * it sits between the person and the structural edit they actually meant to
+   * undo, so every rename costs an extra Cmd+Z forever after.
+   *
+   * It stays a `Command` in every other respect, which is the half invariant 8
+   * is about — it serialises, relays, persists, and appears in the log with an
+   * author. What it gives up is a slot in an affordance built for edits to the
+   * SYSTEM.
+   */
+  const renamed = () => {
+    const design = store();
+    design.getState().dispatch(scale(4), "scaled to 4");
+    design.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design", {
+      skipUndo: true,
+    });
+    return design;
+  };
+
+  it("applies and logs the edit like any other", () => {
+    const state = renamed().getState();
+
+    expect(state.design.title).toBe("Payments path");
+    expect(state.history.map((entry) => entry.label)).toEqual(["scaled to 4", "renamed design"]);
+  });
+
+  it("leaves undo pointing at the edit before it", () => {
+    const design = renamed();
+
+    expect(design.getState().undoable.map((target) => target.editLabel)).toEqual(["scaled to 4"]);
+
+    // One Cmd+Z reaches the replica change, not the rename.
+    design.getState().undo();
+    expect(design.getState().design.nodes[1]?.replicas).toBe(1);
+    expect(design.getState().design.title).toBe("Payments path");
+  });
+
+  /**
+   * An ordinary edit clears the redo stack, because redoing past it would
+   * replay onto a design it was never computed against. A `skipUndo` command
+   * never entered the stack, so it has no business emptying the other one.
+   */
+  it("does not discard a pending redo", () => {
+    const design = store();
+    design.getState().dispatch(scale(4), "scaled to 4");
+    design.getState().undo();
+    expect(canRedo(design.getState())).toBe(true);
+
+    design.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design", {
+      skipUndo: true,
+    });
+
+    expect(canRedo(design.getState())).toBe(true);
+  });
+});

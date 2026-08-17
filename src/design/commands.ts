@@ -482,6 +482,28 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
  * A group can reference another as a `children` entry or by naming it
  * `parent`, and both need clearing here.
  */
+/**
+ * Rename the document.
+ *
+ * Trimmed, and blank is refused. The header draws the title beside the wordmark
+ * with a separator between them, so an empty one leaves a stray slash pointing
+ * at nothing -- and refusing HERE rather than in the field means a command that
+ * arrives by relay or replay cannot carry a blank either.
+ *
+ * The dirty set is empty on purpose: no node, edge or group draws the title, so
+ * a rename repaints the chrome and not one thing on the board.
+ */
+const setTitle = (design: Design, command: CommandOf<"setTitle">): CommandResult => {
+  const title = command.title.trim();
+  if (title === "") throw new CommandError("setTitle", "a title cannot be blank");
+
+  return {
+    design: { ...design, title },
+    dirty: emptyDirty(),
+    inverse: { op: "setTitle", title: design.title },
+  };
+};
+
 const removeGroup = (design: Design, command: CommandOf<"removeGroup">): CommandResult => {
   const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];
@@ -597,6 +619,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return move(design, command);
     case "unsetLayout":
       return unsetLayout(design, command);
+    case "setTitle":
+      return setTitle(design, command);
     // All-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in.
     case "batch":

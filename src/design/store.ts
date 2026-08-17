@@ -46,6 +46,20 @@ export interface DispatchOptions {
    * absolute: the fold keeps the newest command and drops the ones before it.
    */
   coalesceKey?: string;
+  /**
+   * Applies and records the command, but leaves it off the undo stack.
+   *
+   * For a mutation nobody would reach for Cmd+Z to reverse. Renaming the
+   * document is the case: a person who mistypes a name retypes it, and the
+   * cost of the alternative is real -- every rename on the stack sits between
+   * someone and the structural edit they actually meant to undo.
+   *
+   * It stays a `Command` in every other respect, which is the half that
+   * matters for invariant 8: it serialises, it relays to a room, it lands in
+   * the persisted log with an author beside it, and it replays. What it does
+   * not do is claim a slot in an affordance built for edits to the SYSTEM.
+   */
+  skipUndo?: boolean;
 }
 
 export interface ReversalTarget {
@@ -458,13 +472,20 @@ export function createDesignStore(
             history: [...kept, entry],
             // Folding rewrites the entry undo already points at rather than
             // adding one, so the stack replaces its top instead of growing.
-            undoable: [
-              ...(foldedEntry ? state.undoable.slice(0, -1) : state.undoable),
-              { logPosition, editLabel: label },
-            ],
+            //
+            // `skipUndo` leaves the stack exactly as it was, which keeps the
+            // edit BELOW a rename reachable by one Cmd+Z rather than two.
+            undoable: options.skipUndo
+              ? state.undoable
+              : [
+                  ...(foldedEntry ? state.undoable.slice(0, -1) : state.undoable),
+                  { logPosition, editLabel: label },
+                ],
             // Editing after an undo discards what was undone from the redo
             // stack, never from the log — nothing a co-editor did is deleted.
-            redoable: [],
+            // A `skipUndo` command is not that kind of editing: it never
+            // entered the stack, so it has no business emptying the other one.
+            redoable: options.skipUndo ? state.redoable : [],
             coalesceKey: options.coalesceKey,
             localRefs:
               existingRef === undefined

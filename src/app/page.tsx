@@ -40,7 +40,7 @@ export default async function MenuPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-8 px-6 py-12">
       <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-5">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-medium">System Design Canvas</h1>
+          <h1 className="font-mono text-2xl font-bold tracking-[-0.1em]">KZKT</h1>
           <p className="text-base text-muted-foreground">
             Assemble a system, turn the traffic up, watch what breaks.
           </p>

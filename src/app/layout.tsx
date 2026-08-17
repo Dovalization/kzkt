@@ -12,11 +12,11 @@ const description =
 
 export const metadata: Metadata = {
   title: {
-    default: "System Design Canvas",
-    template: "%s · System Design Canvas",
+    default: "KZKT",
+    template: "%s · KZKT",
   },
   description,
-  applicationName: "System Design Canvas",
+  applicationName: "KZKT",
   authors: [{ name: "Guilherme Doval" }],
 };
 

@@ -418,3 +418,31 @@ describe("removeEdge", () => {
     expect(() => apply(chain(), { op: "removeEdge", edgeId: "ghost" })).toThrow(/no edge `ghost`/);
   });
 });
+
+describe("setTitle", () => {
+  /**
+   * The header draws the title beside the wordmark with a separator between
+   * them, so a blank one leaves a stray slash pointing at nothing. Refused in
+   * the COMMAND rather than in the field, because a command also arrives by
+   * relay and by replay, where no field is involved.
+   */
+  it("refuses a title that is blank, or only whitespace", () => {
+    expect(() => applyCommands(chain(), [{ op: "setTitle", title: "" }])).toThrow(CommandError);
+    expect(() => applyCommands(chain(), [{ op: "setTitle", title: "   " }])).toThrow(CommandError);
+  });
+
+  it("stores the title trimmed, so two names differing only in space are one name", () => {
+    const { design } = applyCommands(chain(), [{ op: "setTitle", title: "  Payments path  " }]);
+
+    expect(design.title).toBe("Payments path");
+  });
+
+  /** Nothing on the board draws it, so a rename repaints no node. */
+  it("dirties nothing", () => {
+    const { dirty } = applyCommands(chain(), [{ op: "setTitle", title: "Payments path" }]);
+
+    expect(dirty.nodes.size).toBe(0);
+    expect(dirty.edges.size).toBe(0);
+    expect(dirty.groups.size).toBe(0);
+  });
+});

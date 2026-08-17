@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyCommand } from "@/design/commands";
+import { Command as CommandSchema } from "@/design/history";
 
 import type { Design, Edge, Group, NodeInstance } from "@/design/design";
 import type { Command } from "@/design/history";
@@ -78,11 +79,36 @@ const itRoundTrips = (what: string, start: Design, command: Command) => {
   roundTripped.add(command.op);
   it(what, () => {
     expect(roundTrip(start, command)).toStrictEqual(start);
+
+    /*
+     * And that the schema knows this arm exists.
+     *
+     * `Command` is a `z.lazy` annotated as `z.ZodType<Command>`, which types the
+     * RESULT without checking the members — so an arm added to the union with no
+     * schema beside it compiles, dispatches, undoes and relays, then dies at the
+     * Server Action that re-parses history before writing. That failure surfaces
+     * as a swallowed autosave warning and nothing else: the edit stays on screen,
+     * feels saved, and is gone on reload.
+     *
+     * Asserted here because this file already holds a sample of every op and a
+     * guard that says so — the corpus for one question is the corpus for both.
+     */
+    expect(CommandSchema.safeParse(command).success).toBe(true);
   });
 };
 
 describe("every command's inverse round-trips", () => {
   itRoundTrips("addNode", design(), { op: "addNode", node: node("cache") });
+
+  itRoundTrips("setTitle", design(), { op: "setTitle", title: "Payments path" });
+
+  // The inverse restores the OLD title, so a rename that only changes case or
+  // whitespace still has to come back exactly -- `toStrictEqual` on the whole
+  // design is what catches a trim leaking into the value being restored.
+  itRoundTrips("setTitle to a name differing only in space", design(), {
+    op: "setTitle",
+    title: "  Chain  ",
+  });
 
   itRoundTrips("addNode carrying a layout hint", design(), {
     op: "addNode",
@@ -323,6 +349,7 @@ describe("coverage", () => {
       removeGroup: true,
       move: true,
       unsetLayout: true,
+      setTitle: true,
       batch: true,
     };
 

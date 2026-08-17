@@ -47,8 +47,25 @@ export type Command =
    * that state. Nothing dispatches this forward.
    */
   | { op: "unsetLayout"; nodeId: string }
+  /**
+   * The document's own name. A command rather than a column write, so a rename
+   * undoes, appears in the log with an author beside it, and reaches a room the
+   * same way every other edit does.
+   */
+  | { op: "setTitle"; title: string }
   | { op: "batch"; label: string; commands: Command[] };
 
+/**
+ * `z.ZodType<Command>` annotates the result, it does not check the members:
+ * behind `z.lazy` TypeScript cannot see whether every arm of the union above
+ * has a schema here. An arm added there and forgotten here compiles, dispatches
+ * and undoes perfectly, and then fails only at the Server Action that re-parses
+ * it -- as a swallowed autosave warning, which is the quietest possible place.
+ *
+ * `command-inverses.test.ts` is what actually enforces it: every op has a
+ * round-trip sample there, each sample is parsed through this schema, and a
+ * coverage guard fails if an op has no sample.
+ */
 export const Command: z.ZodType<Command> = z.lazy(() =>
   z.discriminatedUnion("op", [
     z.object({
@@ -73,6 +90,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("removeGroup"), groupId: z.string() }),
     z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
     z.object({ op: z.literal("unsetLayout"), nodeId: z.string() }),
+    z.object({ op: z.literal("setTitle"), title: z.string() }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),
 );

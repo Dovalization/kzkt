@@ -1,10 +1,14 @@
+import { type KeyboardEvent, useState } from "react";
 import Link from "next/link";
 
+import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "@/components/ui/toast";
 
+import { useDesign, useDesignStore } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
 import { PresenceRoster } from "./presence-roster";
 
@@ -56,6 +60,15 @@ interface WorkspaceHeaderProps {
  * `account` needs no wrapper: it is a server component, so what crosses is its
  * rendered output rather than a reference to be re-created.
  */
+/**
+ * The document's own name, live.
+ *
+ * Read from the store rather than threaded from the scene, because the title is
+ * about to become editable: a value copied in when the workspace mounted would
+ * keep showing the old name until a reload.
+ */
+const useDocumentTitle = (): string => useDesign((state) => state.design.title);
+
 export function WorkspaceHeader({
   account,
   share,
@@ -63,14 +76,33 @@ export function WorkspaceHeader({
   readOnly,
   selfUserId,
 }: WorkspaceHeaderProps) {
+  const title = useDocumentTitle();
+
   return (
-    <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
+    <header className="relative flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
+      {/*
+        Tracked TIGHTER than its natural advance, not wider. Martian Mono sets
+        at 0.7em where a typical mono is 0.6, so KZKT is already a wide word --
+        letterspacing on top would spread four consonants into four separate
+        marks. Pulled in, they read as one.
+      */}
       <Link
         href={sceneHref.menu()}
-        className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
+        className="shrink-0 font-mono text-2xl font-bold tracking-[-0.1em] text-foreground"
+        aria-label="KZKT home"
       >
-        System Design Canvas
+        KZKT
       </Link>
+
+      {/*
+        The document, next to the product. The header named the app and never
+        the thing being edited, so the one piece of state a person came here for
+        was the one thing the chrome did not say.
+
+        `truncate` with a `min-w-0` parent: a long title shortens rather than
+        pushing the right-hand controls off the end.
+      */}
+      {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
 
       <div className="ml-auto flex items-center gap-2">
         {/* Leftmost of the right-hand group, because it is the only thing here
@@ -102,5 +134,100 @@ export function WorkspaceHeader({
         {account}
       </div>
     </header>
+  );
+}
+
+/**
+ * The document's name, and the place it gets changed.
+ *
+ * Absolutely centred on the HEADER rather than laid out between the wordmark
+ * and the controls: those two groups have different widths, and one that grows
+ * -- the presence roster gains an avatar per person in the room -- would slide
+ * the title sideways as people arrive. Centred against the bar itself, it
+ * stays put.
+ *
+ * `pointer-events-none` on the wrapper with `pointer-events-auto` on the
+ * control: the band spans the full width to centre in, and without this it
+ * would sit over the board and swallow clicks meant for a node.
+ *
+ * Committed on Enter or blur rather than on every keystroke, which is where
+ * this parts company with the inspector's group rename. That one dispatches as
+ * you type under a coalesce key, and it is right to: the label is one field
+ * among many and the change is visible in place. A rename here is a discrete
+ * act with a confirmation attached, and a toast per keystroke is not a
+ * confirmation, it is a stutter.
+ *
+ * Gated on `readOnly` rather than on ownership. The title lives in the `Design`
+ * and travels as a `Command`, so it is the same class of thing as a replica
+ * count -- anyone trusted to change what the system IS is trusted to say what
+ * it is called.
+ */
+function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }) {
+  const store = useDesignStore();
+  const [draft, setDraft] = useState<string | undefined>();
+
+  const centred =
+    "pointer-events-none absolute inset-x-0 flex justify-center px-40 [&>*]:pointer-events-auto";
+
+  if (readOnly) {
+    return (
+      <div className={centred}>
+        <span className="truncate text-base font-medium text-foreground">{title}</span>
+      </div>
+    );
+  }
+
+  /**
+   * Escape clears the draft BEFORE the blur it causes, so the blur handler
+   * finds nothing to commit rather than committing the edit being abandoned.
+   */
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") event.currentTarget.blur();
+    if (event.key === "Escape") setDraft(undefined);
+  };
+
+  const commit = () => {
+    const next = draft?.trim() ?? "";
+    setDraft(undefined);
+    // Blank and unchanged are both no-ops, and neither deserves a toast: one is
+    // a rejection the person can see for themselves, the other is not an event.
+    if (next === "" || next === title) return;
+
+    store
+      .getState()
+      .dispatch({ op: "setTitle", title: next }, "renamed design", { skipUndo: true });
+    toast.add({ title: "Renamed", description: `This design is now "${next}".`, type: "success" });
+  };
+
+  return (
+    <div className={centred}>
+      {draft === undefined ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(title);
+          }}
+          className="group/title flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-base font-medium text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="truncate">{title}</span>
+          <Pencil
+            aria-hidden
+            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
+          />
+        </button>
+      ) : (
+        <input
+          autoFocus
+          aria-label="Design name"
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          onBlur={commit}
+          onKeyDown={onKeyDown}
+          className="min-w-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-center text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        />
+      )}
+    </div>
   );
 }
