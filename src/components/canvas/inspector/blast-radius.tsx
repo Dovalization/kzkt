@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { formatRps } from "@/shared/lib/format";
+import { formatRps, isVisibleChange } from "@/shared/lib/format";
+import { STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
 import { cn } from "@/shared/utils/cn";
 import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
@@ -119,12 +120,12 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
             <Readout
               label="p99"
               value={signedFixed(comparison.p99Ms, " ms")}
-              isWorse={comparison.p99Ms > 0}
+              isWorse={comparison.p99Ms > 0 && isVisibleChange(comparison.p99Ms)}
             />
             <Readout
               label="errors"
               value={signedFixed(comparison.errorRate * 100, "%", 1)}
-              isWorse={comparison.errorRate > 0}
+              isWorse={comparison.errorRate > 0 && isVisibleChange(comparison.errorRate * 100, 1)}
             />
             {/*
             Only when it moved. `system.totalRps` is the rate ENTERING the
@@ -185,11 +186,26 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
           <>
             <span className="text-muted-foreground">{STATUS_LABEL[impact.status.from]}</span>
             <span className="text-muted-foreground-subtle"> → </span>
-            <span className="text-destructive">{STATUS_LABEL[impact.status.to]}</span>
+            {/*
+              The status's OWN colour, not one red for all of them. The board
+              keeps five distinct positions on the ramp -- queueing amber,
+              shedding orange, saturated red, down violet -- and this collapsed
+              four of them into a red that belongs to none: a node that started
+              queueing read exactly like one that fell over.
+            */}
+            <span style={{ color: toCssColour(STATUS_COLOUR[impact.status.to]) }}>
+              {STATUS_LABEL[impact.status.to]}
+            </span>
             <span className="text-muted-foreground-subtle"> · </span>
           </>
         )}
-        <span className={cn(impact.errorRate > 0 ? "text-destructive" : "text-muted-foreground")}>
+        <span
+          className={cn(
+            impact.errorRate > 0 && isVisibleChange(impact.errorRate * 100, 1)
+              ? "text-destructive"
+              : "text-muted-foreground",
+          )}
+        >
           {signedFixed(impact.errorRate * 100, "% errors", 1)}
         </span>
       </span>

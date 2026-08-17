@@ -165,6 +165,26 @@ export const formatErrorRate = (errorRate: number): string => {
 };
 
 /**
+ * Whether a signed delta actually moved the number a reader sees.
+ *
+ * Not a threshold anybody chose. These deltas print through `toFixed(digits)`,
+ * so one too small to shift that string was rendering as `+0 ms` IN RED --
+ * the figure saying nothing changed while the colour said something had. For a
+ * tool whose stated claim is that it cannot tell twelve instances from
+ * fourteen, painting a tenth of a millisecond as a regression is exactly the
+ * overclaim `docs/DESIGN.md` rules out, and the header already refuses it:
+ * `traffic-bar` floors its red at `ERROR_FLOOR` rather than reacting to the
+ * baseline every healthy system carries.
+ *
+ * `design-diff` reaches the same answer by a different route -- it rounds both
+ * sides at the printed precision and subtracts those, and its comment is the
+ * fuller account of why. A counterfactual cannot: `SolveComparison` hands over
+ * one signed difference, never the pair it came from.
+ */
+export const isVisibleChange = (delta: number, digits = 0): boolean =>
+  Math.abs(Number(delta.toFixed(digits))) > 0;
+
+/**
  * A node's utilisation as a percentage. `1` is exactly at capacity, so this
  * reads past 100% routinely and that is the point.
  */

@@ -14,6 +14,7 @@ import {
 import { applyCommand } from "@/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
 import { nodeById } from "@/design/lookup";
+import { isVisibleChange } from "@/shared/lib/format";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
 import { compareSolves } from "@/simulation/solve-diff";
@@ -275,12 +276,17 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
               <Readout
                 label="p99"
                 value={signedFixed(outcome.preview.solves.p99Ms, " ms")}
-                isWorse={outcome.preview.solves.p99Ms > 0}
+                isWorse={
+                  outcome.preview.solves.p99Ms > 0 && isVisibleChange(outcome.preview.solves.p99Ms)
+                }
               />
               <Readout
                 label="errors"
                 value={signedFixed(outcome.preview.solves.errorRate * 100, "%", 1)}
-                isWorse={outcome.preview.solves.errorRate > 0}
+                isWorse={
+                  outcome.preview.solves.errorRate > 0 &&
+                  isVisibleChange(outcome.preview.solves.errorRate * 100, 1)
+                }
               />
             </div>
 

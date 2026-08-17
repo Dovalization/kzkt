@@ -7,6 +7,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
+  isVisibleChange,
   isFailing,
   roundedErrorPercent,
   roundedLatencyMs,
@@ -223,5 +224,40 @@ describe("label capitalisation", () => {
     // runs on "" every frame for every unused row on the board.
     expect(capitaliseLabel("Errors")).toBe("Errors");
     expect(capitaliseLabel("")).toBe("");
+  });
+});
+
+describe("isVisibleChange", () => {
+  /**
+   * The overclaim this exists to stop: a counterfactual's p99 delta prints
+   * through `toFixed(0)`, so +0.4ms rendered as "+0 ms" IN RED -- the figure
+   * saying nothing changed while the colour said something had.
+   */
+  it("is false for a delta too small to move the printed figure", () => {
+    expect(isVisibleChange(0.4)).toBe(false);
+    expect(isVisibleChange(0.04, 1)).toBe(false);
+    expect(isVisibleChange(0)).toBe(false);
+  });
+
+  it("is true as soon as the printed figure moves", () => {
+    expect(isVisibleChange(0.6)).toBe(true);
+    expect(isVisibleChange(0.06, 1)).toBe(true);
+    expect(isVisibleChange(120)).toBe(true);
+  });
+
+  /** Sign is the caller's question, not this one's. */
+  it("answers the same either side of zero", () => {
+    expect(isVisibleChange(-0.6)).toBe(true);
+    expect(isVisibleChange(-0.4)).toBe(false);
+  });
+
+  /**
+   * An error-rate delta is printed as a percentage to one decimal, so the
+   * caller scales before asking. A tenth of a percentage point shows; a
+   * hundredth does not.
+   */
+  it("takes the digits the caller prints at", () => {
+    expect(isVisibleChange(0.0001 * 100, 1)).toBe(false);
+    expect(isVisibleChange(0.001 * 100, 1)).toBe(true);
   });
 });
