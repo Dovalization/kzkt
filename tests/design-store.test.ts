@@ -427,6 +427,152 @@ describe("a seeded window", () => {
    * a save refused as stale. It is `createDesignStore`'s seeding, re-run on a
    * live store, so it has to land in the same state a fresh one would.
    */
+  describe("rebasing unsaved work onto a newer document", () => {
+    /**
+     * `reseed`'s destructive twin, and the reason it exists: a save refused as
+     * stale used to be recovered by adopting the server's document and throwing
+     * away everything this client had not managed to save. Commands are values
+     * (invariant 8), so they can be replayed onto the newer document instead.
+     */
+    const withUnsaved = (unsaved: Command[]) => {
+      const design = store();
+      unsaved.forEach((command, index) => {
+        design.getState().dispatch(command, `local ${(index + 1).toString()}`);
+      });
+      return design;
+    };
+
+    /** What the server has: somebody else scaled `client` and saved it. */
+    const serverAhead = () => {
+      const opened = chain();
+      const theirs: Command[] = [scaleClient(4)];
+      const entries: HistoryEntry[] = theirs.map((command, index) => ({
+        logPosition: index + 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        command,
+        label: "theirs",
+      }));
+
+      return {
+        design: applyCommands(opened, theirs).design,
+        seed: { base: opened, basePosition: 0, history: entries },
+      };
+    };
+
+    it("keeps both sides: theirs is adopted and mine is replayed on top", () => {
+      const local = withUnsaved([scale(7)]);
+      const server = serverAhead();
+
+      const outcome = local
+        .getState()
+        .rebase(server.design, createDefaultWorkload("client"), server.seed);
+
+      expect(outcome.replayed).toEqual(["local 1"]);
+      expect(outcome.dropped).toEqual([]);
+
+      const settled = local.getState().design;
+      expect(settled.nodes.find((each) => each.id === "client")?.replicas).toBe(4);
+      expect(settled.nodes.find((each) => each.id === "api")?.replicas).toBe(7);
+    });
+
+    it("renumbers the replayed edits above the server's tip, so the next save is not stale", () => {
+      const local = withUnsaved([scale(7), scale(8)]);
+      const server = serverAhead();
+
+      local.getState().rebase(server.design, createDefaultWorkload("client"), server.seed);
+
+      const state = local.getState();
+      expect(state.persistedThrough).toBe(1);
+      expect(state.history.map((entry) => entry.logPosition)).toEqual([1, 2, 3]);
+      expect(pendingHistory(state).map((entry) => entry.label)).toEqual(["local 1", "local 2"]);
+    });
+
+    it("leaves replayed work undoable, because it is still this client's own", () => {
+      const local = withUnsaved([scale(7)]);
+      const server = serverAhead();
+
+      local.getState().rebase(server.design, createDefaultWorkload("client"), server.seed);
+
+      expect(canUndo(local.getState())).toBe(true);
+      local.getState().undo();
+      expect(local.getState().design.nodes.find((each) => each.id === "api")?.replicas).toBe(1);
+      // Undoing mine must not take theirs with it.
+      expect(local.getState().design.nodes.find((each) => each.id === "client")?.replicas).toBe(4);
+    });
+
+    /**
+     * The case the destructive version could not distinguish from the happy
+     * one: an edit to a node the newer document no longer has. Reported, not
+     * swallowed — a command that vanishes quietly is the same failure in a
+     * politer form.
+     */
+    it("reports an edit the newer document cannot take, and keeps the rest", () => {
+      const local = withUnsaved([{ op: "setReplicas", nodeId: "api", replicas: 7 }]);
+      const opened = chain();
+      const removal: Command = { op: "removeNode", nodeId: "api" };
+      const withoutApi = applyCommands(opened, [removal]).design;
+
+      const outcome = local.getState().rebase(withoutApi, createDefaultWorkload("client"), {
+        base: opened,
+        basePosition: 0,
+        history: [
+          {
+            logPosition: 1,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            command: removal,
+            label: "removed api",
+          },
+        ],
+      });
+
+      expect(outcome.dropped).toEqual(["local 1"]);
+      expect(outcome.replayed).toEqual([]);
+      expect(local.getState().design.nodes.some((each) => each.id === "api")).toBe(false);
+    });
+
+    it("does not let one unusable edit take the ones behind it down", () => {
+      const local = withUnsaved([scale(7), scaleClient(9)]);
+      const opened = chain();
+      const removal: Command = { op: "removeNode", nodeId: "api" };
+
+      const outcome = local
+        .getState()
+        .rebase(applyCommands(opened, [removal]).design, createDefaultWorkload("client"), {
+          base: opened,
+          basePosition: 0,
+          history: [
+            {
+              logPosition: 1,
+              createdAt: "2026-01-01T00:00:00.000Z",
+              command: removal,
+              label: "removed api",
+            },
+          ],
+        });
+
+      expect(outcome.dropped).toEqual(["local 1"]);
+      expect(outcome.replayed).toEqual(["local 2"]);
+      expect(local.getState().design.nodes.find((each) => each.id === "client")?.replicas).toBe(9);
+    });
+
+    /** With nothing pending there is nothing to replay, and it is a reseed. */
+    it("matches a reseed exactly when this client had saved everything", () => {
+      const server = serverAhead();
+      const viaRebase = store();
+      const viaReseed = store();
+
+      const outcome = viaRebase
+        .getState()
+        .rebase(server.design, createDefaultWorkload("client"), server.seed);
+      viaReseed.getState().reseed(server.design, createDefaultWorkload("client"), server.seed);
+
+      expect(outcome).toEqual({ patch: expect.anything(), replayed: [], dropped: [] });
+      expect(viaRebase.getState().design).toEqual(viaReseed.getState().design);
+      expect(viaRebase.getState().history).toEqual(viaReseed.getState().history);
+      expect(viaRebase.getState().persistedThrough).toBe(viaReseed.getState().persistedThrough);
+    });
+  });
+
   describe("reseeding from the server", () => {
     const reseededTo = (from: number, count: number) => {
       const design = seeded(801, 3);

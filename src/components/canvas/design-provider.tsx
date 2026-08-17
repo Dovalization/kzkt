@@ -87,6 +87,22 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
   return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
+/**
+ * A few edit labels, named. Past three the names stop helping and the count
+ * starts to — a toast that lists twenty commands is a toast nobody reads.
+ */
+const namedBriefly = (labels: readonly string[]): string => {
+  const format = (parts: readonly string[]): string =>
+    new Intl.ListFormat(undefined, { style: "long", type: "conjunction" }).format(parts);
+
+  return labels.length <= 3
+    ? format(labels.map((label) => `"${label}"`))
+    : format([
+        ...labels.slice(0, 2).map((label) => `"${label}"`),
+        `${labels.length - 2} more edits`,
+      ]);
+};
+
 export function DesignProvider({
   children,
   scene,
@@ -135,13 +151,30 @@ export function DesignProvider({
     const serverTip = history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0;
     if (serverTip <= store.getState().persistedThrough) return;
 
-    store
+    const { replayed, dropped } = store
       .getState()
-      .reseed(
+      .rebase(
         design,
         workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""),
         history === undefined ? undefined : { ...history, history: history.entries },
       );
+
+    // Silent when this client had nothing pending: a peer's edit arriving is
+    // ordinary, and the relay delivers those without announcement all day. The
+    // interruption is owed only when work of YOURS was at stake.
+    if (dropped.length > 0) {
+      toast.add({
+        title: `${dropped.length === 1 ? "An edit" : `${dropped.length} edits`} could not be reapplied`,
+        description: `This design changed somewhere else, and ${namedBriefly(dropped)} no longer ${dropped.length === 1 ? "applies" : "apply"} to it.`,
+        type: "error",
+      });
+    } else if (replayed.length > 0) {
+      toast.add({
+        title: "This design changed somewhere else",
+        description: `Picked up the newer version and reapplied your ${replayed.length === 1 ? "unsaved edit" : `${replayed.length} unsaved edits`}.`,
+        type: "info",
+      });
+    }
   }, [store, scene]);
 
   /**
@@ -226,22 +259,17 @@ export function DesignProvider({
 
           /*
            * A 409 means the log moved somewhere else, so every further edit in
-           * this tab would be refused until this store catches up.
+           * this tab would be refused until this store catches up. The refresh
+           * is the whole recovery: the effect above adopts what it brings back
+           * and replays the unsaved work onto it.
            *
-           * It used to ask the person to reload, which was the manual half of
-           * something the app can do itself — the effect above adopts whatever
-           * the refresh brings back. Told rather than done silently, because the
-           * recovery is destructive: unsaved edits here are gone, and a document
-           * changing under someone with no explanation is worse than the
-           * interruption.
+           * Nothing is said here on purpose. This is the only place that knows a
+           * save was refused, and the only place that CANNOT know what that cost
+           * — whether anything was pending, whether it survived the replay. The
+           * message belongs where the answer is.
            */
           if (result.statusCode === 409) {
             router.refresh();
-            toast.add({
-              title: "This design changed somewhere else",
-              description: "Reloaded to the newer version. Unsaved edits here were lost.",
-              type: "error",
-            });
           } else {
             console.warn(`Autosave failed for design ${id}: ${result.message}`);
           }

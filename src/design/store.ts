@@ -11,7 +11,14 @@ import {
 } from "./commands";
 import { nodeById } from "./lookup";
 import { normaliseParamCommand } from "./param-command";
-import { confirmedPatch, persistedPatch, reseededPatch, rollbackPatch } from "./reconcile";
+import {
+  confirmedPatch,
+  persistedPatch,
+  rebasedPatch,
+  type RebaseOutcome,
+  reseededPatch,
+  rollbackPatch,
+} from "./reconcile";
 
 import type { Design } from "./design";
 import type { Command, HistoryEntry } from "./history";
@@ -121,6 +128,13 @@ export interface DesignStoreState {
    * The recovery of last resort — unsaved local work does not survive.
    */
   reseed: (design: Design, workload: WorkloadSpec, seed?: DesignSeed) => void;
+  /**
+   * The same adoption, replaying this client's unsaved edits on top instead of
+   * discarding them. Returns what survived and what did not, because the caller
+   * has to say so — a rebase that drops an edit silently is the destructive
+   * recovery it replaces, only harder to notice.
+   */
+  rebase: (design: Design, workload: WorkloadSpec, seed?: DesignSeed) => RebaseOutcome;
   /**
    * Somebody else's edit, applied at once and held UNLOGGED under `ref`. It has
    * no `logPosition` until its writer's save lands, and `history` has to stay
@@ -503,6 +517,12 @@ export function createDesignStore(
 
       reseed: (design, workload, seed) => {
         set(reseededPatch(get(), design, workload, seed));
+      },
+
+      rebase: (design, workload, seed) => {
+        const outcome = rebasedPatch(get(), design, workload, seed);
+        set(outcome.patch);
+        return outcome;
       },
 
       applyRemotePreview: (ref, command, label) => {
