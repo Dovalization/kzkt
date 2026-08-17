@@ -322,6 +322,55 @@ export function capacityFrom(node: NodeInstance, resolved: ResolvedCapacity): Ca
 }
 
 /**
+ * What one write costs, measured in reads, once replication is counted.
+ *
+ * A read is served by one replica. A write is applied by all of them, so the
+ * thing that scales write capacity is how many machines hold DISTINCT keys —
+ * `shardCount` — rather than how many hold a copy. Unsharded that is one
+ * machine however large the fleet, which is exactly what `storage.sql` says
+ * about itself ("a single-writer relational store") while the arithmetic here
+ * scaled its writes with `replicas` anyway. Both halves of that contradiction
+ * shipped in one sentence of its own summary.
+ *
+ * Datastores only. Stateless replicas have nothing to replicate, and a cache
+ * already spends `kind` on which reads it can absorb rather than on where a
+ * write lands.
+ *
+ * UNSHARDED datastores only, and that restriction is load-bearing rather than
+ * cautious. A sharded store already pays for this through the leader bound in
+ * `capacityFrom` — past one machine per shard, extra replicas add no capacity
+ * for anything, writes included. Charging writes again on top double-counts one
+ * constraint, and the symptom is not subtle: a four-shard store taken from four
+ * replicas to eight went from 83% to 100% utilisation under identical load,
+ * which says adding a machine increased the work.
+ *
+ * Returns 1 — today's number to the last digit — for every sharded store, every
+ * single-replica node, and every design with no write segment, which together
+ * are why this moved nothing in the parity corpus.
+ */
+export const writeCostMultiplier = (
+  archetype: Archetype | undefined,
+  node: NodeInstance,
+  capacity: Capacity,
+): number =>
+  archetype === "datastore" && capacity.shardCount === 1 ? Math.max(node.replicas, 1) : 1;
+
+/**
+ * Offered load with each write charged what it actually costs the fleet.
+ *
+ * Expressed as a heavier write rather than a smaller capacity on purpose:
+ * `effectiveRps` already carries the leader bound and the skew penalty, and
+ * dividing a second thing into it would put two different notions of capacity
+ * in one number. What a caller offered is unchanged — `offeredRps` stays the
+ * real rate, because that is what the face reports.
+ */
+export const chargedForUtilisation = (
+  offeredRps: number,
+  writeRps: number,
+  multiplier: number,
+): number => offeredRps + writeRps * (multiplier - 1);
+
+/**
  * Latency inflation as a queue fills.
  *
  * `service / (1 − utilisation)` is the M/M/1 waiting time, which is wrong in
@@ -346,25 +395,34 @@ export const queueingFactor = (utilisation: number): number =>
  * a computation that has already drifted from the one that produced the number.
  */
 export function utilisationDerivation(
-  offeredRps: number,
-  capacity: Capacity,
-  node: NodeInstance,
-  resolved: ResolvedCapacity,
+  settled: SettledNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
+  const { offeredRps, writeRps, capacity, node, resolved } = settled;
   const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
   const isLeaderBound = capacity.evenKeyRps < capacity.nominalRps;
 
-  // Composed rather than enumerated: which replicas actually serve, then
-  // whether skew eats into what they can reach. Each clause appears only when
-  // it moves the number, so an untouched store still reads as one product.
+  const writeCost = writeCostMultiplier(settled.archetype, node, capacity);
+  const isReplicationBound = writeCost > 1 && writeRps > 0;
+
+  // Composed rather than enumerated: what a write costs, then which replicas
+  // actually serve, then whether skew eats into what they can reach. Each
+  // clause appears only when it moves the number, so an untouched store still
+  // reads as one product.
+  const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : "offered";
   const replicasTerm = isLeaderBound ? "min(replicas, shards)" : "replicas";
   const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
 
   return {
-    equation: `utilisation = offered / (${replicasTerm} × rpsPerReplica${skewTerm})`,
+    equation: `utilisation = ${offeredTerm} / (${replicasTerm} × rpsPerReplica${skewTerm})`,
     terms: [
-      { label: "offered", value: offeredRps, unit: "rps" },
+      ...(isReplicationBound
+        ? [
+            { label: "reads", value: offeredRps - writeRps, unit: "rps" as const },
+            { label: "writes", value: writeRps, unit: "rps" as const },
+            { label: "writeCost", value: writeCost, unit: "count" as const },
+          ]
+        : [{ label: "offered", value: offeredRps, unit: "rps" as const }]),
       { label: "replicas", value: node.replicas, unit: "count" },
       { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
       ...(isLeaderBound || isSkewed
@@ -380,7 +438,10 @@ export function utilisationDerivation(
           ]
         : []),
     ],
-    result: capacity.effectiveRps > 0 ? offeredRps / capacity.effectiveRps : 0,
+    result:
+      capacity.effectiveRps > 0
+        ? chargedForUtilisation(offeredRps, writeRps, writeCost) / capacity.effectiveRps
+        : 0,
     ...(contributors.length > 0 ? { contributors } : {}),
   };
 }
@@ -405,6 +466,12 @@ export interface SettledNode {
   offeredBySegment: SegmentRates;
   servedBySegment: SegmentRates;
   offeredRps: number;
+  /**
+   * The write share of `offeredBySegment`. Carried rather than recomputed
+   * because `utilisation` is charged with it and the derivation has to show
+   * the same split the number was made from — see `writeCostMultiplier`.
+   */
+  writeRps: number;
   servedRps: number;
   utilisation: number;
   /**
@@ -733,12 +800,6 @@ export const nodeStateFrom = (
               : 1,
         }
       : {}),
-    trace: utilisationDerivation(
-      settled.offeredRps,
-      settled.capacity,
-      settled.node,
-      settled.resolved,
-      contributors,
-    ),
+    trace: utilisationDerivation(settled, contributors),
   };
 };

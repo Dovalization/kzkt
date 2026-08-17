@@ -1489,3 +1489,160 @@ describe("the error breakdown", () => {
     expect(strained?.inheritedRate ?? 0).toBeGreaterThan(comfortable?.inheritedRate ?? 0);
   });
 });
+
+describe("writes do not scale with read replicas", () => {
+  /**
+   * The gap this closes: `nominalRps = rpsPerReplica × replicas` was applied to
+   * all traffic, so adding read replicas appeared to multiply write throughput.
+   * `storage.sql` shipped stating both halves of that contradiction in one
+   * sentence of its own summary — "a single-writer relational store … capacity
+   * here scales with replicas".
+   *
+   * `storage.sql` is the corpus's only unsharded datastore, which is why it is
+   * the only shipped component these numbers move.
+   */
+  const store = (component: string, replicas: number): Design => ({
+    schema: "sdc/design@1",
+    id: "design-1",
+    title: "Replicated store",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "db", component, replicas },
+    ],
+    edges: [
+      {
+        id: "client-db",
+        from: { node: "client" },
+        to: { node: "db" },
+        mode: "sync",
+        fanout: { bySegment: { reads: 1, writes: 1 } },
+      },
+    ],
+  });
+
+  const readsAndWrites = (totalRps: number, writeShare: number): WorkloadSpec => ({
+    rps: totalRps,
+    segments: [
+      {
+        id: "reads",
+        label: "Reads",
+        source: "client",
+        kind: "read",
+        rate: { rps: totalRps * (1 - writeShare) },
+      },
+      {
+        id: "writes",
+        label: "Writes",
+        source: "client",
+        kind: "write",
+        rate: { rps: totalRps * writeShare },
+      },
+    ],
+  });
+
+  const utilisationOf = (
+    component: string,
+    replicas: number,
+    totalRps: number,
+    writeShare: number,
+  ): number =>
+    solve(
+      {
+        design: store(component, replicas),
+        workload: readsAndWrites(totalRps, writeShare),
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      components,
+    ).nodes["db"]?.utilisation ?? -1;
+
+  it("keeps an unsharded store saturated however many replicas absorb the reads", () => {
+    // 4 replicas x 4000 rps looks like 16k of headroom against 10k offered.
+    // The 2k of writes all land on one machine, and that machine is the store.
+    expect(utilisationOf("storage.sql", 4, 10_000, 0.2)).toBeCloseTo(1, 10);
+    expect(utilisationOf("storage.sql", 4, 10_000, 0)).toBeCloseTo(0.625, 10);
+  });
+
+  it("still lets replicas help, because reads are most of the load", () => {
+    expect(utilisationOf("storage.sql", 8, 10_000, 0.2)).toBeCloseTo(0.75, 10);
+  });
+
+  it("charges a write-only workload the same at any replica count", () => {
+    // Nothing to distribute: every write is on every replica, so the fleet
+    // sustains exactly one machine's worth.
+    expect(utilisationOf("storage.sql", 1, 4_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("storage.sql", 9, 4_000, 1)).toBeCloseTo(1, 10);
+  });
+
+  it("leaves a sharded store to the leader bound it already had", () => {
+    expect(utilisationOf("storage.nosql", 4, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
+    expect(utilisationOf("storage.nosql", 8, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
+  });
+
+  /**
+   * The property that caught the first version of this, which charged writes
+   * on sharded stores too and so double-counted the leader bound: a four-shard
+   * store went from 83% to 100% utilisation when its replicas went 4 -> 8,
+   * under load that had not changed. Adding a machine cannot increase the work,
+   * and no single example was going to say so.
+   */
+  it("never reports more utilisation for more replicas, anywhere in the corpus", () => {
+    const rising: string[] = [];
+
+    [...REGISTRY.values()]
+      .filter((component) => component.capacity.rpsPerReplica)
+      .forEach((component) => {
+        [0, 0.2, 0.5, 1].forEach((writeShare) => {
+          [1, 2, 3, 4, 5, 8, 16, 32].reduce((previous, replicas) => {
+            const utilisation = utilisationOf(component.id, replicas, 40_000, writeShare);
+            if (utilisation > previous + 1e-9) {
+              rising.push(`${component.id} writeShare=${writeShare} replicas=${replicas}`);
+            }
+            return utilisation;
+          }, Number.POSITIVE_INFINITY);
+        });
+      });
+
+    expect(rising).toEqual([]);
+  });
+
+  it("shows the split in the derivation rather than a number that will not reconcile", () => {
+    const trace = solve(
+      {
+        design: store("storage.sql", 4),
+        workload: readsAndWrites(10_000, 0.2),
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      components,
+    ).nodes["db"]?.trace;
+
+    expect(trace?.equation).toBe(
+      "utilisation = (reads + writes × writeCost) / (replicas × rpsPerReplica)",
+    );
+    // The trace has to arrive at the figure printed beside it. A derivation
+    // that explains a different number than the one shown is worse than none.
+    expect(trace?.result).toBeCloseTo(utilisationOf("storage.sql", 4, 10_000, 0.2), 10);
+    expect(trace?.terms).toEqual(
+      expect.arrayContaining([
+        { label: "reads", value: 8_000, unit: "rps" },
+        { label: "writes", value: 2_000, unit: "rps" },
+        { label: "writeCost", value: 4, unit: "count" },
+      ]),
+    );
+  });
+
+  it("says nothing about writes when there are none, so an untouched store reads as one product", () => {
+    const trace = solve(
+      {
+        design: store("storage.sql", 4),
+        workload: readsAndWrites(10_000, 0),
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      components,
+    ).nodes["db"]?.trace;
+
+    expect(trace?.equation).toBe("utilisation = offered / (replicas × rpsPerReplica)");
+  });
+});

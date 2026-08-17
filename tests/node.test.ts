@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveCapacity } from "@/simulation/solver/node";
+import { capacityFrom, resolveCapacity, writeCostMultiplier } from "@/simulation/solver/node";
 
 import type { NodeInstance } from "@/design/design";
-import type { ComponentDef, ParamSpec, SolverField } from "@/registry/component";
+import type { Archetype, ComponentDef, ParamSpec, SolverField } from "@/registry/component";
 
 const numberParam = (key: string, affects: SolverField[]): ParamSpec => ({
   key,
@@ -141,6 +141,67 @@ describe("a ceiling stated in slots", () => {
     };
 
     expect(rateOf(noHold)).toBe(0);
+  });
+});
+
+describe("what a write costs once replication is counted", () => {
+  /**
+   * A read is served by one replica; a write is applied by all of them. The
+   * model multiplied BOTH by `replicas`, so three read replicas appeared to
+   * triple write throughput — and `storage.sql` shipped saying "a single-writer
+   * relational store … capacity here scales with replicas" in one sentence.
+   *
+   * The multiplier is asserted directly rather than only through a solve,
+   * because the interesting cases are the ones that must return exactly 1: each
+   * is a different reason, and a solve would let them all pass as "unchanged".
+   */
+  const costFor = (
+    archetype: Archetype | undefined,
+    replicas: number,
+    shardCount: number,
+  ): number => {
+    const node: NodeInstance = { id: "n", component: "c", replicas };
+    const capacity = capacityFrom(node, {
+      ...resolveCapacity(node, undefined),
+      rpsPerReplica: 1000,
+      sharding: { shardCount, keySkew: 0 },
+    });
+
+    return writeCostMultiplier(archetype, node, capacity);
+  };
+
+  it("charges an unsharded store's write to every replica", () => {
+    expect(costFor("datastore", 4, 1)).toBe(4);
+  });
+
+  it("charges nothing extra at one replica, where there is nowhere else to be", () => {
+    expect(costFor("datastore", 1, 1)).toBe(1);
+  });
+
+  /**
+   * Not caution — the leader bound in `capacityFrom` already stops replicas
+   * past one-per-shard adding capacity for ANYTHING, writes included. Charging
+   * again on top double-counts one constraint, and the symptom was a four-shard
+   * store going from 83% to 100% utilisation when replicas went 4 -> 8, under
+   * load that had not changed.
+   */
+  it("leaves a sharded store to the leader bound", () => {
+    expect(costFor("datastore", 8, 4)).toBe(1);
+  });
+
+  it("leaves anything that is not a datastore alone", () => {
+    expect(costFor("service", 8, 1)).toBe(1);
+    expect(costFor("cache", 8, 1)).toBe(1);
+    expect(costFor("proxy", 8, 1)).toBe(1);
+  });
+
+  /** A component the registry does not know is not silently made expensive. */
+  it("leaves an unknown component alone", () => {
+    expect(costFor(undefined, 8, 1)).toBe(1);
+  });
+
+  it("never returns less than one, so a zero-replica node cannot make writes free", () => {
+    expect(costFor("datastore", 0, 1)).toBe(1);
   });
 });
 

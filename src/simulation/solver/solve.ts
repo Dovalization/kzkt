@@ -1,8 +1,14 @@
 import { writeSegmentIdsFrom } from "../workload";
-import { ratesAt, type SegmentRates, totalRate } from "./by-segment";
+import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import { edgeStates, interpolateP95 } from "./edge";
 import { buildDesignIndex, entryRates, type Flow, propagate, segmentIdsFrom } from "./graph";
-import { contributorsTo, nodeStateFrom, type SettledNode } from "./node";
+import {
+  chargedForUtilisation,
+  contributorsTo,
+  nodeStateFrom,
+  type SettledNode,
+  writeCostMultiplier,
+} from "./node";
 
 import type { ComponentDef } from "@/registry/component";
 import type { Severity } from "@/registry/rule";
@@ -57,6 +63,16 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       const offeredBySegment = ratesAt(flow.offered, nodeId);
       const servedBySegment = ratesAt(flow.served, nodeId);
       const offeredRps = totalRate(offeredBySegment);
+      const writeRps = writeRate(offeredBySegment, designIndex.writeSegmentIds);
+
+      // A write is applied by every replica, so it is charged more than a read
+      // against the same capacity — `writeCostMultiplier`. `offeredRps` stays
+      // the rate that actually arrived, which is what the face reports.
+      const chargedRps = chargedForUtilisation(
+        offeredRps,
+        writeRps,
+        writeCostMultiplier(entry.component?.archetype, entry.node, entry.capacity),
+      );
 
       return [
         nodeId,
@@ -68,9 +84,10 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           offeredBySegment,
           servedBySegment,
           offeredRps,
+          writeRps,
           servedRps: totalRate(servedBySegment),
           utilisation:
-            entry.capacity.effectiveRps > 0 ? offeredRps / entry.capacity.effectiveRps : 0,
+            entry.capacity.effectiveRps > 0 ? chargedRps / entry.capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
         },
       ] as const;

@@ -5,13 +5,14 @@ archetype: datastore
 category: Storage
 summary: >-
   A single-writer relational store — transactions and joins, at a per-request
-  cost a document store does not pay. No sharding: capacity here scales with
-  replicas the way any unsharded component's does, not by splitting the
-  keyspace.
+  cost a document store does not pay. No sharding, so reads scale with replicas
+  and writes do not: every replica applies every write, and the fleet sustains
+  one machine's worth of them however large it grows.
 
 caveats:
-  - Does NOT shard across machines — scaling further means a bigger box or
-    read replicas, not splitting the keyspace the way storage.nosql can
+  - Does NOT serve more writes when you add replicas — they all apply the same write; only reads spread
+  - Does NOT shard across machines — scaling writes further means a bigger box,
+    not splitting the keyspace the way storage.nosql can
   - Does NOT make a join or a multi-row transaction cheap the way a flexible
     document schema often avoids needing either — that expressiveness is
     what the extra latency below is paying for

@@ -129,6 +129,16 @@ export const totalRate = (rates: SegmentRates): number =>
   [...rates.values()].reduce((sum, rate) => sum + rate, 0);
 
 /**
+ * The write half of the same vector. Reads are the remainder, so a caller
+ * wanting both takes this and `totalRate` rather than a second walk.
+ */
+export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number =>
+  [...rates].reduce(
+    (sum, [segmentId, rate]) => (writeSegmentIds.has(segmentId) ? sum + rate : sum),
+    0,
+  );
+
+/**
  * One node's per-segment rates, empty when the map does not mention it.
  *
  * These maps are keyed by node and total over the design in practice, but

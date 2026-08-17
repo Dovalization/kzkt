@@ -21,6 +21,13 @@ import type { NodeState, SolveInput } from "@/simulation/output";
  *
  * ── Changes that deliberately moved nothing ─────────────────
  *
+ * A write is charged to every replica rather than spread across them, on
+ * unsharded datastores only — `writeCostMultiplier`. Every figure below is
+ * unchanged for three independent reasons, any one of which would have been
+ * enough: this corpus holds no unsharded datastore, `createDefaultWorkload`
+ * declares a single READ segment so there are no writes to charge, and every
+ * case runs its store at one replica, where a write has nowhere else to be.
+ *
  * `withSolverDefaults` derives `rpsPerReplica` from `concurrency / hold` when a
  * component states a ceiling in slots and no rate. Every figure below is
  * unchanged, and that is the point: each shipped component states its own rate,
