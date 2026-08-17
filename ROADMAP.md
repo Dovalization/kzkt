@@ -1307,12 +1307,23 @@ are not mistaken for oversights.
   what was missed. No CRDT, still deliberately — the locks are what make one editor per
   node enough.
 
-  **What is genuinely left is one line in `design-provider.tsx`:** a 409 is recovered
-  DESTRUCTIVELY, and its own comment says so — "unsaved edits here are gone". The
-  alternative the command model was built for is a rebase: re-apply the pending commands
-  on top of the document the refresh brought back, keeping the ones that still apply and
-  reporting the ones that cannot. Narrow, because the relay keeps two people in a room at
-  the same tip; it needs a second tab or an edit made while disconnected to happen at all.
+  **The destructive half is closed too (2026-08-17).** A 409 used to be recovered by
+  adopting the newer document and discarding whatever this client had not saved — its own
+  comment admitted it, "unsaved edits here are gone", which is an odd thing for a document
+  editor to say. `rebasedPatch` replays instead: seed to the server's document, then apply
+  each unsaved command on top in the order it was made. What survives keeps its meaning,
+  and what cannot be replayed is named rather than swallowed, because a command that
+  vanishes quietly is the same failure in a politer form.
+
+  Three details worth keeping. A dropped command does NOT stop the ones behind it — they
+  are independent edits sharing a queue, and refusing the rest because one named a deleted
+  node would throw away work for no reason. Replayed entries are renumbered above the
+  server's tip, which is what keeps the next `expectedTip` correct rather than spuriously
+  stale. And the message moved: the save path knows a write was refused and is the one
+  place that cannot know what it cost, so the reporting lives where the answer is.
+
+  Still not a merge and still no CRDT — two people on the same node resolve by whose write
+  lands second, which is what the locks are for.
 
 - ~~Sharing a design _to_ an account, as opposed to via a link~~ — **shipped as Phase 14**
   (struck 2026-08-17; the phase says it closes this entry and the entry was never struck)
