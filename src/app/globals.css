@@ -88,10 +88,66 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-ring: var(--ring);
 
-  /* Canvas-side. The ground is darker than the chrome so the board recedes. */
+  /*
+   * ── The board ────────────────────────────────────────────────
+   *
+   * Every colour the canvas draws, here rather than as numbers in
+   * `shared/lib/palette.ts`. Pixi wants integers and CSS wants strings, which
+   * is how this ended up defined twice and matched by hand -- 31 numbers on one
+   * side, 23 hex tokens on the other, and `toCssColour` converting between them
+   * at twenty call sites in the frame.
+   *
+   * One source now: `render/theme.ts` resolves these once and hands Pixi its
+   * integers, exactly the way `board-font.ts` already resolves the typeface.
+   * Retheming is this block and nothing else.
+   *
+   * The ground is darker than the chrome so the board recedes.
+   */
   --canvas-field: #0a0f1a;
   --canvas-grid-major: #38bdf8;
   --canvas-grid-minor: #1f4a63;
+  --canvas-node-fill: #132131;
+  --canvas-node-header: #1b2e42;
+  --canvas-node-stroke: #2b6c8f;
+  --canvas-node-selected: #7dd3fc;
+  --canvas-group-fill: #101c2c;
+  --canvas-group-stroke: #2c5674;
+  --canvas-marquee: #38bdf8;
+  --canvas-stepper-fill: #1c3348;
+  --canvas-stepper-mark: #9fd8f2;
+  --canvas-port-in: #38bdf8;
+  --canvas-port-out: #7dd3fc;
+  --canvas-edge: #5eb3d6;
+  --canvas-label: #dbeafe;
+  --canvas-label-dim: #8fa9c4;
+  --canvas-meter-track: #070c15;
+  --canvas-gauge: #6fd3e8;
+
+  /*
+   * ── The status ramp ──────────────────────────────────────────
+   *
+   * Six positions the solver assigns and both halves of the app read. They had
+   * no CSS token at all except `queueing`, which is why the frame imported the
+   * CANVAS palette to colour a word and converted it inline -- and why
+   * `blast-radius` collapsed four of these into one `--destructive`, since that
+   * was the only red a class could reach.
+   */
+  --status-idle: #94a3b8;
+  --status-healthy: #34d399;
+  --status-queueing: #fbbf24;
+  --status-shedding: #fb923c;
+  --status-saturated: #f87171;
+  --status-down: #8b5cf6;
+
+  /*
+   * Cursor identity, assigned by connection. Five, so a sixth person repeats a
+   * colour rather than reaching for one nobody chose.
+   */
+  --cursor-1: #ff79c6;
+  --cursor-2: #ffa657;
+  --cursor-3: #f2e05e;
+  --cursor-4: #5ee89b;
+  --cursor-5: #b388ff;
 
   /*
    * `--font-*-loaded` comes from `next/font` in `layout.tsx`, which mints a
@@ -148,6 +204,18 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --color-canvas-field: var(--canvas-field);
+
+  /*
+   * The ramp, as utilities. `text-status-saturated` is what lets a panel name a
+   * status in the status's own colour without reaching into the canvas palette
+   * and converting a number at render time.
+   */
+  --color-status-idle: var(--status-idle);
+  --color-status-healthy: var(--status-healthy);
+  --color-status-queueing: var(--status-queueing);
+  --color-status-shedding: var(--status-shedding);
+  --color-status-saturated: var(--status-saturated);
+  --color-status-down: var(--status-down);
 
   /*
    * The step below `text-xs`, for the two places that need one: an avatar's
