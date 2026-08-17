@@ -154,7 +154,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
       <section className="flex flex-col gap-2 p-4">
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Children</h3>
         {memberNodeIds.length === 0 && nestedGroupIds.length === 0 && (
-          <p className="text-sm text-muted-foreground/70">Nothing in this group yet.</p>
+          <p className="text-sm text-muted-foreground-subtle">Nothing in this group yet.</p>
         )}
         {memberNodeIds.map((nodeId) => {
           const label = nodeLabel(nodeId, { nodes }, components);

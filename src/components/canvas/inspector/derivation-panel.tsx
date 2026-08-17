@@ -49,9 +49,7 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
       <section className="flex flex-col gap-2 p-4">
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Why</h3>
 
-        <p className="font-mono text-sm leading-relaxed text-foreground/90">
-          {derivation.equation}
-        </p>
+        <p className="font-mono text-sm leading-relaxed text-foreground">{derivation.equation}</p>
 
         <dl className="flex flex-col gap-1">
           {derivation.terms.map((term) => (

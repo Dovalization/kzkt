@@ -269,7 +269,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                 <span className="text-foreground">{trafficSegment.label}</span>
               </label>
             ))}
-            <span className="text-sm text-muted-foreground/70">
+            <span className="text-sm text-muted-foreground-subtle">
               Untick to route a segment around this edge — writes past a cache, say.
             </span>
           </fieldset>
@@ -350,7 +350,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <section className="flex flex-col gap-2 p-4">
             <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Not modelled</h3>
             {modelLimits.map((limit) => (
-              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground/70">
+              <p key={limit.id} className="text-sm leading-relaxed text-muted-foreground-subtle">
                 {limit.caption}
               </p>
             ))}
@@ -386,7 +386,7 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
           handleChange(event.target.value);
         }}
       />
-      <span className="text-sm text-muted-foreground/70">{field.hint}</span>
+      <span className="text-sm text-muted-foreground-subtle">{field.hint}</span>
     </label>
   );
 }

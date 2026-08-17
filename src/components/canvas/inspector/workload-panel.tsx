@@ -175,7 +175,7 @@ export function WorkloadPanel() {
           ))}
 
           {workload.segments.length === 0 && (
-            <p className="text-sm leading-relaxed text-muted-foreground/70">
+            <p className="text-sm leading-relaxed text-muted-foreground-subtle">
               No segments, so nothing enters the graph and every node reads idle. Add one to put
               traffic back on the board.
             </p>
@@ -260,7 +260,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
           handleChange(event.target.value);
         }}
       />
-      <span className="text-sm text-muted-foreground/70">
+      <span className="text-sm text-muted-foreground-subtle">
         What the slider multiplies. Share-based segments scale with it; fixed ones do not.
       </span>
     </label>

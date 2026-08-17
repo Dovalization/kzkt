@@ -154,9 +154,7 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
                     see — a person who is definitely here and cannot be named.
                     Not the same as `HistoryPanel` rendering no avatar at all,
                     which is for an author who is ABSENT rather than unknown. */}
-                <AvatarFallback className="text-[0.625rem]">
-                  {initialsFrom(name, null)}
-                </AvatarFallback>
+                <AvatarFallback className="text-2xs">{initialsFrom(name, null)}</AvatarFallback>
               </TooltipTrigger>
               <TooltipContent>{name ?? "Someone else is here"}</TooltipContent>
             </Tooltip>

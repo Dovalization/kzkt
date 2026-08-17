@@ -184,9 +184,9 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
         {impact.status && (
           <>
             <span className="text-muted-foreground">{STATUS_LABEL[impact.status.from]}</span>
-            <span className="text-muted-foreground/50"> → </span>
+            <span className="text-muted-foreground-subtle"> → </span>
             <span className="text-destructive">{STATUS_LABEL[impact.status.to]}</span>
-            <span className="text-muted-foreground/50"> · </span>
+            <span className="text-muted-foreground-subtle"> · </span>
           </>
         )}
         <span className={cn(impact.errorRate > 0 ? "text-destructive" : "text-muted-foreground")}>

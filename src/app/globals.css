@@ -30,7 +30,29 @@
   --secondary: #181b2e;
   --secondary-foreground: #dde4f0;
   --muted: #181b2e;
-  --muted-foreground: #627089;
+  /*
+   * Raised from #627089, which failed WCAG on every surface in the app --
+   * 3.72:1 on a card, against a 4.5:1 bar, across 159 sites. It was not only
+   * labels: a finding's message and explanation, a component's summary and
+   * caveats and every tooltip body are muted, so the tool's whole teaching
+   * surface sat under the threshold.
+   *
+   * This is the value the CANVAS already uses for the same job
+   * (`PALETTE.labelDim`), so the two halves of the app finally agree on what
+   * "secondary" looks like instead of holding two different opinions 2x apart.
+   */
+  --muted-foreground: #8fa9c4;
+  /*
+   * The tier below a label -- a unit, a timestamp, a help string, the value a
+   * diff is moving away from. It existed already as a 70% opacity on the label
+   * colour, in eighteen places across eleven files -- a token by every measure
+   * except being named: an opacity cannot be reasoned about for contrast, and
+   * at 2.44:1 that one could not have survived being asked.
+   *
+   * Clears 4.5:1 on every ground including `--accent`, which is what stops a
+   * third tier from being needed below it.
+   */
+  --muted-foreground-subtle: #7d92ab;
   --accent: #1e2236;
   --accent-foreground: #dde4f0;
   --destructive: #e07070;
@@ -71,8 +93,17 @@
   --canvas-grid-major: #38bdf8;
   --canvas-grid-minor: #1f4a63;
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /*
+   * `--font-*-loaded` comes from `next/font` in `layout.tsx`, which mints a
+   * hashed family name at build time -- so it cannot be written here directly.
+   * The system stack stays behind it as the tail: a face that fails to load
+   * leaves the app legible rather than blank.
+   */
+  --font-sans:
+    var(--font-sans-loaded), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono:
+    var(--font-mono-loaded), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* One seed; every step below is derived from it. */
   --radius: 0.5rem;
@@ -98,6 +129,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-muted-foreground-subtle: var(--muted-foreground-subtle);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -116,6 +148,16 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --color-canvas-field: var(--canvas-field);
+
+  /*
+   * The step below `text-xs`, for the two places that need one: an avatar's
+   * initials in a 24-unit disc. Both invented `text-[0.625rem]` separately,
+   * which is the shape of a missing token rather than of a one-off -- and it
+   * closes the 10-13px band, where four sizes were coexisting (10, 10.5, 12
+   * and 12.8) with three of them written inline.
+   */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1.2;
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);

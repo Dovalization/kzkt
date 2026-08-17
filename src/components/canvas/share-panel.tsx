@@ -408,7 +408,9 @@ export function SharePanel({
         <Separator />
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-foreground">People with access</h3>
+          <h3 className="text-sm tracking-wide text-muted-foreground uppercase">
+            People with access
+          </h3>
           <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
             {/* The owner is listed and not removable. Without the row, an
                 editor opening this sees a list that omits the one person who
@@ -436,7 +438,7 @@ export function SharePanel({
         <Separator />
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-foreground">General access</h3>
+          <h3 className="text-sm tracking-wide text-muted-foreground uppercase">General access</h3>
           {/* One dropdown rather than three radios. The three descriptions are
               mutually exclusive, so stacking them shows two statements that are
               false about this design for every one that is true. */}

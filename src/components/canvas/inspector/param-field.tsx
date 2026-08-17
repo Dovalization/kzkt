@@ -100,10 +100,10 @@ export function ParamField({ spec, value, onChange }: ParamFieldProps) {
     <label className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
         {spec.label}
-        {unit && <span className="font-mono text-muted-foreground/70">{unit}</span>}
+        {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
       </span>
       <Field spec={spec} value={value} onChange={onChange} />
-      {spec.help && <span className="text-sm text-muted-foreground/70">{spec.help}</span>}
+      {spec.help && <span className="text-sm text-muted-foreground-subtle">{spec.help}</span>}
     </label>
   );
 }

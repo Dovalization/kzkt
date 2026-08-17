@@ -206,7 +206,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
         <GitCompare aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">
           {label}
-          <span className="mx-1 text-muted-foreground/40">→</span>
+          <span className="mx-1 text-muted-foreground-subtle">→</span>
           {currentLabel}
         </span>
       </PopoverTrigger>
@@ -268,7 +268,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
         )}
 
         <div className="flex flex-col gap-1">
-          <h4 className="text-sm text-muted-foreground/70">What changed</h4>
+          <h4 className="text-sm tracking-wide text-muted-foreground uppercase">What changed</h4>
           <ChangeList diff={diff} lines={lines} />
         </div>
       </PopoverContent>
@@ -320,8 +320,8 @@ function DeltaRow({ label, before, after, delta, format }: DeltaRowProps) {
     <div className="flex items-baseline justify-between gap-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-mono">
-        <span className="text-muted-foreground/70">{before}</span>
-        <span className="mx-1 text-muted-foreground/40">→</span>
+        <span className="text-muted-foreground-subtle">{before}</span>
+        <span className="mx-1 text-muted-foreground-subtle">→</span>
         <span className="text-foreground">{after}</span>
         <span
           className={cn(
@@ -330,7 +330,7 @@ function DeltaRow({ label, before, after, delta, format }: DeltaRowProps) {
             "ml-2 inline-block w-24 shrink-0 text-right",
             // Positive is worse for both metrics here, which is why
             // `SolveComparison` signs them rather than reporting magnitudes.
-            delta === 0 && "text-muted-foreground/50",
+            delta === 0 && "text-muted-foreground-subtle",
             delta > 0 && "text-destructive",
             delta < 0 && "text-primary",
           )}

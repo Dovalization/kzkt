@@ -164,7 +164,7 @@ const STATUS_KEY: { level: keyof typeof STATUS_COLOUR; meaning: string }[] = [
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0">
-      <h3 className="cursor-default text-xs tracking-wide text-muted-foreground/70 uppercase">
+      <h3 className="cursor-default text-sm tracking-wide text-muted-foreground uppercase">
         {title}
       </h3>
       {children}

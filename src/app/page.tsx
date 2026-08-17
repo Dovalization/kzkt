@@ -91,7 +91,7 @@ export default async function MenuPage() {
 function Stat({ label, value }: StatProps) {
   return (
     <div className="flex flex-col items-end gap-1">
-      <span className="font-mono text-[10.5px] tracking-[0.14em] text-muted-foreground uppercase">
+      <span className="font-mono text-2xs tracking-[0.14em] text-muted-foreground uppercase">
         {label}
       </span>
       <span className="font-mono text-lg tabular-nums">{value}</span>

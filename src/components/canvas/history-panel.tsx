@@ -329,7 +329,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
           entry.author !== null && (
             <Avatar className="size-6">
               {entry.author.image !== null && <AvatarImage src={entry.author.image} alt="" />}
-              <AvatarFallback className="text-[0.625rem]">
+              <AvatarFallback className="text-2xs">
                 {initialsFrom(entry.author.name, entry.author.email)}
               </AvatarFallback>
             </Avatar>
@@ -347,7 +347,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
 
       <time
         dateTime={entry.createdAt.toISOString()}
-        className="shrink-0 font-mono text-xs text-muted-foreground/70"
+        className="shrink-0 font-mono text-xs text-muted-foreground-subtle"
       >
         {stampFormat.format(entry.createdAt)}
       </time>

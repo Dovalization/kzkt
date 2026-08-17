@@ -189,7 +189,7 @@ export function HistoryTimeline() {
 
         <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
           {hidden > 0 && (
-            <span className="shrink-0 text-muted-foreground/70">
+            <span className="shrink-0 text-muted-foreground-subtle">
               {`last ${points.length.toString()} of ${(history.length + 1).toString()}`}
             </span>
           )}
@@ -229,7 +229,7 @@ export function HistoryTimeline() {
                   about this number. Says what the numbers are answers to,
                   because they are not the numbers the board showed at the
                   time. */}
-              <span className="ml-2 font-mono text-muted-foreground/70">
+              <span className="ml-2 font-mono text-muted-foreground-subtle">
                 {`@ ${settledTraffic.toFixed(2).replace(/\.?0+$/, "")}×`}
                 {isCatchingUp && " …"}
               </span>
@@ -239,7 +239,7 @@ export function HistoryTimeline() {
       </header>
 
       {history.length === 0 ? (
-        <p className="py-2 text-sm text-muted-foreground/70">
+        <p className="py-2 text-sm text-muted-foreground-subtle">
           Nothing yet. Change something and this fills in — every edit becomes a point you can
           compare the design against.
         </p>

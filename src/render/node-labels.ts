@@ -12,6 +12,8 @@ import { type Point, type Projector } from "@/board/projection";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 import { PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
+import { boardFont } from "./board-font";
+
 import type { HeldNode, RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
 
@@ -52,26 +54,24 @@ export interface NodeLabels {
   holder: Text;
 }
 
-const FONT = "ui-sans-serif, system-ui";
-
 const body = (fill: number, size: number) =>
-  new Text({ text: "", style: { fill, fontFamily: FONT, fontSize: size } });
+  new Text({ text: "", style: { fill, fontFamily: boardFont(), fontSize: size } });
 
 const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
     name: new Text({
       text: "",
-      style: { fill: PALETTE.label, fontFamily: FONT, fontSize: 15, fontWeight: "600" },
+      style: { fill: PALETTE.label, fontFamily: boardFont(), fontSize: 13, fontWeight: "700" },
     }),
     replicas: new Text({
       text: "",
-      style: { fill: PALETTE.labelDim, fontFamily: FONT, fontSize: 15 },
+      style: { fill: PALETTE.labelDim, fontFamily: boardFont(), fontSize: 13 },
     }),
-    meter: body(PALETTE.label, 12),
+    meter: body(PALETTE.label, 10),
     // Dark on a bright disc, like the badge glyphs and the cursor chip.
     holder: new Text({
       text: "",
-      style: { fill: PALETTE.errorGlyph, fontFamily: FONT, fontSize: 9, fontWeight: "700" },
+      style: { fill: PALETTE.errorGlyph, fontFamily: boardFont(), fontSize: 8, fontWeight: "700" },
     }),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
@@ -89,10 +89,15 @@ const buildLabels = (): NodeLabels => {
         index === 0
           ? new Text({
               text: "",
-              style: { fill: PALETTE.label, fontFamily: FONT, fontSize: 13, fontWeight: "600" },
+              style: {
+                fill: PALETTE.label,
+                fontFamily: boardFont(),
+                fontSize: 11,
+                fontWeight: "700",
+              },
             })
-          : body(PALETTE.labelDim, 13),
-      value: body(PALETTE.label, 13),
+          : body(PALETTE.labelDim, 11),
+      value: body(PALETTE.label, 11),
     })),
   };
 

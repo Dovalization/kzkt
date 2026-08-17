@@ -85,7 +85,7 @@ export function TrafficSweep() {
                   point={point}
                 />
               ))}
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground/70">
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground-subtle">
                 Turning up user traffic only. A segment with an absolute rate — a nightly batch —
                 holds still, here and on the slider.
               </p>
@@ -116,7 +116,9 @@ function BreakingPointRow({ label, point }: BreakingPointRowProps) {
           this the reader cannot tell which one is full and which is merely
           waiting behind it.
         */}
-        <span className="text-muted-foreground/70">{formatUtilisation(point.utilisation)} · </span>
+        <span className="text-muted-foreground-subtle">
+          {formatUtilisation(point.utilisation)} ·{" "}
+        </span>
         <span className="text-destructive">{formatFactor(point.atTrafficFactor)}</span>
       </span>
     </div>

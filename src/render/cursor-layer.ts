@@ -3,6 +3,8 @@ import { Text } from "pixi.js";
 import { type Point, type Projector } from "@/board/projection";
 import { cursorColourFor, PALETTE } from "@/shared/lib/palette";
 
+import { boardFont } from "./board-font";
+
 import type { Container, Graphics } from "pixi.js";
 
 /**
@@ -55,8 +57,6 @@ const CHIP_PADDING_Y = 3;
 const CHIP_OFFSET = { x: 12, y: 16 };
 const CHIP_RADIUS = 4;
 
-const FONT = "ui-sans-serif, system-ui";
-
 /**
  * One person's pointer, resolved before it crosses this seam.
  *
@@ -105,7 +105,7 @@ const isTravelling = (cursor: PooledCursor, timestamp: number) =>
 const buildLabel = () =>
   new Text({
     text: "",
-    style: { fill: PALETTE.errorGlyph, fontFamily: FONT, fontSize: 11, fontWeight: "600" },
+    style: { fill: PALETTE.errorGlyph, fontFamily: boardFont(), fontSize: 10, fontWeight: "700" },
   });
 
 /**

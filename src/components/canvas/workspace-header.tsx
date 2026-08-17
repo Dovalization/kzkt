@@ -89,7 +89,7 @@ export function WorkspaceHeader({
             same slot read as two controls, and this one does nothing when you
             press it. */}
         {readOnly ? (
-          <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5 text-xs">
+          <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5">
             <Eye aria-hidden className="size-3.5 text-muted-foreground" />
             View only
           </Badge>

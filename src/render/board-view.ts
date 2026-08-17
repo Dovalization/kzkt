@@ -17,6 +17,7 @@ import { type ScreenRect } from "@/board/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { PALETTE } from "@/shared/lib/palette";
 
+import { waitForBoardFont } from "./board-font";
 import { renderBoard } from "./board-layer";
 import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
@@ -193,6 +194,8 @@ interface LoopState extends BoardViewState {
 }
 
 export const createBoardView = async (host: HTMLElement): Promise<BoardView> => {
+  await waitForBoardFont();
+
   const app = new Application();
   await app.init({
     resizeTo: host,

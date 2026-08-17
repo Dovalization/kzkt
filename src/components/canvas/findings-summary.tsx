@@ -235,7 +235,7 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
             {finding.message}
           </span>
         </span>
-        <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground/70">
+        <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground-subtle">
           {describeSubjects(finding.subjects)}
         </span>
       </button>

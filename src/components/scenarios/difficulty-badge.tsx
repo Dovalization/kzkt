@@ -15,7 +15,7 @@ interface DifficultyBadgeProps {
 
 export function DifficultyBadge({ difficulty }: DifficultyBadgeProps) {
   return (
-    <Badge variant="outline" className={`rounded-full font-mono text-xs ${TONE[difficulty]}`}>
+    <Badge variant="outline" className={`rounded-full font-mono ${TONE[difficulty]}`}>
       {difficulty}
     </Badge>
   );
