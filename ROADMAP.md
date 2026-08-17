@@ -1217,6 +1217,50 @@ are not mistaken for oversights.
   it is authored. It is the whole difference between an honest headline and a nonsense one,
   and nothing in the UI would lead somebody to it.
 
+  **Authored 2026-08-17. One half shipped, the other was built and deleted, and the engine
+  change was back on after all — for a reason neither diagnosis above had found.**
+
+  `compute.realtime` ships: `service` archetype, an `async` inbound default, connection and
+  lifetime params in the ranges a session actually occupies, and the framing note above in
+  its summary and caveats where a reader meets it. `realtime.held-connection-sync` argues
+  with a `sync` edge into one and offers the flip as a one-click fix — the first rule that
+  argues with a DEFAULT rather than with a mistake, since tripping it takes setting the edge
+  back by hand.
+
+  **The engine really did have a hole, just not the one that was looked for.** "Nothing in
+  `simulation/` had to change" held only because the probe stated `rpsPerReplica` too.
+  Utilisation is `offered / (replicas × rpsPerReplica)` and `concurrency` never enters it,
+  so a component whose ceiling is slots had no way to say so: three configs with true
+  ceilings of 0.56, 1.11 and 0.28 joins/s all reported identically, and a connection-count
+  dial would have moved nothing. `withSolverDefaults` now derives the missing rate as
+  `concurrency / serviceTimeMs` when a component states no `rpsPerReplica`. Blast radius is
+  zero by construction — every other shipped component states one, and `overriddenCapacity`
+  can only set that field, never remove it — and `solver-parity.test.ts` confirmed it,
+  unchanged.
+
+  **The coordination store was authored and then deleted the same day.** The test it failed:
+  does it have a different KIND of ceiling? The realtime component does — slots held, a
+  different unit, which is what forced the engine change. The coordination store does not.
+  Strip its prose and it is `storage.nosql` with different numbers and no sharding: same
+  archetype, same unit, nothing inexpressible without it, and the same SPOF rule already
+  fires on the alternative. It is a USAGE PATTERN of an engine rather than a kind of thing,
+  and the corpus is generic across engines on purpose. Its one real insight was kept where
+  it costs nothing — a fourth caveat on `cache.redis` saying that lock, counter and session
+  load is all misses, so modelling it there hides most of it behind the hit rate.
+
+  **What the attempt did surface is a live gap, and it is not about Redis.** The model has
+  no notion of a WRITE-SERIALISING PRIMARY: `nominalRps = rpsPerReplica × replicas`
+  everywhere, so three read replicas triple your write throughput. `storage.sql` ships today
+  with both halves of the contradiction in one sentence — "a single-writer relational store
+  … capacity here scales with replicas the way any unsharded component's does". The fix has
+  a natural home rather than needing an archetype: load is already a per-segment vector
+  (invariant 2), `TrafficSegment.kind` already separates reads from writes, and the solver
+  already spends that distinction on caches, since "a cache absorbing writes" was one of the
+  three collapses the multi-segment work fixed. A capacity flag pointing the same mechanism
+  at a datastore would let write segments take `rpsPerReplica × 1` while reads keep
+  `× replicas`. Unscheduled, and it moves solver numbers, so it needs sign-off before it is
+  taken.
+
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
   per-document half. Org-level ownership, team accounts and anything billed stay unscheduled
