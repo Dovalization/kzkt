@@ -59,7 +59,41 @@ const USAGE: Figure = {
   of: (state) => (state.utilisation > 0 ? formatUtilisation(state.utilisation) : undefined),
 };
 
-const P99: Figure = { label: "p99", of: (state) => formatLatency(state.latencyMs) };
+/**
+ * Suppressed where `HELD` speaks instead.
+ *
+ * For a component whose ceiling is slots, this number is the connection's own
+ * lifetime — fifteen minutes, sat one row above `waiting 4.0ms`, in the slot
+ * every other card uses for responsiveness. It is not wrong; it is an input
+ * read back, labelled as though it were a result, and next to `p99 172ms` on
+ * the app server beside it a reader compares two things that are not the same
+ * quantity.
+ */
+const P99: Figure = {
+  label: "p99",
+  of: (state) => (state.occupancy ? undefined : formatLatency(state.latencyMs)),
+};
+
+/**
+ * Slots filled against slots available — what actually fills up on a component
+ * whose ceiling is connections rather than a rate.
+ *
+ * The figure `usage` was already the ratio of: by Little's Law
+ * `offered / (replicas × derivedRate)` IS `inFlight / limit`, so the card was
+ * showing the fraction while hiding both of its terms. This is the one a reader
+ * can act on, because "36k of 50k" is in units another replica visibly doubles.
+ *
+ * `formatRps` for a count, which its name resists and its behaviour does not:
+ * it appends no unit and exists to scale a number to `k` and `M`. Naming that
+ * honestly is a separate cleanup.
+ */
+const HELD: Figure = {
+  label: "held",
+  of: (state) =>
+    state.occupancy === undefined
+      ? undefined
+      : `${formatRps(state.occupancy.inFlight)}/${formatRps(state.occupancy.limit)}`,
+};
 
 /**
  * Time this node spent waiting on what it calls.
@@ -160,7 +194,10 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * was its in-flight count wearing the word "queued".
    */
   client: [P99],
-  service: [USAGE, P99, WAITING],
+  // `HELD` and `P99` are alternatives rather than additions — each returns
+  // `undefined` exactly where the other speaks, so the row count is the same
+  // either way and an app server's card is untouched.
+  service: [USAGE, HELD, P99, WAITING],
   proxy: [USAGE, P99, WAITING],
   /**
    * `skew` leads when it is there at all, ahead of `usage`.

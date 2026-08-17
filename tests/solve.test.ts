@@ -1646,3 +1646,132 @@ describe("writes do not scale with read replicas", () => {
     expect(trace?.equation).toBe("utilisation = offered / (replicas × rpsPerReplica)");
   });
 });
+
+describe("occupancy, where the ceiling is slots", () => {
+  /**
+   * `inFlight` and `concurrencyLimit` were both computed to decide `queueDepth`
+   * and `status`, then dropped. A component that measures capacity in
+   * connections had no way to say how many it was holding — the card showed
+   * `usage 72%`, which by Little's Law IS that fraction, while hiding both of
+   * its terms.
+   */
+  const held = (replicas: number, joinsPerSecond: number) =>
+    solve(
+      {
+        design: {
+          schema: "sdc/design@1",
+          id: "design-1",
+          title: "Sockets",
+          nodes: [
+            { id: "client", component: "traffic.client", replicas: 1 },
+            { id: "rooms", component: "compute.realtime", replicas },
+          ],
+          edges: [
+            {
+              id: "client-rooms",
+              from: { node: "client" },
+              to: { node: "rooms" },
+              mode: "async",
+              fanout: { bySegment: { joins: 1 } },
+            },
+          ],
+        },
+        workload: {
+          rps: joinsPerSecond,
+          segments: [
+            {
+              id: "joins",
+              label: "Joins",
+              source: "client",
+              kind: "read",
+              rate: { rps: joinsPerSecond },
+            },
+          ],
+        },
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      components,
+    ).nodes["rooms"];
+
+  it("reports the slots filled against the slots there are", () => {
+    const node = held(1, 40);
+    const occupancy = node?.occupancy;
+
+    // 40 joins/s x 900s of hold is about 36k connections, against 50k per
+    // replica. "About", not exactly: Little's Law is applied to the latency the
+    // node actually reports, which at 72% carries some queueing on top of the
+    // configured hold. Charging the hold alone would understate what is really
+    // occupied, so the looser bound here is the honest assertion.
+    expect(occupancy?.inFlight).toBeGreaterThan(36_000);
+    expect(occupancy?.inFlight).toBeLessThan(37_000);
+    expect(occupancy?.limit).toBe(50_000);
+
+    // The relation itself, so a change to either side has to move both.
+    expect(occupancy?.inFlight).toBeCloseTo(
+      ((node?.servedRps ?? 0) * (node?.latencyMs ?? 0)) / 1000,
+      6,
+    );
+  });
+
+  it("fills twice as many slots for twice the arrivals", () => {
+    const light = held(1, 20)?.occupancy?.inFlight ?? 0;
+    const heavy = held(1, 40)?.occupancy?.inFlight ?? 0;
+
+    expect(heavy / light).toBeGreaterThan(1.9);
+    expect(heavy / light).toBeLessThan(2.1);
+  });
+
+  it("multiplies the limit out across replicas, like every other per-replica figure", () => {
+    expect(held(3, 40)?.occupancy?.limit).toBe(150_000);
+  });
+
+  /**
+   * The discriminator. `compute.app_server` declares `concurrency` too, and its
+   * ceiling is a rate — so it must not grow an occupancy figure, or every card
+   * in the app changes.
+   */
+  it("says nothing for a component that states its own rate", () => {
+    const solved = solve(
+      {
+        design: {
+          schema: "sdc/design@1",
+          id: "design-1",
+          title: "Requests",
+          nodes: [
+            { id: "client", component: "traffic.client", replicas: 1 },
+            { id: "api", component: "compute.app_server", replicas: 1 },
+          ],
+          edges: [
+            {
+              id: "client-api",
+              from: { node: "client" },
+              to: { node: "api" },
+              mode: "sync",
+              fanout: 1,
+            },
+          ],
+        },
+        workload: createDefaultWorkload("client"),
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      components,
+    );
+
+    expect(solved.nodes["api"]?.occupancy).toBeUndefined();
+    expect(solved.nodes["client"]?.occupancy).toBeUndefined();
+  });
+
+  /**
+   * Occupancy is what is IN the slots; `queueDepth` is what did not fit. A node
+   * with room has the first and none of the second, which is the whole reason
+   * this is not the figure the card already had.
+   */
+  it("is not queueDepth wearing another name", () => {
+    const comfortable = held(1, 40);
+
+    expect(comfortable?.queueDepth).toBe(0);
+    expect(comfortable?.occupancy?.inFlight).toBeGreaterThan(0);
+  });
+});

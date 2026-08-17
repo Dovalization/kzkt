@@ -160,6 +160,21 @@ export interface NodeState {
   bySegment?: Record<string, { offeredRps: number; servedRps: number; errorRate: number }>;
   utilisation: number; // >1 means saturated
   queueDepth: number;
+  /**
+   * Slots filled against slots available, for a component whose ceiling is
+   * stated in connections rather than in requests per second.
+   *
+   * Absent everywhere else, and that absence is the discriminator the node face
+   * reads: an app server has a concurrency limit too, but its ceiling is a rate
+   * and its useful figure is a latency. Present only where
+   * `ResolvedCapacity.ceilingFromConcurrency` is set.
+   *
+   * Both numbers were already computed to decide `queueDepth` and `status` and
+   * then dropped, so this exposes them rather than deriving anything new.
+   * `queueDepth` is the OVERFLOW — `inFlight − limit` — where this is the
+   * occupancy itself; a component at 72% has occupancy and no overflow at all.
+   */
+  occupancy?: { inFlight: number; limit: number };
   latencyMs: number;
   /**
    * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same

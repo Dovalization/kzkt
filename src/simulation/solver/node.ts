@@ -67,6 +67,16 @@ export interface ResolvedCapacity {
   costUnits: number;
   /** One shard, evenly keyed — the shape every unsharded component has. */
   sharding: { shardCount: number; keySkew: number };
+  /**
+   * Whether `rpsPerReplica` above was DERIVED from `concurrency` rather than
+   * stated — see `rateFromConcurrency`.
+   *
+   * Recorded because the decision is only visible here. Once the rate is
+   * resolved the two cases are one number, and "this node's ceiling is slots"
+   * is a different claim from "this node is busy" — the face spends it to show
+   * occupancy where a rate-bound component shows a latency.
+   */
+  ceilingFromConcurrency: boolean;
 }
 
 /**
@@ -155,6 +165,8 @@ const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
     "rpsPerReplica",
     capacity.rpsPerReplica ?? rateFromConcurrency(capacity) ?? 0,
   ),
+  ceilingFromConcurrency:
+    capacity.rpsPerReplica === undefined && rateFromConcurrency(capacity) !== undefined,
   serviceTimeMs: {
     p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
     p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
@@ -765,6 +777,12 @@ export const nodeStateFrom = (
     bySegment: bySegmentStates(settled, failureBySegment),
     utilisation: settled.utilisation,
     queueDepth: queueDepthFrom(inFlight, settled),
+    // On the resolved ceiling rather than on the archetype, unlike `hitRate`
+    // below: `service` covers both an app server and a socket server, and only
+    // one of them measures its capacity in slots.
+    ...(settled.resolved.ceilingFromConcurrency && settled.concurrencyLimit > 0
+      ? { occupancy: { inFlight, limit: settled.concurrencyLimit } }
+      : {}),
     // One number for two populations: the requests that get served wait this
     // long, the ones shed above fail fast. Splitting them needs a second
     // latency field, and nothing reads one yet.

@@ -98,6 +98,31 @@ describe("formatLatency", () => {
     expect(formatLatency(250.4)).toBe("250ms");
   });
 
+  /**
+   * The case that prompted the ladder. A held connection's p99 IS its session
+   * length, so the number is right and `909220ms` is not a way of saying it —
+   * a reader has to divide twice before learning it means a quarter of an hour.
+   */
+  it("climbs out of milliseconds rather than printing six digits of them", () => {
+    expect(formatLatency(909_220)).toBe("15min");
+    expect(formatLatency(900_000)).toBe("15min");
+    expect(formatLatency(1_200)).toBe("1.2s");
+    expect(formatLatency(45_000)).toBe("45s");
+    expect(formatLatency(86_400_000)).toBe("24h");
+  });
+
+  it("keeps a tenth below ten of a unit, the rule formatRps already uses", () => {
+    expect(formatLatency(1_500)).toBe("1.5s");
+    expect(formatLatency(9_940)).toBe("9.9s");
+    expect(formatLatency(5_400_000)).toBe("1.5h");
+  });
+
+  /** Request latencies are the common case and must read exactly as before. */
+  it("leaves everything under a second in milliseconds", () => {
+    expect(formatLatency(999)).toBe("999ms");
+    expect(formatLatency(172)).toBe("172ms");
+  });
+
   it("survives a magnitude passed through it by a delta row", () => {
     // `design-diff` prints its own sign and hands over `Math.abs(value)`. A
     // half-millisecond move used to inflate to `+1ms`, which overstated a
@@ -119,6 +144,18 @@ describe("roundedLatencyMs", () => {
     expect(roundedLatencyMs(99.94)).toBe(99.9);
     expect(roundedLatencyMs(100)).toBe(100);
     expect(roundedLatencyMs(250.4)).toBe(250);
+  });
+
+  /**
+   * The coupling that matters once the string can leave milliseconds: two
+   * latencies printing as one number must compare as one number. Without this,
+   * `design-diff` reports "15min → 15min" as a change of 80 milliseconds.
+   */
+  it("collapses to the printed value at every unit, not just milliseconds", () => {
+    expect(formatLatency(909_220)).toBe(formatLatency(909_300));
+    expect(roundedLatencyMs(909_220)).toBe(roundedLatencyMs(909_300));
+    expect(roundedLatencyMs(909_220)).toBe(900_000);
+    expect(roundedLatencyMs(1_249)).toBe(1_200);
   });
 });
 

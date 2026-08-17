@@ -217,6 +217,8 @@ describe("resolveCapacity", () => {
     costUnits: 2,
     shedAbove: 1,
     sharding: { shardCount: 4, keySkew: 0 },
+    // States its own rate, so nothing was derived from its concurrency.
+    ceilingFromConcurrency: false,
   };
 
   it("passes every stated number through when params is absent", () => {
@@ -241,6 +243,7 @@ describe("resolveCapacity", () => {
       hitRate: 0,
       costUnits: 0,
       sharding: { shardCount: 1, keySkew: 0 },
+      ceilingFromConcurrency: false,
     });
   });
 

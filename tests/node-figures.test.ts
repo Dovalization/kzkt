@@ -57,6 +57,46 @@ describe("the figures a card shows", () => {
     expect(rows[0]).toBe("replicas");
   });
 
+  /**
+   * A `service` covers both an app server and a socket server, so the card
+   * cannot key on the archetype. It keys on `occupancy`, which the solver emits
+   * only where the ceiling was derived from `concurrency` — see
+   * `ResolvedCapacity.ceilingFromConcurrency`.
+   */
+  describe("a component whose ceiling is slots", () => {
+    const held = (over: Partial<NodeState> = {}) =>
+      state({ occupancy: { inFlight: 36_000, limit: 50_000 }, latencyMs: 909_220, ...over });
+
+    it("shows what it is holding instead of a latency it would be read wrong", () => {
+      const rows = figuresOf(held(), "service");
+
+      expect(rows).toContain("held");
+      expect(rows).not.toContain("p99");
+    });
+
+    it("prints both terms, because usage was already the ratio of them", () => {
+      const row = bodyRowsFor(held(), "service").find((each) => each.label === "held");
+
+      expect(row?.value).toBe("36k/50k");
+    });
+
+    /**
+     * The swap is one row for another, not an extra one. The face is 192x120
+     * and `node-geometry.ts` records what happens when it grows.
+     */
+    it("costs the card no rows", () => {
+      expect(figuresOf(held(), "service")).toHaveLength(figuresOf(state(), "service").length);
+    });
+
+    /** An app server has a concurrency limit too, and its ceiling is a rate. */
+    it("leaves a card with no occupancy exactly as it was", () => {
+      const rows = figuresOf(state(), "service");
+
+      expect(rows).toContain("p99");
+      expect(rows).not.toContain("held");
+    });
+  });
+
   it("leads a cache with its hit rate, which had been on no surface at all", () => {
     // The figure a cache exists FOR, and the one that moves every other number on the
     // board. Without it a cache was a service with a different icon.

@@ -64,31 +64,80 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
 export const shedFractionOf = (state: { offeredRps: number; servedRps: number }): number =>
   state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.servedRps) / state.offeredRps : 0;
 
+const MILLISECONDS = { scale: 1, suffix: "ms" } as const;
+
 /**
- * `formatLatency`'s rounding, as a number rather than a string.
+ * Largest first, so the first match is the right one — the same shape
+ * `RATE_UNITS` uses, and now for the same reason.
+ *
+ * Durations printed in milliseconds whatever their size while rates scaled to
+ * `k` and `M` was an inconsistency this file exists to prevent: a held
+ * connection reported `909220ms`, which is fifteen minutes written so that
+ * nobody reads it as fifteen minutes. The component whose ceiling is
+ * connections made it unmissable, but it was always true of a saturated queue.
+ */
+const DURATION_UNITS = [
+  { scale: 3_600_000, suffix: "h" },
+  { scale: 60_000, suffix: "min" },
+  { scale: 1_000, suffix: "s" },
+  MILLISECONDS,
+] as const;
+
+/**
+ * A duration reduced to the unit a reader can hold, and the precision it is
+ * worth at that unit.
+ *
+ * One place rather than two because `formatLatency` and `roundedLatencyMs` have
+ * to agree exactly: the second exists so a delta row can ask "did this change"
+ * at the precision the two sides are PRINTED at, and a display that rounds
+ * 909220 to `15min` while the comparison still sees the full number would
+ * report a change nobody can see — the failure its own doc comment warns about,
+ * arrived at from the other side.
+ */
+const scaledLatency = (ms: number) => {
+  const unit = DURATION_UNITS.find(({ scale }) => Math.abs(ms) >= scale) ?? MILLISECONDS;
+  const scaled = ms / unit.scale;
+  // A tenth below a hundred milliseconds, where 74.8 against 80.2 is the whole
+  // signal a counterfactual is showing. Below ten of any larger unit, which is
+  // the rule `formatRps` already uses.
+  const decimals = Math.abs(scaled) < (unit === MILLISECONDS ? 100 : 10) ? 1 : 0;
+
+  return {
+    unit,
+    value: decimals === 1 ? Math.round(scaled * 10) / 10 : Math.round(scaled),
+    decimals,
+  };
+};
+
+/**
+ * `formatLatency`'s rounding, as a number of milliseconds rather than a string.
  *
  * Exists so a caller comparing two latencies — `design-diff`'s delta row — can
  * decide "did this change" at the same precision the two sides are printed
  * at. Comparing raw, unrounded solves against a separately-tuned threshold let
  * a panel print "199ms → 200ms" while calling it unchanged, or the reverse:
  * two values a tenth apart that round to the same string labelled a change.
+ *
+ * Still milliseconds whatever unit the string ends up in — it is a quantity for
+ * arithmetic, not a label.
  */
-export const roundedLatencyMs = (ms: number): number =>
-  ms >= 100 ? Math.round(ms) : Math.round(ms * 10) / 10;
+export const roundedLatencyMs = (ms: number): number => {
+  const { unit, value } = scaledLatency(ms);
+  return value * unit.scale;
+};
 
 /**
- * A latency, at the precision the reader can act on.
- *
- * A tenth below 100ms and none above. Under a hundred the tenth is signal —
- * 74.8 against 80.2 is the difference a counterfactual is showing you — and at
- * 250ms nobody is going to care about the 0.4.
+ * A latency, in the unit that makes it readable and at the precision the reader
+ * can act on.
  *
  * No space before the unit, matching `formatUtilisation`. `formatRps` is the
  * odd one out and deliberately so: it omits `rps` for callers to append, because
  * `rps` is a word and `ms` and `%` are not.
  */
-export const formatLatency = (ms: number): string =>
-  ms >= 100 ? `${roundedLatencyMs(ms).toString()}ms` : `${roundedLatencyMs(ms).toFixed(1)}ms`;
+export const formatLatency = (ms: number): string => {
+  const { unit, value, decimals } = scaledLatency(ms);
+  return `${value.toFixed(decimals)}${unit.suffix}`;
+};
 
 /**
  * `formatErrorRate`'s rounding, as a percentage-point number rather than a
