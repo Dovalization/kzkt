@@ -1,0 +1,39 @@
+schema: sdc/rule@1
+id: realtime.held-connection-sync
+severity: warn
+title: A held connection is drawn as a call that waits
+
+message: >-
+  This edge opens a connection and holds it, but is drawn synchronous — so the
+  whole time it stays open is on the caller's latency budget, and the headline
+  latency stops being a latency.
+
+explain: >-
+  Holding and waiting are different relationships, and only one of them belongs
+  on a latency budget. A browser opens a socket and keeps it; messages travel
+  both ways for as long as it lives, and nobody is blocked for the duration.
+  Drawn `sync`, the solver does what `sync` means — charges the caller the
+  callee's whole service time, which for one of these is the length of a
+  session. In the design that prompted this rule that put the headline p99 at
+  2731 seconds beside a request path of 78 milliseconds, and the request path
+  was right. A number that absurd is worse than one that is merely wrong: it is
+  the request figures beside it that stop being believed. Making the edge
+  `async` changes nothing about capacity — the connections still occupy slots
+  and still saturate — and takes the session back off the budget.
+
+# Only this component. `service` alone is every app server, where a sync edge
+# is not just fine but the norm.
+match:
+  kind: edge
+  where:
+    edge:
+      mode: sync
+      to:
+        node:
+          component: compute.realtime
+
+# `async` without `awaited` is fire-and-forget, which is the repair the explain
+# names — a caller that genuinely blocks on a reply over the connection says so
+# by setting `awaited`, and then means it.
+fix:
+  field: mode

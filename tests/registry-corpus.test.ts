@@ -70,21 +70,24 @@ describe("registry/components", () => {
 
   /**
    * `inboundEdgeMode` decides what a freshly drawn edge INTO a component starts
-   * as, and it is a product claim rather than a mechanism: handing work to a
-   * queue or appending to a log is fire-and-forget, and a caller that genuinely
-   * waits says so with `awaited`. Everything else waits by default.
+   * as, and it is a product claim rather than a mechanism. Two shapes earn it,
+   * for different reasons: work HANDED OVER to a queue or a log is
+   * fire-and-forget, and a connection HELD open is not being waited on either —
+   * drawn sync, a session lands whole on the caller's latency budget. A caller
+   * that genuinely waits for a queued answer still says so with `awaited`.
    *
    * Pinned here because the mechanism is two `??` expressions at the insertion
    * sites — there is nothing to get wrong there, and everything to get wrong in
    * which components claim it.
    */
-  it("starts an inbound edge async only where handing over is the point", () => {
+  it("starts an inbound edge async where nobody is waiting on the answer", () => {
     const declared = [...registry.values()]
       .filter((component) => component.inboundEdgeMode !== undefined)
       .map((component) => [component.id, component.inboundEdgeMode] as const)
       .sort();
 
     expect(declared).toEqual([
+      ["compute.realtime", "async"],
       ["queue.broker", "async"],
       ["stream.log", "async"],
     ]);

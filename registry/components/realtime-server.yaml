@@ -1,0 +1,102 @@
+schema: sdc/component@1
+id: compute.realtime
+name: Realtime Server
+archetype: service
+category: Compute
+summary: >-
+  Holds connections open rather than answering and letting go — sockets, long
+  polls, streamed responses. Its ceiling is how many it can hold at once, not
+  how many it can answer per second, and the two are related by how long each
+  one stays.
+
+caveats:
+  - Does NOT state a request rate; the rate it sustains is the ceiling divided by how long a connection stays
+  - Does NOT belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge puts the whole session on the caller's latency budget
+  - Does NOT model what travels over the connection; a busy room and an idle one cost the same here
+
+icon: server
+
+# A caller opens one of these and keeps it. Drawn as `sync`, the whole session
+# lands on the caller's latency budget and the headline p99 becomes the session
+# length — 2731s in the case that prompted this component, beside a request path
+# of 78ms. `realtime.sync-connection` argues with it when somebody sets it back.
+inboundEdgeMode: async
+
+ports:
+  in:
+    - key: connections
+      label: Connections
+      required: true
+      accepts: [client, proxy]
+  out:
+    - key: calls
+      label: Downstream calls
+      accepts: [datastore, cache, service, queue, stream]
+
+params:
+  - key: concurrency
+    label: Connections per replica
+    kind: number
+    min: 100
+    max: 500000
+    step: 100
+    scale: log
+    default: 50000
+    affects: [concurrency]
+    help: How many connections one replica holds at once. Usually bound by memory, at 20–50 KB each.
+
+  - key: serviceTimeMs
+    label: Connection lifetime (p50)
+    kind: number
+    unit: ms
+    min: 1000
+    max: 86400000
+    step: 1000
+    scale: log
+    default: 900000
+    affects: [serviceTimeMs]
+    help: How long a connection stays open. With the ceiling above, this is what sets the join rate.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Library, sticky routing, heartbeat interval, what happens on redeploy...
+
+capacity:
+  # No `rpsPerReplica`. It is derived — `concurrency / lifetime` — because the
+  # rate this sustains is not a fact anybody measures, it falls out of how many
+  # it holds and for how long. See `withSolverDefaults`.
+  concurrency: 50000
+  serviceTimeMs:
+    p50: 900000
+    p99: 900000
+  queueDepth: 512
+  shedAbove: 0.95
+  baseErrorRate: 0.0005
+  costUnits: 1.0
+  confidence:
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        A single event-driven process, memory-bound at 20–50 KB per connection.
+        Published figures spread about 24× across the same question — roughly
+        10–30k per process for Socket.IO, 50–100k for a plain `ws` server, and
+        240k on a node with the file-descriptor limit and TCP stack tuned for
+        it. This is the low end of the untuned range, deliberately, and it is
+        the first number to replace with your own.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        A guess, and the weakest figure in this component. Nothing published
+        says how long a connection stays open, because it is a fact about an
+        application rather than about a server: a collaborative session runs
+        minutes, a chat client runs days, a stream runs as long as the stream.
+        Fifteen minutes is round on purpose. Replace it before reading anything
+        into the join rate, which is entirely this number and the one above.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The same small general-purpose instance an app server is weighed as.
+        Holding an idle connection is cheap; the cost here is memory and file
+        descriptors rather than CPU.

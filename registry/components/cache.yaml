@@ -11,6 +11,7 @@ caveats:
   - Does NOT help writes — every write still reaches the datastore behind it
   - Does NOT guarantee consistency with the datastore; a stale hit is a hit
   - Does NOT get slower as it fills; eviction keeps memory bounded, not latency
+  - Does NOT model the same engine used for locks, counters or sessions — that load is all misses, and putting it here hides most of it behind the hit rate
 
 icon: cache
 

@@ -391,11 +391,35 @@ const CASES: RuleCase[] = [
       trafficFactor: 0,
     },
   },
+  {
+    ruleId: "realtime.held-connection-sync",
+    // The one rule here that argues with a default rather than with a mistake:
+    // `compute.realtime` starts its inbound edges async, so tripping this takes
+    // deliberately setting the edge back. Worth a rule anyway, because `sync`
+    // is what a socket intuitively reads as and an edge drawn before the
+    // component existed carries it.
+    repair:
+      "hold the connection instead of waiting on it, so the session leaves the caller's budget",
+    trips: {
+      design: design(
+        [CLIENT, { id: "rooms", component: "compute.realtime", replicas: 1 }],
+        [edge("client-rooms", "client", "rooms")],
+      ),
+      trafficFactor: 0,
+    },
+    repaired: {
+      design: design(
+        [CLIENT, { id: "rooms", component: "compute.realtime", replicas: 1 }],
+        [edge("client-rooms", "client", "rooms", { mode: "async" })],
+      ),
+      trafficFactor: 0,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships thirteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(13);
+  it("ships fourteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(14);
   });
 
   it("tests every rule it ships", () => {

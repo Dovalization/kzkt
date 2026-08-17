@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { applyCommand } from "@/design/commands";
@@ -222,6 +224,47 @@ describe("resolveFix", () => {
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
     expect(findingsFor(rule, repaired)).toEqual([]);
+  });
+
+  it("realtime.held-connection-sync: flips mode to async, taking the session off the budget", () => {
+    const rule = ruleFor("realtime.held-connection-sync");
+    const design: Design = {
+      schema: "sdc/design@1",
+      id: "design-1",
+      title: "Held connection",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "rooms", component: "compute.realtime", replicas: 1 },
+      ],
+      edges: [edge("client-rooms", "client", "rooms")],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const [finding] = findingsFor(rule, design);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "client-rooms",
+        patch: { mode: "async" },
+      },
+    ]);
+
+    // The repair is what the rule is FOR, so the headline is asserted as well
+    // as the finding clearing: drawn sync this design reports a p99 of about
+    // fifteen minutes, which is the connection's whole lifetime charged to a
+    // caller that was never waiting.
+    expect(solution.system.p99).toBeGreaterThan(600_000);
+
+    const repaired = applyFix(
+      design,
+      resolveFix(rule, subject, design, COMPONENTS, solution, input),
+    );
+    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(solveDesign(repaired).solution.system.p99).toBeLessThan(1_000);
   });
 
   it("retry.without-timeout: sets timeoutMs from the downstream service's own declared p99", () => {
@@ -882,5 +925,28 @@ describe("resolveFixForFinding", () => {
 
     const { design: repaired } = applyCommand(design, command);
     expect(findingsFor(rule, repaired, 15)).toEqual([]);
+  });
+});
+
+describe("the coverage this file claims", () => {
+  /**
+   * The guard on the guard, borrowed from `rule-corpus.test.ts` — which
+   * learned it the same way, by shipping a hand-maintained list that looked
+   * like coverage. A rule that declares a `fix` and has no case here is a
+   * one-click repair nobody has ever applied, and the file still reads as
+   * complete.
+   *
+   * Covered rules are read out of this file's own source rather than listed
+   * again: a list would be the thing it is guarding against, and a case that
+   * never calls `ruleFor` is not a case.
+   */
+  it("resolves a fix for every rule that declares one", () => {
+    const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
+    const covered = new Set(
+      [...source.matchAll(/ruleFor\("([^"]+)"\)/g)].map(([, ruleId]) => ruleId),
+    );
+    const declaring = RULES.filter((rule) => rule.fix).map((rule) => rule.id);
+
+    expect(declaring.filter((ruleId) => !covered.has(ruleId))).toEqual([]);
   });
 });
