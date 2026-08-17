@@ -225,12 +225,13 @@ function applyField(
 /**
  * Moves the whole latency curve, not just the median.
  *
- * The only registry param declaring `affects: [serviceTimeMs]` today is
- * labelled "Service time (p50)" and carries one number, while the solver
- * reads BOTH quantiles — the walk carries two tracks, and `edge.ts` fits
- * its distribution to the pair. Overlaying the param onto `p50` alone
- * would move the median and leave the declared tail where the registry
- * default put it, silently narrowing the distribution.
+ * Every registry param declaring `affects: [serviceTimeMs]` is labelled for
+ * a median — "Service time (p50)", "Added latency (p50)", "Connection
+ * lifetime (p50)" — and carries one number, while the solver reads BOTH
+ * quantiles: the walk carries two tracks, and `edge.ts` fits its
+ * distribution to the pair. Overlaying the param onto `p50` alone would
+ * move the median and leave the declared tail where the registry default
+ * put it, silently narrowing the distribution.
  *
  * So `p99` scales by the same factor the param moves `p50` away from the
  * registry default, keeping the p99/p50 ratio — the tail shape — the
