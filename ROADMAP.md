@@ -1297,9 +1297,25 @@ are not mistaken for oversights.
   separate script. A contributor now sees the failure at build, not in review
 - ~~Accounts and cloud save~~ — landed in Phase 1.5, well ahead of where a
   product-driven order would have put them
-- Sync and conflict resolution. Cloud save is explicit save/open, last write
-  wins, and there is deliberately no CRDT
-- Sharing a design _to_ an account, as opposed to via a link
+- ~~Sync and conflict resolution. Cloud save is explicit save/open, last write
+  wins, and there is deliberately no CRDT~~ — **mostly landed across Phases 16 and 17,
+  never as a phase of its own (struck 2026-08-17).** Every clause of the original had
+  stopped being true: save is autosave rather than explicit save/open, and a write carries
+  `expectedTip` so a moved log is refused with `"stale"` rather than overwriting. The
+  client adopts the newer document itself and says so, instead of asking for a reload, and
+  a dropped socket resumes through a bounded command buffer that admits when it cannot say
+  what was missed. No CRDT, still deliberately — the locks are what make one editor per
+  node enough.
+
+  **What is genuinely left is one line in `design-provider.tsx`:** a 409 is recovered
+  DESTRUCTIVELY, and its own comment says so — "unsaved edits here are gone". The
+  alternative the command model was built for is a rebase: re-apply the pending commands
+  on top of the document the refresh brought back, keeping the ones that still apply and
+  reporting the ones that cannot. Narrow, because the relay keeps two people in a room at
+  the same tip; it needs a second tab or an edit made while disconnected to happen at all.
+
+- ~~Sharing a design _to_ an account, as opposed to via a link~~ — **shipped as Phase 14**
+  (struck 2026-08-17; the phase says it closes this entry and the entry was never struck)
 - ~~Open-sourcing the schema as a format others build on~~ — **declined, 2026-08-07.**
   The schema-as-standard bet needed external adoption of the file format itself — a
   higher bar than registry-as-moat, whose evidence was already negative three phases in.
