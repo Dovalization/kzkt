@@ -12,6 +12,7 @@ import {
   FlagTriangleRight,
   Gauge,
   Layers,
+  Plug2,
   PowerOff,
   Radio,
   RotateCwFadingClock,
@@ -239,6 +240,11 @@ export interface ResolvedIcon {
   colour: number;
   /** `DEFAULT_STROKE_WIDTH` unless a badge resolver set `BADGE_STROKE_WIDTH`. */
   strokeWidth?: number;
+  /**
+   * A multiplier on the shared size, for a glyph whose own geometry does not
+   * fill the 24-unit grid the way its neighbours do. Absent means 1.
+   */
+  scale?: number;
 }
 
 /** One icon to draw: what it is, where, and how big. */
@@ -338,7 +344,7 @@ export const renderIcons = <TSubject extends { id: string }>(
     }
 
     entry.graphics.position.set(centre.x, centre.y);
-    entry.graphics.scale.set((radius * 2) / LUCIDE_VIEWBOX);
+    entry.graphics.scale.set(iconScaleFor(radius, icon));
   });
 };
 
@@ -419,6 +425,11 @@ export const FIGURE_ICON: Record<string, IconNode> = {
   // path compresses an arc flag Pixi's parser calls malformed; see `BY_ARCHETYPE`.
   usage: Activity as IconNode,
   p99: Gauge as IconNode,
+  // The row `p99` gives way to, and a shape that says why: a plug is a
+  // connection you make and leave in, which is the whole difference between
+  // holding and waiting that the figure exists to draw. `Gauge` would have read
+  // as another rate.
+  held: Plug2 as IconNode,
   waiting: Clock as IconNode,
   "hit rate": Target as IconNode,
   skew: Scale as IconNode,
@@ -433,9 +444,42 @@ export const FIGURE_ICON: Record<string, IconNode> = {
  * the badge row under the card, so the branch was resolving something no caller could pass.
  * `statusBadgeIconFor` is where a status becomes a shape now.
  */
+/**
+ * Size corrections, per figure.
+ *
+ * Every icon is drawn to one radius, which assumes each fills its 24-unit grid
+ * about equally. `Plug2` does not: its body is narrow and its prongs sit well
+ * inside the box, so at the shared size it reads a step smaller than the
+ * `Activity` and `Clock` either side of it in the same column.
+ *
+ * A nudge rather than a mechanism. A glyph needing much more than this is the
+ * wrong glyph, and the table is here so the next one is a line rather than a
+ * special case in the draw loop.
+ */
+const FIGURE_ICON_SCALE: Record<string, number> = { held: 1.15 };
+
+/**
+ * A placement's radius turned into a Pixi scale, times whatever correction the
+ * glyph itself needs.
+ *
+ * Pulled out of the draw loop because it is the only arithmetic in there, and
+ * the loop needs a live Pixi context to run at all — so inline it was the one
+ * step of this that no test could reach.
+ */
+export const iconScaleFor = (radius: number, icon: ResolvedIcon): number =>
+  ((radius * 2) / LUCIDE_VIEWBOX) * (icon.scale ?? 1);
+
 export const rowIconFor = (row: { label: string }): ResolvedIcon | undefined => {
   const node = FIGURE_ICON[row.label];
-  return node ? { name: row.label, node, colour: PALETTE.labelDim } : undefined;
+  if (!node) return undefined;
+
+  const scale = FIGURE_ICON_SCALE[row.label];
+  return {
+    name: row.label,
+    node,
+    colour: PALETTE.labelDim,
+    ...(scale === undefined ? {} : { scale }),
+  };
 };
 
 // Every badge-context icon shares this colour and weight — the disc carries the

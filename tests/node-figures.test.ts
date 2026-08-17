@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { statusBadgeGroupsFor, statusBadgesFor } from "@/board/node-badges";
 import { bodyRowsFor } from "@/board/node-figures";
+import { iconScaleFor, rowIconFor } from "@/render/type-icons";
 
 import type { Archetype } from "@/registry/component";
 import type { Finding, NodeState } from "@/simulation/output";
@@ -387,5 +388,86 @@ describe("badge groups", () => {
 
   it("says nothing at all about a node with nothing wrong", () => {
     expect(statusBadgeGroupsFor(state())).toEqual([]);
+  });
+});
+
+describe("every row a card can draw", () => {
+  /**
+   * The guard the `held` row went in without.
+   *
+   * `FIGURE_ICON` is keyed by the row's LABEL, so a figure added in
+   * `node-figures.ts` and not added there draws a bare row — no error, no
+   * warning, just a line that reads differently from the ones above it.
+   * `format.ts` already warns that these strings are keys and that "the first
+   * one missed fails silently"; this is that warning, paid for.
+   */
+  const everything: NodeState = state({
+    occupancy: { inFlight: 36_000, limit: 50_000 },
+    hitRate: 0.85,
+    queueDepth: 2_400,
+    evenlyDistributedUtilisation: 0.4,
+    skewPenalty: 2,
+    errorRate: 0.4,
+  });
+
+  const ARCHETYPES: Archetype[] = [
+    "client",
+    "proxy",
+    "service",
+    "datastore",
+    "cache",
+    "queue",
+    "stream",
+  ];
+
+  it("has an icon, on every archetype", () => {
+    const missing = ARCHETYPES.flatMap((archetype) =>
+      bodyRowsFor(everything, archetype)
+        .filter((row) => rowIconFor(row) === undefined)
+        .map((row) => `${archetype}: ${row.label}`),
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  /** The suppressed half of the pair needs one too, or the app server loses its. */
+  it("has one for the figures the occupancy case hides", () => {
+    const missing = ARCHETYPES.flatMap((archetype) =>
+      bodyRowsFor(state(), archetype)
+        .filter((row) => rowIconFor(row) === undefined)
+        .map((row) => `${archetype}: ${row.label}`),
+    );
+
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("icon sizing", () => {
+  /**
+   * Every icon is drawn to one radius. `held` is the one exception, because
+   * `Plug2` leaves more of its 24-unit grid empty than its neighbours do — so
+   * the correction has to stay ON that figure rather than becoming a nudge
+   * every icon quietly inherits.
+   */
+  it("nudges held and nothing else", () => {
+    expect(rowIconFor({ label: "held" })?.scale).toBeGreaterThan(1);
+
+    ["usage", "p99", "waiting", "replicas", "hit rate", "backlog", "errors", "skew"].forEach(
+      (label) => {
+        expect(rowIconFor({ label })?.scale).toBeUndefined();
+      },
+    );
+  });
+
+  /** The correction has to survive the trip into the renderer, not just exist. */
+  it("carries the nudge into the size the renderer applies", () => {
+    const held = rowIconFor({ label: "held" });
+    const usage = rowIconFor({ label: "usage" });
+    if (!held || !usage) throw new Error("fixture: both figures have icons");
+
+    expect(iconScaleFor(8, held)).toBeGreaterThan(iconScaleFor(8, usage));
+    expect(iconScaleFor(8, held)).toBeCloseTo(iconScaleFor(8, usage) * 1.15, 10);
+    // Radius still does the work; the correction only multiplies it.
+    expect(iconScaleFor(16, usage)).toBeCloseTo(iconScaleFor(8, usage) * 2, 10);
   });
 });
