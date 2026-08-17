@@ -1258,8 +1258,33 @@ are not mistaken for oversights.
   already spends that distinction on caches, since "a cache absorbing writes" was one of the
   three collapses the multi-segment work fixed. A capacity flag pointing the same mechanism
   at a datastore would let write segments take `rpsPerReplica × 1` while reads keep
-  `× replicas`. Unscheduled, and it moves solver numbers, so it needs sign-off before it is
-  taken.
+  `× replicas`. ~~Unscheduled, and it moves solver numbers, so it needs sign-off before it is
+  taken.~~ **Taken 2026-08-17, signed off, and it needed no schema field.**
+
+  `writeCostMultiplier` charges a write to every replica rather than spreading it, so
+  `utilisation` divides `reads + writes × replicas` rather than the plain total.
+  `offeredRps` still reports what arrived — the weight is on the charge, not on the rate —
+  and `effectiveRps` keeps the leader bound and the skew penalty it already carried, which
+  is why this is arithmetic rather than a second notion of capacity.
+
+  No schema field, because `shardCount` already distinguishes the case: `storage.sql`
+  declares no `sharding` block and the other three datastores shard at four. It is the
+  corpus's only unsharded datastore and so the only shipped component whose numbers move —
+  four replicas under 20% writes go from 62.5% healthy to 100% saturated, which is the
+  structural fact its own summary asserted while the arithmetic denied it. That summary is
+  corrected, and it gained the caveat it always owed.
+
+  **Parity is unchanged for three independent reasons**, any one sufficient: the corpus
+  holds no unsharded datastore, `createDefaultWorkload` declares a single read segment, and
+  every case runs its store at one replica. Recorded in the parity header.
+
+  **The first version was wrong and a property test caught it.** Charging writes on sharded
+  stores too double-counts the leader bound, which already stops replicas past one-per-shard
+  adding capacity for anything: a four-shard store went from 83% to 100% utilisation when
+  replicas went 4 → 8 under unchanged load — adding a machine increasing the work. The
+  restriction to `shardCount === 1` is load-bearing, and "utilisation never rises with
+  replicas, for every component at four write shares" is now asserted across the whole
+  registry rather than at the examples someone thought of.
 
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
