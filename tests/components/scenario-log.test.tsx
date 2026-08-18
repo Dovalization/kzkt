@@ -70,21 +70,26 @@ describe("the quest log", () => {
   });
 
   it("hides the detail from a reader who cannot see it is clipped", async () => {
-    // The panel stays in the DOM while collapsed — that is what gives the
-    // height something to animate to — so `aria-hidden` is the only thing
-    // stopping a screen reader announcing a brief nobody has opened.
+    /*
+     * The panel stays in the DOM while collapsed — that is what gives the
+     * height something to animate to — so something has to stop a screen
+     * reader announcing a brief nobody has opened.
+     *
+     * `inert` rather than `aria-hidden`, which this asserted until a story ran
+     * axe over it: `aria-hidden` hides the content and leaves every control
+     * inside it in the TAB ORDER, so a keyboard user could reach and operate a
+     * brief that is invisible and announced as absent. `inert` does both halves
+     * and implies `aria-hidden`.
+     */
     mount();
 
-    const brief = screen.getByText("Brief").closest("[aria-hidden]");
-    expect(brief).toHaveAttribute("aria-hidden", "true");
+    const brief = screen.getByText("Brief").closest("div[inert]");
+    expect(brief).not.toBeNull();
 
     await userEvent.click(
       screen.getByRole("button", { name: /the checkout that retries itself down/i }),
     );
 
-    expect(screen.getByText("Brief").closest("[aria-hidden]")).toHaveAttribute(
-      "aria-hidden",
-      "false",
-    );
+    expect(screen.getByText("Brief").closest("div[inert]")).toBeNull();
   });
 });

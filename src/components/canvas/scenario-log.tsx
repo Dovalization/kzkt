@@ -122,10 +122,14 @@ export function ScenarioLog() {
         )}
       </button>
 
-      {/* Clipped to nothing is still present, so it is hidden from a reader
-          who cannot see the clipping. */}
+      {/* Clipped to nothing is still PRESENT — so it has to be hidden from a
+          reader who cannot see the clipping, and taken out of the tab order
+          for one who navigates by keyboard. `aria-hidden` alone did only the
+          first, which axe calls `aria-hidden-focus`: content announced as
+          hidden that you can still Tab into. `inert` does both and implies
+          `aria-hidden`, so it replaces it rather than joining it. */}
       <div
-        aria-hidden={!isOpen}
+        inert={!isOpen}
         className={cn(
           "grid transition-[grid-template-rows] duration-200 ease-out",
           isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",

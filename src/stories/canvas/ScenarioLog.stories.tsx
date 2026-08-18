@@ -1,0 +1,57 @@
+import { ScenarioLog } from "@/components/canvas/scenario-log";
+
+import { canvasHarness, designScene, scenarioScene } from "./harness";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The problem, its objectives, and how the current design is doing against
+ * them.
+ *
+ * `if (!scenario) return null` is the first line, which is why the last story
+ * here renders nothing: on an ordinary document there is no problem to be
+ * graded against, and the panel does not exist rather than showing an empty
+ * scoreboard.
+ *
+ * Mounted `isSignedIn: false` like everything else in these stories, which has
+ * a visible consequence worth knowing: submitting is local, so the reveal is
+ * reachable without a server, and the panel offers to sign in to save the
+ * attempt rather than pretending it saved one.
+ */
+const meta = {
+  title: "Canvas/ScenarioLog",
+  component: ScenarioLog,
+  tags: ["autodocs"],
+} satisfies Meta<typeof ScenarioLog>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Collapsed, which is how it sits over the board until you ask. */
+export const Collapsed: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene(), className: "relative h-[560px]" })],
+};
+
+/** Open, with every objective graded against the seeded design. */
+export const Open: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene(), className: "relative h-[560px]" })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByTitle(/show the brief/i));
+  },
+};
+
+/** Turned up past what the starter can serve, so objectives start failing. */
+export const Failing: Story = {
+  decorators: [
+    canvasHarness({ scene: scenarioScene(), trafficFactor: 12, className: "relative h-[560px]" }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByTitle(/show the brief/i));
+  },
+};
+
+/** An ordinary document. Renders nothing — there is no problem to grade. */
+export const NotAScenario: Story = {
+  decorators: [canvasHarness({ scene: designScene(), className: "relative h-[560px]" })],
+};
