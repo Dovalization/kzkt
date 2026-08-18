@@ -1,5 +1,8 @@
+import { fn, screen } from "storybook/test";
+
 import { Button } from "@/components/ui/button";
 import {
+  DestructiveDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -53,22 +56,75 @@ export const Default: Story = {
   ),
 };
 
-/** A destructive confirmation — the shape a revert or a delete takes. */
-export const Confirmation: Story = {
-  render: () => (
-    <Dialog defaultOpen>
-      <DialogTrigger render={<Button variant="destructive" />}>Delete</DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Delete “Checkout write path”?</DialogTitle>
-          <DialogDescription>
-            This removes the document and its history. It cannot be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter showCloseButton>
-          <Button variant="destructive">Delete</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+/*
+ * The destructive variant.
+ *
+ * There is no hand-composed confirmation story here on purpose: once a real
+ * `DestructiveDialog` exists, a story showing the parts assembled by hand
+ * teaches the version without the guardrails.
+ *
+ * The delete this was built for removed a design and its whole history on one
+ * click of a `ghost` button. A plain confirmation would not have helped much:
+ * a confirm button under the pointer is one more click in the same place, and
+ * the failure mode is acting without reading.
+ *
+ * Typing the NAME is what makes that hard to do by accident — it cannot be
+ * satisfied without looking at which row you are on, which is exactly the fact
+ * a mis-click gets wrong. A fixed word like "DELETE" would become muscle
+ * memory, and muscle memory is what this interrupts.
+ *
+ * Matching is exact: not trimmed, not case-folded. "Almost typed it" is not
+ * evidence that anybody read the row.
+ */
+const DESTRUCTIVE = {
+  trigger: (
+    <Button size="xs" variant="ghost">
+      Delete
+    </Button>
   ),
+  title: "Delete \u201cCheckout write path\u201d?",
+  description:
+    "This deletes the design and everything recorded about it \u2014 its history, and every collaborator\u2019s access. It cannot be undone.",
+  confirmLabel: "Delete design",
+  pendingLabel: "Deleting\u2026",
+  onConfirm: fn(),
+};
+
+/** The plain form. Nothing to type — a moment to read, and out. */
+export const Destructive: Story = {
+  render: () => <DestructiveDialog {...DESTRUCTIVE} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+  },
+};
+
+/** With `confirmPhrase`, for the deletes there is no coming back from. */
+export const DestructiveTypeToConfirm: Story = {
+  render: () => <DestructiveDialog {...DESTRUCTIVE} confirmPhrase="Checkout write path" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+  },
+};
+
+/**
+ * A near miss, still refused — case matters.
+ *
+ * `screen` rather than `canvas`: the dialog portals to `<body>`, outside the
+ * story's own root.
+ */
+export const DestructiveNearMiss: Story = {
+  render: () => <DestructiveDialog {...DESTRUCTIVE} confirmPhrase="Checkout write path" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+    await userEvent.type(await screen.findByRole("textbox"), "checkout write path");
+  },
+};
+
+/** Typed exactly, so the action is available. */
+export const DestructiveArmed: Story = {
+  render: () => <DestructiveDialog {...DESTRUCTIVE} confirmPhrase="Checkout write path" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+    await userEvent.type(await screen.findByRole("textbox"), "Checkout write path");
+  },
 };

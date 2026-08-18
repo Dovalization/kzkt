@@ -6,6 +6,7 @@ import Link from "next/link";
 import { removeDesign } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
+import { DestructiveDialog } from "@/components/ui/dialog";
 
 import type { DesignSummary } from "@/design/storage/designs";
 
@@ -21,8 +22,7 @@ export function DesignList({ designs }: DesignListProps) {
   if (designs.length === 0) {
     return (
       <p className="text-base leading-relaxed text-muted-foreground">
-        Nothing saved yet. Designs you create here follow you across devices; the canvas itself
-        works without an account.
+        Nothing saved yet. Every design lives in your account and follows you across devices.
       </p>
     );
   }
@@ -52,9 +52,20 @@ function DesignRow({ design }: DesignRowProps) {
           {design.title}
         </span>
       </Link>
-      <Button size="xs" variant="ghost" disabled={isPending} onClick={handleDelete}>
-        {isPending ? "Deleting…" : "Delete"}
-      </Button>
+      <DestructiveDialog
+        trigger={
+          <Button size="xs" variant="ghost" disabled={isPending}>
+            {isPending ? "Deleting…" : "Delete"}
+          </Button>
+        }
+        title={`Delete “${design.title}”?`}
+        description="This deletes the design and everything recorded about it — its history, and every collaborator's access. It cannot be undone."
+        confirmPhrase={design.title}
+        confirmLabel="Delete design"
+        pendingLabel="Deleting…"
+        isPending={isPending}
+        onConfirm={handleDelete}
+      />
     </li>
   );
 }
