@@ -388,3 +388,56 @@ describe("the history a flush carries", () => {
     stop();
   });
 });
+
+describe("work that was already pending when autosave subscribed", () => {
+  /**
+   * The gap this closes, found by staging a real conflict between two browser
+   * tabs.
+   *
+   * A save refused as stale calls `router.refresh()`. The fresh `scene` object
+   * re-runs every effect that depends on it, and React runs ALL cleanups before
+   * ANY effect — so the autosave teardown happens first, the rebase applies its
+   * replayed commands second with nothing listening, and the new subscription
+   * arrives third having missed the change. The replayed work then sat client
+   * side until the next edit produced something the live subscription could
+   * see.
+   *
+   * A subscription cannot see the past, so the fix is to ask once on the way
+   * in.
+   */
+  it("flushes it rather than waiting for the next change", async () => {
+    const design = store();
+    // Edited BEFORE autosave starts, which is the whole point: this stands in
+    // for a rebase applying its replayed commands during the teardown window.
+    design
+      .getState()
+      .dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 4 }, "scaled");
+
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
+    );
+    const stop = startAutosave(design, save, { debounceMs: 500 });
+
+    expect(save).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]?.[0].history.map((entry) => entry.label)).toEqual(["scaled"]);
+
+    stop();
+  });
+
+  /** A store with nothing outstanding must not write on the way in. */
+  it("stays quiet when there is nothing outstanding", async () => {
+    const design = store();
+    const save = vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
+    );
+    const stop = startAutosave(design, save, { debounceMs: 500 });
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(save).not.toHaveBeenCalled();
+
+    stop();
+  });
+});

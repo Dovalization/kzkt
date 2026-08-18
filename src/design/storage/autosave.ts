@@ -2,7 +2,7 @@ import { pendingHistory } from "@/design/store";
 
 import type { Design } from "@/design/design";
 import type { HistoryEntry } from "@/design/history";
-import type { DesignStore, PersistedRow } from "@/design/store";
+import type { DesignStore, DesignStoreState, PersistedRow } from "@/design/store";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 export interface AutosaveOptions {
@@ -84,6 +84,18 @@ export function startAutosave(
     });
   };
 
+  /** Hold this state for the next flush, restarting the debounce. */
+  const schedule = (state: DesignStoreState) => {
+    pending.document = {
+      design: state.design,
+      workload: state.workload,
+      history: pendingHistory(state),
+      expectedTip: state.persistedThrough,
+    };
+    if (pending.timer !== null) clearTimeout(pending.timer);
+    pending.timer = setTimeout(flush, debounceMs);
+  };
+
   const unsubscribe = store.subscribe((state, previous) => {
     const hasDesignChanged = state.design !== previous.design;
     const hasWorkloadChanged = state.workload !== previous.workload;
@@ -104,15 +116,30 @@ export function startAutosave(
     const hasLocalEditToWrite = state.history !== previous.history && pendingLocal.length > 0;
     if (onlySaveLocalEdits && !hasLocalEditToWrite && !hasWorkloadChanged) return;
 
-    pending.document = {
-      design: state.design,
-      workload: state.workload,
-      history: pendingLocal,
-      expectedTip: state.persistedThrough,
-    };
-    if (pending.timer !== null) clearTimeout(pending.timer);
-    pending.timer = setTimeout(flush, debounceMs);
+    schedule(state);
   });
+
+  /*
+   * Work that was already pending when this subscribed.
+   *
+   * A subscription only sees what happens NEXT, and there is one moment where
+   * that is not enough. A save refused as stale calls `router.refresh()`, the
+   * fresh `scene` object re-runs every effect that depends on it, and React
+   * runs ALL cleanups before ANY effect -- so the autosave teardown happens
+   * first, the rebase applies its replayed commands second, with nothing
+   * listening, and this resubscribes third having missed the change.
+   *
+   * The work was never lost: it sat pending until the next edit produced a
+   * change the live subscription could see. But a tab that recovers from a
+   * conflict and then goes idle holds that work client-side indefinitely, which
+   * is the one state autosave exists to prevent.
+   *
+   * Asking once at subscribe time closes it, and covers the same shape wherever
+   * else it appears -- a store seeded with entries the server does not have yet
+   * would have waited on an edit too.
+   */
+  const initial = store.getState();
+  if (pendingHistory(initial).length > 0) schedule(initial);
 
   return () => {
     flush();
