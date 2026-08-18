@@ -111,7 +111,7 @@ export function ScenarioLog() {
         {gradable > 0 && (
           <span
             className={cn(
-              "shrink-0 font-mono text-sm tabular-nums",
+              "shrink-0 font-mono text-sm",
               textTone({
                 tone: isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error,
               }),
@@ -246,7 +246,7 @@ function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
         onChange={(event) => {
           handleChange(event.target.value);
         }}
-        className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground tabular-nums"
+        className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground"
       />
     </label>
   );
@@ -277,7 +277,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
       <span className="text-foreground">{SLO_LABEL[slo.metric]}</span>
       <span className="text-muted-foreground">{target}</span>
 
-      <span className={cn("ml-auto font-mono tabular-nums", colour)}>
+      <span className={cn("ml-auto font-mono", colour)}>
         {reading.status === "not-modelled"
           ? "not modelled"
           : formatSloValue(slo.metric, reading.actual)}
@@ -306,7 +306,7 @@ function VerdictSummary({ verdict }: { verdict: Verdict }) {
         </span>
         <span
           className={cn(
-            "font-mono text-sm tabular-nums",
+            "font-mono text-sm",
             textTone({ tone: passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error }),
           )}
         >

@@ -75,7 +75,7 @@ export function TrafficControl() {
       >
         <span className="flex items-center gap-1.5">
           <Activity aria-hidden className="size-3.5 shrink-0" />
-          <span className="font-mono text-foreground tabular-nums">
+          <span className="font-mono text-foreground">
             {formatRps(solution.system.totalRps)} rps
           </span>
         </span>
@@ -101,9 +101,7 @@ export function TrafficControl() {
           <label className="flex flex-col gap-1.5">
             <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
               Traffic
-              <span className="font-mono text-foreground tabular-nums">
-                {formatFactor(trafficFactor)}
-              </span>
+              <span className="font-mono text-foreground">{formatFactor(trafficFactor)}</span>
             </span>
             <input
               type="range"
@@ -124,7 +122,7 @@ export function TrafficControl() {
             <label className="flex flex-col gap-1.5">
               <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
                 Read / write
-                <span className="font-mono text-foreground tabular-nums">
+                <span className="font-mono text-foreground">
                   {100 - writePercent}% · {writePercent}%
                 </span>
               </span>
@@ -192,7 +190,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
         return (
           <span key={entry.segmentId} className="flex items-center gap-1.5">
             <Icon aria-hidden className="size-3.5 shrink-0" />
-            <span className="font-mono text-foreground tabular-nums">
+            <span className="font-mono text-foreground">
               {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}
             </span>
             {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}

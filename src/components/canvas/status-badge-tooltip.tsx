@@ -196,7 +196,7 @@ function StackedBadge({ badge, tone }: StackedBadgeProps) {
         />
         <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
         {badge.value !== undefined && (
-          <span className={cn("ml-auto font-mono tabular-nums", tone)}>{badge.value}</span>
+          <span className={cn("ml-auto font-mono", tone)}>{badge.value}</span>
         )}
       </span>
       <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">

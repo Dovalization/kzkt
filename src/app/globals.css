@@ -18,6 +18,29 @@
  * a palette swap, it would be a different drawing.
  */
 
+/*
+ * `dark:` is always on, which is what a dark-only app means by it.
+ *
+ * Without this it compiles to `@media (prefers-color-scheme: dark)`, and the
+ * thirty-one `dark:` utilities the vendored `ui/` components carry would switch
+ * on the READER'S operating system rather than on this app -- whose tokens are
+ * dark either way. On a machine set to light, inputs lost `dark:bg-input/30`,
+ * ghost buttons lost their hover, and `dark:aria-invalid:border-destructive/50`
+ * stopped marking invalid fields. A frame that differs by OS in an app with one
+ * theme is a bug, not a preference.
+ *
+ * `&` is the selector that always matches. Deleting the utilities instead would
+ * work too, and was rejected: they are shadcn's, they come back with the next
+ * component pulled in, and a variant that means what it says is cheaper to keep
+ * true than thirty-one edits are to keep undone.
+ *
+ * `findings-summary.tsx` records the cost of the old behaviour without knowing
+ * it: four `!important`s added to win a measured cascade fight against
+ * `dark:hover:bg-muted/50`. That measurement only held while the developer's OS
+ * was dark; under a light one the competing class did not exist.
+ */
+@custom-variant dark (&);
+
 :root {
   --background: #0c0e1a;
   --foreground: #dde4f0;

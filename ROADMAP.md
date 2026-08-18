@@ -1164,7 +1164,7 @@ which surfaced as an overlap bug the moment a context menu could reorder anythin
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
-- **A held-connection archetype, and a coordination store.** Found by trying to model KZKT
+- ~~**A held-connection archetype, and a coordination store.**~~ **Half shipped, half deleted — see the record below.** Found by trying to model KZKT
   itself during Phase 17 and failing, which is worth recording precisely because the tool's
   claim is that it is for real systems rather than interview practice.
 

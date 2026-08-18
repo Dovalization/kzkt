@@ -162,9 +162,7 @@ function TrackRow({ track }: { track: FlowTrack }) {
         {track.kind === "write" ? "Writes" : "Reads"}
       </span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-      <span className={cn("ml-auto font-mono tabular-nums", colour)}>
-        {formatRps(track.attemptedRps)} rps
-      </span>
+      <span className={cn("ml-auto font-mono", colour)}>{formatRps(track.attemptedRps)} rps</span>
     </span>
   );
 }
