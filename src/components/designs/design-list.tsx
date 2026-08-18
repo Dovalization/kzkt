@@ -7,12 +7,19 @@ import { removeDesign } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { DesignIcon } from "@/components/ui/icons";
 
 import type { DesignSummary } from "@/design/storage/designs";
 
 interface DesignListProps {
   designs: DesignSummary[];
 }
+
+/**
+ * Built once at module scope rather than per row, and left to the viewer's
+ * locale — the same treatment `history-panel.tsx` gives its stamps.
+ */
+const editedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 interface DesignRowProps {
   design: DesignSummary;
@@ -47,7 +54,8 @@ function DesignRow({ design }: DesignRowProps) {
 
   return (
     <li className="flex items-center justify-between gap-4 py-3">
-      <Link href={sceneHref.design(design.id)} className="flex min-w-0 flex-col">
+      <Link href={sceneHref.design(design.id)} className="flex min-w-0 items-center gap-2.5">
+        <DesignIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate text-base underline-offset-4 hover:underline">
           {design.title}
         </span>
@@ -58,8 +66,14 @@ function DesignRow({ design }: DesignRowProps) {
             {isPending ? "Deleting…" : "Delete"}
           </Button>
         }
-        title={`Delete “${design.title}”?`}
-        description="This deletes the design and everything recorded about it — its history, and every collaborator's access. It cannot be undone."
+        title="Delete this design?"
+        subject={{
+          icon: <DesignIcon aria-hidden className="size-7" />,
+          name: design.title,
+          meta: `Last edited ${editedAt.format(design.updatedAt)}`,
+        }}
+        warning="This cannot be undone, and nobody can restore it for you."
+        consequences="This permanently deletes the design, its full edit history, and removes access for everyone it is shared with."
         confirmPhrase={design.title}
         confirmLabel="Delete design"
         pendingLabel="Deleting…"

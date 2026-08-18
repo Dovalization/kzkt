@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { XIcon } from "lucide-react";
+import { TriangleAlert, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,8 +136,19 @@ interface DestructiveDialogProps {
    */
   trigger: ReactElement;
   title: string;
-  /** What is about to happen, and what cannot be recovered. */
-  description: ReactNode;
+  /**
+   * The thing itself, set large and centred.
+   *
+   * A title reading `Delete "X"?` says what will happen; this says WHICH one,
+   * and it is the half a mis-click gets wrong. `meta` is for the facts that
+   * make the loss concrete — how much of it there is, when it was last
+   * touched — rather than for more of the warning.
+   */
+  subject?: { icon?: ReactNode; name: string; meta?: ReactNode };
+  /** One line, in a callout. Omit it for an action that does not warrant one. */
+  warning?: string;
+  /** What is lost. Spelled out, not summarised — this is the part being read. */
+  consequences: ReactNode;
   /**
    * Require this to be typed out before the action is available.
    *
@@ -163,6 +174,13 @@ interface DestructiveDialogProps {
  * The delete this was built for removed a design and its whole history on one
  * click of a `ghost` button, with nothing between the pointer and the row.
  *
+ * The shape is GitHub's repository delete, with its two steps collapsed into
+ * one: the subject, the warning and the consequences sit above the field
+ * rather than behind an "I have read this" gate. Two steps make the reading
+ * auditable, which matters when support has to ask whether somebody saw the
+ * warning; nothing here is recoverable by an administrator, so the second
+ * click would buy a claim nobody needs and one more thing to click through.
+ *
  * `confirmPhrase` is the stronger form and is deliberately not the default. A
  * confirm button under the pointer is one more click in the same place, which
  * is no defence when the failure mode is acting without reading — but demanding
@@ -175,7 +193,9 @@ interface DestructiveDialogProps {
 function DestructiveDialog({
   trigger,
   title,
-  description,
+  subject,
+  warning,
+  consequences,
   confirmPhrase,
   confirmLabel,
   pendingLabel,
@@ -186,6 +206,11 @@ function DestructiveDialog({
   const [typed, setTyped] = useState("");
 
   const isArmed = confirmPhrase === undefined || typed === confirmPhrase;
+  // Marked wrong only once there is something to be wrong ABOUT. An empty
+  // field the reader has not reached yet has not failed at anything, and
+  // colouring it red on open spends the warning colour before it means
+  // something.
+  const isMistyped = typed !== "" && !isArmed;
 
   // Reopening starts clean, cleared as the dialog closes rather than from an
   // effect watching `isOpen` — a dialog dismissed with the phrase already typed
@@ -202,7 +227,7 @@ function DestructiveDialog({
   };
 
   // Enter submits from the field, so confirming never requires leaving the
-  // keyboard — the one place it must NOT fire is while the phrase is short.
+  // keyboard — and it goes through `confirm`, which refuses a short phrase.
   const confirmOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -213,23 +238,44 @@ function DestructiveDialog({
     <Dialog open={isOpen} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
+        {subject && (
+          <div className="flex flex-col items-center gap-1 border-b border-border pb-4 text-center">
+            {subject.icon && <span className="mb-1 text-muted-foreground">{subject.icon}</span>}
+            <span className="text-lg leading-tight font-medium break-all text-foreground">
+              {subject.name}
+            </span>
+            {subject.meta && <span className="text-sm text-muted-foreground">{subject.meta}</span>}
+          </div>
+        )}
+
+        {warning && (
+          <p className="flex items-start gap-2.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+            {warning}
+          </p>
+        )}
+
+        <DialogDescription className="border-l-2 border-border pl-3 leading-relaxed">
+          {consequences}
+        </DialogDescription>
+
         {confirmPhrase !== undefined && (
-          <label className="flex flex-col gap-1.5 py-2">
+          <label className="flex flex-col gap-1.5">
             <span className="text-sm text-muted-foreground">
-              Type <span className="font-mono text-foreground">{confirmPhrase}</span> to confirm
+              To confirm, type <span className="font-mono text-foreground">{confirmPhrase}</span> in
+              the box below
             </span>
             <Input
               autoFocus
               value={typed}
+              aria-invalid={isMistyped}
               // Never the phrase itself: a placeholder you can read off the
               // field is one you can copy without reading the row.
-              placeholder="Type the name"
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => {
@@ -240,10 +286,15 @@ function DestructiveDialog({
           </label>
         )}
 
-        <DialogFooter showCloseButton>
+        <DialogFooter>
           <Button variant="destructive" disabled={!isArmed || isPending} onClick={confirm}>
             {isPending ? pendingLabel : confirmLabel}
           </Button>
+          {/* Cancel is a real button rather than only the corner X, which is
+              easy to miss and easier to mis-hit. It sits last, which in this
+              footer puts it rightmost — where the hand returning from the
+              field lands. */}
+          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

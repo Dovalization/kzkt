@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DesignIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -82,9 +83,15 @@ const DESTRUCTIVE = {
       Delete
     </Button>
   ),
-  title: "Delete \u201cCheckout write path\u201d?",
-  description:
-    "This deletes the design and everything recorded about it \u2014 its history, and every collaborator\u2019s access. It cannot be undone.",
+  title: "Delete this design?",
+  subject: {
+    icon: <DesignIcon aria-hidden className="size-7" />,
+    name: "Checkout write path",
+    meta: "12 nodes \u00b7 edited 2 days ago",
+  },
+  warning: "This cannot be undone, and nobody can restore it for you.",
+  consequences:
+    "This permanently deletes the design, its full edit history, every saved run, and removes access for everyone it is shared with.",
   confirmLabel: "Delete design",
   pendingLabel: "Deleting\u2026",
   onConfirm: fn(),
