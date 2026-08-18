@@ -9,15 +9,10 @@ import {
 } from "@/board/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { type Point, type Projector } from "@/board/projection";
-import {
-  mixColour,
-  MODE_COLOUR,
-  PALETTE,
-  SEVERITY_COLOUR,
-  TRACK_COLOUR,
-} from "@/shared/lib/palette";
+import { mixColour, MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
 import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
+import { PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { Design } from "@/design/design";
@@ -134,7 +129,7 @@ export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
   return "healthy";
 };
 
-const trackColour = (track: FlowTrack): number => TRACK_COLOUR[trackLevel(track)];
+const trackColour = (track: FlowTrack): number => themeColour(TRACK_COLOUR[trackLevel(track)]);
 
 /**
  * How far a track sits off the curve, in world units.
@@ -397,8 +392,8 @@ export const edgeBadges = (
       kind,
       colour:
         kind === "finding" && findingSeverity !== undefined
-          ? SEVERITY_COLOUR[findingSeverity]
-          : MODE_COLOUR,
+          ? themeColour(SEVERITY_COLOUR[findingSeverity])
+          : themeColour(MODE_COLOUR),
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),

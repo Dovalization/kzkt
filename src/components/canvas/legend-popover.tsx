@@ -10,7 +10,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
+import { cssVar, STATUS_COLOUR } from "@/shared/lib/colours";
 
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -52,7 +52,7 @@ export function LegendPopover() {
                   <span
                     aria-hidden
                     className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: toCssColour(STATUS_COLOUR[level]) }}
+                    style={{ backgroundColor: cssVar(STATUS_COLOUR[level]) }}
                   />
                   <span className="text-muted-foreground">{meaning}</span>
                 </TooltipTrigger>
@@ -74,13 +74,13 @@ export function LegendPopover() {
                   sideOffset={8}
                   className="w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
                   arrowClassName="hidden"
-                  style={{ borderColor: toCssColour(STATUS_COLOUR[level]) }}
+                  style={{ borderColor: cssVar(STATUS_COLOUR[level]) }}
                 >
                   <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
                     <span
                       aria-hidden
                       className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: toCssColour(STATUS_COLOUR[level]) }}
+                      style={{ backgroundColor: cssVar(STATUS_COLOUR[level]) }}
                     />
                     <span className="font-semibold">{meaning}</span>
                   </span>

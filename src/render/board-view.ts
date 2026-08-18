@@ -15,9 +15,7 @@ import {
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
-import { PALETTE } from "@/shared/lib/palette";
 
-import { waitForBoardFont } from "./board-font";
 import { renderBoard } from "./board-layer";
 import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
@@ -31,6 +29,7 @@ import {
 } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
 import { type NodeLabels, renderLabels } from "./node-labels";
+import { waitForTheme } from "./theme";
 import {
   asyncIcon,
   findingIcon,
@@ -194,7 +193,7 @@ interface LoopState extends BoardViewState {
 }
 
 export const createBoardView = async (host: HTMLElement): Promise<BoardView> => {
-  await waitForBoardFont();
+  await waitForTheme();
 
   const app = new Application();
   await app.init({
@@ -362,7 +361,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.nodeFindings,
       loop.heldNodes,
     );
-    const typeIcon = typeIconFor(PALETTE.labelDim);
+    const typeIcon = typeIconFor("canvas-label-dim");
     renderIcons(stageFor, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon

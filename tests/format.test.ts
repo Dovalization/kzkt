@@ -7,8 +7,8 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
-  isVisibleChange,
   isFailing,
+  isVisibleChange,
   roundedErrorPercent,
   roundedLatencyMs,
 } from "@/shared/lib/format";

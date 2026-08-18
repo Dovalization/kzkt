@@ -7,7 +7,8 @@ import {
   type ScreenSize,
   type WorldRect,
 } from "@/board/projection";
-import { PALETTE } from "@/shared/lib/palette";
+
+import { PALETTE } from "./theme";
 
 /**
  * The ground plane: field, grid, and the falloff that gives the board a centre.

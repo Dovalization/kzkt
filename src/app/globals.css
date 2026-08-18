@@ -92,13 +92,13 @@
    * ── The board ────────────────────────────────────────────────
    *
    * Every colour the canvas draws, here rather than as numbers in
-   * `shared/lib/palette.ts`. Pixi wants integers and CSS wants strings, which
+   * `shared/lib/colours.ts`. Pixi wants integers and CSS wants strings, which
    * is how this ended up defined twice and matched by hand -- 31 numbers on one
    * side, 23 hex tokens on the other, and `toCssColour` converting between them
    * at twenty call sites in the frame.
    *
    * One source now: `render/theme.ts` resolves these once and hands Pixi its
-   * integers, exactly the way `board-font.ts` already resolves the typeface.
+   * integers, exactly the way `theme.ts` already resolves the typeface.
    * Retheming is this block and nothing else.
    *
    * The ground is darker than the chrome so the board recedes.

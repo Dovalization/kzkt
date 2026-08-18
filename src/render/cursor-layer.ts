@@ -1,9 +1,9 @@
 import { Text } from "pixi.js";
 
 import { type Point, type Projector } from "@/board/projection";
-import { cursorColourFor, PALETTE } from "@/shared/lib/palette";
+import { cursorColourFor } from "@/shared/lib/colours";
 
-import { boardFont } from "./board-font";
+import { PALETTE, themeColour, themeFont } from "./theme";
 
 import type { Container, Graphics } from "pixi.js";
 
@@ -105,7 +105,7 @@ const isTravelling = (cursor: PooledCursor, timestamp: number) =>
 const buildLabel = () =>
   new Text({
     text: "",
-    style: { fill: PALETTE.errorGlyph, fontFamily: boardFont(), fontSize: 10, fontWeight: "700" },
+    style: { fill: PALETTE.errorGlyph, fontFamily: themeFont(), fontSize: 10, fontWeight: "700" },
   });
 
 /**
@@ -156,7 +156,7 @@ export const renderCursors = (
     pool.set(cursor.connectionId, pooled);
 
     const screen = projector.project(interpolatedAt(pooled, timestamp));
-    const colour = cursorColourFor(cursor.connectionId);
+    const colour = themeColour(cursorColourFor(cursor.connectionId));
 
     /*
      * An arrow in SCREEN pixels rather than world units: a pointer is a piece

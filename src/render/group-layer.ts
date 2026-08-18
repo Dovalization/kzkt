@@ -2,7 +2,8 @@ import { type Graphics } from "pixi.js";
 
 import { groupBounds, groupMemberNodeIds } from "@/board/layout";
 import { type Projector } from "@/board/projection";
-import { PALETTE } from "@/shared/lib/palette";
+
+import { PALETTE } from "./theme";
 
 import type { Design } from "@/design/design";
 

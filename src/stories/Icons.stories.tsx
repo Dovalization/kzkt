@@ -10,12 +10,11 @@ import {
 } from "@/render/type-icons";
 import {
   badgeLevelColour,
+  cssVar,
   MODE_COLOUR,
-  PALETTE,
   SEVERITY_COLOUR,
   STATUS_COLOUR,
-  toCssColour,
-} from "@/shared/lib/palette";
+} from "@/shared/lib/colours";
 
 import type { IconNode, ResolvedIcon } from "@/render/type-icons";
 import type { NodeStatus } from "@/shared/lib/primitives";
@@ -52,7 +51,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const LABEL_COLOUR = toCssColour(PALETTE.labelDim);
+const LABEL_COLOUR = "var(--canvas-label-dim)";
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -144,7 +143,7 @@ function BadgeTile({
       >
         <LucideIcon
           node={icon.node}
-          colour={toCssColour(PALETTE.errorGlyph)}
+          colour="var(--destructive-foreground)"
           strokeWidth={icon.strokeWidth}
           size={BADGE_DISC_SIZE * TILE_GLYPH_RATIO}
         />
@@ -177,7 +176,10 @@ export const AllIcons: Story = {
 
     return (
       <div className="flex flex-col">
-        <Section title="Archetypes" hint="A node's type icon, on the card face — PALETTE.labelDim.">
+        <Section
+          title="Archetypes"
+          hint="A node's type icon, on the card face — --canvas-label-dim."
+        >
           {Object.entries(BY_ARCHETYPE).map(([archetype, icon]) => (
             <IconTile key={archetype} name={archetype} node={icon.node} colour={LABEL_COLOUR} />
           ))}
@@ -202,7 +204,7 @@ export const AllIcons: Story = {
                 key={status}
                 name={status}
                 icon={icon}
-                discColour={toCssColour(STATUS_COLOUR[status as keyof typeof STATUS_COLOUR])}
+                discColour={cssVar(STATUS_COLOUR[status as keyof typeof STATUS_COLOUR])}
               />
             );
           })}
@@ -217,14 +219,14 @@ export const AllIcons: Story = {
               key={severity}
               name={severity}
               icon={findingIcon(severity)}
-              discColour={toCssColour(SEVERITY_COLOUR[severity])}
+              discColour={cssVar(SEVERITY_COLOUR[severity])}
             />
           ))}
           {failingFallback && (
             <BadgeTile
               name="failing (no matching status)"
               icon={failingFallback}
-              discColour={toCssColour(badgeLevelColour("lost"))}
+              discColour={cssVar(badgeLevelColour("lost"))}
             />
           )}
         </Section>
@@ -233,7 +235,7 @@ export const AllIcons: Story = {
           title="Edge mode"
           hint="Drawn only when the mode is async — MODE_COLOUR, off the severity ramp."
         >
-          <BadgeTile name="async" icon={asyncIcon()} discColour={toCssColour(MODE_COLOUR)} />
+          <BadgeTile name="async" icon={asyncIcon()} discColour={cssVar(MODE_COLOUR)} />
         </Section>
 
         <Section title="Frame only" hint="Real lucide-react components, never drawn on the canvas.">

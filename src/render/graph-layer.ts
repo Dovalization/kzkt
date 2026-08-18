@@ -19,8 +19,10 @@ import {
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
+import { badgeLevelColour, cursorColourFor, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
-import { badgeLevelColour, cursorColourFor, PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
+
+import { PALETTE, themeColour } from "./theme";
 
 import type { Design } from "@/design/design";
 import type { ComponentDef } from "@/registry/component";
@@ -260,7 +262,7 @@ const drawCard = (
    */
   if (held) {
     if (traceRect(graphics, projector, headerBandBounds(position))) {
-      graphics.fill({ color: cursorColourFor(held.connectionId), alpha: 0.22 });
+      graphics.fill({ color: themeColour(cursorColourFor(held.connectionId)), alpha: 0.22 });
     }
 
     // And a filled disc off the corner, which `renderLabels` writes the
@@ -269,7 +271,7 @@ const drawCard = (
     const centre = projector.project(holderMarkCentre(position));
     graphics
       .circle(centre.x, centre.y, Math.max(4, HOLDER_MARK_RADIUS * scale))
-      .fill({ color: cursorColourFor(held.connectionId) })
+      .fill({ color: themeColour(cursorColourFor(held.connectionId)) })
       .stroke({ color: PALETTE.field, width: Math.max(1, 1.5 * scale) });
   }
 
@@ -311,7 +313,7 @@ const drawCard = (
       : state && isFailing(state)
         ? PALETTE.error
         : status && status !== "idle"
-          ? STATUS_COLOUR[status]
+          ? themeColour(STATUS_COLOUR[status])
           : PALETTE.nodeStroke;
 
     graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
@@ -455,7 +457,7 @@ const renderStatusBadges = (
     // ONE colour for the run, from the level rather than from each badge — that is
     // what makes three reds read as one claim about the node instead of three
     // badges that happen to match.
-    const colour = badgeLevelColour(group.level);
+    const colour = themeColour(badgeLevelColour(group.level));
 
     /*
      * Drawn RIGHT to left, so the leftmost disc ends up on top.

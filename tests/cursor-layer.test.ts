@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { interpolatedAt } from "@/render/cursor-layer";
-import { CURSOR_COLOURS, cursorColourFor } from "@/shared/lib/palette";
+import { CURSOR_COLOURS, cursorColourFor } from "@/shared/lib/colours";
 
 /**
  * The smoothing, and the colour that has to agree with the roster.

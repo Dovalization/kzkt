@@ -8,8 +8,8 @@ import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
+import { cssVar, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
-import { toCssColour, TRACK_COLOUR } from "@/shared/lib/palette";
 import { writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { useInteraction } from "./interaction-provider";
@@ -117,7 +117,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
           align="center"
           className="w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
           arrowClassName="hidden"
-          style={{ borderColor: toCssColour(TRACK_COLOUR[worst]) }}
+          style={{ borderColor: cssVar(TRACK_COLOUR[worst]) }}
         >
           {tracks.map((track) => (
             <TrackRow key={track.kind} track={track} />
@@ -143,7 +143,7 @@ const worseOf = (
 
 function TrackRow({ track }: { track: FlowTrack }) {
   const level = trackLevel(track);
-  const colour = toCssColour(TRACK_COLOUR[level]);
+  const colour = cssVar(TRACK_COLOUR[level]);
   const detail = LEVEL_DETAIL[level]?.(track);
 
   // Eye for a read, pencil for a write — the same shorthand a file browser

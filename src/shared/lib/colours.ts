@@ -2,83 +2,40 @@ import type { BadgeLevel } from "@/board/node-badges";
 import type { Severity } from "@/registry/rule";
 
 /**
- * Board colours in one place, because a hex literal repeated across three
- * layers is a colour scheme nobody can change.
+ * What colour means what, as theme tokens rather than values.
+ *
+ * Nothing here holds a colour any more. A status, a severity, a badge level and
+ * a person's cursor each name a token, and the two halves of the app resolve
+ * that name their own way: the frame hands the browser a `var()` or wears a
+ * Tailwind class, `render/theme.ts` hands Pixi an integer.
+ *
+ * That split is the point. This file used to hold 31 integers for the canvas
+ * while `globals.css` held 23 hex strings for the frame, the two matched by
+ * hand and drifting where nobody looked -- the label colour and
+ * `--muted-foreground` were meant to be one idea and sat a factor of two apart
+ * in contrast, which is how the app's explanatory prose ended up under the WCAG
+ * bar while the board's identical role cleared it. Values live in
+ * `globals.css` now, once.
+ *
+ * The REASONING stays here, because it is about meaning rather than about a
+ * hex: why the ramp runs green to red, why `down` breaks it, why an async edge
+ * is off the severity axis entirely. A token name cannot carry an argument.
  */
-export const PALETTE = {
-  field: 0x0a0f1a,
-  gridMajor: 0x38bdf8,
-  gridMinor: 0x1f4a63,
-  nodeFill: 0x132131,
-  /**
-   * The header band, a step lighter than the face it sits on.
-   *
-   * Lighter rather than darker because the band is the one part of a node that
-   * never changes — a raised strip reads as the card's own frame, where a
-   * recessed one reads as a well that something is displayed in, which is what
-   * the utilisation track below it actually is.
-   */
-  nodeHeader: 0x1b2e42,
-  nodeStroke: 0x2b6c8f,
-  nodeSelected: 0x7dd3fc,
-  /**
-   * A group's flat panel — behind its member nodes on the z = 0 plane, so it
-   * has to read as a wash rather than a face. Between `field` and `nodeFill`
-   * rather than matching either: brighter than the field it sits on, dimmer
-   * than the nodes it sits behind, so the overlap never reads as a second
-   * node. `nodeSelected` doubles as a group's selected stroke too — one
-   * selection colour across the board, not a second one invented for a
-   * second kind of thing.
-   */
-  groupFill: 0x101c2c,
-  groupStroke: 0x2c5674,
-  marquee: 0x38bdf8,
-  stepperFill: 0x1c3348,
-  stepperMark: 0x9fd8f2,
-  portIn: 0x38bdf8,
-  portOut: 0x7dd3fc,
-  /**
-   * An edge's own line — the pipe, not the traffic on it.
-   *
-   * It was also `FLOW_COLOUR.read`, one value on purpose so a read-only path
-   * looked like a path with no segment distinction at all. That pairing is
-   * gone: a track's colour is how its traffic is FARING now, and the kinds
-   * are told apart by weave and position instead. This is only the line again.
-   */
-  edge: 0x5eb3d6,
-  label: 0xdbeafe,
-  labelDim: 0x8fa9c4,
-  /**
-   * The unfilled part of a utilisation bar — near enough to the field colour to
-   * read as a hole punched through the face.
-   *
-   * It used to be a half-step down from `nodeFill` and, with the header band
-   * added above it, that stopped working: three values within a few points of
-   * each other on one face, and the one that had to read as a WELL was the
-   * least distinct of them. An 11% bar looked like a green chip floating on the
-   * node rather than a meter with 89% left to go.
-   */
-  meterTrack: 0x070c15,
-  /**
-   * The gauge's fill. One colour at every level, because the gauge answers one
-   * question: how full. It used to take the status colour, which made it answer
-   * two — and status is already on the outline and now on a header glyph, so the
-   * gauge was the third copy and the only one whose meaning was ambiguous.
-   */
-  gauge: 0x6fd3e8,
-  /**
-   * The failing badge, and the glyph knocked out of it.
-   *
-   * `--destructive` and `--destructive-foreground` to the digit. The board and
-   * the frame are two views of one number, and disagreeing about what red
-   * means would make a reader check which surface they were looking at.
-   */
-  error: 0xe07070,
-  errorGlyph: 0x0c0e1a,
-} as const;
 
-/** A packed colour as CSS, for the frame that has to agree with the canvas. */
-export const toCssColour = (value: number): string => `#${value.toString(16).padStart(6, "0")}`;
+/**
+ * A token as a CSS reference, for the frame.
+ *
+ * This replaced `toCssColour`, which took the canvas's integer and rebuilt a
+ * hex string from it at render time -- the frame reaching into a numeric
+ * palette because the colour it wanted had no token. Now the token IS the
+ * value, and both halves resolve it their own way: the frame hands the browser
+ * a `var()`, the board hands Pixi an integer through `render/theme.ts`.
+ *
+ * A `var()` rather than a Tailwind class because most of these are chosen at
+ * runtime -- a status, a severity, a person's cursor -- and a class name
+ * assembled from a variable is a class Tailwind never generated.
+ */
+export const cssVar = (token: string): string => `var(--${token})`;
 
 /**
  * Blend two packed colours, `0` all `from` and `1` all `to`.
@@ -115,7 +72,7 @@ export const mixColour = (from: number, to: number, amount: number): number => {
  * who are never told anybody's name (`visibleTo`) and so are always relying on
  * colour alone.
  */
-export const CURSOR_COLOURS = [0xff79c6, 0xffa657, 0xf2e05e, 0x5ee89b, 0xb388ff] as const;
+export const CURSOR_COLOURS = ["cursor-1", "cursor-2", "cursor-3", "cursor-4", "cursor-5"] as const;
 
 /**
  * Which colour a connection gets — stable for as long as the socket lives, and
@@ -127,7 +84,7 @@ export const CURSOR_COLOURS = [0xff79c6, 0xffa657, 0xf2e05e, 0x5ee89b, 0xb388ff]
  * and total, because the canvas and the roster both call it and a disagreement
  * would put someone's avatar in one colour and their pointer in another.
  */
-export const cursorColourFor = (connectionId: string): number => {
+export const cursorColourFor = (connectionId: string): string => {
   const total = [...connectionId].reduce(
     (sum, character) => sum + (character.codePointAt(0) ?? 0),
     0,
@@ -158,12 +115,12 @@ export const STATUS_COLOUR = {
    * 161 puts it mid-band: unmistakably present, and still the only status on the ramp that
    * carries no warning, because it is a slate rather than a hue.
    */
-  idle: 0x94a3b8,
-  healthy: 0x34d399,
-  queueing: 0xfbbf24,
-  shedding: 0xfb923c,
-  saturated: 0xf87171,
-  down: 0x8b5cf6,
+  idle: "status-idle",
+  healthy: "status-healthy",
+  queueing: "status-queueing",
+  shedding: "status-shedding",
+  saturated: "status-saturated",
+  down: "status-down",
 } as const;
 
 /**
@@ -218,7 +175,7 @@ export const TRACK_COLOUR = {
  * keeps its own tokens: they are different surfaces, and the panel's dot never
  * sits next to a badge.
  */
-export const SEVERITY_COLOUR: Record<Severity, number> = {
+export const SEVERITY_COLOUR: Record<Severity, string> = {
   error: STATUS_COLOUR.saturated,
   warn: STATUS_COLOUR.queueing,
   info: STATUS_COLOUR.idle,
@@ -243,9 +200,9 @@ export const SEVERITY_COLOUR: Record<Severity, number> = {
  * at `error` and a node losing requests are both "red" in the one sense the ramp
  * encodes. The glyph is what separates them, not the hue.
  */
-export const badgeLevelColour = (level: BadgeLevel): number => LEVEL_COLOUR[level];
+export const badgeLevelColour = (level: BadgeLevel): string => LEVEL_COLOUR[level];
 
-const LEVEL_COLOUR: Record<BadgeLevel, number> = {
+const LEVEL_COLOUR: Record<BadgeLevel, string> = {
   down: STATUS_COLOUR.down,
   lost: STATUS_COLOUR.saturated,
   refused: STATUS_COLOUR.shedding,

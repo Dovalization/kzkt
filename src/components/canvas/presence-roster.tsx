@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { otherUsersInRoom } from "@/realtime/store";
+import { cssVar, cursorColourFor } from "@/shared/lib/colours";
 import { initialsFrom } from "@/shared/lib/initials";
-import { cursorColourFor, toCssColour } from "@/shared/lib/palette";
 
 import { useRealtime } from "./realtime-provider";
 
@@ -120,7 +120,7 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
     <TooltipProvider>
       <AvatarGroup data-size="sm" className="mr-1">
         {others.slice(0, SHOWN).map((participant) => {
-          const colour = toCssColour(cursorColourFor(participant.connectionId));
+          const colour = cssVar(cursorColourFor(participant.connectionId));
           const name = participant.name ?? null;
 
           return (

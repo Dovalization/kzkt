@@ -1,21 +1,23 @@
 /**
- * The board's colours, resolved from the theme rather than defined twice.
+ * The theme, and the seam that reads it.
  *
- * Pixi wants an integer and CSS wants a string, and that difference is how the
- * palette ended up written down in both worlds and matched by hand: 31 numbers
- * in `shared/lib/palette.ts` against 23 hex tokens in `globals.css`, with
- * `toCssColour` converting between them at twenty call sites in the frame. The
- * two drifted where nobody was looking — `--muted-foreground` and
- * `PALETTE.labelDim` were meant to be one idea and sat a factor of two apart in
- * contrast.
+ * One place, because the app kept its look in two and had to keep them in step
+ * by hand. Colours were 31 integers in `shared/lib/colours.ts` for Pixi against
+ * 23 hex tokens in `globals.css` for the frame, with `toCssColour` converting
+ * at twenty call sites; the typeface was two copies of a family string in
+ * `render/` that no CSS token could reach. Both drifted where nobody looked --
+ * `--muted-foreground` and the canvas's label colour were meant to be one idea
+ * and sat a factor of two apart in contrast.
  *
- * `globals.css` is the source now. This reads it and hands Pixi its integers,
- * which is the same trade `board-font.ts` already makes for the typeface: the
- * DOM knows, `render/` is allowed to ask, and no pure context has to.
+ * `globals.css` is the source. This resolves it: a colour becomes the integer
+ * Pixi wants, a family becomes the string a `TextStyle` wants, and the sizes the
+ * board draws at live beside them rather than as literals scattered through the
+ * layers.
  *
- * Safe to do here and nowhere else. No context under the ESLint fence imports
- * the palette — only `render/`, which is impure by declaration, and
- * `components/`, which will reach these through Tailwind classes instead.
+ * Here rather than in `shared/` because reading the cascade needs a document,
+ * and `render/` is impure by declaration. No context under the ESLint fence
+ * imports any of this -- only `render/` and `components/`, and the frame reaches
+ * the same tokens through Tailwind classes.
  */
 
 /**
@@ -73,4 +75,131 @@ export const themeColour = (token: string): number => {
  */
 export const forgetThemeColours = (): void => {
   resolved.clear();
+};
+
+/**
+ * Resolved from the CSS custom property rather than written here, because
+ * `next/font` mints a hashed family name at build time that no source file can
+ * name. `--font-mono-loaded` is set on `<html>` by `layout.tsx`.
+ *
+ * Read once per call rather than cached: it is only asked for while building a
+ * `Text`, and a stale answer here is the exact bug this file exists to avoid.
+ */
+export const themeFont = (): string => {
+  if (typeof document === "undefined") return FALLBACK;
+
+  const loaded = getComputedStyle(document.documentElement)
+    .getPropertyValue("--font-mono-loaded")
+    .trim();
+
+  return loaded ? `${loaded}, ${FALLBACK}` : FALLBACK;
+};
+
+/**
+ * Terminal generic included, which the old constants lacked — without one, a
+ * browser that resolves neither family falls to Pixi's own `TextStyle` default
+ * of `Arial`, silently and on a different metric.
+ */
+const FALLBACK = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+
+/**
+ * Block until the faces are actually usable.
+ *
+ * Pixi caches text TWICE and neither cache watches fonts. `CanvasTextMetrics`
+ * keys ascent and descent on the CSS font string; `AbstractTextSystem` keys the
+ * rendered texture on content, style and resolution. The font NAME is in both
+ * keys — its READINESS is in neither, and nothing calls `clearMetrics()`.
+ *
+ * So a single `Text` built before the face resolves caches the fallback's
+ * metrics under a key that never changes again, for strings like `Replicas` and
+ * `Usage` that every node on the board holds at once. The cards would size to
+ * one font and draw in another, for the rest of the session.
+ *
+ * `document.fonts.ready` is the whole fix, and it belongs here rather than at
+ * each call site: `createBoardView` runs before any `Text` exists, which is the
+ * only moment where waiting costs nothing and covers everything.
+ */
+export const waitForTheme = async (): Promise<void> => {
+  if (typeof document === "undefined") return;
+  await document.fonts.ready;
+};
+
+/**
+ * The board's own colours, each resolved from its token on the way out.
+ *
+ * Getters rather than a built object, because the theme cannot be read at
+ * module scope: this file is imported during SSR where there is no document,
+ * and eagerly resolving would throw before the app rendered a frame. A getter
+ * asks at draw time, by which point `waitForTheme` has run and the cache above
+ * makes the second ask free.
+ *
+ * `error` and `errorGlyph` point at `--destructive` and its foreground rather
+ * than at canvas tokens of their own. They were already those exact values,
+ * matched by hand; naming the token is what stops them drifting apart the way
+ * the label colours did.
+ */
+export const PALETTE = {
+  get field() {
+    return themeColour("canvas-field");
+  },
+  get gridMajor() {
+    return themeColour("canvas-grid-major");
+  },
+  get gridMinor() {
+    return themeColour("canvas-grid-minor");
+  },
+  get nodeFill() {
+    return themeColour("canvas-node-fill");
+  },
+  get nodeHeader() {
+    return themeColour("canvas-node-header");
+  },
+  get nodeStroke() {
+    return themeColour("canvas-node-stroke");
+  },
+  get nodeSelected() {
+    return themeColour("canvas-node-selected");
+  },
+  get groupFill() {
+    return themeColour("canvas-group-fill");
+  },
+  get groupStroke() {
+    return themeColour("canvas-group-stroke");
+  },
+  get marquee() {
+    return themeColour("canvas-marquee");
+  },
+  get stepperFill() {
+    return themeColour("canvas-stepper-fill");
+  },
+  get stepperMark() {
+    return themeColour("canvas-stepper-mark");
+  },
+  get portIn() {
+    return themeColour("canvas-port-in");
+  },
+  get portOut() {
+    return themeColour("canvas-port-out");
+  },
+  get edge() {
+    return themeColour("canvas-edge");
+  },
+  get label() {
+    return themeColour("canvas-label");
+  },
+  get labelDim() {
+    return themeColour("canvas-label-dim");
+  },
+  get meterTrack() {
+    return themeColour("canvas-meter-track");
+  },
+  get gauge() {
+    return themeColour("canvas-gauge");
+  },
+  get error() {
+    return themeColour("destructive");
+  },
+  get errorGlyph() {
+    return themeColour("destructive-foreground");
+  },
 };

@@ -6,7 +6,7 @@ import { RotateCwFadingClock } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
-import { MODE_COLOUR, SEVERITY_COLOUR, toCssColour } from "@/shared/lib/palette";
+import { cssVar, MODE_COLOUR, SEVERITY_COLOUR } from "@/shared/lib/colours";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
@@ -97,7 +97,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
   const panel =
     finding !== undefined
       ? {
-          colour: toCssColour(SEVERITY_COLOUR[finding.severity]),
+          colour: cssVar(SEVERITY_COLOUR[finding.severity]),
           title: finding.title,
           // `message` and not `explain`. The claim about THIS design is what a
           // hover is for; the paragraph that teaches is four lines long and the
@@ -105,7 +105,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
           body: finding.message,
         }
       : {
-          colour: toCssColour(MODE_COLOUR),
+          colour: cssVar(MODE_COLOUR),
           title: "Asynchronous",
           body: "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path.",
         };

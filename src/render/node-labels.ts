@@ -9,10 +9,10 @@ import {
   stepperLayout,
 } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
+import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
-import { PALETTE, STATUS_COLOUR } from "@/shared/lib/palette";
 
-import { boardFont } from "./board-font";
+import { PALETTE, themeColour, themeFont } from "./theme";
 
 import type { HeldNode, RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
@@ -55,23 +55,23 @@ export interface NodeLabels {
 }
 
 const body = (fill: number, size: number) =>
-  new Text({ text: "", style: { fill, fontFamily: boardFont(), fontSize: size } });
+  new Text({ text: "", style: { fill, fontFamily: themeFont(), fontSize: size } });
 
 const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
     name: new Text({
       text: "",
-      style: { fill: PALETTE.label, fontFamily: boardFont(), fontSize: 13, fontWeight: "700" },
+      style: { fill: PALETTE.label, fontFamily: themeFont(), fontSize: 13, fontWeight: "700" },
     }),
     replicas: new Text({
       text: "",
-      style: { fill: PALETTE.labelDim, fontFamily: boardFont(), fontSize: 13 },
+      style: { fill: PALETTE.labelDim, fontFamily: themeFont(), fontSize: 13 },
     }),
     meter: body(PALETTE.label, 10),
     // Dark on a bright disc, like the badge glyphs and the cursor chip.
     holder: new Text({
       text: "",
-      style: { fill: PALETTE.errorGlyph, fontFamily: boardFont(), fontSize: 8, fontWeight: "700" },
+      style: { fill: PALETTE.errorGlyph, fontFamily: themeFont(), fontSize: 8, fontWeight: "700" },
     }),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
@@ -91,7 +91,7 @@ const buildLabels = (): NodeLabels => {
               text: "",
               style: {
                 fill: PALETTE.label,
-                fontFamily: boardFont(),
+                fontFamily: themeFont(),
                 fontSize: 11,
                 fontWeight: "700",
               },
@@ -253,7 +253,7 @@ export const renderLabels = (
       // than asking a reader to decode the percentage against a threshold they cannot
       // see. Every other row stays neutral — this is the one figure that IS the status.
       value.style.fill =
-        row?.label === "usage" && state ? STATUS_COLOUR[state.status] : PALETTE.label;
+        row?.label === "usage" && state ? themeColour(STATUS_COLOUR[state.status]) : PALETTE.label;
     });
   });
 };

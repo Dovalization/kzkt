@@ -7,8 +7,8 @@ import { Check, DollarSign, Target, X } from "lucide-react";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { gradeSlos } from "@/scenario/slo";
+import { cssVar, SEVERITY_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
 import { formatLatency } from "@/shared/lib/format";
-import { SEVERITY_COLOUR, STATUS_COLOUR, toCssColour } from "@/shared/lib/palette";
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
@@ -112,9 +112,7 @@ export function ScenarioLog() {
           <span
             className="shrink-0 font-mono text-sm tabular-nums"
             style={{
-              color: toCssColour(
-                isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error,
-              ),
+              color: cssVar(isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error),
             }}
           >
             {met}/{gradable}
@@ -260,7 +258,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const colour =
     reading.status === "not-modelled"
       ? undefined
-      : toCssColour(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error);
+      : cssVar(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error);
 
   return (
     <div className="flex items-baseline gap-2 text-sm">
@@ -306,7 +304,7 @@ function VerdictSummary({ verdict }: { verdict: Verdict }) {
         </span>
         <span
           className="font-mono text-sm tabular-nums"
-          style={{ color: toCssColour(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error) }}
+          style={{ color: cssVar(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error) }}
         >
           {latest.met}/{latest.gradable}
         </span>

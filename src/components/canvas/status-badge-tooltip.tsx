@@ -4,8 +4,8 @@ import { type RefObject } from "react";
 
 import { type StatusBadge, statusBadgeGroupsFor } from "@/board/node-badges";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { badgeLevelColour, cssVar } from "@/shared/lib/colours";
 import { capitaliseLabel } from "@/shared/lib/format";
-import { badgeLevelColour, toCssColour } from "@/shared/lib/palette";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
@@ -109,7 +109,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
 
   // ONE colour for the panel, from the group's level — the same value the run of
   // discs was filled with, so the border and the badges that raised it agree.
-  const colour = toCssColour(badgeLevelColour(group.level));
+  const colour = cssVar(badgeLevelColour(group.level));
 
   return (
     <TooltipProvider>

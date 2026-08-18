@@ -24,7 +24,7 @@ import {
 } from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
-import { PALETTE } from "@/shared/lib/palette";
+import { themeColour } from "./theme";
 
 import type { Point } from "@/board/projection";
 import type { Archetype, ComponentDef } from "@/registry/component";
@@ -237,7 +237,14 @@ const buildIcon = (key: string, markup: string): Graphics | undefined => {
 export interface ResolvedIcon {
   name: string;
   node: IconNode;
-  colour: number;
+  /**
+   * A theme token, not a resolved colour. `rowIconFor` answers a question about
+   * a figure -- which glyph, how big -- and that answer is the same with or
+   * without a document; resolving here would make it need one, and a card's
+   * figure list is decided in `board/`, tested headlessly, long before a
+   * renderer exists.
+   */
+  colour: string;
   /** `DEFAULT_STROKE_WIDTH` unless a badge resolver set `BADGE_STROKE_WIDTH`. */
   strokeWidth?: number;
   /**
@@ -319,7 +326,7 @@ export const renderIcons = <TSubject extends { id: string }>(
     if (!container) return;
 
     const strokeWidth = icon.strokeWidth ?? DEFAULT_STROKE_WIDTH;
-    const key = `${icon.name}:${icon.colour.toString(16)}:${strokeWidth.toString()}`;
+    const key = `${icon.name}:${icon.colour}:${strokeWidth.toString()}`;
     const existing = pool.get(id);
 
     // A slot whose icon changed keeps its key and needs new geometry.
@@ -330,7 +337,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 
     const built =
       pool.get(id)?.graphics ??
-      buildIcon(key, svgFor(icon.name, icon.node, icon.colour, strokeWidth));
+      buildIcon(key, svgFor(icon.name, icon.node, themeColour(icon.colour), strokeWidth));
     if (!built) return;
 
     const entry = pool.get(id) ?? { key, graphics: built };
@@ -395,7 +402,7 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
  * not change with how it is doing, so the whole board draws these in one tint.
  */
 export const typeIconFor =
-  (colour: number) =>
+  (colour: string) =>
   (renderable: RenderableLike): ResolvedIcon | undefined => {
     const { component } = renderable;
     if (!component) return undefined;
@@ -477,7 +484,7 @@ export const rowIconFor = (row: { label: string }): ResolvedIcon | undefined => 
   return {
     name: row.label,
     node,
-    colour: PALETTE.labelDim,
+    colour: "canvas-label-dim",
     ...(scale === undefined ? {} : { scale }),
   };
 };
@@ -487,7 +494,7 @@ export const rowIconFor = (row: { label: string }): ResolvedIcon | undefined => 
 const badgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
   name,
   node,
-  colour: PALETTE.errorGlyph,
+  colour: "destructive-foreground",
   strokeWidth: BADGE_STROKE_WIDTH,
 });
 
