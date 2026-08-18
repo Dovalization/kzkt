@@ -30,6 +30,17 @@ jobs:
     # timeout so much as a licence for a hung step to burn a day of minutes.
     timeout-minutes: 30
 
+    # Playwright's own image, pinned to the exact version in the lockfile.
+    # Browsers and their system libraries are baked in, which removes the
+    # `playwright install --with-deps` step entirely — and with it the apt call
+    # that hung this workflow for sixteen minutes on its first real run.
+    #
+    # The version must track `playwright` in package.json. A mismatch is not a
+    # build error: the package looks for a browser build the image does not
+    # carry, and fails at the first story instead.
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+
     services:
       # Matches `compose.yaml`, including the major version: a CI server ahead
       # of production is how you find out in a deploy that you used something
@@ -40,8 +51,6 @@ jobs:
           POSTGRES_USER: kzkt
           POSTGRES_PASSWORD: kzkt
           POSTGRES_DB: kzkt_dev
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U kzkt -d kzkt_dev"
           --health-interval 2s
@@ -50,8 +59,6 @@ jobs:
 
       redis:
         image: redis:8-alpine
-        ports:
-          - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 2s
@@ -66,8 +73,11 @@ jobs:
       AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
       AUTH_GITHUB_ID: ci
       AUTH_GITHUB_SECRET: ci
-      DATABASE_URL: postgres://kzkt:kzkt@localhost:5432/kzkt_dev
-      REDIS_URL: redis://localhost:6379
+      # `postgres` and `redis`, not `localhost`: the job runs INSIDE a
+      # container now, so a service is addressed by its label on the shared
+      # network rather than through a port mapped onto the runner's host.
+      DATABASE_URL: postgres://kzkt:kzkt@postgres:5432/kzkt_dev
+      REDIS_URL: redis://redis:6379
 
     steps:
       - uses: actions/checkout@v5
@@ -87,15 +97,19 @@ jobs:
       # has no way to run an init script — so the one database it makes that the
       # image does not is created here instead. The shadow database is skipped:
       # only `prisma migrate dev` wants one, and CI only ever deploys migrations.
+      # `prisma db execute` rather than `psql`, which the Playwright image does
+      # not carry — and installing a Postgres client would put back the apt
+      # call this image was chosen to remove. It reads its datasource from
+      # `prisma.config.ts`, so the URL arrives as the env var above.
       - name: Create the test database
-        run: psql "$DATABASE_URL" -c 'CREATE DATABASE kzkt_test'
+        run: echo 'CREATE DATABASE kzkt_test' | pnpm exec prisma db execute --stdin
 
       # `pnpm check` migrates `kzkt_dev` through `prebuild`. Nothing migrates
       # the one `test:db` truncates, so it is done here.
       - name: Migrate the test database
         run: pnpm exec prisma migrate deploy
         env:
-          DATABASE_URL: postgres://kzkt:kzkt@localhost:5432/kzkt_test
+          DATABASE_URL: postgres://kzkt:kzkt@postgres:5432/kzkt_test
 
       # `tests/setup-db.ts` loads this file explicitly and refuses to run if it
       # is missing or names the same database as the live one — the suite
@@ -103,8 +117,8 @@ jobs:
       - name: Write .env.test
         run: |
           {
-            echo 'DATABASE_URL="postgres://kzkt:kzkt@localhost:5432/kzkt_test"'
-            echo 'REDIS_URL="redis://localhost:6379/1"'
+            echo 'DATABASE_URL="postgres://kzkt:kzkt@postgres:5432/kzkt_test"'
+            echo 'REDIS_URL="redis://redis:6379/1"'
           } > .env.test
 
       - name: Check
@@ -112,36 +126,6 @@ jobs:
 
       - name: Database suite
         run: pnpm test:db
-
-      # Cached on the resolved Playwright version rather than the lockfile
-      # hash, so an unrelated dependency bump does not re-download 95MB.
-      - name: Resolve the Playwright version
-        id: playwright
-        run: echo "version=$(pnpm ls playwright --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].devDependencies.playwright.version))')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      # One step rather than a cache-hit/miss pair, and bounded.
-      #
-      # `--with-deps` shells out to apt before it fetches anything, and apt
-      # waiting on a prompt is a hang rather than a failure — the first run
-      # here sat on this step for sixteen minutes and would have sat there for
-      # six hours. `DEBIAN_FRONTEND` is what stops it asking, and the timeout
-      # is what turns a hang back into a red build if it ever asks again.
-      #
-      # It runs on a cache hit too. The download is what the cache saves; the
-      # system libraries live outside `~/.cache` and are not restored with it,
-      # so skipping this when the browser is cached leaves a browser that
-      # cannot start.
-      - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
-        timeout-minutes: 10
-        env:
-          DEBIAN_FRONTEND: noninteractive
 
       - name: Story suite
         run: pnpm test:stories
