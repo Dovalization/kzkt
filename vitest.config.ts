@@ -104,6 +104,20 @@ export default defineConfig({
           storybookTest({
             configDir: fileURLToPath(new URL("./.storybook", import.meta.url)),
             storybookScript: "pnpm storybook --ci",
+            /*
+             * Where a failing story can be opened.
+             *
+             * The failure output prints a link to the story, and it defaults to
+             * `localhost:6006` — right on a laptop, useless in CI, where no
+             * Storybook is running. `SB_URL` points at the published one; the
+             * app serves it at `/storybook` (`next.config.ts`).
+             *
+             * Spread rather than passed as `undefined`, because
+             * `exactOptionalPropertyTypes` makes an explicit `undefined`
+             * different from an absent key — and absent is what restores the
+             * localhost default a laptop wants.
+             */
+            ...(process.env.SB_URL && { storybookUrl: process.env.SB_URL }),
           }),
         ],
         test: {

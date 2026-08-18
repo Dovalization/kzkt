@@ -16,6 +16,24 @@ import type { StorybookConfig } from "@storybook/nextjs-vite";
  */
 const stub = (name: string) => fileURLToPath(new URL(`./stubs/${name}.ts`, import.meta.url));
 
+/**
+ * Where a built Storybook is served from, as a `<base>` tag.
+ *
+ * `storybook build` emits RELATIVE asset paths on purpose — the Vite builder
+ * hardcodes `base: './'` so a build can be dropped in any subfolder. That
+ * works when the page is a directory URL and fails when it is not: served at
+ * `/storybook`, `./sb-manager/runtime.js` resolves against `/` and every asset
+ * 404s, which renders a blank page with a correct title.
+ *
+ * A `<base>` tag fixes it in the browser's own terms rather than by rewriting
+ * the emitted paths, so the app can serve the design system at a clean
+ * `/storybook` instead of `/storybook/index.html`.
+ *
+ * Production only. `storybook dev` serves from the root of its own port, where
+ * this would send every asset request to a `/storybook/` that does not exist.
+ */
+const basePath = process.env.NODE_ENV === "production" ? '<base href="/storybook/" />' : "";
+
 const config: StorybookConfig = {
   // `src/stories/`, not colocated with each component — the same convention
   // arch-type uses, and the glob still matches it since it is under `src/`.
@@ -35,6 +53,8 @@ const config: StorybookConfig = {
     name: "@storybook/nextjs-vite",
     options: {},
   },
+  managerHead: (head) => `${basePath}${head}`,
+  previewHead: (head) => `${basePath}${head}`,
   /**
    * Three modules that cannot exist in a browser, replaced by stand-ins.
    *

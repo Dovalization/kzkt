@@ -12,7 +12,7 @@
     "dev:realtime": "tsx --tsconfig tsconfig.scripts.json scripts/dev-realtime.ts",
     "predev": "prisma generate && pnpm build:registry",
     "build": "next build",
-    "prebuild": "prisma generate && prisma migrate deploy && pnpm build:registry",
+    "prebuild": "prisma generate && prisma migrate deploy && pnpm build:registry && pnpm build-storybook",
     "build:registry": "tsx scripts/build-registry.ts",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -24,12 +24,12 @@
     "test:watch": "vitest --project node --project dom",
     "check:style-rules": "tsx scripts/check-code-style.ts",
     "precheck": "prisma generate && pnpm build:registry",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build-storybook && pnpm build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
     "prepare": "husky",
     "test:db": "vitest run --project db",
     "test:stories": "vitest run --project stories",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build -o public/storybook"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

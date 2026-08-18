@@ -6,6 +6,11 @@ pnpm-lock.yaml
 # Generated — the codegen and prettier would fight over the formatting forever.
 src/registry/generated.ts
 
+# Built Storybook, written here so the app can serve it at `/storybook`. It is
+# generated on every build, so formatting it is undone within seconds — and its
+# bundles are minified, which prettier would happily spend a minute expanding.
+public/storybook/
+
 # Deliberately malformed. These fixtures exist to fail parsing, which is exactly
 # what prettier objects to.
 tests/fixtures/broken/

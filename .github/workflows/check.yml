@@ -78,6 +78,12 @@ jobs:
       # network rather than through a port mapped onto the runner's host.
       DATABASE_URL: postgres://kzkt:kzkt@postgres:5432/kzkt_dev
       REDIS_URL: redis://redis:6379
+      # Where a failing story can be opened. The app serves Storybook at
+      # `/storybook`, so this is that deployment's URL plus that path — set as
+      # a repository variable rather than hardcoded, because it does not exist
+      # until the app is deployed. Unset, the link falls back to localhost,
+      # which is right on a laptop and useless here.
+      SB_URL: ${{ vars.SB_URL }}
 
     steps:
       - uses: actions/checkout@v5

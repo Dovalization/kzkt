@@ -87,7 +87,10 @@ export default defineConfig([
     "node_modules/**",
     "next-env.d.ts",
     "src/registry/generated.ts",
-    "storybook-static/**",
+    // Built Storybook. It lives under `public/` so the app can serve it at
+    // `/storybook`, which puts a few megabytes of minified bundle inside the
+    // linted tree — every rule here fires on it, none of them usefully.
+    "public/storybook/**",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,

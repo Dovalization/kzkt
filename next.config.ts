@@ -23,6 +23,49 @@ const nextConfig: NextConfig = {
    * exactly what verifying the owner/editor/viewer split needs.
    */
   allowedDevOrigins: ["127.0.0.1"],
+
+  /**
+   * Storybook ships inside the app, at `/storybook`.
+   *
+   * `pnpm build-storybook` writes into `public/`, so the deployed app serves
+   * the design system from its own origin rather than from a second project —
+   * and `proxy.ts` gates it like every other route, which is what keeps a
+   * private repo's component library private.
+   *
+   * A rewrite, so the URL stays `/storybook` rather than showing an
+   * `index.html` nobody typed. That only works because `.storybook/main.ts`
+   * injects a `<base href="/storybook/">` into the built HTML: Storybook emits
+   * RELATIVE asset paths on purpose — the Vite builder hardcodes `base: './'`
+   * so a build can be dropped in any subfolder — and on a page whose path has
+   * no trailing slash those resolve against `/` and 404. The base tag gives
+   * them the directory they expect without rewriting the emitted paths.
+   */
+  async rewrites() {
+    return [{ source: "/storybook", destination: "/storybook/index.html" }];
+  },
+
+  /**
+   * Storybook's hashed bundles, cached hard.
+   *
+   * Next serves everything in `public/` as `Cache-Control: public, max-age=0`,
+   * which is the right default for a folder whose filenames are stable — and
+   * the wrong one for three and a half megabytes whose names already carry a
+   * content hash. Without this, opening the design system revalidates every
+   * chunk on every visit.
+   *
+   * Scoped to `assets/` alone. The rest of the build — `index.html`,
+   * `index.json`, `sb-manager/runtime.js` — keeps stable names and changes in
+   * place, so caching those is how you get a stale Storybook that will not
+   * tell you why.
+   */
+  async headers() {
+    return [
+      {
+        source: "/storybook/assets/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
