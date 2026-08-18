@@ -237,10 +237,33 @@ src/
   shared/  lib/    this app's vocabulary — primitives, format, palette
            utils/  liftable anywhere — result, cn
            infra/  talks to the outside — env, prisma, auth
+  stories/       Storybook — design-system/ ui/ canvas/ app/, plus two helpers
   proxy.ts       Next 16 middleware
 registry/        components/ rules/ scenarios/ — *.yaml, compiled at build time
 prisma/          schema.prisma + migrations
+.storybook/      main.ts preview.tsx stubs/ — see below
 ```
+
+**`src/stories/` is the visual reference, and it mounts the real app.**
+`canvas/harness.tsx` wraps a story in `CanvasProviders` over a scene seeded from
+the registry corpus, so an inspector story runs an actual `solve()` rather than
+a fixture — the same argument `canvas-providers.tsx` makes for the tests. The
+scene is always `checkout.fan-out`: it retries a call with no timeout, which
+makes it the one starter that fires a rule with nothing broken by hand.
+
+`.storybook/stubs/` holds three modules that cannot exist in a browser —
+`server-only`, `@/shared/infra/prisma`, `@/shared/infra/auth`. The middle one is
+the load-bearing one: a canvas component reaches `CanvasProviders`, that nest
+imports the Server Actions it persists through, and `@prisma/adapter-pg` reads
+`Buffer` at module scope. The leaves are stubbed rather than the seventeen
+Server Actions above them, so a new action needs no new stub.
+
+**A story does not get the typefaces for free.** `next/font` mints a hashed
+family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.
+`preview.tsx` puts `fontVariables` on the document root — and it has to be the
+ROOT, because a custom property is substituted where it is DECLARED, so
+`:root`'s `--font-mono` resolves without a variable set on a descendant,
+becomes guaranteed-invalid, and the system tail never gets its turn either.
 
 **Every context is pure except at four named seams.** `storage/`, `interaction/`,
 `store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole. The
