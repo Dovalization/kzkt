@@ -204,6 +204,10 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --color-canvas-field: var(--canvas-field);
+  /* The board's two text colours, for surfaces that show a board mark in the
+     frame -- the icon gallery draws them exactly as a card does. */
+  --color-canvas-label: var(--canvas-label);
+  --color-canvas-label-dim: var(--canvas-label-dim);
 
   /*
    * The ramp, as utilities. `text-status-saturated` is what lets a panel name a

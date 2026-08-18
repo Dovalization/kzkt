@@ -53,7 +53,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const LABEL_COLOUR = "var(--canvas-label-dim)";
+/** The colour a card draws a figure's glyph in, as the class that paints it. */
+const LABEL_TONE = "text-canvas-label-dim";
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -79,12 +80,13 @@ function Tile({ name, children }: { name: string; children: ReactNode }) {
 /** A raw lucide `[tag, attrs][]`, rendered exactly as `Graphics.svg()` draws it. */
 function LucideIcon({
   node,
-  colour,
+  className,
   strokeWidth,
   size = 28,
 }: {
   node: IconNode;
-  colour: string;
+  /** A `text-*` class. The stroke follows it, so the colour arrives like any other. */
+  className?: string | undefined;
   strokeWidth?: number | undefined;
   size?: number;
 }) {
@@ -94,7 +96,11 @@ function LucideIcon({
       width={size}
       height={size}
       fill="none"
-      stroke={colour}
+      // `currentColor` is what lets a class paint an SVG: the stroke follows
+      // the element's own colour, so this takes a `text-*` class like anything
+      // else instead of a value threaded down as a prop.
+      stroke="currentColor"
+      className={className}
       strokeWidth={strokeWidth ?? 2}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -108,10 +114,10 @@ function LucideIcon({
   );
 }
 
-function IconTile({ name, node, colour }: { name: string; node: IconNode; colour: string }) {
+function IconTile({ name, node, tone }: { name: string; node: IconNode; tone: string }) {
   return (
     <Tile name={name}>
-      <LucideIcon node={node} colour={colour} />
+      <LucideIcon node={node} className={tone} />
     </Tile>
   );
 }
@@ -148,7 +154,7 @@ function BadgeTile({
       >
         <LucideIcon
           node={icon.node}
-          colour="var(--destructive-foreground)"
+          className="text-destructive-foreground"
           strokeWidth={icon.strokeWidth}
           size={BADGE_DISC_SIZE * TILE_GLYPH_RATIO}
         />
@@ -186,16 +192,16 @@ export const AllIcons: Story = {
           hint="A node's type icon, on the card face — --canvas-label-dim."
         >
           {Object.entries(BY_ARCHETYPE).map(([archetype, icon]) => (
-            <IconTile key={archetype} name={archetype} node={icon.node} colour={LABEL_COLOUR} />
+            <IconTile key={archetype} name={archetype} node={icon.node} tone={LABEL_TONE} />
           ))}
         </Section>
 
         <Section
           title="Figures"
-          hint="Body-row and fault-badge icons — PALETTE.labelDim on the card."
+          hint="Body-row and fault-badge icons — --canvas-label-dim on the card."
         >
           {Object.entries(FIGURE_ICON).map(([label, node]) => (
-            <IconTile key={label} name={label} node={node} colour={LABEL_COLOUR} />
+            <IconTile key={label} name={label} node={node} tone={LABEL_TONE} />
           ))}
         </Section>
 
