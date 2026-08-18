@@ -23,14 +23,24 @@ import { isRealtimeConfigured } from "@/shared/infra/redis";
  */
 
 /**
- * Thirty minutes, the ceiling the App Router documents.
+ * Five minutes, which is the Hobby plan's ceiling rather than a design choice.
  *
- * The scoping assumed the socket was capped short and built reconnect-and-resync
- * around that; the gate found otherwise (`docs/MILESTONE-17.md` step 0). Set
- * explicitly rather than left at the default: the reconnect cadence is a
- * property of this number, and a default that moved would change it silently.
+ * It was 1800 — thirty minutes, the number the App Router's own example uses —
+ * and that value cannot deploy: Vercel refuses the build outright with
+ * "Serverless Functions must have a maxDuration between 1 and 300 for plan
+ * hobby". Every production deploy failed on it, after a clean build, at the
+ * "Deploying outputs" step where a build log does not obviously explain itself.
+ *
+ * This returns the socket to the SHORT cap the scoping originally assumed and
+ * built reconnect-and-resync around (`docs/MILESTONE-17.md`, "Two assumptions
+ * the scoping got wrong"). Nothing has to change to accommodate it — the
+ * fallback path exists and is tested — but reconnect becomes routine rather
+ * than rare, which is what makes the recent-command buffer load-bearing again.
+ *
+ * On a paid plan this can go back up; it is a billing ceiling, not a limit of
+ * the design.
  */
-export const maxDuration = 1800;
+export const maxDuration = 300;
 
 interface RouteContext {
   params: Promise<{ designId: string }>;

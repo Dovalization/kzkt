@@ -219,6 +219,15 @@ load-bearing than the message-layer section assumes. It does not remove the fall
 that still has to exist and be tested — it changes how often it is reached. Step 1 measures the
 real behaviour before the buffer length is chosen, as already required.
 
+**Corrected again on the first production deploy (2026-08-18): the scoping was right the
+first time.** `maxDuration` is configurable past the default, but not past the PLAN — Hobby
+caps it at 300 seconds, and Vercel refuses the build rather than clamping: "Serverless
+Functions must have a maxDuration between 1 and 300 for plan hobby". Every production deploy
+had been failing on it, after a clean build, at the "Deploying outputs" step. The route is
+five minutes now, so reconnect is routine and the recent-command buffer is load-bearing
+exactly as the original scoping assumed. Nothing else changed, because the fallback path was
+built and tested regardless. A paid plan lifts the ceiling; it is billing, not design.
+
 **The API is `experimental_upgradeWebSocket`** from `@vercel/functions`, which needs the `ws`
 package present. It is an ordinary route handler returning the upgrade, which is exactly the
 shape the auth argument for choosing Vercel assumed — so that argument survives contact with
