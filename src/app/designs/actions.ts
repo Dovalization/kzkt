@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { Design } from "@/design/design";
 import { Command } from "@/design/history";
-import { createSeedDesign } from "@/design/new-design";
+import { NewDesign, newDesignFrom } from "@/design/new-design";
 import * as designs from "@/design/storage/designs";
 import * as history from "@/design/storage/history";
 import { designRoleFor } from "@/design/storage/permissions";
@@ -16,7 +16,6 @@ import { currentUser } from "@/shared/infra/auth";
 import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import { WorkloadSpec } from "@/simulation/workload";
-import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { PersistedRow } from "@/design/store";
 
@@ -45,19 +44,17 @@ async function requireUserId(): Promise<string | null> {
   return user?.id ?? null;
 }
 
-export async function createDesign(): Promise<Result<{ id: string }>> {
+export async function createDesign(input: unknown): Promise<Result<{ id: string }>> {
   const userId = await requireUserId();
   if (!userId) return unauthorized();
 
-  // Created with a workload rather than leaving the column null and letting the
-  // canvas synthesise the same one on open. Both give a design one segment at
-  // the seed node; only one of them is a complete row.
-  const design = createSeedDesign(() => crypto.randomUUID());
-  const created = await designs.saveDesign({
-    userId,
-    design,
-    workload: createDefaultWorkload(design.nodes[0]?.id ?? ""),
-  });
+  // Re-parsed even though the dialog validates: a client is not a trust
+  // boundary, and this action is reachable whatever the UI shows.
+  const parsed = NewDesign.safeParse(input);
+  if (!parsed.success) return fail("That does not look like a new design.", 400);
+
+  const { design, workload } = newDesignFrom(parsed.data, () => crypto.randomUUID());
+  const created = await designs.saveDesign({ userId, design, workload });
   if (designs.isSaveFailure(created)) return fail("Could not create the design.", 500);
 
   revalidatePath("/designs");
