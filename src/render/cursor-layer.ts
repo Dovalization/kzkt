@@ -3,7 +3,7 @@ import { Text } from "pixi.js";
 import { type Point, type Projector } from "@/board/projection";
 import { cursorColourFor } from "@/shared/lib/colours";
 
-import { PALETTE, themeColour, themeFont } from "./theme";
+import { PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
 
 import type { Container, Graphics } from "pixi.js";
 
@@ -105,7 +105,12 @@ const isTravelling = (cursor: PooledCursor, timestamp: number) =>
 const buildLabel = () =>
   new Text({
     text: "",
-    style: { fill: PALETTE.errorGlyph, fontFamily: themeFont(), fontSize: 10, fontWeight: "700" },
+    style: {
+      fill: PALETTE.errorGlyph,
+      fontFamily: themeFont(),
+      fontSize: TEXT_SIZE.cursorChip,
+      fontWeight: "700",
+    },
   });
 
 /**

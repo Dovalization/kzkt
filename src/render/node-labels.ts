@@ -12,7 +12,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
-import { PALETTE, themeColour, themeFont } from "./theme";
+import { PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
 
 import type { HeldNode, RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
@@ -61,17 +61,27 @@ const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
     name: new Text({
       text: "",
-      style: { fill: PALETTE.label, fontFamily: themeFont(), fontSize: 13, fontWeight: "700" },
+      style: {
+        fill: PALETTE.label,
+        fontFamily: themeFont(),
+        fontSize: TEXT_SIZE.nodeName,
+        fontWeight: "700",
+      },
     }),
     replicas: new Text({
       text: "",
-      style: { fill: PALETTE.labelDim, fontFamily: themeFont(), fontSize: 13 },
+      style: { fill: PALETTE.labelDim, fontFamily: themeFont(), fontSize: TEXT_SIZE.nodeName },
     }),
-    meter: body(PALETTE.label, 10),
+    meter: body(PALETTE.label, TEXT_SIZE.nodeMeter),
     // Dark on a bright disc, like the badge glyphs and the cursor chip.
     holder: new Text({
       text: "",
-      style: { fill: PALETTE.errorGlyph, fontFamily: themeFont(), fontSize: 8, fontWeight: "700" },
+      style: {
+        fill: PALETTE.errorGlyph,
+        fontFamily: themeFont(),
+        fontSize: TEXT_SIZE.holderInitials,
+        fontWeight: "700",
+      },
     }),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
@@ -92,12 +102,12 @@ const buildLabels = (): NodeLabels => {
               style: {
                 fill: PALETTE.label,
                 fontFamily: themeFont(),
-                fontSize: 11,
+                fontSize: TEXT_SIZE.nodeRow,
                 fontWeight: "700",
               },
             })
-          : body(PALETTE.labelDim, 11),
-      value: body(PALETTE.label, 11),
+          : body(PALETTE.labelDim, TEXT_SIZE.nodeRow),
+      value: body(PALETTE.label, TEXT_SIZE.nodeRow),
     })),
   };
 
