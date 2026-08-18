@@ -1,5 +1,7 @@
 import "../src/app/globals.css";
 
+import { fontVariables } from "../src/app/fonts";
+
 import type { Preview } from "@storybook/nextjs-vite";
 
 /**
@@ -18,10 +20,45 @@ import type { Preview } from "@storybook/nextjs-vite";
  * does — the background is `body`'s, from the imported stylesheet, not a
  * Storybook chrome default fighting it.
  */
+/*
+ * The faces, on the ROOT — and it has to be the root.
+ *
+ * `next/font` mints a hashed family name at build time and `layout.tsx` puts it
+ * on `<html>`. Storybook renders no layout, so `--font-mono-loaded` was simply
+ * absent and every story drew in the system sans, `font-mono` included — the
+ * canvas's own typeface missing from its own reference page, quietly enough to
+ * miss.
+ *
+ * Putting the variables on a wrapper `<div>` is the obvious fix and does not
+ * work, which is worth writing down. `globals.css` declares
+ * `--font-mono: var(--font-mono-loaded), <system tail>` on `:root`, and a
+ * custom property is substituted where it is DECLARED rather than where it is
+ * used. With `--font-mono-loaded` on a descendant, `:root`'s `--font-mono` is
+ * still resolved without it, becomes guaranteed-invalid, and inherits down
+ * that way — so the system tail never gets its turn either. The two have to
+ * meet on the same element.
+ *
+ * Imperative because a decorator cannot reach outside `#storybook-root`.
+ * Declared in `src/app/fonts.ts` rather than here: a second `next/font` call
+ * mints a SECOND hashed name, which is a different font wearing the same
+ * variable.
+ */
+document.documentElement.classList.add(...fontVariables.split(" "));
+
 const preview: Preview = {
   parameters: {
     backgrounds: { disable: true },
     layout: "fullscreen",
+    /*
+     * The App Router's `useRouter`, not the Pages one.
+     *
+     * The framework mocks `next/navigation` either way, but it only mounts the
+     * app-router provider when this is set — without it, every component that
+     * calls `useRouter` throws "invariant expected app router to be mounted"
+     * at mount rather than at the call. This app has no `pages/` directory, so
+     * the choice is global rather than per-story.
+     */
+    nextjs: { appDirectory: true },
   },
   decorators: [
     (Story) => (

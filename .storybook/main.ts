@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import type { StorybookConfig } from "@storybook/nextjs-vite";
 
 /**
@@ -12,6 +14,8 @@ import type { StorybookConfig } from "@storybook/nextjs-vite";
  * pulled into a story directly. No client-boundary indirection, no
  * `next/dynamic` with `ssr: false`.
  */
+const stub = (name: string) => fileURLToPath(new URL(`./stubs/${name}.ts`, import.meta.url));
+
 const config: StorybookConfig = {
   // `src/stories/`, not colocated with each component — the same convention
   // arch-type uses, and the glob still matches it since it is under `src/`.
@@ -23,6 +27,39 @@ const config: StorybookConfig = {
     name: "@storybook/nextjs-vite",
     options: {},
   },
+  /**
+   * Three modules that cannot exist in a browser, replaced by stand-ins.
+   *
+   * A canvas component reads its stores from `CanvasProviders`, and that nest
+   * imports the Server Actions it persists through — so the whole server half
+   * of the app arrives in the bundle behind an import a story never calls.
+   * Two of these are the same aliases `vitest.config.ts` installs for the same
+   * reason; the third is the one that actually unblocks it.
+   *
+   * **`@/shared/infra/prisma` is the load-bearing one, and the diagnosis was
+   * not obvious.** `@prisma/adapter-pg` reads `Buffer` at module scope, which
+   * is a `ReferenceError` in a browser thrown before React mounts anything —
+   * the story showed a spinner forever with the failure only in the console.
+   * `server-only` never threw here at all, because the framework resolves it
+   * quietly; aliasing it alone would have looked like a fix and changed
+   * nothing.
+   *
+   * Stubbing these three leaves rather than the Server Action modules above
+   * them is deliberate — seventeen actions across three files, against one
+   * database and one session. See `stubs/prisma.ts`.
+   */
+  viteFinal: (viteConfig) => ({
+    ...viteConfig,
+    resolve: {
+      ...viteConfig.resolve,
+      alias: {
+        ...viteConfig.resolve?.alias,
+        "server-only": stub("server-only"),
+        "@/shared/infra/prisma": stub("prisma"),
+        "@/shared/infra/auth": stub("auth"),
+      },
+    },
+  }),
 };
 
 export default config;
