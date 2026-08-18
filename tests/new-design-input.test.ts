@@ -51,11 +51,13 @@ describe("what a new design accepts", () => {
 });
 
 describe("what a new design starts as", () => {
-  let next = 0;
-  const ids = () => `id-${String((next += 1))}`;
+  // A const-owned counter rather than a bare `let`: the ids have to be stable
+  // per test, so each one resets it before calling `newDesignFrom`.
+  const counter = { next: 0 };
+  const ids = () => `id-${String((counter.next += 1))}`;
 
   it("carries the name into the document, trimmed", () => {
-    next = 0;
+    counter.next = 0;
     const { design } = newDesignFrom({ title: "  Checkout path  ", rps: 2000 }, ids);
 
     expect(design.title).toBe("Checkout path");
@@ -67,7 +69,7 @@ describe("what a new design starts as", () => {
    * those two is something another client can read back.
    */
   it("pins the rate onto a workload aimed at the seed node", () => {
-    next = 0;
+    counter.next = 0;
     const { design, workload } = newDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(workload.rps).toBe(8000);
@@ -75,7 +77,7 @@ describe("what a new design starts as", () => {
   });
 
   it("starts as one client and nothing else, whatever the request said", () => {
-    next = 0;
+    counter.next = 0;
     const { design } = newDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(design.nodes).toHaveLength(1);
