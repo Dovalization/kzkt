@@ -4,9 +4,9 @@
 // but wildly misleading as a test failure.
 import "dotenv/config";
 
-import { fileURLToPath } from "node:url";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 /**

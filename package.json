@@ -100,10 +100,14 @@
       "eslint --fix",
       "prettier --write"
     ],
+    "*.ts": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
     "{src,registry}/**/*.{css,json,yaml}": [
       "prettier --write"
     ],
-    "*.{json,md,ts}": [
+    "*.{json,md}": [
       "prettier --write"
     ]
   }
