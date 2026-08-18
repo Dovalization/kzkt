@@ -60,17 +60,18 @@ const preview: Preview = {
      */
     nextjs: { appDirectory: true },
     /*
-     * Axe, reporting rather than failing.
+     * Axe, failing rather than reporting.
      *
-     * `"todo"` runs every check and surfaces what it finds without turning a
-     * violation into a red suite. That is deliberate for a first pass: this
-     * app had never been measured, so starting at `"error"` offers two bad
-     * options — a permanently failing check, or disabling rules to get green,
-     * which is the kind of overclaiming `docs/DESIGN.md` rules out.
+     * It started at `"todo"` — reporting only — because this app had never
+     * been measured and starting at `"error"` offers two bad options on a
+     * fresh backlog: a permanently red check, or disabling rules to get green.
+     * The backlog is empty now, cleared by fixing what it found rather than by
+     * editing this line, so the check can hold the line it was always meant to.
      *
-     * The destination is `"error"`, reached by fixing the backlog rather than
-     * by editing this line. A single story can already opt in ahead of the
-     * rest with `parameters: { a11y: { test: "error" } }`.
+     * A single story can still opt out with
+     * `parameters: { a11y: { test: "todo" } }` — which reports without failing,
+     * and is the honest way to land a known gap rather than turning the whole
+     * check off.
      *
      * `region` is off because it fires on every story by construction: axe
      * wants top-level content inside a landmark, and a story renders one
@@ -78,7 +79,7 @@ const preview: Preview = {
      * about the component.
      */
     a11y: {
-      test: "todo",
+      test: "error",
       config: { rules: [{ id: "region", enabled: false }] },
     },
   },

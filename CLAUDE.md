@@ -262,8 +262,8 @@ Server Actions above them, so a new action needs no new stub.
 them in headless Chromium and turns each `play` function into assertions. It is
 allow-listed out of `pnpm test` for the same reason `db` is — that script runs
 with nothing but Node, and this one needs a Playwright browser on disk. Axe runs
-with it at `test: "todo"`, reporting without failing; the open findings are in
-`ROADMAP.md`. `.github/workflows/check.yml` runs `pnpm check` plus both
+with it at `test: "error"`, so a violation fails the suite — it started at `"todo"`
+and was tightened once the backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs `pnpm check` plus both
 allow-listed suites.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed

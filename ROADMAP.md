@@ -1286,30 +1286,38 @@ are not mistaken for oversights.
   replicas, for every component at four write shares" is now asserted across the whole
   registry rather than at the examples someone thought of.
 
-- **Accessibility, measured for the first time (2026-08-18).** Axe now runs over every
-  story, at `test: "todo"` — reporting rather than failing. Starting at `"error"` on a
-  codebase nobody had measured offers two bad options: a permanently red check, or
-  disabling rules to get green, which is the overclaiming `docs/DESIGN.md` rules out. The
-  destination is `"error"`, reached by clearing this list rather than by editing that line.
+- ~~**Accessibility, measured for the first time (2026-08-18).**~~ — **measured and
+  closed the same day.** Axe runs over every story and is set to `test: "error"`: a
+  violation fails the suite, and therefore CI. It started at `"todo"` because this app had
+  never been measured and starting at `"error"` on a fresh backlog offers two bad options —
+  a permanently red check, or disabling rules to get green. The backlog was cleared by
+  fixing it rather than by editing that line.
 
-  Two findings, both in the app rather than in a story:
+  Two findings, both in the app rather than in a story.
 
-  **`aria-dialog-name` — every popover.** `PopoverContent` renders with `role="dialog"`
-  and no accessible name, so the legend, the traffic control and the findings summary all
-  announce as an unnamed dialog. One fix at `components/ui/popover.tsx` covers all of
-  them, and the convention is already there to key on: every one of these panels has a
-  `PopoverTitle`, so the popup wants `aria-labelledby` pointing at it.
+  **`aria-dialog-name` — every popover.** `PopoverContent` renders with `role="dialog"`,
+  so the legend, the traffic control, the findings summary and the comparison panel each
+  announced as an unnamed dialog. Each now carries an `aria-label`. _(An earlier draft of
+  this entry said the fix was to point `aria-labelledby` at each panel's existing
+  `PopoverTitle`. That was wrong: none of the four uses `PopoverTitle`, and none has a
+  heading at all — these panels are deliberately dense, so a visible title would have been
+  a design change rather than an accessibility fix.)_
 
-  **`color-contrast` — the destructive button.** `variant="destructive"` is
-  `bg-destructive/10 text-destructive`, which measures **4.32:1** (`#e07070` on `#3d2835`)
-  against the 4.5:1 floor. This is the variant the contrast pass of 2026-08-17 did not
-  measure: that work raised the text tiers and the status ramp, and a tinted button whose
-  background is derived from its own foreground was not in the sample. It is every Delete
-  in the app.
+  **`color-contrast` — the destructive button.** `variant="destructive"` measured
+  **4.32:1** against the 4.5 floor. The cause was not the token: `globals.css` defines
+  `dark` as `&`, so `dark:bg-destructive/20` applied unconditionally and beat the
+  `bg-destructive/10` base, putting `--destructive` on a 20% tint of itself. The `dark:`
+  overrides are gone from both `button.tsx` and `badge.tsx` and the tint is 10%.
 
-  Four more violations were artefacts of the stories themselves — unlabelled inputs, an
-  unnamed icon trigger — and are fixed. `region` is disabled outright: it fires on every
-  story by construction, since a story renders one component with no page around it.
+  This is the variant the contrast pass of 2026-08-17 did not measure — that work raised
+  the text tiers and the status ramp, and a button whose background is derived from its own
+  foreground is not a pair anybody thinks to check. Worth noting for the next measurement:
+  **Tailwind v4 composites opacity in oklab**, so an sRGB model of `bg-x/20` disagrees with
+  what axe reads off the page. Measure, do not compute.
+
+  Four further violations were artefacts of the stories themselves — unlabelled inputs, an
+  unnamed icon trigger — and are fixed. `region` stays disabled: it fires on every story by
+  construction, since a story renders one component with no page around it.
 
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the

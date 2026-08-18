@@ -183,6 +183,7 @@ export function FindingsSummary() {
       </PopoverTrigger>
 
       <PopoverContent
+        aria-label="Findings"
         side="bottom"
         align="end"
         sideOffset={8}

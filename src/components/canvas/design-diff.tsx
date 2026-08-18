@@ -211,7 +211,13 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
         </span>
       </PopoverTrigger>
 
-      <PopoverContent side="top" align="start" sideOffset={8} className="w-96 max-w-none gap-3">
+      <PopoverContent
+        aria-label="Comparison"
+        side="top"
+        align="start"
+        sideOffset={8}
+        className="w-96 max-w-none gap-3"
+      >
         <header className="flex items-baseline justify-between gap-2">
           <h3 className="min-w-0 truncate text-sm tracking-wide text-muted-foreground uppercase">
             {`Compared with ${label}`}

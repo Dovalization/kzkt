@@ -83,6 +83,7 @@ export function TrafficControl() {
       </PopoverTrigger>
 
       <PopoverContent
+        aria-label="Workload"
         side="bottom"
         align="start"
         sideOffset={8}

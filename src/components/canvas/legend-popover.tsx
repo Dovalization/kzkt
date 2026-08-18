@@ -42,7 +42,7 @@ export function LegendPopover() {
       >
         <CircleHelp aria-hidden className="size-4" />
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-72">
+      <PopoverContent aria-label="Legend" align="end" sideOffset={8} className="w-72">
         <LegendSection title="Status">
           <TooltipProvider>
             {STATUS_KEY.map(({ level, meaning }) => (
