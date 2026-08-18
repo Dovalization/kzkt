@@ -26,6 +26,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A ceiling for the whole job. The default is six hours, which is not a
+    # timeout so much as a licence for a hung step to burn a day of minutes.
+    timeout-minutes: 30
 
     services:
       # Matches `compose.yaml`, including the major version: a CI server ahead
@@ -122,15 +125,23 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
+      # One step rather than a cache-hit/miss pair, and bounded.
+      #
+      # `--with-deps` shells out to apt before it fetches anything, and apt
+      # waiting on a prompt is a hang rather than a failure — the first run
+      # here sat on this step for sixteen minutes and would have sat there for
+      # six hours. `DEBIAN_FRONTEND` is what stops it asking, and the timeout
+      # is what turns a hang back into a red build if it ever asks again.
+      #
+      # It runs on a cache hit too. The download is what the cache saves; the
+      # system libraries live outside `~/.cache` and are not restored with it,
+      # so skipping this when the browser is cached leaves a browser that
+      # cannot start.
       - name: Install Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
-
-      # Cached browsers skip the download but still need the system libraries
-      # the runner does not ship.
-      - name: Install Chromium system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
 
       - name: Story suite
         run: pnpm test:stories
