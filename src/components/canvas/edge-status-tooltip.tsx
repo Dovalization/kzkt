@@ -6,7 +6,8 @@ import { RotateCwFadingClock } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
-import { cssVar, MODE_COLOUR, SEVERITY_COLOUR } from "@/shared/lib/colours";
+import { borderTone, MODE_COLOUR, SEVERITY_COLOUR, textTone } from "@/shared/lib/colours";
+import { cn } from "@/shared/utils/cn";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
@@ -97,7 +98,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
   const panel =
     finding !== undefined
       ? {
-          colour: cssVar(SEVERITY_COLOUR[finding.severity]),
+          tone: SEVERITY_COLOUR[finding.severity],
           title: finding.title,
           // `message` and not `explain`. The claim about THIS design is what a
           // hover is for; the paragraph that teaches is four lines long and the
@@ -105,7 +106,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
           body: finding.message,
         }
       : {
-          colour: cssVar(MODE_COLOUR),
+          tone: MODE_COLOUR,
           title: "Asynchronous",
           body: "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path.",
         };
@@ -123,25 +124,25 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
           side="top"
           sideOffset={6}
           align="center"
-          className="w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
+          className={cn(
+            "w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
+            borderTone({ tone: panel.tone }),
+          )}
           // No arrow, for the reasons `status-badge-tooltip` lists at length.
           arrowClassName="hidden"
-          style={{ borderColor: panel.colour }}
         >
           <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
             {finding !== undefined ? (
               <StatusIcon
                 severity={finding.severity}
                 aria-hidden
-                className="mt-0.5 size-4 shrink-0"
-                style={{ color: panel.colour }}
+                className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
               />
             ) : (
               // The same icon `asyncIcon` draws in `type-icons.ts` — see there for why.
               <RotateCwFadingClock
                 aria-hidden
-                className="mt-0.5 size-4 shrink-0"
-                style={{ color: panel.colour }}
+                className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
               />
             )}
             <span className="font-semibold">{panel.title}</span>

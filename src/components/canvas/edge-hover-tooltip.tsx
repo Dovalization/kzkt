@@ -8,8 +8,9 @@ import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
-import { cssVar, TRACK_COLOUR } from "@/shared/lib/colours";
+import { borderTone, textTone, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { useInteraction } from "./interaction-provider";
@@ -115,9 +116,11 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
           side="top"
           sideOffset={6}
           align="center"
-          className="w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
+          className={cn(
+            "w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
+            borderTone({ tone: TRACK_COLOUR[worst] }),
+          )}
           arrowClassName="hidden"
-          style={{ borderColor: cssVar(TRACK_COLOUR[worst]) }}
         >
           {tracks.map((track) => (
             <TrackRow key={track.kind} track={track} />
@@ -143,7 +146,7 @@ const worseOf = (
 
 function TrackRow({ track }: { track: FlowTrack }) {
   const level = trackLevel(track);
-  const colour = cssVar(TRACK_COLOUR[level]);
+  const colour = textTone({ tone: TRACK_COLOUR[level] });
   const detail = LEVEL_DETAIL[level]?.(track);
 
   // Eye for a read, pencil for a write — the same shorthand a file browser
@@ -159,7 +162,7 @@ function TrackRow({ track }: { track: FlowTrack }) {
         {track.kind === "write" ? "Writes" : "Reads"}
       </span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-      <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>
+      <span className={cn("ml-auto font-mono tabular-nums", colour)}>
         {formatRps(track.attemptedRps)} rps
       </span>
     </span>

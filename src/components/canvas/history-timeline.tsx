@@ -2,6 +2,8 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { cva } from "class-variance-authority";
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { designAt } from "@/design/store";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
@@ -268,14 +270,37 @@ export function HistoryTimeline() {
  *
  * Nothing below the 1% floor, which is the threshold the traffic bar already
  * uses: a healthy system carries a baseline error rate, and a track glowing
- * faintly red forever is the nagging `docs/DESIGN.md` rules out. Above it the
- * mix ramps from a quarter to full, so "some" and "everything" are different
- * shades rather than both simply red.
+ * faintly red forever is the nagging `docs/DESIGN.md` rules out. Above it,
+ * "some" and "everything" are different shades rather than both simply red.
+ *
+ * Four steps rather than a continuous mix, and the change is honesty as much as
+ * tidiness. This used to compute a percentage per point -- 25 + 75x the rate --
+ * which encodes a precision nobody can read back off a one-pixel bar, on a tool
+ * whose stated claim is that it cannot tell twelve instances from fourteen. A
+ * reader can tell four shades apart; they cannot tell 61% from 67%.
+ *
+ * Tailwind's opacity modifier compiles to the same `color-mix(in oklab, ...)`
+ * this built by hand, so nothing about the rendering changed except that the
+ * value now comes from the theme rather than from a template string.
  */
-const errorFill = (errorRate: number): string =>
-  errorRate < ERROR_FLOOR
-    ? "var(--border)"
-    : `color-mix(in oklab, var(--destructive) ${(25 + 75 * Math.min(1, errorRate)).toFixed(0)}%, transparent)`;
+const errorFill = cva("h-1 w-full rounded-sm", {
+  variants: {
+    level: {
+      none: "bg-border",
+      some: "bg-destructive/40",
+      many: "bg-destructive/70",
+      most: "bg-destructive",
+    },
+  },
+});
+
+/** Which step a rate falls in. The floor is `ERROR_FLOOR`, shared with the header. */
+const errorLevel = (errorRate: number): "none" | "some" | "many" | "most" => {
+  if (errorRate < ERROR_FLOOR) return "none";
+  if (errorRate < 0.25) return "some";
+  if (errorRate < 0.75) return "many";
+  return "most";
+};
 
 function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBarProps) {
   return (
@@ -321,10 +346,7 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBar
             the p99 bar's fill: latency crept 343→200 across a session where the
             error rate went 69% → 100% → 0.1%, so height alone was encoding the
             weaker signal and colour was already spoken for. */}
-        <span
-          style={{ backgroundColor: errorFill(point.errorRate) }}
-          className="h-1 w-full rounded-sm"
-        />
+        <span className={errorFill({ level: errorLevel(point.errorRate) })} />
 
         {/* Which one is "now" — always the rightmost since the log became
             append-only, so this marks a convention rather than tracking a

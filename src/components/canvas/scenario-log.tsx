@@ -7,7 +7,7 @@ import { Check, DollarSign, Target, X } from "lucide-react";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { gradeSlos } from "@/scenario/slo";
-import { cssVar, SEVERITY_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
+import { SEVERITY_COLOUR, STATUS_COLOUR, textTone } from "@/shared/lib/colours";
 import { formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -110,10 +110,12 @@ export function ScenarioLog() {
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{scenario.title}</span>
         {gradable > 0 && (
           <span
-            className="shrink-0 font-mono text-sm tabular-nums"
-            style={{
-              color: cssVar(isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error),
-            }}
+            className={cn(
+              "shrink-0 font-mono text-sm tabular-nums",
+              textTone({
+                tone: isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error,
+              }),
+            )}
           >
             {met}/{gradable}
           </span>
@@ -258,7 +260,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const colour =
     reading.status === "not-modelled"
       ? undefined
-      : cssVar(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error);
+      : textTone({ tone: passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error });
 
   return (
     <div className="flex items-baseline gap-2 text-sm">
@@ -267,7 +269,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
           —
         </span>
       ) : (
-        <span aria-hidden className="shrink-0 self-center" style={{ color: colour }}>
+        <span aria-hidden className={cn("shrink-0 self-center", colour)}>
           {passed ? <Check className="size-3.5" /> : <X className="size-3.5" />}
         </span>
       )}
@@ -275,7 +277,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
       <span className="text-foreground">{SLO_LABEL[slo.metric]}</span>
       <span className="text-muted-foreground">{target}</span>
 
-      <span className={cn("ml-auto font-mono tabular-nums")} style={{ color: colour }}>
+      <span className={cn("ml-auto font-mono tabular-nums", colour)}>
         {reading.status === "not-modelled"
           ? "not modelled"
           : formatSloValue(slo.metric, reading.actual)}
@@ -303,8 +305,10 @@ function VerdictSummary({ verdict }: { verdict: Verdict }) {
           Attempt {latest.ordinal}
         </span>
         <span
-          className="font-mono text-sm tabular-nums"
-          style={{ color: cssVar(passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error) }}
+          className={cn(
+            "font-mono text-sm tabular-nums",
+            textTone({ tone: passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error }),
+          )}
         >
           {latest.met}/{latest.gradable}
         </span>

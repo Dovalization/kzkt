@@ -4,8 +4,9 @@ import { type RefObject } from "react";
 
 import { type StatusBadge, statusBadgeGroupsFor } from "@/board/node-badges";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { badgeLevelColour, cssVar } from "@/shared/lib/colours";
+import { badgeLevelColour, borderTone, textTone } from "@/shared/lib/colours";
 import { capitaliseLabel } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
@@ -15,7 +16,8 @@ import { StatusIcon } from "./status-icon";
 
 interface StackedBadgeProps {
   badge: StatusBadge;
-  colour: string;
+  /** The Tailwind class that paints this run, from its group's level. */
+  tone: string;
 }
 
 interface StatusBadgeTooltipProps {
@@ -109,7 +111,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
 
   // ONE colour for the panel, from the group's level — the same value the run of
   // discs was filled with, so the border and the badges that raised it agree.
-  const colour = cssVar(badgeLevelColour(group.level));
+  const level = badgeLevelColour(group.level);
 
   return (
     <TooltipProvider>
@@ -132,7 +134,10 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
            * raised it. That is the whole reason the colour lives in one function: the disc
            * and its explanation cannot disagree about what red means.
            */
-          className="w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
+          className={cn(
+            "w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
+            borderTone({ tone: level }),
+          )}
           /*
            * NO arrow. The primitive draws one, so it is hidden rather than absent.
            *
@@ -150,7 +155,6 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
            * was disambiguating something that was never ambiguous.
            */
           arrowClassName="hidden"
-          style={{ borderColor: colour }}
         >
           {/*
             Every badge in the run, stacked, because the group is what was hovered.
@@ -161,7 +165,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
             fault can sit together in here.
           */}
           {group.badges.map((badge) => (
-            <StackedBadge key={badge.label} badge={badge} colour={colour} />
+            <StackedBadge key={badge.label} badge={badge} tone={textTone({ tone: level })} />
           ))}
         </TooltipContent>
       </Tooltip>
@@ -178,7 +182,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
  * fields `statusBadgeIconFor` reads on the Pixi side; passed straight through rather than
  * re-derived, so the panel cannot show a different shape from the disc that raised it.
  */
-function StackedBadge({ badge, colour }: StackedBadgeProps) {
+function StackedBadge({ badge, tone }: StackedBadgeProps) {
   return (
     <span className="flex flex-col border-b border-border/60 last:border-b-0">
       <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
@@ -188,14 +192,11 @@ function StackedBadge({ badge, colour }: StackedBadgeProps) {
           isFailing={badge.isFailing}
           severity={badge.severity}
           aria-hidden
-          className="mt-0.5 size-4 shrink-0"
-          style={{ color: colour }}
+          className={cn("mt-0.5 size-4 shrink-0", tone)}
         />
         <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
         {badge.value !== undefined && (
-          <span className="ml-auto font-mono tabular-nums" style={{ color: colour }}>
-            {badge.value}
-          </span>
+          <span className={cn("ml-auto font-mono tabular-nums", tone)}>{badge.value}</span>
         )}
       </span>
       <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">

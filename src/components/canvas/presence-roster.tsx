@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { otherUsersInRoom } from "@/realtime/store";
-import { cssVar, cursorColourFor } from "@/shared/lib/colours";
+import { borderTone, cursorColourFor } from "@/shared/lib/colours";
 import { initialsFrom } from "@/shared/lib/initials";
+import { cn } from "@/shared/utils/cn";
 
 import { useRealtime } from "./realtime-provider";
 
@@ -120,7 +121,7 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
     <TooltipProvider>
       <AvatarGroup data-size="sm" className="mr-1">
         {others.slice(0, SHOWN).map((participant) => {
-          const colour = cssVar(cursorColourFor(participant.connectionId));
+          const tone = cursorColourFor(participant.connectionId);
           const name = participant.name ?? null;
 
           return (
@@ -128,7 +129,6 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
               <TooltipTrigger
                 render={
                   <Avatar
-                    className="size-6 border-2"
                     /* Whoever this is, in the colour the board draws their
                        pointer in — same `cursorColourFor`, so an avatar and a
                        cursor cannot disagree about who is who.
@@ -142,7 +142,7 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
                        pixel smudge that read as grey at any size. A border
                        reserves the space instead, so the content starts inside
                        it, which is what the inset was reaching for. */
-                    style={{ borderColor: colour }}
+                    className={cn("size-6 border-2", borderTone({ tone }))}
                   />
                 }
               >

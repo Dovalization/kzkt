@@ -9,12 +9,14 @@ import {
   statusBadgeIconFor,
 } from "@/render/type-icons";
 import {
+  backgroundTone,
   badgeLevelColour,
-  cssVar,
   MODE_COLOUR,
   SEVERITY_COLOUR,
   STATUS_COLOUR,
+  type Tone,
 } from "@/shared/lib/colours";
+import { cn } from "@/shared/utils/cn";
 
 import type { IconNode, ResolvedIcon } from "@/render/type-icons";
 import type { NodeStatus } from "@/shared/lib/primitives";
@@ -129,17 +131,20 @@ const TILE_GLYPH_RATIO = 0.65;
 function BadgeTile({
   name,
   icon,
-  discColour,
+  tone,
 }: {
   name: string;
   icon: ResolvedIcon;
-  discColour: string;
+  /** The token this disc is filled from, as a `backgroundTone` variant. */
+  tone: Tone;
 }) {
   return (
     <Tile name={name}>
       <div
-        className="flex size-10 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: discColour }}
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-full",
+          backgroundTone({ tone }),
+        )}
       >
         <LucideIcon
           node={icon.node}
@@ -204,7 +209,7 @@ export const AllIcons: Story = {
                 key={status}
                 name={status}
                 icon={icon}
-                discColour={cssVar(STATUS_COLOUR[status as keyof typeof STATUS_COLOUR])}
+                tone={STATUS_COLOUR[status as keyof typeof STATUS_COLOUR]}
               />
             );
           })}
@@ -219,14 +224,14 @@ export const AllIcons: Story = {
               key={severity}
               name={severity}
               icon={findingIcon(severity)}
-              discColour={cssVar(SEVERITY_COLOUR[severity])}
+              tone={SEVERITY_COLOUR[severity]}
             />
           ))}
           {failingFallback && (
             <BadgeTile
               name="failing (no matching status)"
               icon={failingFallback}
-              discColour={cssVar(badgeLevelColour("lost"))}
+              tone={badgeLevelColour("lost")}
             />
           )}
         </Section>
@@ -235,7 +240,7 @@ export const AllIcons: Story = {
           title="Edge mode"
           hint="Drawn only when the mode is async — MODE_COLOUR, off the severity ramp."
         >
-          <BadgeTile name="async" icon={asyncIcon()} discColour={cssVar(MODE_COLOUR)} />
+          <BadgeTile name="async" icon={asyncIcon()} tone={MODE_COLOUR} />
         </Section>
 
         <Section title="Frame only" hint="Real lucide-react components, never drawn on the canvas.">

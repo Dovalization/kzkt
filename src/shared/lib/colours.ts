@@ -1,3 +1,5 @@
+import { cva } from "class-variance-authority";
+
 import type { BadgeLevel } from "@/board/node-badges";
 import type { Severity } from "@/registry/rule";
 
@@ -23,19 +25,94 @@ import type { Severity } from "@/registry/rule";
  */
 
 /**
- * A token as a CSS reference, for the frame.
+ * A token as the class that paints it, as variants.
  *
- * This replaced `toCssColour`, which took the canvas's integer and rebuilt a
- * hex string from it at render time -- the frame reaching into a numeric
- * palette because the colour it wanted had no token. Now the token IS the
- * value, and both halves resolve it their own way: the frame hands the browser
- * a `var()`, the board hands Pixi an integer through `render/theme.ts`.
+ * `cva` rather than a lookup table, because this is the same shape `ui/badge.tsx`
+ * already uses and it is what the library is for: one variant axis, every class
+ * written out as a literal where Tailwind's scanner reads it. A class name
+ * assembled from a variable is a class Tailwind never generated, and a `Record`
+ * mapping token to class hides that risk behind an indirection.
  *
- * A `var()` rather than a Tailwind class because most of these are chosen at
- * runtime -- a status, a severity, a person's cursor -- and a class name
- * assembled from a variable is a class Tailwind never generated.
+ * Three of them because the property is part of the class -- `text-`, `bg-` and
+ * `border-` cannot share one axis. That is the cost, and it buys the colour
+ * going THROUGH the theme rather than around it: composable with `cn`, and
+ * beatable by a variant when one needs to win, which an inline style never is.
+ *
+ * The axis is the TOKEN, not a status, because four separate questions -- how
+ * bad is this node, this finding, this track, this badge -- all answer with a
+ * position on one ramp. Keying on the answer keeps one set of these instead of
+ * four that have to agree.
  */
-export const cssVar = (token: string): string => `var(--${token})`;
+const TONE = {
+  "status-idle": "",
+  "status-healthy": "",
+  "status-queueing": "",
+  "status-shedding": "",
+  "status-saturated": "",
+  "status-down": "",
+  "cursor-1": "",
+  "cursor-2": "",
+  "cursor-3": "",
+  "cursor-4": "",
+  "cursor-5": "",
+} as const;
+
+/** Every token these variants accept, so a caller cannot ask for a colour that has no class. */
+export type Tone = keyof typeof TONE;
+
+export const textTone = cva("", {
+  variants: {
+    tone: {
+      "status-idle": "text-status-idle",
+      "status-healthy": "text-status-healthy",
+      "status-queueing": "text-status-queueing",
+      "status-shedding": "text-status-shedding",
+      "status-saturated": "text-status-saturated",
+      "status-down": "text-status-down",
+      "cursor-1": "text-cursor-1",
+      "cursor-2": "text-cursor-2",
+      "cursor-3": "text-cursor-3",
+      "cursor-4": "text-cursor-4",
+      "cursor-5": "text-cursor-5",
+    },
+  },
+});
+
+export const backgroundTone = cva("", {
+  variants: {
+    tone: {
+      "status-idle": "bg-status-idle",
+      "status-healthy": "bg-status-healthy",
+      "status-queueing": "bg-status-queueing",
+      "status-shedding": "bg-status-shedding",
+      "status-saturated": "bg-status-saturated",
+      "status-down": "bg-status-down",
+      "cursor-1": "bg-cursor-1",
+      "cursor-2": "bg-cursor-2",
+      "cursor-3": "bg-cursor-3",
+      "cursor-4": "bg-cursor-4",
+      "cursor-5": "bg-cursor-5",
+    },
+  },
+});
+
+export const borderTone = cva("", {
+  variants: {
+    tone: {
+      "status-idle": "border-status-idle",
+      "status-healthy": "border-status-healthy",
+      "status-queueing": "border-status-queueing",
+      "status-shedding": "border-status-shedding",
+      "status-saturated": "border-status-saturated",
+      "status-down": "border-status-down",
+      "cursor-1": "border-cursor-1",
+      "cursor-2": "border-cursor-2",
+      "cursor-3": "border-cursor-3",
+      "cursor-4": "border-cursor-4",
+      "cursor-5": "border-cursor-5",
+    },
+  },
+});
 
 /**
  * Blend two packed colours, `0` all `from` and `1` all `to`.
@@ -72,7 +149,13 @@ export const mixColour = (from: number, to: number, amount: number): number => {
  * who are never told anybody's name (`visibleTo`) and so are always relying on
  * colour alone.
  */
-export const CURSOR_COLOURS = ["cursor-1", "cursor-2", "cursor-3", "cursor-4", "cursor-5"] as const;
+export const CURSOR_COLOURS = [
+  "cursor-1",
+  "cursor-2",
+  "cursor-3",
+  "cursor-4",
+  "cursor-5",
+] as const satisfies readonly Tone[];
 
 /**
  * Which colour a connection gets — stable for as long as the socket lives, and
@@ -84,7 +167,7 @@ export const CURSOR_COLOURS = ["cursor-1", "cursor-2", "cursor-3", "cursor-4", "
  * and total, because the canvas and the roster both call it and a disagreement
  * would put someone's avatar in one colour and their pointer in another.
  */
-export const cursorColourFor = (connectionId: string): string => {
+export const cursorColourFor = (connectionId: string): Tone => {
   const total = [...connectionId].reduce(
     (sum, character) => sum + (character.codePointAt(0) ?? 0),
     0,
@@ -121,7 +204,7 @@ export const STATUS_COLOUR = {
   shedding: "status-shedding",
   saturated: "status-saturated",
   down: "status-down",
-} as const;
+} as const satisfies Record<string, Tone>;
 
 /**
  * An edge's MODE disc, and it is deliberately OFF the severity ramp.
@@ -156,7 +239,7 @@ export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
   degraded: STATUS_COLOUR.queueing,
   failing: STATUS_COLOUR.saturated,
-} as const;
+} as const satisfies Record<string, Tone>;
 
 /**
  * How bad a FINDING is, and it is a SUBSET of the status ramp rather than a
@@ -175,7 +258,7 @@ export const TRACK_COLOUR = {
  * keeps its own tokens: they are different surfaces, and the panel's dot never
  * sits next to a badge.
  */
-export const SEVERITY_COLOUR: Record<Severity, string> = {
+export const SEVERITY_COLOUR: Record<Severity, Tone> = {
   error: STATUS_COLOUR.saturated,
   warn: STATUS_COLOUR.queueing,
   info: STATUS_COLOUR.idle,
@@ -200,9 +283,9 @@ export const SEVERITY_COLOUR: Record<Severity, string> = {
  * at `error` and a node losing requests are both "red" in the one sense the ramp
  * encodes. The glyph is what separates them, not the hue.
  */
-export const badgeLevelColour = (level: BadgeLevel): string => LEVEL_COLOUR[level];
+export const badgeLevelColour = (level: BadgeLevel): Tone => LEVEL_COLOUR[level];
 
-const LEVEL_COLOUR: Record<BadgeLevel, string> = {
+const LEVEL_COLOUR: Record<BadgeLevel, Tone> = {
   down: STATUS_COLOUR.down,
   lost: STATUS_COLOUR.saturated,
   refused: STATUS_COLOUR.shedding,

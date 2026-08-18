@@ -10,7 +10,8 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { cssVar, STATUS_COLOUR } from "@/shared/lib/colours";
+import { backgroundTone, borderTone, STATUS_COLOUR } from "@/shared/lib/colours";
+import { cn } from "@/shared/utils/cn";
 
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -51,8 +52,10 @@ export function LegendPopover() {
                 >
                   <span
                     aria-hidden
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: cssVar(STATUS_COLOUR[level]) }}
+                    className={cn(
+                      "size-2.5 shrink-0 rounded-full",
+                      backgroundTone({ tone: STATUS_COLOUR[level] }),
+                    )}
                   />
                   <span className="text-muted-foreground">{meaning}</span>
                 </TooltipTrigger>
@@ -72,15 +75,19 @@ export function LegendPopover() {
                   side="left"
                   align="start"
                   sideOffset={8}
-                  className="w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg"
+                  className={cn(
+                    "w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
+                    borderTone({ tone: STATUS_COLOUR[level] }),
+                  )}
                   arrowClassName="hidden"
-                  style={{ borderColor: cssVar(STATUS_COLOUR[level]) }}
                 >
                   <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
                     <span
                       aria-hidden
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: cssVar(STATUS_COLOUR[level]) }}
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-full",
+                        backgroundTone({ tone: STATUS_COLOUR[level] }),
+                      )}
                     />
                     <span className="font-semibold">{meaning}</span>
                   </span>

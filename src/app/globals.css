@@ -217,6 +217,13 @@
   --color-status-saturated: var(--status-saturated);
   --color-status-down: var(--status-down);
 
+  /* Cursor identity, so a roster avatar and a pointer wear one class. */
+  --color-cursor-1: var(--cursor-1);
+  --color-cursor-2: var(--cursor-2);
+  --color-cursor-3: var(--cursor-3);
+  --color-cursor-4: var(--cursor-4);
+  --color-cursor-5: var(--cursor-5);
+
   /*
    * The step below `text-xs`, for the two places that need one: an avatar's
    * initials in a 24-unit disc. Both invented `text-[0.625rem]` separately,
