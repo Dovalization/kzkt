@@ -22,7 +22,7 @@
     "pretest": "prisma generate && pnpm build:registry",
     "test:watch": "vitest --project node --project dom",
     "check:style-rules": "tsx scripts/check-code-style.ts",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build-storybook && pnpm build",
     "prepare": "husky",
     "test:db": "vitest run --project db",
     "storybook": "storybook dev -p 6006",
