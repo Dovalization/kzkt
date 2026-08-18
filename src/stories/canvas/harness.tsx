@@ -3,11 +3,14 @@ import { useEffect } from "react";
 import { selectEdge, selectGroup, selectNodes } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { components, registryVersion } from "@/components/canvas/registry";
 import { createScenarioSeedDesign } from "@/design/new-design";
 import { loadScenarioRegistry } from "@/registry/loader";
+import { solve } from "@/simulation/solver";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Design } from "@/design/design";
+import type { SolveResult } from "@/simulation/output";
 import type { ReactNode } from "react";
 
 /**
@@ -63,6 +66,34 @@ export const EDGE = {
   edgeToOrders: "edge-orders",
   ordersToRecords: "orders-records",
 } as const;
+
+/** The seeded document itself, for a story that needs a node or an edge out of it. */
+export const seededDesign = (): Design => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should return a design scene");
+  return scene.design.design;
+};
+
+/**
+ * The solver's own answer for the seeded design, at a chosen multiplier.
+ *
+ * Panels that take a `state` prop can then be shown saturated without anybody
+ * waiting for it — and without numbers typed into a story that no solve would
+ * ever produce together. The registry arrives as an argument because the solver
+ * never loads one; that is what keeps it runnable headlessly.
+ */
+export const solveSeeded = (trafficFactor: number): SolveResult => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should return a design scene");
+
+  const workload = scene.design.workload;
+  if (!workload) throw new Error("the fixture scenario should carry a workload");
+
+  return solve(
+    { design: scene.design.design, workload, trafficFactor, registryVersion },
+    { components },
+  );
+};
 
 /**
  * The seed's own title, for a story that has to find the control carrying it.

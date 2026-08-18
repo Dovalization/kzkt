@@ -1,0 +1,73 @@
+import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { components } from "@/components/canvas/registry";
+
+import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
+
+import type { Design, NodeInstance } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * Everything about one node, in the sidebar rather than a modal.
+ *
+ * Node properties in a modal is on the "do not" list, and so is hiding them
+ * behind a disclosure — the card on the board is 192x120 and already carries
+ * its own figures, so the panel is where the rest goes, always visible for
+ * whatever is selected.
+ *
+ * `state` is the solver's answer and arrives as a prop, so these stories can
+ * show a saturated node without waiting for one: the states below come from a
+ * REAL solve of the seeded design at a chosen traffic factor, rather than from
+ * numbers typed here that no solver would produce together.
+ */
+const meta = {
+  title: "Canvas/Inspector/NodePanel",
+  component: NodePanel,
+  tags: ["autodocs"],
+  decorators: [canvasHarness({ className: "w-[360px] border border-border bg-card" })],
+} satisfies Meta<typeof NodePanel>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const nodeOrThrow = (design: Design, id: string): NodeInstance => {
+  const node = design.nodes.find((candidate) => candidate.id === id);
+  if (!node) throw new Error(`the starter should carry a \`${id}\` node`);
+  return node;
+};
+
+const componentOrThrow = (id: string): ComponentDef => {
+  const component = components.get(id);
+  if (!component) throw new Error(`the registry should carry \`${id}\``);
+  return component;
+};
+
+const argsFor = (id: string, trafficFactor: number) => {
+  const node = nodeOrThrow(seededDesign(), id);
+  return {
+    node,
+    component: componentOrThrow(node.component),
+    state: solveSeeded(trafficFactor).nodes[id],
+  };
+};
+
+/** An app server keeping up: params, readouts, derivation, caveats. */
+export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
+
+/** The same node at twelve times the traffic, where the readouts turn. */
+export const Saturated: Story = { args: argsFor(NODE.orders, 12) };
+
+/** A datastore, whose caveats and params differ from a service's. */
+export const Datastore: Story = { args: argsFor(NODE.records, 4) };
+
+/**
+ * No solve yet.
+ *
+ * Every design is always simulable, so this is not an error state — it is what
+ * the panel shows before a run has produced anything, and the params stay
+ * editable throughout.
+ */
+export const Unsolved: Story = {
+  args: { ...argsFor(NODE.orders, 1), state: undefined },
+};

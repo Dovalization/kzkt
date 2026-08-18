@@ -1,0 +1,60 @@
+import { GroupPanel } from "@/components/canvas/inspector/group-panel";
+
+import { canvasHarness, NODE } from "./harness";
+
+import type { Group } from "@/design/design";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * A group's own panel: rename, tag, and add or remove member nodes.
+ *
+ * Groups are organisational, not structural — dissolving one leaves its
+ * children alone — and the panel says so by having no destructive control
+ * beyond removing a membership.
+ *
+ * Authoring is scoped to NODE children even though the schema allows a group to
+ * name another group: `setGroup` accepts the nested shape, but no UI creates it,
+ * which matches the matcher staying direct-membership-only rather than growing
+ * a picker for a question nobody can ask yet.
+ *
+ * No corpus scenario ships a group, so these are hand-authored — the one place
+ * in these stories where the fixture is not the registry's.
+ */
+const meta = {
+  title: "Canvas/Inspector/GroupPanel",
+  component: GroupPanel,
+  tags: ["autodocs"],
+  decorators: [canvasHarness({ className: "w-[360px] border border-border bg-card" })],
+} satisfies Meta<typeof GroupPanel>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const group = (overrides: Partial<Group>): Group => ({
+  id: "grp-checkout",
+  label: "Checkout path",
+  tags: [],
+  children: [],
+  ...overrides,
+});
+
+/** Two members and a suggested tag, which is the ordinary case. */
+export const Default: Story = {
+  args: {
+    group: group({ tags: ["deployment"], children: [NODE.orders, NODE.records] }),
+  },
+};
+
+/** Free-entry tags beside the suggested ones — the chips do not close the set. */
+export const CustomTags: Story = {
+  args: {
+    group: group({
+      tags: ["deployment", "ownership", "payments-team"],
+      children: [NODE.orders, NODE.records],
+    }),
+  },
+};
+
+/** A group with nothing in it yet, which is a state authoring can reach. */
+export const Empty: Story = { args: { group: group({}) } };
