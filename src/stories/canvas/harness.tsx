@@ -1,0 +1,181 @@
+import { useEffect } from "react";
+
+import { selectEdge, selectGroup, selectNodes } from "@/board/store";
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { createScenarioSeedDesign } from "@/design/new-design";
+import { loadScenarioRegistry } from "@/registry/loader";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { Design } from "@/design/design";
+import type { ReactNode } from "react";
+
+/**
+ * What a canvas component needs before it will draw anything.
+ *
+ * Most of them take no props at all — they read a design, a solve and a
+ * selection out of the six stores `CanvasProviders` nests, and render `null`
+ * until those say something. So the interesting part of a story for one is not
+ * its arguments, it is the WORLD it is mounted in, and that world is built once
+ * here rather than in fifteen story files that would each drift their own way.
+ *
+ * Two rules this follows, both borrowed from the test suite rather than
+ * invented: the scene comes from the real registry corpus (`CLAUDE.md` — the
+ * corpus IS the fixture), and the providers are mounted as `CanvasProviders`
+ * rather than hand-nested, because a story that arranges them itself proves its
+ * own arrangement works instead of the app's.
+ */
+
+/**
+ * The one starter that produces a finding.
+ *
+ * `checkout.fan-out` retries a call with no timeout, so `retry.on-unbounded-timeout`
+ * fires on a freshly seeded board — which is what makes it the only corpus
+ * design that can show a findings badge, a fix preview, or a rule row without
+ * anybody having to break something first.
+ */
+export const FIXTURE_SCENARIO_ID = "checkout.fan-out";
+
+const scenarioOrThrow = () => {
+  const scenario = loadScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  if (!scenario) {
+    throw new Error(
+      `the corpus should carry \`${FIXTURE_SCENARIO_ID}\` — every canvas story is seeded from it`,
+    );
+  }
+  return scenario;
+};
+
+/**
+ * The starter's node and edge ids, which are hand-authored in the scenario's
+ * own YAML and copied verbatim by `createScenarioSeedDesign`. Named here so a
+ * story can say `NODE.store` instead of a bare string nobody can check.
+ */
+export const NODE = {
+  client: "client",
+  edge: "edge",
+  orders: "orders",
+  records: "records",
+} as const;
+
+export const EDGE = {
+  clientToEdge: "client-edge",
+  edgeToOrders: "edge-orders",
+  ordersToRecords: "orders-records",
+} as const;
+
+/** The scenario as a problem — SLOs graded, findings withheld until submit. */
+export const scenarioScene = (): CanvasScene => ({
+  name: "scenario",
+  scenarioId: FIXTURE_SCENARIO_ID,
+});
+
+/**
+ * The same starter as an ordinary document, with its scenario tag stripped.
+ *
+ * The tag is what the findings gate keys on, so this is the scene that shows
+ * rules firing. It is the shape `tests/components/findings-summary.test.tsx`
+ * uses for exactly that reason.
+ */
+export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
+  const scenario = scenarioOrThrow();
+  const design: Design = {
+    ...createScenarioSeedDesign(() => "story-design", scenario),
+    scenarioId: undefined,
+    ...overrides,
+  };
+
+  return {
+    name: "design",
+    design: { id: "story-design", design, workload: scenario.workload },
+  };
+};
+
+interface Seeded {
+  nodeId?: string;
+  edgeId?: string;
+  groupId?: string;
+  /** Multiplies the workload. Above about 4x the corpus starter starts to give way. */
+  trafficFactor?: number;
+}
+
+/**
+ * Writes the interaction store after mount.
+ *
+ * A selection is not a prop anywhere — the board sets it from a pointer event,
+ * and the inspector reads it. A story has no pointer, so it reaches the store
+ * the same way the board does. `setSelection` is filtered by `withoutHeldNodes`,
+ * which is a no-op here: a story joins no room, so nothing is ever locked.
+ */
+function Seed({
+  nodeId,
+  edgeId,
+  groupId,
+  trafficFactor,
+  children,
+}: Seeded & { children: ReactNode }) {
+  const interaction = useInteractionStore();
+
+  useEffect(() => {
+    const { setSelection, setTrafficFactor } = interaction.getState();
+
+    if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
+    if (edgeId) setSelection(selectEdge(edgeId));
+    else if (groupId) setSelection(selectGroup(groupId));
+    else if (nodeId) setSelection(selectNodes([nodeId]));
+  }, [interaction, nodeId, edgeId, groupId, trafficFactor]);
+
+  return children;
+}
+
+/**
+ * Mount a story inside a live canvas.
+ *
+ * `isSignedIn: false` by default and it is load-bearing twice over: it skips
+ * the attempt-loading Server Action on mount, and it skips autosave — both of
+ * which would reach a database Storybook does not have.
+ */
+export const canvasHarness = (
+  options: Seeded & { scene?: CanvasScene; readOnly?: boolean; className?: string } = {},
+) => {
+  const CanvasHarness = (Story: () => ReactNode) => (
+    <CanvasProviders
+      scene={options.scene ?? designScene()}
+      isSignedIn={false}
+      readOnly={options.readOnly ?? false}
+    >
+      <Seed
+        {...(options.nodeId !== undefined && { nodeId: options.nodeId })}
+        {...(options.edgeId !== undefined && { edgeId: options.edgeId })}
+        {...(options.groupId !== undefined && { groupId: options.groupId })}
+        {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
+      >
+        <div className={options.className ?? ""}>
+          <Story />
+        </div>
+      </Seed>
+    </CanvasProviders>
+  );
+
+  return CanvasHarness;
+};
+
+/**
+ * A stand-in for the board element.
+ *
+ * Three properties are load-bearing for anything that positions itself against
+ * it. `position: relative` makes it the `offsetParent` a menu measures against;
+ * an explicit size gives `clientHeight` something to report, since the real
+ * `.board` is sized by the workspace grid and is zero-height outside it; and
+ * `overflow: hidden` is the clipping the measuring exists to avoid, so a story
+ * that gets the placement wrong shows it rather than spilling.
+ */
+export const boardHost = (className = "h-[560px] w-[820px]") => {
+  const BoardHost = (Story: () => ReactNode) => (
+    <div className={`board relative overflow-hidden rounded-lg border border-border ${className}`}>
+      <Story />
+    </div>
+  );
+
+  return BoardHost;
+};
