@@ -3,14 +3,17 @@ import { useEffect } from "react";
 import { selectEdge, selectGroup, selectNodes } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
-import { components, registryVersion } from "@/components/canvas/registry";
+import { components, registryVersion, rules } from "@/components/canvas/registry";
 import { createScenarioSeedDesign } from "@/design/new-design";
 import { loadScenarioRegistry } from "@/registry/loader";
+import { ruleContext } from "@/simulation/rules/context";
+import { collectFindings } from "@/simulation/rules/findings-pipeline";
 import { solve } from "@/simulation/solver";
 
 import type { CanvasScene } from "@/app/scenes";
+import type { Hovered } from "@/board/hovered";
 import type { Design } from "@/design/design";
-import type { SolveResult } from "@/simulation/output";
+import type { Finding, SolveResult } from "@/simulation/output";
 import type { ReactNode } from "react";
 
 /**
@@ -96,6 +99,27 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
 };
 
 /**
+ * What the rule corpus says about the seeded design, at a chosen multiplier.
+ *
+ * Real findings rather than hand-written ones, for the same reason the states
+ * are real: a `Finding` invented in a story could describe a subject the
+ * matcher would never select, or a severity the rule does not declare, and the
+ * panel showing it would prove nothing about what ships.
+ */
+export const findingsFor = (trafficFactor: number): Finding[] => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should return a design scene");
+
+  const workload = scene.design.workload;
+  if (!workload) throw new Error("the fixture scenario should carry a workload");
+
+  return collectFindings(
+    rules,
+    ruleContext(scene.design.design, solveSeeded(trafficFactor), components, workload),
+  );
+};
+
+/**
  * The seed's own title, for a story that has to find the control carrying it.
  *
  * The rename control's accessible name IS the title — the pencil beside it is
@@ -142,6 +166,17 @@ interface Seeded {
   groupId?: string;
   /** Multiplies the workload. Above about 4x the corpus starter starts to give way. */
   trafficFactor?: number;
+  /**
+   * What the pointer is over, for the panels that exist only while hovering.
+   *
+   * A `Hovered` carries a SCREEN rect, captured once when the pointer entered
+   * the mark — which is the whole reason those panels are allowed to be HTML
+   * over the canvas at all. A story has no pointer, so it writes the same shape
+   * the board would have written.
+   */
+  hovered?: Hovered;
+  /** Which point in the log the diff is pinned against. */
+  comparisonPosition?: number;
 }
 
 /**
@@ -194,6 +229,10 @@ export const canvasHarness = (
         {...(options.edgeId !== undefined && { edgeId: options.edgeId })}
         {...(options.groupId !== undefined && { groupId: options.groupId })}
         {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
+        {...(options.hovered !== undefined && { hovered: options.hovered })}
+        {...(options.comparisonPosition !== undefined && {
+          comparisonPosition: options.comparisonPosition,
+        })}
       >
         <div className={options.className ?? ""}>
           <Story />
