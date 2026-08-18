@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { selectEdge, selectGroup, selectNodes } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -14,7 +14,7 @@ import type { CanvasScene } from "@/app/scenes";
 import type { Hovered } from "@/board/hovered";
 import type { Design } from "@/design/design";
 import type { Finding, SolveResult } from "@/simulation/output";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /**
  * What a canvas component needs before it will draw anything.
@@ -192,18 +192,23 @@ function Seed({
   edgeId,
   groupId,
   trafficFactor,
+  hovered,
+  comparisonPosition,
   children,
 }: Seeded & { children: ReactNode }) {
   const interaction = useInteractionStore();
 
   useEffect(() => {
-    const { setSelection, setTrafficFactor } = interaction.getState();
+    const { setSelection, setTrafficFactor, setHovered, setComparisonPosition } =
+      interaction.getState();
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
+    if (hovered !== undefined) setHovered(hovered);
+    if (comparisonPosition !== undefined) setComparisonPosition(comparisonPosition);
     if (edgeId) setSelection(selectEdge(edgeId));
     else if (groupId) setSelection(selectGroup(groupId));
     else if (nodeId) setSelection(selectNodes([nodeId]));
-  }, [interaction, nodeId, edgeId, groupId, trafficFactor]);
+  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, comparisonPosition]);
 
   return children;
 }
@@ -263,3 +268,49 @@ export const boardHost = (className = "h-[560px] w-[820px]") => {
 
   return BoardHost;
 };
+
+/**
+ * The board element, handed back as a ref.
+ *
+ * The three hover panels take a `hostRef` because they convert a HOST-relative
+ * rect — what the canvas measures in — into the client coordinates a portalled
+ * positioner works in. Without a real, sized, positioned element to measure,
+ * every one of them anchors at the origin.
+ *
+ * A render prop rather than the `boardHost` decorator above, because a
+ * decorator cannot hand the story the ref it created. `boardHost` stays for the
+ * components that only need the element to exist (`InsertionMenu` measures its
+ * `offsetParent`), and this is for the ones that need to hold it.
+ */
+export function BoardHost({
+  children,
+  className = "h-[420px] w-[720px]",
+}: {
+  children: (hostRef: RefObject<HTMLDivElement | null>) => ReactNode;
+  className?: string;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <div
+      ref={hostRef}
+      className={`board relative overflow-hidden rounded-lg border border-border ${className}`}
+    >
+      {children(hostRef)}
+    </div>
+  );
+}
+
+/**
+ * A mark's box, in the host's own coordinates.
+ *
+ * Always the MARK's box rather than the pointer's position — entering a disc
+ * from the left and from the right has to put the panel in one place, which is
+ * why `Hovered` snapshots the rect at hover-enter rather than tracking.
+ */
+export const markAt = (x: number, y: number, size = 16) => ({
+  minX: x,
+  maxX: x + size,
+  minY: y,
+  maxY: y + size,
+});
