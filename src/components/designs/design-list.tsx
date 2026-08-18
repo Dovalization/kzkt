@@ -21,6 +21,10 @@ interface DesignListProps {
  */
 const editedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+/** "1 node" / "12 nodes" — the count is worth stating, and so is getting it right at one. */
+const plural = (count: number, one: string, many: string) =>
+  `${String(count)} ${count === 1 ? one : many}`;
+
 interface DesignRowProps {
   design: DesignSummary;
 }
@@ -70,7 +74,7 @@ function DesignRow({ design }: DesignRowProps) {
         subject={{
           icon: <DesignIcon aria-hidden className="size-7" />,
           name: design.title,
-          meta: `Last edited ${editedAt.format(design.updatedAt)}`,
+          meta: `${plural(design.nodeCount, "node", "nodes")} · edited ${editedAt.format(design.updatedAt)}`,
         }}
         warning="This cannot be undone, and nobody can restore it for you."
         consequences="This permanently deletes the design, its full edit history, and removes access for everyone it is shared with."

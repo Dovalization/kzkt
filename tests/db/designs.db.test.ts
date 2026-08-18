@@ -426,6 +426,40 @@ describe("design listing", () => {
     expect((await listDesigns(bob.id)).map((design) => design.title)).toEqual(["His"]);
   });
 
+  /**
+   * `listDesigns` counts nodes with `jsonb_array_length` in SQL rather than by
+   * fetching each document and reading `.length` — the one raw query in
+   * `designs.ts`. Nothing above it type-checks what Postgres returns, so the
+   * count is worth asserting against a design whose size is known here.
+   */
+  it("reports how many nodes each design holds", async () => {
+    const alice = await createUser("alice@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Counted");
+
+    await saveOrFail({ userId: alice.id, design: seed });
+
+    const [listed] = await listDesigns(alice.id);
+
+    expect(seed.nodes.length).toBeGreaterThan(0);
+    expect(listed?.nodeCount).toBe(seed.nodes.length);
+  });
+
+  it("counts a design that grew after it was first saved", async () => {
+    const alice = await createUser("alice@example.test");
+    const seed = createSeedDesign(() => crypto.randomUUID(), "Grown");
+    const saved = await saveOrFail({ userId: alice.id, design: seed });
+
+    const [first] = seed.nodes;
+    if (!first) throw new Error("the seed design should carry at least one node");
+
+    const added = { ...seed, nodes: [...seed.nodes, { ...first, id: crypto.randomUUID() }] };
+    await saveOrFail({ userId: alice.id, id: saved.id, design: added });
+
+    const [listed] = await listDesigns(alice.id);
+
+    expect(listed?.nodeCount).toBe(seed.nodes.length + 1);
+  });
+
   it("excludes a scenario's in-progress design", async () => {
     // Scratch state for a scenario a user never chose to save under a name —
     // `docs/MILESTONE-9.md` is explicit that "Your designs" should not show it.

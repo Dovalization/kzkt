@@ -36,16 +36,19 @@ const DESIGNS: DesignSummary[] = [
   {
     id: "cmd8x2k1a0001qz3f7t9v0abc",
     title: "Checkout write path",
+    nodeCount: 12,
     updatedAt: new Date("2026-08-16T09:14:00Z"),
   },
   {
     id: "cmd8x2k1a0002qz3f7t9v0def",
     title: "Ingest fan-out — v3",
+    nodeCount: 7,
     updatedAt: new Date("2026-08-14T17:02:00Z"),
   },
   {
     id: "cmd8x2k1a0003qz3f7t9v0ghi",
     title: "Search read replicas (spike)",
+    nodeCount: 21,
     updatedAt: new Date("2026-08-03T11:47:00Z"),
   },
 ];
@@ -62,6 +65,8 @@ export const LongTitle: Story = {
       {
         id: "cmd8x2k1a0004qz3f7t9v0jkl",
         title: "Order fulfilment — regional failover with cross-AZ replication and a warm standby",
+        // One, so the singular is covered by a story rather than only by the code.
+        nodeCount: 1,
         updatedAt: new Date("2026-08-17T08:00:00Z"),
       },
     ],

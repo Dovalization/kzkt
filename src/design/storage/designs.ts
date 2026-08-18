@@ -3,6 +3,7 @@ import "server-only";
 // `Prisma` is both a namespace of types and a runtime value — `Prisma.JsonNull`
 // is the sentinel that distinguishes a JSON `null` from an absent column.
 import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
+import { z } from "zod";
 
 import { applyCommands } from "@/design/commands";
 import { Design } from "@/design/design";
@@ -14,6 +15,11 @@ export interface DesignSummary {
   id: string;
   title: string;
   updatedAt: Date;
+  /**
+   * How many nodes the design holds — a size, so a row says what it is as well
+   * as what it is called, and a delete confirmation can state what is lost.
+   */
+  nodeCount: number;
 }
 
 export interface DesignRecord extends DesignSummary {
@@ -77,13 +83,21 @@ const parseRow = (row: {
   updatedAt: Date;
   design: Prisma.JsonValue;
   workload: Prisma.JsonValue | null;
-}): DesignRecord => ({
-  id: row.id,
-  title: row.title,
-  updatedAt: row.updatedAt,
-  design: Design.parse(row.design),
-  workload: row.workload === null ? null : WorkloadSpec.parse(row.workload),
-});
+}): DesignRecord => {
+  const design = Design.parse(row.design);
+
+  return {
+    id: row.id,
+    title: row.title,
+    updatedAt: row.updatedAt,
+    // Read off the parsed document rather than asked of the database, unlike
+    // `listDesigns` — here the whole design has already been fetched and
+    // validated, so a second opinion could only ever disagree with it.
+    nodeCount: design.nodes.length,
+    design,
+    workload: row.workload === null ? null : WorkloadSpec.parse(row.workload),
+  };
+};
 
 /**
  * Prisma's `InputJsonValue` does not accept an arbitrary typed object, and the
@@ -124,12 +138,51 @@ const writableBy = (userId: string): Prisma.DesignWhereInput => ({
  * `scenarioId: null` excludes scenario continuity rows: scratch state for a
  * scenario nobody chose to save under a name is not a design to list.
  */
+/**
+ * A row as Postgres hands it back, before it is trusted.
+ *
+ * `nodeCount` is nullable at the database's word rather than at the schema's:
+ * `jsonb_array_length` returns NULL for a row whose `design` has no `nodes`
+ * key, which no design written by this app has. Coercing to zero rather than
+ * throwing is the right failure for a decoration — a list should still render
+ * if one row is odd, and the count is not what anybody opened the page for.
+ */
+const DesignSummaryRow = z.object({
+  id: z.string(),
+  title: z.string(),
+  updatedAt: z.date(),
+  nodeCount: z.number().int().nullable(),
+});
+
+/**
+ * The only raw query in this file, and the reason is the JSON column.
+ *
+ * Counting nodes through Prisma means selecting `design` — the whole document,
+ * for every row — and reading `.length` off it in JS, which transfers a
+ * megabyte of graph to render a list of titles. `jsonb_array_length` answers
+ * it in the database and sends back an integer.
+ *
+ * Interpolations are tagged-template parameters, not string concatenation, so
+ * the ownership filter is a bound value like any Prisma `where`. The result is
+ * parsed rather than asserted, because a raw query returns whatever the
+ * database says and nothing above has checked it — the same rule the rest of
+ * this file follows with `Design.parse`.
+ */
 export async function listDesigns(userId: string): Promise<DesignSummary[]> {
-  return getPrisma().design.findMany({
-    where: { userId, scenarioId: null },
-    select: { id: true, title: true, updatedAt: true },
-    orderBy: { updatedAt: "desc" },
-  });
+  const rows = await getPrisma().$queryRaw`
+    SELECT
+      id,
+      title,
+      updated_at AS "updatedAt",
+      jsonb_array_length(design -> 'nodes') AS "nodeCount"
+    FROM designs
+    WHERE user_id = ${userId} AND scenario_id IS NULL
+    ORDER BY updated_at DESC
+  `;
+
+  return DesignSummaryRow.array()
+    .parse(rows)
+    .map((row) => ({ ...row, nodeCount: row.nodeCount ?? 0 }));
 }
 
 /**
