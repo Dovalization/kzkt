@@ -1,0 +1,136 @@
+# The check this repo already had, run by something other than a person
+# remembering to.
+#
+# `pnpm check` is the whole gate locally, so CI runs it rather than a
+# re-listed sequence of its parts — a workflow that enumerates the steps
+# itself drifts from the script the moment either changes, and then green
+# means two different things depending on where you ran it.
+#
+# The two suites `check` deliberately leaves out run here as their own steps.
+# `test:db` needs a real Postgres and `test:stories` needs a browser on disk,
+# which is exactly why `pnpm test` allow-lists `node` and `dom` and stays
+# runnable with nothing but Node.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  # A second push to the same branch cancels the first — the older answer is
+  # about a commit nobody is waiting on any more.
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    services:
+      # Matches `compose.yaml`, including the major version: a CI server ahead
+      # of production is how you find out in a deploy that you used something
+      # production does not have.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: kzkt
+          POSTGRES_PASSWORD: kzkt
+          POSTGRES_DB: kzkt_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kzkt -d kzkt_dev"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    env:
+      # None of these authenticate anything here — they exist because
+      # `auth.config.ts` throws without them, which is what makes a missing
+      # secret a failed build rather than a broken sign-in later. AUTH_SECRET
+      # only has to clear the 32-character floor in `env.ts`.
+      AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
+      AUTH_GITHUB_ID: ci
+      AUTH_GITHUB_SECRET: ci
+      DATABASE_URL: postgres://kzkt:kzkt@localhost:5432/kzkt_dev
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Reads the version from `packageManager` in package.json, so CI and a
+      # laptop cannot disagree about which pnpm ran.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # `docker/postgres-init.sql` creates this locally, and a service container
+      # has no way to run an init script — so the one database it makes that the
+      # image does not is created here instead. The shadow database is skipped:
+      # only `prisma migrate dev` wants one, and CI only ever deploys migrations.
+      - name: Create the test database
+        run: psql "$DATABASE_URL" -c 'CREATE DATABASE kzkt_test'
+
+      # `pnpm check` migrates `kzkt_dev` through `prebuild`. Nothing migrates
+      # the one `test:db` truncates, so it is done here.
+      - name: Migrate the test database
+        run: pnpm exec prisma migrate deploy
+        env:
+          DATABASE_URL: postgres://kzkt:kzkt@localhost:5432/kzkt_test
+
+      # `tests/setup-db.ts` loads this file explicitly and refuses to run if it
+      # is missing or names the same database as the live one — the suite
+      # truncates tables, and it wiped a real local database once.
+      - name: Write .env.test
+        run: |
+          {
+            echo 'DATABASE_URL="postgres://kzkt:kzkt@localhost:5432/kzkt_test"'
+            echo 'REDIS_URL="redis://localhost:6379/1"'
+          } > .env.test
+
+      - name: Check
+        run: pnpm check
+
+      - name: Database suite
+        run: pnpm test:db
+
+      # Cached on the resolved Playwright version rather than the lockfile
+      # hash, so an unrelated dependency bump does not re-download 95MB.
+      - name: Resolve the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm ls playwright --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].devDependencies.playwright.version))')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Cached browsers skip the download but still need the system libraries
+      # the runner does not ship.
+      - name: Install Chromium system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Story suite
+        run: pnpm test:stories

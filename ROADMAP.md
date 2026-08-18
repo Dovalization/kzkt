@@ -1286,6 +1286,31 @@ are not mistaken for oversights.
   replicas, for every component at four write shares" is now asserted across the whole
   registry rather than at the examples someone thought of.
 
+- **Accessibility, measured for the first time (2026-08-18).** Axe now runs over every
+  story, at `test: "todo"` — reporting rather than failing. Starting at `"error"` on a
+  codebase nobody had measured offers two bad options: a permanently red check, or
+  disabling rules to get green, which is the overclaiming `docs/DESIGN.md` rules out. The
+  destination is `"error"`, reached by clearing this list rather than by editing that line.
+
+  Two findings, both in the app rather than in a story:
+
+  **`aria-dialog-name` — every popover.** `PopoverContent` renders with `role="dialog"`
+  and no accessible name, so the legend, the traffic control and the findings summary all
+  announce as an unnamed dialog. One fix at `components/ui/popover.tsx` covers all of
+  them, and the convention is already there to key on: every one of these panels has a
+  `PopoverTitle`, so the popup wants `aria-labelledby` pointing at it.
+
+  **`color-contrast` — the destructive button.** `variant="destructive"` is
+  `bg-destructive/10 text-destructive`, which measures **4.32:1** (`#e07070` on `#3d2835`)
+  against the 4.5:1 floor. This is the variant the contrast pass of 2026-08-17 did not
+  measure: that work raised the text tiers and the status ramp, and a tinted button whose
+  background is derived from its own foreground was not in the sample. It is every Delete
+  in the app.
+
+  Four more violations were artefacts of the stories themselves — unlabelled inputs, an
+  unnamed icon trigger — and are fixed. `region` is disabled outright: it fires on every
+  story by construction, since a story renders one component with no page around it.
+
 - Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
   by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
   per-document half. Org-level ownership, team accounts and anything billed stay unscheduled

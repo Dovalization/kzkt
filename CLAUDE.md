@@ -258,6 +258,14 @@ imports the Server Actions it persists through, and `@prisma/adapter-pg` reads
 `Buffer` at module scope. The leaves are stubbed rather than the seventeen
 Server Actions above them, so a new action needs no new stub.
 
+**Every story also runs as a test.** `vitest --project stories` renders all of
+them in headless Chromium and turns each `play` function into assertions. It is
+allow-listed out of `pnpm test` for the same reason `db` is — that script runs
+with nothing but Node, and this one needs a Playwright browser on disk. Axe runs
+with it at `test: "todo"`, reporting without failing; the open findings are in
+`ROADMAP.md`. `.github/workflows/check.yml` runs `pnpm check` plus both
+allow-listed suites.
+
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.
 `preview.tsx` puts `fontVariables` on the document root — and it has to be the
