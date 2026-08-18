@@ -1,7 +1,7 @@
 import { WorkspaceHeader } from "@/components/canvas/workspace-header";
 import { Button } from "@/components/ui/button";
 
-import { canvasHarness, scenarioScene } from "./harness";
+import { canvasHarness, fixtureTitle, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -73,9 +73,15 @@ export const ReadOnly: Story = {
   args: { readOnly: true },
 };
 
-/** Mid-rename, which is the state the pencil leads to. */
+/**
+ * Mid-rename, which is the state the pencil leads to.
+ *
+ * Queried by the TITLE, because that is the control's whole accessible name —
+ * the pencil is `aria-hidden`, so a screen reader hears the document's name on
+ * a button and nothing about what pressing it does.
+ */
 export const Renaming: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /rename/i }));
+    await userEvent.click(canvas.getByRole("button", { name: fixtureTitle() }));
   },
 };

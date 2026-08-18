@@ -1,3 +1,5 @@
+import { screen } from "storybook/test";
+
 import { NewDesignButton } from "@/components/designs/new-design-button";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -32,13 +34,18 @@ export const Opened: Story = {
   },
 };
 
-/** Named, so the button comes alive. */
+/**
+ * Named, so the button comes alive.
+ *
+ * `screen` rather than `canvas` for the dialog: it portals to `<body>`, and
+ * `canvas` is scoped to the story's own root element. Anything portalled —
+ * dialogs, popovers, menus, toasts — is outside it.
+ */
 export const Ready: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 
-    const dialog = await canvas.findByRole("dialog");
-    const [name] = dialog.querySelectorAll("input");
-    if (name) await userEvent.type(name, "Checkout write path");
+    const name = await screen.findByLabelText(/name/i);
+    await userEvent.type(name, "Checkout write path");
   },
 };

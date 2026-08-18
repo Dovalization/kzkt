@@ -64,6 +64,20 @@ export const EDGE = {
   ordersToRecords: "orders-records",
 } as const;
 
+/**
+ * The seed's own title, for a story that has to find the control carrying it.
+ *
+ * The rename control's accessible name IS the title — the pencil beside it is
+ * `aria-hidden`, so there is no "Rename" string to query by. Reading it from
+ * the corpus rather than pasting it keeps the story working when the scenario
+ * is reworded.
+ */
+export const fixtureTitle = (): string => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should return a design scene");
+  return scene.design.design.title;
+};
+
 /** The scenario as a problem — SLOs graded, findings withheld until submit. */
 export const scenarioScene = (): CanvasScene => ({
   name: "scenario",

@@ -25,6 +25,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build-storybook && pnpm build",
     "prepare": "husky",
     "test:db": "vitest run --project db",
+    "test:stories": "vitest run --project stories",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
@@ -53,6 +54,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@storybook/addon-a11y": "10.5.6",
+    "@storybook/addon-vitest": "10.5.6",
     "@storybook/nextjs-vite": "10.5.6",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/dom": "^10.4.1",
@@ -63,6 +66,8 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/ws": "^8.18.1",
+    "@vitest/browser": "^4.1.10",
+    "@vitest/browser-playwright": "^4.1.10",
     "dotenv": "^17.4.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.2.12",
@@ -74,6 +79,7 @@
     "jiti": "^2.7.0",
     "jsdom": "^30.0.1",
     "lint-staged": "^17.3.0",
+    "playwright": "^1.62.1",
     "prettier": "^3.9.6",
     "prisma": "^7.9.1",
     "storybook": "10.5.6",

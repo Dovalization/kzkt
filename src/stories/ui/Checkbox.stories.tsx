@@ -19,7 +19,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** Labelled, because an unlabelled checkbox is a story artefact rather than a state. */
+export const Default: Story = { args: { "aria-label": "Carries writes" } };
 
 export const States: Story = {
   render: () => (

@@ -37,13 +37,19 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   render: () => (
     <DropdownMenu defaultOpen>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" />}>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label="Account: Guilherme Doval" />}
+      >
         <CircleUser aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuLabel>Guilherme Doval</DropdownMenuLabel>
-        <DropdownMenuSeparator />
+        {/* The label has to be INSIDE a group — Base UI reads `MenuGroupContext`
+            from it and throws otherwise. `account-menu.tsx` sidesteps this by
+            drawing its identity block as a plain div, which is the other valid
+            answer when the heading is not labelling a group of items. */}
         <DropdownMenuGroup>
+          <DropdownMenuLabel>Guilherme Doval</DropdownMenuLabel>
+          <DropdownMenuSeparator />
           <DropdownMenuItem>
             <PanelsTopLeft aria-hidden className="size-4" />
             Designs

@@ -5,6 +5,8 @@
 import "dotenv/config";
 
 import { fileURLToPath } from "node:url";
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -72,6 +74,46 @@ export default defineConfig({
           // and no file has to be listed anywhere.
           include: ["tests/components/**/*.test.tsx"],
           setupFiles: ["tests/setup-dom.ts"],
+        },
+      },
+      {
+        /*
+         * Every story, rendered in a real browser.
+         *
+         * `build-storybook` proves the stories BUNDLE; this proves they render,
+         * which is a different failure and the one that actually bit — a
+         * package reading `Buffer` at module scope built fine and threw before
+         * React mounted. The ten stories carrying a `play` function become
+         * assertions here for free.
+         *
+         * `extends: true` is deliberately ABSENT. The aliases above exist to
+         * keep server code out of a Node test process; a story resolves the
+         * same three through `.storybook/main.ts`, which this plugin reads, and
+         * inheriting both would leave two answers to the same question.
+         *
+         * Allow-listed out of `pnpm test` for the same reason `db` is: that
+         * script is documented to run with nothing but Node, and this one needs
+         * a Playwright browser on disk. `pnpm test:stories` is the mirror.
+         *
+         * No `setupFiles`: since Storybook 10.3 the addon applies the preview's
+         * annotations itself, and a `setProjectAnnotations` file alongside it
+         * makes the addon SKIP its own provisioning — so the file that looks
+         * like it is wiring the preview up is the file stopping it.
+         */
+        plugins: [
+          storybookTest({
+            configDir: fileURLToPath(new URL("./.storybook", import.meta.url)),
+            storybookScript: "pnpm storybook --ci",
+          }),
+        ],
+        test: {
+          name: "stories",
+          browser: {
+            enabled: true,
+            provider: playwright({}),
+            instances: [{ browser: "chromium" }],
+            headless: true,
+          },
         },
       },
       {

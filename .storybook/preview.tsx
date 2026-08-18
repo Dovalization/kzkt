@@ -59,6 +59,28 @@ const preview: Preview = {
      * the choice is global rather than per-story.
      */
     nextjs: { appDirectory: true },
+    /*
+     * Axe, reporting rather than failing.
+     *
+     * `"todo"` runs every check and surfaces what it finds without turning a
+     * violation into a red suite. That is deliberate for a first pass: this
+     * app had never been measured, so starting at `"error"` offers two bad
+     * options — a permanently failing check, or disabling rules to get green,
+     * which is the kind of overclaiming `docs/DESIGN.md` rules out.
+     *
+     * The destination is `"error"`, reached by fixing the backlog rather than
+     * by editing this line. A single story can already opt in ahead of the
+     * rest with `parameters: { a11y: { test: "error" } }`.
+     *
+     * `region` is off because it fires on every story by construction: axe
+     * wants top-level content inside a landmark, and a story renders one
+     * component with no page around it. That is a fact about the harness, not
+     * about the component.
+     */
+    a11y: {
+      test: "todo",
+      config: { rules: [{ id: "region", enabled: false }] },
+    },
   },
   decorators: [
     (Story) => (

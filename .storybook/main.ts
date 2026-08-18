@@ -23,6 +23,14 @@ const config: StorybookConfig = {
   // rather than reaching into implementation detail a colocated file might
   // be tempted to.
   stories: ["../src/**/*.stories.@(ts|tsx)"],
+  /*
+   * Axe on every story, and on every story run as a test.
+   *
+   * `a11y.test` is set to `"todo"` in `preview.tsx` rather than `"error"`, so
+   * violations are reported without failing the suite. That is a starting
+   * position, not the destination — see the note there.
+   */
+  addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
   framework: {
     name: "@storybook/nextjs-vite",
     options: {},
