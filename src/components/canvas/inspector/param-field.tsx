@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
@@ -69,8 +70,7 @@ const FIELDS: {
   ),
 
   text: ({ spec, value, onChange }) => (
-    <textarea
-      className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    <Textarea
       rows={spec.multiline ? 3 : 1}
       placeholder={spec.placeholder ?? ""}
       value={typeof value === "string" ? value : ""}
