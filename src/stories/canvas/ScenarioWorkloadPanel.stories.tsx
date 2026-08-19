@@ -20,7 +20,7 @@ const meta = {
   tags: ["autodocs"],
   decorators: [
     (Story) => (
-      <div className="w-[360px] border border-border bg-card p-4">
+      <div className="w-(--inspector-width) border border-border bg-card p-4">
         <Story />
       </div>
     ),

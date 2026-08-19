@@ -24,7 +24,7 @@ const meta = {
   title: "Canvas/Inspector/GroupPanel",
   component: GroupPanel,
   tags: ["autodocs"],
-  decorators: [canvasHarness({ className: "w-[360px] border border-border bg-card" })],
+  decorators: [canvasHarness({ className: "w-(--inspector-width) border border-border bg-card" })],
 } satisfies Meta<typeof GroupPanel>;
 
 export default meta;

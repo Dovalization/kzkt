@@ -22,7 +22,7 @@ const meta = {
   decorators: [
     canvasHarness({
       scene: designScene(),
-      className: "w-[360px] border border-border bg-card p-4",
+      className: "w-(--inspector-width) border border-border bg-card p-4",
     }),
   ],
 } satisfies Meta<typeof TrafficSweep>;

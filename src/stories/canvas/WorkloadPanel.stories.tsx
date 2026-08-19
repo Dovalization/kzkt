@@ -25,7 +25,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const PANEL = "w-[360px] border border-border bg-card p-4";
+const PANEL = "w-(--inspector-width) border border-border bg-card p-4";
 
 /** Yours to edit: entry point, rate, and the read/write split. */
 export const OnADocument: Story = {

@@ -19,7 +19,7 @@ const meta = {
   title: "Canvas/Inspector/EdgePanel",
   component: EdgePanel,
   tags: ["autodocs"],
-  decorators: [canvasHarness({ className: "w-[360px] border border-border bg-card" })],
+  decorators: [canvasHarness({ className: "w-(--inspector-width) border border-border bg-card" })],
 } satisfies Meta<typeof EdgePanel>;
 
 export default meta;

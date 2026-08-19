@@ -30,7 +30,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const PANEL = "w-[360px] border border-border bg-card";
+const PANEL = "w-(--inspector-width) border border-border bg-card";
 
 /** An app server: params, live readouts, its derivation, and what it takes down. */
 export const NodeSelected: Story = {

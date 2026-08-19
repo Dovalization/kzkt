@@ -156,7 +156,14 @@ disagreement, it's rework.
   own idea of permissions would let you test a model nobody deploys
 - Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
-  inspector, the panels, the findings list, the header. **Not over the canvas.** An HTML
+  inspector, the panels, the findings list, the header. `globals.css` is the whole
+  palette and **a token that is another token's value is written as one**: there is one
+  red (`--destructive`, which `--status-saturated` reads), one amber, one dim grey, one
+  bright canvas cyan. `shared/lib/colours.ts` maps a MEANING to a token and
+  `TEXT_TONE`/`BACKGROUND_TONE`/`BORDER_TONE`/`RING_TONE` map a token to the class that
+  paints it — plain `Record<Tone, string>`, so a token added to `Tone` fails to compile
+  until all four paint it. `cva` is for variant components (`ui/button.tsx`,
+  `ui/badge.tsx`), not for a one-axis lookup. **Not over the canvas.** An HTML
   overlay of per-node controls was built and removed: anything anchored to a world
   position has to re-render on every camera change, so panning re-rendered N React
   subtrees per `pointermove` while the board itself was only redrawing a dirty set. A
@@ -173,12 +180,19 @@ disagreement, it's rework.
   `viewport-controls` clears hover the moment a gesture starts. `sameHovered` also excludes
   the pointer position, so the state driving it changes once per mark entered rather than
   at pointer rate. Anything anchored to a node fails that test; a transient panel at the
-  pointer passes it. Both use the shadcn `Tooltip` with a **virtual anchor** —
+  pointer passes it.
+
+  The shape is **`canvas/hover-panel.tsx`** now rather than a rule to re-follow. It was
+  four copies of one class string that had already drifted to two widths, and
+  `legend-popover` carried a comment about a fourth writing its own while being that
+  fourth. `MarkTooltip` is the shadcn `Tooltip` with a **virtual anchor** —
   `Positioner.anchor` takes anything with a `getBoundingClientRect`, which is how a
-  Pixi-drawn mark gets a DOM-positioned popup. The rect is measured in
+  Pixi-drawn mark gets a DOM-positioned popup — and `HoverPanel` is the surface for the
+  one case with a real DOM trigger. The rect is still measured in
   `board/interaction/hover-target.ts`, never in the component: a component holding a projector
   re-renders on every pan, which is the cost that killed the overlay in the first place.
-  **This is the shape a third one has to have too** — the test is the rule, not the count
+  **A fifth reuses the shell** — the test above is still the rule for whether it may exist
+  at all
 
 - YAML for component/rule/scenario files, compiled to a typed module at build time by
   `scripts/build-registry.ts`

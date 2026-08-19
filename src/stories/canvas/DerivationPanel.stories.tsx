@@ -23,7 +23,9 @@ const meta = {
   title: "Canvas/Inspector/DerivationPanel",
   component: DerivationPanel,
   tags: ["autodocs"],
-  decorators: [canvasHarness({ className: "w-[360px] border border-border bg-card p-4" })],
+  decorators: [
+    canvasHarness({ className: "w-(--inspector-width) border border-border bg-card p-4" }),
+  ],
 } satisfies Meta<typeof DerivationPanel>;
 
 export default meta;
