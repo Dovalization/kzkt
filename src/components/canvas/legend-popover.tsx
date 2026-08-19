@@ -1,19 +1,17 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import { CircleHelp, Eye, Pencil } from "lucide-react";
+import { ChevronDown, CircleHelp, Eye, Pencil } from "lucide-react";
 
 import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { HoverPanel } from "./hover-panel";
 import { WeaveSwatch } from "./weave-swatch";
 
 /**
@@ -35,6 +33,11 @@ import { WeaveSwatch } from "./weave-swatch";
  * critical-path/finding/async row (`EdgePanel` and `EdgeStatusTooltip` state
  * those in words on contact, which teaches more than a legend line would).
  */
+interface StatusRowProps {
+  level: keyof typeof STATUS_COLOUR;
+  meaning: string;
+}
+
 export function LegendPopover() {
   return (
     <Popover>
@@ -44,50 +47,18 @@ export function LegendPopover() {
         <CircleHelp aria-hidden data-icon="inline-start" />
       </PopoverTrigger>
       <PopoverContent aria-label="Legend" align="end" sideOffset={8} className="w-72">
+        {/*
+          Each row opens IN PLACE rather than into a second floating panel.
+          Hovering a row inside an already-open popover used to put a third
+          surface on screen beside the second, which is a lot of chrome for one
+          sentence — and it was the app's only hover-inside-a-click surface.
+          Expanding here is the same disclosure the scenario brief and the
+          segment panel use, and it stays open while a reader looks at the board.
+        */}
         <LegendSection title="Status">
-          <TooltipProvider>
-            {STATUS_KEY.map(({ level, meaning }) => {
-              const dot = cn(
-                "size-2.5 shrink-0 rounded-full",
-                BACKGROUND_TONE[STATUS_COLOUR[level]],
-              );
-
-              return (
-                <Tooltip key={level}>
-                  <TooltipTrigger
-                    render={<div className="flex cursor-default items-center gap-2 text-sm" />}
-                  >
-                    <span aria-hidden className={dot} />
-                    <span className="text-muted-foreground">{meaning}</span>
-                  </TooltipTrigger>
-                  {/*
-                  Left and start (top-aligned), so the panel's own TOP-RIGHT corner is what
-                  sits against the row — rather than centred on it, which put the panel's
-                  middle-right edge there and let it creep both above and below the row it
-                  was naming.
-
-                  A real trigger rather than a Pixi mark, so this takes the shell itself
-                  and not `MarkTooltip`'s virtual anchor over it.
-                */}
-                  <HoverPanel
-                    side="left"
-                    align="start"
-                    sideOffset={8}
-                    tone={STATUS_COLOUR[level]}
-                    width="narrow"
-                  >
-                    <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
-                      <span aria-hidden className={dot} />
-                      <span className="font-medium">{meaning}</span>
-                    </span>
-                    <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-                      {STATUS_MEANING[level]}
-                    </span>
-                  </HoverPanel>
-                </Tooltip>
-              );
-            })}
-          </TooltipProvider>
+          {STATUS_KEY.map(({ level, meaning }) => (
+            <StatusRow key={level} level={level} meaning={meaning} />
+          ))}
         </LegendSection>
 
         <Separator />
@@ -171,4 +142,39 @@ function LegendSection({ title, children }: { title: string; children: ReactNode
 
 function LegendRow({ children }: { children: ReactNode }) {
   return <div className="flex cursor-default items-center gap-2 text-sm">{children}</div>;
+}
+
+/** One status, and the sentence behind it — on request, in place. */
+function StatusRow({ level, meaning }: StatusRowProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dot = cn("size-2.5 shrink-0 rounded-full", BACKGROUND_TONE[STATUS_COLOUR[level]]);
+
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setIsOpen(!isOpen);
+        }}
+        className="-mx-1 flex items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
+      >
+        <span aria-hidden className={dot} />
+        <span className="flex-1 text-muted-foreground">{meaning}</span>
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-3 shrink-0 text-muted-foreground transition-transform",
+            !isOpen && "-rotate-90",
+          )}
+        />
+      </button>
+
+      {isOpen && (
+        <p className="pt-1 pb-1.5 pl-4 text-xs leading-snug text-muted-foreground">
+          {STATUS_MEANING[level]}
+        </p>
+      )}
+    </div>
+  );
 }
