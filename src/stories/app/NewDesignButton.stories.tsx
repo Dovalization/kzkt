@@ -1,6 +1,8 @@
-import { screen } from "storybook/test";
+import { expect, screen } from "storybook/test";
 
 import { NewDesignButton } from "@/components/designs/new-design-button";
+
+import { holdActionsPending } from "../stub-control";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -47,5 +49,31 @@ export const Ready: Story = {
 
     const name = await screen.findByLabelText(/name/i);
     await userEvent.type(name, "Checkout write path");
+  },
+};
+
+/** In flight, with the dialog's own footer button holding its width. */
+export const Creating: Story = {
+  beforeEach: holdActionsPending,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+    await userEvent.type(await screen.findByLabelText(/name/i), "Checkout write path");
+    await userEvent.click(await screen.findByRole("button", { name: /^create$/i }));
+
+    await expect(await screen.findByText("Creating…")).toBeVisible();
+  },
+};
+
+/**
+ * Refused, which is what an action answers with no session — a real failure
+ * `Result`, so this is the component's own error branch rather than a fixture.
+ */
+export const Rejected: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+    await userEvent.type(await screen.findByLabelText(/name/i), "Checkout write path");
+    await userEvent.click(await screen.findByRole("button", { name: /^create$/i }));
+
+    await expect(await screen.findByText(/signed in/i)).toBeVisible();
   },
 };

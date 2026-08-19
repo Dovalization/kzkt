@@ -1,4 +1,8 @@
+import { expect } from "storybook/test";
+
 import { EmailSignInForm } from "@/components/auth/email-sign-in-form";
+
+import { holdActionsPending } from "../stub-control";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -10,10 +14,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * unconfigured the link prints to the dev console, which is how the
  * collaboration work was tested at all.
  *
- * The error line renders from `useActionState`, so it needs a real submit to
- * appear. Storybook has no server, so the submit here resolves to nothing —
- * the idle state is the honest one to show, and the field's own `aria-invalid`
- * styling is covered in `UI/Input`.
+ * Both of `useActionState`'s other states are reachable now. `Sending` holds
+ * the session stub unresolved so the action stays in flight; `Rejected` lets it
+ * answer, which without a session is `unauthorized()` — a real failure
+ * `Result`, so the error line renders from the component's own branch rather
+ * than from a fixture. See `stories/stub-control.ts`.
  */
 const meta = {
   title: "App/EmailSignInForm",
@@ -39,5 +44,15 @@ export const Default: Story = {};
 export const Filled: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole("textbox"), "ada@example.test");
+  },
+};
+
+/** In flight: the spinner, the swapped label, and a button that cannot be pressed twice. */
+export const Sending: Story = {
+  beforeEach: holdActionsPending,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole("textbox"), "ada@example.test");
+    await userEvent.click(canvas.getByRole("button", { name: /email me a link/i }));
+    await expect(await canvas.findByText("Sending…")).toBeVisible();
   },
 };

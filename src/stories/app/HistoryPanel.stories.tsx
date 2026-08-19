@@ -1,6 +1,9 @@
+import { expect, screen } from "storybook/test";
+
 import { HistoryPanel } from "@/components/canvas/history-panel";
 
 import { canvasHarness } from "../canvas/harness";
+import { holdActionsPending } from "../stub-control";
 
 import type { HistoryEntryRecord } from "@/design/storage/history";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -120,5 +123,27 @@ export const Empty: Story = {
   args: { initialEntries: [] },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /history/i }));
+  },
+};
+
+/**
+ * The confirm step, against a server that never answers.
+ *
+ * One `isPending` covers the whole panel — the read that fills the list and the
+ * write that reverts — so with the session held unresolved the confirm button
+ * is already in flight when the step opens. That is the panel's real
+ * behaviour rather than a staged one: it does not offer a revert it could not
+ * currently perform.
+ */
+export const Reverting: Story = {
+  args: { initialEntries: ENTRIES },
+  beforeEach: holdActionsPending,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /history/i }));
+    const [newest] = await screen.findAllByRole("button", { name: /^revert to /i });
+    if (!newest) throw new Error("expected a revert control per entry");
+    await userEvent.click(newest);
+
+    await expect(await screen.findByRole("button", { name: "Reverting…" })).toBeDisabled();
   },
 };

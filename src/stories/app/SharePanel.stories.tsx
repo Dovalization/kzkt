@@ -1,5 +1,9 @@
+import { expect, screen } from "storybook/test";
+
 import { SharePanel } from "@/components/canvas/share-panel";
 import { Toaster } from "@/components/ui/toast";
+
+import { holdActionsPending } from "../stub-control";
 
 import type { ShareCollaborator, ShareOwner } from "@/components/canvas/share-panel";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -143,4 +147,32 @@ export const Triggers: Story = {
       <SharePanel {...args} visibility="public" publicRole="viewer" />
     </div>
   ),
+};
+
+/** Mid-save, with the footer holding its width as "Save" becomes "Saving…". */
+export const Saving: Story = {
+  args: { ...BASE, visibility: "private", publicRole: null, collaborators: [] },
+  beforeEach: holdActionsPending,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /share/i }));
+    // Visibility is a Select, so the choice is an option rather than a button.
+    await userEvent.click(await screen.findByRole("combobox", { name: /who can access/i }));
+    await userEvent.click(await screen.findByRole("option", { name: /public/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+    await expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
+  },
+};
+
+/** Revoking access, which is irreversible and so asks first. */
+export const RemovingAccess: Story = {
+  args: { ...BASE, visibility: "restricted", publicRole: null, collaborators: COLLABORATORS },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /share/i }));
+    const [firstRemove] = await screen.findAllByRole("button", { name: /^remove /i });
+    if (!firstRemove) throw new Error("expected a remove control per collaborator");
+    await userEvent.click(firstRemove);
+
+    await expect(await screen.findByText(/remove access\?/i)).toBeVisible();
+  },
 };

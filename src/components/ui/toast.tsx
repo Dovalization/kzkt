@@ -132,7 +132,11 @@ function ToastProgress({ timeout }: { timeout: number }) {
   if (timeout <= 0) return null;
 
   return (
-    <Progress value={value} className="absolute inset-x-0 bottom-0">
+    // `aria-hidden`, because this is a countdown to a dismissal rather than
+    // progress anybody is waiting on: announced, it is a `progressbar` ticking
+    // from 100 to 0 over every toast, and axe correctly asks what it is called.
+    // The toast's own title is the announcement.
+    <Progress aria-hidden value={value} className="absolute inset-x-0 bottom-0">
       <ProgressTrack className="h-1 rounded-none bg-transparent">
         <ProgressIndicator
           className="transition-[width] ease-linear"

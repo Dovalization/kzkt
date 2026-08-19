@@ -1,4 +1,9 @@
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+
 import { DesignList } from "@/components/designs/design-list";
+import { Toaster } from "@/components/ui/toast";
+
+import { holdActionsPending } from "../stub-control";
 
 import type { DesignSummary } from "@/design/storage/designs";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -70,5 +75,65 @@ export const LongTitle: Story = {
         updatedAt: new Date("2026-08-17T08:00:00Z"),
       },
     ],
+  },
+};
+
+/**
+ * Mid-delete. The trigger holds its width as "Delete" becomes "Deleting…", and
+ * the dialog's own confirm does the same.
+ */
+export const Deleting: Story = {
+  args: { designs: DESIGNS },
+  beforeEach: holdActionsPending,
+  play: async ({ canvas }) => {
+    const row = DESIGNS[0];
+    if (!row) throw new Error("expected a seeded design");
+
+    const [firstDelete] = canvas.getAllByRole("button", { name: /delete/i });
+    if (!firstDelete) throw new Error("expected a delete trigger per row");
+    await userEvent.click(firstDelete);
+    await userEvent.type(await screen.findByLabelText(/type/i), row.title);
+    await userEvent.click(await screen.findByRole("button", { name: /^delete design$/i }));
+
+    // By NAME rather than by text. Both faces of a pending button stay in the
+    // DOM so the box cannot resize, so every row's hidden face also contains
+    // the string "Deleting…" — only the accessible name says which is live.
+    const inFlight = await screen.findAllByRole("button", { name: "Deleting…" });
+    inFlight.forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+  },
+};
+
+/**
+ * The failure, which is the reason this path has a toast at all: the dialog
+ * closes itself on confirm, so there is no inline surface left to report into.
+ */
+export const DeleteFailed: Story = {
+  args: { designs: DESIGNS },
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <Toaster />
+      </>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    const row = DESIGNS[0];
+    if (!row) throw new Error("expected a seeded design");
+
+    const [firstDelete] = canvas.getAllByRole("button", { name: /delete/i });
+    if (!firstDelete) throw new Error("expected a delete trigger per row");
+    await userEvent.click(firstDelete);
+    await userEvent.type(await screen.findByLabelText(/type/i), row.title);
+    await userEvent.click(await screen.findByRole("button", { name: /^delete design$/i }));
+
+    // `waitFor`, because the toast enters from `opacity-0` — `findByText`
+    // resolves the moment it is in the DOM, which is a frame before it is seen.
+    const reported = await screen.findByText(/could not delete/i);
+    await waitFor(() => {
+      expect(reported).toBeVisible();
+    });
   },
 };
