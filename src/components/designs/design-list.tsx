@@ -66,8 +66,8 @@ function DesignRow({ design }: DesignRowProps) {
       </Link>
       <DestructiveDialog
         trigger={
-          <Button size="xs" variant="ghost" disabled={isPending}>
-            {isPending ? "Deleting…" : "Delete"}
+          <Button size="xs" variant="ghost" isPending={isPending} pendingLabel="Deleting…">
+            Delete
           </Button>
         }
         title="Delete this design?"

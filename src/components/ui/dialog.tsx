@@ -293,8 +293,14 @@ function DestructiveDialog({
         )}
 
         <DialogFooter>
-          <Button variant="destructive" disabled={!isArmed || isPending} onClick={confirm}>
-            {isPending ? pendingLabel : confirmLabel}
+          <Button
+            variant="destructive"
+            disabled={!isArmed}
+            isPending={isPending}
+            pendingLabel={pendingLabel}
+            onClick={confirm}
+          >
+            {confirmLabel}
           </Button>
           {/* Cancel is a real button rather than only the corner X, which is
               easy to miss and easier to mis-hit. It sits last, which in this

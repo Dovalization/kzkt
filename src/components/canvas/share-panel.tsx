@@ -351,9 +351,9 @@ export function SharePanel({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <Share2 aria-hidden />
+        <Share2 aria-hidden data-icon="inline-start" />
         Share
-        <TriggerIcon aria-hidden className="text-muted-foreground" />
+        <TriggerIcon aria-hidden data-icon="inline-end" className="text-muted-foreground" />
       </DialogTrigger>
 
       {/* Wider than the default `sm:max-w-sm`, which the invite row does not
@@ -397,7 +397,9 @@ export function SharePanel({
           <Button
             size="sm"
             className="self-end"
-            disabled={isPending || email.trim().length === 0}
+            disabled={email.trim().length === 0}
+            isPending={isPending}
+            pendingLabel="Inviting…"
             onClick={onInvite}
           >
             Invite
@@ -473,11 +475,16 @@ export function SharePanel({
 
         <DialogFooter className="sm:justify-between">
           <Button variant="outline" onClick={onCopyLink}>
-            <Link2 aria-hidden />
+            <Link2 aria-hidden data-icon="inline-start" />
             Copy link
           </Button>
-          <Button disabled={isPending || !hasUnsavedChanges} onClick={onSave}>
-            {isPending ? "Saving…" : "Save"}
+          <Button
+            disabled={!hasUnsavedChanges}
+            isPending={isPending}
+            pendingLabel="Saving…"
+            onClick={onSave}
+          >
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>

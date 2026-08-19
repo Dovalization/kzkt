@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { CircleCheck, Info, Loader2, OctagonX, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, Info, OctagonX, TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress, ProgressIndicator, ProgressTrack } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/shared/utils/cn";
 
 import type { ReactNode } from "react";
@@ -221,7 +222,7 @@ const TOAST_ICON: Record<string, ReactNode> = {
   info: <Info aria-hidden className="size-4" />,
   warning: <TriangleAlert aria-hidden className="size-4" />,
   error: <OctagonX aria-hidden className="size-4 text-destructive" />,
-  loading: <Loader2 aria-hidden className="size-4 animate-spin" />,
+  loading: <Spinner aria-hidden className="size-4" />,
 };
 
 function ToastIcon({ type }: { type: string | undefined }) {

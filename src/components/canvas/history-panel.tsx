@@ -191,7 +191,7 @@ export function HistoryPanel({
   return (
     <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <History aria-hidden />
+        <History aria-hidden data-icon="inline-start" />
         History
       </DialogTrigger>
 
@@ -229,8 +229,14 @@ export function HistoryPanel({
             )}
 
             {hasMore && (
-              <Button variant="outline" size="sm" disabled={isPending} onClick={loadOlder}>
-                {isPending ? "Loading…" : "Load older"}
+              <Button
+                variant="outline"
+                size="sm"
+                isPending={isPending}
+                pendingLabel="Loading…"
+                onClick={loadOlder}
+              >
+                Load older
               </Button>
             )}
           </>
@@ -298,9 +304,9 @@ function RevertConfirmation({
         <Button variant="outline" disabled={isPending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button disabled={isPending} onClick={onConfirm}>
-          <Undo2 aria-hidden />
-          {isPending ? "Reverting…" : "Revert"}
+        <Button isPending={isPending} pendingLabel="Reverting…" onClick={onConfirm}>
+          <Undo2 aria-hidden data-icon="inline-start" />
+          Revert
         </Button>
       </DialogFooter>
     </>

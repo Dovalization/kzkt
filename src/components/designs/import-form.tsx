@@ -186,10 +186,12 @@ export function ImportForm() {
         <Button
           size="sm"
           className="self-start"
-          disabled={isPending || manifestText.trim().length === 0}
+          disabled={manifestText.trim().length === 0}
+          isPending={isPending}
+          pendingLabel="Reading…"
           onClick={onPreview}
         >
-          {isPending ? "Reading…" : "Preview"}
+          Preview
         </Button>
       )}
 
@@ -259,8 +261,8 @@ function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPre
       )}
 
       <div className="flex gap-2">
-        <Button size="sm" disabled={isPending} onClick={onConfirm}>
-          {isPending ? "Opening…" : "Save and open"}
+        <Button size="sm" isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
+          Save and open
         </Button>
         <Button size="sm" variant="outline" disabled={isPending} onClick={onStartOver}>
           Start over

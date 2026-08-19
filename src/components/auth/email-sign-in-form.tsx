@@ -37,8 +37,14 @@ export function EmailSignInForm({ redirectTo }: EmailSignInFormProps) {
         aria-label="Email address"
         aria-invalid={state ? true : undefined}
       />
-      <Button type="submit" variant="outline" className="w-full" disabled={isPending}>
-        {isPending ? "Sending…" : "Email me a link"}
+      <Button
+        type="submit"
+        variant="outline"
+        className="w-full"
+        isPending={isPending}
+        pendingLabel="Sending…"
+      >
+        Email me a link
       </Button>
       {state && <p className="text-sm text-destructive">{state.message}</p>}
     </form>
