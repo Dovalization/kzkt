@@ -8,6 +8,7 @@ import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { DesignIcon } from "@/components/ui/icons";
+import { toast } from "@/components/ui/toast";
 
 import type { DesignSummary } from "@/design/storage/designs";
 
@@ -52,7 +53,16 @@ function DesignRow({ design }: DesignRowProps) {
 
   const handleDelete = () => {
     startTransition(async () => {
-      await removeDesign(design.id);
+      const result = await removeDesign(design.id);
+      if (result.success) return;
+
+      // The dialog has closed itself by now, so there is no inline surface left
+      // — and a row that stays put with no word is read as a click that missed.
+      toast.add({
+        title: `Could not delete “${design.title}”`,
+        description: result.message,
+        type: "error",
+      });
     });
   };
 

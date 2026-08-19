@@ -139,7 +139,10 @@ export function HistoryPanel({
   const refresh = () => {
     startTransition(async () => {
       const result = await designHistoryPage(designId);
-      if (!result.success) return;
+      if (!result.success) {
+        toast.add({ title: "Could not load history", description: result.message, type: "error" });
+        return;
+      }
       setEntries(result.data);
       setHasMore(result.data.length >= PAGE_SIZE);
     });

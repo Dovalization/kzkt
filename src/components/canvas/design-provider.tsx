@@ -103,6 +103,33 @@ const namedBriefly = (labels: readonly string[]): string => {
       ]);
 };
 
+/**
+ * Autosave failing was a `console.warn`, which is to say it was silent: the
+ * board went on accepting edits that were not reaching Postgres, and the reader
+ * had no way to know until a reload lost them.
+ *
+ * Told once per episode rather than per attempt — autosave retries on every
+ * subsequent edit, and a toast per keystroke would bury the one that matters.
+ * The flag clears on the first success, so a connection that comes back and
+ * goes again says so again.
+ */
+const autosaveWarning = { hasFired: false };
+
+const warnAutosaveFailed = (message: string) => {
+  if (autosaveWarning.hasFired) return;
+  autosaveWarning.hasFired = true;
+
+  toast.add({
+    title: "Your changes are not being saved",
+    description: `${message} Editing still works, but reloading will lose what is not saved.`,
+    type: "error",
+  });
+};
+
+const noteAutosaveRecovered = () => {
+  autosaveWarning.hasFired = false;
+};
+
 export function DesignProvider({
   children,
   scene,
@@ -235,9 +262,8 @@ export function DesignProvider({
            */
           if (document.history.length === 0) {
             const written = await saveWorkloadAction(id, document.workload);
-            if (!written.success) {
-              console.warn(`Autosave failed for design ${id}: ${written.message}`);
-            }
+            if (written.success) noteAutosaveRecovered();
+            else warnAutosaveFailed(written.message);
             return [];
           }
 
@@ -255,7 +281,10 @@ export function DesignProvider({
             document.expectedTip,
           );
 
-          if (result.success) return result.data;
+          if (result.success) {
+            noteAutosaveRecovered();
+            return result.data;
+          }
 
           /*
            * A 409 means the log moved somewhere else, so every further edit in
@@ -271,7 +300,7 @@ export function DesignProvider({
           if (result.statusCode === 409) {
             router.refresh();
           } else {
-            console.warn(`Autosave failed for design ${id}: ${result.message}`);
+            warnAutosaveFailed(result.message);
           }
           return null;
         },

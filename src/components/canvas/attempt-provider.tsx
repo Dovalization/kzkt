@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { loadScenarioAttempts, submitScenarioAttempt } from "@/app/scenarios/actions";
 import { sceneHref } from "@/app/scenes";
+import { toast } from "@/components/ui/toast";
 import { type Attempt } from "@/scenario/attempt";
 import { stashPendingAttempt, takePendingAttempt } from "@/scenario/storage/pending-attempt";
 import { type Verdict, verdictFor } from "@/scenario/verdict";
@@ -141,8 +142,19 @@ export function AttemptProvider({ children, isSignedIn = true }: AttemptProvider
       return;
     }
 
+    // The verdict above is already on screen — it comes from a pure solve, not
+    // from here. What can fail is KEEPING the attempt, so that is what this says.
     void submitScenarioAttempt(scenarioId, attempt).then((result) => {
-      if (result.success) setAttempts(result.data);
+      if (result.success) {
+        setAttempts(result.data);
+        return;
+      }
+
+      toast.add({
+        title: "This attempt was not saved",
+        description: `${result.message} The verdict above still stands for this session.`,
+        type: "error",
+      });
     });
   }, [scenarioId, input, isSignedIn]);
 
