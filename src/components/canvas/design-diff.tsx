@@ -52,7 +52,7 @@ import type { ComponentDef } from "@/registry/component";
  * to that node's panel, taking the comparison off screen while the pin stayed
  * live in state. A popover anchored to the strip that made the pin stays
  * reachable regardless of what else is selected, the same reasoning
- * `findings-summary.tsx` moved on.
+ * `issues-panel.tsx` moved on.
  *
  * **Two states, not one.** `comparisonPosition` is the pin and outlives the
  * popover — it is store state, read by the timeline's own bars to draw the

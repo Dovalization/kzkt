@@ -136,10 +136,10 @@ export function Workspace({
             <InspectorToggle />
 
             {/*
-              One scrolling region now that the findings summary has moved to
-              the traffic bar — see `findings-summary.tsx`. `min-h-0` is still
-              what lets it shrink below its content instead of growing the
-              panel.
+              One scrolling region: the findings left the sidebar for the
+              traffic bar and then, in Phase 18, for the panel at the bottom.
+              `min-h-0` is still what lets it shrink below its content instead
+              of growing the panel.
             */}
             <SidebarContent className="min-h-0 overflow-y-auto">
               <Inspector />

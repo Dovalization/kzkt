@@ -7,7 +7,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { FindingsSummary } from "./findings-summary";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useSolution } from "./solution-provider";
 import { TrafficControl } from "./traffic-control";
@@ -85,8 +84,6 @@ export function TrafficBar() {
           <X aria-hidden className="size-3.5" />
           {formatErrorRate(solution.system.errorRate)} errors
         </span>
-
-        <FindingsSummary />
       </div>
     </header>
   );

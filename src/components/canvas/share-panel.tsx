@@ -147,7 +147,7 @@ const nameOf = (person: { name: string | null; email: string | null }): string =
 
 /**
  * Sharing, as a centered Dialog rather than the Popover convention
- * `traffic-control.tsx` and `findings-summary.tsx` follow.
+ * `traffic-control.tsx` and `issues-panel.tsx` follow.
  *
  * Those two are controls you adjust *while watching the board react*, which is
  * the whole reason they hover beside it. Deciding who can open a design is the

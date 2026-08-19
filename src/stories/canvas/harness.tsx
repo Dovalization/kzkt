@@ -143,7 +143,7 @@ export const scenarioScene = (): CanvasScene => ({
  * The same starter as an ordinary document, with its scenario tag stripped.
  *
  * The tag is what the findings gate keys on, so this is the scene that shows
- * rules firing. It is the shape `tests/components/findings-summary.test.tsx`
+ * rules firing. It is the shape `tests/components/issues-panel.test.tsx`
  * uses for exactly that reason.
  */
 export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
