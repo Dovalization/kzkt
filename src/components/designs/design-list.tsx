@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { DesignIcon } from "@/components/ui/icons";
 import { toast } from "@/components/ui/toast";
+import { plural } from "@/shared/lib/format";
 
 import type { DesignSummary } from "@/design/storage/designs";
 
@@ -21,10 +22,6 @@ interface DesignListProps {
  * locale — the same treatment `history-panel.tsx` gives its stamps.
  */
 const editedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
-/** "1 node" / "12 nodes" — the count is worth stating, and so is getting it right at one. */
-const plural = (count: number, one: string, many: string) =>
-  `${String(count)} ${count === 1 ? one : many}`;
 
 interface DesignRowProps {
   design: DesignSummary;

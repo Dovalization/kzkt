@@ -323,7 +323,7 @@ function ChangeList({ diff, lines }: ChangeListProps) {
 
 function DeltaRow({ label, before, after, delta, format }: DeltaRowProps) {
   return (
-    <div className="flex items-baseline justify-between gap-2 text-sm">
+    <div className="flex items-baseline justify-between gap-3 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-mono">
         <span className="text-muted-foreground-subtle">{before}</span>

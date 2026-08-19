@@ -141,7 +141,7 @@ export function ScenarioLog() {
       >
         <div className="overflow-hidden">
           <div className="flex flex-col gap-3 border-t border-border px-3 py-3">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm tracking-wide text-muted-foreground uppercase">Brief</span>
               <DifficultyBadge difficulty={scenario.difficulty} />
             </div>
@@ -308,7 +308,7 @@ function VerdictSummary({ verdict }: { verdict: Verdict }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm tracking-wide text-muted-foreground uppercase">
           Attempt {latest.ordinal}
         </span>

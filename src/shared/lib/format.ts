@@ -242,3 +242,30 @@ export const formatRps = (rps: number): string => {
  */
 export const capitaliseLabel = (label: string): string =>
   label.charAt(0).toUpperCase() + label.slice(1);
+
+/**
+ * "1 node" / "12 nodes" — the count, and getting it right at one.
+ *
+ * Both words are given rather than an "s" appended, because English is not the
+ * only caller: "1 entry"/"12 entries" and "1 finding"/"12 findings" do not share
+ * a rule.
+ */
+export const plural = (count: number, one: string, many: string): string =>
+  `${String(count)} ${count === 1 ? one : many}`;
+
+/**
+ * Signed and explicit: "+340 ms" reads as a consequence, "340 ms" as a fact.
+ *
+ * Takes the magnitude already written out, so each delta can use the formatter
+ * its unit deserves — a rate goes through `formatRps` and gets `2.4k`, a
+ * duration and a percentage do not.
+ *
+ * The minus is U+2212, not a hyphen: it is the same width as the plus, so a
+ * column of deltas does not shift by a pixel depending on its sign.
+ */
+export const signed = (value: number, magnitude: string): string =>
+  `${value >= 0 ? "+" : "−"}${magnitude}`;
+
+/** The common case: a fixed number of decimals and a literal unit. */
+export const signedFixed = (value: number, unit: string, digits = 0): string =>
+  signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);

@@ -1,3 +1,4 @@
+import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 interface ReadoutProps {
@@ -18,9 +19,11 @@ interface ReadoutProps {
  */
 export function Readout({ label, value, isWorse = false }: ReadoutProps) {
   return (
-    <div className="flex items-baseline justify-between">
+    <div className="flex items-baseline justify-between gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className={cn("font-mono text-sm", isWorse && "text-destructive")}>{value}</span>
+      <span className={cn("font-mono text-sm", isWorse && TEXT_TONE[STATUS_COLOUR.saturated])}>
+        {value}
+      </span>
     </div>
   );
 }

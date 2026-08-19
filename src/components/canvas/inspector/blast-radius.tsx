@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatRps, isVisibleChange } from "@/shared/lib/format";
+import { formatRps, isVisibleChange, signed, signedFixed } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
 import { solve } from "@/simulation/solver";
@@ -43,20 +43,6 @@ interface ImpactRowProps {
   label: string;
   impact: NodeImpact;
 }
-
-/**
- * Signed and explicit: "+340 ms" reads as a consequence, "340 ms" as a fact.
- *
- * Takes the magnitude already written out, so each delta can use the formatter
- * its unit deserves — a rate goes through `formatRps` and gets `2.4k`, a
- * duration and a percentage do not.
- */
-const signed = (value: number, magnitude: string): string =>
-  `${value >= 0 ? "+" : "−"}${magnitude}`;
-
-/** The common case: a fixed number of decimals and a literal unit. */
-const signedFixed = (value: number, unit: string, digits = 0): string =>
-  signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
 
 /**
  * The same design with one node stopped — asking a question by solving a

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BACKGROUND_TONE, SEVERITY_COLOUR } from "@/shared/lib/colours";
+import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
@@ -51,9 +52,6 @@ const SEVERITY_NAMES: [Severity, string, string][] = [
   ["warn", "warning", "warnings"],
   ["info", "note", "notes"],
 ];
-
-const plural = (count: number, one: string, many: string) =>
-  `${String(count)} ${count === 1 ? one : many}`;
 
 /** "1 error · 2 warnings", skipping the severities that did not fire. */
 const summarise = (findings: readonly Finding[]): string =>

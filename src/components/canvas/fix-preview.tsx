@@ -14,7 +14,7 @@ import {
 import { applyCommand } from "@/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
 import { nodeById } from "@/design/lookup";
-import { isVisibleChange } from "@/shared/lib/format";
+import { isVisibleChange, signedFixed } from "@/shared/lib/format";
 import { ruleContext } from "@/simulation/rules/context";
 import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
 import { compareSolves } from "@/simulation/solve-diff";
@@ -79,12 +79,6 @@ interface Preview {
 /** What clicking "Preview fix" found — a resolved preview, or the message a
  *  caught `FixUnreachable` carries. */
 type Outcome = { kind: "preview"; preview: Preview } | { kind: "unreachable"; message: string };
-
-const signed = (value: number, magnitude: string): string =>
-  `${value >= 0 ? "+" : "−"}${magnitude}`;
-
-const signedFixed = (value: number, unit: string, digits = 0): string =>
-  signed(value, `${Math.abs(value).toFixed(digits)}${unit}`);
 
 /** A param's own authored label ("Shards", "Key skew") rather than its raw
  *  camelCase key — the same text the inspector already shows for this field. */

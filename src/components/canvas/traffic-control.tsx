@@ -7,7 +7,6 @@ import { Activity, Eye, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
-import { cn } from "@/shared/utils/cn";
 import {
   readWriteSegmentsFrom,
   segmentEntryRatesFrom,
@@ -112,7 +111,7 @@ export function TrafficControl() {
               onChange={(event) => {
                 interaction.getState().setTrafficFactor(event.target.valueAsNumber);
               }}
-              className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary"
+              className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
             />
           </label>
 
@@ -144,10 +143,7 @@ export function TrafficControl() {
                       ),
                     });
                   }}
-                  className={cn(
-                    "h-1 flex-1 appearance-none rounded-full bg-border accent-primary",
-                    scenario ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                  )}
+                  className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
               </span>
