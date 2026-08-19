@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Check, DollarSign, Target, X } from "lucide-react";
+import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
@@ -103,9 +103,15 @@ export function ScenarioLog() {
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
-        title={isOpen ? "Hide the brief" : "Show the brief"}
         className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground transition-transform",
+            !isOpen && "-rotate-90",
+          )}
+        />
         <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{scenario.title}</span>
         {gradable > 0 && (

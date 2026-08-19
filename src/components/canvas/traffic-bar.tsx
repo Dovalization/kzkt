@@ -3,6 +3,7 @@
 import { Pause, Play, Timer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -29,24 +30,33 @@ export function TrafficBar() {
   const solution = useSolution();
 
   const { setRunning } = interaction.getState();
+  const flowLabel = isRunning ? "Freeze the flow animation" : "Animate the flow";
 
   return (
     <header className="traffic-bar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2">
       {/* Flow, not traffic — the numbers do not change when this is off, so
           the icon is a transport control and never reads as a stop button for
           the simulation. */}
-      <Button
-        title={isRunning ? "Freeze the flow animation" : "Animate the flow"}
-        aria-label={isRunning ? "Freeze the flow animation" : "Animate the flow"}
-        variant={isRunning ? "secondary" : "outline"}
-        size="icon-sm"
-        className="shrink-0"
-        onClick={() => {
-          setRunning(!isRunning);
-        }}
-      >
-        {isRunning ? <Pause aria-hidden /> : <Play aria-hidden />}
-      </Button>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                aria-label={flowLabel}
+                variant={isRunning ? "secondary" : "outline"}
+                size="icon-sm"
+                className="shrink-0"
+                onClick={() => {
+                  setRunning(!isRunning);
+                }}
+              />
+            }
+          >
+            {isRunning ? <Pause aria-hidden /> : <Play aria-hidden />}
+          </TooltipTrigger>
+          <TooltipContent>{flowLabel}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
 
       <div className="flex items-center border-l border-border pl-2">
         <TrafficControl />

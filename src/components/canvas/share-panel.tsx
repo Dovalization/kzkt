@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { initialsFrom } from "@/shared/lib/initials";
 
 import { FieldSelect } from "./inspector/field-select";
@@ -527,20 +528,30 @@ function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }:
   }
 
   const nextRole = role === "editor" ? "viewer" : "editor";
+  const roleAction = `Make ${displayName} ${ROLE_LABEL[nextRole].toLowerCase()}`;
 
   return (
     <li className="flex items-center gap-2.5 py-1">
       <PersonIdentity name={name} email={email} image={image} displayName={displayName} />
-      <Button
-        size="xs"
-        variant="secondary"
-        className="shrink-0 rounded-full"
-        disabled={isBusy}
-        onClick={onToggleRole}
-        title={`Make ${displayName} ${ROLE_LABEL[nextRole].toLowerCase()}`}
-      >
-        {ROLE_LABEL[role]}
-      </Button>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="xs"
+                variant="secondary"
+                className="shrink-0 rounded-full"
+                disabled={isBusy}
+                aria-label={roleAction}
+                onClick={onToggleRole}
+              />
+            }
+          >
+            {ROLE_LABEL[role]}
+          </TooltipTrigger>
+          <TooltipContent>{roleAction}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       {onRemove !== undefined && (
         <DestructiveDialog
           trigger={

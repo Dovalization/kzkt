@@ -113,10 +113,12 @@ describe("SharePanel", () => {
     });
     await open();
 
-    // The title says which way pressing it goes — "Viewer" alone does not
-    // announce that the button promotes rather than demotes.
-    expect(screen.getByTitle("Make Alice editor")).toHaveTextContent("Viewer");
-    expect(screen.queryByTitle(/Make Owner Person/)).not.toBeInTheDocument();
+    // The NAME says which way pressing it goes — "Viewer" alone does not
+    // announce that the button promotes rather than demotes. It was a native
+    // `title`, which reaches neither keyboard nor touch; asking by role is what
+    // proves the replacement actually labels the control.
+    expect(screen.getByRole("button", { name: "Make Alice editor" })).toHaveTextContent("Viewer");
+    expect(screen.queryByRole("button", { name: /Make Owner Person/ })).not.toBeInTheDocument();
   });
 
   it("offers no way to remove the owner", async () => {

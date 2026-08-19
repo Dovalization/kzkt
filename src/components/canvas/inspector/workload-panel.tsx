@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
@@ -294,6 +294,7 @@ function SimpleWorkloadFields({
       </label>
 
       <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
+        <ChevronDown aria-hidden data-icon="inline-start" className="-rotate-90" />
         Customize traffic segments
       </Button>
     </>

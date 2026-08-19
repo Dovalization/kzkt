@@ -4,6 +4,7 @@ import { PanelRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
  * Open and close the inspector, from a tab on the panel's own top-left corner.
@@ -31,15 +32,23 @@ export function InspectorToggle() {
   const label = open ? "Hide the inspector" : "Show the inspector";
 
   return (
-    <Button
-      variant="outline"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9"
-      onClick={toggleSidebar}
-    >
-      <PanelRight aria-hidden />
-    </Button>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={label}
+              className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9"
+              onClick={toggleSidebar}
+            />
+          }
+        >
+          <PanelRight aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent side="left">{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

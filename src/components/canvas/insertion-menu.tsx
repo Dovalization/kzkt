@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { ChevronDown } from "lucide-react";
+
 import type { Archetype, ComponentDef } from "@/registry/component";
 
 /**
@@ -156,6 +158,7 @@ export function InsertionMenu({
           className="w-full border-t border-border px-3 py-2 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
           onClick={() => setShowAll(true)}
         >
+          <ChevronDown aria-hidden className="mr-1.5 inline size-3 align-[-1px]" />
           Show all
         </button>
       )}

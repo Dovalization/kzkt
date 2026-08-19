@@ -68,7 +68,6 @@ export function TrafficControl() {
             variant="ghost"
             size="sm"
             className="shrink-0 gap-3 font-normal text-muted-foreground"
-            title={`${formatFactor(trafficFactor)}${simple ? ` — ${split}` : ""}`}
             aria-label={`Traffic, ${formatFactor(trafficFactor)}${simple ? `, ${split}` : ""}`}
           />
         }
