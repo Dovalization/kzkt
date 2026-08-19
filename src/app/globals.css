@@ -41,17 +41,33 @@
  */
 @custom-variant dark (&);
 
+/*
+ * A token that is another token's value is written as one.
+ *
+ * Fourteen of these held a hex that some other token already held, or sat close
+ * enough to one that no reader could have told them apart -- five names for
+ * #dde4f0, four for #0c0e1a, two reds a hundredth apart in OKLab that a failing
+ * node drew SIMULTANEOUSLY, in its outline and in its own badges. A duplicated
+ * value is not a second decision, it is the same decision written twice, and
+ * the second copy is the one that drifts: `--warning` and `--status-queueing`
+ * were kept in step by a comment asking the next person to.
+ *
+ * So the names all survive -- `bg-secondary` still says something `bg-muted`
+ * does not, and `themeColour` resolves an alias chain to the same integer -- but
+ * there is one place to change each colour. What stayed distinct stayed on
+ * purpose: the chrome's depth steps, the two prose tiers, the cursor identities.
+ */
 :root {
   --background: #0c0e1a;
   --foreground: #dde4f0;
   --card: #10121f;
-  --card-foreground: #dde4f0;
+  --card-foreground: var(--foreground);
   --popover: #10121f;
-  --popover-foreground: #dde4f0;
+  --popover-foreground: var(--foreground);
   --primary: #6b9fd4;
-  --primary-foreground: #0c0e1a;
-  --secondary: #181b2e;
-  --secondary-foreground: #dde4f0;
+  --primary-foreground: var(--background);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
   --muted: #181b2e;
   /*
    * Raised from #627089, which failed WCAG on every surface in the app --
@@ -60,9 +76,9 @@
    * caveats and every tooltip body are muted, so the tool's whole teaching
    * surface sat under the threshold.
    *
-   * This is the value the CANVAS already uses for the same job
-   * (`PALETTE.labelDim`), so the two halves of the app finally agree on what
-   * "secondary" looks like instead of holding two different opinions 2x apart.
+   * The canvas reads its own dim label from here (`--canvas-label-dim`), so the
+   * two halves of the app agree on what "secondary" looks like by construction
+   * rather than by two opinions that sat 2x apart in contrast.
    */
   --muted-foreground: #8fa9c4;
   /*
@@ -77,9 +93,24 @@
    */
   --muted-foreground-subtle: #7d92ab;
   --accent: #1e2236;
-  --accent-foreground: #dde4f0;
-  --destructive: #e07070;
-  --destructive-foreground: #0c0e1a;
+  --accent-foreground: var(--foreground);
+  /*
+   * The ramp's red, not a second one beside it.
+   *
+   * This was #e07070 against `--status-saturated`'s #f87171 -- 0.044 apart in
+   * OKLab, which is to say indistinguishable except when adjacent, which is
+   * exactly where they appeared: a saturated node outlined in one while its
+   * badges drew the other, an edge ramping toward one while its dash track went
+   * the other, the findings strip and the tooltip for the SAME finding
+   * disagreeing. `shared/lib/colours.ts` removed this collision for badges and
+   * could not reach the rest.
+   *
+   * Taking the ramp's value rather than the chrome's puts the red at the
+   * brightness its neighbours already sit at -- amber, orange, red read as one
+   * scale now -- and lifts contrast everywhere `--destructive` is text.
+   */
+  --destructive: #f87171;
+  --destructive-foreground: var(--background);
 
   /*
    * The severity the chrome was missing. `--destructive` already carried
@@ -87,13 +118,13 @@
    * since the findings strip landed, which made it the only status colour in
    * the app not coming from a token.
    *
-   * The hex is `STATUS_COLOUR.queueing` from the canvas palette on purpose, so
-   * a warning in the sidebar and an amber node on the board are the same
-   * colour rather than two approximations of one. The header above defers
-   * status colours until "there is a solver to drive them" — there is now.
+   * A warning in the sidebar and an amber node on the board are one colour
+   * rather than two approximations of one: `--status-queueing` reads from here.
+   * The header above defers status colours until "there is a solver to drive
+   * them" — there is now.
    */
   --warning: #fbbf24;
-  --warning-foreground: #0c0e1a;
+  --warning-foreground: var(--background);
   --border: oklch(0.91 0.022 240 / 12%);
   --input: oklch(0.91 0.022 240 / 14%);
   --ring: oklch(0.65 0.11 235 / 40%);
@@ -124,27 +155,34 @@
    * integers, exactly the way `theme.ts` already resolves the typeface.
    * Retheming is this block and nothing else.
    *
-   * The ground is darker than the chrome so the board recedes.
+   * The ground is darker than the panels that surround it, which is what makes
+   * the board recede; it is the page's own background, since the chrome the
+   * board is actually seen against is `--card`.
+   *
+   * Four values do the work here. The ground, one blue for everything drawn as
+   * structure, one bright cyan for everything drawn as ADDRESSED -- selection,
+   * a live port, the gauge, the stepper's mark -- and the two text tiers, which
+   * are the frame's. The rest name positions on those.
    */
-  --canvas-field: #0a0f1a;
+  --canvas-field: var(--background);
   --canvas-grid-major: #38bdf8;
   --canvas-grid-minor: #1f4a63;
   --canvas-node-fill: #132131;
   --canvas-node-header: #1b2e42;
   --canvas-node-stroke: #2b6c8f;
   --canvas-node-selected: #7dd3fc;
-  --canvas-group-fill: #101c2c;
+  --canvas-group-fill: var(--canvas-node-fill);
   --canvas-group-stroke: #2c5674;
-  --canvas-marquee: #38bdf8;
-  --canvas-stepper-fill: #1c3348;
-  --canvas-stepper-mark: #9fd8f2;
-  --canvas-port-in: #38bdf8;
-  --canvas-port-out: #7dd3fc;
+  --canvas-marquee: var(--canvas-grid-major);
+  --canvas-stepper-fill: var(--canvas-node-header);
+  --canvas-stepper-mark: var(--canvas-node-selected);
+  --canvas-port-in: var(--canvas-grid-major);
+  --canvas-port-out: var(--canvas-node-selected);
   --canvas-edge: #5eb3d6;
-  --canvas-label: #dbeafe;
-  --canvas-label-dim: #8fa9c4;
-  --canvas-meter-track: #070c15;
-  --canvas-gauge: #6fd3e8;
+  --canvas-label: var(--foreground);
+  --canvas-label-dim: var(--muted-foreground);
+  --canvas-meter-track: var(--canvas-field);
+  --canvas-gauge: var(--canvas-node-selected);
 
   /*
    * ── The status ramp ──────────────────────────────────────────
@@ -154,12 +192,16 @@
    * CANVAS palette to colour a word and converted it inline -- and why
    * `blast-radius` collapsed four of these into one `--destructive`, since that
    * was the only red a class could reach.
+   *
+   * Three of the six ARE the chrome's colours rather than approximations of
+   * them: a saturated node and a destructive control are one red, an amber node
+   * and a warning are one amber, an idle node and a muted label are one grey.
    */
-  --status-idle: #94a3b8;
+  --status-idle: var(--muted-foreground);
   --status-healthy: #34d399;
-  --status-queueing: #fbbf24;
+  --status-queueing: var(--warning);
   --status-shedding: #fb923c;
-  --status-saturated: #f87171;
+  --status-saturated: var(--destructive);
   --status-down: #8b5cf6;
 
   /*
@@ -226,9 +268,10 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --color-canvas-field: var(--canvas-field);
   /* The board's two text colours, for surfaces that show a board mark in the
-     frame -- the icon gallery draws them exactly as a card does. */
+     frame -- the icon gallery draws them exactly as a card does. The field
+     itself is not here: `.board` reaches it as a `var()`, and no element in the
+     frame is ever painted the ground's colour. */
   --color-canvas-label: var(--canvas-label);
   --color-canvas-label-dim: var(--canvas-label-dim);
 

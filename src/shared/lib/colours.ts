@@ -254,9 +254,14 @@ export const TRACK_COLOUR = {
  * finding and a fault of equal level sit in one run, under one colour, "two
  * meanings" becomes two nearly-identical reds adjacent on one node — 0xe07070
  * beside 0xf87171 — which is the exact defect `statusBadgeColourFor` was
- * written to remove. Inside the board there is now ONE ramp, and the frame
- * keeps its own tokens: they are different surfaces, and the panel's dot never
- * sits next to a badge.
+ * written to remove.
+ *
+ * That fix reached the board and stopped there, on the argument that the frame
+ * is a different surface where the panel's dot never sits next to a badge. It
+ * does: a finding's dot in the strip and the same finding's disc in an edge
+ * tooltip are both frame, both on screen at once, and they were the two reds.
+ * `--destructive` is `--status-saturated` now, so there is one ramp and the
+ * frame is on it.
  */
 export const SEVERITY_COLOUR: Record<Severity, Tone> = {
   error: STATUS_COLOUR.saturated,
