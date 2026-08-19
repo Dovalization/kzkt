@@ -1403,3 +1403,40 @@ are not mistaken for oversights.
   higher bar than registry-as-moat, whose evidence was already negative three phases in.
   See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility/portfolio
   value alone, stays open — see `CLAUDE.md`, "Open, deliberately"
+
+- **Deploy a design to a provider, directly from KZKT** (raised 2026-08-19). Take the thing
+  on the canvas and stand it up on AWS, or somewhere like it. Recorded as raised, and it is
+  the one backlog entry that argues with the project's own positioning rather than merely
+  being large — so the tension goes here beside it rather than being discovered later.
+
+  **What it collides with.** `CLAUDE.md`'s first paragraph: a reasoning tool, not a sizing
+  tool, good enough to find a retry storm and not good enough to say twelve instances or
+  fourteen, and _never let the UI imply otherwise_. Deploying is the strongest possible
+  implication otherwise. The moment a design provisions something, every number in it
+  becomes a claim about production — and these numbers are deliberately not that. The
+  failure mode the positioning was written to avoid is someone checking a figure against
+  reality; deploying doesn't just invite that check, it makes reality the figure.
+
+  **And what the model does not contain.** Seven archetypes, on purpose (invariant 9) —
+  `datastore` is RDS and DynamoDB and Aurora and neither. Nothing in a `Design` names a
+  region, an AZ, a VPC, a subnet, a security group, an IAM role, an image, a secret or a
+  health check, and all of them are required to stand anything up. So this is either
+  inventing every one of them behind a default, which is how a stack ends up broken or
+  open to the world, or putting them in the schema — at which point KZKT is an IaC tool
+  with a diagram attached, competing with Terraform and Pulumi and CDK on their ground
+  rather than on the solver, which is the only ground it wins on.
+
+  **The version that keeps the value and drops the collision: reverse the arrow.** Phase 8
+  imports Kubernetes manifests and Phase 10 imports OTel traces; Phases 12 and 13 can prove
+  a fix and apply it. What is missing is the way back out — the fix written to the manifests
+  it came from, as a patch. "Set a timeout of 340ms on `checkout → search`" is a change to a
+  field the solver actually reasoned about, in a file the user already owns, and handing it
+  over as a diff provisions nothing and claims nothing the engine cannot support. It closes
+  the import loop instead of opening a deployment one, and it is a phase rather than a
+  product pivot.
+
+  If deployment is still wanted after that, the honest shape is **scaffold, never deploy**:
+  emit a starting-point stack the user reads, owns and applies themselves, labelled as a
+  starting point everywhere it appears. Even that needs the positioning re-argued on the
+  record first — the same way the pitched camera and local-only mode were — because it is a
+  change to what the tool claims, not a feature added to what it claims today.
