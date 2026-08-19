@@ -37,7 +37,10 @@ export const Collapsed: Story = {
 export const Open: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), className: "relative h-[560px]" })],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByTitle(/show the brief/i));
+    // By its expanded state rather than by a label saying "show the brief". A
+    // disclosure's NAME is the section it reveals — the scenario — and
+    // `aria-expanded` is what carries open or closed.
+    await userEvent.click(canvas.getByRole("button", { expanded: false }));
   },
 };
 
@@ -47,7 +50,10 @@ export const Failing: Story = {
     canvasHarness({ scene: scenarioScene(), trafficFactor: 12, className: "relative h-[560px]" }),
   ],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByTitle(/show the brief/i));
+    // By its expanded state rather than by a label saying "show the brief". A
+    // disclosure's NAME is the section it reveals — the scenario — and
+    // `aria-expanded` is what carries open or closed.
+    await userEvent.click(canvas.getByRole("button", { expanded: false }));
   },
 };
 
