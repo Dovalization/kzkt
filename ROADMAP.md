@@ -1212,7 +1212,29 @@ design (its repo), a thin KV layer for tokens and caches. Deployment arrives at 
 end of the arc as GitOps delegation — design change and manifest patch in one PR,
 Argo/Flux converges — which is automatic deployment with zero credential custody.
 
-Slices become numbered phases as each is scoped into a milestone doc. None are yet.
+Slices become numbered phases as each is scoped into a milestone doc.
+
+### Phase 19 — the file format, which is public API
+
+**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-19.md`. Depends on nothing
+unshipped, and everything else in the arc depends on it.
+
+A design becomes files that can live in someone else's repository forever: a semantic
+document, a layout sidecar, and the pinned workload. The format is derived from
+`canonicalDesignForm`'s STRUCTURE and deliberately not from its key order — id-bearing
+arrays become maps keyed by id, which is what lets plain `git merge` handle a design
+correctly, and which is only safe because sparse params (invariant 3) make concurrent
+edits produce disjoint diffs. Alphabetical keys do not carry over; the file uses schema
+declaration order, because it has to be read by people.
+
+The layout split is the part that makes design review viable at all — dragging a node
+touches only the sidecar file, so a PR's semantic diff is pure architecture. Invariants
+4 and 5 become file separation, which is the strongest form either has ever had.
+
+It also closes the `sdc/thing@1` migration question, dormant for eighteen phases
+because nothing had ever written a file somewhere it could outlive the build that wrote
+it. Five questions go to the gate, and the sharpest is comment preservation: someone
+will hand-edit a design, annotate it, and open it in the app.
 
 ## Not scheduled
 
