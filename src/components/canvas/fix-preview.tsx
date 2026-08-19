@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { cloneElement, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +34,7 @@ import type { Rule } from "@/registry/rule";
 import type { Finding, FindingSubject } from "@/simulation/output";
 import type { FindingsComparison } from "@/simulation/rules/findings-pipeline";
 import type { SolveComparison } from "@/simulation/solve-diff";
+import type { ReactElement } from "react";
 
 /**
  * another project can only print "add a replica" as a sentence. This is the answer this
@@ -68,6 +69,12 @@ import type { SolveComparison } from "@/simulation/solve-diff";
 interface FixPreviewProps {
   finding: Finding;
   rule: Rule;
+  /**
+   * What opens it. Cloned with an `onClick`, so it has to be a single element
+   * that takes one — the issues panel passes a wrench sharing the row's
+   * severity slot, where a button reading "Preview fix" would not fit.
+   */
+  trigger?: ReactElement<{ onClick?: () => void }>;
 }
 
 interface Preview {
@@ -194,7 +201,7 @@ const describeUnreachable = (
   return `No amount of capacity on ${labels.join(", ")} clears this — the offered load exceeds what any amount of capacity here can serve.`;
 };
 
-export function FixPreview({ finding, rule }: FixPreviewProps) {
+export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
@@ -251,9 +258,13 @@ export function FixPreview({ finding, rule }: FixPreviewProps) {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="mt-1 self-start" onClick={run}>
-        Preview fix
-      </Button>
+      {trigger ? (
+        cloneElement(trigger, { onClick: run })
+      ) : (
+        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={run}>
+          Preview fix
+        </Button>
+      )}
 
       <Dialog open={outcome !== undefined} onOpenChange={discardOutcomeIfClosed}>
         {outcome?.kind === "preview" && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleX, TriangleAlert } from "lucide-react";
+import { CircleX, TriangleAlert, Wrench } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -8,11 +8,12 @@ import { cn } from "@/shared/utils/cn";
 
 import { useDesign } from "./design-provider";
 import { useFindings } from "./findings-provider";
+import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
 import { edgeLabel, nodeLabel } from "./node-label";
-import { components } from "./registry";
+import { components, rules } from "./registry";
 
-import type { Severity } from "@/registry/rule";
+import type { Rule, Severity } from "@/registry/rule";
 import type { Finding, FindingSubject } from "@/simulation/output";
 
 /**
@@ -155,6 +156,53 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
   );
 }
 
+/**
+ * One slot, two meanings.
+ *
+ * At rest it says how bad this is; with the pointer on the row it says what can
+ * be done about it — the editor's lightbulb, in the place the severity was.
+ * They are the same 16 pixels, so nothing shifts when the wrench appears and a
+ * rule with no `fix` simply keeps showing its severity, with no reserved gutter
+ * and no second row shape.
+ *
+ * The wrench is cropped to its ink. Lucide's fills `x 3.62..21.47, y 2.53..20.38`
+ * of a 24-unit box, so a stated size otherwise buys about 14% dead margin on
+ * every side — which is why it read small at 13, 15 and 18 during Phase 18's
+ * exploration and reads right at 14 once the viewBox is tight. Anything that
+ * has to match another icon optically wants the same treatment.
+ */
+function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undefined }) {
+  const Icon = SEVERITY_ICON[finding.severity];
+  const severity = (
+    <Icon
+      aria-hidden
+      className={cn("size-3.5 shrink-0", TEXT_TONE[SEVERITY_COLOUR[finding.severity]])}
+    />
+  );
+
+  if (!rule?.fix) return severity;
+
+  return (
+    <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
+      <span className="absolute transition-opacity group-hover/row:opacity-0">{severity}</span>
+
+      <FixPreview
+        finding={finding}
+        rule={rule}
+        trigger={
+          <button
+            type="button"
+            aria-label={`Fix ${finding.title.toLowerCase()}`}
+            className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
+          >
+            <Wrench aria-hidden viewBox="2.17 1.08 20.75 20.75" className="size-3.5" />
+          </button>
+        }
+      />
+    </span>
+  );
+}
+
 /** The two shapes a severity takes, matching the ramp every other surface reads. */
 const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
   error: CircleX,
@@ -176,14 +224,11 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * a button inside a button is neither valid nor operable by keyboard.
  */
 function IssueRow({ finding, onShow }: IssueRowProps) {
-  const Icon = SEVERITY_ICON[finding.severity];
+  const rule = rules.find((candidate) => candidate.id === finding.ruleId);
 
   return (
     <div className="group/row flex w-full items-center gap-2 py-1 pr-3 pl-6 hover:bg-accent/40">
-      <Icon
-        aria-hidden
-        className={cn("size-3.5 shrink-0", TEXT_TONE[SEVERITY_COLOUR[finding.severity]])}
-      />
+      <SeverityOrFix finding={finding} rule={rule} />
 
       <button
         type="button"

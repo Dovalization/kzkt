@@ -89,3 +89,22 @@ export const Explained: Story = {
     await expect(await screen.findByRole("dialog")).toBeVisible();
   },
 };
+
+/**
+ * The fix, from the slot the severity icon was in.
+ *
+ * At rest the slot says how bad this is; with the pointer on the row it says
+ * what can be done about it. They are the same 16 pixels, so nothing shifts —
+ * and a rule with no `fix` never grows a wrench, which is why the list can stay
+ * one row shape. `WithoutAFix` above is that case.
+ */
+export const Fixing: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
+  play: async ({ canvas, userEvent }) => {
+    const [wrench] = await canvas.findAllByRole("button", { name: /^fix /i });
+    if (!wrench) throw new Error("expected a fix control on a rule that ships one");
+    await userEvent.click(wrench);
+
+    await expect(await screen.findByRole("button", { name: /apply fix/i })).toBeVisible();
+  },
+};
