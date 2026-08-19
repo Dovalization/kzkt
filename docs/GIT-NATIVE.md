@@ -90,7 +90,8 @@ decision below flows from that call.
   ambiguously either. Rule and solver changes become semver events — the existing
   sign-off discipline, promoted to contract.
 - **CI failure policy**: errors fail the build, warnings annotate, configurable.
-  Confirmed as the default; finalized at the CLI phase.
+  Confirmed as the default; specified in `docs/MILESTONE-20.md`, including where
+  suppression lives — a config file, not a comment in the design YAML.
 
 ## Rejected, and why
 
@@ -167,7 +168,7 @@ independently valuable.
 
 - **Drafts shape B** (KZKT-hosted bundles) — the upgrade trigger is draft latency or
   forge-pollution actually biting, not a schedule.
-- **The `kzkt` npm name** — check availability before phase 2 commits to it.
+- ~~**The `kzkt` npm name**~~ — checked 2026-08-19, unregistered. Claimed in Phase 20.
 - **Scenario attempts' new home** — KV or session-only; small, decided in
   Demolition II.
 - **When the history panel switches to git log** — phase 6 or 7.

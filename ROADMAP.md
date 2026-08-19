@@ -1236,6 +1236,31 @@ because nothing had ever written a file somewhere it could outlive the build tha
 it. Five questions go to the gate, and the sharpest is comment preservation: someone
 will hand-edit a design, annotate it, and open it in the app.
 
+### Phase 20 — `kzkt check`, and the engine goes out into the world
+
+**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-20.md`. Depends on Phase 19, and
+on one of its gate questions: `solve()` needs a workload, so whether the workload ships as
+a file has to be settled there.
+
+The solver, rules and registry ship as `kzkt` on npm — the name is free, checked — and a
+command built on them gates a pull request in someone else's CI with no server, no account
+and no network. This is the wedge, and it is also the honest test of the open-source
+decision: purity, a bundled registry and a clockless solver were each chosen for other
+reasons, and together they mean the whole engine runs offline in a stranger's pipeline.
+
+Two things the codebase had already decided settle most of this phase. The ESLint fence IS
+the extraction boundary — `simulation`, `registry`, `design` and `scenario` import from
+each other and `shared` and nothing else, verified rather than assumed — and its ban on
+`node:*` hands the phase its layering, since an engine that cannot read a file needs a
+shell that can. And `registry/loader.ts` already wrote down what to do about versioning
+findings: `REGISTRY_VERSION` covers components only, deliberately, and its comment ends by
+saying that if findings ever become cacheable in their own right they need their own
+version. Findings are an API now, so they get one.
+
+Suppression lives in a config file rather than in the design YAML, because an ESLint-style
+disable comment collides with Phase 19's open question about comment preservation — a
+suppression the app silently deletes on its next write is worse than none.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
