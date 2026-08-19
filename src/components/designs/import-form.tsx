@@ -11,6 +11,7 @@ import { cn } from "@/shared/utils/cn";
 import { createDefaultWorkload } from "@/simulation/workload";
 
 import type { ImportResult } from "@/design/import-result";
+import type { KeyboardEvent } from "react";
 
 /**
  * The two things this form can turn into a `Design` — `importManifests`
@@ -22,6 +23,8 @@ import type { ImportResult } from "@/design/import-result";
 type ImportSource = "kubernetes" | "otel";
 
 interface SourceConfig {
+  /** What the source is called in the picker, as opposed to what its field is called. */
+  name: string;
   label: string;
   fileAccept: string;
   placeholder: string;
@@ -30,6 +33,7 @@ interface SourceConfig {
 
 const SOURCES: Record<ImportSource, SourceConfig> = {
   kubernetes: {
+    name: "Kubernetes",
     label: "Manifest set (YAML)",
     fileAccept: ".yaml,.yml",
     placeholder: "apiVersion: apps/v1\nkind: Deployment\n...",
@@ -46,6 +50,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     },
   },
   otel: {
+    name: "OpenTelemetry trace",
     label: "Trace export (JSON)",
     fileAccept: ".json",
     placeholder: '{ "resourceSpans": [ ... ] }',
@@ -75,6 +80,23 @@ interface SourceButtonProps {
 }
 
 /**
+ * The order an arrow key steps through, and the order they are drawn in.
+ *
+ * One array rather than two hand-written buttons: a roving tabindex needs to
+ * know what comes next, and an order written twice is an order that stops
+ * agreeing with itself the first time a third source is added.
+ */
+const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel"];
+
+/** Both axes, because a radio group does not know which way it is laid out. */
+const ARROW_STEP: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+/**
  * Paste a manifest set or a trace export, preview what it becomes, then
  * commit.
  *
@@ -102,6 +124,29 @@ export function ImportForm() {
     setManifestText("");
     setPreview(null);
     setError(null);
+  };
+
+  /**
+   * Arrow keys move within the group, and moving selects.
+   *
+   * Focus is moved by asking the group for its own radios rather than by
+   * holding a ref per button: the buttons are drawn from `SOURCE_ORDER`, so
+   * their DOM order IS that array, and the alternative is a ref map that
+   * exists only to re-derive it.
+   */
+  const onSourceKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROW_STEP[event.key];
+    if (step === undefined) return;
+
+    event.preventDefault();
+
+    const nextIndex =
+      (SOURCE_ORDER.indexOf(source) + step + SOURCE_ORDER.length) % SOURCE_ORDER.length;
+    const next = SOURCE_ORDER[nextIndex];
+    if (!next) return;
+
+    onSourceChange(next);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
   };
 
   const onFileChosen = (file: File | undefined) => {
@@ -143,19 +188,21 @@ export function ImportForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-2" role="radiogroup" aria-label="Import source">
-        <SourceButton
-          current={source}
-          value="kubernetes"
-          label="Kubernetes"
-          onSelect={onSourceChange}
-        />
-        <SourceButton
-          current={source}
-          value="otel"
-          label="OpenTelemetry trace"
-          onSelect={onSourceChange}
-        />
+      <div
+        className="flex gap-2"
+        role="radiogroup"
+        aria-label="Import source"
+        onKeyDown={onSourceKeyDown}
+      >
+        {SOURCE_ORDER.map((value) => (
+          <SourceButton
+            key={value}
+            current={source}
+            value={value}
+            label={SOURCES[value].name}
+            onSelect={onSourceChange}
+          />
+        ))}
       </div>
 
       <label className="flex flex-col gap-1">
@@ -219,6 +266,10 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
       type="button"
       role="radio"
       aria-checked={isSelected}
+      // Roving: Tab reaches the group once, landing on the chosen option, and
+      // the arrow keys move within it. Two stops on the way past a two-option
+      // picker is what a radio group exists not to be.
+      tabIndex={isSelected ? 0 : -1}
       onClick={() => {
         onSelect(value);
       }}

@@ -100,6 +100,36 @@ export const OpenTelemetry: Story = {
 };
 
 /**
+ * The picker under the keyboard, which is what `role="radio"` promises.
+ *
+ * Tab reaches the group once and lands on the chosen option, then an arrow key
+ * moves within it and selects as it goes. Before the roving tabindex this was
+ * two tab stops and no arrow keys at all — a group that announced itself as a
+ * radio group and then behaved like two buttons.
+ */
+export const KeyboardPicker: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const kubernetes = canvas.getByRole("radio", { name: /kubernetes/i });
+    const otel = canvas.getByRole("radio", { name: /opentelemetry/i });
+
+    // Only the selected one is in the tab order; the other is reachable by arrow.
+    await expect(kubernetes).toHaveAttribute("tabindex", "0");
+    await expect(otel).toHaveAttribute("tabindex", "-1");
+
+    kubernetes.focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    await expect(otel).toHaveFocus();
+    await expect(otel).toBeChecked();
+
+    // And it wraps, which is what stops the last option being a dead end.
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(kubernetes).toHaveFocus();
+    await expect(kubernetes).toBeChecked();
+  },
+};
+
+/**
  * Pasted and previewed, for real — this runs the actual Kubernetes importer.
  *
  * The count excludes the synthesized `traffic.client`, which the importer adds
