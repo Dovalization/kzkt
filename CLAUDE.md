@@ -45,6 +45,7 @@ a number against reality.
 | `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
 | `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
+| `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
@@ -381,10 +382,11 @@ Don't resolve these silently — flag them.
   further) specifically to clear `kaskat.com`, already held by an unrelated dairy-products
   company. Not a signal about visual direction — the dark spatial vector aesthetic below
   is unchanged; this was a naming decision only.
-- Whether open-sourcing is still worth doing at all, now that schema-as-standard is
-  dropped (`docs/DESIGN.md` §2, 2026-08-07) and the only reason left is
-  credibility/portfolio value — a career reason, not a product one, the same shape as
-  the Phase 1.5 auth/Postgres call.
+- ~~Whether open-sourcing is still worth doing at all~~ — **resolved (2026-08-19):
+  open everything, split-licensed.** Apache-2.0 for the engine, CLI, schema and
+  registry; AGPL-3.0 for the app. The git-native arc's CI gate gave it the product
+  reason this entry said was missing: `kzkt check` runs in the user's own CI, and IaC
+  culture reads what gates its builds. `docs/GIT-NATIVE.md`.
 - ~~Whether a share link still has to work for a recipient with no account~~ —
   **resolved (2026-08-07): yes, viewing does; forking one into your own account is the
   action that requires sign-in.** `docs/MILESTONE-9.md` has the reasoning — decoding a
@@ -398,11 +400,15 @@ Don't resolve these silently — flag them.
   one-line change. Re-ask when a component actually cannot be expressed by an archetype
   plus `affects`, not on a schedule. `docs/DESIGN.md` §3
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
-- Registry migration strategy for `schema: "sdc/thing@1"`
+- Registry migration strategy for `schema: "sdc/thing@1"` — **now load-bearing**: the
+  git-native arc puts versioned files in user repos, where they live forever. Designed
+  first, in that arc's format slice. `docs/GIT-NATIVE.md`
 - Canonicalisation spec — **narrowed, not closed.** `src/design/canonical-form.ts`
   settles it for the storage path: recursive key sort, `layout` excluded, non-finite
   numbers throw rather than compare inconsistently. What is still open is agreement
-  across independent implementations. Treat that file as a format decision — changing
+  across independent implementations — and the git-native arc makes that question
+  real: the CLI and the app become the two implementations, with the file format
+  defined as the canonical form rendered with id-keyed maps. `docs/GIT-NATIVE.md`. Treat that file as a format decision — changing
   it changes what every stored design compares as
 - ~~Registry validator~~ — resolved. `ComponentDef` is a Zod schema and the rules its
   shape cannot express are checks on it, so a malformed file fails at build, naming the

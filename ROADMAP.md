@@ -1197,6 +1197,23 @@ session and never written; a new finding raises the badge and moves nothing, whi
 rather than one of the board's hover panels, so it can be pinned, tabbed to and dismissed —
 which is what put the teaching within reach of a keyboard at all.
 
+## The git-native arc — discovered 2026-08-19
+
+The next major direction, scoped in one discovery session the day Phase 18 closed.
+**`docs/GIT-NATIVE.md` is the record** — decisions, reasoning, rejected options, and a
+provisional nine-slice sequence. The one-paragraph version:
+
+Designs become files in the user's own GitHub/GitLab repo, and the forge's branches,
+PRs and permissions are THE branches, PRs and permissions. The engine ships open
+source as a CLI so `kzkt check` gates PRs in the user's CI with no server involved —
+findings as CI is the wedge. Multiplayer, Redis, Postgres, Prisma and the magic link
+are all deleted along the way: one concurrency model (git's), one durable home for a
+design (its repo), a thin KV layer for tokens and caches. Deployment arrives at the
+end of the arc as GitOps delegation — design change and manifest patch in one PR,
+Argo/Flux converges — which is automatic deployment with zero credential custody.
+
+Slices become numbered phases as each is scoped into a milestone doc. None are yet.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
@@ -1404,7 +1421,12 @@ are not mistaken for oversights.
   See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility/portfolio
   value alone, stays open — see `CLAUDE.md`, "Open, deliberately"
 
-- **Deploy a design to a provider, directly from KZKT** (raised 2026-08-19). Take the thing
+- ~~**Deploy a design to a provider, directly from KZKT**~~ (raised 2026-08-19) —
+  **resolved the same day, into the git-native arc.** The reverse-the-arrow version won:
+  deployment happens in the user's own pipeline via GitOps, as the arc's final slice,
+  and rungs 3–4 (KZKT holding credentials and applying) are deferred indefinitely. The
+  tension recorded below was real and is what shaped the answer — kept as the record.
+  `docs/GIT-NATIVE.md`. The original entry: take the thing
   on the canvas and stand it up on AWS, or somewhere like it. Recorded as raised, and it is
   the one backlog entry that argues with the project's own positioning rather than merely
   being large — so the tension goes here beside it rather than being discovered later.
