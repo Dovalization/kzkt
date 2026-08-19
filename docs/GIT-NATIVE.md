@@ -50,9 +50,10 @@ decision below flows from that call.
 - **Id-keyed maps** in the file serialization, derived from `canonicalDesignForm`
   (arrays-as-maps), so plain git text merge is mostly-correct with no custom driver.
   Sparse params (invariant 3) do the rest: disjoint edits produce disjoint diffs.
-- **Three files**: `design.kzkt.yaml` (semantic), `design.layout.yaml` (the sidecar,
-  in a file reviewers collapse — drag-churn quarantined out of review diffs), and
-  `workload.yaml` (invariant 4 survives as file separation).
+- **A design is a directory** holding three fixed names — `design.yaml` (semantic),
+  `layout.yaml` (the sidecar, in a file reviewers collapse, so drag-churn is quarantined
+  out of review diffs) and `workload.yaml` (invariant 4, as file separation). Discovery is
+  content-based: glob `**/design.yaml` and keep what the schema line claims.
 - **`schema: sdc/design@1`** with migrations shipped in the loader forever. Files in
   user repos never die; an old CLI meeting a newer file fails by name. The dormant
   registry-migration question is now load-bearing and gets designed here.

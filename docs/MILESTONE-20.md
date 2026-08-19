@@ -10,11 +10,11 @@ network.
 
 **Scoped 2026-08-19.** Not started. Second slice of the arc in `docs/GIT-NATIVE.md`.
 
-**Depends on Phase 19**, and on one of its gate questions in particular: `solve()` needs a
-`WorkloadSpec`, so **P19's gate must settle whether the workload ships as a file.** If it
-does not, this phase has to invent a default workload for a design that never declared
-one, and a gate that grades everyone's design against a number they did not choose is a
-gate nobody turns on.
+**Depends on Phase 19**, whose blocking decisions were all settled at its scoping
+(2026-08-19) rather than left to its gate. Three shape this phase directly: **the workload
+ships as a file**, so `solve()` always has one and this phase never invents a number; **the
+parser retains source positions**, so an annotation can point at a line; and **the format is
+not comment-preserving**, which forecloses inline suppression rather than deferring it.
 
 ## Why the CLI comes before anything touches a repository
 
@@ -96,7 +96,8 @@ Findings are now an API. They get their own version.
 
 ### The command surface is small on purpose
 
-- **`kzkt check [paths…]`** — the gate. Discovers `**/*.kzkt.yaml` when given no paths.
+- **`kzkt check [paths…]`** — the gate. With no paths, discovers designs the way Phase 19
+  defines it: glob `**/design.yaml`, keep what the schema line claims.
 - **`kzkt fmt [paths…]`** — rewrite in canonical form, `--check` to verify. Nearly free
   once Phase 19 exists, and it is what stops a repo's design files drifting into
   hand-formatted variants that diff noisily forever. `terraform fmt`'s job.
@@ -124,13 +125,16 @@ this phase gives that failure its own exit code so a pipeline can tell the diffe
 at the default, which is the behaviour that makes the gate adoptable: a team turns it on,
 sees everything, and blocks only on what they agreed to block on.
 
-**Suppression lives in a config file, not in the design file.** `kzkt.yaml` at the repo
-root carries `failOn` and a list of ignored rule ids. The tempting alternative — an
-ESLint-style `# kzkt-disable retry.without-timeout` comment in the design YAML — collides
-head-on with Phase 19's open question about comment preservation: a suppression the app
-silently deletes on its next write is worse than no suppression at all. If that question
-resolves toward surgical writes, inline suppression becomes possible later; until then the
-config file is the answer that cannot quietly lose your intent.
+**Suppression lives in a config file, not in the design file.** `kzkt.config.yaml` at the
+repo root carries `failOn` and a list of ignored rule ids. The `.config` infix is
+deliberate: a bare `kzkt.yaml` sitting near the `kzkt/` directories Phase 19 creates is
+ambiguity nobody needs.
+
+The tempting alternative — an ESLint-style `# kzkt-disable retry.without-timeout` comment
+in the design YAML — is **foreclosed rather than deferred**: Phase 19 settled that the
+format is not comment-preserving in v1, so the app would silently delete such a suppression
+on its next write, which is worse than having none at all. Inline suppression becomes
+possible only if surgical writes arrive with the deploy slice's manifest patch-out.
 
 Rule-level ignores only. Per-finding suppression ("this specific edge, and here is why")
 is the thing every linter eventually grows and the thing that needs a justification field,
@@ -151,7 +155,7 @@ src/cli/                    Outside the fence: this half is allowed to touch the
   main.ts                   Argument parsing, exit codes.
   check.ts                  Discover, parse, solve, collect, report.
   fmt.ts
-  config.ts                 kzkt.yaml, Zod-parsed like everything from outside.
+  config.ts                 kzkt.config.yaml, Zod-parsed like everything from outside.
   reporters/                human.ts  json.ts  github.ts
 src/registry/loader.ts      Gains RULES_VERSION beside REGISTRY_VERSION.
 package.kzkt.json           The published manifest: bin, exports, files.
@@ -190,7 +194,7 @@ Golden-file tests per reporter.
 
 ### Step 3 — config and thresholds
 
-`kzkt.yaml`, `--fail-on`, rule-level ignores.
+`kzkt.config.yaml`, `--fail-on`, rule-level ignores.
 
 **Acceptance.** A repo with one ignored rule exits 0 while still reporting the finding as
 an annotation. An unknown rule id in `ignore` is an error, not a silent no-op — a typo'd
@@ -219,17 +223,17 @@ licence.
   `packages/kzkt/` is Apache" is a sentence anyone can verify. The counter is that a
   bundle test proves the same thing mechanically and costs no churn. If the manifest reads
   badly in review, that is the answer.
-- **What the CLI does with a design that has no workload file.** Refuse, or solve at a
-  documented default and say so in every report. Refusing is honest and may make the gate
-  unadoptable for imported designs; defaulting is convenient and is exactly the kind of
-  invented number this project exists not to produce.
+- ~~**What the CLI does with a design that has no workload file.**~~ — resolved by Phase
+  19's scoping: every design carries one, so the question does not arise.
 - **Whether `check` should accept a traffic multiplier.** Gating at 2× declared load is a
   genuinely useful thing to ask for and one flag away — and it is also a number a team
   will argue about, in a tool whose claim is that it does not size things.
-- **Whether findings should be attributable to a line.** GitHub annotations are far more
-  useful anchored to a line than to a file, and Phase 19's id-keyed format makes node → line
-  resolvable. It needs the parser to retain source positions, which nothing else wants.
-- **Per-finding suppression**, and whether it can exist at all before Phase 19's comment
-  question resolves.
+- **Whether findings should be attributable to a line.** No longer "can we" — Phase 19
+  retains source positions for exactly this. What is left is whether a finding's SUBJECT
+  resolves to a useful line: a rule about an edge names the edge, and the edge's block is a
+  fair answer, but a rule about a whole design has no line and should not invent one.
+- **Per-finding suppression.** Foreclosed inline, but a config file could still address one
+  finding on one subject rather than a whole rule — and that is the version that needs a
+  justification field, an expiry story and a review conversation.
 - **What the JSON reporter promises.** Calling it stable makes it API on the day it ships;
   calling it unstable means nobody builds on it. Probably version it and say so.

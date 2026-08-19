@@ -1233,8 +1233,14 @@ touches only the sidecar file, so a PR's semantic diff is pure architecture. Inv
 
 It also closes the `sdc/thing@1` migration question, dormant for eighteen phases
 because nothing had ever written a file somewhere it could outlive the build that wrote
-it. Five questions go to the gate, and the sharpest is comment preservation: someone
-will hand-edit a design, annotate it, and open it in the app.
+It also closes the `sdc/thing@1` migration question. Five decisions were taken at scoping
+rather than left to the gate, which was a correction: file naming, whether the workload is
+a file, comment preservation, source positions and design identity are all INPUTS to
+writing a spec, and the gate convention is for questions answered by building. A design is
+a directory of three files; the format is not comment-preserving in v1, which forecloses
+inline suppression in Phase 20; the parser retains source positions before anything reads
+them; and a design has no `id`, because checking the code found that field already
+vestigial — everything keys on the Postgres row id, which is about to disappear.
 
 ### Phase 20 — `kzkt check`, and the engine goes out into the world
 

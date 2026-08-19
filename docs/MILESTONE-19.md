@@ -34,9 +34,11 @@ against the filesystem in tests and against nothing at all in the app.
 when this closes. Designs still live in the database; this phase adds a second
 representation that nothing yet depends on.
 
-**Not a change to the `Design` type.** `design.ts` is untouched. If the format needs a
-shape the type cannot express, that is a finding for the gate, not a schema edit taken
-mid-phase.
+**Not a redesign of the `Design` type — with one amendment, decided at scoping.** The type
+keeps its shape, except that `Design` stops carrying an `id`; see below. That was scoped as
+a non-goal and then argued out of it deliberately, which is the only way a non-goal should
+ever move. Anything ELSE the format wants from the type is a finding for the gate, not a
+schema edit taken mid-phase.
 
 ## Settled at scoping, so the gate does not reopen them
 
@@ -88,10 +90,17 @@ driver, and it is only safe because of two invariants that were decided for othe
 
 ```
 infra/checkout/
-  checkout.kzkt.yaml            # the semantic design
-  checkout.kzkt.layout.yaml     # the sidecar — invariant 5, as a file
-  checkout.kzkt.workload.yaml   # the pinned solve input — invariant 4, as a file
+  deployment.yaml               # the manifests this design is about
+  service.yaml
+  kzkt/
+    design.yaml                 # the semantic design
+    layout.yaml                 # the sidecar — invariant 5, as a file
+    workload.yaml               # the pinned solve input — invariant 4, as a file
 ```
+
+**A design is a DIRECTORY**, holding three fixed names. The three read as one unit, moving
+a design is moving one folder, and the names inside carry no stem to keep in sync with the
+folder they sit in. `kzkt/` is what the app creates; nothing requires that name.
 
 The layout split is what makes design review viable at all. Dragging a node changes only
 the layout file, so the semantic diff on a PR is **pure architecture** — the "diagram
@@ -102,8 +111,11 @@ a decision made for the solve cache. The file is also `linguist-generated` in
 Invariants 4 and 5 both become _file separation_, which is the strongest form either has
 ever had: you can delete a file and see for yourself that the design still simulates.
 
-Glob discovery is `**/*.kzkt.yaml`, which matches designs and not sidecars, because a
-sidecar's last-but-one segment is `layout` or `workload` rather than `kzkt`.
+**Discovery is content-based, not name-based**: glob `**/design.yaml`, parse each, and
+keep the ones whose `schema` is `sdc/design@N`. `design.yaml` is a generic enough name to
+collide with something else's, and the schema line is the only thing that can actually
+answer whether a file is one of ours. The cost is parsing candidates to reject them, which
+is nothing at repo scale and buys a rule with no exceptions.
 
 ### The pure core does not know what YAML is
 
@@ -161,12 +173,86 @@ will both miss things and cry wolf, and shipping one would imply a guarantee the
 cannot make. The honest claim is "there is nowhere here that a secret belongs", and the
 check enforces exactly that claim and no more.
 
+### The workload ships as the third file
+
+`solve()` takes a `WorkloadSpec`, so a design in a repo that does not carry one is a design
+nothing can check. The alternatives were both worse: refusing to check such designs makes
+Phase 20's gate unusable until repo-connect lands two slices later, and defaulting to an
+invented workload grades everyone's architecture against a number they did not choose —
+which is the exact species of fiction the positioning exists to refuse.
+
+So invariant 4 becomes file separation. The workload is not part of the design, and now you
+can prove it by deleting the file.
+
+### The format is not comment-preserving in v1, and says so out loud
+
+Someone will hand-edit a design, annotate it, and lose the annotation the next time the app
+writes that file. The format documents this plainly, and the app **warns before the first
+time it overwrites a file it did not write**.
+
+Preserving them means surgical writes — diffing against the parsed document and patching it
+through `yaml`'s CST rather than emitting fresh text — which is a large machine, and it
+makes the round-trip property much harder to even state: "identity" becomes "identity modulo
+the formatting we chose to keep". Phase 19 is the phase everything else waits on, and this
+is the fastest way to make it the phase that never lands.
+
+The machinery is not lost work waiting to happen, either. The deploy slice's manifest
+patch-out needs surgical writes for **foreign** files — Kubernetes YAML nobody's tool wrote
+— which is a genuinely different code path from round-tripping our own. Build it once,
+there, against the case that actually requires it.
+
+The consequence to carry forward: **inline `# kzkt-disable` suppression is foreclosed for
+v1**, because a suppression the app silently deletes on its next write is worse than no
+suppression at all. Phase 20's config file is therefore the only suppression channel, not
+merely the preferred one.
+
+### The parser retains source positions, before anything reads them
+
+A line and column per value, carried alongside the parsed document.
+
+Nothing in this phase consumes them, which is the whole reason to decide it here. Phase 20
+wants annotations that point at `kzkt/design.yaml:47` rather than at the file, and that is
+most of the difference between a gate a team leaves on and one they mute. Retaining
+positions is cheap while the parser is being written against `yaml`'s Document API and
+expensive once the parse path has consumers — and reopening the module every other module
+imports, under a later phase's schedule pressure, is how a wide-blast-radius change gets
+made badly.
+
+An unused field is the classic thing that rots, so it is held to the same bar as everything
+else: the position map is asserted in Phase 19's own tests, against known offsets in a
+fixture, rather than waiting for a consumer to discover it drifted.
+
+### A design has no `id`; its path is its identity
+
+The reflex is that a document should name itself. Checking the code says otherwise: there
+are already TWO ids, and the one in the document is vestigial. Every route, link, history
+entry, collaborator row and permission check keys on the **Postgres row id**; the document's
+own `id` is written by `createSeedDesign` and read essentially nowhere. `DesignSummary.id`,
+which looks like a counter-example in the design list, is the row id.
+
+The row id disappears with Postgres. So keeping the document field would mean **promoting a
+dead field to load-bearing**, and inheriting a failure mode with it: copy a design directory
+and you have two files claiming to be one design, which nothing would notice, so the CLI
+would owe everyone a duplicate-id check. Two identities that can disagree, and no rule for
+which wins.
+
+Path-as-identity has one identity and no such check. A copy is two designs, which is what a
+copy is. `git mv` means the design moved, and git's own rename detection carries the history
+— the mechanism this whole arc already leans on. Sidecars live in the directory and move
+with it. Share links do not need it, because `ShareBundle` embeds the entire document.
+
+`SchemaFileBase` keeps requiring `id` for the registry documents, where ids are genuinely
+referenced — `component: cache.redis`, `supersededBy`, `scenarioId`. `Design` stops
+inheriting that requirement rather than the base changing under the documents that need it.
+
 ## The shape
 
 ```
 src/design/format/
   document.ts     Design <-> DesignDocument. Pure. The extractable half.
   text.ts         DesignDocument <-> YAML text. Owns `yaml`. Dynamically imported.
+  positions.ts    The source position map, alongside the parse.
+  discover.ts     Find designs: glob **/design.yaml, keep what the schema line claims.
   migrate.ts      The version chain, and failing by name.
   checks.ts       Secret-shaped keys, non-finite numbers, unknown versions.
   errors.ts       Typed failures — every one names a file and a path.
@@ -191,7 +277,8 @@ Every rule in "Settled at scoping" above appears there as a rule, not as a ratio
 
 `document.ts`: `toDocument(design)` and `fromDocument(document)`. Id-keyed maps, layout
 and workload split out, schema-declaration field order, non-finite numbers refused with
-the path that held them.
+the path that held them. `Design` stops carrying an `id` here, which is the one amendment
+to the type this phase makes.
 
 **Acceptance.** Round-trip is identity over the whole registry corpus and every fixture:
 `fromDocument(toDocument(d))` deep-equals `d`. Serialisation is deterministic — the same
@@ -203,8 +290,10 @@ design twice is byte-identical. Property tests, not examples.
 flow style for anything a human will read, block scalars where a string has newlines.
 
 **Acceptance.** Text round-trip is identity over the corpus. The parser is Zod-gated, so
-a malformed file fails with the file, the path and the reason. `pnpm build` shows the
-parser is absent from the initial route bundles.
+a malformed file fails with the file, the path and the reason. Positions are asserted
+against known offsets in a fixture — nothing consumes them yet, so nothing else would
+notice them drifting. `pnpm build` shows the parser is absent from the initial route
+bundles.
 
 ### Step 3 — versioning and migration
 
@@ -229,25 +318,24 @@ are byte-stable across runs and across machines. `pnpm check`, `pnpm test`,
 
 ## Open, to answer at the gate
 
-- **The file names.** `checkout.kzkt.yaml` and its two siblings is the proposal, and it is
-  permanent in a way little else here is. The alternative shape — a directory per design
-  holding `design.yaml`, `layout.yaml`, `workload.yaml` — reads better in a tree and worse
-  in a repo where a design sits beside the manifests it describes.
-- **Whether a design keeps its `id` once a path identifies it.** `SchemaFileBase` requires
-  one, the database needs one, and in a repo it is redundant with the filename — but it is
-  also what makes a design survive being renamed or moved, and what the layout file keys
-  against. Leaning keep; the gate should say so out loud.
-- **What happens to comments a human wrote in the file.** Someone will hand-edit a design
-  and annotate it, then open it in the app, and today's answer is that the comment is
-  gone. `yaml`'s CST API can preserve them through a targeted edit, but not through a
-  full round trip via `Design`. Either the app writes surgically (expensive, and the same
-  machinery the deploy slice's manifest patch-out needs, so possibly worth it once) or the
-  format documents that it is not comment-preserving and the app warns before its first
-  overwrite.
-- **Whether `workload` ships as a file in this phase.** Invariant 4 says it is not part of
-  the design, and everything above treats it as a third document — but nothing in the app
-  currently persists a workload per design outside the database, so this may be scope that
-  belongs with repo-connect instead.
+Four of the five questions this phase was scoped with were answered before it started, and
+that was a correction rather than efficiency: file naming, whether the workload is a file,
+comment preservation and design identity are all INPUTS to step 0, since a spec cannot be
+written without them. The gate convention is for questions you answer by building. What is
+left genuinely is.
+
 - **Whether `meta` records the writing version at all.** Provenance nobody reads is a field
   that rots. The argument for it is bug reports; the argument against is invariant 3's
   spirit — do not write into a document what you do not need from it.
+- **Whether the position map survives contact with migration.** A migrated v0 document has
+  positions that describe a file the values no longer match. Either positions are dropped on
+  migration, which makes annotations worse for exactly the files most likely to be wrong, or
+  they are carried approximately, which means a line number that lies. Only building it says
+  which is tolerable.
+- **How loudly the app warns about comments.** Once per file, once per session, or a
+  persistent mark on a design the app knows it did not author. The first is honest and
+  annoying; the third is more work and probably right.
+- **Whether `fromDocument` should be lossless about unknown keys.** A newer KZKT writes a
+  field this build does not know; the round-trip either preserves it or silently drops it on
+  the next save. Preserving is what stops an older client eating a newer client's work, and
+  it is also a second representation to carry through every transform.
