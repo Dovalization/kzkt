@@ -104,7 +104,7 @@ export function ScenarioLog() {
         }}
         aria-expanded={isOpen}
         title={isOpen ? "Hide the brief" : "Show the brief"}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-accent/40"
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{scenario.title}</span>
@@ -250,7 +250,7 @@ function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
         onChange={(event) => {
           handleChange(event.target.value);
         }}
-        className="w-14 shrink-0 rounded-sm border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground"
+        className="w-14 shrink-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
       />
     </label>
   );

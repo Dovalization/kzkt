@@ -156,7 +156,7 @@ export function FindingsSummary() {
         sideOffset={8}
         className="w-96 max-w-none flex-col gap-0 p-0"
       >
-        <header className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+        <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
           <span
             aria-hidden
             className={cn(
@@ -197,7 +197,7 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
       <button
         type="button"
         onClick={onShow}
-        className="flex w-full items-start gap-2 px-4 py-2 text-left hover:bg-accent/40"
+        className="flex w-full items-start gap-2 px-3 py-2 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <span
           aria-hidden
@@ -223,7 +223,7 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
         row would make every finding four lines tall and the ranking pointless.
       */}
       {isExpanded && (
-        <div className="px-4 pb-3 pl-8">
+        <div className="px-3 pb-3 pl-7">
           <p className="text-sm leading-relaxed text-muted-foreground">{finding.explain}</p>
           {/* Absent for a rule with no `fix` — most of the corpus still only
               has a sentence to offer, and that stays true rather than showing

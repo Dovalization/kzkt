@@ -140,7 +140,7 @@ export function InsertionMenu({
           <li key={component.id}>
             <button
               type="button"
-              className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-accent"
+              className="flex w-full flex-col gap-0.5 px-3 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               onClick={() => onChoose(component)}
             >
               <span className="text-base">{component.name}</span>
@@ -153,7 +153,7 @@ export function InsertionMenu({
       {canShowMore && (
         <button
           type="button"
-          className="w-full border-t border-border px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent"
+          className="w-full border-t border-border px-3 py-2 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
           onClick={() => setShowAll(true)}
         >
           Show all

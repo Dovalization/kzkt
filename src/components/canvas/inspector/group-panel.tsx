@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { X } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,19 +125,41 @@ export function GroupPanel({ group }: GroupPanelProps) {
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Tags</h3>
         <div className="flex flex-wrap gap-1.5">
           {SUGGESTED_GROUP_TAGS.map((tag) => (
-            <button key={tag} type="button" onClick={() => toggleTag(tag)}>
-              <Badge variant={group.tags.includes(tag) ? "default" : "outline"}>{tag}</Badge>
-            </button>
+            <Badge
+              key={tag}
+              render={
+                <button
+                  type="button"
+                  aria-pressed={group.tags.includes(tag)}
+                  onClick={() => {
+                    toggleTag(tag);
+                  }}
+                />
+              }
+              variant={group.tags.includes(tag) ? "default" : "outline"}
+              className="cursor-pointer"
+            >
+              {tag}
+            </Badge>
           ))}
           {customTags.map((tag) => (
-            <button
+            <Badge
               key={tag}
-              type="button"
-              onClick={() => toggleTag(tag)}
-              aria-label={`Remove ${tag} tag`}
+              render={
+                <button
+                  type="button"
+                  aria-label={`Remove ${tag} tag`}
+                  onClick={() => {
+                    toggleTag(tag);
+                  }}
+                />
+              }
+              variant="secondary"
+              className="cursor-pointer"
             >
-              <Badge variant="secondary">{tag} ×</Badge>
-            </button>
+              {tag}
+              <X aria-hidden data-icon="inline-end" />
+            </Badge>
           ))}
         </div>
         <div className="flex gap-2">
