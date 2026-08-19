@@ -1,3 +1,5 @@
+import { expect, screen } from "storybook/test";
+
 import { FindingsSummary } from "@/components/canvas/findings-summary";
 
 import { canvasHarness, designScene, scenarioScene } from "./harness";
@@ -54,5 +56,25 @@ export const Opened: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button"));
+  },
+};
+
+/**
+ * A finding opened.
+ *
+ * At rest each row is one line — title, how many things it is about, and a
+ * chevron — so the whole ranked list fits. The message and the paragraph that
+ * teaches both arrive on the press, along with the fix when the rule has one.
+ */
+export const Explained: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+
+    const [worst] = await screen.findAllByRole("button", { expanded: false });
+    if (!worst) throw new Error("expected a collapsed finding row");
+    await userEvent.click(worst);
+
+    await expect(worst).toHaveAttribute("aria-expanded", "true");
   },
 };

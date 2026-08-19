@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BACKGROUND_TONE, SEVERITY_COLOUR } from "@/shared/lib/colours";
 import { plural } from "@/shared/lib/format";
@@ -78,6 +79,7 @@ const describeSubjects = (subjects: readonly FindingSubject[]): string => {
 interface FindingRowProps {
   finding: Finding;
   isExpanded: boolean;
+  /** Opens the explanation and selects the finding's subjects. */
   onShow: () => void;
 }
 
@@ -94,12 +96,19 @@ export function FindingsSummary() {
   const worst = findings[0]?.severity ?? "info";
   const worstTone = BACKGROUND_TONE[SEVERITY_COLOUR[worst]];
 
+  /*
+   * One press, and it does mean two things: it opens the finding's explanation
+   * and it puts the finding's subjects under the inspector.
+   *
+   * That is one intent rather than two — "show me this finding" — and the thing
+   * actually missing was that nothing SAID the row opens. The chevron says it
+   * now, as an indicator rather than a second control: split into its own
+   * button it took width from the title, which then wrapped a line earlier, and
+   * lit a full-height hover block beside a row that is two lines tall.
+   */
   const show = (finding: Finding) => {
     setExpandedRuleId(expandedRuleId === finding.ruleId ? undefined : finding.ruleId);
 
-    // Selecting is what makes a finding an argument rather than an assertion:
-    // it names subjects, and clicking it puts them under the inspector that
-    // explains them.
     interaction.getState().setSelection({
       nodes: new Set(
         finding.subjects.filter((subject) => subject.kind === "node").map((subject) => subject.id),
@@ -125,7 +134,7 @@ export function FindingsSummary() {
       <PopoverTrigger
         aria-label={`${plural(findings.length, "finding", "findings")} — click to view`}
         className={cn(
-          "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-background brightness-110 transition-[filter] duration-150 outline-none hover:brightness-100 focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:brightness-100",
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-background brightness-110 transition-[filter] duration-150 outline-none hover:brightness-100 focus-ring aria-expanded:brightness-100",
           worstTone,
         )}
       >
@@ -146,7 +155,9 @@ export function FindingsSummary() {
           </span>
           {/* The breakdown by severity, which the count alone cannot give: three
               warnings and three errors are the same number and not the same day. */}
-          <span className="ml-auto text-sm text-muted-foreground">{summarise(findings)}</span>
+          <span className="ml-auto text-2xs tracking-wide text-muted-foreground-subtle uppercase">
+            {summarise(findings)}
+          </span>
         </header>
 
         <div className="max-h-[60vh] overflow-y-auto">
@@ -174,18 +185,34 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
     <div className="border-b border-border/60 last:border-b-0">
       <button
         type="button"
+        aria-expanded={isExpanded}
         onClick={onShow}
-        className="flex w-full items-start gap-2 px-3 py-2 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="focus-ring flex w-full items-start gap-2 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:ring-inset"
       >
         <span aria-hidden className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", tone)} />
         <span className="min-w-0 flex-1">
+          {/* The title has the line to itself — it is what the row is FOR, and
+              anything sharing that line was either truncating it or reserving
+              width from every line beneath it. */}
           <span className="block text-sm text-foreground">{finding.title}</span>
-          <span className="block text-sm leading-snug text-muted-foreground">
-            {finding.message}
+
+          <span className="flex items-start gap-2">
+            {/* The message is the teaser: one line at rest, whole when opened. */}
+            <span
+              className={cn(
+                "min-w-0 flex-1 text-sm leading-snug text-muted-foreground",
+                !isExpanded && "line-clamp-1",
+              )}
+            >
+              {finding.message}
+            </span>
+            {/* Scope, as a chip rather than a phrase. Beside the teaser rather
+                than the title, where the truncation already leaves slack, so it
+                costs no width anything else wanted. */}
+            <Badge variant="outline" className="shrink-0">
+              {describeSubjects(finding.subjects)}
+            </Badge>
           </span>
-        </span>
-        <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground-subtle">
-          {describeSubjects(finding.subjects)}
         </span>
       </button>
 
