@@ -96,6 +96,33 @@ export const backgroundTone = cva("", {
   },
 });
 
+/**
+ * The same colour as an outset ring, for floating chrome.
+ *
+ * `ui/toast.tsx` records the convention -- a ring, not a border, defines an
+ * edge on a floating dark surface -- and the hover panels over the board need
+ * that edge to carry a MEANING as well: the panel is keyed to the disc that
+ * raised it. So this is `borderTone`'s colours on the property the convention
+ * asks for, and it also stops the edge costing a pixel of the panel's width.
+ */
+export const ringTone = cva("", {
+  variants: {
+    tone: {
+      "status-idle": "ring-status-idle",
+      "status-healthy": "ring-status-healthy",
+      "status-queueing": "ring-status-queueing",
+      "status-shedding": "ring-status-shedding",
+      "status-saturated": "ring-status-saturated",
+      "status-down": "ring-status-down",
+      "cursor-1": "ring-cursor-1",
+      "cursor-2": "ring-cursor-2",
+      "cursor-3": "ring-cursor-3",
+      "cursor-4": "ring-cursor-4",
+      "cursor-5": "ring-cursor-5",
+    },
+  },
+});
+
 export const borderTone = cva("", {
   variants: {
     tone: {

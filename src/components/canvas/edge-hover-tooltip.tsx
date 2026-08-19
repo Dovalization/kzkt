@@ -5,14 +5,14 @@ import { type RefObject } from "react";
 import { Eye, Pencil } from "lucide-react";
 
 import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
-import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
-import { borderTone, textTone, TRACK_COLOUR } from "@/shared/lib/colours";
+import { textTone, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { writeSegmentIdsFrom } from "@/simulation/workload";
 
+import { MarkTooltip } from "./hover-panel";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
@@ -89,45 +89,24 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   );
 
   const { screen } = hovered;
-  const anchor = {
-    getBoundingClientRect: () => {
-      const bounds = hostRef.current?.getBoundingClientRect();
-
-      return new DOMRect(
-        (bounds?.left ?? 0) + screen.minX,
-        (bounds?.top ?? 0) + screen.minY,
-        screen.maxX - screen.minX,
-        screen.maxY - screen.minY,
-      );
-    },
-  };
-
   return (
-    <TooltipProvider>
-      <Tooltip open>
-        <TooltipContent
-          anchor={anchor}
-          disableAnchorTracking
-          // Above, the same reasoning `EdgeStatusTooltip` gives: both discs sit on
-          // a bow that hangs below the chord, and this anchors to that same
-          // apex, so below would cover the gap between the two nodes the edge
-          // runs between — the one part of the board a reader is using to see
-          // what the panel is about.
-          side="top"
-          sideOffset={6}
-          align="center"
-          className={cn(
-            "w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
-            borderTone({ tone: TRACK_COLOUR[worst] }),
-          )}
-          arrowClassName="hidden"
-        >
-          {tracks.map((track) => (
-            <TrackRow key={track.kind} track={track} />
-          ))}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <MarkTooltip
+      hostRef={hostRef}
+      screen={screen}
+      tone={TRACK_COLOUR[worst]}
+      width="narrow"
+      // Above, the same reasoning `EdgeStatusTooltip` gives: both discs sit on
+      // a bow that hangs below the chord, and this anchors to that same apex,
+      // so below would cover the gap between the two nodes the edge runs
+      // between — the one part of the board a reader is using to see what the
+      // panel is about.
+      side="top"
+      align="center"
+    >
+      {tracks.map((track) => (
+        <TrackRow key={track.kind} track={track} />
+      ))}
+    </MarkTooltip>
   );
 }
 

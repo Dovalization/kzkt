@@ -4,13 +4,13 @@ import { type RefObject } from "react";
 
 import { RotateCwFadingClock } from "lucide-react";
 
-import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { edgeById } from "@/design/lookup";
-import { borderTone, MODE_COLOUR, SEVERITY_COLOUR, textTone } from "@/shared/lib/colours";
+import { MODE_COLOUR, SEVERITY_COLOUR, textTone } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
+import { MarkTooltip } from "./hover-panel";
 import { useInteraction } from "./interaction-provider";
 import { useSolvedDesign } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
@@ -72,19 +72,6 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
   if (hovered.mark === "finding" ? !finding : !isStillAsync) return null;
 
   const { screen } = hovered;
-  const anchor = {
-    getBoundingClientRect: () => {
-      const bounds = hostRef.current?.getBoundingClientRect();
-
-      return new DOMRect(
-        (bounds?.left ?? 0) + screen.minX,
-        (bounds?.top ?? 0) + screen.minY,
-        screen.maxX - screen.minX,
-        screen.maxY - screen.minY,
-      );
-    },
-  };
-
   /*
    * What each disc says, keyed off the same `mark` the hit test reported.
    *
@@ -112,46 +99,34 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
         };
 
   return (
-    <TooltipProvider>
-      <Tooltip open>
-        <TooltipContent
-          anchor={anchor}
-          disableAnchorTracking
-          // Above, because both discs sit on a bow that hangs BELOW the chord —
-          // so below would put the panel over the gap between the two nodes the
-          // edge connects, which is the one part of the board the reader is
-          // using to see what the disc is about.
-          side="top"
-          sideOffset={6}
-          align="center"
-          className={cn(
-            "w-72 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
-            borderTone({ tone: panel.tone }),
-          )}
-          // No arrow, for the reasons `status-badge-tooltip` lists at length.
-          arrowClassName="hidden"
-        >
-          <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
-            {finding !== undefined ? (
-              <StatusIcon
-                severity={finding.severity}
-                aria-hidden
-                className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
-              />
-            ) : (
-              // The same icon `asyncIcon` draws in `type-icons.ts` — see there for why.
-              <RotateCwFadingClock
-                aria-hidden
-                className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
-              />
-            )}
-            <span className="font-medium">{panel.title}</span>
-          </span>
-          <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-            {panel.body}
-          </span>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <MarkTooltip
+      hostRef={hostRef}
+      screen={screen}
+      tone={panel.tone}
+      // Above, because both discs sit on a bow that hangs BELOW the chord — so
+      // below would put the panel over the gap between the two nodes the edge
+      // connects, which is the one part of the board the reader is using to see
+      // what the disc is about.
+      side="top"
+      align="center"
+    >
+      <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
+        {finding !== undefined ? (
+          <StatusIcon
+            severity={finding.severity}
+            aria-hidden
+            className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
+          />
+        ) : (
+          // The same icon `asyncIcon` draws in `type-icons.ts` — see there for why.
+          <RotateCwFadingClock
+            aria-hidden
+            className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
+          />
+        )}
+        <span className="font-medium">{panel.title}</span>
+      </span>
+      <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">{panel.body}</span>
+    </MarkTooltip>
   );
 }

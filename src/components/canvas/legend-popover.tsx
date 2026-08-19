@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { backgroundTone, borderTone, STATUS_COLOUR } from "@/shared/lib/colours";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { backgroundTone, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { HoverPanel } from "./hover-panel";
 import { WeaveSwatch } from "./weave-swatch";
 
 /**
@@ -60,26 +61,20 @@ export function LegendPopover() {
                   <span className="text-muted-foreground">{meaning}</span>
                 </TooltipTrigger>
                 {/*
-                  The same panel shell `EdgeStatusTooltip` and `StatusBadgeTooltip` use —
-                  bordered in the mark's own colour, a title row over a body row — rather
-                  than the primitive's default inverted chip. Three readers of one shape
-                  now; a fourth writing its own would be the shape drifting apart, not a
-                  fourth version of it.
-
                   Left and start (top-aligned), so the panel's own TOP-RIGHT corner is what
                   sits against the row — rather than centred on it, which put the panel's
                   middle-right edge there and let it creep both above and below the row it
                   was naming.
+
+                  A real trigger rather than a Pixi mark, so this takes the shell itself
+                  and not `MarkTooltip`'s virtual anchor over it.
                 */}
-                <TooltipContent
+                <HoverPanel
                   side="left"
                   align="start"
                   sideOffset={8}
-                  className={cn(
-                    "w-64 max-w-none flex-col items-stretch gap-0 border bg-popover p-0 text-popover-foreground shadow-lg",
-                    borderTone({ tone: STATUS_COLOUR[level] }),
-                  )}
-                  arrowClassName="hidden"
+                  tone={STATUS_COLOUR[level]}
+                  width="narrow"
                 >
                   <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
                     <span
@@ -94,7 +89,7 @@ export function LegendPopover() {
                   <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
                     {STATUS_MEANING[level]}
                   </span>
-                </TooltipContent>
+                </HoverPanel>
               </Tooltip>
             ))}
           </TooltipProvider>
