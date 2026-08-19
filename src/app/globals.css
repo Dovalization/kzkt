@@ -313,6 +313,26 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
+/*
+ * The focus ring, as one name.
+ *
+ * `Button`, `Input`, `Checkbox` and `Select` each carry this recipe inside
+ * their own `cva`, which is upstream shadcn's shape and stays that way. What
+ * this is for is everything the frame draws that is pressable and is NOT one of
+ * those — a finding row, a menu item, a timeline bar, a disclosure — which had
+ * hand-copied the three classes fourteen times.
+ *
+ * `border-ring` is in it even though half the callers have no border: setting a
+ * colour on a zero-width border does nothing, and leaving it in means a control
+ * that later grows a border gets the whole recipe rather than half of it.
+ *
+ * Add `focus-visible:ring-inset` beside it on a surface flush with its
+ * container's edge, where an outset ring would be clipped.
+ */
+@utility focus-ring {
+  @apply outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
+}
+
 html,
 body {
   height: 100%;

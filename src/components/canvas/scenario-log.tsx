@@ -103,7 +103,7 @@ export function ScenarioLog() {
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring focus-visible:ring-inset"
       >
         <ChevronDown
           aria-hidden
@@ -254,7 +254,7 @@ function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
         onChange={(event) => {
           handleChange(event.target.value);
         }}
-        className="w-14 shrink-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+        className="w-14 shrink-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50"
       />
     </label>
   );

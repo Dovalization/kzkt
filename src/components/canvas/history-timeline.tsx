@@ -308,7 +308,7 @@ function PointBar({ point, heightPercent, isCurrent, isPinned, onPin }: PointBar
           />
         }
         className={cn(
-          "group flex w-3 shrink-0 cursor-pointer flex-col gap-px rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "group flex w-3 shrink-0 cursor-pointer flex-col gap-px rounded-sm focus-ring",
           isPinned && "ring-1 ring-foreground",
         )}
       >

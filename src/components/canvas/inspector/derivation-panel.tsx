@@ -79,7 +79,7 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
                 onClick={() => {
                   interaction.getState().setSelection(selectEdge(contributor.edgeId));
                 }}
-                className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
               >
                 <span className="truncate text-sm text-muted-foreground">
                   {contributor.segmentId ?? "all"}
