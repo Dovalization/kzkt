@@ -7,7 +7,9 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
+import { useFindings } from "./findings-provider";
 import { HistoryTimeline } from "./history-timeline";
+import { IssuesPanel } from "./issues-panel";
 
 import type { ReactNode } from "react";
 
@@ -37,13 +39,6 @@ interface TabDefinition {
   panel: ReactNode;
 }
 
-interface BottomPanelProps {
-  /** Rendered in the Issues tab. Threaded rather than imported so a story can drive it. */
-  issues?: ReactNode;
-  /** How many findings there are — the Issues tab's badge. */
-  issueCount?: number | undefined;
-}
-
 /**
  * Timeline on arrival, and whatever you picked after that.
  *
@@ -63,7 +58,8 @@ interface TabButtonProps {
   onSelect: () => void;
 }
 
-export function BottomPanel({ issues, issueCount }: BottomPanelProps) {
+export function BottomPanel() {
+  const findings = useFindings();
   const [activeId, setActiveId] = useState<TabId>("timeline");
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -79,7 +75,7 @@ export function BottomPanel({ issues, issueCount }: BottomPanelProps) {
   };
 
   const tabs: TabDefinition[] = [
-    { id: "issues", label: "Issues", badge: issueCount, panel: issues },
+    { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
     { id: "timeline", label: "Timeline", panel: <HistoryTimeline /> },
   ];
 

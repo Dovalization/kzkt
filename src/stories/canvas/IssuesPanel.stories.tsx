@@ -1,0 +1,72 @@
+import { expect } from "storybook/test";
+
+import { IssuesPanel } from "@/components/canvas/issues-panel";
+
+import { canvasHarness, designScene, scenarioScene } from "./harness";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * What the rules noticed, filed under the thing they noticed it about.
+ *
+ * It takes no props — every group and row below comes from a real `solve()`
+ * over the corpus scene, graded by the real rule corpus, so the interesting
+ * axis is the SCENE and the traffic rather than an argument. The same component
+ * renders one group, several, or a sentence saying there is nothing.
+ *
+ * The panel is as wide as the board, which is the whole reason Phase 18 exists:
+ * a row is one line here and was three or four in the 384px popover this
+ * replaced. `docs/MILESTONE-18.md`.
+ */
+const meta = {
+  title: "Canvas/IssuesPanel",
+  component: IssuesPanel,
+  tags: ["autodocs"],
+} satisfies Meta<typeof IssuesPanel>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/**
+ * One group, one finding — `checkout.fan-out` retries a call with no timeout,
+ * so a freshly seeded board already has something to say.
+ */
+export const OneGroup: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+};
+
+/**
+ * Turned up until the design gives way, so findings land on several subjects.
+ *
+ * This is where the grouping earns itself: a subject holding two findings is
+ * one place to go and look, which a flat ranked list never said.
+ */
+export const SeveralGroups: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
+};
+
+/**
+ * A finding whose rule ships no `fix`.
+ *
+ * Four rules in the corpus carry only a sentence, and `cache.on-write-path` is
+ * one — the row is the same shape as every other, which is the property that
+ * made leading with the diagnosis rather than the repair the right call.
+ */
+export const WithoutAFix: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 4 })],
+};
+
+/**
+ * Nothing to report, and it says so rather than rendering nothing.
+ *
+ * A scenario withholds its findings until submit, which is the same empty list
+ * a clean design produces. The popover this replaced returned `null` here; a
+ * tab that vanishes is a tab you cannot find, so this one stays and explains.
+ */
+export const Empty: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene() })],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/nothing to report/i)).toBeVisible();
+  },
+};
