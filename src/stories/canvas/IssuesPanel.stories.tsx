@@ -31,9 +31,21 @@ type Story = StoryObj<typeof meta>;
 /**
  * One group, one finding — `checkout.fan-out` retries a call with no timeout,
  * so a freshly seeded board already has something to say.
+ *
+ * The heading wears the marks the board draws its endpoints with, resolved
+ * through `shared/lib/component-icons.ts` so the panel cannot call a cache
+ * something the card face does not. It is the type as an icon rather than as a
+ * second dim string, for the reason `nodeLabel` makes that string redundant.
  */
 export const OneGroup: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas }) => {
+    // The arrow separates the endpoints, so its parent is the heading holding
+    // both of them — and an edge's heading carries one mark per end.
+    const arrow = await canvas.findByText("→");
+
+    await expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(2);
+  },
 };
 
 /**

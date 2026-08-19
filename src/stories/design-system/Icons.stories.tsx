@@ -2,11 +2,11 @@ import { Activity, CircleHelp, Eye, Pencil } from "lucide-react";
 
 import {
   asyncIcon,
-  BY_ARCHETYPE,
   BY_STATUS,
   FIGURE_ICON,
   findingIcon,
   statusBadgeIconFor,
+  TYPE_ICON_GEOMETRY,
 } from "@/render/type-icons";
 import {
   BACKGROUND_TONE,
@@ -16,6 +16,7 @@ import {
   STATUS_COLOUR,
   type Tone,
 } from "@/shared/lib/colours";
+import { ARCHETYPE_ICON } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { Section, Tile } from "./scaffold";
@@ -172,8 +173,13 @@ export const AllIcons: Story = {
           title="Archetypes"
           hint="A node's type icon, on the card face — --canvas-label-dim."
         >
-          {Object.entries(BY_ARCHETYPE).map(([archetype, icon]) => (
-            <IconTile key={archetype} name={archetype} node={icon.node} tone={LABEL_TONE} />
+          {Object.entries(ARCHETYPE_ICON).map(([archetype, name]) => (
+            <IconTile
+              key={archetype}
+              name={archetype}
+              node={TYPE_ICON_GEOMETRY[name]}
+              tone={LABEL_TONE}
+            />
           ))}
         </Section>
 

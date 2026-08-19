@@ -24,10 +24,12 @@ import {
 } from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
+import { type TypeIconName, typeIconNameFor } from "@/shared/lib/component-icons";
+
 import { themeColour } from "./theme";
 
 import type { Point } from "@/board/projection";
-import type { Archetype, ComponentDef } from "@/registry/component";
+import type { ComponentDef } from "@/registry/component";
 import type { Severity } from "@/registry/rule";
 import type { NodeStatus } from "@/shared/lib/primitives";
 import type { NodeState } from "@/simulation/output";
@@ -141,44 +143,22 @@ const svgFor = (name: string, node: IconNode, colour: number, strokeWidth: numbe
  * Shape count is a real constraint at eighteen pixels. `memory-stick` was the
  * first replacement for `zap` and draws eleven, which at this size is a smudge.
  *
+ * WHICH mark each type wears is not decided here — `shared/lib/component-icons.ts` holds
+ * that, because the frame has to draw the same marks and cannot mount a `Graphics`. This is
+ * the board's half of the binding: a name to the geometry Pixi can parse.
+ *
  * Exported, with `BY_STATUS`, for the `src/stories/` icon gallery — pulling from this map
  * rather than a hand-copied list is what keeps it from drifting out of step with the board.
  */
-export const BY_ARCHETYPE: Record<Archetype, { name: string; node: IconNode }> = {
-  client: { name: "users", node: Users as IconNode },
-  proxy: { name: "cloud", node: Cloud as IconNode },
-  service: { name: "server", node: Server as IconNode },
-  datastore: { name: "database", node: Database as IconNode },
-  cache: { name: "database-zap", node: DatabaseZap as IconNode },
-  queue: { name: "layers", node: Layers as IconNode },
-  stream: { name: "radio", node: Radio as IconNode },
-};
-
-/**
- * What the registry's own `icon` field names.
- *
- * Consulted first so the field means something, and backed by archetype so it
- * cannot leave a node blank: `icon` is a free string, and a contributor writing
- * `icon: elasticsearch` should still get the icon for whatever archetype they
- * picked. That is invariant 9 applied to the board — contributors choose an
- * archetype and behaviour follows from it.
- */
-const BY_ICON: Record<string, { name: string; node: IconNode }> = {
-  users: BY_ARCHETYPE.client,
-  client: BY_ARCHETYPE.client,
-  cloud: BY_ARCHETYPE.proxy,
-  proxy: BY_ARCHETYPE.proxy,
-  server: BY_ARCHETYPE.service,
-  service: BY_ARCHETYPE.service,
-  database: BY_ARCHETYPE.datastore,
-  datastore: BY_ARCHETYPE.datastore,
-  cache: BY_ARCHETYPE.cache,
-  "database-zap": BY_ARCHETYPE.cache,
-  queue: BY_ARCHETYPE.queue,
-  layers: BY_ARCHETYPE.queue,
-  stream: BY_ARCHETYPE.stream,
-  radio: BY_ARCHETYPE.stream,
-  boxes: { name: "boxes", node: Boxes as IconNode },
+export const TYPE_ICON_GEOMETRY: Record<TypeIconName, IconNode> = {
+  users: Users as IconNode,
+  cloud: Cloud as IconNode,
+  server: Server as IconNode,
+  database: Database as IconNode,
+  "database-zap": DatabaseZap as IconNode,
+  layers: Layers as IconNode,
+  radio: Radio as IconNode,
+  boxes: Boxes as IconNode,
 };
 
 /**
@@ -374,14 +354,14 @@ export interface RenderableLike {
  * The band is a row now, so nothing has to be chosen: every badge is drawn, and
  * `statusBadgeIconFor` resolves one at a time. The priority those two encoded survives as
  * the ORDER `statusBadgesFor` returns, status first because it says why. Exported, see
- * `BY_ARCHETYPE`.
+ * `TYPE_ICON_GEOMETRY`.
  */
 export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
   // `idle` had no entry, so a node with no traffic drew a disc with nothing knocked out of
   // it — a blank chip that read as a rendering fault rather than as a state. Dashed,
   // because the shape is present and the thing it outlines is not.
   idle: { name: "circle-dashed", node: CircleDashed as IconNode },
-  // The same stack `BY_ARCHETYPE.queue` draws and `backlog` wears below — see
+  // The same stack `TYPE_ICON_GEOMETRY.layers` draws and `backlog` wears below — see
   // `FIGURE_ICON` — so a node piling up work reads as the same shape a queue IS.
   queueing: { name: "layers", node: Layers as IconNode },
   // A prohibited sign rather than a trend line: shedding is a CHOICE to refuse the
@@ -407,8 +387,8 @@ export const typeIconFor =
     const { component } = renderable;
     if (!component) return undefined;
 
-    const icon = BY_ICON[component.icon ?? ""] ?? BY_ARCHETYPE[component.archetype];
-    return { ...icon, colour };
+    const name = typeIconNameFor(component);
+    return { name, node: TYPE_ICON_GEOMETRY[name], colour };
   };
 
 /**
@@ -429,7 +409,7 @@ export const FIGURE_ICON: Record<string, IconNode> = {
   replicas: Copy as IconNode,
   // A pulse line: usage is a live reading, moving with load, the same way `Activity`
   // already reads as "how much is happening" on the traffic bar. Not `Zap` — its raw
-  // path compresses an arc flag Pixi's parser calls malformed; see `BY_ARCHETYPE`.
+  // path compresses an arc flag Pixi's parser calls malformed; see `TYPE_ICON_GEOMETRY`.
   usage: Activity as IconNode,
   p99: Gauge as IconNode,
   // The row `p99` gives way to, and a shape that says why: a plug is a

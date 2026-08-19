@@ -1,4 +1,17 @@
-import { Waypoints } from "lucide-react";
+import {
+  Boxes,
+  Cloud,
+  Database,
+  DatabaseZap,
+  Layers,
+  Radio,
+  Server,
+  Users,
+  Waypoints,
+} from "lucide-react";
+
+import type { TypeIconName } from "@/shared/lib/component-icons";
+import type { LucideIcon } from "lucide-react";
 
 /**
  * The marks the app uses for its own nouns, named once.
@@ -9,9 +22,9 @@ import { Waypoints } from "lucide-react";
  * changing the mark, is then one edit rather than a search.
  *
  * Deliberately separate from `render/type-icons.ts`, which is the BOARD's
- * vocabulary — the archetypes a node can be, as raw geometry for Pixi. These
- * are React components for the frame, and they name documents and screens
- * rather than components on a canvas.
+ * vocabulary — the same archetypes, as raw geometry for Pixi. `DesignIcon`
+ * below names documents and screens rather than components on a canvas;
+ * `TYPE_ICON` is the frame's half of a binding the board also has.
  */
 
 /**
@@ -29,3 +42,22 @@ import { Waypoints } from "lucide-react";
  * there.
  */
 export const DesignIcon = Waypoints;
+
+/**
+ * The archetype marks, as elements the frame can mount.
+ *
+ * The board's half of this is `TYPE_ICON_GEOMETRY`, and neither decides which
+ * mark a type wears — `shared/lib/component-icons.ts` does, so the Issues panel
+ * cannot start calling a cache something the card face does not. Both are keyed
+ * by `TypeIconName`, so adding a mark fails to compile until both can draw it.
+ */
+export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
+  users: Users,
+  cloud: Cloud,
+  server: Server,
+  database: Database,
+  "database-zap": DatabaseZap,
+  layers: Layers,
+  radio: Radio,
+  boxes: Boxes,
+};

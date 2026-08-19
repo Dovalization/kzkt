@@ -1,20 +1,28 @@
 "use client";
 
+import { Fragment } from "react";
+
 import { CircleX, TriangleAlert, Wrench } from "lucide-react";
 
+import { TYPE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { edgeById, nodeById } from "@/design/lookup";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { typeIconNameFor } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesign } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
-import { edgeLabel, nodeLabel } from "./node-label";
+import { nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 
+import type { Design } from "@/design/design";
+import type { ComponentDef } from "@/registry/component";
 import type { Rule, Severity } from "@/registry/rule";
 import type { Finding, FindingSubject } from "@/simulation/output";
+import type { LucideIcon } from "lucide-react";
 
 /**
  * What the rules noticed, filed under the thing they noticed it about.
@@ -30,13 +38,60 @@ import type { Finding, FindingSubject } from "@/simulation/output";
  * `docs/MILESTONE-18.md` has the twelve arrangements this replaced.
  */
 
+/**
+ * A node as this panel names it: what to call it, and the mark it wears.
+ *
+ * A subject is one of these for a node and two for an edge, which is why the
+ * heading holds parts rather than the joined string `edgeLabel` returns. The
+ * type is an icon here the way it is on the card face, and for the same reason
+ * a second dim string beside the name would be worse — `nodeLabel` already
+ * falls back from a node's own label to the registry's name for it, so the path
+ * would be the same data one rung down.
+ */
+interface SubjectEndpoint {
+  nodeId: string;
+  label: string;
+  icon: LucideIcon | undefined;
+}
+
 /** A subject, and everything filed under it. */
 interface IssueGroup {
   key: string;
-  label: string;
-  kind: FindingSubject["kind"];
+  endpoints: SubjectEndpoint[];
   findings: Finding[];
 }
+
+/** The board's mark for a node, resolved through the shared decision. */
+const endpointFor = (
+  nodeId: string,
+  design: Pick<Design, "nodes">,
+  registry: ReadonlyMap<string, ComponentDef>,
+): SubjectEndpoint => {
+  const component = registry.get(nodeById(design, nodeId)?.component ?? "");
+
+  return {
+    nodeId,
+    label: nodeLabel(nodeId, design, registry),
+    icon: component && TYPE_ICON[typeIconNameFor(component)],
+  };
+};
+
+/** One part for a node, two for an edge, and a truncated id for neither. */
+const endpointsFor = (
+  subject: FindingSubject,
+  design: Pick<Design, "nodes" | "edges">,
+  registry: ReadonlyMap<string, ComponentDef>,
+): SubjectEndpoint[] => {
+  if (subject.kind === "node") return [endpointFor(subject.id, design, registry)];
+
+  const edge = edgeById(design, subject.id);
+  if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
+
+  return [
+    endpointFor(edge.from.node, design, registry),
+    endpointFor(edge.to.node, design, registry),
+  ];
+};
 
 /**
  * One group per subject, in the order the subjects are first mentioned.
@@ -47,7 +102,7 @@ interface IssueGroup {
  */
 const groupBySubject = (
   findings: readonly Finding[],
-  label: (subject: FindingSubject) => string,
+  endpoints: (subject: FindingSubject) => SubjectEndpoint[],
 ): IssueGroup[] => {
   const groups = new Map<string, IssueGroup>();
 
@@ -57,13 +112,7 @@ const groupBySubject = (
       const existing = groups.get(key);
 
       if (existing) existing.findings.push(finding);
-      else
-        groups.set(key, {
-          key,
-          label: label(subject),
-          kind: subject.kind,
-          findings: [finding],
-        });
+      else groups.set(key, { key, endpoints: endpoints(subject), findings: [finding] });
     });
   });
 
@@ -73,6 +122,10 @@ const groupBySubject = (
 interface SubjectGroupProps {
   group: IssueGroup;
   onShow: (finding: Finding) => void;
+}
+
+interface EndpointMarkProps {
+  endpoint: SubjectEndpoint;
 }
 
 interface IssueRowProps {
@@ -90,9 +143,7 @@ export function IssuesPanel() {
   const interaction = useInteractionStore();
 
   const groups = groupBySubject(findings, (subject) =>
-    subject.kind === "edge"
-      ? edgeLabel(subject.id, { nodes, edges }, components)
-      : nodeLabel(subject.id, { nodes }, components),
+    endpointsFor(subject, { nodes, edges }, components),
   );
 
   const show = (finding: Finding) => {
@@ -131,13 +182,18 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
   return (
     <div>
       {/*
-        The subject names itself and says how much is filed here. No dim path
-        beside it: `nodeLabel` already falls back from a node's own label to the
-        registry's name for it, so a second string would be the same data one
-        rung down.
+        The subject names itself, wearing the marks the board draws it with, and
+        says how much is filed here.
       */}
       <div className="flex items-center gap-2 px-3 py-1.5">
-        <span className="truncate font-mono text-xs text-foreground">{group.label}</span>
+        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-foreground">
+          {group.endpoints.map((endpoint, index) => (
+            <Fragment key={endpoint.nodeId}>
+              {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
+              <EndpointMark endpoint={endpoint} />
+            </Fragment>
+          ))}
+        </span>
         <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-2xs text-muted-foreground">
           {group.findings.length}
         </span>
@@ -304,5 +360,24 @@ function RuleReference({ finding }: { finding: Finding }) {
         </span>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * A node's mark and its name.
+ *
+ * The icon is `size-3.5` to sit with the severity icons a row below rather than
+ * with the text it labels — the heading and the rows read as one column of
+ * marks down the left, which is what makes a long list scannable without being
+ * read.
+ */
+function EndpointMark({ endpoint }: EndpointMarkProps) {
+  const Icon = endpoint.icon;
+
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {Icon && <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+      <span className="truncate">{endpoint.label}</span>
+    </span>
   );
 }
