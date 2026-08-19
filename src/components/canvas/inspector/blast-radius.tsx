@@ -159,7 +159,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
                 ))}
               </div>
             ) : (
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Nothing else is affected. Whatever depends on this is not calling it on the path
                 this workload exercises.
               </p>

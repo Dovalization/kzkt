@@ -137,6 +137,12 @@ export function InsertionMenu({
             { left: at.x, top: at.y, visibility: "hidden" }
       }
     >
+      {listed.length === 0 && (
+        <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
+          Nothing matches. Every component is available from the board&rsquo;s own menu.
+        </p>
+      )}
+
       <ul className="flex min-h-0 flex-col overflow-y-auto py-1">
         {listed.map((component) => (
           <li key={component.id}>

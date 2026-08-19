@@ -210,7 +210,7 @@ export function HistoryPanel({
             </DialogHeader>
 
             {entries.length === 0 ? (
-              <p className="py-6 text-sm text-muted-foreground">
+              <p className="py-6 text-sm leading-relaxed text-muted-foreground">
                 Nothing yet. Every edit from here on gets a line, with who made it and when.
               </p>
             ) : (

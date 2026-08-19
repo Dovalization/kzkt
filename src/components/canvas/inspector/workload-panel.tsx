@@ -178,7 +178,7 @@ export function WorkloadPanel() {
           ))}
 
           {workload.segments.length === 0 && (
-            <p className="text-sm leading-relaxed text-muted-foreground-subtle">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               No segments, so nothing enters the graph and every node reads idle. Add one to put
               traffic back on the board.
             </p>

@@ -173,7 +173,9 @@ export function GroupPanel({ group }: GroupPanelProps) {
       <section className="flex flex-col gap-2 p-4">
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Children</h3>
         {memberNodeIds.length === 0 && nestedGroupIds.length === 0 && (
-          <p className="text-sm text-muted-foreground-subtle">Nothing in this group yet.</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Nothing in this group yet.
+          </p>
         )}
         {memberNodeIds.map((nodeId) => {
           const label = nodeLabel(nodeId, { nodes }, components);
@@ -209,7 +211,11 @@ export function GroupPanel({ group }: GroupPanelProps) {
           </div>
         ))}
 
-        {candidates.length > 0 && (
+        {candidates.length === 0 ? (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Every node is already in this group.
+          </p>
+        ) : (
           <div className="flex gap-2 pt-1">
             <FieldSelect
               ariaLabel="Add a node"
@@ -220,7 +226,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
               }))}
               onValueChange={setChildDraft}
             />
-            <Button variant="outline" size="sm" onClick={addChild} className="shrink-0">
+            <Button variant="outline" onClick={addChild} className="shrink-0">
               Add
             </Button>
           </div>

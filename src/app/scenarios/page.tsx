@@ -26,6 +26,13 @@ export default function ScenariosPage() {
         </p>
       </div>
 
+      {scenarios.length === 0 && (
+        <p className="py-6 text-sm leading-relaxed text-muted-foreground">
+          No scenarios are loaded. They come from <code>registry/scenarios</code>, compiled at build
+          time.
+        </p>
+      )}
+
       <ul className="flex flex-col divide-y divide-border border-y border-border">
         {scenarios.map((scenario) => (
           <li key={scenario.id}>

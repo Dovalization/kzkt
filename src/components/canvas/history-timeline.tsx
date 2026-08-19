@@ -239,7 +239,7 @@ export function HistoryTimeline() {
       </header>
 
       {history.length === 0 ? (
-        <p className="py-2 text-sm text-muted-foreground-subtle">
+        <p className="py-2 text-sm leading-relaxed text-muted-foreground">
           Nothing yet. Change something and this fills in — every edit becomes a point you can
           compare the design against.
         </p>

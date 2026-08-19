@@ -33,7 +33,7 @@ interface DesignRowProps {
 export function DesignList({ designs }: DesignListProps) {
   if (designs.length === 0) {
     return (
-      <p className="text-base leading-relaxed text-muted-foreground">
+      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
         Nothing saved yet. Every design lives in your account and follows you across devices.
       </p>
     );
