@@ -158,9 +158,7 @@ function TrackRow({ track }: { track: FlowTrack }) {
   return (
     <span className="flex items-center gap-2 px-3 py-1.5 text-sm">
       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="font-semibold capitalize">
-        {track.kind === "write" ? "Writes" : "Reads"}
-      </span>
+      <span className="font-medium capitalize">{track.kind === "write" ? "Writes" : "Reads"}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       <span className={cn("ml-auto font-mono", colour)}>{formatRps(track.attemptedRps)} rps</span>
     </span>

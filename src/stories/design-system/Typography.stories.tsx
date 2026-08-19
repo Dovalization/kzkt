@@ -1,3 +1,5 @@
+import { TEXT_SIZE } from "@/render/theme";
+
 import { Section } from "./scaffold";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -99,16 +101,16 @@ export const Scale: Story = {
 
       <Section
         title="Weight"
-        hint="Three, and only three are declared for the sans — 400, 500, 600. A weight no DOM node requests is a weight document.fonts.ready resolves without, which is what stops the canvas sizing to one font and drawing in another."
+        hint="Two for the sans — 400 and 500 — because that is what the app asks for. 600 was declared and then requested by nothing once the four canvas tooltip titles joined the frame at font-medium, and a face nobody renders is a download nobody needed. Mono adds 700 for the wordmark and the whole board."
         stacked
       >
         <Row className="text-sm font-normal text-foreground" note="the default, ×1 explicit">
           {SPECIMEN}
         </Row>
-        <Row className="text-sm font-medium text-foreground" note="labels and headings, ×25">
-          {SPECIMEN}
-        </Row>
-        <Row className="text-sm font-semibold text-foreground" note="page titles, ×4">
+        <Row
+          className="text-sm font-medium text-foreground"
+          note="labels, headings and titles, ×30"
+        >
           {SPECIMEN}
         </Row>
         <Row
@@ -173,7 +175,7 @@ export const Scale: Story = {
 
       <Section
         title="What the board draws at"
-        hint="Pixi takes a number, not a class, so these are the sizes render/ passes to a TextStyle. They are literals in node-labels.ts and cursor-layer.ts today — the one part of the theme that has not been given a name."
+        hint="Pixi takes a number, not a class, so these are the sizes render/ passes to a TextStyle. Read from TEXT_SIZE rather than copied, so tuning one moves this page with it. Deliberately off the frame's steps: a card is 192×120 with five rows in it, so what governs these is how much fits."
         stacked
       >
         <div className="flex flex-wrap gap-6">
@@ -196,11 +198,16 @@ export const Scale: Story = {
   ),
 };
 
-/** Read off `render/node-labels.ts` and `render/cursor-layer.ts`, where they are still literals. */
+/**
+ * Sizes from `render/theme.ts`; the weights beside them are each call site's,
+ * since a `TextStyle` sets weight per use and there is no token for that.
+ */
 const BOARD_SIZES = [
-  { px: 13, weight: 700, what: "node name" },
-  { px: 13, weight: 400, what: "figure value" },
-  { px: 11, weight: 400, what: "figure label" },
-  { px: 10, weight: 700, what: "cursor chip" },
-  { px: 8, weight: 700, what: "badge glyph" },
+  { px: TEXT_SIZE.nodeName, weight: 700, what: "node name" },
+  { px: TEXT_SIZE.nodeName, weight: 400, what: "replica count" },
+  { px: TEXT_SIZE.nodeRow, weight: 700, what: "first figure label" },
+  { px: TEXT_SIZE.nodeRow, weight: 400, what: "figure label and value" },
+  { px: TEXT_SIZE.nodeMeter, weight: 400, what: "usage meter" },
+  { px: TEXT_SIZE.cursorChip, weight: 700, what: "cursor chip" },
+  { px: TEXT_SIZE.holderInitials, weight: 700, what: "lock holder initials" },
 ] as const;

@@ -145,7 +145,7 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
                 className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
               />
             )}
-            <span className="font-semibold">{panel.title}</span>
+            <span className="font-medium">{panel.title}</span>
           </span>
           <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
             {panel.body}

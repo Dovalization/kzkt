@@ -98,11 +98,14 @@ export function GroupPanel({ group }: GroupPanelProps) {
 
   return (
     <div className="flex flex-col">
+      {/* Title over subtitle, as `node-panel` and `edge-panel` render the same
+          slot. The title is a field here because renaming a group is inline,
+          and `aria-label` carries the name so the caption below is free to be
+          what the other two put there. */}
       <header className="flex flex-col gap-1 p-4">
-        <span className="text-sm text-muted-foreground">Group</span>
         <Input
           aria-label="Group label"
-          className="text-base font-medium"
+          className="text-base"
           value={group.label}
           onChange={(event) => {
             commit(
@@ -112,6 +115,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
             );
           }}
         />
+        <p className="text-sm text-muted-foreground">Group</p>
       </header>
 
       <Separator />

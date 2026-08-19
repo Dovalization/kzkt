@@ -22,11 +22,13 @@ import { Martian_Mono, Schibsted_Grotesk } from "next/font/google";
  *
  * Weights are declared rather than left to the variable range: the canvas is
  * the only consumer of 700, and a weight no DOM node requests is a weight
- * `document.fonts.ready` will happily resolve without.
+ * `document.fonts.ready` will happily resolve without. The sans lost 600 for
+ * that reason -- the four canvas tooltip titles were its only callers, and they
+ * say what the frame's own titles say at 500.
  */
 export const sans = Schibsted_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
   display: "block",
   variable: "--font-sans-loaded",
 });

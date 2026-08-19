@@ -62,7 +62,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
       <div className="flex items-center gap-3">
         <Separator className="flex-1" />
-        <span className="text-xs tracking-wide text-muted-foreground uppercase">or</span>
+        <span className="text-sm tracking-wide text-muted-foreground uppercase">or</span>
         <Separator className="flex-1" />
       </div>
 

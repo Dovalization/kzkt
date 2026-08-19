@@ -89,7 +89,7 @@ export function LegendPopover() {
                         backgroundTone({ tone: STATUS_COLOUR[level] }),
                       )}
                     />
-                    <span className="font-semibold">{meaning}</span>
+                    <span className="font-medium">{meaning}</span>
                   </span>
                   <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
                     {STATUS_MEANING[level]}

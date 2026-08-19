@@ -194,7 +194,7 @@ function StackedBadge({ badge, tone }: StackedBadgeProps) {
           aria-hidden
           className={cn("mt-0.5 size-4 shrink-0", tone)}
         />
-        <span className="font-semibold">{capitaliseLabel(badge.label)}</span>
+        <span className="font-medium">{capitaliseLabel(badge.label)}</span>
         {badge.value !== undefined && (
           <span className={cn("ml-auto font-mono", tone)}>{badge.value}</span>
         )}
