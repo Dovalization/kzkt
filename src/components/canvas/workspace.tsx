@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
 
+import { BottomPanel } from "./bottom-panel";
 import { CanvasProviders } from "./canvas-providers";
-import { HistoryTimeline } from "./history-timeline";
 import { Inspector } from "./inspector";
 import { InspectorToggle } from "./inspector-toggle";
 import { TrafficBar } from "./traffic-bar";
@@ -146,7 +146,7 @@ export function Workspace({
             </SidebarContent>
           </Sidebar>
 
-          <HistoryTimeline />
+          <BottomPanel />
         </div>
       </SidebarProvider>
     </CanvasProviders>

@@ -433,8 +433,11 @@ body {
   grid-row: 1;
 }
 
-/* Still under the board: the timeline reads as part of it — a history of the
-   same design — rather than as another control surface. */
-.history-timeline {
+/* Still under the board: what is in here reads as part of it — a history of the
+   same design, and what the rules noticed about it — rather than as another
+   control surface. The timeline had this row to itself until Phase 18 gave it
+   tabs. */
+.bottom-panel {
   grid-row: 3;
+  min-height: 0;
 }

@@ -179,14 +179,14 @@ export function HistoryTimeline() {
   };
 
   return (
-    <section className="history-timeline flex flex-col gap-1 border-t border-border bg-card px-4 py-2">
+    /*
+      No border, no ground and no name of its own: it is a tab's contents now,
+      and the panel around it supplies all three. The eyebrow went with them —
+      a heading saying "Timeline" directly under a tab saying Timeline is the
+      same word twice.
+    */
+    <section className="flex flex-col gap-1 px-4 py-2.5">
       <header className="flex flex-col gap-1">
-        {/* A section label above its own row, matching "Where it gives way"
-            and "Compared with X" — everything else here answers to it, so it
-            reads as a heading rather than as one more item sharing the row
-            with the reading and the numbers it used to run into. */}
-        <span className="text-sm tracking-wide text-muted-foreground uppercase">Timeline</span>
-
         <div className="flex items-baseline gap-3 text-sm text-muted-foreground">
           {hidden > 0 && (
             <span className="shrink-0 text-muted-foreground-subtle">
