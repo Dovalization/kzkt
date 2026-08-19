@@ -2459,3 +2459,98 @@ twice: a stale server is indistinguishable from a fix that does not work.
 1419 tests and 99 database tests, up from 1040 and 68 — measured by checking out `efdffb1` and
 running both, not remembered. Every new test was checked by reintroducing the bug it guards, one
 at a time; two of them were vacuous and only the mutation revealed it. Phase 17 is closed.
+
+---
+
+## Phase 18 — Issues and Timeline, in a panel at the bottom
+
+This phase began as something else. The ask was a UI and UX audit — inconsistencies in size,
+weight, spacing and padding, missing feedback states, and colour tokens too close to their
+neighbours to be worth being separate. What it found was that the token layer was already
+disciplined, with no hardcoded colour outside `globals.css`, and that the incohesion was in
+identifiable clusters rather than sprayed across fifty-two components. So the sweep was mostly
+collapse and normalise, and it is worth recording before Phase 18 proper, because the largest
+finding is what Phase 18 turned out to be.
+
+### The sweep
+
+Sixteen near-duplicate token values became aliases of the token they were within a rounding error
+of, and the semantic names all survived — `--canvas-field` still exists, it is just
+`var(--background)` now, so the canvas keeps a vocabulary of its own without keeping a second
+palette. Two reds became one. The type scale lost its last off-scale value, which was a
+`text-[0.8rem]` on the button's `sm` size overriding the `text-sm` its own base already set.
+
+Three things stopped being copied. The focus ring, which existed in four recipes across the app,
+became `@utility focus-ring` — one line at each of the eleven bare controls that had none. The
+four board hover panels, which had drifted apart in padding, weight and border treatment, became
+one shell; the virtual-anchor closure they each held a copy of went with them. And pending became
+a state the `Button` has rather than a thing each caller improvises: both faces stay in the DOM
+with the inactive one hidden, so the box cannot resize when the label changes from `Save` to
+`Saving…`.
+
+Five failures that reached only `console.warn` now reach the reader, and the two irreversible
+one-click actions — revoking a collaborator, deleting a traffic segment that silently invalidates
+every `Edge.carries` naming it — now ask first.
+
+### The story that failed somewhere else entirely
+
+Making pending and error branches storyable meant the Storybook stubs had to be able to hold an
+answer rather than only give one. The first version held it with a promise that never settled,
+which is the obvious implementation and is wrong: Storybook renders the stories in a file into one
+root, React queues transitions, and a story that ended while still holding queued every later
+story's transition behind its own. The symptom was a failure in a different story that had nothing
+to do with it.
+
+The fix is that the hold RESOLVES on release. `stub-control.ts` is a module rather than a boolean
+entirely because of this, and `preview.tsx` resets it globally so a story cannot leak its hold into
+the next file either.
+
+176 stories became 198, and axe runs over all of them at `error`.
+
+### The panel
+
+The findings list was the audit's largest finding, and none of it was about colour or spacing.
+Thirteen layouts were drawn and compared at true size before one was picked, and what the exercise
+established is worth more than the choice: **nearly every complaint about that panel was a
+consequence of 384 pixels.** Wrapping titles, a clamped teaser, a subject count fighting the title
+for its line, a rule id truncating the message it followed, an explanation running off the bottom
+of a floating surface — eleven of the thirteen were rearrangements of those constraints. Two
+removed the constraint.
+
+So the findings left the popover for a tab in a panel along the bottom of the board, beside the
+timeline, which had owned `grid-row: 3` since Phase 4 and was already half the arrangement. A row
+is one line at board width and was three or four at 384. The rule id sits in parentheses after the
+claim the way `ts(2304)` follows its message, and hovering it opens the 900-character `explain`
+that had never had anywhere to live.
+
+It does not reverse the decision that moved findings out of the sidebar. That argument was that
+the sidebar is selection-driven while findings are a claim about the whole design — and a bottom
+panel is also a claim about the whole design, so the reasoning carries over rather than being
+contradicted.
+
+### Three things the build found
+
+**A stated icon size is not a rendered size.** The fix wrench shares the severity icon's slot, and
+it read small beside it at 13 pixels, then at 15, then at 18. Measuring proved it already had more
+ink than the icon it was losing to. Lucide's wrench path fills `x 3.62..21.47, y 2.53..20.38` of a
+24-unit viewBox — roughly 14% dead margin on every side, scaled at the same rate as the glyph, so
+every increase bought margin along with ink. Cropping the viewBox to the ink fixed it and the
+correct size then went _down_, to 14.
+
+**Axe caught the half that was still unreachable.** The explanation is a `Popover` rather than one
+of the board's hover panels precisely so it can be pinned, tabbed to and dismissed — the four
+existing hover panels are decorative in the sense that nothing is lost by missing them, and this
+one carries the teaching. That reasoning still missed `scrollable-region-focusable`: a keyboard
+reader could open the panel and not scroll past the fold of the one thing it exists to show. This
+is the argument for running axe at `error` rather than as a backlog.
+
+**And the lint rule caught the re-render.** The first `IssuesPanel` subscribed to the whole design
+to read node and edge labels, which would have re-rendered the list on every command. ST001 in
+`check-code-style.ts` refused it, which is the rule doing exactly what it was written for.
+
+The popover is gone, and its test is not. What that test pinned was a gate claim from Phase 4.5 —
+a withheld scenario and a clean design have to be indistinguishable, so withholding stays one
+change at the provider rather than a mode every surface knows about. The popover satisfied it by
+rendering `null`; a tab that vanishes is a tab you cannot find, so the panel satisfies it by saying
+the same sentence in both cases. Same property, different mechanism, which is why the assertion
+was rewritten rather than deleted with the file. 1378 tests and 198 stories. Phase 18 is closed.

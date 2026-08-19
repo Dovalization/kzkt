@@ -1161,7 +1161,7 @@ which surfaced as an overlap bug the moment a context menu could reorder anythin
 
 ### Phase 18 — Issues and Timeline, in a panel at the bottom
 
-**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-18.md`. Depends on nothing unshipped.
+**Shipped 2026-08-19.** Full breakdown in `docs/MILESTONE-18.md`.
 
 The findings list stops being a popover hanging off a header button and becomes an **Issues** tab in
 a panel along the bottom of the board, beside **Timeline** — the editor's arrangement, and the one
@@ -1184,9 +1184,18 @@ Settled at scoping: grouped by subject rather than by rule or severity, using `e
 column; and nothing right-aligned, because `margin-left: auto` reads as alignment at 384px and as
 abandonment at board width.
 
-Five questions are left for the gate, and the sharpest is not about Issues at all: the timeline is
-visible at all times today and becomes visible only when selected. That is a change to a surface
-nobody asked to change.
+The gate's sharpest question was not about Issues at all — the timeline was visible at all times
+and becomes visible only when selected. It was priced wrong: Timeline is the ARRIVAL tab, so
+nothing that was visible on arrival stopped being. What changed is that it can now be hidden, by
+picking the other tab or collapsing the panel, which is a thing you do rather than a thing done
+to you.
+
+The other four, answered: the tab counts findings and the groups count rows, and the discrepancy
+stays visible because they answer different questions; the active tab is remembered for the
+session and never written; a new finding raises the badge and moves nothing, which is where
+"advisory must not nag" was easiest to violate by accident; and the explanation is a `Popover`
+rather than one of the board's hover panels, so it can be pinned, tabbed to and dismissed —
+which is what put the teaching within reach of a keyboard at all.
 
 ## Not scheduled
 

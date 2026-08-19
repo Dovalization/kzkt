@@ -6,8 +6,8 @@ about, state their claim in one line, and name the rule that made it.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. Depends on nothing unshipped — every piece it moves already
-exists and passes its tests.
+**Closed 2026-08-19.** All five steps shipped. `pnpm check`, `pnpm test` (1378) and
+`pnpm test:stories` (198) are green, and `FindingsSummary` is gone from the codebase.
 
 Thirteen layouts were drawn and compared at true size before this one was picked; the artifact is
 the record of what was rejected and why. The short version is that **nearly every complaint about
@@ -145,21 +145,40 @@ across a mixed list.
 **Acceptance.** `pnpm check`, `pnpm test`, `pnpm test:stories` green. No story or test still reaches
 `FindingsSummary`.
 
-## Open, to answer at the gate
+## Answered at the gate
 
-- **What the header count counts.** With multi-subject findings listed under each group, the number
-  of rows exceeds the number of findings. The badge should say findings, and the groups' badges
-  should say rows — but that means `4` on the tab and `2 + 1 + 1 + 1 = 5` below it. Either the tab
-  counts rows, or the discrepancy needs a word.
-- **Whether the panel remembers its tab, and where.** UI state of this kind is explicitly outside
-  invariant 12's ban, but "remembers" and "resets each visit" are a real product choice, not a
-  storage one.
-- **Whether a new finding pulls you to the Issues tab.** The editor's answer is no — the badge
-  changes and nothing moves. `docs/DESIGN.md`'s "advisory must not nag" points the same way, and
-  this is the phase where that principle is easiest to violate by accident.
-- **Keyboard and touch reach the explanation how.** A hover panel is unreachable by both. The four
-  existing ones are decorative in the sense that nothing is lost by missing them; this one carries
-  the teaching. Click-to-pin is the obvious answer and is not yet designed.
-- **Whether the timeline being one tab of two is acceptable.** It is visible at all times today.
-  This phase makes it visible only when selected, which is a change to a surface nobody asked to
-  change, and is the main risk here.
+- **What the header count counts — findings, and the groups count rows.** The discrepancy is
+  real and is left visible rather than papered over, because the two badges answer different
+  questions: the tab answers "how many things are wrong" and a group answers "how many are filed
+  here". A multi-subject finding makes the second sum higher than the first, which is what an
+  editor does when one lint rule fires in three files. `bottom-panel.tsx` says so where the badge
+  is computed.
+- **Whether the panel remembers its tab — within the session, and nowhere else.** Plain React
+  state, no write. Arrival is Timeline, which is what the workspace has always shown, so opening
+  a design does not suddenly land somewhere new; after that it is the ordinary courtesy of a tab
+  strip. Reloading into the arrival state is the more predictable of the two behaviours and costs
+  nothing to explain.
+- **Whether a new finding pulls you to the Issues tab — no.** The badge changes and nothing else.
+  This was the phase where "advisory must not nag" was easiest to violate by accident, and the
+  restraint is now the documented behaviour rather than an omission.
+- **Keyboard and touch reach the explanation because it is a `Popover`, not a tooltip.** That is
+  the whole difference: `openOnHover` gives the quick look, pressing it PINS the panel so the
+  pointer can travel in and scroll, and Escape or a click outside dismiss. The trigger is a
+  button, so Tab and Enter do what the pointer does. Axe then caught the half that was still
+  unreachable — `scrollable-region-focusable` on the `explain` region, which a keyboard reader
+  could open and not scroll. It carries `tabIndex={0}` now, and the catch is the argument for
+  running axe at `error` rather than as a backlog.
+- **Whether the timeline being one tab of two is acceptable — yes, and the risk was priced
+  wrong.** Timeline is the arrival tab, so nothing that was visible on arrival stopped being
+  visible on arrival. What actually changed is that it can now be hidden, by picking the other
+  tab or collapsing the panel, which is a thing you do rather than a thing done to you.
+
+## What the build turned up that the scope did not
+
+**A stated icon size is not a rendered size.** The wrench read small beside the severity icons at
+13, 15 and 18 pixels, through four rounds of "still too small", and measuring proved it already
+had more ink than the icon it was compared against. Lucide's wrench path fills
+`x 3.62..21.47, y 2.53..20.38` of a 24-unit viewBox — about 14% dead margin on every side, scaled
+at the same rate as the glyph, so every increase bought margin along with ink. Cropping the
+viewBox to the ink fixed it, and the correct size then went DOWN, to 14. `issues-panel.tsx`
+carries the note; anything that has to match another icon optically wants the same treatment.
