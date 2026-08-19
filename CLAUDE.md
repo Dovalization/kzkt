@@ -44,6 +44,7 @@ a number against reality.
 | `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
 | `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
+| `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Scoped, not started.                |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |

@@ -1159,6 +1159,35 @@ missing archetypes (see "Not scheduled" below). And the renderer had no per-node
 which surfaced as an overlap bug the moment a context menu could reorder anything —
 `LayoutHint.layer` and per-node containers came out of that, with the reasoning in invariant 5.
 
+### Phase 18 — Issues and Timeline, in a panel at the bottom
+
+**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-18.md`. Depends on nothing unshipped.
+
+The findings list stops being a popover hanging off a header button and becomes an **Issues** tab in
+a panel along the bottom of the board, beside **Timeline** — the editor's arrangement, and the one
+the workspace is already half-way to, since `.history-timeline` owns `grid-row: 3` today.
+
+Thirteen layouts were drawn at true size before this one was chosen. What that exercise established
+is worth more than the choice: **nearly every complaint about the panel was a consequence of 384
+pixels**, not of its arrangement. Wrapping titles, a clamped teaser, a subject count fighting the
+title for a line, a rule id truncating the message, an explanation running off the bottom — eleven
+of the thirteen were rearrangements of those constraints and two removed the constraint.
+
+It does not reverse the decision that moved findings out of the sidebar. That argument was that the
+sidebar is selection-driven while findings are a claim about the whole design; a bottom panel is
+also a claim about the whole design.
+
+Settled at scoping: grouped by subject rather than by rule or severity, using `edgeLabel` and
+`nodeLabel` as they are; one line per finding with the rule id in parentheses after the claim, as
+`ts(2304)` follows its message; the explanation on hovering that rule id, which is where the
+900-character `explain` finally lives; the fix sharing the severity icon's slot rather than taking a
+column; and nothing right-aligned, because `margin-left: auto` reads as alignment at 384px and as
+abandonment at board width.
+
+Five questions are left for the gate, and the sharpest is not about Issues at all: the timeline is
+visible at all times today and becomes visible only when selected. That is a change to a surface
+nobody asked to change.
+
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they

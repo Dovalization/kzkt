@@ -1,0 +1,165 @@
+# Milestone 18 — Issues and Timeline, in a panel at the bottom
+
+The findings list stops being a popover hanging off a header button and becomes an **Issues** tab
+in a panel along the bottom of the board, beside **Timeline**. Rows group by the thing they are
+about, state their claim in one line, and name the rule that made it.
+
+## Status
+
+**Scoped 2026-08-19.** Not started. Depends on nothing unshipped — every piece it moves already
+exists and passes its tests.
+
+Thirteen layouts were drawn and compared at true size before this one was picked; the artifact is
+the record of what was rejected and why. The short version is that **nearly every complaint about
+the findings panel was a consequence of 384 pixels**, not of its layout: wrapping titles, a clamped
+teaser, a subject count fighting the title for the line, a rule id truncating the message, and an
+explanation running off the bottom of a floating panel. Eleven of the thirteen were arrangements of
+those constraints. Two removed the constraint instead.
+
+## What this is not
+
+It does not reverse the decision that moved findings **out** of the sidebar (`findings-summary.tsx`
+records it). That argument was that the sidebar is selection-driven while findings are a claim about
+the whole design. A bottom panel is also a claim about the whole design, so the reasoning carries
+over intact rather than being contradicted.
+
+It is not a change to what a finding IS. `Finding` keeps its four fields, `collectFindings` is
+untouched, and no rule is rewritten. This is where findings are shown.
+
+## Settled at scoping, so the gate does not reopen them
+
+**It is called Issues.** Not Problems, not Findings. The tab is the only place the word appears.
+
+**Grouped by subject, not by rule and not by severity.** A row is filed under the edge or node it
+is about, because that is where you would go to act on it. `edgeLabel` already returns
+`checkout → search-store` and `nodeLabel` already falls back label → registry name → truncated id;
+both are used as-is and neither gains a caller-side variant.
+
+**A finding on several subjects is listed under each, unmarked.** This is what the editor does when
+one lint rule fires in three files. Nothing cross-references the copies and nothing needs to:
+pressing any of them selects every subject, which the board then lights up. The consequence is that
+the panel is no longer a straight ranking, and the header count has to be explicit about what it
+counts — see the open question below.
+
+**No scope count on a row.** "2 edges" was broader than the group it sat under, where the editor's
+`[Ln 34, Col 1]` is narrower than its file. Under a subject heading the subject IS the location and
+an edge is the atom; there is nothing left to name.
+
+**Nothing is right-aligned.** Every element is left-anchored and the panel's slack becomes
+whitespace. `margin-left: auto` reads as alignment at 384px and as abandonment at board width —
+it stranded both the subject count and the rule id during exploration.
+
+**The rule id sits in parentheses after the claim**, dim and monospaced, the way `ts(2304)` follows
+`Cannot find name 'r'.` It is real provenance: `sync.no-timeout-into-saturated` is a file in
+`registry/rules` with an `explain` in it. For a tool whose claim is auditability, saying which rule
+spoke is not decoration.
+
+**Hovering the rule id opens the explanation.** This is where the 900-character paragraph goes:
+attached to the rule that wrote it, on request, over a panel with room. The row stays one line
+permanently. Mechanically this is the fifth reader of `canvas/hover-panel.tsx` — a transient panel
+anchored to a mark, alive only while hovering — so it passes the `CLAUDE.md` exception on the same
+terms as the other four.
+
+**The wrench shares the severity icon's slot.** At rest the slot says how bad this is; with the
+pointer on the row it says what can be done. Same 16px, so nothing shifts and a rule with no `fix`
+simply keeps showing its severity — no reserved gutter and no second shape.
+
+**The wrench is 14px, cropped to its ink.** The lucide wrench does not fill its viewBox — the path
+lives inside `x 3.62..21.47, y 2.53..20.38` of 24 — so a `viewBox="2.17 1.08 20.75 20.75"` is what
+makes a stated size mean the size you see. Five rounds of enlarging it failed because scaling grew
+the dead margin at the same rate.
+
+> This generalises past this icon. Lucide glyphs carry different internal margins, so `size-4` on
+> two icons is genuinely not the same visual size — which is very likely what the per-call-site icon
+> overrides removed during the 2026-08-19 QA pass were correcting for. Where two icons must match
+> optically, crop to ink rather than override the size.
+
+## The shape
+
+```
+┌─ board ──────────────────────────────────────────────────────┐
+│                                                               │
+└───────────────────────────────────────────────────────────────┘
+  ISSUES ④   TIMELINE                                       ─  ✕
+ ▾ ▤ checkout → ◫ search-store  ②
+    ⊗ Waiting indefinitely on something saturated (sync.no-timeout-into-saturated)
+    ⊗ Retry storm (solve.retry-storm)
+ ▾ ▤ api → ⚡ session-cache  ①
+    ⚠ Writes routed through a cache (cache.on-write-path)
+```
+
+A group heading carries a type icon per endpoint — the same `typeIconFor` the board draws with — the
+name from `edgeLabel`/`nodeLabel`, and a count badge immediately after it. A row is the icon slot,
+the finding's `title`, and the rule id.
+
+## Steps
+
+### Step 0 — the grid learns a tabbed panel
+
+`.workspace` is `grid-template-rows: auto minmax(0, 1fr) auto` today and `.history-timeline` owns
+row 3. Row 3 becomes the panel; the timeline becomes something the panel renders.
+
+- A `BottomPanel` in `components/canvas/`, owning the tab list, the active tab and the
+  collapsed/closed state.
+- `HistoryTimeline` renders inside it unchanged apart from losing its own `.history-timeline` chrome
+  (the `border-t`, the background and the "Timeline" eyebrow, which the tab now says).
+
+**Acceptance.** The board still shrinks to fit rather than scrolling, with the panel expanded,
+collapsed and closed. `workspace.tsx` mounts one component where it mounted `HistoryTimeline`.
+
+### Step 1 — the Issues tab
+
+- `IssuesPanel`, grouping `useFindings()` by subject. A finding with several subjects appears under
+  each.
+- Group headings from `edgeLabel`/`nodeLabel` plus `typeIconFor`, with a count badge.
+- Rows: severity icon (`SEVERITY_COLOUR` through the shared tones, as `findings-summary` now does),
+  `title`, and the rule id in parentheses.
+- Pressing a row sets the selection to that finding's subjects — the behaviour
+  `findings-summary.tsx`'s `show` already has, minus the expansion.
+
+**Acceptance.** A story per state: several groups, one group, a fix-less finding, and the empty case
+(the tab shows a zero badge and the body says so — it does not vanish, unlike the popover, because a
+tab that disappears is a tab you cannot find).
+
+### Step 2 — the explanation, on the rule id
+
+- `HoverPanel` anchored to the rule id, carrying `message` then `explain`.
+- Long `explain` values scroll inside the panel rather than growing it.
+
+**Acceptance.** Axe passes with the panel open. A story renders it open.
+
+### Step 3 — the fix, in the severity slot
+
+- The wrench appears on row hover in place of the severity icon, at 14px with the cropped viewBox.
+- Pressing it does what `FixPreview` does today.
+- A rule with no `fix` never grows one.
+
+**Acceptance.** A story for hover, and one for the fix-less row. The severity icons stay in a column
+across a mixed list.
+
+### Step 4 — the popover goes
+
+- `FindingsSummary` is deleted from `traffic-bar.tsx`. The count lives on the tab.
+- A new finding raises the tab's badge; it does not steal focus.
+
+**Acceptance.** `pnpm check`, `pnpm test`, `pnpm test:stories` green. No story or test still reaches
+`FindingsSummary`.
+
+## Open, to answer at the gate
+
+- **What the header count counts.** With multi-subject findings listed under each group, the number
+  of rows exceeds the number of findings. The badge should say findings, and the groups' badges
+  should say rows — but that means `4` on the tab and `2 + 1 + 1 + 1 = 5` below it. Either the tab
+  counts rows, or the discrepancy needs a word.
+- **Whether the panel remembers its tab, and where.** UI state of this kind is explicitly outside
+  invariant 12's ban, but "remembers" and "resets each visit" are a real product choice, not a
+  storage one.
+- **Whether a new finding pulls you to the Issues tab.** The editor's answer is no — the badge
+  changes and nothing moves. `docs/DESIGN.md`'s "advisory must not nag" points the same way, and
+  this is the phase where that principle is easiest to violate by accident.
+- **Keyboard and touch reach the explanation how.** A hover panel is unreachable by both. The four
+  existing ones are decorative in the sense that nothing is lost by missing them; this one carries
+  the teaching. Click-to-pin is the obvious answer and is not yet designed.
+- **Whether the timeline being one tab of two is acceptable.** It is visible at all times today.
+  This phase makes it visible only when selected, which is a change to a surface nobody asked to
+  change, and is the main risk here.
