@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, screen } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
@@ -68,5 +68,24 @@ export const Empty: Story = {
   decorators: [canvasHarness({ scene: scenarioScene() })],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/nothing to report/i)).toBeVisible();
+  },
+};
+
+/**
+ * The reasoning, opened from the rule that made the claim.
+ *
+ * Hovering previews it; pressing pins it, so the pointer can travel into the
+ * panel and scroll `explain` without it vanishing — which is the reason this is
+ * a `Popover` and not one of the board's hover tooltips. Escape and a click
+ * outside both dismiss.
+ */
+export const Explained: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
+  play: async ({ canvas, userEvent }) => {
+    const [why] = await canvas.findAllByRole("button", { name: /^why /i });
+    if (!why) throw new Error("expected a rule reference per finding");
+    await userEvent.click(why);
+
+    await expect(await screen.findByRole("dialog")).toBeVisible();
   },
 };

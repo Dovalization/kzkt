@@ -2,6 +2,7 @@
 
 import { CircleX, TriangleAlert } from "lucide-react";
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -169,24 +170,94 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * `explain` in it. Nothing is right-aligned: the panel is as wide as the board,
  * and `margin-left: auto` reads as alignment at 384px and as abandonment at
  * 1400.
+ *
+ * The row is a `div` rather than a button, because it contains one: pressing
+ * the claim selects the subjects, pressing the rule id opens the reasoning, and
+ * a button inside a button is neither valid nor operable by keyboard.
  */
 function IssueRow({ finding, onShow }: IssueRowProps) {
   const Icon = SEVERITY_ICON[finding.severity];
 
   return (
-    <button
-      type="button"
-      onClick={onShow}
-      className="focus-ring flex w-full items-center gap-2 py-1 pr-3 pl-6 text-left transition-colors hover:bg-accent/40 focus-visible:ring-inset"
-    >
+    <div className="group/row flex w-full items-center gap-2 py-1 pr-3 pl-6 hover:bg-accent/40">
       <Icon
         aria-hidden
         className={cn("size-3.5 shrink-0", TEXT_TONE[SEVERITY_COLOUR[finding.severity]])}
       />
-      <span className="truncate text-sm text-foreground">{finding.title}</span>
-      <span className="shrink-0 font-mono text-2xs text-muted-foreground-subtle">
+
+      <button
+        type="button"
+        onClick={onShow}
+        className="focus-ring min-w-0 truncate text-left text-sm text-foreground"
+      >
+        {finding.title}
+      </button>
+
+      <RuleReference finding={finding} />
+    </div>
+  );
+}
+
+/**
+ * The rule id, and the way in to what it means.
+ *
+ * A `Popover` rather than the `Tooltip` the board's hover panels use, and the
+ * difference is the whole point: `openOnHover` gives the quick look, pressing
+ * it PINS the panel so the pointer is free to travel into it and scroll, and
+ * Escape or a click outside dismiss — all of which a tooltip refuses by
+ * design, because a tooltip is not a place you are meant to go.
+ *
+ * That is what makes this reachable at all. The four hover panels over the
+ * board are decorative in the sense that nothing is lost by missing them; this
+ * one carries the teaching, so hover alone would have put `explain` out of
+ * reach of every keyboard and every touchscreen. The trigger is a button, so
+ * Tab and Enter do what the pointer does.
+ */
+function RuleReference({ finding }: { finding: Finding }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={400}
+        closeDelay={100}
+        render={
+          <button
+            type="button"
+            aria-label={`Why ${finding.title.toLowerCase()}`}
+            className="focus-ring shrink-0 rounded-sm font-mono text-2xs text-muted-foreground-subtle transition-colors hover:text-foreground data-[popup-open]:text-foreground"
+          />
+        }
+      >
         ({finding.ruleId})
-      </span>
-    </button>
+      </PopoverTrigger>
+
+      {/*
+        Wider than the `w-72` default, because there is finally room: `explain`
+        runs to about 900 characters and this is the surface built to hold it.
+        Capped and scrollable rather than growing — a panel taller than the
+        board is a panel that covers what it is talking about.
+      */}
+      <PopoverContent
+        side="top"
+        align="start"
+        className="w-[min(56ch,90vw)] gap-2"
+        aria-label={finding.title}
+      >
+        <span className="font-mono text-2xs text-muted-foreground-subtle">{finding.ruleId}</span>
+        <span className="text-sm leading-snug text-foreground">{finding.message}</span>
+        {/*
+          `tabIndex` because it scrolls: axe's `scrollable-region-focusable`
+          caught the version without it, and the catch is the point of this
+          whole surface — a reader who opened the panel from the keyboard could
+          not have reached past the fold of the one thing it exists to show.
+        */}
+        <span
+          tabIndex={0}
+          className="focus-ring max-h-56 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
+        >
+          {finding.explain}
+        </span>
+      </PopoverContent>
+    </Popover>
   );
 }
