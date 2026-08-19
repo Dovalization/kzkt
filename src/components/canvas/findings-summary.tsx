@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { backgroundTone, SEVERITY_COLOUR } from "@/shared/lib/colours";
+import { BACKGROUND_TONE, SEVERITY_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
@@ -45,23 +44,6 @@ import type { Finding, FindingSubject } from "@/simulation/output";
  * is above the canvas now, so the panel hangs down over the board — which is
  * also where a reader is already looking.
  */
-
-/** The severity's own place on the ramp, which is where every other severity surface reads it. */
-const severityTone = (severity: Severity) => SEVERITY_COLOUR[severity];
-
-/**
- * Brighter at rest, settling once engaged — the disc is meant to catch the eye
- * before you have looked at it, and to stop insisting after you have.
- *
- * `variant={null}` is what lets this be three plain classes. A `ghost` button
- * brings its own `hover:bg-muted` and `dark:hover:bg-muted/50`, and a severity
- * colour then has to outrank two stacked variants to survive being hovered --
- * which is what four `!important`s and an inline `style` were doing here.
- * `cva` drops the variant entirely for `null`, defaults included, so there is
- * no competing declaration to beat and the base classes (focus ring, sizing,
- * disabled) still apply.
- */
-const EMPHASIS = "brightness-110 hover:brightness-100 aria-expanded:brightness-100";
 
 /** Severity order, and the plural. Highest first — the summary reads that way. */
 const SEVERITY_NAMES: [Severity, string, string][] = [
@@ -112,6 +94,7 @@ export function FindingsSummary() {
   if (findings.length === 0) return null;
 
   const worst = findings[0]?.severity ?? "info";
+  const worstTone = BACKGROUND_TONE[SEVERITY_COLOUR[worst]];
 
   const show = (finding: Finding) => {
     setExpandedRuleId(expandedRuleId === finding.ruleId ? undefined : finding.ruleId);
@@ -132,19 +115,21 @@ export function FindingsSummary() {
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
+      {/*
+        Not a `Button`. The disc is a severity indicator that happens to open a
+        panel, and every button variant brings a hover background a severity
+        colour then has to outrank — `ghost`'s is `dark:hover:bg-muted/50`, two
+        stacked variants, which is what four `!important`s and an inline
+        `style` used to be fighting. Nothing competes here, so the emphasis is
+        two ordinary classes: brighter at rest to catch the eye, settling once
+        you have looked at it.
+      */}
       <PopoverTrigger
-        render={
-          <Button
-            variant={null}
-            size="icon-xs"
-            aria-label={`${plural(findings.length, "finding", "findings")} — click to view`}
-            className={cn(
-              "rounded-full text-background transition-[filter] duration-150",
-              backgroundTone({ tone: severityTone(worst) }),
-              EMPHASIS,
-            )}
-          />
-        }
+        aria-label={`${plural(findings.length, "finding", "findings")} — click to view`}
+        className={cn(
+          "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-background brightness-110 transition-[filter] duration-150 outline-none hover:brightness-100 focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:brightness-100",
+          worstTone,
+        )}
       >
         <StatusIcon severity={worst} aria-hidden className="size-3" />
       </PopoverTrigger>
@@ -157,13 +142,7 @@ export function FindingsSummary() {
         className="w-96 max-w-none flex-col gap-0 p-0"
       >
         <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-          <span
-            aria-hidden
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              backgroundTone({ tone: severityTone(worst) }),
-            )}
-          />
+          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", worstTone)} />
           <span className="text-sm text-foreground">
             {plural(findings.length, "finding", "findings")}
           </span>
@@ -191,6 +170,7 @@ export function FindingsSummary() {
 
 function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
   const rule = rules.find((candidate) => candidate.id === finding.ruleId);
+  const tone = BACKGROUND_TONE[SEVERITY_COLOUR[finding.severity]];
 
   return (
     <div className="border-b border-border/60 last:border-b-0">
@@ -199,13 +179,7 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
         onClick={onShow}
         className="flex w-full items-start gap-2 px-3 py-2 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
-        <span
-          aria-hidden
-          className={cn(
-            "mt-1.5 size-1.5 shrink-0 rounded-full",
-            backgroundTone({ tone: severityTone(finding.severity) }),
-          )}
-        />
+        <span aria-hidden className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", tone)} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-foreground">{finding.title}</span>
           <span className="block text-sm leading-snug text-muted-foreground">

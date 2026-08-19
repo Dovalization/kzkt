@@ -1,5 +1,5 @@
 import { StatusIcon } from "@/components/canvas/status-icon";
-import { SEVERITY_COLOUR, STATUS_COLOUR, textTone } from "@/shared/lib/colours";
+import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { Section, Tile } from "../design-system/scaffold";
@@ -61,7 +61,7 @@ export const AllStates: Story = {
             <div className="flex h-7 items-center">
               <StatusIcon
                 status={status}
-                className={cn("size-7", textTone({ tone: STATUS_COLOUR[status] }))}
+                className={cn("size-7", TEXT_TONE[STATUS_COLOUR[status]])}
               />
             </div>
             {status === "healthy" && (
@@ -80,7 +80,7 @@ export const AllStates: Story = {
             <div className="flex h-7 items-center">
               <StatusIcon
                 severity={severity}
-                className={cn("size-7", textTone({ tone: SEVERITY_COLOUR[severity] }))}
+                className={cn("size-7", TEXT_TONE[SEVERITY_COLOUR[severity]])}
               />
             </div>
           </Tile>

@@ -5,7 +5,7 @@ import { type RefObject } from "react";
 import { RotateCwFadingClock } from "lucide-react";
 
 import { edgeById } from "@/design/lookup";
-import { MODE_COLOUR, SEVERITY_COLOUR, textTone } from "@/shared/lib/colours";
+import { MODE_COLOUR, SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
@@ -98,6 +98,8 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
           body: "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path.",
         };
 
+  const iconClasses = cn("mt-0.5 size-4 shrink-0", TEXT_TONE[panel.tone]);
+
   return (
     <MarkTooltip
       hostRef={hostRef}
@@ -112,17 +114,10 @@ export function EdgeStatusTooltip({ hostRef }: EdgeStatusTooltipProps) {
     >
       <span className="flex items-start gap-2 px-3 pt-2.5 pb-1.5">
         {finding !== undefined ? (
-          <StatusIcon
-            severity={finding.severity}
-            aria-hidden
-            className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
-          />
+          <StatusIcon severity={finding.severity} aria-hidden className={iconClasses} />
         ) : (
           // The same icon `asyncIcon` draws in `type-icons.ts` — see there for why.
-          <RotateCwFadingClock
-            aria-hidden
-            className={cn("mt-0.5 size-4 shrink-0", textTone({ tone: panel.tone }))}
-          />
+          <RotateCwFadingClock aria-hidden className={iconClasses} />
         )}
         <span className="font-medium">{panel.title}</span>
       </span>

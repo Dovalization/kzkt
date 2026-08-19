@@ -1,5 +1,3 @@
-import { cva } from "class-variance-authority";
-
 import type { BadgeLevel } from "@/board/node-badges";
 import type { Severity } from "@/registry/rule";
 
@@ -25,121 +23,99 @@ import type { Severity } from "@/registry/rule";
  */
 
 /**
- * A token as the class that paints it, as variants.
+ * A token as the class that paints it.
  *
- * `cva` rather than a lookup table, because this is the same shape `ui/badge.tsx`
- * already uses and it is what the library is for: one variant axis, every class
- * written out as a literal where Tailwind's scanner reads it. A class name
- * assembled from a variable is a class Tailwind never generated, and a `Record`
- * mapping token to class hides that risk behind an indirection.
+ * Four maps because the property is part of the class -- `text-`, `bg-`,
+ * `border-` and `ring-` cannot share one. That is the cost, and it buys the
+ * colour going THROUGH the theme rather than around it: composable with `cn`,
+ * and beatable by a later class when one needs to win, which an inline style
+ * never is.
  *
- * Three of them because the property is part of the class -- `text-`, `bg-` and
- * `border-` cannot share one axis. That is the cost, and it buys the colour
- * going THROUGH the theme rather than around it: composable with `cn`, and
- * beatable by a variant when one needs to win, which an inline style never is.
+ * Every class is written out. A name assembled from a variable -- `text-${tone}`
+ * -- is a class Tailwind never generated, and these are read by its scanner
+ * exactly as they are read here.
  *
- * The axis is the TOKEN, not a status, because four separate questions -- how
- * bad is this node, this finding, this track, this badge -- all answer with a
+ * The key is the TOKEN, not a status, because four separate questions -- how bad
+ * is this node, this finding, this track, this badge -- all answer with a
  * position on one ramp. Keying on the answer keeps one set of these instead of
- * four that have to agree.
+ * four that have to agree. `Record<Tone, string>` is what makes the four agree
+ * with each OTHER: a token added to `Tone` fails to compile until all four paint
+ * it.
  */
-const TONE = {
-  "status-idle": "",
-  "status-healthy": "",
-  "status-queueing": "",
-  "status-shedding": "",
-  "status-saturated": "",
-  "status-down": "",
-  "cursor-1": "",
-  "cursor-2": "",
-  "cursor-3": "",
-  "cursor-4": "",
-  "cursor-5": "",
-} as const;
+export type Tone =
+  | "status-idle"
+  | "status-healthy"
+  | "status-queueing"
+  | "status-shedding"
+  | "status-saturated"
+  | "status-down"
+  | "cursor-1"
+  | "cursor-2"
+  | "cursor-3"
+  | "cursor-4"
+  | "cursor-5";
 
-/** Every token these variants accept, so a caller cannot ask for a colour that has no class. */
-export type Tone = keyof typeof TONE;
+export const TEXT_TONE: Record<Tone, string> = {
+  "status-idle": "text-status-idle",
+  "status-healthy": "text-status-healthy",
+  "status-queueing": "text-status-queueing",
+  "status-shedding": "text-status-shedding",
+  "status-saturated": "text-status-saturated",
+  "status-down": "text-status-down",
+  "cursor-1": "text-cursor-1",
+  "cursor-2": "text-cursor-2",
+  "cursor-3": "text-cursor-3",
+  "cursor-4": "text-cursor-4",
+  "cursor-5": "text-cursor-5",
+};
 
-export const textTone = cva("", {
-  variants: {
-    tone: {
-      "status-idle": "text-status-idle",
-      "status-healthy": "text-status-healthy",
-      "status-queueing": "text-status-queueing",
-      "status-shedding": "text-status-shedding",
-      "status-saturated": "text-status-saturated",
-      "status-down": "text-status-down",
-      "cursor-1": "text-cursor-1",
-      "cursor-2": "text-cursor-2",
-      "cursor-3": "text-cursor-3",
-      "cursor-4": "text-cursor-4",
-      "cursor-5": "text-cursor-5",
-    },
-  },
-});
+export const BACKGROUND_TONE: Record<Tone, string> = {
+  "status-idle": "bg-status-idle",
+  "status-healthy": "bg-status-healthy",
+  "status-queueing": "bg-status-queueing",
+  "status-shedding": "bg-status-shedding",
+  "status-saturated": "bg-status-saturated",
+  "status-down": "bg-status-down",
+  "cursor-1": "bg-cursor-1",
+  "cursor-2": "bg-cursor-2",
+  "cursor-3": "bg-cursor-3",
+  "cursor-4": "bg-cursor-4",
+  "cursor-5": "bg-cursor-5",
+};
 
-export const backgroundTone = cva("", {
-  variants: {
-    tone: {
-      "status-idle": "bg-status-idle",
-      "status-healthy": "bg-status-healthy",
-      "status-queueing": "bg-status-queueing",
-      "status-shedding": "bg-status-shedding",
-      "status-saturated": "bg-status-saturated",
-      "status-down": "bg-status-down",
-      "cursor-1": "bg-cursor-1",
-      "cursor-2": "bg-cursor-2",
-      "cursor-3": "bg-cursor-3",
-      "cursor-4": "bg-cursor-4",
-      "cursor-5": "bg-cursor-5",
-    },
-  },
-});
+export const BORDER_TONE: Record<Tone, string> = {
+  "status-idle": "border-status-idle",
+  "status-healthy": "border-status-healthy",
+  "status-queueing": "border-status-queueing",
+  "status-shedding": "border-status-shedding",
+  "status-saturated": "border-status-saturated",
+  "status-down": "border-status-down",
+  "cursor-1": "border-cursor-1",
+  "cursor-2": "border-cursor-2",
+  "cursor-3": "border-cursor-3",
+  "cursor-4": "border-cursor-4",
+  "cursor-5": "border-cursor-5",
+};
 
 /**
- * The same colour as an outset ring, for floating chrome.
- *
- * `ui/toast.tsx` records the convention -- a ring, not a border, defines an
- * edge on a floating dark surface -- and the hover panels over the board need
- * that edge to carry a MEANING as well: the panel is keyed to the disc that
- * raised it. So this is `borderTone`'s colours on the property the convention
- * asks for, and it also stops the edge costing a pixel of the panel's width.
+ * `ui/toast.tsx` records the convention -- a ring, not a border, defines an edge
+ * on a floating dark surface -- and the hover panels over the board need that
+ * edge to carry a MEANING as well: the panel is keyed to the mark that raised
+ * it. A ring also stops the edge costing a pixel of the panel's width.
  */
-export const ringTone = cva("", {
-  variants: {
-    tone: {
-      "status-idle": "ring-status-idle",
-      "status-healthy": "ring-status-healthy",
-      "status-queueing": "ring-status-queueing",
-      "status-shedding": "ring-status-shedding",
-      "status-saturated": "ring-status-saturated",
-      "status-down": "ring-status-down",
-      "cursor-1": "ring-cursor-1",
-      "cursor-2": "ring-cursor-2",
-      "cursor-3": "ring-cursor-3",
-      "cursor-4": "ring-cursor-4",
-      "cursor-5": "ring-cursor-5",
-    },
-  },
-});
-
-export const borderTone = cva("", {
-  variants: {
-    tone: {
-      "status-idle": "border-status-idle",
-      "status-healthy": "border-status-healthy",
-      "status-queueing": "border-status-queueing",
-      "status-shedding": "border-status-shedding",
-      "status-saturated": "border-status-saturated",
-      "status-down": "border-status-down",
-      "cursor-1": "border-cursor-1",
-      "cursor-2": "border-cursor-2",
-      "cursor-3": "border-cursor-3",
-      "cursor-4": "border-cursor-4",
-      "cursor-5": "border-cursor-5",
-    },
-  },
-});
+export const RING_TONE: Record<Tone, string> = {
+  "status-idle": "ring-status-idle",
+  "status-healthy": "ring-status-healthy",
+  "status-queueing": "ring-status-queueing",
+  "status-shedding": "ring-status-shedding",
+  "status-saturated": "ring-status-saturated",
+  "status-down": "ring-status-down",
+  "cursor-1": "ring-cursor-1",
+  "cursor-2": "ring-cursor-2",
+  "cursor-3": "ring-cursor-3",
+  "cursor-4": "ring-cursor-4",
+  "cursor-5": "ring-cursor-5",
+};
 
 /**
  * Blend two packed colours, `0` all `from` and `1` all `to`.
@@ -315,9 +291,7 @@ export const SEVERITY_COLOUR: Record<Severity, Tone> = {
  * at `error` and a node losing requests are both "red" in the one sense the ramp
  * encodes. The glyph is what separates them, not the hue.
  */
-export const badgeLevelColour = (level: BadgeLevel): Tone => LEVEL_COLOUR[level];
-
-const LEVEL_COLOUR: Record<BadgeLevel, Tone> = {
+export const BADGE_LEVEL_COLOUR: Record<BadgeLevel, Tone> = {
   down: STATUS_COLOUR.down,
   lost: STATUS_COLOUR.saturated,
   refused: STATUS_COLOUR.shedding,

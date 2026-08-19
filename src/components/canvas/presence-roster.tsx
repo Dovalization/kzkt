@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { otherUsersInRoom } from "@/realtime/store";
-import { borderTone, cursorColourFor } from "@/shared/lib/colours";
+import { BORDER_TONE, cursorColourFor } from "@/shared/lib/colours";
 import { initialsFrom } from "@/shared/lib/initials";
 import { cn } from "@/shared/utils/cn";
 
@@ -142,7 +142,7 @@ export function PresenceRoster({ selfUserId }: PresenceRosterProps) {
                        pixel smudge that read as grey at any size. A border
                        reserves the space instead, so the content starts inside
                        it, which is what the inset was reaching for. */
-                    className={cn("size-6 border-2", borderTone({ tone }))}
+                    className={cn("size-6 border-2", BORDER_TONE[tone])}
                   />
                 }
               >

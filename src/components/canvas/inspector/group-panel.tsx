@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { X } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -125,41 +124,33 @@ export function GroupPanel({ group }: GroupPanelProps) {
         <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Tags</h3>
         <div className="flex flex-wrap gap-1.5">
           {SUGGESTED_GROUP_TAGS.map((tag) => (
-            <Badge
+            <Button
               key={tag}
-              render={
-                <button
-                  type="button"
-                  aria-pressed={group.tags.includes(tag)}
-                  onClick={() => {
-                    toggleTag(tag);
-                  }}
-                />
-              }
+              size="xs"
               variant={group.tags.includes(tag) ? "default" : "outline"}
-              className="cursor-pointer"
+              className="rounded-full"
+              aria-pressed={group.tags.includes(tag)}
+              onClick={() => {
+                toggleTag(tag);
+              }}
             >
               {tag}
-            </Badge>
+            </Button>
           ))}
           {customTags.map((tag) => (
-            <Badge
+            <Button
               key={tag}
-              render={
-                <button
-                  type="button"
-                  aria-label={`Remove ${tag} tag`}
-                  onClick={() => {
-                    toggleTag(tag);
-                  }}
-                />
-              }
+              size="xs"
               variant="secondary"
-              className="cursor-pointer"
+              className="rounded-full"
+              aria-label={`Remove ${tag} tag`}
+              onClick={() => {
+                toggleTag(tag);
+              }}
             >
               {tag}
               <X aria-hidden data-icon="inline-end" />
-            </Badge>
+            </Button>
           ))}
         </div>
         <div className="flex gap-2">
@@ -172,7 +163,7 @@ export function GroupPanel({ group }: GroupPanelProps) {
             }}
             onKeyDown={onTagDraftKeyDown}
           />
-          <Button variant="outline" size="sm" onClick={addCustomTag} className="shrink-0">
+          <Button variant="outline" onClick={addCustomTag} className="shrink-0">
             Add
           </Button>
         </div>

@@ -11,7 +11,6 @@ import {
   setDesignVisibility,
 } from "@/app/designs/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -524,14 +523,16 @@ function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }:
   return (
     <li className="flex items-center gap-2.5 py-1">
       <PersonIdentity name={name} email={email} image={image} displayName={displayName} />
-      <Badge
-        render={<button type="button" disabled={isBusy} onClick={onToggleRole} />}
+      <Button
+        size="xs"
         variant="secondary"
-        className="shrink-0 cursor-pointer text-xs hover:bg-secondary/70 disabled:pointer-events-none disabled:opacity-50"
+        className="shrink-0 rounded-full"
+        disabled={isBusy}
+        onClick={onToggleRole}
         title={`Make ${displayName} ${ROLE_LABEL[nextRole].toLowerCase()}`}
       >
         {ROLE_LABEL[role]}
-      </Badge>
+      </Button>
       <Button
         variant="ghost"
         size="icon-xs"

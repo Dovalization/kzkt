@@ -7,7 +7,7 @@ import { Check, DollarSign, Target, X } from "lucide-react";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { gradeSlos } from "@/scenario/slo";
-import { SEVERITY_COLOUR, STATUS_COLOUR, textTone } from "@/shared/lib/colours";
+import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -112,9 +112,7 @@ export function ScenarioLog() {
           <span
             className={cn(
               "shrink-0 font-mono text-sm",
-              textTone({
-                tone: isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error,
-              }),
+              TEXT_TONE[isEveryObjectiveMet ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error],
             )}
           >
             {met}/{gradable}
@@ -264,7 +262,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const colour =
     reading.status === "not-modelled"
       ? undefined
-      : textTone({ tone: passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error });
+      : TEXT_TONE[passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error];
 
   return (
     <div className="flex items-baseline gap-2 text-sm">
@@ -311,7 +309,7 @@ function VerdictSummary({ verdict }: { verdict: Verdict }) {
         <span
           className={cn(
             "font-mono text-sm",
-            textTone({ tone: passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error }),
+            TEXT_TONE[passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error],
           )}
         >
           {latest.met}/{latest.gradable}

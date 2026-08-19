@@ -1,13 +1,13 @@
 import { themeColour } from "@/render/theme";
 import {
-  backgroundTone,
-  badgeLevelColour,
-  borderTone,
+  BACKGROUND_TONE,
+  BADGE_LEVEL_COLOUR,
+  BORDER_TONE,
   CURSOR_COLOURS,
   MODE_COLOUR,
   SEVERITY_COLOUR,
   STATUS_COLOUR,
-  textTone,
+  TEXT_TONE,
   type Tone,
   TRACK_COLOUR,
 } from "@/shared/lib/colours";
@@ -78,14 +78,14 @@ function ValueSwatch({ token }: { token: string }) {
 /**
  * A token in the `Tone` set, drawn through the class that paints it.
  *
- * `backgroundTone` rather than a `var()`, because that is how a component gets
+ * `BACKGROUND_TONE` rather than a `var()`, because that is how a component gets
  * this colour — if the variant were missing, this disc would be transparent and
  * the page would say so.
  */
 function ToneSwatch({ tone, name }: { tone: Tone; name: string }) {
   return (
     <Tile name={name}>
-      <div className={cn("size-10 rounded-full", backgroundTone({ tone }))} />
+      <div className={cn("size-10 rounded-full", BACKGROUND_TONE[tone])} />
       <code className="text-2xs text-muted-foreground-subtle">{hexOf(tone)}</code>
     </Tile>
   );
@@ -158,7 +158,7 @@ export const Tokens: Story = {
       >
         {Object.entries(STATUS_COLOUR).map(([status, tone]) => (
           <Tile key={status} name={status}>
-            <div className={cn("size-10 rounded-full", backgroundTone({ tone }))} />
+            <div className={cn("size-10 rounded-full", BACKGROUND_TONE[tone])} />
             <code className="text-2xs text-muted-foreground-subtle">{hexOf(tone)}</code>
             <span className="text-center text-2xs text-muted-foreground-subtle">
               {STATUS_MEANING[status as keyof typeof STATUS_COLOUR]}
@@ -181,7 +181,7 @@ export const Tokens: Story = {
         hint="How bad a mark on a node is, which is what groups a run of badges. Same five colours again — one ramp inside the board, never four that have to agree."
       >
         {BADGE_LEVELS.map((level) => (
-          <ToneSwatch key={level} tone={badgeLevelColour(level)} name={level} />
+          <ToneSwatch key={level} tone={BADGE_LEVEL_COLOUR[level]} name={level} />
         ))}
       </Section>
 
@@ -224,9 +224,9 @@ export const Tokens: Story = {
               key={tone}
               className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2"
             >
-              <span className={cn("font-mono text-sm", textTone({ tone }))}>textTone</span>
-              <span className={cn("size-4 rounded-sm", backgroundTone({ tone }))} />
-              <span className={cn("size-4 rounded-sm border-2", borderTone({ tone }))} />
+              <span className={cn("font-mono text-sm", TEXT_TONE[tone])}>TEXT_TONE</span>
+              <span className={cn("size-4 rounded-sm", BACKGROUND_TONE[tone])} />
+              <span className={cn("size-4 rounded-sm border-2", BORDER_TONE[tone])} />
               <code className="text-2xs text-muted-foreground-subtle">{tone}</code>
             </div>
           ))}

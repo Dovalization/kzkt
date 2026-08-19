@@ -9,8 +9,8 @@ import {
   statusBadgeIconFor,
 } from "@/render/type-icons";
 import {
-  backgroundTone,
-  badgeLevelColour,
+  BACKGROUND_TONE,
+  BADGE_LEVEL_COLOUR,
   MODE_COLOUR,
   SEVERITY_COLOUR,
   STATUS_COLOUR,
@@ -122,7 +122,7 @@ function BadgeTile({
 }: {
   name: string;
   icon: ResolvedIcon;
-  /** The token this disc is filled from, as a `backgroundTone` variant. */
+  /** The token this disc is filled from, as a `BACKGROUND_TONE` variant. */
   tone: Tone;
 }) {
   return (
@@ -130,7 +130,7 @@ function BadgeTile({
       <div
         className={cn(
           "flex size-10 shrink-0 items-center justify-center rounded-full",
-          backgroundTone({ tone }),
+          BACKGROUND_TONE[tone],
         )}
       >
         <LucideIcon
@@ -218,7 +218,7 @@ export const AllIcons: Story = {
             <BadgeTile
               name="failing (no matching status)"
               icon={failingFallback}
-              tone={badgeLevelColour("lost")}
+              tone={BADGE_LEVEL_COLOUR["lost"]}
             />
           )}
         </Section>

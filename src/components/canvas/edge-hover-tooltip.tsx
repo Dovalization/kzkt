@@ -7,7 +7,7 @@ import { Eye, Pencil } from "lucide-react";
 import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
 import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
-import { textTone, TRACK_COLOUR } from "@/shared/lib/colours";
+import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { writeSegmentIdsFrom } from "@/simulation/workload";
@@ -125,7 +125,7 @@ const worseOf = (
 
 function TrackRow({ track }: { track: FlowTrack }) {
   const level = trackLevel(track);
-  const colour = textTone({ tone: TRACK_COLOUR[level] });
+  const colour = TEXT_TONE[TRACK_COLOUR[level]];
   const detail = LEVEL_DETAIL[level]?.(track);
 
   // Eye for a read, pencil for a write — the same shorthand a file browser

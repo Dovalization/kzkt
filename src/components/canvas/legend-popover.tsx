@@ -10,7 +10,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { backgroundTone, STATUS_COLOUR } from "@/shared/lib/colours";
+import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { HoverPanel } from "./hover-panel";
@@ -46,21 +46,21 @@ export function LegendPopover() {
       <PopoverContent aria-label="Legend" align="end" sideOffset={8} className="w-72">
         <LegendSection title="Status">
           <TooltipProvider>
-            {STATUS_KEY.map(({ level, meaning }) => (
-              <Tooltip key={level}>
-                <TooltipTrigger
-                  render={<div className="flex cursor-default items-center gap-2 text-sm" />}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-2.5 shrink-0 rounded-full",
-                      backgroundTone({ tone: STATUS_COLOUR[level] }),
-                    )}
-                  />
-                  <span className="text-muted-foreground">{meaning}</span>
-                </TooltipTrigger>
-                {/*
+            {STATUS_KEY.map(({ level, meaning }) => {
+              const dot = cn(
+                "size-2.5 shrink-0 rounded-full",
+                BACKGROUND_TONE[STATUS_COLOUR[level]],
+              );
+
+              return (
+                <Tooltip key={level}>
+                  <TooltipTrigger
+                    render={<div className="flex cursor-default items-center gap-2 text-sm" />}
+                  >
+                    <span aria-hidden className={dot} />
+                    <span className="text-muted-foreground">{meaning}</span>
+                  </TooltipTrigger>
+                  {/*
                   Left and start (top-aligned), so the panel's own TOP-RIGHT corner is what
                   sits against the row — rather than centred on it, which put the panel's
                   middle-right edge there and let it creep both above and below the row it
@@ -69,29 +69,24 @@ export function LegendPopover() {
                   A real trigger rather than a Pixi mark, so this takes the shell itself
                   and not `MarkTooltip`'s virtual anchor over it.
                 */}
-                <HoverPanel
-                  side="left"
-                  align="start"
-                  sideOffset={8}
-                  tone={STATUS_COLOUR[level]}
-                  width="narrow"
-                >
-                  <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-2.5 shrink-0 rounded-full",
-                        backgroundTone({ tone: STATUS_COLOUR[level] }),
-                      )}
-                    />
-                    <span className="font-medium">{meaning}</span>
-                  </span>
-                  <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
-                    {STATUS_MEANING[level]}
-                  </span>
-                </HoverPanel>
-              </Tooltip>
-            ))}
+                  <HoverPanel
+                    side="left"
+                    align="start"
+                    sideOffset={8}
+                    tone={STATUS_COLOUR[level]}
+                    width="narrow"
+                  >
+                    <span className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
+                      <span aria-hidden className={dot} />
+                      <span className="font-medium">{meaning}</span>
+                    </span>
+                    <span className="px-3 pb-2.5 text-xs leading-snug text-muted-foreground">
+                      {STATUS_MEANING[level]}
+                    </span>
+                  </HoverPanel>
+                </Tooltip>
+              );
+            })}
           </TooltipProvider>
         </LegendSection>
 

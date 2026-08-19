@@ -3,7 +3,7 @@
 import { type RefObject } from "react";
 
 import { type StatusBadge, statusBadgeGroupsFor } from "@/board/node-badges";
-import { badgeLevelColour, textTone } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { capitaliseLabel } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
@@ -90,7 +90,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
 
   // ONE colour for the panel, from the group's level — the same value the run of
   // discs was filled with, so the border and the badges that raised it agree.
-  const level = badgeLevelColour(group.level);
+  const level = BADGE_LEVEL_COLOUR[group.level];
 
   return (
     <MarkTooltip
@@ -112,7 +112,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
         fault can sit together in here.
       */}
       {group.badges.map((badge) => (
-        <StackedBadge key={badge.label} badge={badge} tone={textTone({ tone: level })} />
+        <StackedBadge key={badge.label} badge={badge} tone={TEXT_TONE[level]} />
       ))}
     </MarkTooltip>
   );

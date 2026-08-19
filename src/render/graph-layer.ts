@@ -19,7 +19,7 @@ import {
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { badgeLevelColour, cursorColourFor, STATUS_COLOUR } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, cursorColourFor, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
 import { PALETTE, themeColour } from "./theme";
@@ -457,7 +457,7 @@ const renderStatusBadges = (
     // ONE colour for the run, from the level rather than from each badge — that is
     // what makes three reds read as one claim about the node instead of three
     // badges that happen to match.
-    const colour = themeColour(badgeLevelColour(group.level));
+    const colour = themeColour(BADGE_LEVEL_COLOUR[group.level]);
 
     /*
      * Drawn RIGHT to left, so the leftmost disc ends up on top.

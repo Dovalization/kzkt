@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { STATUS_COLOUR, textTone } from "@/shared/lib/colours";
+import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, isVisibleChange } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
@@ -193,7 +193,7 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
               four of them into a red that belongs to none: a node that started
               queueing read exactly like one that fell over.
             */}
-            <span className={cn(textTone({ tone: STATUS_COLOUR[impact.status.to] }))}>
+            <span className={TEXT_TONE[STATUS_COLOUR[impact.status.to]]}>
               {STATUS_LABEL[impact.status.to]}
             </span>
             <span className="text-muted-foreground-subtle"> · </span>
@@ -202,7 +202,7 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
         <span
           className={cn(
             impact.errorRate > 0 && isVisibleChange(impact.errorRate * 100, 1)
-              ? textTone({ tone: STATUS_COLOUR.saturated })
+              ? TEXT_TONE[STATUS_COLOUR.saturated]
               : "text-muted-foreground",
           )}
         >

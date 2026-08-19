@@ -1,7 +1,7 @@
 "use client";
 
 import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { ringTone } from "@/shared/lib/colours";
+import { RING_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import type { ScreenRect } from "@/board/picking";
@@ -21,7 +21,7 @@ import type { ComponentProps, ReactNode, RefObject } from "react";
  *
  * The tone is the point of the edge. A panel is keyed to the mark that raised
  * it — a badge's level, a disc's severity, a track's health — so the ring is
- * `ringTone` rather than the neutral `ring-foreground/10` the frame's own
+ * `RING_TONE` rather than the neutral `ring-foreground/10` the frame's own
  * floating surfaces use. The disc and its explanation cannot disagree about
  * what red means.
  */
@@ -45,7 +45,7 @@ export function HoverPanel({ tone, width = "wide", className, ...props }: HoverP
       className={cn(
         "max-w-none flex-col items-stretch gap-0 bg-popover p-0 text-popover-foreground shadow-md ring-1",
         width === "wide" ? "w-72" : "w-64",
-        ringTone({ tone }),
+        RING_TONE[tone],
         className,
       )}
       /*
