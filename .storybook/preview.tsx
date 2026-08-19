@@ -1,6 +1,7 @@
 import "../src/app/globals.css";
 
 import { fontVariables } from "../src/app/fonts";
+import { releaseHeldCalls, stubControl } from "../src/stories/stub-control";
 
 import type { Preview } from "@storybook/nextjs-vite";
 
@@ -46,6 +47,20 @@ import type { Preview } from "@storybook/nextjs-vite";
 document.documentElement.classList.add(...fontVariables.split(" "));
 
 const preview: Preview = {
+  /*
+   * Every story starts with the stubs answering normally.
+   *
+   * `stubControl` is one module shared by every story in the run, so a story
+   * that holds the session pending relies on its own cleanup landing before the
+   * next story's `play` begins — and it does not always. Resetting here makes
+   * the leak unrepresentable rather than something each story has to defend
+   * against. See `src/stories/stub-control.ts`.
+   */
+  beforeEach: () => {
+    stubControl.sessionNeverResolves = false;
+    releaseHeldCalls();
+  },
+
   parameters: {
     backgrounds: { disable: true },
     layout: "fullscreen",

@@ -1,4 +1,4 @@
-import { stubControl } from "@/stories/stub-control";
+import { waitWhileHeld } from "@/stories/stub-control";
 
 import type { Session, User } from "next-auth";
 
@@ -20,7 +20,7 @@ import type { Session, User } from "next-auth";
  * rather than flashing through it. See `stories/stub-control.ts`.
  */
 export async function currentUser(): Promise<User | null> {
-  if (stubControl.sessionNeverResolves) await new Promise(() => {});
+  await waitWhileHeld();
   return null;
 }
 
@@ -29,12 +29,12 @@ export async function auth(): Promise<Session | null> {
 }
 
 export async function signIn(): Promise<never> {
-  if (stubControl.sessionNeverResolves) await new Promise(() => {});
+  await waitWhileHeld();
   throw new Error("signIn is not available in Storybook — see .storybook/stubs/auth.ts");
 }
 
 export async function signOut(): Promise<never> {
-  if (stubControl.sessionNeverResolves) await new Promise(() => {});
+  await waitWhileHeld();
   throw new Error("signOut is not available in Storybook — see .storybook/stubs/auth.ts");
 }
 

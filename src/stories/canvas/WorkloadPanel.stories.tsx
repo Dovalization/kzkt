@@ -1,3 +1,5 @@
+import { expect, screen } from "storybook/test";
+
 import { WorkloadPanel } from "@/components/canvas/inspector/workload-panel";
 
 import { canvasHarness, designScene, scenarioScene } from "./harness";
@@ -48,5 +50,25 @@ export const Segments: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e traffic segments/i }));
+  },
+};
+
+/**
+ * Removing a segment asks first, and says what it costs.
+ *
+ * The workload is a pinned INPUT rather than part of the document, so no
+ * `Command` can undo this — and every `Edge.carries` naming the segment stops
+ * carrying it. That is why this is the one workload edit behind a dialog.
+ */
+export const RemovingASegment: Story = {
+  decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e traffic segments/i }));
+
+    const [first] = await canvas.findAllByRole("button", { name: /^remove /i });
+    if (!first) throw new Error("expected a remove control per segment");
+    await userEvent.click(first);
+
+    await expect(await screen.findByText(/remove this segment\?/i)).toBeVisible();
   },
 };
