@@ -181,14 +181,14 @@ export function GroupPanel({ group }: GroupPanelProps) {
             <div key={nodeId} className="flex items-center justify-between gap-2">
               <span className="text-sm">{label}</span>
               <Button
-                variant="outline"
-                size="icon"
+                variant="ghost"
+                size="icon-xs"
                 aria-label={`Remove ${label}`}
                 onClick={() => {
                   removeChild(nodeId);
                 }}
               >
-                ×
+                <X aria-hidden />
               </Button>
             </div>
           );
@@ -197,14 +197,14 @@ export function GroupPanel({ group }: GroupPanelProps) {
           <div key={groupId} className="flex items-center justify-between gap-2">
             <span className="text-sm text-muted-foreground">Nested group · {groupId}</span>
             <Button
-              variant="outline"
-              size="icon"
+              variant="ghost"
+              size="icon-xs"
               aria-label="Remove nested group"
               onClick={() => {
                 removeChild(groupId);
               }}
             >
-              ×
+              <X aria-hidden />
             </Button>
           </div>
         ))}

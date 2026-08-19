@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
+import { X } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
+import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { readWriteSegmentsFrom, simpleWorkloadFrom } from "@/simulation/workload";
 
@@ -358,17 +361,26 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
             onChange(index, { ...trafficSegment, label: event.target.value });
           }}
         />
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={`Remove ${trafficSegment.label}`}
-          onClick={() => {
+        <DestructiveDialog
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Remove ${trafficSegment.label}`}
+              className="shrink-0"
+            >
+              <X aria-hidden />
+            </Button>
+          }
+          title="Remove this segment?"
+          subject={{ name: trafficSegment.label || "Unnamed segment" }}
+          consequences="Every edge that carries this segment stops carrying it, and the per-segment figures it contributed are dropped. The workload is not part of the design, so undo will not bring it back."
+          confirmLabel="Remove segment"
+          pendingLabel="Removing…"
+          onConfirm={() => {
             onRemove(index);
           }}
-          className="shrink-0"
-        >
-          ×
-        </Button>
+        />
       </div>
 
       <label className="flex flex-col gap-1">

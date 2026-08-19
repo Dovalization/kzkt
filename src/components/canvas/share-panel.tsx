@@ -13,6 +13,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
+  DestructiveDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -540,15 +541,27 @@ function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }:
       >
         {ROLE_LABEL[role]}
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        disabled={isBusy}
-        aria-label={`Remove ${displayName}`}
-        onClick={onRemove}
-      >
-        <X aria-hidden />
-      </Button>
+      {onRemove !== undefined && (
+        <DestructiveDialog
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={isBusy}
+              aria-label={`Remove ${displayName}`}
+            >
+              <X aria-hidden />
+            </Button>
+          }
+          title="Remove access?"
+          subject={{ name: displayName, ...(email === null ? {} : { meta: email }) }}
+          consequences="They lose access to this design immediately, including anything they have open right now. Inviting them again is a new invitation, not an undo."
+          confirmLabel="Remove access"
+          pendingLabel="Removing…"
+          isPending={isBusy}
+          onConfirm={onRemove}
+        />
+      )}
     </li>
   );
 }

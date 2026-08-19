@@ -307,7 +307,12 @@ function RevertConfirmation({
         <Button variant="outline" disabled={isPending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button isPending={isPending} pendingLabel="Reverting…" onClick={onConfirm}>
+        <Button
+          variant="destructive"
+          isPending={isPending}
+          pendingLabel="Reverting…"
+          onClick={onConfirm}
+        >
           <Undo2 aria-hidden data-icon="inline-start" />
           Revert
         </Button>

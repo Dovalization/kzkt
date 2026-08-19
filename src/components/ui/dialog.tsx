@@ -166,7 +166,7 @@ interface DestructiveDialogProps {
   confirmPhrase?: string;
   confirmLabel: string;
   pendingLabel: string;
-  isPending?: boolean;
+  isPending?: boolean | undefined;
   onConfirm: () => void;
 }
 
