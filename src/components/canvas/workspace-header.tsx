@@ -207,7 +207,7 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
           onClick={() => {
             setDraft(title);
           }}
-          className="group/title flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-base font-medium text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="truncate">{title}</span>
           <Pencil
@@ -225,7 +225,7 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
           }}
           onBlur={commit}
           onKeyDown={onKeyDown}
-          className="min-w-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-center text-base font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="min-w-0 rounded-md border border-input bg-transparent px-1.5 py-0.5 text-center text-base font-medium text-foreground transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       )}
     </div>

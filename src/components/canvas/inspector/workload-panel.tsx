@@ -332,7 +332,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded border border-border/60 p-2">
+    <div className="flex flex-col gap-2 rounded-sm border border-border/60 p-2">
       <div className="flex items-center gap-2">
         {/*
           The legend for the board, and it teaches WEAVE rather than colour now.

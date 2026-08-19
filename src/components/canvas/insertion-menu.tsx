@@ -126,7 +126,7 @@ export function InsertionMenu({
   return (
     <div
       ref={containerRef}
-      className="absolute z-10 flex w-60 flex-col overflow-hidden rounded-md border border-border bg-card shadow-lg"
+      className="absolute z-10 flex w-60 flex-col overflow-hidden rounded-lg bg-card shadow-md ring-1 ring-foreground/10"
       style={
         placement
           ? { left: placement.left, top: placement.top, maxHeight: placement.maxHeight }

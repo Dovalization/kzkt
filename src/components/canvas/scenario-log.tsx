@@ -96,7 +96,7 @@ export function ScenarioLog() {
   const hasCostObjective = scenario.slos.some((slo) => slo.metric === "costMonthly");
 
   return (
-    <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg border border-border bg-card/80 backdrop-blur-sm">
+    <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-foreground/10 backdrop-blur-sm">
       <button
         type="button"
         onClick={() => {
@@ -250,7 +250,7 @@ function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
         onChange={(event) => {
           handleChange(event.target.value);
         }}
-        className="w-14 shrink-0 rounded border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground"
+        className="w-14 shrink-0 rounded-sm border border-border bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground"
       />
     </label>
   );
