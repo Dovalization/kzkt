@@ -127,6 +127,20 @@ export const DestructiveNearMiss: Story = {
   },
 };
 
+/**
+ * Confirmed and in flight.
+ *
+ * The confirm goes through `Button`'s own `isPending`, so it holds its width as
+ * "Delete design" becomes "Deleting…" — a footer that resized under the pointer
+ * was the reason those two faces both stay in the DOM.
+ */
+export const DestructivePending: Story = {
+  render: () => <DestructiveDialog {...DESTRUCTIVE} isPending />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+  },
+};
+
 /** Typed exactly, so the action is available. */
 export const DestructiveArmed: Story = {
   render: () => <DestructiveDialog {...DESTRUCTIVE} confirmPhrase="Checkout write path" />,

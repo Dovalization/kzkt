@@ -74,8 +74,35 @@ export const States: Story = {
       <Button>Enabled</Button>
       <Button disabled>Disabled</Button>
       <Button variant="destructive">
-        <Trash2 aria-hidden className="size-4" />
+        <Trash2 aria-hidden data-icon="inline-start" />
         With an icon
+      </Button>
+    </div>
+  ),
+};
+
+/**
+ * `isPending` disables the button and swaps its face for a spinner and
+ * `pendingLabel` — the same two props `DestructiveDialog` takes, so an action
+ * reads the same whether it is confirmed in a dialog or fired from a button.
+ *
+ * Each pair is one button in both states, and the two are exactly as wide as
+ * each other: both faces stay in the DOM stacked in one grid cell, so a label
+ * swap mid-flight cannot resize the box. The hidden one is `aria-hidden`, so
+ * the accessible name is only ever the live face.
+ */
+export const Pending: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-3">
+      <Button pendingLabel="Saving…">Save</Button>
+      <Button pendingLabel="Saving…" isPending>
+        Save
+      </Button>
+      <Button variant="outline" size="sm" pendingLabel="Loading older…">
+        Load older
+      </Button>
+      <Button variant="outline" size="sm" pendingLabel="Loading older…" isPending>
+        Load older
       </Button>
     </div>
   ),
