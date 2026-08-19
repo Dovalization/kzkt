@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { backgroundTone, SEVERITY_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
@@ -45,50 +46,22 @@ import type { Finding, FindingSubject } from "@/simulation/output";
  * also where a reader is already looking.
  */
 
-const SEVERITY_DOT: Record<Severity, string> = {
-  error: "bg-destructive",
-  warn: "bg-warning",
-  info: "bg-muted-foreground",
-};
+/** The severity's own place on the ramp, which is where every other severity surface reads it. */
+const severityTone = (severity: Severity) => SEVERITY_COLOUR[severity];
 
 /**
- * Re-asserted per severity, `!important` and all, because the ghost variant's
- * own hover is not merely unwanted here — it OUTRANKS a plain override.
- * `dark:hover:bg-muted/50` is two variants stacked, `hover:bg-warning` is
- * one, and Tailwind's cascade favours the more specific selector regardless
- * of which one appears later in the file — measured, not assumed: the
- * un-`!`'d version rendered grey-on-hover, matching `dark:hover:bg-muted/50`
- * exactly. Ghost's `hover:text-foreground` needed the same treatment for the
- * same reason — a light glyph on the disc was the other half of the grey read.
+ * Brighter at rest, settling once engaged — the disc is meant to catch the eye
+ * before you have looked at it, and to stop insisting after you have.
  *
- * Brightness itself is NOT a Tailwind class here, unlike an earlier version
- * of this file — measured, and both `hover:brightness-100` and
- * `hover:opacity-100` compiled to classes present in the DOM that produced no
- * visible effect on this element; `getComputedStyle` confirmed it directly,
- * and nothing about the `bg`/`text` overrides above explains why THOSE apply
- * and these did not — those needed `!important` to beat a real competing
- * class from the ghost variant, and neither `brightness` nor `opacity` has
- * one. Rather than ship a hover state that measurably does not work, the
- * brightening is inline style driven by real pointer/open state below — see
- * `EMPHASIS_FILTER`.
+ * `variant={null}` is what lets this be three plain classes. A `ghost` button
+ * brings its own `hover:bg-muted` and `dark:hover:bg-muted/50`, and a severity
+ * colour then has to outrank two stacked variants to survive being hovered --
+ * which is what four `!important`s and an inline `style` were doing here.
+ * `cva` drops the variant entirely for `null`, defaults included, so there is
+ * no competing declaration to beat and the base classes (focus ring, sizing,
+ * disabled) still apply.
  */
-const SEVERITY_BADGE: Record<Severity, string> = {
-  error:
-    "bg-destructive text-destructive-foreground hover:!bg-destructive aria-expanded:!bg-destructive hover:!text-destructive-foreground aria-expanded:!text-destructive-foreground",
-  warn: "bg-warning text-warning-foreground hover:!bg-warning aria-expanded:!bg-warning hover:!text-warning-foreground aria-expanded:!text-warning-foreground",
-  info: "bg-muted-foreground text-background hover:!bg-muted-foreground aria-expanded:!bg-muted-foreground hover:!text-background aria-expanded:!text-background",
-};
-
-/**
- * Brighter at rest, settling to the plain severity colour on hover or while
- * open — the disc is meant to catch the eye before you have looked at it,
- * and to stop insisting once you have. Inline rather than a Tailwind
- * variant: this is the second property (after `bg`/`text`) where a `hover:`
- * utility measurably did nothing on this element, so this one skips straight
- * to the mechanism that cannot fail to apply — the browser has no cascade
- * to lose against an inline `style`.
- */
-const EMPHASIS_FILTER = { rest: "brightness(1.2)", settled: "brightness(1)" };
+const EMPHASIS = "brightness-110 hover:brightness-100 aria-expanded:brightness-100";
 
 /** Severity order, and the plural. Highest first — the summary reads that way. */
 const SEVERITY_NAMES: [Severity, string, string][] = [
@@ -133,7 +106,6 @@ export function FindingsSummary() {
   const interaction = useInteractionStore();
   const [expandedRuleId, setExpandedRuleId] = useState<string | undefined>(undefined);
   const [isOpen, setIsOpen] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
 
   // Nothing to say, so nothing on screen — the same reasoning that kept a
   // permanent "0 findings" line out of the sidebar version.
@@ -163,19 +135,14 @@ export function FindingsSummary() {
       <PopoverTrigger
         render={
           <Button
-            variant="ghost"
+            variant={null}
             size="icon-xs"
             aria-label={`${plural(findings.length, "finding", "findings")} — click to view`}
-            className={cn("rounded-full transition-[filter] duration-150", SEVERITY_BADGE[worst])}
-            style={{
-              filter: isOpen || isHovered ? EMPHASIS_FILTER.settled : EMPHASIS_FILTER.rest,
-            }}
-            onMouseEnter={() => {
-              setIsHovered(true);
-            }}
-            onMouseLeave={() => {
-              setIsHovered(false);
-            }}
+            className={cn(
+              "rounded-full text-background transition-[filter] duration-150",
+              backgroundTone({ tone: severityTone(worst) }),
+              EMPHASIS,
+            )}
           />
         }
       >
@@ -190,7 +157,13 @@ export function FindingsSummary() {
         className="w-96 max-w-none flex-col gap-0 p-0"
       >
         <header className="flex items-center gap-2 border-b border-border px-4 py-2.5">
-          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", SEVERITY_DOT[worst])} />
+          <span
+            aria-hidden
+            className={cn(
+              "size-1.5 shrink-0 rounded-full",
+              backgroundTone({ tone: severityTone(worst) }),
+            )}
+          />
           <span className="text-sm text-foreground">
             {plural(findings.length, "finding", "findings")}
           </span>
@@ -228,7 +201,10 @@ function FindingRow({ finding, isExpanded, onShow }: FindingRowProps) {
       >
         <span
           aria-hidden
-          className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", SEVERITY_DOT[finding.severity])}
+          className={cn(
+            "mt-1.5 size-1.5 shrink-0 rounded-full",
+            backgroundTone({ tone: severityTone(finding.severity) }),
+          )}
         />
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-foreground">{finding.title}</span>

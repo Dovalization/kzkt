@@ -202,7 +202,7 @@ function ImpactRow({ label, impact }: ImpactRowProps) {
         <span
           className={cn(
             impact.errorRate > 0 && isVisibleChange(impact.errorRate * 100, 1)
-              ? "text-destructive"
+              ? textTone({ tone: STATUS_COLOUR.saturated })
               : "text-muted-foreground",
           )}
         >
