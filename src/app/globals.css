@@ -127,7 +127,24 @@
   --warning-foreground: var(--background);
   --border: oklch(0.91 0.022 240 / 12%);
   --input: oklch(0.91 0.022 240 / 14%);
-  --ring: oklch(0.65 0.11 235 / 40%);
+  /*
+   * Focus is primary, at a focus alpha. Written as a derivation rather than a
+   * value so the two cannot drift, which is the same rule the aliases above
+   * follow -- a token that is another token's value is written as one.
+   *
+   * It was `oklch(0.65 0.11 235 / 40%)`, and measuring is what condemned it.
+   * The app has three blues and they were read as three spellings of one idea;
+   * in OKLCH they are not. `--primary` sits at h 249.8, and the whole canvas
+   * palette sits in a band -- selected 230.3, grid 232.7, node stroke 235.7.
+   * The ring was at 234.9: a CHROME token wearing the BOARD's hue, 15 degrees
+   * from the colour it is the focus state of. That is the one that was wrong.
+   *
+   * `--canvas-node-selected` stays its own colour, and the same measurement is
+   * why. It is not a third spelling, it is the board's band, on the board's
+   * ground, next to the board's grid; `--primary` dropped into it would read as
+   * a slate mark in a cyan world. Different medium, not duplicate intent.
+   */
+  --ring: oklch(from var(--primary) l c h / 40%);
 
   /*
    * The inspector's own palette, for `components/ui/sidebar.tsx`. Aliased
