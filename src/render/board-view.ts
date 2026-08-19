@@ -29,7 +29,7 @@ import {
 } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
 import { type NodeLabels, renderLabels } from "./node-labels";
-import { waitForTheme } from "./theme";
+import { themeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
   findingIcon,
@@ -199,7 +199,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   await app.init({
     resizeTo: host,
     antialias: true,
-    background: 0x05080f,
+    background: themeColour("canvas-field"),
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     preference: "webgl",
