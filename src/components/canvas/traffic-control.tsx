@@ -92,7 +92,7 @@ export function TrafficControl() {
         {/* The scenario governs every field below, not just the split, so it
             heads the panel rather than sitting between two of them. */}
         {scenario && (
-          <p className="border-b border-border px-4 py-2.5 text-sm leading-snug text-muted-foreground">
+          <p className="border-b border-border px-3 py-2.5 text-sm leading-snug text-muted-foreground">
             Pinned by <span className="text-foreground">{scenario.title}</span> — not editable while
             it is active.
           </p>

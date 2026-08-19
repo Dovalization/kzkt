@@ -39,7 +39,7 @@ export function InspectorToggle() {
       className="absolute top-2 -left-7 z-10 bg-card/80 backdrop-blur-sm transition-[left] duration-200 ease-linear group-data-[collapsible=offcanvas]:-left-9"
       onClick={toggleSidebar}
     >
-      <PanelRight aria-hidden className="size-4" />
+      <PanelRight aria-hidden />
     </Button>
   );
 }

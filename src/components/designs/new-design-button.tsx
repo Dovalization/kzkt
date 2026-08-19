@@ -123,8 +123,8 @@ export function NewDesignButton() {
         </div>
 
         <DialogFooter>
-          <DialogClose render={<Button variant="outline" size="sm" />}>Cancel</DialogClose>
-          <Button size="sm" disabled={!canCreate || isPending} onClick={create}>
+          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <Button disabled={!canCreate || isPending} onClick={create}>
             {isPending ? "Creating…" : "Create"}
           </Button>
         </DialogFooter>

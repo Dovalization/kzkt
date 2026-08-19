@@ -350,10 +350,10 @@ export function SharePanel({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
-        <Share2 aria-hidden className="size-3.5" />
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+        <Share2 aria-hidden />
         Share
-        <TriggerIcon aria-hidden className="size-3.5 text-muted-foreground" />
+        <TriggerIcon aria-hidden className="text-muted-foreground" />
       </DialogTrigger>
 
       {/* Wider than the default `sm:max-w-sm`, which the invite row does not
@@ -472,11 +472,11 @@ export function SharePanel({
         </section>
 
         <DialogFooter className="sm:justify-between">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={onCopyLink}>
-            <Link2 aria-hidden className="size-3.5" />
+          <Button variant="outline" onClick={onCopyLink}>
+            <Link2 aria-hidden />
             Copy link
           </Button>
-          <Button size="sm" disabled={isPending || !hasUnsavedChanges} onClick={onSave}>
+          <Button disabled={isPending || !hasUnsavedChanges} onClick={onSave}>
             {isPending ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
@@ -540,7 +540,7 @@ function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }:
         aria-label={`Remove ${displayName}`}
         onClick={onRemove}
       >
-        <X aria-hidden className="size-3.5" />
+        <X aria-hidden />
       </Button>
     </li>
   );

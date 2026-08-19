@@ -31,7 +31,7 @@ export default function ScenariosPage() {
           <li key={scenario.id}>
             <Link
               href={sceneHref.scenario(scenario.id)}
-              className="flex flex-col gap-1 py-3 hover:bg-accent/40"
+              className="flex flex-col gap-1 px-3 py-3 transition-colors hover:bg-accent/40"
             >
               <span className="flex items-center gap-2">
                 <span className="text-base underline-offset-4 hover:underline">

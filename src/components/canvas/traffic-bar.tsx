@@ -45,11 +45,7 @@ export function TrafficBar() {
           setRunning(!isRunning);
         }}
       >
-        {isRunning ? (
-          <Pause aria-hidden className="size-3.5" />
-        ) : (
-          <Play aria-hidden className="size-3.5" />
-        )}
+        {isRunning ? <Pause aria-hidden /> : <Play aria-hidden />}
       </Button>
 
       <div className="flex items-center border-l border-border pl-2">

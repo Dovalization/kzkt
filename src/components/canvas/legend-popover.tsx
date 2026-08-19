@@ -41,7 +41,7 @@ export function LegendPopover() {
       <PopoverTrigger
         render={<Button variant="ghost" size="icon-sm" aria-label="Legend and shortcuts" />}
       >
-        <CircleHelp aria-hidden className="size-4" />
+        <CircleHelp aria-hidden />
       </PopoverTrigger>
       <PopoverContent aria-label="Legend" align="end" sideOffset={8} className="w-72">
         <LegendSection title="Status">

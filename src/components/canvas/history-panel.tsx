@@ -190,8 +190,8 @@ export function HistoryPanel({
 
   return (
     <Dialog onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="outline" size="sm" className="gap-1.5" />}>
-        <History aria-hidden className="size-3.5" />
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+        <History aria-hidden />
         History
       </DialogTrigger>
 
@@ -295,11 +295,11 @@ function RevertConfirmation({
       </p>
 
       <DialogFooter className="sm:justify-between">
-        <Button variant="outline" size="sm" disabled={isPending} onClick={onCancel}>
+        <Button variant="outline" disabled={isPending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="sm" disabled={isPending} onClick={onConfirm} className="gap-1.5">
-          <Undo2 aria-hidden className="size-3.5" />
+        <Button disabled={isPending} onClick={onConfirm}>
+          <Undo2 aria-hidden />
           {isPending ? "Reverting…" : "Revert"}
         </Button>
       </DialogFooter>
@@ -311,7 +311,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
   const displayName = entry.author?.name ?? entry.author?.email ?? null;
 
   return (
-    <li className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/40">
+    <li className="group flex items-center gap-2.5 rounded-md px-3 py-1.5 transition-colors hover:bg-accent/40">
       {/* A reversal gets the mark rather than a differently-worded label: the
           label already says "undid scaled to 4", and repeating that in an icon
           AND in words would be the same fact twice. This is for scanning — it
@@ -363,7 +363,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
           variant="ghost"
           size="xs"
           aria-label={`Revert to ${entry.label}`}
-          className="shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
           onClick={onRevert}
         >
           <Undo2 aria-hidden className="size-3" />
