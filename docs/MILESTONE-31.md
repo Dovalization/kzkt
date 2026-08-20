@@ -8,18 +8,21 @@ KZKT lives in your repository, as files, committed by you.
 **Scoped 2026-08-20.** Not started. Seventh slice of the arc in `docs/GIT-NATIVE.md`, and the
 first that writes.
 
-**Three things need deciding before it is built.** They are at the top rather than at the
-bottom, because each one changes what gets built rather than how it is finished.
+**The three decisions this phase turned on were taken 2026-08-20**, before any of it was
+built, and they are at the top because each one changes what gets built rather than how it is
+finished.
 
 ---
 
-## Needs deciding
+## Decided before building
 
-### 1. Whether KZKT creates a repository
+### 1. KZKT creates a repository — through a template, not through the API
 
-Reopened 2026-08-20 and deferred to here, because this is the phase where a design first needs
-a home and there is a real first run to judge against. `docs/MILESTONE-29.md` has the full
-record; the three candidates, shortest first:
+**DECIDED: prefilled `github.com/new` with a `template_name`.**
+
+Reopened 2026-08-20 and deferred here, because this is the phase where a design first needs a
+home and there is a real first run to judge against. `docs/MILESTONE-29.md` has the full record;
+the three candidates were:
 
 | Option                                    | Costs                                                           | Gets                                                                   |
 | ----------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -27,16 +30,25 @@ record; the three candidates, shortest first:
 | **`administration: write` on the App**    | **Every** installer sees a permission naming deletion           | Never leaves the canvas                                                |
 | **Neither — the user picks an existing**  | One repository choice before the first save                     | Nothing new to build                                                   |
 
-**Recommendation: the template.** It is not the compromise, it is the better product — `POST
-/user/repos` creates an EMPTY repository, and the template hands back one that already contains
-`.kzkt/` and a `kzkt check` workflow. The CI gate is the wedge (`docs/GIT-NATIVE.md`), so
-arriving with it wired is the outcome, not a consolation prize.
+**Why the template rather than the API.** It is not the compromise, it is the better product:
+`POST /user/repos` creates an EMPTY repository, and the template hands back one that already
+contains `.kzkt/` and a `kzkt check` workflow. The CI gate is the wedge
+(`docs/GIT-NATIVE.md`), so arriving with it wired is the outcome rather than a consolation
+prize. And the App's install prompt is unchanged, which matters most for the majority who never
+create anything and only connect a repository that already exists.
 
-What it costs is real and is the thing to weigh: after the round trip, KZKT has to work out
-which repository came back rather than knowing. The honest version is to ask — a repository
-picker that has just been told what to look for.
+**Two costs, accepted and to be designed rather than discovered.** After the round trip KZKT has
+to work out which repository came back — the honest version is to ask, with a picker that has
+just been told what to look for. And the new repository is not covered by the existing
+installation, so the flow ends by sending them to add it.
 
-### 2. The commit cadence, and how much a crash loses
+**A consequence for this repository, not just for the app**: `kzkt/designs-starter` has to exist
+and be marked as a template. It is the first artefact KZKT publishes that is not code, and its
+contents are a product surface — what a person's first repository looks like.
+
+### 2. The commit cadence is 30 seconds
+
+**DECIDED: at most one commit per 30 seconds, after 30 seconds of quiet.**
 
 `src/storage/design/autosave.ts` debounces at **500 ms**. Against a provider that is one write
 per half-second of continuous editing — 7,200 an hour for one user before a single read —
@@ -44,11 +56,17 @@ against a **secondary limit of roughly 500 content-generating requests an hour**
 number to raise: a commit per keystroke is also a history nobody can read, which is what the
 arc's WIP-plus-checkpoint split exists to avoid.
 
-The proposal is **debounce on 20–30 seconds of quiet, with a hard floor between commits**, and
-it is a product decision because of what it costs: **the window of work a crash loses goes from
-half a second to half a minute, a sixty-fold increase.**
+So the cadence is a debounce on quiet with a hard floor between commits, and the number chosen
+is the **slowest** of the three considered — 10, 20 and 30 seconds. What that buys: about 120
+commits an hour at worst, a quarter of the write budget, and the most readable WIP history of
+the three, since each auto-commit under a checkpoint covers more work.
 
-Three things make that acceptable, and they are the actual proposal:
+What it costs is the thing to keep in view: **the window of work a crash loses goes from half a
+second to half a minute, a sixty-fold increase.**
+
+**At 30 seconds the three mitigations below stop being garnish and become the feature.** At 10
+seconds a missing `dirty` indicator would be a rough edge; at 30 it is the difference between a
+tool people trust and one they reload to check on. They are acceptance criteria, not polish:
 
 - **An explicit checkpoint always commits now.** The escape hatch is what makes a long debounce
   tolerable — a person has a way to say "make this durable", and it is the same gesture that
@@ -59,11 +77,14 @@ Three things make that acceptable, and they are the actual proposal:
 - **The framing is git's own.** Uncommitted work is lost work. That is the deal every engineer
   already has with their editor, and the answer is a visible state rather than a shorter window.
 
-**Recommendation: 20 seconds of quiet, a 10-second floor, flush on teardown and on
-`visibilitychange`.** `startAutosave` already flushes rather than cancels on teardown, and that
-behaviour goes from a nicety to load-bearing at this cadence.
+`startAutosave` already flushes rather than cancels on teardown, and at this cadence that
+behaviour goes from a nicety to load-bearing — its own comment says the pending write "is the
+last `debounceMs` of someone's work", and `debounceMs` is now sixty times what it was when that
+was written. `visibilitychange` joins it for the same reason.
 
-### 3. Invariant 12's interim text
+### 3. A design has exactly one home at a time
+
+**DECIDED: the interim clause below lands as invariant text in this phase, with the code.**
 
 This phase makes Design data durable in a provider **while Postgres is still the home for every
 other design.** The invariant as written — "no Design data is durable anywhere outside
@@ -74,14 +95,15 @@ Two homes for one document is also precisely what the arc rejected: _"the hybrid
 git mirror) — recommended and overruled; the mirror keeps two sources of truth, which is the
 sync-bug factory the substrate avoids."_
 
-**Recommendation, and it needs to land as invariant text in this phase rather than after it:**
-
 > **A given design has exactly one home at a time.** Postgres until it is migrated, the
 > provider afterwards, never both. A design's home is a property of the design, not of the
 > deployment, and the two kinds coexist in the app without either being a copy of the other.
 
-If instead a design is mirrored during a transition period, the arc has quietly adopted the
-option it rejected — so the wording is the decision, not the paperwork after it.
+The alternative — mirroring a design during a transition — was the option considered and
+declined, and declining it is what keeps the arc from drifting into the hybrid it rejected:
+_"the mirror keeps two sources of truth, which is the sync-bug factory the substrate avoids."_
+The wording is the decision rather than the paperwork after it, which is why it lands with the
+code and not with the demolition.
 
 ---
 

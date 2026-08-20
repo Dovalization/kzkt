@@ -87,7 +87,7 @@ models account-linking through the adapter's `Account` table, which this arc del
 OAuth round trip becomes ours to run. **Built 2026-08-20**, as `token.gitProviders` keyed by
 `${gitProvider}:${host}`, with the round trip and its `state` in `shared/infra/connect-state.ts`.
 
-### Whether KZKT creates repositories _(reopened 2026-08-20, for Phase 31)_
+### Whether KZKT creates repositories — _resolved 2026-08-20: yes, through a template_
 
 Phase 29 settled this as **no** — the user picks a repository, KZKT never makes one — on the
 strength of the install prompt. Reopened the day it shipped, on the argument that a tool which
@@ -408,9 +408,13 @@ now does.
   repository the user can reach. An App is installed per repository. And as the scoping note
   predicted, it dissolved the KV question above. `docs/MILESTONE-29.md`.
 
-- **Invariant 12's interim text.** Phases 30–35 have provider writes while Postgres is still the
-  home. Two homes at once is the hybrid the arc rejected, and there is no wording for the
-  transition.
+- ~~**Invariant 12's interim text.**~~ — **resolved 2026-08-20: a design has exactly one home at
+  a time.** Postgres until it is migrated, the provider afterwards, never both; a design's home
+  is a property of the DESIGN rather than of the deployment. Mirroring during a transition was
+  the alternative and was declined, because it is the hybrid this document already rejected as
+  "the sync-bug factory the substrate avoids". The clause lands as invariant text **with Phase
+  31's code**, not with the demolition — the wording is the decision rather than the paperwork
+  after it. `docs/MILESTONE-31.md`.
 - ~~**Whether `DesignDiff.impact` should exist.**~~ — **no; deleted 2026-08-19.** Phase 38
   composes structure and impact where it renders them, as `design-diff.tsx` already does.
   Embedding a solved block in the structural differ would make `design/diff.ts` import the
@@ -427,8 +431,13 @@ now does.
   and self-hosted KZKT stops being an enterprise nicety and becomes the only shape that
   works. Still unscoped, and now clearly clustered — see the entitlement entry below.
 
-- **The commit cadence.** 500 ms autosave becomes 10–30 seconds; invariant 12 v3 blocks the
-  obvious local-buffer fix. The loss window is a product decision.
+- ~~**The commit cadence.**~~ — **resolved 2026-08-20: 30 seconds**, the slowest of the three
+  considered. About 120 commits an hour at worst against a ~500/hour secondary limit, and the
+  most readable WIP history of the options. The loss window goes from half a second to half a
+  minute, which is accepted on git's own framing — uncommitted work is lost work — and paid for
+  by the three things that ship with it: a checkpoint that commits on demand, `dirty` as a
+  visible state, and a flush on teardown and `visibilitychange`. **At this cadence those are
+  acceptance criteria rather than polish.** `docs/MILESTONE-31.md`.
 - **Two YAML writers with opposite contracts.** Phase 19 is deliberately not
   comment-preserving for our files; Phase 41 must be, for foreign manifests. That boundary
   should be structural rather than a comment.
