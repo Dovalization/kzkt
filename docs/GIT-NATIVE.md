@@ -74,6 +74,12 @@ different requirement.
 - **Zero destinations is a design with no remote**, durable in the browser. It is also what
   makes the first run good — the alternative puts an OAuth consent screen in front of the
   canvas.
+- **The forge you sign in with is connected from that moment**, so nobody is asked to connect
+  a forge they just logged in with. Connected is not the same as usable: a GitHub App
+  authorises (identity) and installs (repositories) in two separate consents, and only the
+  first happens at sign-in. A connection therefore carries a CAPABILITY — `identity` or
+  `repos` — and "connected, no repositories yet" is the honest first state rather than "not
+  connected". `docs/MILESTONE-29.5.md`.
 
 Consequence for Phase 29, which assumed one credential: `token.forge` becomes a keyed set,
 refresh becomes per-forge, and **connecting a second forge is not a sign-in** — Auth.js

@@ -2,8 +2,9 @@
 
 Phase 29 gave the app one forge credential: the one you signed in with. That conflates
 **who you are** with **where your work goes**, and the two are different. This phase
-separates them — a user has a SET of forge connections, and signing in establishes at most
-one of them.
+separates them — a user has a SET of forge connections. **Signing in connects the forge you
+signed in with**, designs are local until one of them is given somewhere to go, and a second
+forge is added later without changing who you are.
 
 ## Status
 
@@ -56,17 +57,57 @@ So the key is `${forge}:${host}` — `github:github.com`, `gitlab:gitlab.com`,
 because a key whose shape depends on which forge it is, is a key every reader has to think
 about.
 
-### The identity connection is a connection, and cannot be disconnected
+### Signing in connects that forge, and a connection has a CAPABILITY
 
-The credential sign-in established is in the same set as every other, with one rule on top:
-**you cannot disconnect the one you signed in with.** Doing so would leave a session whose
-identity provider it can no longer talk to — signed in, and unable to prove to whom.
-Disconnecting it is signing out, and the UI should say that rather than offering a button
-that half-works.
+**The forge you sign up with is connected from the moment you sign in.** Having logged in
+with GitHub, you do not then go and "connect GitHub" — that is asking somebody to say the
+same thing twice, and it is the kind of step people read as the product not paying attention.
 
-It differs in one other way, and only one: its scopes. Signing in asks for `read:user
-user:email` — identity. A second connection asks for nothing but repository access. Neither
-asks for `administration`, because KZKT never creates a repository (`docs/MILESTONE-29.md`).
+But connected is not the same as usable, and pretending otherwise would be the mistake this
+section exists to avoid. **A GitHub App splits it into two user actions**: OAuth authorises
+you (identity), and INSTALLATION grants repository access. They are separate consent screens
+on GitHub's side, and only the first happens at sign-in.
+
+So a connection carries a capability:
+
+| Capability | Means                                        | How it is reached             |
+| ---------- | -------------------------------------------- | ----------------------------- |
+| `identity` | we know who you are on this forge            | signing in, or authorising it |
+| `repos`    | we can read and write repositories you chose | installing the App on them    |
+
+Signing in with GitHub yields `identity`. That is enough to be listed, enough to be the
+account you are signed in as, and **not** enough to store a design — which is exactly why
+zero destinations is a first-class state: your designs are local until you give one somewhere
+to go. Upgrading to `repos` happens the first time you want to push, not in front of the
+canvas.
+
+This answers Phase 29's other gate question — what a user with no repository grants sees. Not
+"GitHub: not connected", which is false and sends them to the wrong action. **"GitHub:
+connected, no repositories yet."**
+
+A second connection is added FOR its repositories, so it goes to `repos` directly — there is
+no reason to walk somebody through an identity-only step for a forge they are not signing in
+with.
+
+**And the two forges reach `repos` differently**, which the port has to absorb rather than
+paper over: GitHub grants it by App installation on chosen repositories, GitLab by OAuth
+scope on the whole account. That asymmetry is not a wrinkle in our model, it is a real
+difference between the products, and the honest consequence is that a GitLab connection is
+coarser than a GitHub one and its consent screen says so.
+
+Neither asks for `administration`, because KZKT never creates a repository
+(`docs/MILESTONE-29.md`).
+
+### The identity connection cannot be disconnected
+
+One rule on top of the set: **you cannot disconnect the one you signed in with.** Doing so
+would leave a session whose identity provider it can no longer talk to — signed in, and
+unable to prove to whom. Disconnecting it is signing out, and the UI should say that rather
+than offering a button that half-works.
+
+Downgrading it is a different matter and is allowed: revoking the App's repository access
+leaves you signed in with an `identity` connection, which is a coherent state and the one
+every new user starts in.
 
 ### The cookie has room, which was checked rather than assumed
 
@@ -141,7 +182,9 @@ GitHub credential expiring leaves a GitLab one untouched, asserted rather than a
 
 ### Step 1 — the connect flow
 
-The two routes, the `state` cookie, the exchange, the write.
+The two routes, the `state` cookie, the exchange, the write. Sign-in writes its own
+connection through the same shape, so there is one way a connection comes to exist rather
+than two that can drift.
 
 **Acceptance.** A callback whose `state` does not match the cookie is refused and writes
 nothing — asserted, because it is the one failure in this phase with a security consequence.
@@ -167,8 +210,11 @@ people to the wrong button.
 
 ## Done when
 
+- Signing in with a forge connects it, without asking a second time.
 - A signed-in user can hold a GitHub and a GitLab credential at once.
 - Connecting the second does not change who they are signed in as.
+- A connection with no repository access reads as connected-without-repositories, never as
+  absent.
 - A dead credential on one forge does not disturb another.
 - No credential is on `session`, and no `SessionProvider` could leak one.
 - No KV layer, still.
