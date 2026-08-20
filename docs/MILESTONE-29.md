@@ -146,16 +146,46 @@ AS the user — and it prices the feature. `administration: write` is what someb
 install time as _"this app can create and delete my repositories"_, which is the alarming
 prompt an App was chosen to avoid. Auto-provisioning would have put it straight back.
 
-### The draft repo is not created for you
+### The draft repo is not created for you — REOPENED 2026-08-20, deferred to Phase 31
 
-**KZKT never creates a repository.** The App asks for `contents: write` and nothing more, and
-the user picks an existing repository or makes one — in GitHub's own new-repository flow,
-which they already know and which we can deep-link.
+**As decided here: KZKT never creates a repository.** The App asks for `contents: write` and
+nothing more, and the user picks an existing repository or makes one — in GitHub's own
+new-repository flow, which they already know and which we can deep-link.
 
-The cost is real and accepted: shape A promised "the forge is your disk", a zero-ceremony
+The cost is real and accepted: shape A promised "the provider is your disk", a zero-ceremony
 scratch space, and one repository choice now stands between sign-in and a saved design. What
 it buys is an install dialog nobody has to think hard about, which is the thing the App
 decision was for.
+
+**Reopened the same day this shipped**, on the argument that a tool which cannot make you a
+place to put things is doing half a job. Not resolved here: **deferred to Phase 31**, which is
+where a design first needs a home with no repository yet, and therefore the first point where
+the trade can be judged against a working first run rather than in the abstract. Nothing in
+Phase 30 needs it — connecting an existing repository is the whole of that phase — so the
+deferral blocks nothing.
+
+Two things the re-check added, so Phase 31 does not start from scratch.
+
+**One claim here was too strong, and it is corrected.** `administration: write` on an App is
+NOT "the same alarming prompt in a different dialog" as an OAuth App's `repo` — that
+comparison appeared in `git-provider-identity.ts` and was wrong in both directions. App
+`Administration` is narrower: it grants no content access to the user's other repositories,
+which `repo` does. It is also the one permission whose own description says _deletion_, and
+GitHub permissions are all-or-nothing, so **every installer would see it — including the
+majority who connect a repository that already exists.** That is the real cost, and it is
+about who pays rather than about how the sentence reads.
+
+**There is a third option neither this phase nor the arc had considered**, and it may beat
+both. `github.com/new` takes prefill parameters — `owner`, `name`, `description`, `visibility`,
+and crucially `template_owner` / `template_name`
+([GitHub docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository)).
+So "Create a repository" can be one click, cost no new permission at all, and hand back a
+repository that ALREADY contains `.kzkt/` and a `kzkt check` workflow — which is strictly more
+than `POST /user/repos` would give, since that creates an empty one. The CI gate is the wedge
+(`docs/GIT-NATIVE.md`), so arriving with it wired is the better outcome, not a consolation.
+
+What it costs: a round trip through GitHub's own page, and afterwards KZKT has to work out
+which repository came back rather than knowing. Phase 31 decides.
 
 Lazy-versus-eager barely mattered next to that — the permission is the same either way, and
 lazy only moves the surprise later. A repository materialising in your account minutes after

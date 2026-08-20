@@ -54,10 +54,11 @@ export const endpointsFor = (gitProvider: GitProvider, host: string): GitProvide
  * `github` connection arrives as `identity` and is upgraded later rather than
  * asked for up front.
  *
- * Not `administration`, on either provider, because KZKT never creates a
- * repository — the user picks one or makes one. That is what `POST /user/repos`
- * would need, and it reads at install time as "can create and delete your
- * repositories". `docs/MILESTONE-29.md`.
+ * Not `administration`, which is what creating a repository needs — and that is
+ * an open question again rather than a closed one. Whether KZKT creates
+ * repositories was reopened 2026-08-20 and deferred to Phase 31, where a design
+ * first needs somewhere to go with no repository yet and the trade can be
+ * judged against a real first run. `docs/MILESTONE-29.md`.
  *
  * **GitLab has no installation, so the OAuth grant is the whole of it** and it
  * is account-wide. That asymmetry is not a wrinkle in this model, it is a real
