@@ -10,12 +10,6 @@ export interface CollaboratorInviteEmail {
   role: "viewer" | "editor";
 }
 
-export interface MagicLinkEmail {
-  to: string;
-  /** Minted by Auth.js. Single-use, short-lived, and a credential. */
-  url: string;
-}
-
 /**
  * `designTitle`/`invitedByName` are user-authored strings landing inside raw
  * HTML — an email client renders that HTML, so an un-escaped design title is
@@ -35,8 +29,8 @@ interface OutgoingEmail {
   html: string;
   /**
    * What to print instead of sending, when Resend is not configured. A line
-   * rather than the rendered HTML, and it has to carry the URL — for a magic
-   * link the console *is* the delivery mechanism in local dev.
+   * rather than the rendered HTML, and it has to carry the URL — for an invite
+   * the console *is* the delivery mechanism in local dev.
    */
   fallbackLog: string;
 }
@@ -86,27 +80,5 @@ export async function sendCollaboratorInviteEmail(invite: CollaboratorInviteEmai
         <p><a href="${invite.designUrl}">Open the design</a></p>
       `,
     fallbackLog: `[email] ${invite.invitedByName} invited ${invite.to} as ${invite.role} on "${invite.designTitle}":\n  ${invite.designUrl}`,
-  });
-}
-
-/**
- * The sign-in link itself, for Auth.js's Resend provider.
- *
- * `url` is minted by Auth.js and is a single-use credential — never logged
- * anywhere but the local-dev console, and never in a message that leaves the
- * machine. That console line is the whole point of the unconfigured branch:
- * it is how you sign in as a second account with no mail server and no second
- * GitHub account.
- */
-export async function sendMagicLinkEmail({ to, url }: MagicLinkEmail): Promise<void> {
-  await sendEmail({
-    to,
-    subject: "Your sign-in link",
-    html: `
-        <p>Click below to sign in. The link works once and expires shortly.</p>
-        <p><a href="${url}">Sign in</a></p>
-        <p>If you did not ask for this, you can ignore it.</p>
-      `,
-    fallbackLog: `[auth] magic link for ${to}:\n  ${url}`,
   });
 }

@@ -140,13 +140,16 @@ disagreement, it's rework.
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
 - **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
-- **Auth.js v5** with two providers — GitHub OAuth, and a magic link over Resend — and
-  **Prisma 7** over Postgres. Every design lives here now; there is no local-only path.
-  See invariant 12. The email provider is declared in `auth.ts` and deliberately **not**
-  in `auth.config.ts`: it needs an adapter to store its `VerificationToken`, Auth.js
-  throws `MissingAdapter` without one, and the edge config `proxy.ts` builds from has no
-  adapter by design. With Resend unconfigured the link prints to the dev console, which
-  is how you sign in as a second account with no second GitHub account
+- **Auth.js v5** with one provider — GitHub — and **Prisma 7** over Postgres. Every design
+  lives here for now; see invariant 12. A magic link over Resend was the second way in and
+  retired with Phase 25, because every phase after it assumes a forge identity. Two
+  consequences survive it. `allowDangerousEmailAccountLinking` is ON, deliberately: it is
+  the migration path for accounts that arrived by link, and its name is about the
+  pre-registration attack rather than about two verified claims to one address
+  (`docs/MILESTONE-25.md`). And **`VerificationToken` stays in the schema** even though
+  nothing writes it — `PrismaAdapter` references `prisma.verificationToken`, so dropping the
+  model is a compile error rather than a saving. Signing in as a second account now needs a
+  second GitHub account; the printed console link used to be how
 - **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
   serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
   A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced

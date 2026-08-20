@@ -1,11 +1,8 @@
 import NextAuth from "next-auth";
-import Resend from "next-auth/providers/resend";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
 
 import authConfig from "@/shared/infra/auth.config";
-import { sendMagicLinkEmail } from "@/shared/infra/email";
-import { env } from "@/shared/infra/env";
 import { credentialFrom, ForgeCredential, SignedInAccount } from "@/shared/infra/forge-identity";
 import { refreshCredential } from "@/shared/infra/forge-session";
 import { getPrisma } from "@/shared/infra/prisma";
@@ -19,6 +16,13 @@ import type { User } from "next-auth";
  * throws before this module's own top-level code runs if anything is missing,
  * so there is nothing to guard against here.
  *
+ * The provider list is `auth.config.ts`'s, unchanged. It used to be that list
+ * PLUS a magic link declared here rather than there — an email provider needs
+ * an adapter for its `VerificationToken`, Auth.js throws `MissingAdapter`
+ * without one, and the edge config `proxy.ts` builds from has none by design.
+ * Phase 25 retired the link, so the split no longer carries that weight; it
+ * carries the adapter and the Node-only imports above, which is enough.
+ *
  * `session: { strategy: "jwt" }` is not a detail. With the default database
  * strategy every request that reads the session costs a query. The adapter
  * still persists users and linked accounts; it just stops owning session
@@ -28,37 +32,9 @@ import type { User } from "next-auth";
  * so it is only as fresh as the token. That is fine for an owner check and
  * wrong for anything that needs live user state.
  */
-/**
- * Sign in with a link sent to an email address, alongside GitHub.
- *
- * **Declared here and not in `auth.config.ts`, and that is load-bearing.** An
- * email provider needs an adapter to store its `VerificationToken`, and
- * Auth.js throws `MissingAdapter` when it finds one without. `proxy.ts` builds
- * its own Auth.js instance from the edge-safe config, which by design has no
- * adapter — putting this provider there would take the middleware down on
- * every request. GitHub stays in that config because it needs no such thing.
- *
- * The route handler serving `/api/auth/*` comes from *this* module, so the
- * full provider list is the one that actually answers a sign-in.
- *
- * `apiKey` is a placeholder because the provider requires one at construction
- * and `sendVerificationRequest` never consults it — `email.ts` reads the real
- * key at send time and logs the link to the console when there isn't one. Any
- * value here would do; a named constant says so out loud.
- */
-const RESEND_KEY_UNUSED = "unused-see-email-ts";
-
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(getPrisma()),
-  providers: [
-    ...authConfig.providers,
-    Resend({
-      apiKey: RESEND_KEY_UNUSED,
-      from: env.RESEND_EMAIL_FROM ?? "onboarding@resend.dev",
-      sendVerificationRequest: ({ identifier, url }) => sendMagicLinkEmail({ to: identifier, url }),
-    }),
-  ],
   session: { strategy: "jwt" },
   callbacks: {
     /**

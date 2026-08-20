@@ -111,8 +111,9 @@ export type SignedInAccount = z.infer<typeof SignedInAccount>;
 
 /**
  * The credential a sign-in established, or nothing when the provider issued no
- * token — the magic-link provider issues none, and a user who arrived that way
- * has an account and no forge identity at all.
+ * token. Nothing in the app does today, since GitHub is the only way in since
+ * Phase 25 — but a provider that issues no token is a shape Auth.js supports
+ * and this refuses to guess about.
  *
  * `expires_at` is SECONDS from Auth.js, matching the OAuth response it came
  * from, and every other number here is milliseconds. Converting at the one

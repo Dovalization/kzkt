@@ -1485,6 +1485,41 @@ comment in `canvasHarness` claiming the flag kept stories off the database: it g
 scenario branch of two effects, and the harness mounts a design scene, which neither applied
 to. What actually keeps a story off the database is that autosave writes only on a change.
 
+### Phase 25 — the magic link retires
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-25.md`.
+
+Sign-in is GitHub and nothing else. Every phase after this assumes a forge identity — a
+design lives in a repository, a commit says who wrote it — so an account with no forge behind
+it is not a lesser account, it is one the product has nothing to offer.
+
+**The migration path had to ship in the same commit, and that is the finding.** Auth.js links
+by `provider` + `providerAccountId`, never by email, so a magic-link user signing in with
+GitHub would get `OAuthAccountNotLinked` and a second empty account while their designs stayed
+on the first. `allowDangerousEmailAccountLinking` fixes that — and enabling it AFTERWARDS
+rescues nobody, because once the link is gone a stranded user cannot sign in to be rescued.
+
+The flag's name is about a situation this is not: it guards the pre-registration attack,
+where somebody registers your address at a provider that never verifies it. Both sides here
+are verified — our magic link by the click that IS the mechanism, GitHub by returning a
+verified primary address. What it does not rescue, named rather than left implicit: a user
+whose GitHub PRIMARY address differs from the one they signed up with.
+
+Two things the arc expected that turned out otherwise. **`VerificationToken` stays** — the
+schema already said why, since `PrismaAdapter` references `prisma.verificationToken` and
+dropping the model is a compile error rather than a saving; it goes when the adapter does.
+And the arc's reason for the phase, _"removes the adapter's only structural requirement"_, is
+**half right**: it removes the only thing that makes the adapter's absence a THROW, and the
+adapter still writes the `User` row `designs.user_id` points at. This unblocks the demolition
+rather than performing any of it.
+
+The cost is the second-account trick for local development — `CLAUDE.md` named the printed
+console link as how you sign in twice with one GitHub account. Nothing replaces it, and Phase
+27 retires the sharing it existed to test.
+
+A leftover from Phase 26 went with it: the sign-in page still offered "Try a scenario without
+signing in", which stopped being true when scenarios went behind the gate.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

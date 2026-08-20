@@ -3,9 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { signInWithGitHub } from "@/app/actions";
-import { EmailSignInForm } from "@/components/auth/email-sign-in-form";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 
 import type { Metadata } from "next";
 
@@ -60,19 +58,13 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         </Button>
       </form>
 
-      <div className="flex items-center gap-3">
-        <Separator className="flex-1" />
-        <span className="text-sm tracking-wide text-muted-foreground uppercase">or</span>
-        <Separator className="flex-1" />
-      </div>
-
-      <EmailSignInForm redirectTo={callbackUrl ?? "/"} />
-
-      <Link
-        href="/scenarios"
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        Try a scenario without signing in
+      {/* The magic link was the second way in and retired with Phase 25 — every
+          phase after it assumes a forge identity, and an account with none can
+          do nothing the product offers. "Try a scenario without signing in"
+          stood here too, and stopped being true when Phase 26 put scenarios
+          behind the gate. */}
+      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
+        Back to the menu
       </Link>
     </main>
   );
