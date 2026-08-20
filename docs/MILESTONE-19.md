@@ -7,13 +7,13 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19. In progress — steps 0 and 1 done 2026-08-19.** First slice of the arc
+**Scoped 2026-08-19. In progress — steps 0 to 2 done 2026-08-19.** First slice of the arc
 in `docs/GIT-NATIVE.md`. Depends on nothing unshipped.
 
 `docs/FORMAT.md` is the spec, and it carries five decisions this milestone did not take —
-listed in its own §12, for this phase's gate. `src/design/format/` holds `document.ts` and
-`errors.ts`; `Design` has lost its `id`. Steps 2 to 4 — text, versioning, the golden
-corpus — are unbuilt.
+listed in its own §12, for this phase's gate. `src/design/format/` holds `document.ts`,
+`text.ts`, `positions.ts` and `errors.ts`; `Design` has lost its `id`. Steps 3 and 4 —
+versioning and the golden corpus — are unbuilt.
 
 ## Why this is first, and why it is not a small phase
 
@@ -371,6 +371,43 @@ a malformed file fails with the file, the path and the reason. Positions are ass
 against known offsets in a fixture — nothing consumes them yet, so nothing else would
 notice them drifting. `pnpm build` shows the parser is absent from the initial route
 bundles.
+
+**Done 2026-08-19.** All four hold. Three things the work decided that the scoping had
+not, and one thing to carry to step 3.
+
+**Emission is pinned harder than "no flow style".** The scoping said stable; what stable
+has to mean is that TWO libraries agree, since the arc's premise is that the CLI and the
+app implement one format. `yaml` writes the string `yes` unquoted — correct under YAML
+1.2's core schema, and read as `true` by the YAML 1.1 readers that are most of them
+outside JavaScript. So the quoting rule is ours (`docs/FORMAT.md` §4.7) and enforced per
+scalar, rather than inherited from whatever the library thinks is necessary. A block
+scalar is likewise only reachable when no line needs whitespace it cannot keep: a trailing
+space inside one survives the round trip and breaks §4.1, so it falls through to quoting.
+
+**`-0` normalises here, not in `document.ts`.** In memory `-0 === 0` and `JSON.stringify`
+writes both as `0`, so the distinction is unobservable until something emits text — and
+`yaml` does emit `-0`.
+
+**The non-finite refusal runs before Zod, and it is the same function the writer uses.**
+YAML spells `.inf` and `.nan`, so a file can carry one — and Zod refuses it with "expected
+number, received number", which is true and useless. Running `refuseNonFiniteNumbers` on
+the parsed value first makes §4.5's "at parse and at write" one mechanism rather than two
+that can disagree.
+
+**The bundle claim is real rather than vacuous, but only by inheritance.** The chunk
+holding the parser is 106KB and appears in ZERO page manifests — it is reached through
+`import-form.tsx`'s dynamic `import()` and nothing else. `text.ts` is not imported by
+anything yet, so it adds nothing either way; what the build confirms today is that the
+mechanism works and nothing regressed. The claim becomes load-bearing when a route reads
+a design from a repository, and the thing that keeps it true is that `yaml` stops at
+`text.ts`. That is stated in the module and NOT enforced by the fence: `no-restricted-imports`
+replaces rather than merges, so fencing `yaml` out of `document.ts` alone would silently
+drop the pure-side fence from that file. Phase 22 enforces it by actually extracting.
+
+**For step 3:** a parse failure reports the FIRST Zod issue with a count of the rest, and
+`FormatError` carries one path. That is right for a thrown error and wrong for a CI gate,
+which wants every problem at once. The type that carries them belongs with the reporter
+that needs it (`docs/MILESTONE-23.md`), not invented here against no caller.
 
 ### Step 3 — versioning and migration
 

@@ -1,0 +1,158 @@
+import { Document, LineCounter, parseDocument, Scalar, visit } from "yaml";
+
+import {
+  DESIGN_FILE,
+  DesignDocument,
+  LAYOUT_FILE,
+  LayoutDocument,
+  refuseNonFiniteNumbers,
+  WORKLOAD_FILE,
+  WorkloadDocument,
+} from "./document";
+import { FormatError } from "./errors";
+import { positionsIn } from "./positions";
+
+import type { PositionMap } from "./positions";
+import type { z } from "zod";
+
+/**
+ * A document ↔ the bytes on disk, and the only module here that knows YAML.
+ *
+ * **The `yaml` dependency stops at this file, and callers reach it through a
+ * dynamic `import()`.** That is the treatment `import-form.tsx` already gives
+ * the same parser — see `kubernetes-import/manifest.ts` — and it keeps ~40KB
+ * off every page load for a cost that falls on whoever opens a design from a
+ * repository. The split point is the caller's `import()`, not an async
+ * function in here, which is why everything below is synchronous.
+ *
+ * Emission is pinned harder than "valid YAML" because `docs/FORMAT.md` exists
+ * to be implemented twice: two libraries' ideas of when a string needs quotes
+ * differ, and the first time they disagree is a design that round-trips
+ * through one tool and changes under the other. §4.1 and §4.7 are the rules,
+ * and `scalarStyle` is where they are enforced rather than inherited.
+ */
+
+export interface ParsedDocument<T> {
+  document: T;
+  positions: PositionMap;
+}
+
+/** `lineWidth: 0` disables folding, which is a formatting decision a writer must not make. */
+const STRINGIFY = { indent: 2, lineWidth: 0 } as const;
+
+/**
+ * A plain scalar every conforming reader agrees is a string — `docs/FORMAT.md`
+ * §4.7, which is stricter than "valid unquoted YAML" on purpose.
+ *
+ * The case that shows why: `yaml` writes the string `"yes"` unquoted, because
+ * YAML 1.2's core schema says a plain `yes` is a string. A YAML 1.1 reader —
+ * which is most of them outside JavaScript — reads it as `true`. Quoting
+ * anything that could be read as a keyword or a number costs a pair of
+ * characters and removes the class of bug entirely.
+ */
+const PLAIN_SAFE = /^[A-Za-z0-9][A-Za-z0-9 _.\-/@]*$/;
+
+const RESERVED = new Set(["true", "false", "null", "yes", "no", "on", "off", "y", "n", "~"]);
+
+const isPlainSafe = (value: string): boolean =>
+  PLAIN_SAFE.test(value) &&
+  !value.endsWith(" ") &&
+  !RESERVED.has(value.toLowerCase()) &&
+  Number.isNaN(Number(value));
+
+/**
+ * A block scalar is only reachable when no line needs whitespace it cannot
+ * keep: a trailing space inside one survives the round trip and violates §4.1's
+ * "no other trailing whitespace", and a leading one forces an explicit
+ * indentation indicator — a second thing for a second implementation to get
+ * wrong. Both fall through to a double-quoted scalar, which is exact.
+ */
+const isBlockSafe = (value: string): boolean =>
+  value.includes("\n") && !/[ \t]$/m.test(value) && !/^[ \t]/m.test(value);
+
+const scalarStyle = (value: string): Scalar.Type => {
+  if (isBlockSafe(value)) return Scalar.BLOCK_LITERAL;
+  return isPlainSafe(value) ? Scalar.PLAIN : Scalar.QUOTE_DOUBLE;
+};
+
+/**
+ * `-0` becomes `0` here rather than in `document.ts` (§4.5): in memory the two
+ * are the same number and `JSON.stringify` already writes both as `0`, so a
+ * text writer is the only layer where the distinction is observable at all —
+ * and `yaml` does emit `-0` given one.
+ */
+const style = (document: Document): void => {
+  visit(document, {
+    Scalar(_key, node) {
+      if (Object.is(node.value, -0)) {
+        node.value = 0;
+        return;
+      }
+      if (typeof node.value === "string") node.type = scalarStyle(node.value);
+    },
+  });
+};
+
+const emit = (value: unknown): string => {
+  const document = new Document(value, { aliasDuplicateObjects: false });
+  style(document);
+  return document.toString(STRINGIFY);
+};
+
+export const toDesignText = (document: DesignDocument): string => emit(document);
+export const toLayoutText = (document: LayoutDocument): string => emit(document);
+export const toWorkloadText = (document: WorkloadDocument): string => emit(document);
+
+/** `nodes.zeta.replicas`, `profiles.peak.segments[0]` — the spelling a `FormatError` uses. */
+const pathOf = (segments: readonly PropertyKey[]): string =>
+  segments
+    .map((segment) => (typeof segment === "number" ? `[${segment}]` : `.${String(segment)}`))
+    .join("")
+    .replace(/^\./, "");
+
+/**
+ * The first problem, with a count of the rest.
+ *
+ * One `FormatError` carries one path, and the first problem is the one a reader
+ * acts on. Reporting every issue at once is what `kzkt check` will want, and it
+ * can have a type that carries them when there is a consumer for it — inventing
+ * one here would be a shape designed against no caller.
+ */
+const schemaFailure = (file: string, error: z.ZodError): FormatError => {
+  const [first, ...rest] = error.issues;
+  const trailer = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
+  return new FormatError(
+    file,
+    pathOf(first?.path ?? []),
+    `${first?.message ?? "did not match the schema"}${trailer}`,
+  );
+};
+
+const parseInto = <T>(schema: z.ZodType<T>, file: string, text: string): ParsedDocument<T> => {
+  const lineCounter = new LineCounter();
+  const parsed = parseDocument(text, { lineCounter });
+
+  // Duplicate keys are in here too, which is §4.3's uniqueness rule enforced by
+  // the parser's own default rather than by a pass of ours.
+  const [failure] = parsed.errors;
+  if (failure !== undefined) {
+    throw new FormatError(file, "", failure.message.split("\n")[0]?.replace(/:$/, "") ?? "");
+  }
+
+  const value: unknown = parsed.toJS();
+  refuseNonFiniteNumbers(value, file);
+
+  const result = schema.safeParse(value);
+  if (!result.success) throw schemaFailure(file, result.error);
+
+  return { document: result.data, positions: positionsIn(parsed, lineCounter) };
+};
+
+export const parseDesignText = (text: string): ParsedDocument<DesignDocument> =>
+  parseInto(DesignDocument, DESIGN_FILE, text);
+
+export const parseLayoutText = (text: string): ParsedDocument<LayoutDocument> =>
+  parseInto(LayoutDocument, LAYOUT_FILE, text);
+
+export const parseWorkloadText = (text: string): ParsedDocument<WorkloadDocument> =>
+  parseInto(WorkloadDocument, WORKLOAD_FILE, text);

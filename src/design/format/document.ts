@@ -272,8 +272,14 @@ const profileValue = (
  * occupy, because `params` is an open record and no per-field check would ever
  * reach it. `canonicalDesignForm` refuses the same values for the same reason —
  * a form that silently differs is worse than one that refuses.
+ *
+ * Exported because the parser runs it too, BEFORE Zod: YAML spells `.inf` and
+ * `.nan`, so a file can carry one, and Zod's own refusal reports "expected
+ * number, received number" — a true sentence that tells a reader nothing. One
+ * walk in both directions is also what makes `docs/FORMAT.md` §4.5's "at parse
+ * and at write" one mechanism rather than two that can disagree.
  */
-const refuseNonFiniteNumbers = (value: unknown, file: string, path = ""): void => {
+export const refuseNonFiniteNumbers = (value: unknown, file: string, path = ""): void => {
   if (typeof value === "number") {
     if (Number.isFinite(value)) return;
     throw new FormatError(file, path, `${String(value)} is not a finite number`);

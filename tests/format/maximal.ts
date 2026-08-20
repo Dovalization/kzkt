@@ -1,0 +1,85 @@
+import type { Design } from "@/design/design";
+import type { WorkloadSpec } from "@/simulation/workload";
+
+/**
+ * One design and one workload that state every optional field, because the
+ * corpus does not.
+ *
+ * A round trip over three scenario starters proves very little about
+ * `circuitBreaker`, `provenance` or a `bySegment` fanout — none of them appear
+ * there. `tests/format/document.test.ts` asserts that this states every key the
+ * schema declares, which is what stops it rotting into a fixture that covers
+ * less than it claims.
+ */
+export const MAXIMAL: Design = {
+  schema: "sdc/design@1",
+  meta: { title: "Maximal", author: "the corpus", license: "CC0", tags: ["b", "a"] },
+  title: "Every field at once",
+  scenarioId: "checkout.fan-out",
+  nodes: [
+    {
+      id: "zeta",
+      component: "compute.app_server",
+      label: "API",
+      replicas: 3,
+      // Deliberately not alphabetical, so the sort has something to do.
+      params: { serviceTimeMs: 40, rpsPerReplica: 800, autoscale: true, note: "hot path" },
+      provenance: { rpsPerReplica: { source: "derived" }, serviceTimeMs: { source: "measured" } },
+      owners: ["payments", "platform"],
+    },
+    { id: "alpha", component: "traffic.client", replicas: 1 },
+  ],
+  edges: [
+    {
+      id: "e1",
+      from: { node: "alpha", port: "out" },
+      to: { node: "zeta", port: "in" },
+      mode: "async",
+      awaited: true,
+      carries: ["write", "read"],
+      fanout: { bySegment: { write: 150, read: 1 }, default: 1 },
+      share: 0.5,
+      timeoutMs: { bySegment: { read: 200 } },
+      retry: {
+        bySegment: { write: { attempts: 2, backoff: "exponential", jitter: true, budget: 0.1 } },
+        default: { attempts: 1 },
+      },
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openFraction: 0.2 },
+      fallback: "stale_cache",
+      label: "checkout → api",
+      provenance: { fanout: { source: "measured" } },
+    },
+  ],
+  groups: [
+    { id: "g1", label: "Payments", tags: ["ownership", "trust_zone"], children: ["zeta"] },
+    { id: "g0", label: "Edge", tags: [], children: ["alpha"], parent: "g1" },
+  ],
+  layout: {
+    zeta: { x: 10, y: 20, layer: 2, collapsed: true, gridCell: "b2" },
+    alpha: { x: 0, y: 0 },
+  },
+};
+
+export const MAXIMAL_WORKLOAD: WorkloadSpec = {
+  rps: 2000,
+  segments: [
+    { id: "write", label: "Writes", source: "alpha", rate: { share: 0.2 }, kind: "write" },
+    {
+      id: "read",
+      label: "Reads",
+      source: "alpha",
+      rate: { rps: 50 },
+      kind: "read",
+      payloadBytes: 2048,
+      color: "#0ff",
+    },
+  ],
+  profiles: [
+    {
+      id: "peak",
+      label: "Black Friday",
+      rps: 20_000,
+      segments: [{ id: "write", rate: { share: 0.4 } }],
+    },
+  ],
+};
