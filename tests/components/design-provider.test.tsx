@@ -38,7 +38,7 @@ const mount = (readOnly: boolean) => {
 
   render(
     <CanvasProviders
-      scene={{ name: "design", design: { id: design.id, design } }}
+      scene={{ name: "design", design: { id: "design-row", design } }}
       readOnly={readOnly}
     >
       <TriggerDispatch nodeId={nodeId} />

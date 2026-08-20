@@ -36,7 +36,6 @@ const edge = (id: string, from: string, to: string): Edge => ({
 
 const chain = (): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Chain",
   nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node("api")],
   edges: [edge("client-api", "client", "api")],
@@ -707,7 +706,6 @@ describe("load", () => {
     const design = store();
     const other: Design = {
       schema: "sdc/design@1",
-      id: "design-2",
       title: "Other",
       nodes: [{ id: "elsewhere", component: "traffic.client", replicas: 1 }],
       edges: [],
@@ -1152,7 +1150,6 @@ describe("the dirty set", () => {
 describe("load", () => {
   const other = (): Design => ({
     schema: "sdc/design@1",
-    id: "design-2",
     title: "Other",
     nodes: [node("worker")],
     edges: [],

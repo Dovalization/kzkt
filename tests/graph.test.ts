@@ -117,7 +117,6 @@ describe("isOscillating", () => {
 describe("divergenceAt", () => {
   const design: Design = {
     schema: "sdc/design@1",
-    id: "design-1",
     title: "Two clients",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },

@@ -40,7 +40,6 @@ const edge = (id: string, from: string, to: string, patch: Partial<Edge> = {}): 
 
 const designOf = (nodes: Design["nodes"], edges: Edge[]): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Waits",
   nodes,
   edges,

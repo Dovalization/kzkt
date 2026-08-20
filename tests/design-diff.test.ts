@@ -18,7 +18,6 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 
 const CHAIN: Design = {
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

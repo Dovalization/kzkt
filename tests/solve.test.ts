@@ -36,7 +36,6 @@ const chain = (
   apiParams?: Record<string, number>,
 ): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -231,7 +230,6 @@ describe("saturation", () => {
     };
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-shed",
       title: "Shedder",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -278,7 +276,6 @@ describe("saturation", () => {
     };
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-buffered",
       title: "Buffered",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -313,7 +310,6 @@ describe("latency", () => {
   it("waits for the slowest call of a fan-out, which is slower than any one of them", () => {
     const direct = (fanout: number): Design => ({
       schema: "sdc/design@1",
-      id: "design-direct",
       title: "Direct",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -558,7 +554,6 @@ describe("backpressure", () => {
 describe("a cache on the read path", () => {
   const cachedChain = (hitRate: number, dbReplicas = 1): Design => ({
     schema: "sdc/design@1",
-    id: "design-cached",
     title: "Cached",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -1503,7 +1498,6 @@ describe("writes do not scale with read replicas", () => {
    */
   const store = (component: string, replicas: number): Design => ({
     schema: "sdc/design@1",
-    id: "design-1",
     title: "Replicated store",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -1660,7 +1654,6 @@ describe("occupancy, where the ceiling is slots", () => {
       {
         design: {
           schema: "sdc/design@1",
-          id: "design-1",
           title: "Sockets",
           nodes: [
             { id: "client", component: "traffic.client", replicas: 1 },
@@ -1736,7 +1729,6 @@ describe("occupancy, where the ceiling is slots", () => {
       {
         design: {
           schema: "sdc/design@1",
-          id: "design-1",
           title: "Requests",
           nodes: [
             { id: "client", component: "traffic.client", replicas: 1 },

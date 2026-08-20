@@ -17,7 +17,6 @@ import type { EdgeState } from "@/simulation/output";
 
 const design = (edges: [string, string, string][]): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Paths",
   nodes: [],
   edges: edges.map(([id, from, to]) => ({

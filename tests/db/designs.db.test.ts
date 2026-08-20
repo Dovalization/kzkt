@@ -473,7 +473,7 @@ describe("design listing", () => {
     await saveScenarioDesign({
       userId: alice.id,
       scenarioId: scenario.id,
-      design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
+      design: createScenarioSeedDesign(scenario),
     });
 
     expect((await listDesigns(alice.id)).map((design) => design.title)).toEqual(["A real design"]);
@@ -491,7 +491,7 @@ describe("scenario continuity", () => {
   it("round-trips a design and workload", async () => {
     const alice = await createUser("alice@example.test");
     const scenario = scenarioOrThrow();
-    const design = createScenarioSeedDesign(() => crypto.randomUUID(), scenario);
+    const design = createScenarioSeedDesign(scenario);
 
     await saveScenarioDesign({
       userId: alice.id,
@@ -514,16 +514,18 @@ describe("scenario continuity", () => {
     const first = await saveScenarioDesign({
       userId: alice.id,
       scenarioId: scenario.id,
-      design: createScenarioSeedDesign(() => "first", scenario),
+      design: createScenarioSeedDesign(scenario),
     });
+    // Retitled so the two saves are distinguishable at all: the seed is a pure
+    // projection of the scenario now, so two calls produce the same document.
     const second = await saveScenarioDesign({
       userId: alice.id,
       scenarioId: scenario.id,
-      design: createScenarioSeedDesign(() => "second", scenario),
+      design: { ...createScenarioSeedDesign(scenario), title: "Second attempt" },
     });
 
     expect(second.id).toBe(first.id);
-    expect((await getScenarioDesign(alice.id, scenario.id))?.design.id).toBe("second");
+    expect((await getScenarioDesign(alice.id, scenario.id))?.design.title).toBe("Second attempt");
     expect(await prisma.design.count({ where: { userId: alice.id } })).toBe(1);
   });
 
@@ -535,7 +537,7 @@ describe("scenario continuity", () => {
     await saveScenarioDesign({
       userId: alice.id,
       scenarioId: scenario.id,
-      design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
+      design: createScenarioSeedDesign(scenario),
     });
 
     expect(await getScenarioDesign(bob.id, scenario.id)).toBeNull();

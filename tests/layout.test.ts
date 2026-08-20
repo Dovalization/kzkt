@@ -16,7 +16,6 @@ const node = (id: string): NodeInstance => ({ id, component: "compute.app_server
 
 const design = (nodes: NodeInstance[], groups: Group[]): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Design",
   nodes,
   edges: [],

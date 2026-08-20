@@ -21,7 +21,6 @@ import type { Design } from "@/design/design";
 
 const design = (): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Deletions",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

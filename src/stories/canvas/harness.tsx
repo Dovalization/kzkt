@@ -149,7 +149,7 @@ export const scenarioScene = (): CanvasScene => ({
 export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
   const scenario = scenarioOrThrow();
   const design: Design = {
-    ...createScenarioSeedDesign(() => "story-design", scenario),
+    ...createScenarioSeedDesign(scenario),
     scenarioId: undefined,
     ...overrides,
   };

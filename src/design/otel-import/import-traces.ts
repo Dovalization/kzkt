@@ -108,7 +108,6 @@ export function importTraces(idFactory: () => string, traceJsonText: string): Im
 
   const design: Design = {
     schema: "sdc/design@1",
-    id: idFactory(),
     title: "Imported from a trace export",
     nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...edges, ...entryEdges],

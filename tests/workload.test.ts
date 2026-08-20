@@ -28,7 +28,6 @@ const mixed: WorkloadSpec = {
 
 const design: Design = {
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Two sources",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

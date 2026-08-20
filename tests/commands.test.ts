@@ -28,7 +28,6 @@ const edge = (id: string, from: string, to: string): Edge => ({
 /** A client calling an app server calling a store — the chain step 5 solves. */
 const chain = (): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Chain",
   nodes: [
     node("client", "traffic.client"),

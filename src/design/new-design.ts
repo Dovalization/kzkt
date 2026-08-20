@@ -22,7 +22,6 @@ export { SCENARIO_ENTRY_NODE_ID };
 export function createSeedDesign(idFactory: () => string, title = "Untitled design"): Design {
   return {
     schema: "sdc/design@1",
-    id: idFactory(),
     title,
     nodes: [
       {
@@ -56,15 +55,17 @@ const loneEntryNode = (): Design["nodes"] => [
  * `layout` rides along when the starter states it, and unpositioned nodes fall
  * back to a row.
  *
- * Only `design.id` comes from `idFactory`, since it has no fixed convention to
- * fall back on the way the entry node's does.
+ * No `idFactory`, unlike `createSeedDesign` — every id in here is fixed. The
+ * starter's node ids come from the scenario's own YAML and the lone entry
+ * node's is `SCENARIO_ENTRY_NODE_ID`; the document's own id went with Phase 19.
+ * So this function is a pure projection of the scenario, and two calls on one
+ * scenario produce the same design, which is what makes it a seed.
  */
-export function createScenarioSeedDesign(idFactory: () => string, scenario: Scenario): Design {
+export function createScenarioSeedDesign(scenario: Scenario): Design {
   const { starter } = scenario;
 
   return {
     schema: "sdc/design@1",
-    id: idFactory(),
     title: scenario.title,
     nodes: starter ? starter.nodes : loneEntryNode(),
     edges: starter?.edges ?? [],

@@ -35,7 +35,7 @@ const scenarioOrThrow = () => {
 const asDraftScene = (): CanvasScene => {
   const scenario = scenarioOrThrow();
   const design: Design = {
-    ...createScenarioSeedDesign(() => "design-id", scenario),
+    ...createScenarioSeedDesign(scenario),
     scenarioId: undefined,
   };
 

@@ -34,7 +34,6 @@ const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1
 
 const board = (): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Hovering",
   nodes: [node("left"), node("right")],
   edges: [

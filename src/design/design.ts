@@ -205,8 +205,19 @@ export type Group = z.infer<typeof Group>;
  * `TrafficSegment.source` must name one.
  *
  * The workload deliberately does NOT live here — invariant 4.
+ *
+ * **No `id`, which is why the base is omitted from rather than extended.** A
+ * design is identified by where it lives — the Postgres row today, the
+ * directory path once designs are files (`docs/FORMAT.md` §3). It carried one
+ * anyway until Phase 19, written by `createSeedDesign` and read essentially
+ * nowhere: every route, link, history entry and permission check keys on the
+ * row id, and `DesignSummary.id` is the row id too. Keeping it would have meant
+ * promoting a dead field to load-bearing and inheriting its failure mode —
+ * copy a design and two documents claim to be one design, which nothing
+ * notices. `SchemaFileBase` still requires `id` for the registry documents,
+ * where ids are genuinely referenced.
  */
-export const Design = SchemaFileBase.extend({
+export const Design = SchemaFileBase.omit({ id: true }).extend({
   schema: z.literal("sdc/design@1"),
   title: z.string(),
   nodes: z.array(NodeInstance),

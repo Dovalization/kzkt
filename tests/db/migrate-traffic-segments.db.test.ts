@@ -125,7 +125,6 @@ describe("planMigration against a real row", () => {
     });
     const design = {
       schema: "sdc/design@1",
-      id: "row-2",
       title: "Already new",
       nodes: [{ id: "client", component: "traffic.client", replicas: 1 }],
       edges: [],
@@ -135,7 +134,7 @@ describe("planMigration against a real row", () => {
       segments: [{ id: "default", label: "Default", source: "client", rate: { share: 1 } }],
     };
     const row = await prisma.design.create({
-      data: { id: design.id, userId: user.id, title: design.title, design, workload },
+      data: { id: "already-new", userId: user.id, title: design.title, design, workload },
     });
 
     const plan = await planMigration(row);

@@ -64,7 +64,7 @@ describe("findings reaching a consumer", () => {
     // would look like.
     const scenario = scenarioOrThrow();
     const asDraft: Design = {
-      ...createScenarioSeedDesign(() => "design-id", scenario),
+      ...createScenarioSeedDesign(scenario),
       scenarioId: undefined,
     };
 

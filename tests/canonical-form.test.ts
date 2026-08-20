@@ -12,14 +12,14 @@ const designWith = (overrides: Partial<Design>): Design => ({
 
 describe("the canonical design form", () => {
   it("ignores layout, because moving a node is not redesigning", () => {
-    const base = designWith({ id: "design-1" });
+    const base = designWith({});
     const nudged: Design = { ...base, layout: { "node-1": { x: 4, y: 9 } } };
 
     expect(canonicalDesignForm(nudged)).toBe(canonicalDesignForm(base));
   });
 
   it("changes when the topology changes", () => {
-    const base = designWith({ id: "design-1" });
+    const base = designWith({});
     const renamed: Design = { ...base, title: "Something else" };
 
     expect(canonicalDesignForm(renamed)).not.toBe(canonicalDesignForm(base));
@@ -32,7 +32,6 @@ describe("the canonical design form", () => {
    */
   it("does not depend on the order of id-bearing arrays", () => {
     const base = designWith({
-      id: "design-1",
       nodes: [
         { id: "a", component: "traffic.client", replicas: 1 },
         { id: "b", component: "compute.app_server", replicas: 1 },
@@ -45,13 +44,12 @@ describe("the canonical design form", () => {
   });
 
   it("does not depend on the order properties were built in", async () => {
-    const forwards = designWith({ id: "design-1", title: "A", scenarioId: "s" });
+    const forwards = designWith({ title: "A", scenarioId: "s" });
     const backwards: Design = {
       scenarioId: "s",
       edges: forwards.edges,
       nodes: forwards.nodes,
       title: "A",
-      id: "design-1",
       schema: "sdc/design@1",
     };
 
@@ -59,7 +57,7 @@ describe("the canonical design form", () => {
   });
 
   it("refuses a non-finite number rather than canonicalising it inconsistently", () => {
-    const base = designWith({ id: "design-1" });
+    const base = designWith({});
     // Reaching past the schema on purpose: this is the case where a bad value
     // has already got in, and the canonical form must not paper over it.
     const withNaN: Design = {
@@ -86,9 +84,15 @@ describe("a new design", () => {
     expect(createSeedDesign(() => crypto.randomUUID()).nodes[0]).not.toHaveProperty("params");
   });
 
-  it("gets a fresh id each time", () => {
-    expect(createSeedDesign(() => crypto.randomUUID()).id).not.toBe(
-      createSeedDesign(() => crypto.randomUUID()).id,
+  /**
+   * The document's own id went with Phase 19 — a design is identified by where
+   * it lives (`docs/FORMAT.md` §3). What `idFactory` still mints is the client
+   * node's id, and it has to be fresh for the same reason the document's did:
+   * two designs built from the seed and then merged would otherwise collide.
+   */
+  it("mints a fresh node id each time", () => {
+    expect(createSeedDesign(() => crypto.randomUUID()).nodes[0]?.id).not.toBe(
+      createSeedDesign(() => crypto.randomUUID()).nodes[0]?.id,
     );
   });
 });

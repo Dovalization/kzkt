@@ -144,7 +144,6 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
 
 const chain = (replicas = { api: 6, db: 1 }): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -501,7 +500,6 @@ describe("solver parity — the capped cycle", () => {
  */
 const stream = (): Design => ({
   schema: "sdc/design@1",
-  id: "design-stream",
   title: "Stream",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

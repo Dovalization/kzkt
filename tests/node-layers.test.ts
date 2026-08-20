@@ -24,7 +24,6 @@ const node = (id: string): NodeInstance => ({ id, component: "compute.app_server
 
 const design = (layout: Record<string, LayoutHint>): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Layers",
   nodes: [node("first"), node("second"), node("third")],
   edges: [],

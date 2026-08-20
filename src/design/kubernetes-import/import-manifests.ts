@@ -109,7 +109,6 @@ export function importManifests(idFactory: () => string, manifestText: string): 
 
   const design: Design = {
     schema: "sdc/design@1",
-    id: idFactory(),
     title: "Imported design",
     nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...workloadEdges, ...entryEdges],

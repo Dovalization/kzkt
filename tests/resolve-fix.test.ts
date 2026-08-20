@@ -86,7 +86,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("spof.single-instance-store");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Solo store",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -120,7 +119,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("cache.single-instance");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Solo cache",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -156,7 +154,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("fanout.into-loaded-dependency");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Fan-out",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -191,7 +188,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("network.cross-zone-sync-call");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Cross-zone",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -230,7 +226,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("realtime.held-connection-sync");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Held connection",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -271,7 +266,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("retry.without-timeout");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Retries, no timeout",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -308,7 +302,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("sync.no-timeout-into-saturated");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Saturated downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -350,7 +343,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("datastore.hot-partition");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Hot key, room to grow",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -385,7 +377,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("datastore.hot-partition");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Hot key, leader-bound",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -418,7 +409,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Timing out",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -449,7 +439,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Timing out, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -487,7 +476,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Timeout tighter than baseline latency",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -511,7 +499,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Callee has its own downstream call",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -539,7 +526,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Retried edge",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -569,7 +555,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Per-segment timeout",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -602,7 +587,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("datastore.hot-partition");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Hot key, no fix reachable",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -626,7 +610,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("ownership.crosses-into-datastore");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Empty",
       nodes: [],
       edges: [],
@@ -651,7 +634,6 @@ describe("resolveFix", () => {
     };
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Solo store",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -681,7 +663,6 @@ describe("resolveFix", () => {
     };
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Solo store",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -709,7 +690,6 @@ describe("resolveFix", () => {
     };
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Solo store",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -728,7 +708,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("solve.retry-storm");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Retry storm",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -759,7 +738,6 @@ describe("resolveFix", () => {
     const rule = ruleFor("solve.retry-storm");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Retry storm, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -798,7 +776,6 @@ describe("resolveFix", () => {
     // clearing boundary (1 and 2 still fire, 3 clears).
     const designAt = (apiReplicas: number): Design => ({
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Retry storm",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -831,7 +808,6 @@ describe("resolveFixForFinding", () => {
     const rule = ruleFor("cache.single-instance");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "One cache, two stores",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -862,7 +838,6 @@ describe("resolveFixForFinding", () => {
     const rule = ruleFor("spof.single-instance-store");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Two solo stores",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -899,7 +874,6 @@ describe("resolveFixForFinding", () => {
     const rule = ruleFor("datastore.hot-partition");
     const design: Design = {
       schema: "sdc/design@1",
-      id: "design-1",
       title: "Hot key, leader-bound",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },

@@ -41,7 +41,6 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 
 const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
   schema: "sdc/design@1",
-  id: "design-1",
   title: "Corpus",
   nodes,
   edges,

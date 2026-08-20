@@ -27,7 +27,7 @@ const scenarioOrThrow = (id: string) => {
 
 describe("solving the feed scenario", () => {
   const scenario = scenarioOrThrow("feed.read-path");
-  const design = createScenarioSeedDesign(() => "design-id", scenario);
+  const design = createScenarioSeedDesign(scenario);
 
   it("injects the scenario's own load, not a default", () => {
     const result = solve(
@@ -95,7 +95,7 @@ describe("solving the feed scenario", () => {
 
 const solveStarter = (id: string, trafficFactor: number) => {
   const scenario = scenarioOrThrow(id);
-  const design = createScenarioSeedDesign(() => "design-id", scenario);
+  const design = createScenarioSeedDesign(scenario);
   const result = solve(
     { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
     { components: COMPONENTS },
@@ -123,7 +123,7 @@ describe.each([
   const scenario = scenarioOrThrow(id);
 
   it("enters at the node its starter actually contains", () => {
-    const design = createScenarioSeedDesign(() => "design-id", scenario);
+    const design = createScenarioSeedDesign(scenario);
     const entries = segmentEntryRatesFrom(scenario.workload, 1);
 
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);

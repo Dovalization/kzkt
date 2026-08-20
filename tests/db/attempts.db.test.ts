@@ -37,7 +37,7 @@ const attemptAt = (trafficFactor: number, submittedAt: number): Attempt => {
   const scenario = scenarioOrThrow();
 
   return {
-    design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
+    design: createScenarioSeedDesign(scenario),
     workload: scenario.workload,
     trafficFactor,
     registryVersion: "test",
@@ -108,12 +108,12 @@ describe("recording an attempt", () => {
     // beside it, or vice versa (`docs/MILESTONE-9.md`).
     const alice = await createUser("alice@example.test");
     const scenario = scenarioOrThrow();
-    const progress = createScenarioSeedDesign(() => "progress-design", scenario);
+    const progress = createScenarioSeedDesign(scenario);
 
     await saveScenarioDesign({ userId: alice.id, scenarioId: SCENARIO_ID, design: progress });
     await recordAttempt(alice.id, SCENARIO_ID, attemptAt(1, 1_000));
 
-    expect((await getScenarioDesign(alice.id, SCENARIO_ID))?.design.id).toBe(progress.id);
+    expect((await getScenarioDesign(alice.id, SCENARIO_ID))?.design).toEqual(progress);
     expect(await loadAttempts(alice.id, SCENARIO_ID)).toHaveLength(1);
   });
 });

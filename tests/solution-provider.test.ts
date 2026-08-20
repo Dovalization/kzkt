@@ -61,7 +61,7 @@ describe("workloadForSolve", () => {
  * scenario-seeded design is special to the solver itself.
  */
 describe("solving a scenario-seeded design", () => {
-  const design = createScenarioSeedDesign(() => "design-1", scenario());
+  const design = createScenarioSeedDesign(scenario());
   const decoyWorkload: WorkloadSpec = {
     rps: 999_999,
     segments: [

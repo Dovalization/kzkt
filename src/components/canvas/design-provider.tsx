@@ -78,7 +78,7 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
   const scenario = scenarios.get(scene.scenarioId);
   if (scenario) {
     return {
-      design: createScenarioSeedDesign(() => crypto.randomUUID(), scenario),
+      design: createScenarioSeedDesign(scenario),
       workload: scenario.workload,
     };
   }

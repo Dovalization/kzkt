@@ -38,20 +38,25 @@ const SCENARIO: Scenario = {
 };
 
 describe("createSeedDesign", () => {
-  it("mints the entry node's id from the same factory as the design's own", () => {
-    const ids = ["design-id", "node-id"];
-    const design = createSeedDesign(() => ids.shift() ?? "unreachable");
+  it("mints the entry node's id from the factory, and nothing else", () => {
+    const design = createSeedDesign(() => "node-id");
 
-    expect(design.id).toBe("design-id");
+    expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.id).toBe("node-id");
   });
 });
 
 describe("createScenarioSeedDesign", () => {
-  const design = createScenarioSeedDesign(() => "minted-design-id", SCENARIO);
+  const design = createScenarioSeedDesign(SCENARIO);
 
-  it("mints only the design's own id, not the entry node's", () => {
-    expect(design.id).toBe("minted-design-id");
+  /**
+   * It takes no `idFactory` at all, which the type enforces — so what is worth
+   * asserting is the consequence: the seed is a pure projection of the
+   * scenario, and two calls agree. Before Phase 19 the document's own minted id
+   * made every call different.
+   */
+  it("mints nothing, so seeding the same scenario twice agrees", () => {
+    expect(createScenarioSeedDesign(SCENARIO)).toEqual(design);
   });
 
   it("gives the entry node the fixed id every scenario's workload names", () => {
