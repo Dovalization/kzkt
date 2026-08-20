@@ -9,7 +9,7 @@ import type { ClickTarget } from "./click-target";
 import type { Hit } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { Selection } from "@/board/store";
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * What a right-click addresses, which is the whole of what a right-click does.

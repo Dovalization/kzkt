@@ -2,11 +2,11 @@
 
 import { Fragment } from "react";
 
+import { edgeById, nodeById } from "kzkt/design/lookup";
 import { CircleX, TriangleAlert, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { edgeById, nodeById } from "@/design/lookup";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { typeIconNameFor } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
@@ -18,10 +18,10 @@ import { useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 
-import type { Design } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { Rule, Severity } from "@/registry/rule";
-import type { Finding, FindingSubject } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Rule, Severity } from "kzkt/registry/rule";
+import type { Finding, FindingSubject } from "kzkt/simulation/output";
 import type { LucideIcon } from "lucide-react";
 
 /**

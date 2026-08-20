@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { flowKindsOf, flowTracksOf } from "@/board/edge-marks";
 
-import type { EdgeState } from "@/simulation/output";
+import type { EdgeState } from "kzkt/simulation/output";
 
 /**
  * Rates only. `bySegment` also carries a per-segment `timeoutRate`, and these

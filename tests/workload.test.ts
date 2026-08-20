@@ -1,16 +1,15 @@
-import { describe, expect, it } from "vitest";
-
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
 import {
   createDefaultWorkload,
   readWriteSegmentsFrom,
   segmentEntryRatesFrom,
   simpleWorkloadFrom,
-} from "@/simulation/workload";
+} from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
 
-import type { Design } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 

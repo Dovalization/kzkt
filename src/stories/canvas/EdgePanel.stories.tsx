@@ -2,8 +2,8 @@ import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 
 import { canvasHarness, EDGE, seededDesign, solveSeeded } from "./harness";
 
-import type { Edge } from "@/design/design";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Edge } from "kzkt/design/design";
 
 /**
  * Everything about one edge — and edges getting a panel at all is the half most

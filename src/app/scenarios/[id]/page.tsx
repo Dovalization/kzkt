@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { loadScenarioRegistry } from "@/registry/loader";
 import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  * 9): a scenario is registry content, the same for everyone, and a stateless
  * preview needs no account. Signed in, it's more than a preview — progress
  * and attempts persist in Postgres, scoped by `userId` + `scenarioId`
- * (`design/storage/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`,
- * `scenario/storage/attempts.ts`) — so leaving and coming back finds the work
+ * (`storage/design/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`,
+ * `storage/scenario/attempts.ts`) — so leaving and coming back finds the work
  * where it was left. Signed out, nothing survives leaving at all; that's the
  * decision, not a gap.
  *

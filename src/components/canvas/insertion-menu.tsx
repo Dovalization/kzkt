@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronDown } from "lucide-react";
 
-import type { Archetype, ComponentDef } from "@/registry/component";
+import type { Archetype, ComponentDef } from "kzkt/registry/component";
 
 /**
  * What to add, after an edge is dragged onto empty board.

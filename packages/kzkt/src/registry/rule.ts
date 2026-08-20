@@ -1,0 +1,324 @@
+import { Edge } from "kzkt/design/design";
+import { NodeStatus, SchemaFileBase } from "kzkt/primitives";
+import { TrafficSegment } from "kzkt/simulation/workload";
+import { z } from "zod";
+
+import { Archetype } from "./component";
+
+/**
+ * A test against a number, wherever a rule needs one.
+ *
+ * A bare number means equality; the object form conjoins every key present, so
+ * `{ gte: 0.8, lt: 1 }` is a band. Named to sit alongside `NodePredicate` and
+ * `EdgePredicate` below — the predicates are built out of predicates — and to
+ * pair with `NumericValue` above: that one marks a number, this one marks a
+ * test against one.
+ *
+ * The empty object is rejected rather than treated as vacuously true. `{}` is a
+ * conjunction over nothing, so it matches every number, and a rule that fires
+ * on everything looks deliberate while carrying no information. Rejecting it
+ * here means a contributor sees the mistake at build, naming the file and the
+ * field, rather than shipping a rule that reads as coverage.
+ */
+const comparison = z.object({
+  gt: z.number().optional(),
+  gte: z.number().optional(),
+  lt: z.number().optional(),
+  lte: z.number().optional(),
+  eq: z.number().optional(),
+});
+
+export const NumericPredicate = z.union([z.number(), comparison]).superRefine((predicate, ctx) => {
+  if (typeof predicate === "number") return;
+  if (Object.values(predicate).some((bound) => bound !== undefined)) return;
+
+  ctx.addIssue({
+    code: "custom",
+    message:
+      "states no comparison — an empty object matches every number, which is a rule that always fires",
+  });
+});
+export type NumericPredicate = z.infer<typeof NumericPredicate>;
+
+export const NodePredicate = z.object({
+  node: z.object({
+    archetype: z.union([Archetype, z.array(Archetype)]).optional(),
+    component: z.union([z.string(), z.array(z.string())]).optional(),
+    replicas: NumericPredicate.optional(),
+    params: z.record(z.string(), z.union([NumericPredicate, z.string(), z.boolean()])).optional(),
+
+    /**
+     * Derived from the last solve — this is what lets rules reason about
+     * simulated state rather than only about topology.
+     *
+     * These mirror `NodeState` exactly, and the totality is the point: a rule
+     * that cannot name the number it means has to match a proxy instead, and a
+     * proxy keeps firing after the fix. `hitRate` was the one that fell out of
+     * step — it reached `NodeState` with the node figures and not this list, so
+     * the only cache rule expressible was one about topology.
+     *
+     * `status` is the one that is not a number, and it earns its place on its
+     * own: a service `queueing` at 27% utilisation is the case where every
+     * measure looks comfortable and no work can proceed. No numeric threshold
+     * expresses it, because the number in question is low.
+     */
+    utilisation: NumericPredicate.optional(),
+    status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
+    queueDepth: NumericPredicate.optional(),
+    latencyMs: NumericPredicate.optional(),
+    errorRate: NumericPredicate.optional(),
+    /**
+     * What `utilisation` would be with an even key. Absent unless the component
+     * is sharded, so a rule on it skips the rest.
+     *
+     * Pair it with `utilisation` to ask about the GAP, which is the only way to
+     * write a skew rule that stops firing once the skew is gone: a store busy
+     * for ordinary reasons has the two close together.
+     */
+    evenlyDistributedUtilisation: NumericPredicate.optional(),
+    /**
+     * The ratio between the two — how many times over an even key would
+     * out-serve this one. The gap as a multiplier rather than as two bounds,
+     * because "skew is most of why this is over its ceiling" must keep firing
+     * when the store would be over even on the counterfactual, and
+     * `evenlyDistributedUtilisation: { lt: 1 }` cannot.
+     */
+    skewPenalty: NumericPredicate.optional(),
+    /**
+     * The resolved share of reads a cache answers. Absent unless the component
+     * is a cache, so a rule naming it skips every other archetype for free.
+     *
+     * It reads as a description of the cache and matters as a description of
+     * what is BEHIND it: `1 / (1 - hitRate)` is what the origin's read load
+     * multiplies by if the cache stops answering. At the 0.85 default that is
+     * near seven times. Resolved rather than the registry default, so a design
+     * that turned it down is judged on the number the solver actually used.
+     */
+    hitRate: NumericPredicate.optional(),
+
+    /** Matches if the node belongs to a group carrying this tag. */
+    inGroup: z.object({ tag: z.string() }).optional(),
+  }),
+});
+export type NodePredicate = z.infer<typeof NodePredicate>;
+
+export const EdgePredicate = z.object({
+  edge: z.object({
+    mode: Edge.shape.mode.optional(),
+    /** Matches if the edge carries any of these segments. */
+    carries: z.union([z.string(), z.array(z.string())]).optional(),
+    /**
+     * Matches if the edge carries any segment of this kind.
+     *
+     * The kind and not the name, because `TrafficSegment.id` is an open set a
+     * scenario invents: a rule spelling `carries: "write"` matches a workload
+     * that happened to call it that and misses `writes`, `mutations` and
+     * `checkout`. `kind` is the closed pair, so a rule keyed on it asks about
+     * the traffic rather than about someone's naming.
+     */
+    carriesKind: TrafficSegment.shape.kind.unwrap().optional(),
+    /**
+     * Scalar here, per segment on the edge. Matches if ANY segment satisfies
+     * it — there is one segment today, so this is invisible until there is
+     * not.
+     */
+    fanout: NumericPredicate.optional(),
+    /** "Declared for any segment", not "declared uniformly". */
+    hasRetry: z.boolean().optional(),
+    hasTimeout: z.boolean().optional(),
+    hasCircuitBreaker: z.boolean().optional(),
+    /**
+     * Matches if the edge's two endpoints are on opposite sides of a group
+     * carrying this tag — one has it (through a group it belongs to), the
+     * other does not, or they belong to different groups that both carry it.
+     */
+    crossesGroup: z.string().optional(),
+
+    /**
+     * Solver output — `EdgeState.amplification`, attempted over base. `1` is a
+     * call tried once; `3` is a call that landed three times for every request
+     * that asked for it.
+     *
+     * Here for the same reason `NodePredicate` gained `status` and the rest in
+     * Phase 3: the rule language could see less than the user could. A retry
+     * storm was a hardcoded threshold in `solver/solve.ts`'s findings and is now
+     * a rule, where the number is reviewable rather than compiled in.
+     */
+    amplification: NumericPredicate.optional(),
+
+    /**
+     * Solver output — `EdgeState.timeoutRate`, the fraction of calls on this
+     * edge that give up waiting. `0` is an edge with no timeout at all, since a
+     * caller that waits forever never times out.
+     *
+     * Here because the rule language could see an edge's retries and not its
+     * losses, which left the one claim a CLOCKLESS model can make about a
+     * circuit breaker unwritable. `hasCircuitBreaker` has matched on the field's
+     * presence since Phase 3 and there was nothing to pair it with.
+     *
+     * Attempt-weighted across segments, so an edge whose writes time out and
+     * whose reads do not reads somewhere in between — `bySegment` carries the
+     * per-segment figures for anything that needs to tell them apart.
+     */
+    timeoutRate: NumericPredicate.optional(),
+
+    /**
+     * The nodes at either end. This is what `path` was removed in favour of.
+     *
+     * Almost every useful edge rule is really about an endpoint — a call INTO
+     * something saturated, a client talking straight TO a datastore — and a
+     * general walker was a lot of machinery to express a shape that is always
+     * exactly three steps long. Recursion is not a concern: `NodePredicate`
+     * cannot reach back to an edge, so this bottoms out immediately and needs
+     * no `z.lazy`.
+     */
+    from: NodePredicate.optional(),
+    to: NodePredicate.optional(),
+  }),
+});
+export type EdgePredicate = z.infer<typeof EdgePredicate>;
+
+/**
+ * A small declarative graph-pattern language. Deliberately weak: if a
+ * check can't be expressed here it probably belongs in the solver as a
+ * derived metric, not in a rule.
+ *
+ * A matcher evaluates to a SET of subjects, not to a boolean over one: `all`
+ * intersects, `any` unions, `none` complements. That is what lets the natural
+ * rule read naturally — an archetype clause and a replica clause under one
+ * `all` — without a subject having to be a node and an edge at once. It is
+ * also the trap: `all` of a node matcher and an edge matcher intersects to
+ * empty on both kinds, so it parses, validates, and never fires. Neither the
+ * type system nor a schema check can see that; the corpus test is the guard.
+ *
+ * Recursive through `all` / `any` / `none`, so the TypeScript type is written
+ * by hand and the schema is annotated with it — inference cannot close a cycle
+ * on its own. The same applies to `Command` below. These are the only two
+ * hand-written types above the divider; keep them in step with the schema.
+ *
+ * A `path` arm was removed in favour of `EdgePredicate.from`/`to`; reinstating
+ * it is one arm. Why, and when to re-ask, is `docs/DESIGN.md` §3.
+ */
+export type Matcher =
+  | { kind: "node"; where: NodePredicate }
+  | { kind: "edge"; where: EdgePredicate }
+  | { kind: "all"; of: Matcher[] }
+  | { kind: "any"; of: Matcher[] }
+  | { kind: "none"; of: Matcher };
+
+export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("node"), where: NodePredicate }),
+    z.object({ kind: z.literal("edge"), where: EdgePredicate }),
+    // `.min(1)` for the same reason an empty `NumericPredicate` is rejected: an
+    // empty `all` conjoins over nothing and matches everything, an empty `any`
+    // disjoins over nothing and matches nothing, and both look deliberate.
+    z.object({ kind: z.literal("all"), of: z.array(Matcher).min(1) }),
+    z.object({ kind: z.literal("any"), of: z.array(Matcher).min(1) }),
+    z.object({ kind: z.literal("none"), of: Matcher }),
+  ]),
+);
+
+/**
+ * Ordered, and the order is load-bearing: findings are ranked by it before
+ * anything is shown, because a surface that is collapsed by default has to
+ * decide what the one visible line says.
+ *
+ * Named rather than inlined on `Rule` so `Finding` and the ranking comparator
+ * can both refer to it. Three levels against the board's six-level status ramp
+ * is deliberate — severity is how much this matters, not how loaded a node is.
+ */
+export const Severity = z.enum(["info", "warn", "error"]);
+export type Severity = z.infer<typeof Severity>;
+
+/**
+ * What clears this rule's own finding, expressed against the same `match` it
+ * already declared rather than as a second, independent claim.
+ *
+ * `field` is a path spelled the way `EdgePredicate` already nests things —
+ * bare (`"replicas"`, `"mode"`) when the fixable value lives on whatever
+ * `match` matched directly; dotted (`"from.replicas"`) only when it lives on
+ * one of an edge's two endpoint nodes instead, mirroring the identical
+ * `edge.from.node...` nesting a rule like that already wrote in its own
+ * `match`. One concept, not two: there is no separate field naming "which
+ * kind of thing this is," because the ordinary case needs nothing beyond a
+ * field name and the exception is a longer string in the same slot.
+ *
+ * Omitting `valueFrom` means the clearing value is computable from `match`
+ * itself — a `NumericPredicate`'s boundary, or the other value of a
+ * two-valued enum — so most fixes carry no authored number at all. `docs
+ * /MILESTONE-12.md` has the full reasoning and the tier split it produced.
+ */
+export const Fix = z.object({
+  field: z.string(),
+  /**
+   * Present only when `field` names something absent rather than out of
+   * range — a boolean presence check like `hasTimeout` has no boundary to
+   * derive a replacement from. `downstreamServiceTime` reads the edge's `to`
+   * node's own DECLARED `capacity.serviceTimeMs`, never solved state: the
+   * solved p99 is exactly what a saturated downstream service inflates, so
+   * deriving a protective timeout from it would set the bound to "however
+   * slow it is while broken." The declared number is that service's healthy
+   * latency, independent of current load, and needs no `solve()` to read.
+   *
+   * The other three kinds all clear a conjunct that IS solved state, by
+   * inverting the closed-form arithmetic behind it rather than by
+   * guessing — `docs/MILESTONE-13.md` has the derivations.
+   * `capacityForUtilisation` and `capacityForTimeoutRate` still need no
+   * `solve()` beyond the one already sitting in `context.solution`;
+   * `capacitySearch` is the one kind that calls `solve()` again, because
+   * what it inverts — retry amplification — is a fixed-point output with
+   * no algebraic shortcut through it.
+   */
+  valueFrom: z
+    .discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("downstreamServiceTime"),
+        percentile: z.enum(["p50", "p99"]),
+        /** Multiplier over the declared percentile. A judgement call — argue
+         *  with it in the rule file that sets it, the same way `datastore
+         *  .hot-partition`'s 1.5 skew threshold argues for itself. */
+        margin: z.number(),
+      }),
+      /**
+       * Inverts `skewPenalty`/`utilisation`'s closed-form capacity formula
+       * for the minimum `replicas` (and `shardCount`, past the leader
+       * bound) that clears a node-kind rule's own stated boundary. No
+       * authored number: the boundary comes from `match` itself, and the
+       * offered load comes from the solve already in hand.
+       */
+      z.object({ kind: z.literal("capacityForUtilisation") }),
+      /**
+       * Inverts `edgeTimeoutRate`'s exceedance formula, through the same
+       * capacity arithmetic, for the minimum `replicas` on an edge's `to`
+       * node that clears the edge's own stated `timeoutRate` boundary.
+       */
+      z.object({ kind: z.literal("capacityForTimeoutRate") }),
+      /**
+       * The one kind that calls `solve()` more than once: bisects
+       * `replicas` (and `shardCount`, past the leader bound) on an edge's
+       * `to` node until the edge's own `amplification` clears its stated
+       * boundary — a genuine fixed-point output with no closed form to
+       * invert.
+       */
+      z.object({ kind: z.literal("capacitySearch") }),
+    ])
+    .optional(),
+});
+export type Fix = z.infer<typeof Fix>;
+
+export const Rule = SchemaFileBase.extend({
+  schema: z.literal("sdc/rule@1"),
+  severity: Severity,
+  title: z.string(),
+  /** Shown when the user asks why. Should teach, not scold. */
+  explain: z.string(),
+  message: z.string(),
+  match: Matcher,
+  /** Suppress when another rule already fired — avoids nagging pile-ups. */
+  supersededBy: z.array(z.string()).optional(),
+  /** Absent means this finding has no fix a contributor could author yet —
+   *  see `docs/MILESTONE-12.md` for which rules do and why the rest don't. */
+  fix: Fix.optional(),
+});
+export type Rule = z.infer<typeof Rule>;

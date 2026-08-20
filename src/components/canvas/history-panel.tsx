@@ -21,7 +21,7 @@ import { initialsFrom } from "@/shared/lib/initials";
 
 import { useDesignStore } from "./design-provider";
 
-import type { HistoryEntryRecord } from "@/design/storage/history";
+import type { HistoryEntryRecord } from "@/storage/design/history";
 
 /**
  * What happened to this document, and who did it.

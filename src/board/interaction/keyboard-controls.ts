@@ -1,10 +1,11 @@
+import { type DesignStore } from "kzkt/design/store";
+
 import { groupMemberNodeIds } from "@/board/layout";
 import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
-import { type DesignStore } from "@/design/store";
 
 import type { Point } from "@/board/projection";
-import type { Design } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /** Far enough that a copy reads as a second card, not a misaligned first one. */
 const DUPLICATE_OFFSET = 40;

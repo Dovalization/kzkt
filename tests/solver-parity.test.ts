@@ -1,12 +1,11 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { NodeState, SolveInput } from "@/simulation/output";
+import type { Design, Edge } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { NodeState, SolveInput } from "kzkt/simulation/output";
 
 /**
  * Pins today's solver output before Milestone 2 step 2 restructures the

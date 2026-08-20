@@ -1,6 +1,6 @@
 import type { Point } from "@/board/projection";
-import type { Design } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /**
  * `move` REPLACES the hint rather than merging into it, so `layer` and any

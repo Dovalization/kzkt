@@ -1,9 +1,8 @@
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { type Attempt } from "kzkt/scenario/attempt";
+import { deltaFor, verdictFor } from "kzkt/scenario/verdict";
 import { describe, expect, it } from "vitest";
-
-import { createScenarioSeedDesign } from "@/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { type Attempt } from "@/scenario/attempt";
-import { deltaFor, verdictFor } from "@/scenario/verdict";
 
 /**
  * The verdict, which is the reason attempts are stored at all.

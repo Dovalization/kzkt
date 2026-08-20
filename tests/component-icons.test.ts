@@ -1,7 +1,7 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { TYPE_ICON } from "@/components/ui/icons";
-import { loadComponentRegistry } from "@/registry/loader";
 import { TYPE_ICON_GEOMETRY } from "@/render/type-icons";
 import { ARCHETYPE_ICON, typeIconNameFor } from "@/shared/lib/component-icons";
 

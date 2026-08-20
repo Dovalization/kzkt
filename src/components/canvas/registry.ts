@@ -1,10 +1,10 @@
-import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, SCENARIOS } from "@/registry/loader";
+import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, SCENARIOS } from "kzkt/registry/loader";
 
 /**
  * The one place the canvas reaches the registry.
  *
  * A re-export and nothing more, which is the point: `eslint.config.ts` forbids
- * `@/registry/loader` everywhere under `components/` except here, so the app
+ * `kzkt/registry/loader` everywhere under `components/` except here, so the app
  * has a single import site that a future change — a trimmed client payload, a
  * different source — edits once instead of fifteen times.
  *

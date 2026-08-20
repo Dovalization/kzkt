@@ -2,11 +2,12 @@
 
 import { type RefObject } from "react";
 
+import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+
 import { type StatusBadge, statusBadgeGroupsFor } from "@/board/node-badges";
 import { BADGE_LEVEL_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { capitaliseLabel } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";

@@ -1,7 +1,7 @@
-import { edgeById, nodeById } from "@/design/lookup";
+import { edgeById, nodeById } from "kzkt/design/lookup";
 
-import type { Design } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * What to call a node on screen: its own label, then what the registry calls

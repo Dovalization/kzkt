@@ -1,14 +1,13 @@
-import { describe, expect, it } from "vitest";
-
-import { loadComponentRegistry } from "@/registry/loader";
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import {
   buildDesignIndex,
   classifyStalledOutcome,
   divergenceAt,
   isOscillating,
-} from "@/simulation/solver/graph";
+} from "kzkt/simulation/solver/graph";
+import { describe, expect, it } from "vitest";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 const REGISTRY = loadComponentRegistry();
 

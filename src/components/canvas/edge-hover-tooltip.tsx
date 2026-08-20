@@ -2,15 +2,15 @@
 
 import { type RefObject } from "react";
 
+import { edgeById } from "kzkt/design/lookup";
+import { writeSegmentIdsFrom } from "kzkt/simulation/workload";
 import { Eye, Pencil } from "lucide-react";
 
 import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
-import { edgeById } from "@/design/lookup";
 import { trackLevel } from "@/render/edge-layer";
 import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction } from "./interaction-provider";

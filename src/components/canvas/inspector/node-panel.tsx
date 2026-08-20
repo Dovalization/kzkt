@@ -17,9 +17,9 @@ import { ParamField } from "./param-field";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { NodeInstance } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { NodeState } from "@/simulation/output";
+import type { NodeInstance } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { NodeState } from "kzkt/simulation/output";
 
 interface NodePanelProps {
   node: NodeInstance;

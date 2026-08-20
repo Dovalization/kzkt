@@ -2,8 +2,8 @@ import { DerivationPanel } from "@/components/canvas/inspector/derivation-panel"
 
 import { canvasHarness, NODE, solveSeeded } from "./harness";
 
-import type { Derivation } from "@/simulation/output";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Derivation } from "kzkt/simulation/output";
 
 /**
  * How a number was arrived at — the equation, its named terms, and the edges

@@ -1,14 +1,14 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { applyCommands } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { moveTo } from "@/board/interaction/move-command";
 import { placedNodes } from "@/board/layout";
 import { selectNodes } from "@/board/store";
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { applyCommands } from "@/design/commands";
 
-import type { Design, LayoutHint, NodeInstance } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design, LayoutHint, NodeInstance } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /**
  * Which node paints in front of which — the document half of it.

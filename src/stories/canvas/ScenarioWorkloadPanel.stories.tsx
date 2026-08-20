@@ -1,8 +1,9 @@
-import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
-import { loadScenarioRegistry } from "@/registry/loader";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 
-import type { Scenario } from "@/scenario/scenario";
+import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
+
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Scenario } from "kzkt/scenario/scenario";
 
 /**
  * The workload as facts rather than fields, while a scenario answers for it.

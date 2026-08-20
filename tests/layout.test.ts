@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { groupBounds, groupMemberNodeIds, selectionBounds } from "@/board/layout";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
-import type { Design, Group, NodeInstance } from "@/design/design";
+import type { Design, Group, NodeInstance } from "kzkt/design/design";
 
 /**
  * `groupBounds` and `groupMemberNodeIds` share the same recursion — a group's

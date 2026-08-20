@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
+import { gradeSlos } from "kzkt/scenario/slo";
 import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
-import { gradeSlos } from "@/scenario/slo";
 import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -16,9 +16,9 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
-import type { Slo } from "@/scenario/scenario";
-import type { SloReading } from "@/scenario/slo";
-import type { Verdict } from "@/scenario/verdict";
+import type { Slo } from "kzkt/scenario/scenario";
+import type { SloReading } from "kzkt/scenario/slo";
+import type { Verdict } from "kzkt/scenario/verdict";
 
 /**
  * The problem you are working on, pinned to the corner of the board.

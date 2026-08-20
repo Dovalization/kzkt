@@ -1,14 +1,13 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { matchesEdge, matchesNode, matchesPredicate } from "kzkt/simulation/rules/predicates";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { ruleContext } from "@/simulation/rules/context";
-import { matchesEdge, matchesNode, matchesPredicate } from "@/simulation/rules/predicates";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge, NodeInstance } from "@/design/design";
-import type { EdgePredicate, NodePredicate } from "@/registry/rule";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
+import type { EdgePredicate, NodePredicate } from "kzkt/registry/rule";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * The leaves, in isolation. Set algebra belongs to the matcher's own suite.

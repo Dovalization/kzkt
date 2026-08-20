@@ -1,11 +1,10 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { applyCommand } from "kzkt/design/commands";
+import { diffDesigns, isEmptyDiff } from "kzkt/design/diff";
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { applyCommand } from "@/design/commands";
-import { diffDesigns, isEmptyDiff } from "@/design/diff";
-
-import type { Design, Edge } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design, Edge } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

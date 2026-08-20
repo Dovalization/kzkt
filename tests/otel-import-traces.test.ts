@@ -1,12 +1,11 @@
+import { assertDesignIntegrity } from "kzkt/design/integrity";
+import { importTraces } from "kzkt/design/otel-import/import-traces";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { assertDesignIntegrity } from "@/design/integrity";
-import { importTraces } from "@/design/otel-import/import-traces";
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 
 /**
  * `importTraces`, Phase 10 step 3. The property that matters most

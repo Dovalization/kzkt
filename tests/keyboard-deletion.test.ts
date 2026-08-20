@@ -1,3 +1,4 @@
+import { applyCommand } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -5,9 +6,8 @@ import {
   groupNodes,
   ungroupSelection,
 } from "@/board/interaction/keyboard-controls";
-import { applyCommand } from "@/design/commands";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * What Delete and Cmd/Ctrl+G dispatch, given a selection.

@@ -4,7 +4,7 @@ import {
   type CollaboratorGrant,
   type DesignAccessRecord,
   designRoleFor,
-} from "@/design/storage/permissions";
+} from "@/storage/design/permissions";
 
 const privateDesign: DesignAccessRecord = {
   userId: "alice",

@@ -15,8 +15,8 @@ import { cn } from "@/shared/utils/cn";
 import { Section, Tile } from "./scaffold";
 
 import type { BadgeLevel } from "@/board/node-badges";
-import type { Severity } from "@/registry/rule";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Severity } from "kzkt/registry/rule";
 
 /**
  * Every colour the app can paint, and the name each one answers to.

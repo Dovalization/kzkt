@@ -1,10 +1,10 @@
 "use client";
 
-import { simpleWorkloadFrom } from "@/simulation/workload";
+import { simpleWorkloadFrom } from "kzkt/simulation/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
 
-import type { Scenario } from "@/scenario/scenario";
+import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
 
 interface ScenarioWorkloadPanelProps {

@@ -11,7 +11,7 @@ import { DesignIcon } from "@/components/ui/icons";
 import { toast } from "@/components/ui/toast";
 import { plural } from "@/shared/lib/format";
 
-import type { DesignSummary } from "@/design/storage/designs";
+import type { DesignSummary } from "@/storage/design/designs";
 
 interface DesignListProps {
   designs: DesignSummary[];

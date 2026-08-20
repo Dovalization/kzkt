@@ -2,23 +2,23 @@
 
 import { useState } from "react";
 
+import {
+  readWriteSegmentsFrom,
+  segmentEntryRatesFrom,
+  simpleWorkloadFrom,
+} from "kzkt/simulation/workload";
 import { Activity, Eye, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
-import {
-  readWriteSegmentsFrom,
-  segmentEntryRatesFrom,
-  simpleWorkloadFrom,
-} from "@/simulation/workload";
 
 import { useDesignStore } from "./design-provider";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
-import type { SegmentEntryRate } from "@/simulation/workload";
+import type { SegmentEntryRate } from "kzkt/simulation/workload";
 
 /** Where the slider can go. 8x is the milestone's own saturation case. */
 const TRAFFIC = { min: 0, max: 16, step: 0.25 };

@@ -1,9 +1,8 @@
+import { Slo } from "kzkt/scenario/scenario";
+import { gradeSlo, gradeSlos } from "kzkt/scenario/slo";
 import { describe, expect, it } from "vitest";
 
-import { Slo } from "@/scenario/scenario";
-import { gradeSlo, gradeSlos } from "@/scenario/slo";
-
-import type { SolveResult } from "@/simulation/output";
+import type { SolveResult } from "kzkt/simulation/output";
 
 /**
  * The risk is a factor of a hundred: `solve()` reports rates as fractions and

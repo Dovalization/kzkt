@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 
-import type { Scenario } from "@/scenario/scenario";
+import type { Scenario } from "kzkt/scenario/scenario";
 
 /** Three levels, and only the hardest one gets ink — a badge on every row says nothing. */
 const TONE: Record<Scenario["difficulty"], string> = {

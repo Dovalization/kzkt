@@ -1,9 +1,8 @@
+import { capacityFrom, resolveCapacity, writeCostMultiplier } from "kzkt/simulation/solver/node";
 import { describe, expect, it } from "vitest";
 
-import { capacityFrom, resolveCapacity, writeCostMultiplier } from "@/simulation/solver/node";
-
-import type { NodeInstance } from "@/design/design";
-import type { Archetype, ComponentDef, ParamSpec, SolverField } from "@/registry/component";
+import type { NodeInstance } from "kzkt/design/design";
+import type { Archetype, ComponentDef, ParamSpec, SolverField } from "kzkt/registry/component";
 
 const numberParam = (key: string, affects: SolverField[]): ParamSpec => ({
   key,

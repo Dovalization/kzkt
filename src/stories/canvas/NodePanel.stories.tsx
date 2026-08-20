@@ -3,9 +3,9 @@ import { components } from "@/components/canvas/registry";
 
 import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
 
-import type { Design, NodeInstance } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Design, NodeInstance } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * Everything about one node, in the sidebar rather than a modal.

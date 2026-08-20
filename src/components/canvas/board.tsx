@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { nodeById } from "kzkt/design/lookup";
+import { criticalPathEdges } from "kzkt/simulation/critical-path";
+import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "kzkt/simulation/workload";
+
 import { fitCamera } from "@/board/camera";
 import { edgeMarksFor } from "@/board/edge-marks";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
@@ -12,16 +17,12 @@ import {
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, screenRectFrom } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
-import { nodeById } from "@/design/lookup";
 import {
   type BoardView,
   type BoardViewState,
   createBoardView,
   type PendingConnection,
 } from "@/render/board-view";
-import { criticalPathEdges } from "@/simulation/critical-path";
-import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
-import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "@/simulation/workload";
 
 import { BoardContextMenu } from "./board-context-menu";
 import { useDesignStore } from "./design-provider";
@@ -37,9 +38,9 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { Camera } from "@/board/projection";
 import type { Gesture } from "@/board/store";
-import type { Design } from "@/design/design";
-import type { DesignStore } from "@/design/store";
-import type { ComponentDef } from "@/registry/component";
+import type { Design } from "kzkt/design/design";
+import type { DesignStore } from "kzkt/design/store";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`

@@ -30,7 +30,7 @@ import {
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
-import type { Command } from "@/design/history";
+import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
 
 /**

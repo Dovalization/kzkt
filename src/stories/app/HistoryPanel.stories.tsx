@@ -5,7 +5,7 @@ import { HistoryPanel } from "@/components/canvas/history-panel";
 import { canvasHarness } from "../canvas/harness";
 import { holdActionsPending } from "../stub-control";
 
-import type { HistoryEntryRecord } from "@/design/storage/history";
+import type { HistoryEntryRecord } from "@/storage/design/history";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**

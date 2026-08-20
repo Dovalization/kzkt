@@ -1,4 +1,4 @@
-import type { NodeStatus } from "@/shared/lib/primitives";
+import type { NodeStatus } from "kzkt/primitives";
 
 /**
  * The two ways the inspector says a status out loud.

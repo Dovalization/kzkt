@@ -1,15 +1,14 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "kzkt/simulation/solver";
+import { combineFailures } from "kzkt/simulation/solver/edge";
+import { solveKey } from "kzkt/simulation/solver/solve-key";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "@/simulation/solver";
-import { combineFailures } from "@/simulation/solver/edge";
-import { solveKey } from "@/simulation/solver/solve-key";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { NodeState, SolveInput } from "@/simulation/output";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design, Edge } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { NodeState, SolveInput } from "kzkt/simulation/output";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };

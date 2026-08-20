@@ -1,6 +1,6 @@
 "use client";
 
-import { edgeById, nodeById } from "@/design/lookup";
+import { edgeById, nodeById } from "kzkt/design/lookup";
 
 import { useDesign } from "./design-provider";
 import { EdgePanel } from "./inspector/edge-panel";

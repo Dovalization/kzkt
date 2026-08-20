@@ -1,7 +1,5 @@
-import { describe, expect, it } from "vitest";
-
-import { canonicalDesignForm, canonicalJson } from "@/design/canonical-form";
-import { Edge, NodeInstance } from "@/design/design";
+import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
+import { Edge, NodeInstance } from "kzkt/design/design";
 import {
   DESIGN_FILE,
   fromDesignDocument,
@@ -9,16 +7,17 @@ import {
   toDesignDocument,
   toLayoutDocument,
   toWorkloadDocument,
-} from "@/design/format/document";
-import { FormatError } from "@/design/format/errors";
-import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
+} from "kzkt/design/format/document";
+import { FormatError } from "kzkt/design/format/errors";
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
 
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
-import type { Design } from "@/design/design";
-import type { DesignDocument } from "@/design/format/document";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { DesignDocument } from "kzkt/design/format/document";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * `Design` ↔ `DesignDocument`, which is the half of the file format that has

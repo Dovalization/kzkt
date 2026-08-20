@@ -1,7 +1,5 @@
-import { describe, expect, it } from "vitest";
-
-import { DesignDocument, toDesignDocument } from "@/design/format/document";
-import { FormatError } from "@/design/format/errors";
+import { DesignDocument, toDesignDocument } from "kzkt/design/format/document";
+import { FormatError } from "kzkt/design/format/errors";
 import {
   DESIGN_SCHEMA,
   LAYOUT_SCHEMA,
@@ -9,12 +7,13 @@ import {
   oldestReadable,
   schemaLine,
   WORKLOAD_SCHEMA,
-} from "@/design/format/migrate";
-import { parseDesignText, parseVersionedText, toDesignText } from "@/design/format/text";
+} from "kzkt/design/format/migrate";
+import { parseDesignText, parseVersionedText, toDesignText } from "kzkt/design/format/text";
+import { describe, expect, it } from "vitest";
 
 import { MAXIMAL } from "./maximal";
 
-import type { VersionedSchema } from "@/design/format/migrate";
+import type { VersionedSchema } from "kzkt/design/format/migrate";
 
 /**
  * `docs/FORMAT.md` §8. Files in this format live in repositories that outlive

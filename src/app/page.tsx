@@ -1,13 +1,13 @@
 import Link from "next/link";
 
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { FolderOpen, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { DesignList } from "@/components/designs/design-list";
-import { listDesigns } from "@/design/storage/designs";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
 import { currentUser } from "@/shared/infra/auth";
+import { listDesigns } from "@/storage/design/designs";
 
 interface StatProps {
   label: string;

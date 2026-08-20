@@ -1,9 +1,8 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { createSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { createSeedDesign } from "@/design/new-design";
-
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 const designWith = (overrides: Partial<Design>): Design => ({
   ...createSeedDesign(() => crypto.randomUUID(), "Fixed"),

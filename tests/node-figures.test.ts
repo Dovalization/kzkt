@@ -4,8 +4,8 @@ import { statusBadgeGroupsFor, statusBadgesFor } from "@/board/node-badges";
 import { bodyRowsFor } from "@/board/node-figures";
 import { iconScaleFor, rowIconFor } from "@/render/type-icons";
 
-import type { Archetype } from "@/registry/component";
-import type { Finding, NodeState } from "@/simulation/output";
+import type { Archetype } from "kzkt/registry/component";
+import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
  * Which figures a card shows, and in what order.

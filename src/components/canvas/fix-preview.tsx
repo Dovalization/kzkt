@@ -2,6 +2,14 @@
 
 import { cloneElement, useState } from "react";
 
+import { applyCommand } from "kzkt/design/commands";
+import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { nodeById } from "kzkt/design/lookup";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { compareSolves } from "kzkt/simulation/solve-diff";
+import { solve } from "kzkt/simulation/solver";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,14 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { applyCommand } from "@/design/commands";
-import { FixUnreachable, resolveFixForFinding } from "@/design/fix";
-import { nodeById } from "@/design/lookup";
 import { isVisibleChange, signedFixed } from "@/shared/lib/format";
-import { ruleContext } from "@/simulation/rules/context";
-import { collectFindings, compareFindings } from "@/simulation/rules/findings-pipeline";
-import { compareSolves } from "@/simulation/solve-diff";
-import { solve } from "@/simulation/solver";
 
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
@@ -27,13 +28,13 @@ import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
-import type { Design, EdgePatch } from "@/design/design";
-import type { Command } from "@/design/history";
-import type { ComponentDef } from "@/registry/component";
-import type { Rule } from "@/registry/rule";
-import type { Finding, FindingSubject } from "@/simulation/output";
-import type { FindingsComparison } from "@/simulation/rules/findings-pipeline";
-import type { SolveComparison } from "@/simulation/solve-diff";
+import type { Design, EdgePatch } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Rule } from "kzkt/registry/rule";
+import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
+import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactElement } from "react";
 
 /**
@@ -130,7 +131,7 @@ const describeEdgePatch = (patch: EdgePatch, target: string): string => {
  * without knowing what a `Command` is. Deliberately narrower than
  * `design-diff.tsx`'s `describeChanges`: that one reads a structural DIFF, whose
  * `edgesChanged` carries only the field NAMES that moved, not their values
- * (`EdgePatch` is minimal by construction — `src/design/diff.ts` — so there is
+ * (`EdgePatch` is minimal by construction — `design/diff.ts` — so there is
  * no "from" to show). A fix's own `Command` already carries the exact new
  * value, so describing it directly says more than re-deriving a diff would.
  */

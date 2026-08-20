@@ -1,5 +1,5 @@
-import type { Edge } from "@/design/design";
-import type { EdgeState } from "@/simulation/output";
+import type { Edge } from "kzkt/design/design";
+import type { EdgeState } from "kzkt/simulation/output";
 
 /**
  * WHICH marks an edge carries, in the order they are drawn.

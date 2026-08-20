@@ -1,7 +1,7 @@
 import { nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
-import type { ComponentDef } from "@/registry/component";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * Where a node's ports are, and how big a target each one is.

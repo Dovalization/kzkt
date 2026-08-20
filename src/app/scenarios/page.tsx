@@ -1,8 +1,9 @@
 import Link from "next/link";
 
+import { loadScenarioRegistry } from "kzkt/registry/loader";
+
 import { sceneHref } from "@/app/scenes";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
-import { loadScenarioRegistry } from "@/registry/loader";
 
 import type { Metadata } from "next";
 

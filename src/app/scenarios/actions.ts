@@ -1,21 +1,21 @@
 "use server";
 
+import { Design } from "kzkt/design/design";
+import { Attempt } from "kzkt/scenario/attempt";
+import { WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { Design } from "@/design/design";
-import * as designs from "@/design/storage/designs";
-import { Attempt } from "@/scenario/attempt";
-import * as attempts from "@/scenario/storage/attempts";
 import { currentUser } from "@/shared/infra/auth";
 import { fail, type Result, succeed, unauthorized } from "@/shared/utils/result";
-import { WorkloadSpec } from "@/simulation/workload";
+import * as designs from "@/storage/design/designs";
+import * as attempts from "@/storage/scenario/attempts";
 
 /**
  * Scenario continuity and attempts, as Server Actions.
  *
  * The split from `@/app/designs/actions.ts` mirrors the storage split
- * (`design/storage/designs.ts`'s scenario functions vs.
- * `scenario/storage/attempts.ts`) rather than duplicating it: this file is
+ * (`storage/design/designs.ts`'s scenario functions vs.
+ * `storage/scenario/attempts.ts`) rather than duplicating it: this file is
  * the session half for both, the same way `designs/actions.ts` is for a named
  * design.
  */
@@ -54,7 +54,7 @@ export async function getScenarioProgress(
 
 /**
  * Debounced from the client on every change to the design or workload — the
- * cloud-backed sibling of what `design/storage/autosave.ts`'s `startAutosave`
+ * cloud-backed sibling of what `storage/design/autosave.ts`'s `startAutosave`
  * did for the local draft. `design`/`workload` are `unknown` for the reason
  * every Server Action input is: a client is not a trust boundary.
  */

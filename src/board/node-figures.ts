@@ -6,9 +6,9 @@ import {
   formatUtilisation,
 } from "@/shared/lib/format";
 
-import type { Archetype } from "@/registry/component";
-import type { NodeStatus } from "@/shared/lib/primitives";
-import type { NodeState } from "@/simulation/output";
+import type { NodeStatus } from "kzkt/primitives";
+import type { Archetype } from "kzkt/registry/component";
+import type { NodeState } from "kzkt/simulation/output";
 
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.

@@ -1,11 +1,10 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { SolveInput } from "@/simulation/output";
+import type { Design, Edge } from "kzkt/design/design";
+import type { SolveInput } from "kzkt/simulation/output";
 
 /**
  * `EdgeState.callerWaitMs`, and whether it is honest.

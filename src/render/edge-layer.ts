@@ -15,9 +15,9 @@ import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./
 import { PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
-import type { Design } from "@/design/design";
-import type { Severity } from "@/registry/rule";
-import type { EdgeState, Finding, SolveResult } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { Severity } from "kzkt/registry/rule";
+import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Edges, their flow and their arrowheads.

@@ -1,20 +1,19 @@
-import { describe, expect, it } from "vitest";
-
-import { loadComponentRegistry } from "@/registry/loader";
-import { checkSupersession } from "@/registry/validate";
-import { ruleContext } from "@/simulation/rules/context";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { checkSupersession } from "kzkt/registry/validate";
+import { ruleContext } from "kzkt/simulation/rules/context";
 import {
   collectFindings,
   compareFindings,
   evaluateRules,
   worstFindingBySubject,
-} from "@/simulation/rules/findings-pipeline";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
+} from "kzkt/simulation/rules/findings-pipeline";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
 
-import type { Design, Edge } from "@/design/design";
-import type { Matcher, Rule } from "@/registry/rule";
-import type { Finding } from "@/simulation/output";
+import type { Design, Edge } from "kzkt/design/design";
+import type { Matcher, Rule } from "kzkt/registry/rule";
+import type { Finding } from "kzkt/simulation/output";
 
 /**
  * Rules to findings, and both lists ranked as one.

@@ -8,8 +8,8 @@ import {
   X,
 } from "lucide-react";
 
-import type { Severity } from "@/registry/rule";
-import type { NodeStatus } from "@/shared/lib/primitives";
+import type { NodeStatus } from "kzkt/primitives";
+import type { Severity } from "kzkt/registry/rule";
 import type { SVGProps } from "react";
 
 /** Keyed on both a `NodeStatus` and a fault label, exactly like `BY_STATUS`/`FIGURE_ICON`

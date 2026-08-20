@@ -1,6 +1,5 @@
+import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
-
-import { isK8sWorkload, parseManifests } from "@/design/kubernetes-import/manifest";
 
 /**
  * Manifest reading, Phase 8 step 0. A manifest set is untrusted, user-supplied

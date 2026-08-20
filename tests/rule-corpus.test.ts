@@ -1,13 +1,12 @@
+import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry, loadRuleRegistry } from "@/registry/loader";
-import { ruleContext } from "@/simulation/rules/context";
-import { evaluateRules } from "@/simulation/rules/findings-pipeline";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design, Edge } from "kzkt/design/design";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * The shipped rules, against designs built to trip them and the same designs

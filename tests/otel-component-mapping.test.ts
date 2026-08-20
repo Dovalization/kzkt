@@ -1,6 +1,5 @@
+import { dependencyMappingFor } from "kzkt/design/otel-import/component-mapping";
 import { describe, expect, it } from "vitest";
-
-import { dependencyMappingFor } from "@/design/otel-import/component-mapping";
 
 /**
  * Dependency mapping, Phase 10 step 2. `db.system`/`messaging.system` are a

@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 
-import type { ParamSpec } from "@/registry/component";
+import type { ParamSpec } from "kzkt/registry/component";
 import type { ReactNode } from "react";
 
 type ParamValue = number | string | boolean;

@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
+import { applyCommands } from "kzkt/design/commands";
+import { Design } from "kzkt/design/design";
+import { createSeedDesign } from "kzkt/design/new-design";
+import { revertCommand } from "kzkt/design/revert";
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { applyCommands } from "@/design/commands";
-import { Design } from "@/design/design";
-import { createSeedDesign } from "@/design/new-design";
-import { revertCommand } from "@/design/revert";
-import { isSaveFailure, saveDesign } from "@/design/storage/designs";
+import { getPrisma } from "@/shared/infra/prisma";
+import { isSaveFailure, saveDesign } from "@/storage/design/designs";
 import {
   appendHistory,
   commandsSince,
@@ -15,11 +17,9 @@ import {
   listHistory,
   type NewHistoryEntry,
   revertPlan,
-} from "@/design/storage/history";
-import { loadComponentRegistry } from "@/registry/loader";
-import { getPrisma } from "@/shared/infra/prisma";
+} from "@/storage/design/history";
 
-import type { Command } from "@/design/history";
+import type { Command } from "kzkt/design/history";
 
 /**
  * The persisted history, against a real Postgres — same gate as

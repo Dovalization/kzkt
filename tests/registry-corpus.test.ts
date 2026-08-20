@@ -1,10 +1,13 @@
+import { Archetype, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
+import {
+  loadComponentRegistry,
+  loadRuleRegistry,
+  loadScenarioRegistry,
+} from "kzkt/registry/loader";
+import { parseComponentFile, parseRuleFile, parseScenarioFile } from "kzkt/registry/yaml";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
-import { Archetype, SOLVER_FIELD_DOMAIN } from "@/registry/component";
-import { loadComponentRegistry, loadRuleRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { parseComponentFile, parseRuleFile, parseScenarioFile } from "@/registry/yaml";
 
 /**
  * The registry files are the test corpus, so they have to stay valid.

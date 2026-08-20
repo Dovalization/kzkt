@@ -1,7 +1,6 @@
+import { inferEdges } from "kzkt/design/kubernetes-import/edges";
+import { parseManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
-
-import { inferEdges } from "@/design/kubernetes-import/edges";
-import { parseManifests } from "@/design/kubernetes-import/manifest";
 
 /**
  * Edge inference, Phase 8 step 2. Every fixture is a full manifest bundle

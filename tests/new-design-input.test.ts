@@ -1,6 +1,5 @@
+import { NewDesign, newDesignFrom } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
-
-import { NewDesign, newDesignFrom } from "@/design/new-design";
 
 /**
  * The boundary a Server Action parses at.

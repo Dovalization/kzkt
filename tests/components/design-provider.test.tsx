@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
+import { createSeedDesign } from "kzkt/design/new-design";
+
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { toast } from "@/components/ui/toast";
-import { createSeedDesign } from "@/design/new-design";
 
 /**
  * `dispatch`/`undo`/`redo`/`setWorkload` no-op on a read-only store — proven

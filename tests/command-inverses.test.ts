@@ -1,10 +1,9 @@
+import { applyCommand } from "kzkt/design/commands";
+import { Command as CommandSchema } from "kzkt/design/history";
 import { describe, expect, it } from "vitest";
 
-import { applyCommand } from "@/design/commands";
-import { Command as CommandSchema } from "@/design/history";
-
-import type { Design, Edge, Group, NodeInstance } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design, Edge, Group, NodeInstance } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /**
  * Phase 15's central property: apply a command, apply its inverse, and land on

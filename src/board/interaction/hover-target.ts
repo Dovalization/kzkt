@@ -1,13 +1,14 @@
+import { edgeById, nodeById } from "kzkt/design/lookup";
+
 import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { edgeById, nodeById } from "@/design/lookup";
 
 import type { Hovered } from "@/board/hovered";
-import type { Design } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * A hit, turned into hover state — which means resolving where the thing IS.

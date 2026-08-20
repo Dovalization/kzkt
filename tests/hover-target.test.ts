@@ -1,3 +1,4 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { edgeAnchors, edgeApexPoint } from "@/board/edge-geometry";
@@ -7,11 +8,10 @@ import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { pickAt } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
-import { loadComponentRegistry } from "@/registry/loader";
 
 import type { BoardShowing } from "@/board/picking";
 import type { Point } from "@/board/projection";
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * A hit, turned into hover state.

@@ -1,6 +1,5 @@
+import { parseTraces } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
-
-import { parseTraces } from "@/design/otel-import/trace";
 
 /**
  * Trace reading, Phase 10 step 0. A trace export is untrusted, user-supplied

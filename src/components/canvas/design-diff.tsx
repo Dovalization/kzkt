@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 
+import { diffDesigns, isEmptyDiff } from "kzkt/design/diff";
+import { designAt } from "kzkt/design/store";
+import { compareSolves } from "kzkt/simulation/solve-diff";
+import { solve } from "kzkt/simulation/solver";
 import { GitCompare } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { diffDesigns, isEmptyDiff } from "@/design/diff";
-import { designAt } from "@/design/store";
 import {
   formatErrorRate,
   formatLatency,
@@ -15,8 +17,6 @@ import {
   roundedLatencyMs,
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { compareSolves } from "@/simulation/solve-diff";
-import { solve } from "@/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -24,9 +24,9 @@ import { edgeLabel, nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
-import type { Design } from "@/design/design";
-import type { DesignDiff } from "@/design/diff";
-import type { ComponentDef } from "@/registry/component";
+import type { Design } from "kzkt/design/design";
+import type { DesignDiff } from "kzkt/design/diff";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * Two points in the log, one pinned workload, side by side.

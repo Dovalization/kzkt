@@ -2,8 +2,8 @@ import { GroupPanel } from "@/components/canvas/inspector/group-panel";
 
 import { canvasHarness, NODE } from "./harness";
 
-import type { Group } from "@/design/design";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Group } from "kzkt/design/design";
 
 /**
  * A group's own panel: rename, tag, and add or remove member nodes.

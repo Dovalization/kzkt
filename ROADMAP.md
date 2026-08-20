@@ -1287,6 +1287,39 @@ filtering the held out of its move.
 
 `rebasedPatch` is untouched, with its caller and its tests, for the third phase running.
 
+### Phase 22 — the engine moves into a package of its own
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-22.md`.
+
+`simulation`, `registry`, `scenario`, `design` and the registry corpus relocate to
+`packages/kzkt/`, which carries Apache-2.0 while the root carries AGPL-3.0. After this,
+"which licence covers this file" is answered by which directory it is in — no manifest, no
+build step to consult. 560 imports across 184 files, and the test counts are identical
+either side: 1312, 194, 74.
+
+**The scoping's boundary was wrong, and the mistake is worth keeping.** It said `shared/lib`
+and `shared/utils` move, resting on the ESLint fence — those folders are pure, and the fence
+has enforced that for three phases. **The fence proves purity, and purity is not the
+question.** Of seven modules, exactly one has a consumer inside a moving context:
+`primitives.ts`. `cn.ts` is `clsx` for React class names; `result.ts` is the Server Action
+shape; `colours`, `format`, `initials` and `component-icons` are read only by the frame. An
+engine has no class names.
+
+**`storage/` could not move, and the milestone already said so in its own step 1.** Those
+folders import `@prisma/client` and the app's Prisma singleton, and step 1's acceptance is
+that an app import inside the package fails the build. The two halves of the scoping
+contradicted each other; the acceptance criterion is the half that was right. They are
+`src/storage/design/` and `src/storage/scenario/` now.
+
+Three questions were filed for the gate and all three were inputs to step 0 — the failure
+`docs/MILESTONE-19.md`'s postscript named, made again. Answered in the milestone.
+
+The fence moved with the code and was checked the same day by a deliberate violation, per
+the standing convention. Two repo-wide rules had to learn the new shape: vitest's `node`
+project was collecting `zod`'s own test suite out of `packages/kzkt/node_modules`, and the
+comment-path rule found twelve comments pointing at moved files — which is exactly what it
+is for.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

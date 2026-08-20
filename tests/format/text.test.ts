@@ -1,13 +1,11 @@
-import { describe, expect, it } from "vitest";
-
-import { canonicalDesignForm } from "@/design/canonical-form";
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
 import {
   fromDesignDocument,
   toDesignDocument,
   toLayoutDocument,
   toWorkloadDocument,
-} from "@/design/format/document";
-import { FormatError } from "@/design/format/errors";
+} from "kzkt/design/format/document";
+import { FormatError } from "kzkt/design/format/errors";
 import {
   parseDesignText,
   parseLayoutText,
@@ -15,15 +13,16 @@ import {
   toDesignText,
   toLayoutText,
   toWorkloadText,
-} from "@/design/format/text";
-import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
+} from "kzkt/design/format/text";
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
 
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
-import type { Design } from "@/design/design";
-import type { PositionMap } from "@/design/format/positions";
-import type { ParsedDocument } from "@/design/format/text";
+import type { Design } from "kzkt/design/design";
+import type { PositionMap } from "kzkt/design/format/positions";
+import type { ParsedDocument } from "kzkt/design/format/text";
 
 /**
  * A document ↔ the bytes on disk. `docs/FORMAT.md` §4.1 and §4.7 are what these

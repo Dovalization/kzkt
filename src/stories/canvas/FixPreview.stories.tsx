@@ -3,9 +3,9 @@ import { rules } from "@/components/canvas/registry";
 
 import { canvasHarness, designScene, findingsFor } from "./harness";
 
-import type { Rule } from "@/registry/rule";
-import type { Finding } from "@/simulation/output";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Rule } from "kzkt/registry/rule";
+import type { Finding } from "kzkt/simulation/output";
 
 /**
  * What a rule's fix would actually do, before you take it.

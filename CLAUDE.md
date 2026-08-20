@@ -18,44 +18,44 @@ a number against reality.
 
 ## Documents
 
-| File                    | Authority                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.                       |
-| the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel.                  |
-| `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                                   |
-| `docs/FORMAT.md`        | **The file format, normatively.** Public API — read before changing what a file says.           |
-| `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                                       |
-| `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                                          |
-| `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                                      |
-| `docs/MILESTONE-1.md`   | Phase 1 in detail — tasks and acceptance criteria. Closed.                                      |
-| `docs/MILESTONE-2.md`   | Phase 2 in detail — retries and the fixed point. Closed.                                        |
-| `docs/MILESTONE-3.md`   | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                  |
-| `docs/MILESTONE-4.md`   | Phase 4 in detail — a scenario as a loadable problem. Closed.                                   |
-| `docs/MILESTONE-4.5.md` | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                          |
-| `docs/MILESTONE-5.md`   | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                      |
-| `docs/MILESTONE-6.md`   | Phase 6 in detail — group authoring. Closed.                                                    |
-| `docs/MILESTONE-7.md`   | Phase 7 in detail — async latency semantics. Closed.                                            |
-| `docs/MILESTONE-8.md`   | Phase 8 in detail — import from Kubernetes manifests. Closed.                                   |
-| `docs/MILESTONE-9.md`   | Phase 9 in detail — account required, end of local-only mode. Closed.                           |
-| `docs/MILESTONE-10.md`  | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                  |
-| `docs/MILESTONE-11.md`  | Phase 11 in detail — a richer registry, and the first free rule. Closed.                        |
-| `docs/MILESTONE-12.md`  | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
-| `docs/MILESTONE-13.md`  | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
-| `docs/MILESTONE-14.md`  | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
-| `docs/MILESTONE-15.md`  | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
-| `docs/MILESTONE-16.md`  | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
-| `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
-| `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
-| `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
-| `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. Built, at the gate.                  |
-| `docs/MILESTONE-20.md`  | Phase 20 in detail — multiplayer comes out. Closed.                                             |
-| `docs/MILESTONE-21.md`  | Phase 21 in detail — the document forgets the room. Closed.                                     |
-| `docs/MILESTONE-22.md`  | Phase 22 in detail — the engine moves into a package. Scoped, not started.                      |
-| `docs/MILESTONE-23.md`  | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
-| `docs/scoping/`         | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
-| `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
-| `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
-| `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
+| File                      | Authority                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `docs/strategic-ddd.md`   | **Canonical for structure.** Contexts, subdomains, context map, glossary.                       |
+| the context folders       | **Canonical for the schema.** Each context owns its types; there is no barrel.                  |
+| `docs/SCHEMA.md`          | How the schema works and why. Read before changing the types.                                   |
+| `docs/FORMAT.md`          | **The file format, normatively.** Public API — read before changing what a file says.           |
+| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options.                                       |
+| `ROADMAP.md`              | **Sequencing and status.** Phases, and what is locked.                                          |
+| `DEVLOG.md`               | Narrative log, one entry per phase. Written as it happens.                                      |
+| `docs/MILESTONE-1.md`     | Phase 1 in detail — tasks and acceptance criteria. Closed.                                      |
+| `docs/MILESTONE-2.md`     | Phase 2 in detail — retries and the fixed point. Closed.                                        |
+| `docs/MILESTONE-3.md`     | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                  |
+| `docs/MILESTONE-4.md`     | Phase 4 in detail — a scenario as a loadable problem. Closed.                                   |
+| `docs/MILESTONE-4.5.md`   | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                          |
+| `docs/MILESTONE-5.md`     | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                      |
+| `docs/MILESTONE-6.md`     | Phase 6 in detail — group authoring. Closed.                                                    |
+| `docs/MILESTONE-7.md`     | Phase 7 in detail — async latency semantics. Closed.                                            |
+| `docs/MILESTONE-8.md`     | Phase 8 in detail — import from Kubernetes manifests. Closed.                                   |
+| `docs/MILESTONE-9.md`     | Phase 9 in detail — account required, end of local-only mode. Closed.                           |
+| `docs/MILESTONE-10.md`    | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                  |
+| `docs/MILESTONE-11.md`    | Phase 11 in detail — a richer registry, and the first free rule. Closed.                        |
+| `docs/MILESTONE-12.md`    | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
+| `docs/MILESTONE-13.md`    | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
+| `docs/MILESTONE-14.md`    | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
+| `docs/MILESTONE-15.md`    | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
+| `docs/MILESTONE-16.md`    | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
+| `docs/MILESTONE-17.md`    | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
+| `docs/MILESTONE-18.md`    | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
+| `docs/GIT-NATIVE.md`      | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
+| `docs/MILESTONE-19.md`    | Phase 19 in detail — the file format, which is public API. Built, at the gate.                  |
+| `docs/MILESTONE-20.md`    | Phase 20 in detail — multiplayer comes out. Closed.                                             |
+| `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                     |
+| `docs/MILESTONE-22.md`    | Phase 22 in detail — the engine moves into a package. Closed.                                   |
+| `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
+| `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
+| `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
+| `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
+| `docs/pixi-notes.md`      | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —
@@ -128,7 +128,7 @@ disagreement, it's rework.
     action is not what this bans. The import flow's own sessionStorage handoff was
     read this way and then turned out not to need the exception at all: with both
     ends behind a session, `/import` hands its design straight to `createDesignFrom`
-    and the relay was deleted. `scenario/storage/pending-attempt.ts` is the shape
+    and the relay was deleted. `storage/scenario/pending-attempt.ts` is the shape
     that survives, bridging an attempt across the OAuth round trip. Same for
     non-Design UI state — which panel is
     open, theme, and the like. The test: would this storage let someone use the tool
@@ -161,7 +161,7 @@ disagreement, it's rework.
   inspector, the panels, the findings list, the header. `globals.css` is the whole
   palette and **a token that is another token's value is written as one**: there is one
   red (`--destructive`, which `--status-saturated` reads), one amber, one dim grey, one
-  bright canvas cyan. `shared/lib/colours.ts` maps a MEANING to a token and
+  bright canvas cyan. `src/shared/lib/colours.ts` maps a MEANING to a token and
   `TEXT_TONE`/`BACKGROUND_TONE`/`BORDER_TONE`/`RING_TONE` map a token to the class that
   paints it — plain `Record<Tone, string>`, so a token added to `Tone` fails to compile
   until all four paint it. `cva` is for variant components (`ui/button.tsx`,
@@ -234,31 +234,41 @@ subdomains and draws the context map; this is the shape on disk. There is no `se
 folder: Next _is_ the server, and `import "server-only"` marks that boundary better than a
 directory name.
 
+**Two trees, and the split is the licence.** Everything under `packages/kzkt/` is
+Apache-2.0 and everything else is AGPL-3.0, so which licence covers a file follows from
+where it is — see the README. The app depends on the package; nothing goes the other way,
+and the ESLint fence proves it.
+
 ```
-src/
+packages/kzkt/                                     ← Apache-2.0, imported as `kzkt/…`
+  registry/      components/ rules/ scenarios/ — *.yaml, compiled at build time
+  src/
+    simulation/  solver/ rules/ workload output solve-diff critical-path
+                 cache.ts                          ← impure: memoises
+    design/      the document — commands, diff, integrity, canonical form, history, format
+                 store.ts                          ← impure: zustand
+    scenario/    scenario slo attempt findings-gate
+    registry/    ComponentDef, Rule + loader yaml validate generated
+    primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
+
+src/                                               ← AGPL-3.0
   app/           routes, layouts, server actions   ← global CSS lives here, only here
   components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
-
-  simulation/    solver/ rules/ workload output solve-diff critical-path
-                 cache.ts                          ← impure: memoises
-  design/        the document — commands, diff, integrity, canonical form, history
-                 store.ts  storage/                ← impure: zustand, IndexedDB, Prisma
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
   render/        Pixi — draws a resolved BoardViewState and nothing else
-  scenario/      scenario slo attempt findings-gate
-                 storage/                          ← impure: IndexedDB
-  registry/      ComponentDef, Rule + loader yaml validate generated
-
-  shared/  lib/    this app's vocabulary — primitives, format, palette
+  storage/       design/ scenario/                 ← impure whole: Prisma, sessionStorage
+  shared/  lib/    the frame's vocabulary — colours, format, initials, icons
            utils/  liftable anywhere — result, cn
            infra/  talks to the outside — env, prisma, auth
   stories/       Storybook — design-system/ ui/ canvas/ app/, plus two helpers
   proxy.ts       Next 16 middleware
-registry/        components/ rules/ scenarios/ — *.yaml, compiled at build time
 prisma/          schema.prisma + migrations
 .storybook/      main.ts preview.tsx stubs/ — see below
 ```
+
+`board/` looks like it belongs in the package and does not: it is pure and fenced, but it
+is canvas geometry, and a CLI has no camera.
 
 **`src/stories/` is the visual reference, and it mounts the real app.**
 `canvas/harness.tsx` wraps a story in `CanvasProviders` over a scene seeded from
@@ -290,7 +300,9 @@ ROOT, because a custom property is substituted where it is DECLARED, so
 becomes guaranteed-invalid, and the system tail never gets its turn either.
 
 **Every context is pure except at four named seams.** `storage/`, `interaction/`,
-`store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole. The
+`store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole.
+`storage/` is app-side whole since Phase 22: it speaks Prisma, and an engine that depends
+on the app's database singleton is a subdirectory rather than a package. The
 fence in `eslint.config.ts` marks the impure side by exclusion rather than marking the pure
 side, for two reasons: the pure side is the overwhelming majority, and this way it **fails
 closed** — a new file dropped in a context is fenced by default and has to earn its way
@@ -328,7 +340,7 @@ matches nothing enforces nothing, silently.
 - Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file
   deliberately does not duplicate the API surface
-- No `any` in any context — `board/ design/ registry/ scenario/ shared/ simulation/`.
+- No `any` in any context — `board/ shared/` and everything in the package.
   `strict: true`, plus `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` — stricter than Next's template, deliberately
 - Zod is canonical for anything parsed from outside the process — registry YAML,
@@ -347,7 +359,7 @@ matches nothing enforces nothing, silently.
 - The solver emits a `Derivation` per node from the start — equation, named terms,
   contributing edges. Not just the final number. Retrofitting means re-running
   instrumented, by which point trace and computation have drifted apart
-- Prefer editing `registry/` over inventing new fixtures; it's the corpus, and
+- Prefer editing `packages/kzkt/registry/` over inventing new fixtures; it's the corpus, and
   `tests/registry-corpus.test.ts` guards it. The one exception is deliberately
   malformed files, which live in `tests/fixtures/broken/` — a corpus that fails to
   load is not a corpus. Note the `examples/` folder the design docs
@@ -366,7 +378,7 @@ matches nothing enforces nothing, silently.
 - Do not copy code from `another project` — no LICENSE, all rights reserved.
   The aesthetic and the architectural pattern are fine; the code is not
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
-- Do not hardcode components, rules or scenarios. Everything loads from `registry/`
+- Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12
 - Do not build `proxy.ts` from `@/auth` — it carries the Prisma adapter and the edge
   runtime cannot run it. Use `@/auth.config`. This builds clean and fails on deploy

@@ -1,13 +1,13 @@
+import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
-import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { Design } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const SCENARIOS = loadScenarioRegistry();

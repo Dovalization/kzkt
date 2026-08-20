@@ -1,3 +1,4 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
@@ -6,9 +7,8 @@ import { NODE_FOOTPRINT } from "@/board/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
-import { loadComponentRegistry } from "@/registry/loader";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();

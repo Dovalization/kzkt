@@ -1,5 +1,5 @@
 import type { BadgeLevel } from "@/board/node-badges";
-import type { Severity } from "@/registry/rule";
+import type { Severity } from "kzkt/registry/rule";
 
 /**
  * What colour means what, as theme tokens rather than values.

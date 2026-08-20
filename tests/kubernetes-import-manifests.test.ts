@@ -1,13 +1,12 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { assertDesignIntegrity } from "kzkt/design/integrity";
+import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { assertDesignIntegrity } from "@/design/integrity";
-import { importManifests } from "@/design/kubernetes-import/import-manifests";
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 
 /**
  * `importManifests`, Phase 8 step 3. The property that matters most

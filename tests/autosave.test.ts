@@ -1,9 +1,9 @@
+import { createSeedDesign } from "kzkt/design/new-design";
+import { createDesignStore, type PersistedRow } from "kzkt/design/store";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSeedDesign } from "@/design/new-design";
-import { type AutosaveDocument, startAutosave } from "@/design/storage/autosave";
-import { createDesignStore, type PersistedRow } from "@/design/store";
-import { createDefaultWorkload } from "@/simulation/workload";
+import { type AutosaveDocument, startAutosave } from "@/storage/design/autosave";
 
 /**
  * What a save would have assigned: the positions it was handed, stamped.

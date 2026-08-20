@@ -1,7 +1,7 @@
 // Imported for its side effect: evaluating the module validates every registry
 // document, so a malformed one fails during prerender rather than lazily at the
 // first solve. Nothing on this route reads a registry export directly.
-import "@/registry/loader";
+import "kzkt/registry/loader";
 
 import { notFound } from "next/navigation";
 
@@ -11,10 +11,10 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { HistoryPanel } from "@/components/canvas/history-panel";
 import { SharePanel } from "@/components/canvas/share-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { getDesign, getDesignAccess } from "@/design/storage/designs";
-import { historyWindow } from "@/design/storage/history";
-import { designRoleFor } from "@/design/storage/permissions";
 import { currentUser } from "@/shared/infra/auth";
+import { getDesign, getDesignAccess } from "@/storage/design/designs";
+import { historyWindow } from "@/storage/design/history";
+import { designRoleFor } from "@/storage/design/permissions";
 
 import type { Metadata } from "next";
 

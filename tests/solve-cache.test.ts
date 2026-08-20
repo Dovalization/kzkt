@@ -1,11 +1,10 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { createSolveCache } from "kzkt/simulation/cache";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { createSolveCache } from "@/simulation/cache";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design } from "@/design/design";
-import type { SolveInput } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { SolveInput } from "kzkt/simulation/output";
 
 const REGISTRY = loadComponentRegistry();
 

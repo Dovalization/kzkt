@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { sceneHref } from "@/app/scenes";
 import { DesignList } from "@/components/designs/design-list";
 import { NewDesignButton } from "@/components/designs/new-design-button";
-import { listDesigns } from "@/design/storage/designs";
 import { currentUser } from "@/shared/infra/auth";
+import { listDesigns } from "@/storage/design/designs";
 
 import type { Metadata } from "next";
 

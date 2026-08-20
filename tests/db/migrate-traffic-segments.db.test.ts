@@ -8,7 +8,7 @@ import {
   planMigration,
 } from "../../scripts/migrate-traffic-segments";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * Integration tests against a real Postgres — `pnpm dev:up` then

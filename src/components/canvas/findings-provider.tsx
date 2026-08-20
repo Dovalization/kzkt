@@ -2,15 +2,15 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { shouldWithholdFindings } from "@/scenario/findings-gate";
-import { ruleContext } from "@/simulation/rules/context";
-import { collectFindings } from "@/simulation/rules/findings-pipeline";
+import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 
-import type { Finding } from "@/simulation/output";
+import type { Finding } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**

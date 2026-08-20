@@ -4,7 +4,7 @@ coverage/
 pnpm-lock.yaml
 
 # Generated — the codegen and prettier would fight over the formatting forever.
-src/registry/generated.ts
+packages/kzkt/src/registry/generated.ts
 
 # Built Storybook, written here so the app can serve it at `/storybook`. It is
 # generated on every build, so formatting it is undone within seconds — and its

@@ -21,9 +21,9 @@ import { isFailing } from "@/shared/lib/format";
 
 import { PALETTE, themeColour } from "./theme";
 
-import type { Design } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { Finding, NodeState, SolveResult } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Everything on the board that is not the board: nodes, their faces, the edges

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 
+import { readWriteSegmentsFrom, simpleWorkloadFrom } from "kzkt/simulation/workload";
 import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { readWriteSegmentsFrom, simpleWorkloadFrom } from "@/simulation/workload";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -18,8 +18,8 @@ import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
-import type { TrafficSegment, WorkloadSpec } from "@/simulation/workload";
-import type { SimpleWorkload } from "@/simulation/workload";
+import type { TrafficSegment, WorkloadSpec } from "kzkt/simulation/workload";
+import type { SimpleWorkload } from "kzkt/simulation/workload";
 
 /**
  * Where a traffic segment comes from.

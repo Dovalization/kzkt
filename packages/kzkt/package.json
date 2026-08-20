@@ -1,0 +1,20 @@
+{
+  "name": "kzkt",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The KZKT engine: the solver, the rule matcher, the registry schema and the design format.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./design/*": "./src/design/*.ts",
+    "./registry/*": "./src/registry/*.ts",
+    "./scenario/*": "./src/scenario/*.ts",
+    "./simulation/*": "./src/simulation/*.ts",
+    "./primitives": "./src/primitives.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0",
+    "zod": "^4.1.13",
+    "zustand": "^5.0.8"
+  }
+}

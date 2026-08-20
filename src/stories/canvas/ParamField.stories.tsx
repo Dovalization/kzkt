@@ -5,8 +5,8 @@ import { components } from "@/components/canvas/registry";
 
 import { Section } from "../design-system/scaffold";
 
-import type { ParamSpec } from "@/registry/component";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ParamSpec } from "kzkt/registry/component";
 
 /**
  * One editable property of a node, whatever kind it is.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { highlightedNodeIds } from "@/render/group-layer";
 
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 
 /**
  * Which nodes `renderNodes` paints as selected. Pure, so it is tested here even

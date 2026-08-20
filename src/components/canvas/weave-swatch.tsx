@@ -2,7 +2,7 @@
 
 import { READ_DASH, WRITE_DASH } from "@/render/flow-dashes";
 
-import type { TrafficSegmentKind } from "@/simulation/workload";
+import type { TrafficSegmentKind } from "kzkt/simulation/workload";
 
 interface WeaveSwatchProps {
   kind: TrafficSegmentKind;

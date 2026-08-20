@@ -1,4 +1,4 @@
-import type { Archetype, ComponentDef } from "@/registry/component";
+import type { Archetype, ComponentDef } from "kzkt/registry/component";
 
 /**
  * Which mark a component type wears, as a NAME rather than a drawing.

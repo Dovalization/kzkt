@@ -1,10 +1,9 @@
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
 import { describe, expect, it } from "vitest";
 
-import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
-import { shouldWithholdFindings } from "@/scenario/findings-gate";
-
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * The gate, tested where it can be: on the predicate rather than on the tree.

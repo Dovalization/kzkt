@@ -1,0 +1,645 @@
+import { solve } from "kzkt/simulation/solver";
+import { exceedance, isWaitEligible } from "kzkt/simulation/solver/edge";
+import { queueingFactor, resolveCapacity } from "kzkt/simulation/solver/node";
+
+import { applyCommands } from "./commands";
+import { edgeById, nodeById } from "./lookup";
+
+import type { Design, Edge, NodeInstance } from "./design";
+import type { Command } from "./history";
+import type { ComponentDef, SolverField } from "kzkt/registry/component";
+import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
+import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
+
+/**
+ * Thrown only for "the search exhausted its bound without clearing". Every
+ * other throw here means a rule declares a `fix` shape this file was never
+ * taught to build — an authoring bug. A caller resolving a fix on a user's
+ * behalf (`fix-preview.tsx`) has to tell the two apart: one is a message worth
+ * showing, the other is a bug worth crashing loudly over.
+ */
+export class FixUnreachable extends Error {}
+
+const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
+  if (field.startsWith("from."))
+    return { endpoint: "from", bareField: field.slice("from.".length) };
+  if (field.startsWith("to.")) return { endpoint: "to", bareField: field.slice("to.".length) };
+  return { bareField: field };
+};
+
+/**
+ * The raw predicate `match` already states for `field`. Only meaningful when a
+ * fix derives its clearing value from `match` itself — a fix with a `valueFrom`
+ * names a field the rule's `match` need not mention at all.
+ *
+ * `Record<string, unknown>` rather than a typed lookup because `field` is an
+ * author-supplied string, not a literal known ahead of time.
+ */
+const predicateValueFor = (rule: Rule, field: string): unknown => {
+  const { match } = rule;
+  const { endpoint, bareField } = parseFieldPath(field);
+
+  if (match.kind === "node") {
+    if (endpoint) {
+      throw new Error(
+        `resolveFix: "${rule.id}" is node-kind, so "${field}" cannot name an edge endpoint`,
+      );
+    }
+    return (match.where.node as Record<string, unknown>)[bareField];
+  }
+
+  if (match.kind !== "edge") {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s match is a "${match.kind}" composition — fixes are not resolved through all/any/none yet`,
+    );
+  }
+
+  const edgeWhere = match.where.edge as Record<string, unknown>;
+  if (!endpoint) return edgeWhere[bareField];
+
+  const endpointPredicate = edgeWhere[endpoint] as { node?: Record<string, unknown> } | undefined;
+  if (!endpointPredicate?.node) {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s match states no "${endpoint}" clause to read "${field}" from`,
+    );
+  }
+  return endpointPredicate.node[bareField];
+};
+
+/**
+ * The nearest value that stops the rule's own `match` matching — never one
+ * invented beyond what the rule committed to. For a DISCRETE field only:
+ * `eq: 3` is cleared by 4, `gt: 3` by 3 itself.
+ */
+const clearingValueFor = (value: unknown, field: string): number => {
+  const bounds: NumericPredicate =
+    typeof value === "number" || (typeof value === "object" && value !== null)
+      ? (value as NumericPredicate)
+      : (() => {
+          throw new Error(
+            `resolveFix: "${field}" is not a NumericPredicate in this rule's own match`,
+          );
+        })();
+
+  const asComparison = typeof bounds === "number" ? { eq: bounds } : bounds;
+  if (asComparison.eq !== undefined) return asComparison.eq + 1;
+  if (asComparison.gt !== undefined) return asComparison.gt;
+
+  throw new Error(
+    `resolveFix: "${field}"'s predicate isn't a shape this mechanism can clear yet (only eq/gt are handled)`,
+  );
+};
+
+/**
+ * The threshold a rule's own `match` states. For a CONTINUOUS field, where
+ * there is no next value to step to — `utilisation` is a ratio, so the
+ * threshold itself is all a search can aim under.
+ */
+const thresholdFor = (value: unknown, field: string): number => {
+  if (typeof value !== "object" || value === null) {
+    throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
+  }
+  const bounds = value as Exclude<NumericPredicate, number>;
+  if (bounds.gte !== undefined) return bounds.gte;
+  if (bounds.gt !== undefined) return bounds.gt;
+
+  throw new Error(
+    `resolveFix: "${field}"'s predicate isn't a shape this mechanism can invert yet (only gte/gt are handled)`,
+  );
+};
+
+/**
+ * `capacityFrom`'s own effectiveRps formula (`simulation/solver/node.ts`),
+ * replayed for a hypothetical `replicas`/`shardCount` rather than a node's
+ * declared ones.
+ *
+ * The `shardCount > 1` guard is load-bearing, not tidiness: capping
+ * `evenKeyRps` unconditionally — as an earlier version did — pins an unsharded
+ * component at one replica's worth of capacity for any `replicas` beyond 1,
+ * since `min(replicas, 1)` is `1`. `datastore.hot-partition` cannot exercise
+ * that gap, which is how it shipped unnoticed.
+ */
+const effectiveRpsFor = (
+  resolved: ResolvedCapacity,
+  replicas: number,
+  shardCount: number,
+): number => {
+  const { keySkew } = resolved.sharding;
+  const evenShare = 1 / shardCount;
+  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
+  const nominalRps = replicas * resolved.rpsPerReplica;
+  const evenKeyRps =
+    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
+  return evenKeyRps / (shardCount * hottestShardShare);
+};
+
+/**
+ * The smallest integer `n ≥ from` for which `clears(n)` holds, given
+ * `clears` is monotonic — false up to some point, true from then on, which
+ * every capacity-based fix in this file satisfies: more replicas never
+ * makes latency or utilisation worse. Doubles to find an upper bound, then
+ * bisects within it — local and pure, no `solve()` anywhere in it, unlike
+ * the search `docs/MILESTONE-13.md` scopes for `solve.retry-storm`.
+ * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
+ * a fix genuinely out of capacity's reach, not a failure of the search.
+ */
+const smallestClearing = (
+  from: number,
+  clears: (candidate: number) => boolean,
+  giveUpAt: number,
+): number | undefined => {
+  if (clears(from)) return from;
+
+  const upperBound = (candidate: number): number =>
+    candidate >= giveUpAt || clears(candidate) ? candidate : upperBound(candidate * 2);
+  const upper = upperBound(from * 2);
+  if (!clears(upper)) return undefined;
+
+  const bisect = (low: number, high: number): number => {
+    if (high - low <= 1) return high;
+    const mid = Math.floor((low + high) / 2);
+    return clears(mid) ? bisect(low, mid) : bisect(mid, high);
+  };
+  return bisect(from, upper);
+};
+
+/** High enough that reaching it means out of capacity's reach, not gave up early. */
+const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
+
+/**
+ * What a capacity search concluded. The param key travels with the shard count
+ * rather than being re-derived at the command site, because its existence is
+ * what allowed the search to propose a shard move at all.
+ */
+interface CapacityFix {
+  replicas: number;
+  shard?: { paramKey: string; count: number };
+}
+
+/**
+ * The param key that feeds a solver field on this component, or `undefined`.
+ *
+ * A `setParam` names a PARAM key, and `affects` is the only thing saying which
+ * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
+ * `stream.log`, whose dial is `partitions`, and since `overriddenCapacity`
+ * walks only declared keys it would write a param nobody reads — a fix that
+ * reports success and changes nothing.
+ */
+const paramKeyAffecting = (
+  component: ComponentDef | undefined,
+  field: SolverField,
+): string | undefined =>
+  component?.params.find((spec) => spec.kind === "number" && (spec.affects ?? []).includes(field))
+    ?.key;
+
+/**
+ * The smallest capacity that clears, in the shape every capacity-based fix here
+ * shares: unbounded if the node is not sharded, `replicas` alone below the
+ * leader bound, `replicas = shardCount = N` jointly past it — raising
+ * `shardCount` moves `hottestShardShare` too, so the two cannot be searched
+ * independently. `clearsAt` is the only thing that differs between fixes.
+ *
+ * Without a `shardParamKey` the joint branch has no command to issue, so the
+ * honest answer past the leader bound is that no fix is within reach.
+ */
+const smallestClearingCapacity = (
+  rule: Rule,
+  subjectId: string,
+  shardCount: number,
+  shardParamKey: string | undefined,
+  clearsAt: (replicas: number, atShardCount: number) => boolean,
+): CapacityFix => {
+  const noFixWithinReach = (): Error =>
+    new FixUnreachable(
+      `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
+    );
+
+  if (shardCount <= 1) {
+    const unbounded = smallestClearing(
+      1,
+      (n) => clearsAt(n, shardCount),
+      CAPACITY_SEARCH_GIVE_UP_AT,
+    );
+    if (unbounded === undefined) throw noFixWithinReach();
+    return { replicas: unbounded };
+  }
+
+  const belowLeaderBound = smallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
+  if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
+
+  if (shardParamKey === undefined) throw noFixWithinReach();
+
+  const joint = smallestClearing(shardCount + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
+  if (joint === undefined) throw noFixWithinReach();
+  return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
+};
+
+/**
+ * Everything a value source may read, gathered once.
+ *
+ * Passed whole rather than positionally because the five resolvers below each
+ * need a different four of these six, and a `solution` landing where an `input`
+ * was meant is the kind of mistake five same-shaped parameter lists invite.
+ */
+interface FixContext {
+  rule: Rule;
+  subject: FindingSubject;
+  design: Design;
+  components: ReadonlyMap<string, ComponentDef>;
+  solution: SolveResult;
+  input: SolveInput;
+}
+
+/** The edge a finding named, or a throw. */
+const edgeNamedBy = (design: Design, edgeId: string): Edge => {
+  const edge = edgeById(design, edgeId);
+  if (!edge) {
+    throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
+  }
+  return edge;
+};
+
+/**
+ * The edge a `valueFrom` was pointed at, and the node on the receiving end of
+ * it — which is the node every edge-subject fix actually changes.
+ *
+ * `valueSource` only shapes the message, so a rule that pairs one of the three
+ * with a node subject is told which one it was.
+ */
+const edgeSubjectFor = (
+  context: FixContext,
+  valueSource: string,
+): { edge: Edge; toNode: NodeInstance } => {
+  const { rule, subject, design } = context;
+
+  if (subject.kind !== "edge") {
+    throw new Error(`resolveFix: "${rule.id}"'s ${valueSource} value source needs an edge subject`);
+  }
+
+  const edge = edgeNamedBy(design, subject.id);
+  const toNode = nodeById(design, edge.to.node);
+  if (!toNode) {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.node}", which is not in this design`,
+    );
+  }
+
+  return { edge, toNode };
+};
+
+/**
+ * The minimum `replicas` — and, past the leader bound, `shardCount` too — that
+ * brings a node's `utilisation` under the threshold its rule states.
+ *
+ * Reading the solved `offeredRps` once is safe because it is
+ * upstream-determined, not inflated by this node's own saturation.
+ * `docs/MILESTONE-13.md` has the derivation, and why capacity can never clear
+ * the `skewPenalty` conjunct.
+ */
+const capacityForUtilisation = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, solution } = context;
+
+  if (subject.kind !== "node") {
+    throw new Error(
+      `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
+    );
+  }
+  const node = nodeById(design, subject.id);
+  if (!node) {
+    throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
+  }
+  const offeredRps = solution.nodes[subject.id]?.offeredRps;
+  if (offeredRps === undefined) {
+    throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
+  }
+
+  const threshold = thresholdFor(predicateValueFor(rule, "utilisation"), "utilisation");
+  const component = components.get(node.component);
+  const resolved = resolveCapacity(node, component);
+  const clearsAt = (replicas: number, atShardCount: number): boolean =>
+    offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < threshold;
+
+  return smallestClearingCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    paramKeyAffecting(component, "shardCount"),
+    clearsAt,
+  );
+};
+
+/**
+ * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * `shardCount` too — that brings the edge's own `timeoutRate` under the
+ * threshold its rule states. Searched rather than inverted: every stage is easy
+ * to evaluate forward, hard to invert as one expression, and the composition
+ * stays monotonic (`docs/MILESTONE-13.md`).
+ *
+ * The three guards below all protect one assumption — that the solved
+ * `offeredRps` stays true across every candidate searched.
+ */
+const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, solution } = context;
+
+  const { edge, toNode } = edgeSubjectFor(context, "capacityForTimeoutRate");
+
+  if (edge.retry !== undefined) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — a declared retry makes its offered load depend on the very capacity this fix would change`,
+    );
+  }
+  if (typeof edge.timeoutMs !== "number") {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — its timeoutMs is declared per segment, not as one uniform value`,
+    );
+  }
+  const timeoutMs = edge.timeoutMs;
+
+  const hasDownstreamWait = design.edges.some(
+    (candidate) => candidate.from.node === toNode.id && isWaitEligible(candidate),
+  );
+  if (hasDownstreamWait) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${toNode.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
+    );
+  }
+
+  const offeredRps = solution.nodes[toNode.id]?.offeredRps;
+  if (offeredRps === undefined) {
+    throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);
+  }
+
+  const threshold = thresholdFor(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
+  const resolved = resolveCapacity(toNode, components.get(toNode.component));
+
+  // `walkNode`'s own congestion multiplier and bounded-queue drain cap
+  // (`graph.ts`), replayed for a candidate. `shedAbove` still applies: a
+  // shedding node's SERVED rate sets the operating point, as in the real walk.
+  const clearsAt = (replicas: number, atShardCount: number): boolean => {
+    const effectiveRps = effectiveRpsFor(resolved, replicas, atShardCount);
+    if (effectiveRps <= 0) return false;
+    const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
+    const congestion = queueingFactor(servedRps / effectiveRps);
+    const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
+    const nodeP99 = Math.min(
+      resolved.serviceTimeMs.p99 * congestion,
+      resolved.serviceTimeMs.p99 + drainMs,
+    );
+    const nodeP50 = Math.min(
+      resolved.serviceTimeMs.p50 * congestion,
+      resolved.serviceTimeMs.p50 + drainMs,
+    );
+    return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
+  };
+
+  return smallestClearingCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    paramKeyAffecting(components.get(toNode.component), "shardCount"),
+    clearsAt,
+  );
+};
+
+/**
+ * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
+ * `shardCount` too — that brings the edge's own `amplification` under the
+ * threshold its rule states.
+ *
+ * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
+ * fixed-point output with no local formula to search instead, so a candidate is
+ * evaluated by building the design this fix would produce and solving it.
+ * `docs/MILESTONE-13.md` has why the other two fixes' preconditions do not
+ * apply here, and why an unsettled solve never counts as clearing.
+ */
+const capacitySearch = (context: FixContext): CapacityFix => {
+  const { rule, subject, design, components, input } = context;
+
+  const { toNode } = edgeSubjectFor(context, "capacitySearch");
+
+  const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
+  const component = components.get(toNode.component);
+  const resolved = resolveCapacity(toNode, component);
+  const shardParamKey = paramKeyAffecting(component, "shardCount");
+
+  const clearsAt = (replicas: number, atShardCount: number): boolean => {
+    const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
+    if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shardCount) {
+      commands.push({
+        op: "setParam",
+        nodeId: toNode.id,
+        key: shardParamKey,
+        value: atShardCount,
+      });
+    }
+    const { design: candidateDesign } = applyCommands(design, commands);
+    const candidateSolution = solve({ ...input, design: candidateDesign }, { components });
+    if (candidateSolution.outcome !== "settled") return false;
+
+    const amplification = candidateSolution.edges[subject.id]?.amplification;
+    return amplification !== undefined && amplification < threshold;
+  };
+
+  return smallestClearingCapacity(
+    rule,
+    subject.id,
+    resolved.sharding.shardCount,
+    shardParamKey,
+    clearsAt,
+  );
+};
+
+/**
+ * The edge's `to` node's own DECLARED `serviceTimeMs`, never solved state: a
+ * saturated downstream service's solved p99 is exactly what this rule fires on,
+ * so a timeout derived from it would be "however slow it is while broken".
+ */
+const downstreamServiceTime = (
+  context: FixContext,
+  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
+): number => {
+  const { components } = context;
+  const { toNode } = edgeSubjectFor(context, "downstreamServiceTime");
+
+  const resolved = resolveCapacity(toNode, components.get(toNode.component));
+  return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
+};
+
+/** The node or edge a fix mutates, resolved from one subject of the fired finding. */
+const resolveMutationTarget = (
+  context: FixContext,
+  field: string,
+): { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string } => {
+  const { rule, subject, design } = context;
+  const { endpoint } = parseFieldPath(field);
+
+  if (rule.match.kind === "node") {
+    if (subject.kind !== "node") {
+      throw new Error(`resolveFix: "${rule.id}" is node-kind but its finding named an edge`);
+    }
+    return { kind: "node", nodeId: subject.id };
+  }
+
+  if (subject.kind !== "edge") {
+    throw new Error(`resolveFix: "${rule.id}" is edge-kind but its finding named a node`);
+  }
+  if (!endpoint) return { kind: "edge", edgeId: subject.id };
+
+  const edge = edgeNamedBy(design, subject.id);
+  return { kind: "node", nodeId: endpoint === "from" ? edge.from.node : edge.to.node };
+};
+
+/** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */
+const capacityFor = (
+  context: FixContext,
+  valueFrom: NonNullable<Fix["valueFrom"]>,
+): CapacityFix => {
+  switch (valueFrom.kind) {
+    case "capacityForUtilisation":
+      return capacityForUtilisation(context);
+    case "capacityForTimeoutRate":
+      return capacityForTimeoutRate(context);
+    case "capacitySearch":
+      return capacitySearch(context);
+    default:
+      // `downstreamServiceTime` is the only remaining kind, and it names
+      // `timeoutMs` rather than `replicas`.
+      throw new Error(
+        `resolveFix: "${context.rule.id}" fixes "replicas" from a "${valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+      );
+  }
+};
+
+/**
+ * What a fix on a node changes. `replicas` is the only node field any shipped
+ * rule names, and a capacity search may raise `shardCount` with it when the
+ * leader bound puts the answer past what replicas alone can reach.
+ */
+const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
+  const { rule } = context;
+  const { bareField } = parseFieldPath(fix.field);
+
+  if (bareField !== "replicas") {
+    throw new Error(
+      `resolveFix: "${rule.id}" fixes node field "${bareField}", which resolveFix cannot build a command for yet`,
+    );
+  }
+
+  // No `valueFrom` is Tier 1a: the clearing value comes straight off this
+  // rule's own `match` threshold.
+  if (fix.valueFrom === undefined) {
+    const stated = predicateValueFor(rule, fix.field);
+    return [{ op: "setReplicas", nodeId, replicas: clearingValueFor(stated, fix.field) }];
+  }
+
+  const capacity = capacityFor(context, fix.valueFrom);
+  const commands: Command[] = [{ op: "setReplicas", nodeId, replicas: capacity.replicas }];
+  if (capacity.shard) {
+    commands.push({
+      op: "setParam",
+      nodeId,
+      key: capacity.shard.paramKey,
+      value: capacity.shard.count,
+    });
+  }
+  return commands;
+};
+
+/** What a fix on an edge changes, by the field it names. */
+const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonly Command[] => {
+  const { rule } = context;
+  const { bareField } = parseFieldPath(fix.field);
+
+  switch (bareField) {
+    case "mode": {
+      const stated = predicateValueFor(rule, fix.field);
+      if (stated !== "sync" && stated !== "async") {
+        throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
+      }
+      return [{ op: "patchEdge", edgeId, patch: { mode: stated === "sync" ? "async" : "sync" } }];
+    }
+
+    case "fanout": {
+      const stated = predicateValueFor(rule, fix.field);
+      return [{ op: "patchEdge", edgeId, patch: { fanout: clearingValueFor(stated, fix.field) } }];
+    }
+
+    case "timeoutMs": {
+      if (!fix.valueFrom) {
+        throw new Error(
+          `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
+        );
+      }
+      if (fix.valueFrom.kind !== "downstreamServiceTime") {
+        throw new Error(
+          `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
+        );
+      }
+      return [
+        {
+          op: "patchEdge",
+          edgeId,
+          patch: { timeoutMs: downstreamServiceTime(context, fix.valueFrom) },
+        },
+      ];
+    }
+
+    default:
+      throw new Error(
+        `resolveFix: "${rule.id}" fixes edge field "${bareField}", which resolveFix cannot build a command for yet`,
+      );
+  }
+};
+
+export const resolveFix = (
+  rule: Rule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
+  input: SolveInput,
+): readonly Command[] => {
+  const { fix } = rule;
+  if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
+
+  const context: FixContext = { rule, subject, design, components, solution, input };
+  const target = resolveMutationTarget(context, fix.field);
+
+  return target.kind === "node"
+    ? nodeFixCommands(context, fix, target.nodeId)
+    : edgeFixCommands(context, fix, target.edgeId);
+};
+
+/**
+ * `resolveFix` for every subject one finding names, as the single `Command`
+ * that applying "the fix" for that finding actually is.
+ *
+ * One rule firing on four edges is one claim, so it is one history entry —
+ * `batch`, rather than N edits a single undo would only half reverse.
+ * Flattened before deduplicating because `resolveFix` returns more than one
+ * command for a single subject when the leader bound forces `shardCount` to
+ * move too, and two subjects can resolve to the identical `setReplicas`.
+ */
+export const resolveFixForFinding = (
+  rule: Rule,
+  finding: Pick<Finding, "subjects">,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDef>,
+  solution: SolveResult,
+  input: SolveInput,
+): Command => {
+  const seen = new Set<string>();
+  const commands = finding.subjects
+    .flatMap((subject) => resolveFix(rule, subject, design, components, solution, input))
+    .filter((command) => {
+      const key = JSON.stringify(command);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  const [only, ...rest] = commands;
+  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s finding named no subjects`);
+  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands };
+};

@@ -86,7 +86,7 @@ export default defineConfig([
     "coverage/**",
     "node_modules/**",
     "next-env.d.ts",
-    "src/registry/generated.ts",
+    "packages/kzkt/src/registry/generated.ts",
     // Built Storybook. It lives under `public/` so the app can serve it at
     // `/storybook`, which puts a few megabytes of minified bundle inside the
     // linted tree — every rule here fires on it, none of them usefully.
@@ -205,24 +205,24 @@ export default defineConfig([
      * Contexts arrive one commit at a time; a glob matching nothing enforces
      * nothing, so each is added to `files` as it is created and checked by a
      * deliberate violation the same day.
+     *
+     * Most of these live in `packages/kzkt/` since Phase 22, where the package
+     * boundary does part of the same job — the package cannot import the app,
+     * because the app is not a dependency of it. The fence still earns its keep
+     * inside: `store.ts` and `cache.ts` are impure leaves a directory boundary
+     * cannot describe, and `shared/lib` stayed behind in the app entirely.
      */
-    files: [
-      "src/shared/**/*.ts",
-      "src/simulation/**/*.ts",
-      "src/registry/**/*.ts",
-      "src/design/**/*.ts",
-      "src/scenario/**/*.ts",
-      "src/board/**/*.ts",
-    ],
+    files: ["src/shared/**/*.ts", "src/board/**/*.ts", "packages/kzkt/src/**/*.ts"],
     ignores: [
-      // The named impure side. Two folder globs and two filename conventions,
-      // patterned rather than per-file so the list cannot rot into an inventory.
+      // The named impure side. Folder globs and filename conventions, patterned
+      // rather than per-file so the list cannot rot into an inventory.
       "src/*/storage/**",
       "src/*/interaction/**",
       "src/*/store.ts",
-      "src/*/cache.ts",
       "src/shared/infra/**",
-      "src/shared/ui/**",
+      "packages/kzkt/src/*/store.ts",
+      "packages/kzkt/src/*/cache.ts",
+      "packages/kzkt/src/registry/generated.ts",
     ],
     rules: fence(
       {
@@ -279,14 +279,7 @@ export default defineConfig([
   },
   {
     // No `any` where the numbers live.
-    files: [
-      "src/board/**/*.ts",
-      "src/design/**/*.ts",
-      "src/registry/**/*.ts",
-      "src/scenario/**/*.ts",
-      "src/shared/**/*.ts",
-      "src/simulation/**/*.ts",
-    ],
+    files: ["src/board/**/*.ts", "src/shared/**/*.ts", "packages/kzkt/src/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "error" },
   },
 ]);

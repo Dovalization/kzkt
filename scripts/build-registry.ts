@@ -1,6 +1,6 @@
 /**
- * Walks `registry/{components,rules,scenarios}/*.yaml`, validates every file
- * against the canonical Zod schema, and emits `src/registry/generated.ts`.
+ * Walks `packages/kzkt/registry/{components,rules,scenarios}/*.yaml`, validates every file
+ * against the canonical Zod schema, and emits `packages/kzkt/src/registry/generated.ts`.
  *
  * Run via: pnpm build:registry (also chained into predev + prebuild).
  *
@@ -33,11 +33,11 @@ import {
   validateComponent,
   validateRule,
   validateScenario,
-} from "../src/registry/validate";
-import { parseYamlDocument } from "../src/registry/yaml";
+} from "../packages/kzkt/src/registry/validate";
+import { parseYamlDocument } from "../packages/kzkt/src/registry/yaml";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUTPUT_FILE = join(ROOT, "src", "registry", "generated.ts");
+const OUTPUT_FILE = join(ROOT, "packages", "kzkt", "src", "registry", "generated.ts");
 
 const SOURCES = [
   { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: validateComponent },
@@ -57,7 +57,7 @@ const SOURCES = [
  * no scenarios in it is a registry with no scenarios, not a broken checkout.
  */
 const readDirectory = (dir: string) => {
-  const path = join(ROOT, "registry", dir);
+  const path = join(ROOT, "packages", "kzkt", "registry", dir);
   if (!existsSync(path)) return [];
 
   return readdirSync(path)

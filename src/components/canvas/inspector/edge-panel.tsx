@@ -1,10 +1,11 @@
 "use client";
 
+import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "kzkt/simulation/solver";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
-import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "@/simulation/solver";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
@@ -14,9 +15,9 @@ import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { Readout } from "./readout";
 
-import type { Edge, EdgePatch, RetryPolicy } from "@/design/design";
-import type { EdgeState } from "@/simulation/output";
-import type { TrafficSegment } from "@/simulation/workload";
+import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
+import type { EdgeState } from "kzkt/simulation/output";
+import type { TrafficSegment } from "kzkt/simulation/workload";
 
 interface EdgePanelProps {
   edge: Edge;

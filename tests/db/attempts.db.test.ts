@@ -1,12 +1,12 @@
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { type Attempt, solveInputOf } from "kzkt/scenario/attempt";
+import { solve } from "kzkt/simulation/solver";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createScenarioSeedDesign } from "@/design/new-design";
-import { getScenarioDesign, saveScenarioDesign } from "@/design/storage/designs";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { type Attempt, solveInputOf } from "@/scenario/attempt";
-import { loadAttempts, recordAttempt } from "@/scenario/storage/attempts";
 import { getPrisma } from "@/shared/infra/prisma";
-import { solve } from "@/simulation/solver";
+import { getScenarioDesign, saveScenarioDesign } from "@/storage/design/designs";
+import { loadAttempts, recordAttempt } from "@/storage/scenario/attempts";
 
 /**
  * Integration tests against a real Postgres — `tests/db/designs.db.test.ts`'s

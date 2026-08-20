@@ -1,15 +1,15 @@
 import { render, screen } from "@testing-library/react";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { IssuesPanel } from "@/components/canvas/issues-panel";
-import { createScenarioSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * The behaviour the gate leans on, carried over from the popover this replaced.

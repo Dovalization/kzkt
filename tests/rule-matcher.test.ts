@@ -1,13 +1,12 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { isEmpty, matchSubjects } from "kzkt/simulation/rules/matcher";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { ruleContext } from "@/simulation/rules/context";
-import { isEmpty, matchSubjects } from "@/simulation/rules/matcher";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { Matcher } from "@/registry/rule";
+import type { Design, Edge } from "kzkt/design/design";
+import type { Matcher } from "kzkt/registry/rule";
 
 /**
  * Set algebra. The leaves have their own suite; nothing here is about whether a

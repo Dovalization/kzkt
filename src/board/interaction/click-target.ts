@@ -1,10 +1,11 @@
+import { groupById } from "kzkt/design/lookup";
+
 import { groupMemberNodeIds } from "@/board/layout";
 import { selectGroup, selectNodes, toggledNode } from "@/board/store";
-import { groupById } from "@/design/lookup";
 
 import type { Point } from "@/board/projection";
 import type { Gesture, Selection } from "@/board/store";
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * What a pointer-down on a node or a group does to selection and the drag

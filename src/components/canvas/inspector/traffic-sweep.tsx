@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 
+import { solve } from "kzkt/simulation/solver";
+import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+
 import { Button } from "@/components/ui/button";
 import { formatUtilisation } from "@/shared/lib/format";
-import { solve } from "@/simulation/solver";
-import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "@/simulation/traffic-sweep";
 
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";

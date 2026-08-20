@@ -1,0 +1,58 @@
+import { Design } from "kzkt/design/design";
+import { WorkloadSpec } from "kzkt/simulation/workload";
+import { z } from "zod";
+
+import type { SolveInput } from "kzkt/simulation/output";
+
+/**
+ * A reader's answer to a scenario, frozen at the moment they submitted it.
+ *
+ * Here beside `slo.ts` and `findings-gate.ts` rather than with the code that
+ * stores it: those three are what a scenario MEANS — what it grades, what it
+ * withholds, and what finishing one produces — and none of them cares where the
+ * bytes end up. `lib/attempts.ts` is the half that knows about IndexedDB, and
+ * it takes a slot string without knowing a scenario exists.
+ *
+ * An attempt is a design, never a result.
+ *
+ * Phase 3.5 settled this for history — you store designs, never numbers — and
+ * `solve()` being pure is what makes it safe: a stored design with its pinned
+ * inputs re-solves to the figures it had at submission. Storing the output
+ * instead would create the first place in this app where a saved number and a
+ * computed one could disagree, and the saved one would be the one nobody
+ * recomputes to check.
+ *
+ * `registryVersion` rides along for the one case purity does not cover. The
+ * design re-solves against whatever the registry says TODAY, so a component
+ * whose capacity moved changes what a past attempt means — silently, because
+ * nothing stored is wrong. Keeping the hash makes that detectable rather than
+ * invisible; nothing reads it yet, and it costs a string.
+ *
+ * `submittedAt` is epoch milliseconds rather than an ISO string: it sorts as a
+ * number and carries no timezone to be misread. It arrives as data because
+ * invariant 1 forbids reading a clock here — the caller stamps it, the
+ * same way `idFactory` is a parameter rather than a `crypto.randomUUID()` call.
+ */
+export const Attempt = z.object({
+  design: Design,
+  workload: WorkloadSpec,
+  trafficFactor: z.number().nonnegative(),
+  registryVersion: z.string(),
+  submittedAt: z.number().int().nonnegative(),
+});
+export type Attempt = z.infer<typeof Attempt>;
+
+/**
+ * The solve input an attempt was submitted with.
+ *
+ * The round trip the storage exists to make possible: hand this to `solve()`
+ * and the numbers are the ones the reader saw. `SolveInput` is a plain
+ * interface rather than a schema — nothing parses solver output — so the stored
+ * shape mirrors it here instead of extending it.
+ */
+export const solveInputOf = (attempt: Attempt): SolveInput => ({
+  design: attempt.design,
+  workload: attempt.workload,
+  registryVersion: attempt.registryVersion,
+  trafficFactor: attempt.trafficFactor,
+});

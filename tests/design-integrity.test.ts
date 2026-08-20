@@ -1,14 +1,13 @@
-import { describe, expect, it } from "vitest";
-
 import {
   assertDesignIntegrity,
   DesignIntegrityError,
   findIntegrityProblems,
-} from "@/design/integrity";
-import { createSeedDesign } from "@/design/new-design";
-import { loadComponentRegistry } from "@/registry/loader";
+} from "kzkt/design/integrity";
+import { createSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 const REGISTRY = loadComponentRegistry();
 

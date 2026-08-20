@@ -1,5 +1,5 @@
-import type { Design } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * One design and one workload that state every optional field, because the

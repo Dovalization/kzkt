@@ -1,4 +1,4 @@
-import { loadScenarioRegistry } from "@/registry/loader";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 
 import type { CanvasScene } from "@/app/scenes";
 

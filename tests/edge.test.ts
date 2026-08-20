@@ -1,5 +1,3 @@
-import { describe, expect, it } from "vitest";
-
 import {
   attemptMultiplier,
   attenuateResidual,
@@ -16,9 +14,10 @@ import {
   normalCdf,
   normalQuantile,
   residualFailure,
-} from "@/simulation/solver/edge";
+} from "kzkt/simulation/solver/edge";
+import { describe, expect, it } from "vitest";
 
-import type { Edge } from "@/design/design";
+import type { Edge } from "kzkt/design/design";
 
 /**
  * Direct tests of one edge's arithmetic, isolated from the load/failure

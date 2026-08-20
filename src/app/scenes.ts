@@ -1,6 +1,6 @@
-import type { Design } from "@/design/design";
-import type { HistoryEntry } from "@/design/history";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { HistoryEntry } from "kzkt/design/history";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * The scenes, and where each one lives.

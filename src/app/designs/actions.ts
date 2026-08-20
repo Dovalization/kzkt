@@ -3,21 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
+import { Design } from "kzkt/design/design";
+import { Command } from "kzkt/design/history";
+import { NewDesign, newDesignFrom } from "kzkt/design/new-design";
+import { WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { Design } from "@/design/design";
-import { Command } from "@/design/history";
-import { NewDesign, newDesignFrom } from "@/design/new-design";
-import * as designs from "@/design/storage/designs";
-import * as history from "@/design/storage/history";
-import { designRoleFor } from "@/design/storage/permissions";
 import { findUserByEmail } from "@/shared/infra/accounts";
 import { currentUser } from "@/shared/infra/auth";
 import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
-import { WorkloadSpec } from "@/simulation/workload";
+import * as designs from "@/storage/design/designs";
+import * as history from "@/storage/design/history";
+import { designRoleFor } from "@/storage/design/permissions";
 
-import type { PersistedRow } from "@/design/store";
+import type { PersistedRow } from "kzkt/design/store";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
 const DesignId = z.string().min(1);

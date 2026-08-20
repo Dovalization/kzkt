@@ -1,8 +1,7 @@
+import { forSegment, mergeBySegment } from "kzkt/simulation/solver/by-segment";
 import { describe, expect, it } from "vitest";
 
-import { forSegment, mergeBySegment } from "@/simulation/solver/by-segment";
-
-import type { RetryPolicy } from "@/design/design";
+import type { RetryPolicy } from "kzkt/design/design";
 
 /**
  * The write half of the `bySegment` shape, which had no tests because it

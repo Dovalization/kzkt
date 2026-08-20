@@ -1,10 +1,9 @@
+import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { gradeSlos } from "kzkt/scenario/slo";
+import { solve } from "kzkt/simulation/solver";
+import { segmentEntryRatesFrom } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
-
-import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "@/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { gradeSlos } from "@/scenario/slo";
-import { solve } from "@/simulation/solver";
-import { segmentEntryRatesFrom } from "@/simulation/workload";
 
 /**
  * The scenario, solved end to end, against numbers worked out by hand.

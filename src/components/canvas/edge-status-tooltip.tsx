@@ -2,12 +2,12 @@
 
 import { type RefObject } from "react";
 
+import { edgeById } from "kzkt/design/lookup";
+import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { RotateCwFadingClock } from "lucide-react";
 
-import { edgeById } from "@/design/lookup";
 import { MODE_COLOUR, SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
-import { worstFindingBySubject } from "@/simulation/rules/findings-pipeline";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";

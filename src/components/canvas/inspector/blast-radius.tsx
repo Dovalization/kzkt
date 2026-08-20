@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 
+import { compareSolves, type SolveComparison } from "kzkt/simulation/solve-diff";
+import { solve } from "kzkt/simulation/solver";
+
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatRps, isVisibleChange, signed, signedFixed } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { compareSolves, type SolveComparison } from "@/simulation/solve-diff";
-import { solve } from "@/simulation/solver";
 
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
@@ -16,8 +17,8 @@ import { useSolution, useSolveInput } from "../solution-provider";
 import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
-import type { Design, NodeInstance } from "@/design/design";
-import type { NodeImpact } from "@/simulation/solve-diff";
+import type { Design, NodeInstance } from "kzkt/design/design";
+import type { NodeImpact } from "kzkt/simulation/solve-diff";
 
 /**
  * Interrogation rather than advisory: you ask, and the board answers.

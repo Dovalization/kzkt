@@ -1,14 +1,13 @@
+import { isSecretShaped, refuseSecretKeys } from "kzkt/design/format/checks";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { FormatError } from "kzkt/design/format/errors";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
-
-import { isSecretShaped, refuseSecretKeys } from "@/design/format/checks";
-import { toDesignDocument } from "@/design/format/document";
-import { FormatError } from "@/design/format/errors";
-import { parseDesignText, toDesignText } from "@/design/format/text";
-import { loadComponentRegistry } from "@/registry/loader";
 
 import { MAXIMAL } from "./maximal";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * `docs/FORMAT.md` §4.8 — nothing in this format may hold a secret.

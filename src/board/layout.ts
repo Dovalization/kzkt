@@ -1,7 +1,7 @@
 import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
-import type { Design, Group, NodeInstance } from "@/design/design";
+import type { Design, Group, NodeInstance } from "kzkt/design/design";
 
 /**
  * A position for every node, because `design.layout` is sparse and drawing is

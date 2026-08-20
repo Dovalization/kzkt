@@ -1,8 +1,7 @@
+import { entryServiceFor, inferEdges, invocationCountsFor } from "kzkt/design/otel-import/edges";
 import { describe, expect, it } from "vitest";
 
-import { entryServiceFor, inferEdges, invocationCountsFor } from "@/design/otel-import/edges";
-
-import type { OtelSpan } from "@/design/otel-import/trace";
+import type { OtelSpan } from "kzkt/design/otel-import/trace";
 
 /**
  * Edge inference, Phase 10 step 1. A span's parent, when that parent belongs

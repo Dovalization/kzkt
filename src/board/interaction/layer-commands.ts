@@ -2,8 +2,8 @@ import { placedNodes } from "@/board/layout";
 
 import { moveTo } from "./move-command";
 
-import type { Design } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /**
  * Restacking a selection: which nodes paint in front of which.

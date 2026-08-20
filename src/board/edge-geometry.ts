@@ -1,8 +1,8 @@
 import { portAnchors } from "./port-geometry";
 
 import type { Point, WorldRect } from "./projection";
-import type { Edge } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
+import type { Edge } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * Where an edge runs, on the ground.

@@ -1,8 +1,7 @@
+import { inferDependencies } from "kzkt/design/otel-import/dependencies";
 import { describe, expect, it } from "vitest";
 
-import { inferDependencies } from "@/design/otel-import/dependencies";
-
-import type { OtelSpan } from "@/design/otel-import/trace";
+import type { OtelSpan } from "kzkt/design/otel-import/trace";
 
 /**
  * Dependency inference, Phase 10 step 3. A datastore or a broker usually has

@@ -7,9 +7,14 @@ have to be told to trust.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. Fourth slice of the arc in `docs/GIT-NATIVE.md`.
-Depends on Phase 19, because moving `design/format/` after it exists is one move and
-moving it before would be two.
+**Scoped 2026-08-19; amended and shipped 2026-08-20.** Fourth slice of the arc in
+`docs/GIT-NATIVE.md`. Depended on Phase 19, because moving `design/format/` after it exists
+is one move and moving it before would be two.
+
+**The scoping's boundary was wrong in three places and the amendment is below.** Three
+questions were also filed for the gate that are inputs to step 0 rather than things the
+work teaches — the failure `docs/MILESTONE-19.md`'s postscript names. They are answered
+here.
 
 ## Why this is a phase and not a step
 
@@ -37,15 +42,77 @@ was verified rather than recalled: `simulation`, `registry`, `design` and `scena
 import from each other and from `shared`, and from nothing else. The impure files inside
 them are true leaves; nothing pure imports them.
 
-**Moves** — `shared/lib`, `shared/utils`, `simulation`, `registry`, `design`, `scenario`,
-minus the named impure side.
+**Moves** — `simulation`, `registry`, `scenario` minus `storage/`, `design` minus
+`storage/`, `shared/lib/primitives.ts`, and the `registry/` YAML corpus.
 
-**Stays** — `app`, `components`, `render`, `board`, `realtime`, `shared/infra`,
-`shared/ui`, and every `storage/`, `interaction/`, `store.ts` and `cache.ts`.
+**Stays** — `app`, `components`, `render`, `board`, `shared/infra`, the rest of
+`shared/lib`, `shared/utils`, and both `storage/` folders.
 
 `board/` is the one that looks like it should move and does not. It is pure and fenced,
 but it is canvas geometry — projection, picking, layout — and nothing in the package
 imports it. A CLI has no camera.
+
+### Amendment 1 — purity is not the licence boundary
+
+The scoping said "`shared/lib`, `shared/utils`" move, resting on the ESLint fence: those
+folders are pure, and the fence has been enforcing that for three phases. **The fence
+proves purity, and purity is not the question.** A package is defined by what its contents
+serve, and the check that settles it is who imports them.
+
+Of the seven modules, exactly one has a consumer inside a moving context: `primitives.ts`,
+imported by all four. `colours.ts`, `component-icons.ts`, `format.ts` and `initials.ts` are
+imported only by `components`, `render`, `board` and the stories; `cn.ts` is `clsx` and
+`tailwind-merge` for React class names; `result.ts` is the Server Action shape. An engine
+has no class names and no Server Actions.
+
+So `primitives.ts` moves alone, to `packages/kzkt/src/primitives.ts` — a single file at the
+package root, which is what CLAUDE.md already calls it: "the shared kernel: the vocabulary
+every context is built from. Four things and no more."
+
+This also answers the gate question about `shared/` splitting. It does not split. Six of
+its seven files stay exactly where they are, and the app's `shared/` keeps its meaning.
+
+### Amendment 2 — `storage/` cannot move, and step 1 already said so
+
+The scoping moved the impure leaves with their contexts, on the reasoning that a file being
+in the directory and not being in the `exports` map are different facts. That holds for
+`design/store.ts` and `simulation/cache.ts`, and **it does not hold for `storage/`**.
+
+`design/storage/` and `scenario/storage/` import `@prisma/client` and
+`@/shared/infra/prisma`, which stays in the app. Moving them puts an app import inside the
+package — which is exactly what **this milestone's own step 1 requires to fail the build**.
+The two halves of the scoping contradict each other, and the acceptance criterion is the
+half that is right: an Apache-licensed engine that depends on the app's Prisma singleton is
+not a package, it is a subdirectory.
+
+They are rehomed to `src/storage/design/` and `src/storage/scenario/` rather than left
+behind under a name the package now owns.
+
+`store.ts` and `cache.ts` do move. `zustand/vanilla` is a dependency the engine can carry,
+`reconcile.ts` genuinely depends on `store.ts`, and a memo table is not app infrastructure.
+
+### Amendment 3 — the registry corpus moves, which is what its own worry asked for
+
+The gate asked whether the YAML corpus should move, worrying that "a package whose rules
+nobody can read is the thing the open-source decision was made to avoid."
+
+That worry argues for moving it IN. The licence split gives Apache-2.0 to "the engine, CLI,
+schema and registry", and step 2's acceptance is that the licence of any file follows from
+its directory. A corpus at the repo root is AGPL by that rule, which contradicts the arc.
+`registry/` becomes `packages/kzkt/registry/`, and `scripts/build-registry.ts` reads and
+writes there.
+
+### Amendment 4 — two entries in "Stays" no longer exist
+
+`realtime` went in Phase 20, as that phase predicted. `shared/ui` was never a directory.
+
+### The package is `packages/kzkt/`, and refers to itself by name
+
+The gate asked what it is called on disk, noting that `packages/kzkt/` reads oddly inside a
+repo also called kzkt. It stays, because the alternative costs more than the oddity: a
+directory matching the npm name is what every tool assumes, and **the package refers to
+itself by name too**, so `kzkt/simulation/workload` is one spelling that works inside the
+package and outside it. A second internal alias would be a second spelling for one import.
 
 ## Settled at scoping
 

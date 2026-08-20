@@ -1,4 +1,4 @@
-import { nodeById } from "@/design/lookup";
+import { nodeById } from "kzkt/design/lookup";
 
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
@@ -9,9 +9,9 @@ import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
-import type { Design } from "@/design/design";
-import type { ComponentDef } from "@/registry/component";
-import type { Finding, NodeState } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
  * Hit-testing, in world space.

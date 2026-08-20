@@ -4,9 +4,9 @@ import { cn } from "@/shared/utils/cn";
 
 import { Section, Tile } from "../design-system/scaffold";
 
-import type { Severity } from "@/registry/rule";
-import type { NodeStatus } from "@/shared/lib/primitives";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { NodeStatus } from "kzkt/primitives";
+import type { Severity } from "kzkt/registry/rule";
 
 /**
  * Which glyph a badge or a finding wears, resolved in one place.

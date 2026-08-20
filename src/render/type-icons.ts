@@ -29,10 +29,10 @@ import { type TypeIconName, typeIconNameFor } from "@/shared/lib/component-icons
 import { themeColour } from "./theme";
 
 import type { Point } from "@/board/projection";
-import type { ComponentDef } from "@/registry/component";
-import type { Severity } from "@/registry/rule";
-import type { NodeStatus } from "@/shared/lib/primitives";
-import type { NodeState } from "@/simulation/output";
+import type { NodeStatus } from "kzkt/primitives";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Severity } from "kzkt/registry/rule";
+import type { NodeState } from "kzkt/simulation/output";
 
 /**
  * What a node IS, as an icon rather than a word.

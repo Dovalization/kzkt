@@ -1,12 +1,11 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { applyCommands, CommandError } from "kzkt/design/commands";
+import { findIntegrityProblems } from "kzkt/design/integrity";
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { applyCommands, CommandError } from "@/design/commands";
-import { findIntegrityProblems } from "@/design/integrity";
-import { loadComponentRegistry } from "@/registry/loader";
-
-import type { Design, Edge, NodeInstance } from "@/design/design";
-import type { Command } from "@/design/history";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
 
 /**
  * The reducer is pure, so it tests headlessly — no canvas, no store, no React.

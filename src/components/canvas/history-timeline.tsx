@@ -2,11 +2,12 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { designAt } from "kzkt/design/store";
+import { createSolveCache } from "kzkt/simulation/cache";
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { designAt } from "@/design/store";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { createSolveCache } from "@/simulation/cache";
 
 import { DesignDiff } from "./design-diff";
 import { useDesign } from "./design-provider";

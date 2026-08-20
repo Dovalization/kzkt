@@ -1,6 +1,9 @@
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
+import { getPrisma } from "@/shared/infra/prisma";
 import {
   addCollaborator,
   deleteDesign,
@@ -16,10 +19,7 @@ import {
   saveScenarioDesign,
   saveWorkload,
   setVisibility,
-} from "@/design/storage/designs";
-import { loadComponentRegistry, loadScenarioRegistry } from "@/registry/loader";
-import { getPrisma } from "@/shared/infra/prisma";
-import { createDefaultWorkload } from "@/simulation/workload";
+} from "@/storage/design/designs";
 
 /**
  * Integration tests against a real Postgres.

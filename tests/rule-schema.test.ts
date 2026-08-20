@@ -1,6 +1,5 @@
+import { EdgePredicate, Matcher, NumericPredicate, Rule, Severity } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
-
-import { EdgePredicate, Matcher, NumericPredicate, Rule, Severity } from "@/registry/rule";
 
 /**
  * The rule format, before there is a matcher to run it.

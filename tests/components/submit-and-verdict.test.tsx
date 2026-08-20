@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
-import { createSeedDesign } from "@/design/new-design";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 

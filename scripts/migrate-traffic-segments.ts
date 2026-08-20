@@ -40,8 +40,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@prisma/client";
 
-import { Design } from "../src/design/design";
-import { WorkloadSpec } from "../src/simulation/workload";
+import { Design } from "../packages/kzkt/src/design/design";
+import { WorkloadSpec } from "../packages/kzkt/src/simulation/workload";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

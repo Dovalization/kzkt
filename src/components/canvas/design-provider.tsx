@@ -3,6 +3,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { createDesignStore, type DesignStore, type DesignStoreState } from "kzkt/design/store";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
 import {
@@ -11,16 +14,13 @@ import {
 } from "@/app/designs/actions";
 import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
 import { toast } from "@/components/ui/toast";
-import { createScenarioSeedDesign, createSeedDesign } from "@/design/new-design";
-import { startAutosave } from "@/design/storage/autosave";
-import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { env } from "@/shared/infra/env";
-import { createDefaultWorkload } from "@/simulation/workload";
+import { startAutosave } from "@/storage/design/autosave";
 
 import { components, scenarios } from "./registry";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { Scenario } from "@/scenario/scenario";
+import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
 
 /**

@@ -22,8 +22,8 @@ import { cn } from "@/shared/utils/cn";
 import { Section, Tile } from "./scaffold";
 
 import type { IconNode, ResolvedIcon } from "@/render/type-icons";
-import type { NodeStatus } from "@/shared/lib/primitives";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentType, JSX } from "react";
 
 /**

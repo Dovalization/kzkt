@@ -2,16 +2,16 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { solve } from "@/simulation/solver";
+import { solve } from "kzkt/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
 import { components, registryVersion, scenarios } from "./registry";
 
-import type { Design } from "@/design/design";
-import type { Scenario } from "@/scenario/scenario";
-import type { SolveInput, SolveResult } from "@/simulation/output";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { Scenario } from "kzkt/scenario/scenario";
+import type { SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
 
 /**

@@ -61,7 +61,12 @@ export default defineConfig({
           // scoping to a directory silently dropped both.
           include: ["**/*.test.ts"],
           // `tests/db/**` needs a real Postgres — that's the `db` project.
-          exclude: ["node_modules/**", ".next/**", "tests/db/**"],
+          //
+          // `**/node_modules/**` rather than the top-level one: since the engine
+          // became a workspace package, pnpm puts a `node_modules` inside it
+          // too, and a bare `node_modules/**` left `packages/kzkt/node_modules`
+          // matched — which collected `zod`'s own test suite into ours.
+          exclude: ["**/node_modules/**", ".next/**", "tests/db/**"],
         },
       },
       {

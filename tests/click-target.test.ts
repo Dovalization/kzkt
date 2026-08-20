@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { clickOutcome } from "@/board/interaction/click-target";
 import { EMPTY_SELECTION, selectGroup, selectNodes } from "@/board/store";
 
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 
 /**
  * What a pointer-down on a node or a group decides for selection and the

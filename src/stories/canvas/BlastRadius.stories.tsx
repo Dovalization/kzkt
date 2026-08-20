@@ -2,8 +2,8 @@ import { BlastRadius } from "@/components/canvas/inspector/blast-radius";
 
 import { canvasHarness, designScene, NODE } from "./harness";
 
-import type { NodeInstance } from "@/design/design";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { NodeInstance } from "kzkt/design/design";
 
 /**
  * What else stops working if this node does.

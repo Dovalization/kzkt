@@ -1619,11 +1619,13 @@ function commentPathResolves(
   const head = path.split("/")[0] ?? "";
 
   if (path.includes("/")) {
-    // `registry` is both a repo root and a context under `src/`, so try every
-    // root a known first segment could mean rather than stopping at the first.
+    // `registry` is both a repo root and a context, so try every root a known
+    // first segment could mean rather than stopping at the first. Since Phase 22
+    // four of the contexts live in the engine package, and a comment naming
+    // `design/store.ts` means the same file it always did.
     const roots = [
-      ...(COMMENT_PATH_ROOTS.has(head) ? [""] : []),
-      ...(COMMENT_PATH_CONTEXTS.has(head) ? ["src/"] : []),
+      ...(COMMENT_PATH_ROOTS.has(head) ? ["", "packages/kzkt/"] : []),
+      ...(COMMENT_PATH_CONTEXTS.has(head) ? ["src/", "packages/kzkt/src/"] : []),
     ];
     if (roots.length > 0) {
       // A module reference may omit the extension the file carries.

@@ -1,9 +1,8 @@
+import { criticalPathEdges } from "kzkt/simulation/critical-path";
 import { describe, expect, it } from "vitest";
 
-import { criticalPathEdges } from "@/simulation/critical-path";
-
-import type { Design } from "@/design/design";
-import type { EdgeState } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { EdgeState } from "kzkt/simulation/output";
 
 /**
  * The walk that turns `setsCallerWait` into a path.

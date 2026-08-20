@@ -1,11 +1,10 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
+import { breakingPoints, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { loadComponentRegistry } from "@/registry/loader";
-import { solve } from "@/simulation/solver";
-import { breakingPoints, TRAFFIC_LADDER } from "@/simulation/traffic-sweep";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
+import type { Design, Edge } from "kzkt/design/design";
 
 /**
  * Where a design gives way, and in what order.

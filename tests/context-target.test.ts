@@ -8,7 +8,7 @@ import { EMPTY_SELECTION, selectEdge, selectGroup, selectNodes } from "@/board/s
 
 import type { Hit } from "@/board/picking";
 import type { Selection } from "@/board/store";
-import type { Design, NodeInstance } from "@/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 
 /**
  * What a right-click addresses.

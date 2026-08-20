@@ -1,0 +1,410 @@
+import { writeSegmentIdsFrom } from "../workload";
+import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
+import { edgeStates, interpolateP95 } from "./edge";
+import { buildDesignIndex, entryRates, type Flow, propagate, segmentIdsFrom } from "./graph";
+import {
+  chargedForUtilisation,
+  contributorsTo,
+  nodeStateFrom,
+  type SettledNode,
+  writeCostMultiplier,
+} from "./node";
+
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Severity } from "kzkt/registry/rule";
+import type {
+  Finding,
+  FindingSubject,
+  LatencySplit,
+  NodeState,
+  SolveInput,
+  SolveResult,
+} from "kzkt/simulation/output";
+
+/**
+ * The assembly point: builds the `DesignIndex` once, calls `propagate` to get
+ * a settled `Flow`, and shapes that into `SolveResult` — the per-node figures
+ * via `node.ts`'s `nodeStateFrom`, the headline via `systemMetrics` below, and
+ * `solveFindings` for what only the solve itself (not a rule against the
+ * design) can say.
+ *
+ * Pure: same input, same output, no clock, no ambient state, no registry
+ * lookup of its own. That is what makes run history cheap (store designs,
+ * re-derive results) and what makes a diff meaningful (any difference in the
+ * output is attributable to a difference in the input).
+ *
+ * Per segment from the first line, because retrofitting segments onto a
+ * scalar solver means touching every line of it — and the per-segment
+ * breakdown is the whole payoff: "at 320%, of which 78% is analytics reads"
+ * points at a fix, where "at 320%" points at a shrug.
+ */
+
+export interface SolveOptions {
+  /** The registry, as an argument — the solver never loads it. */
+  components: ReadonlyMap<string, ComponentDef>;
+}
+
+export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
+  const designIndex = buildDesignIndex(
+    input.design,
+    components,
+    writeSegmentIdsFrom(input.workload),
+  );
+  const entries = entryRates(input);
+  const segmentIds = segmentIdsFrom(input);
+  const flow = propagate(designIndex, entries, segmentIds);
+
+  // Latency has to resolve across the whole graph before any node's status can
+  // be decided, because a caller's occupancy depends on how long the services
+  // it calls keep it waiting — `propagate` already did that, per round, so this
+  // reads the settled answer rather than recomputing it.
+  const settledNodes = new Map<string, SettledNode>(
+    [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
+      const offeredBySegment = ratesAt(flow.offered, nodeId);
+      const servedBySegment = ratesAt(flow.served, nodeId);
+      const offeredRps = totalRate(offeredBySegment);
+      const writeRps = writeRate(offeredBySegment, designIndex.writeSegmentIds);
+
+      // A write is applied by every replica, so it is charged more than a read
+      // against the same capacity — `writeCostMultiplier`. `offeredRps` stays
+      // the rate that actually arrived, which is what the face reports.
+      const chargedRps = chargedForUtilisation(
+        offeredRps,
+        writeRps,
+        writeCostMultiplier(entry.component?.archetype, entry.node, entry.capacity),
+      );
+
+      return [
+        nodeId,
+        {
+          node: entry.node,
+          archetype: entry.component?.archetype,
+          resolved: entry.resolved,
+          capacity: entry.capacity,
+          offeredBySegment,
+          servedBySegment,
+          offeredRps,
+          writeRps,
+          servedRps: totalRate(servedBySegment),
+          utilisation:
+            entry.capacity.effectiveRps > 0 ? chargedRps / entry.capacity.effectiveRps : 0,
+          concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
+        },
+      ] as const;
+    }),
+  );
+
+  // The worst segment's walk is the node's one number. Latency is
+  // per-segment in the ways the schema is — `carries` zeroes a segment's
+  // reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
+  // `BySegment` — so segments can walk different waits through the same
+  // node, and `NodeState.latencyMs` has one line to show for it. The maximum
+  // is the honest single answer: a face that showed the first-declared
+  // segment's latency would go green the moment the slow traffic was
+  // declared second.
+  const worstSegmentValue = (
+    byNodeSegment: ReadonlyMap<string, SegmentRates>,
+    nodeId: string,
+  ): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
+
+  const latencyOf = (nodeId: string) => worstSegmentValue(flow.latencyByNodeSegment, nodeId);
+
+  /**
+   * The split belonging to the segment that PRODUCED `latencyMs`, not a split
+   * collapsed on its own.
+   *
+   * Per-term maxima would not sum to the total — the slowest segment
+   * downstream need not be the one queueing hardest — so the card would show
+   * three bars adding up to more than the number beside them.
+   */
+  const latencySplitOf = (nodeId: string): LatencySplit | undefined => {
+    const bySegment = flow.latencyByNodeSegment.get(nodeId);
+    const splits = flow.latencySplitByNodeSegment.get(nodeId);
+    if (!bySegment || !splits) return undefined;
+
+    const worst = [...bySegment.entries()].reduce<
+      { segmentId: string; latencyMs: number } | undefined
+    >(
+      (slowest, [segmentId, latencyMs]) =>
+        slowest && slowest.latencyMs >= latencyMs ? slowest : { segmentId, latencyMs },
+      undefined,
+    );
+
+    return worst ? splits.get(worst.segmentId) : undefined;
+  };
+  const latencyP50Of = (nodeId: string) => worstSegmentValue(flow.latencyP50ByNodeSegment, nodeId);
+
+  const nodes: Record<string, NodeState> = Object.fromEntries(
+    [...settledNodes].map(([nodeId, settled]) => [
+      nodeId,
+      nodeStateFrom(settled, {
+        latencyMs: latencyOf(nodeId),
+        latencySplit: latencySplitOf(nodeId),
+        failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
+        failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
+        latencyBySegment: ratesAt(flow.latencyByNodeSegment, nodeId),
+        latencyP50BySegment: ratesAt(flow.latencyP50ByNodeSegment, nodeId),
+        contributors: contributorsTo(nodeId, input.design, designIndex, flow),
+      }),
+    ]),
+  );
+
+  const edges = edgeStates(input.design.edges, designIndex, flow);
+
+  return {
+    converged: flow.converged,
+    outcome: flow.outcome,
+    iterations: flow.iterations,
+    ...(flow.divergence ? { divergence: flow.divergence } : {}),
+    nodes,
+    edges,
+    system: systemMetrics(nodes, entries, latencyP50Of, flow.failureByNodeSegment),
+    findings: solveFindings(flow),
+  };
+}
+
+/**
+ * The headline: one throughput, one latency curve, one availability —
+ * collapses the whole graph's `NodeState`s and entry rates to the four
+ * numbers the header shows. Nothing reads it back.
+ */
+const systemMetrics = (
+  nodes: Record<string, NodeState>,
+  entries: Map<string, Map<string, number>>,
+  entryLatencyP50: (nodeId: string) => number,
+  failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
+): SolveResult["system"] => {
+  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalRate(rates), 0);
+
+  // The longest synchronous path from any entry point, which is what a caller
+  // actually waits for. Latencies already include downstream, so the entry
+  // nodes carry the whole path. Each quantile takes its own maximum: the
+  // slowest path at the median need not be the slowest at the tail.
+  //
+  // A maximum over SEGMENTS as well, because `NodeState.latencyMs` is already
+  // the worst segment's. Stated rather than left to be discovered: with a
+  // second segment this headline is the slowest segment's tail regardless of
+  // how little traffic it carries, so a nightly batch at half a percent of
+  // the load owns the number the header shows.
+  //
+  // Left as the maximum on purpose. The walk gates a child out of a quantile
+  // when its reach falls under 1−q, and the same gate applied here would be
+  // consistent — but it needs a rule for the case where no segment clears the
+  // bar, it puts a second step-change into a headline number, and overstating
+  // a tail is the safe direction for a tool whose whole claim is that it does
+  // not overclaim. A real decision, not an oversight.
+  const entryIds = [...entries.keys()];
+  const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
+  const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
+
+  // The chance a request that ENTERED the system ultimately failed — the
+  // walked failure rate at each entry point, weighted by how much traffic
+  // enters there. The same quantity the node panel calls `errorRate`, at the
+  // same boundary a user means by "availability".
+  //
+  // It replaced `(Σoffered − Σserved) / Σoffered` summed over every node,
+  // which was a different quantity wearing the same name: hop-weighted
+  // shedding. A request crossing three nodes counted three times, and
+  // `baseErrorRate` and timeouts never reached it at all, so a chain whose
+  // entry failure was visibly nonzero still headlined 100.0% available.
+  const weightedEntryFailure = [...entries.entries()].reduce(
+    (sum, [nodeId, rates]) =>
+      sum +
+      [...rates].reduce(
+        (nodeSum, [segmentId, rps]) =>
+          nodeSum + rps * (ratesAt(failureByNodeSegment, nodeId).get(segmentId) ?? 0),
+        0,
+      ),
+    0,
+  );
+  const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
+
+  // A straight sum, unlike everything above it: cost is provisioned rather
+  // than served, so it has no entry point to weight by and no path to walk —
+  // every node counts once, whether or not any traffic reaches it.
+  const costUnits = Object.values(nodes).reduce((sum, node) => sum + node.costUnits, 0);
+
+  return {
+    totalRps,
+    // Walked from `serviceTimeMs.p50`, not scaled from p99. The old `p99 × 0.35`
+    // had nothing behind the 0.35, and no single ratio could have been right:
+    // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
+    // do not even share a tail shape.
+    p50,
+    p95: interpolateP95(p50, p99),
+    p99,
+    errorRate,
+    availability: 1 - errorRate,
+    costUnits,
+  };
+};
+
+/**
+ * Facts about the ITERATION, and nothing else.
+ *
+ * There were seven findings here and they were three different kinds of claim
+ * wearing one shape:
+ *
+ *   - facts about the solve — it did not settle, the walk was truncated. These.
+ *   - a claim about the DESIGN — the retry storm. Indistinguishable from a rule,
+ *     so it is one: `registry/rules/retry-storm.yaml`, where its threshold is
+ *     reviewable data rather than a constant compiled into the solver.
+ *   - disclosures about what the model does not cover — async latency, retry
+ *     backoff. Those never go away and no edit clears them, which is the shape
+ *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
+ *     now, in the inspector: see `modelLimitsFrom`.
+ *
+ * What is left is what only the solver can say. Every entry names a node when
+ * `divergenceAt` found one and fires regardless — `when` is the firing test,
+ * `subjects` is what gets named, and for these two the distinction is real.
+ */
+
+/** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
+interface SolveFacts {
+  flow: Flow;
+}
+
+interface SolveFindingSpec {
+  ruleId: string;
+  severity: Severity;
+  title: string;
+  /**
+   * A function of the facts, not a fixed string. These are claims about ONE
+   * solve, and the specific number is most of what makes them useful — "load
+   * keeps growing" is a category, "at 4.2× its own capacity" is a finding.
+   * Entries with nothing to quote spell it `() =>`, which keeps one shape.
+   */
+  message: (facts: SolveFacts) => string;
+  /** The paragraph that teaches. Static on purpose: it explains the CLASS. */
+  explain: string;
+  /** Whether this applies at all. The firing test, and the only one. */
+  when: (facts: SolveFacts) => boolean;
+  /**
+   * What it names. Legitimately empty — a solve that never settles is worth
+   * reporting whether or not `divergenceAt` could pick a node to blame, so
+   * `when` has already decided it fires.
+   */
+  subjects: (facts: SolveFacts) => FindingSubject[];
+}
+
+const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
+  ids.map((id) => ({ kind: "node", id }));
+
+/**
+ * The worst node the iteration could name, or nothing.
+ *
+ * Empty is a real answer rather than a failure: a cycle in which nothing
+ * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
+ * fallback still comes up empty on a design carrying no load at all.
+ */
+const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
+  nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
+
+/**
+ * Past this, a capacity ratio is quoted as a bound rather than a figure.
+ *
+ * A runaway loop reaches ratios like 4e18 by the iteration cap — the load is
+ * doubling every round and the cap is 64. Printing those digits would claim a
+ * precision the last pass does not have, in a finding whose own `explain` says
+ * the numbers are not a settled answer. "Past 1000×" is the honest amount of
+ * detail, and it is the same thing a reader would take from the digits anyway.
+ */
+const MAX_QUOTED_MULTIPLE = 1000;
+
+/**
+ * `toFixed` rather than `toLocaleString`: `solve()` must not read a locale.
+ * Non-finite lands in the bounded branch too — an overflowed ratio is still
+ * "enormous", and `NaN×` would read as a crash.
+ */
+const asMultipleOf = (ratio: number): string =>
+  Number.isFinite(ratio) && ratio < MAX_QUOTED_MULTIPLE
+    ? `at ${ratio.toFixed(1)}×`
+    : `past ${String(MAX_QUOTED_MULTIPLE)}×`;
+
+const asPercent = (fraction: number): string =>
+  Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
+
+/**
+ * How bad it got, as a clause to append — or nothing, when the iteration could
+ * not name a node.
+ *
+ * Leading space and trailing full stop live here so a caller writes
+ * `` `…ceiling.${worstOf(facts)}` `` and gets a clean sentence either way.
+ * The two arms quote different quantities because they ARE different: see
+ * `Divergence`.
+ *
+ * "Moving" rather than "growing" for the second: it is the magnitude of the
+ * round-over-round change, and under `oscillating` the load is not growing at
+ * all — it is flipping direction, which is the case that arm most often
+ * reports.
+ */
+const worstOf = ({ flow }: SolveFacts): string => {
+  if (!flow.divergence) return "";
+
+  return flow.divergence.kind === "over-capacity"
+    ? ` The worst is ${asMultipleOf(flow.divergence.utilisation)} its own capacity.`
+    : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per round.`;
+};
+
+const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
+  {
+    ruleId: "solve.did-not-converge",
+    severity: "error",
+    title: "Load never settles",
+    message: (facts) =>
+      `Load keeps growing each pass — nothing in this loop has a capacity ceiling.${worstOf(facts)}`,
+    explain:
+      "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation.",
+    when: ({ flow }) => flow.outcome === "growing",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.oscillates",
+    severity: "error",
+    title: "Load oscillates",
+    message: (facts) =>
+      `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstOf(facts)}`,
+    explain:
+      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
+    when: ({ flow }) => flow.outcome === "oscillating",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.still-settling",
+    severity: "warn",
+    title: "Still settling",
+    message: (facts) =>
+      `The solve hit its iteration cap while still closing in on a fixed point.${worstOf(facts)}`,
+    explain:
+      "Round-over-round movement was small and shrinking, not growing or cycling — this is an unfinished sum at the cap, not a finding about the design. The numbers below are close to settled rather than exact.",
+    when: ({ flow }) => flow.outcome === "unfinished",
+    subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.sync-cycle-latency-truncated",
+    severity: "warn",
+    title: "Latency here is a floor",
+    // Nothing to quote: the subjects ARE the answer, and a count would just
+    // restate what the panel already shows beside the row.
+    message: () => "A synchronous cycle truncates the latency walk here — the numbers are a floor.",
+    explain:
+      "The cycle guard returns a node's own latency on re-entry rather than walking the services it calls again, which under-reports latency, therefore timeout rate, therefore retries — in exactly the topology most likely to have a storm. What is shown is a lower bound, not a settled figure.",
+    when: ({ flow }) => flow.truncatedCycleNodeIds.length > 0,
+    subjects: ({ flow }) => nodeSubjects(flow.truncatedCycleNodeIds),
+  },
+];
+
+const solveFindings = (flow: Flow): Finding[] => {
+  const facts: SolveFacts = { flow };
+
+  return SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
+    ({ ruleId, severity, title, message, explain, subjects }) => ({
+      ruleId,
+      severity,
+      title,
+      message: message(facts),
+      explain,
+      subjects: subjects(facts),
+    }),
+  );
+};

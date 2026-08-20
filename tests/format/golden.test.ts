@@ -1,16 +1,19 @@
+import {
+  toDesignDocument,
+  toLayoutDocument,
+  toWorkloadDocument,
+} from "kzkt/design/format/document";
+import { toDesignText, toLayoutText, toWorkloadText } from "kzkt/design/format/text";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { toDesignDocument, toLayoutDocument, toWorkloadDocument } from "@/design/format/document";
-import { toDesignText, toLayoutText, toWorkloadText } from "@/design/format/text";
-import { createScenarioSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
-
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
-import type { Design } from "@/design/design";
-import type { WorkloadSpec } from "@/simulation/workload";
+import type { Design } from "kzkt/design/design";
+import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * Every design in the corpus, written out and committed.

@@ -3,12 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { type Attempt } from "kzkt/scenario/attempt";
+import { type Verdict, verdictFor } from "kzkt/scenario/verdict";
+
 import { loadScenarioAttempts, submitScenarioAttempt } from "@/app/scenarios/actions";
 import { sceneHref } from "@/app/scenes";
 import { toast } from "@/components/ui/toast";
-import { type Attempt } from "@/scenario/attempt";
-import { stashPendingAttempt, takePendingAttempt } from "@/scenario/storage/pending-attempt";
-import { type Verdict, verdictFor } from "@/scenario/verdict";
+import { stashPendingAttempt, takePendingAttempt } from "@/storage/scenario/pending-attempt";
 
 import { useInteraction } from "./interaction-provider";
 import { components } from "./registry";

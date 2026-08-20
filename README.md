@@ -151,6 +151,28 @@ Two boundaries depend on file _content_ rather than path, so ESLint cannot
 express them and `scripts/check-code-style.ts` does instead: a server component
 importing the renderer, and a server-only module missing its marker.
 
+## Licence
+
+**Two licences, and which one applies follows from the directory.** There is no manifest
+to consult and nothing to be told.
+
+| Directory        | Licence        | What it is                                                    |
+| ---------------- | -------------- | ------------------------------------------------------------- |
+| `packages/kzkt/` | **Apache-2.0** | The engine: solver, rules, registry schema and corpus, format |
+| everything else  | **AGPL-3.0**   | The app: routes, canvas, renderer, persistence                |
+
+The split is deliberate rather than a compromise. The engine ships as a CLI that runs in
+other people's CI, and a copyleft licence there lands the friction exactly on the thing
+adoption depends on — enterprises blanket-ban AGPL in a build pipeline. The app is the
+hosted product, where AGPL protects it. `docs/GIT-NATIVE.md` has the argument, including
+the two alternatives that were rejected.
+
+**A structural answer to a legal question.** The boundary could have been a build step that
+assembles the package from `src/` and a test that proves what ended up in it — which is
+enforceable where a directory is not. A directory anyone can point at was chosen anyway,
+because "is this file Apache or AGPL?" is a question a lawyer asks about a repository, not
+about a bundle.
+
 ## Documents
 
 | File                    | Authority                                                     |

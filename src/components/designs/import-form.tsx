@@ -3,14 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+
 import { createDesignFrom } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
-import { createDefaultWorkload } from "@/simulation/workload";
 
-import type { ImportResult } from "@/design/import-result";
+import type { ImportResult } from "kzkt/design/import-result";
 import type { KeyboardEvent } from "react";
 
 /**
@@ -41,7 +42,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
       // every page load, only to whoever actually opens this form with this
       // source selected.
-      const { importManifests } = await import("@/design/kubernetes-import/import-manifests");
+      const { importManifests } = await import("kzkt/design/kubernetes-import/import-manifests");
       return importManifests(() => crypto.randomUUID(), manifestText);
     },
   },
@@ -51,7 +52,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     fileAccept: ".json",
     placeholder: '{ "resourceSpans": [ ... ] }',
     parse: async (traceJsonText) => {
-      const { importTraces } = await import("@/design/otel-import/import-traces");
+      const { importTraces } = await import("kzkt/design/otel-import/import-traces");
       return importTraces(() => crypto.randomUUID(), traceJsonText);
     },
   },

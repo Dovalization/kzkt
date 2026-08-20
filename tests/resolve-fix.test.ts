@@ -1,19 +1,18 @@
+import { applyCommand } from "kzkt/design/commands";
+import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { applyCommand } from "@/design/commands";
-import { resolveFix, resolveFixForFinding } from "@/design/fix";
-import { loadComponentRegistry, loadRuleRegistry } from "@/registry/loader";
-import { ruleContext } from "@/simulation/rules/context";
-import { evaluateRules } from "@/simulation/rules/findings-pipeline";
-import { solve } from "@/simulation/solver";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge } from "@/design/design";
-import type { Command } from "@/design/history";
-import type { Rule } from "@/registry/rule";
-import type { Finding, SolveInput, SolveResult } from "@/simulation/output";
+import type { Design, Edge } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
+import type { Rule } from "kzkt/registry/rule";
+import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose

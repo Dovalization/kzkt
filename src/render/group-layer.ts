@@ -5,7 +5,7 @@ import { type Projector } from "@/board/projection";
 
 import { PALETTE } from "./theme";
 
-import type { Design } from "@/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * A group's flat panel — behind its member nodes, on the same z = 0 plane

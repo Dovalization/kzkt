@@ -1,15 +1,14 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { applyCommands } from "kzkt/design/commands";
+import { normaliseParamCommand } from "kzkt/design/param-command";
+import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "kzkt/design/store";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
-import { canonicalDesignForm } from "@/design/canonical-form";
-import { applyCommands } from "@/design/commands";
-import { normaliseParamCommand } from "@/design/param-command";
-import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
-import { loadComponentRegistry } from "@/registry/loader";
-import { createDefaultWorkload } from "@/simulation/workload";
-
-import type { Design, Edge, NodeInstance } from "@/design/design";
-import type { Command, HistoryEntry } from "@/design/history";
-import type { ComponentDef } from "@/registry/component";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
+import type { Command, HistoryEntry } from "kzkt/design/history";
+import type { ComponentDef } from "kzkt/registry/component";
 
 /**
  * The store drives headlessly — no React, no canvas. That is the point of

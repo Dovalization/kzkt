@@ -1,12 +1,11 @@
-import { describe, expect, it } from "vitest";
-
 import {
   createScenarioSeedDesign,
   createSeedDesign,
   SCENARIO_ENTRY_NODE_ID,
-} from "@/design/new-design";
+} from "kzkt/design/new-design";
+import { describe, expect, it } from "vitest";
 
-import type { Scenario } from "@/scenario/scenario";
+import type { Scenario } from "kzkt/scenario/scenario";
 
 const SCENARIO: Scenario = {
   schema: "sdc/scenario@1",

@@ -1,19 +1,20 @@
 import { useEffect, useRef } from "react";
 
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { solve } from "kzkt/simulation/solver";
+
 import { selectEdge, selectGroup, selectNodes } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { components, registryVersion, rules } from "@/components/canvas/registry";
-import { createScenarioSeedDesign } from "@/design/new-design";
-import { loadScenarioRegistry } from "@/registry/loader";
-import { ruleContext } from "@/simulation/rules/context";
-import { collectFindings } from "@/simulation/rules/findings-pipeline";
-import { solve } from "@/simulation/solver";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Hovered } from "@/board/hovered";
-import type { Design } from "@/design/design";
-import type { Finding, SolveResult } from "@/simulation/output";
+import type { Design } from "kzkt/design/design";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { ReactNode, RefObject } from "react";
 
 /**

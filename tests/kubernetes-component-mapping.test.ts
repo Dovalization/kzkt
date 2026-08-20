@@ -1,9 +1,8 @@
+import { componentIdFor } from "kzkt/design/kubernetes-import/component-mapping";
+import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
-import { componentIdFor } from "@/design/kubernetes-import/component-mapping";
-import { isK8sWorkload, parseManifests } from "@/design/kubernetes-import/manifest";
-
-import type { K8sWorkloadResource } from "@/design/kubernetes-import/manifest";
+import type { K8sWorkloadResource } from "kzkt/design/kubernetes-import/manifest";
 
 /**
  * Resource → component mapping, Phase 8 step 1. Every case is read off a

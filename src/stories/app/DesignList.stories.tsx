@@ -5,14 +5,14 @@ import { Toaster } from "@/components/ui/toast";
 
 import { holdActionsPending } from "../stub-control";
 
-import type { DesignSummary } from "@/design/storage/designs";
+import type { DesignSummary } from "@/storage/design/designs";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
  * Every design you own, and the state where you own none.
  *
  * `DesignSummary` is imported as a TYPE, which matters more than it looks:
- * `design/storage/designs.ts` starts with `import "server-only"`, so a value
+ * `storage/design/designs.ts` starts with `import "server-only"`, so a value
  * import would drag Postgres into the bundle. The type erases at build and the
  * marker never runs.
  *

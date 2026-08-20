@@ -2,19 +2,19 @@
 
 import { useState } from "react";
 
+import { SUGGESTED_GROUP_TAGS } from "kzkt/design/design";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { SUGGESTED_GROUP_TAGS } from "@/design/design";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { FieldSelect } from "./field-select";
 
-import type { Group } from "@/design/design";
+import type { Group } from "kzkt/design/design";
 import type { KeyboardEvent } from "react";
 
 interface GroupPanelProps {

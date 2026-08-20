@@ -1,3 +1,6 @@
+import { nodeById } from "kzkt/design/lookup";
+import { type DesignStore } from "kzkt/design/store";
+
 import { panCamera } from "@/board/camera";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { resolvePositions } from "@/board/layout";
@@ -10,8 +13,6 @@ import {
 } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
 import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
-import { nodeById } from "@/design/lookup";
-import { type DesignStore } from "@/design/store";
 
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
@@ -21,9 +22,9 @@ import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { Command } from "@/design/history";
-import type { ComponentDef } from "@/registry/component";
-import type { Finding, SolveResult } from "@/simulation/output";
+import type { Command } from "kzkt/design/history";
+import type { ComponentDef } from "kzkt/registry/component";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
