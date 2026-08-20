@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toast";
 
 import { holdActionsPending } from "../stub-control";
 
-import type { GitProviderConnectionSummary } from "@/shared/infra/git-provider-identity";
+import type { GitProviderConnectionSummary } from "@/git-provider/identity";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**

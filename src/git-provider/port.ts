@@ -1,0 +1,133 @@
+import type { Repository } from "@/git-provider/repository";
+
+/**
+ * What KZKT asks of a Git provider, and nothing more.
+ *
+ * **Read-only, because Phase 30 reads.** The write half is named at the bottom
+ * of this file and deliberately not declared: `docs/GIT-NATIVE.md` says the port
+ * is "the intersection, decorated per-provider", and an interface with members
+ * nobody implements is worse than a small one — the second adapter has to
+ * satisfy every member, so every speculative member is a bill GitLab pays.
+ *
+ * **KZKT never runs git.** No clone, no git binary, no hosted repositories.
+ * Everything here is an API call, which is what makes the app runnable on a
+ * serverless function and what makes the CLI — which DOES have a disk — a
+ * different program rather than a subset of this one.
+ */
+
+/** A repository the caller may read, as the provider describes it. */
+export interface RepositorySummary {
+  repository: Repository;
+  /** What `listTree` and `readFile` mean by "no ref given". */
+  defaultBranch: string;
+  isPrivate: boolean;
+}
+
+export interface TreeEntry {
+  /** Relative to the repository root, no leading slash. */
+  path: string;
+  type: "blob" | "tree";
+  sha: string;
+}
+
+/**
+ * A tree, and whether it is all of it.
+ *
+ * **`truncated` is not decoration.** GitHub's recursive tree call gives up on
+ * large repositories and says so in the response; a caller that ignores the
+ * flag silently lists fewer designs than exist, which is the worst failure this
+ * port can have — it looks like an answer. Carrying it in the type is what
+ * stops the adapter dropping it on the floor.
+ */
+export interface TreeListing {
+  entries: TreeEntry[];
+  truncated: boolean;
+}
+
+/** A file's content, and the two things needed to read it again cheaply. */
+export interface FileContent {
+  text: string;
+  blobSha: string;
+  /**
+   * Sent back as `If-None-Match` on the next read.
+   *
+   * On the port from the first commit rather than added when the budget bites:
+   * a GitHub response of `304 Not Modified` **does not count against the rate
+   * limit**, so this is the difference between a browser that can be opened
+   * repeatedly and one that cannot. Threading it through every call site later
+   * is the expensive version — the same argument `docs/MILESTONE-19.md` makes
+   * about source positions.
+   */
+  etag: string | undefined;
+}
+
+/** Unchanged since the etag the caller sent. Distinct from absent. */
+export const NOT_MODIFIED = "not-modified";
+export type NotModified = typeof NOT_MODIFIED;
+
+/**
+ * A read, or why there is nothing to read.
+ *
+ * Three outcomes rather than a nullable, because they need three different
+ * things from the caller: use what you have, there is no such file, here is a
+ * new one. Collapsing the first two makes a cache hit indistinguishable from a
+ * deletion.
+ */
+export type ReadResult = FileContent | NotModified | null;
+
+export interface GitProviderPort {
+  /** Everything the credential can reach. Paginated by the adapter, not here. */
+  listRepositories(): Promise<RepositorySummary[]>;
+
+  /**
+   * The whole tree at a ref, recursively, with truncation reported.
+   *
+   * **`undefined` is "could not read", never "nothing there."** The first draft
+   * returned an empty listing on failure, and a repository that does not exist
+   * then rendered exactly like an empty one — which is the same conflation
+   * `docs/MILESTONE-29.5.md` refused between an expired connection and an
+   * absent one. A caller has to be able to tell them apart, because one needs a
+   * different page.
+   */
+  listTree(repository: Repository, ref: string): Promise<TreeListing | undefined>;
+
+  /** One file. `etag` makes it conditional; omit it to always fetch. */
+  readFile(
+    repository: Repository,
+    ref: string,
+    path: string,
+    etag?: string | undefined,
+  ): Promise<ReadResult>;
+
+  /**
+   * The commit a ref points at — which is what a read was actually taken
+   * against, and the only honest answer to "which version am I looking at".
+   *
+   * `undefined` when the ref could not be resolved, for the same reason
+   * `listTree` distinguishes it: an empty string would be a sha nobody has.
+   */
+  headOf(repository: Repository, ref: string): Promise<string | undefined>;
+}
+
+/**
+ * Where this grows, written down so the shape does not foreclose it.
+ *
+ * - **`writeCommit(repository, branch, { parentSha, files, message })`** — Phase
+ *   31. It takes a file SET rather than a file, and that is the load-bearing
+ *   part: `design.yaml`, `layout.yaml` and `workload.yaml` must land in ONE
+ *   commit or a reader sees a layout referencing nodes that do not exist yet.
+ *   It is also why the port must never expose blobs-then-trees-then-refs —
+ *   GitHub can write git objects individually and **GitLab has no object-write
+ *   API at all**, so plumbing above the port means the second adapter cannot
+ *   implement the first one's interface.
+ * - **`createBranch(repository, fromSha, name)`** — Phase 32, a session on a
+ *   branch.
+ * - **`openPullRequest(...)`** — Phase 38.
+ * - **`createCheckRun(...)` / `verifyWebhook(...)` / `parseEvent(...)`** — the CI
+ *   and webhook slices.
+ *
+ * `resolveIdentity()` was on the scoping note's list and is NOT here. Nothing in
+ * this phase reads who the token belongs to, and a member added for a caller
+ * that does not exist yet is the decoration the rule above is about. It arrives
+ * in Phase 31, with the commit author that needs it.
+ */

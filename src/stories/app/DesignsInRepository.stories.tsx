@@ -1,0 +1,123 @@
+import { expect } from "storybook/test";
+
+import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
+
+import type { Repository } from "@/git-provider/repository";
+import type { RepositoryScan } from "@/git-provider/storage/read-design";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * The designs found in one repository, and the two things this list has to be
+ * honest about.
+ *
+ * **Truncation is not an error.** The designs found are real; a truncated tree
+ * means the list is a floor rather than a count, and rendering it as a failure
+ * would tell somebody their repository is broken when the provider simply
+ * stopped walking.
+ *
+ * **A broken design is not a missing one.** Somebody else's `design.yaml` never
+ * appears — `discover.ts` decides by the `schema:` line and skips what is not
+ * ours in silence. A file that CLAIMS to be ours and then does not parse is
+ * listed and says so, because that one is somebody's mistake to fix.
+ */
+const meta = {
+  title: "App/DesignsInRepository",
+  component: DesignsInRepository,
+  tags: ["autodocs"],
+  decorators: [
+    (Story) => (
+      <div className="w-[560px]">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof DesignsInRepository>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const REPOSITORY: Repository = {
+  gitProvider: "github",
+  host: "github.com",
+  projectPath: "acme/platform",
+};
+
+const scan = (over: Partial<RepositoryScan> = {}): RepositoryScan => ({
+  complete: true,
+  designs: [
+    {
+      directory: "",
+      designPath: "design.yaml",
+      title: "Checkout write path",
+      broken: false,
+    },
+    {
+      directory: "systems/ingest",
+      designPath: "systems/ingest/design.yaml",
+      title: "Ingest fan-out",
+      broken: false,
+    },
+  ],
+  ...over,
+});
+
+export const Default: Story = { args: { scan: scan(), repository: REPOSITORY } };
+
+/**
+ * A repository with no designs in it, which is most repositories.
+ *
+ * Says what KZKT looked for, because "no designs here" without that is a dead
+ * end — somebody who expected one needs to know the answer is a schema line and
+ * not a folder convention.
+ */
+export const Empty: Story = {
+  args: { scan: { designs: [], complete: true }, repository: REPOSITORY },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/sdc\/design@1/)).toBeVisible();
+  },
+};
+
+/**
+ * A file that claims to be ours and does not parse.
+ *
+ * Not a link, because there is nothing to open — and the PATH is the row's
+ * content rather than a title, since the path is what somebody needs in order
+ * to go and fix it.
+ */
+export const BrokenDesign: Story = {
+  args: {
+    scan: scan({
+      designs: [
+        ...scan().designs,
+        {
+          directory: "systems/legacy",
+          designPath: "systems/legacy/design.yaml",
+          title: "systems/legacy/design.yaml",
+          broken: true,
+        },
+      ],
+    }),
+    repository: REPOSITORY,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/claims to be a kzkt design/i)).toBeVisible();
+
+    // Two openable designs and three rows: the broken one is listed and is not
+    // a link, which is the whole distinction.
+    expect(canvas.getAllByRole("link")).toHaveLength(2);
+  },
+};
+
+/**
+ * The provider stopped listing. The count is a floor.
+ */
+export const Truncated: Story = {
+  args: { scan: scan({ complete: false }), repository: REPOSITORY },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/there may be more/i)).toBeVisible();
+    // The designs it did find are still listed and still openable — truncation
+    // is not a failure state.
+    expect(canvas.getAllByRole("link")).toHaveLength(2);
+  },
+};

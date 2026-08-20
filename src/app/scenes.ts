@@ -76,6 +76,18 @@ export const sceneHref = {
   designs: () => "/designs",
   design: (designId: string) => `/designs/${designId}`,
   connections: () => "/connections",
+  repositories: () => "/repositories",
+  repository: (gitProvider: string, host: string, projectPath: string) =>
+    `/repositories/${gitProvider}/${host}/${projectPath}`,
+  /**
+   * The design file travels as a QUERY, and that is Next's constraint rather
+   * than a preference. A catch-all must be the last segment of a route, so a
+   * URL cannot hold two variable-length paths — and a repository path nests
+   * (GitLab) while a design path nests (any depth in the tree). One of them has
+   * to leave the path, and the repository is the one that identifies the route.
+   */
+  repositoryDesign: (gitProvider: string, host: string, projectPath: string, designPath: string) =>
+    `/repositories/design/${gitProvider}/${host}/${projectPath}?path=${encodeURIComponent(designPath)}`,
   connect: (gitProvider: string, host?: string) =>
     host === undefined
       ? `/connect/${gitProvider}`

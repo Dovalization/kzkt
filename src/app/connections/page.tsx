@@ -8,13 +8,17 @@ import { ConnectionList } from "@/components/auth/connection-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { Input } from "@/components/ui/input";
+import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
+import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
+import { capabilityFrom, installUrlFor } from "@/git-provider/install";
+import { currentConnections } from "@/git-provider/storage/connections";
+import { gitProviderFor } from "@/git-provider/storage/port-for";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
-import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/shared/infra/git-provider-config";
-import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/shared/infra/git-provider-identity";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
+import type { GitProviderConnectionSummary } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -47,13 +51,37 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   // own type.
   if (!session?.user?.id) redirect("/sign-in");
 
-  const connections = session.connections ?? [];
+  /*
+   * The summaries the session carries, with capability replaced by what the
+   * provider actually answers.
+   *
+   * **Derived here as well as on `/repositories`, because two pages disagreeing
+   * about the same fact is worse than a request.** The stored capability is
+   * written when an installation completes; it goes stale the moment somebody
+   * revokes one, and this page would then say "with repository access" beside a
+   * repository list that is empty. `install.ts` has the argument for deriving
+   * rather than believing — this is the same argument applied to a value we
+   * ourselves wrote earlier.
+   */
+  const connections = await derivedCapabilities(session.connections ?? []);
   const connected = new Set(connections.map((connection) => connection.key));
   const gitProviders = connectableGitProviders(env);
   const addable = gitProviders.filter(
     (gitProvider) =>
       !connected.has(connectionKey(gitProvider, DEFAULT_GIT_PROVIDER_HOST[gitProvider])),
   );
+
+  /*
+   * Where each connection's second consent lives, keyed the same way the list
+   * is. Computed here rather than in the component because it reads `env`, and
+   * a Client Component reading env reads `undefined` for everything.
+   */
+  const installUrls = Object.fromEntries(
+    connections
+      .filter((connection) => connection.gitProvider === "github")
+      .map((connection) => [connection.key, installUrlFor(env, connection.host)])
+      .filter(([, url]) => url !== undefined),
+  ) as Record<string, string>;
 
   const parsedParams = ConnectionsSearchParams.safeParse(await searchParams);
   const failure = parsedParams.success ? failureFrom(parsedParams.data.error) : undefined;
@@ -74,7 +102,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
         </p>
       )}
 
-      <ConnectionList connections={connections} />
+      <ConnectionList connections={connections} installUrls={installUrls} />
 
       {addable.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -147,6 +175,46 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
     </main>
   );
 }
+
+/**
+ * Every connection's summary, with `capability` re-derived from the provider.
+ *
+ * Only for connections there is a port for — a GitLab connection keeps what it
+ * was given, because nothing here can check it and overwriting a true value
+ * with a guess is worse than leaving it.
+ *
+ * One extra request per readable connection, on a page nobody loads in a loop.
+ * `docs/MILESTONE-30.md` priced it that way at scoping.
+ */
+async function derivedCapabilities(
+  summaries: GitProviderConnectionSummary[],
+): Promise<GitProviderConnectionSummary[]> {
+  const connections = await currentConnections();
+
+  return Promise.all(
+    summaries.map(async (summary) => {
+      const port = gitProviderFor(connections[summary.key] ?? EMPTY_CONNECTION);
+      if (!port) return summary;
+
+      return { ...summary, capability: capabilityFrom(await port.listRepositories()) };
+    }),
+  );
+}
+
+/**
+ * A connection that cannot produce a port, for the key that names nothing.
+ *
+ * A summary with no matching credential should not happen — both come off the
+ * same token — and if it ever does, the honest answer is "not readable" rather
+ * than a crash on a page whose job is to show what is connected.
+ */
+const EMPTY_CONNECTION = {
+  gitProvider: "github",
+  host: "github.com",
+  capability: "identity",
+  origin: "connected",
+  credential: { status: "expired" },
+} as const;
 
 /**
  * The copy lives here rather than in the redirect, because a reason travels in

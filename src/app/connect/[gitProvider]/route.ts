@@ -3,23 +3,15 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
 import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
-import { auth } from "@/shared/infra/auth";
+import { CONNECT_SCOPES, endpointsFor, gitProviderClientFrom } from "@/git-provider/config";
+import { DEFAULT_GIT_PROVIDER_HOST, GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
   CONNECT_COOKIE,
   CONNECT_STATE_MAX_AGE_SECONDS,
   mintConnectState,
-} from "@/shared/infra/connect-state";
+} from "@/git-provider/storage/connect-state";
+import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
-import {
-  CONNECT_SCOPES,
-  endpointsFor,
-  gitProviderClientFrom,
-} from "@/shared/infra/git-provider-config";
-import {
-  DEFAULT_GIT_PROVIDER_HOST,
-  GitProvider,
-  GitProviderHost,
-} from "@/shared/infra/git-provider-identity";
 
 import type { NextRequest } from "next/server";
 

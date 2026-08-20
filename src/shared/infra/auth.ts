@@ -3,9 +3,6 @@ import Credentials from "next-auth/providers/credentials";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
 
-import authConfig from "@/shared/infra/auth.config";
-import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
-import { env } from "@/shared/infra/env";
 import {
   applyConnectionUpdate,
   readConnections,
@@ -13,15 +10,15 @@ import {
   signInConnection,
   summariseConnections,
   withConnection,
-} from "@/shared/infra/git-provider-identity";
-import { refreshConnections } from "@/shared/infra/git-provider-session";
+} from "@/git-provider/identity";
+import { refreshConnections } from "@/git-provider/storage/session";
+import authConfig from "@/shared/infra/auth.config";
+import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
+import { env } from "@/shared/infra/env";
 import { getPrisma } from "@/shared/infra/prisma";
 import { isEntitled } from "@/shared/infra/sso";
 
-import type {
-  GitProviderConnection,
-  GitProviderConnectionSummary,
-} from "@/shared/infra/git-provider-identity";
+import type { GitProviderConnection, GitProviderConnectionSummary } from "@/git-provider/identity";
 import type { User } from "next-auth";
 
 /**
@@ -150,7 +147,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      * with the credential already on the token, and the job is to notice when
      * it has gone stale.
      *
-     * **The rules are in `git-provider-identity.ts`, not here.** This module is
+     * **The rules are in `git-provider/identity.ts`, not here.** This module is
      * stubbed wholesale in tests — `tests/stubs/auth.ts` — so anything with a
      * decision in it would be untestable by construction.
      */

@@ -139,7 +139,33 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * into a client bundle, so the secrets are absent there rather than guarded.
  * `env.ts` says the same thing at more length.
  */
-const SERVER_ONLY_MODULES = new Set<string>(["src/shared/infra/prisma.ts"]);
+/**
+ * The modules allowed to call `.json()` without parsing on the same line.
+ *
+ * **The qualification is structural, not a favour**: a module belongs here only
+ * if it hands the body out as `unknown`, so the type system forces its caller
+ * to narrow — and the only narrowing tool in this codebase is Zod. The parse
+ * still happens; it happens one module up, where the schemas live.
+ *
+ * It used to be one path, `src/lib/http-json.ts`, and **that file has not
+ * existed for some time** — an exemption whose subject is gone exempts nothing
+ * and reads as though it protects something. Same failure as a glob matching
+ * nothing, and found the same way: by adding the first new entry in a year.
+ */
+const JSON_BOUNDARY_MODULES = new Set<string>(["src/git-provider/storage/github/client.ts"]);
+
+const SERVER_ONLY_MODULES = new Set<string>([
+  "src/shared/infra/prisma.ts",
+  // Holds a Git provider credential and calls out to the network. The fence
+  // exempts `src/*/storage/**` from purity; nothing there makes the marker
+  // mandatory, so BD002 does.
+  "src/git-provider/storage/github/client.ts",
+  "src/git-provider/storage/github/adapter.ts",
+  "src/git-provider/storage/port-for.ts",
+  "src/git-provider/storage/session.ts",
+  "src/git-provider/storage/connections.ts",
+  "src/git-provider/storage/read-design.ts",
+]);
 /**
  * Raised from 500 once `simulation/solver/`'s 17-file split proved the
  * opposite failure mode: forcing every coherent story (the fixed point —
@@ -2044,7 +2070,7 @@ const zodBoundaryRules: Rule[] = [
           (file) =>
             !file.path.endsWith(".test.ts") &&
             !file.path.endsWith(".test.tsx") &&
-            file.path !== "src/lib/http-json.ts",
+            !JSON_BOUNDARY_MODULES.has(file.path),
         )
         .flatMap((file) =>
           lineFindings(

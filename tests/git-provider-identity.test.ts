@@ -16,12 +16,9 @@ import {
   withConnection,
   withCredential,
   withoutConnection,
-} from "@/shared/infra/git-provider-identity";
+} from "@/git-provider/identity";
 
-import type {
-  GitProviderConnection,
-  GitProviderConnections,
-} from "@/shared/infra/git-provider-identity";
+import type { GitProviderConnection, GitProviderConnections } from "@/git-provider/identity";
 
 /**
  * The rules behind the app's right to act on the provider as you.

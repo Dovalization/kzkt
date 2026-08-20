@@ -1,6 +1,6 @@
-import { DEFAULT_GIT_PROVIDER_HOST } from "@/shared/infra/git-provider-identity";
+import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 
-import type { GitProvider, GitProviderCapability } from "@/shared/infra/git-provider-identity";
+import type { GitProvider, GitProviderCapability } from "@/git-provider/identity";
 
 /**
  * Where each Git provider answers, and what the app asks it for.

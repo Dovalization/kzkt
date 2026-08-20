@@ -6,7 +6,7 @@ import {
   endpointsFor,
   gitProviderClientFrom,
   GRANTED_CAPABILITY,
-} from "@/shared/infra/git-provider-config";
+} from "@/git-provider/config";
 
 /**
  * Where each Git provider answers, and what the app asks it for.

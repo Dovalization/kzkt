@@ -1,21 +1,21 @@
 import "server-only";
 
-import { env } from "@/shared/infra/env";
-import { endpointsFor, gitProviderClientFrom } from "@/shared/infra/git-provider-config";
+import { endpointsFor, gitProviderClientFrom } from "@/git-provider/config";
 import {
   needsRefresh,
   refreshed,
   RefreshResponse,
   staleKeys,
   withCredential,
-} from "@/shared/infra/git-provider-identity";
+} from "@/git-provider/identity";
+import { env } from "@/shared/infra/env";
 
-import type { ConnectIntent } from "@/shared/infra/connect-state";
 import type {
   GitProviderConnection,
   GitProviderConnections,
   GitProviderCredential,
-} from "@/shared/infra/git-provider-identity";
+} from "@/git-provider/identity";
+import type { ConnectIntent } from "@/git-provider/storage/connect-state";
 
 /**
  * The half that talks to the provider, kept apart from the half that decides.

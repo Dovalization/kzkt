@@ -1,4 +1,4 @@
-import type { GitProvider } from "@/shared/infra/git-provider-identity";
+import type { GitProvider } from "@/git-provider/identity";
 import type { ComponentProps, JSX } from "react";
 
 /**

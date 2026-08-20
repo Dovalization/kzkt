@@ -68,11 +68,20 @@ const schema = z.object({
    *
    * Unlike the GitHub pair these are never required: a deployment that has not
    * registered a GitLab application simply offers no GitLab button.
-   * `git-provider-config.ts` reads them as a pair, so half of one is the same as
+   * `git-provider/config.ts` reads them as a pair, so half of one is the same as
    * neither.
    */
   AUTH_GITLAB_ID: z.string().min(1).optional(),
   AUTH_GITLAB_SECRET: z.string().min(1).optional(),
+  /**
+   * The GitHub App's slug — the last segment of its public URL, never its
+   * client id.
+   *
+   * Without it there is no install step offered, which is the honest behaviour
+   * on a deployment that registered an OAuth App instead: there is nothing to
+   * install. `git-provider/install.ts` has the rest.
+   */
+  AUTH_GITHUB_APP_SLUG: z.string().min(1).optional(),
   DATABASE_URL: z.string().url("DATABASE_URL must be a connection URL").optional(),
   // Both optional, and deliberately not validated as a pair: `email.ts` logs
   // an invite to the console instead of sending when either is absent, so
@@ -107,6 +116,7 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     AUTH_GITLAB_ID: process.env.AUTH_GITLAB_ID,
     AUTH_GITLAB_SECRET: process.env.AUTH_GITLAB_SECRET,
+    AUTH_GITHUB_APP_SLUG: process.env.AUTH_GITHUB_APP_SLUG,
     DATABASE_URL: process.env.DATABASE_URL,
     DEV_SIGN_IN: process.env.DEV_SIGN_IN,
     SSO_ISSUER: process.env.SSO_ISSUER,

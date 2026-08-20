@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 
 import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
+import { GRANTED_CAPABILITY } from "@/git-provider/config";
+import { GitProvider } from "@/git-provider/identity";
+import { CONNECT_COOKIE, verifyConnectState } from "@/git-provider/storage/connect-state";
+import { exchangeCode } from "@/git-provider/storage/session";
 import { auth, unstable_update } from "@/shared/infra/auth";
-import { CONNECT_COOKIE, verifyConnectState } from "@/shared/infra/connect-state";
 import { env } from "@/shared/infra/env";
-import { GRANTED_CAPABILITY } from "@/shared/infra/git-provider-config";
-import { GitProvider } from "@/shared/infra/git-provider-identity";
-import { exchangeCode } from "@/shared/infra/git-provider-session";
 
 import type { NextRequest } from "next/server";
 
@@ -19,7 +19,7 @@ import type { NextRequest } from "next/server";
  * point rather than an optimisation. A callback accepted without a matching
  * state is an attacker's authorization being written into somebody else's
  * session — they connect their repositories to your account, and everything you
- * write afterwards goes somewhere they can read. `connect-state.ts` has the
+ * write afterwards goes somewhere they can read. `git-provider/storage/connect-state.ts` has the
  * mechanism; this has the one call that uses it.
  *
  * The cookie is cleared on every path, success and failure alike. A state that

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { sceneHref } from "@/app/scenes";
 
-import type { GitProvider } from "@/shared/infra/git-provider-identity";
+import type { GitProvider } from "@/git-provider/identity";
 import type { NextRequest } from "next/server";
 
 /**

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
-import { GitProvider, GitProviderHost } from "@/shared/infra/git-provider-identity";
+import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 
 /**
  * The CSRF defence for a connect flow Auth.js is not running.

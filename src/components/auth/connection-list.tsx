@@ -8,10 +8,10 @@ import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { toast } from "@/components/ui/toast";
-import { GIT_PROVIDER_NAME } from "@/shared/infra/git-provider-config";
+import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
 
-import type { GitProviderConnectionSummary } from "@/shared/infra/git-provider-identity";
+import type { GitProviderConnectionSummary } from "@/git-provider/identity";
 
 /**
  * What you have connected, and what each connection can actually do.
@@ -31,13 +31,22 @@ import type { GitProviderConnectionSummary } from "@/shared/infra/git-provider-i
 
 interface ConnectionListProps {
   connections: GitProviderConnectionSummary[];
+  /**
+   * Where each connection's SECOND consent lives, by key.
+   *
+   * Absent for a provider that has none — GitLab's OAuth grant is account-wide
+   * and arrives usable — and for a deployment that registered an OAuth App,
+   * where there is nothing to install.
+   */
+  installUrls?: Record<string, string> | undefined;
 }
 
 interface ConnectionRowProps {
   connection: GitProviderConnectionSummary;
+  installUrl: string | undefined;
 }
 
-export function ConnectionList({ connections }: ConnectionListProps) {
+export function ConnectionList({ connections, installUrls }: ConnectionListProps) {
   if (connections.length === 0) {
     return (
       <p className="py-6 text-sm leading-relaxed text-muted-foreground">
@@ -49,13 +58,17 @@ export function ConnectionList({ connections }: ConnectionListProps) {
   return (
     <ul className="flex flex-col divide-y divide-border border-y border-border">
       {connections.map((connection) => (
-        <ConnectionRow key={connection.key} connection={connection} />
+        <ConnectionRow
+          key={connection.key}
+          connection={connection}
+          installUrl={installUrls?.[connection.key]}
+        />
       ))}
     </ul>
   );
 }
 
-function ConnectionRow({ connection }: ConnectionRowProps) {
+function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -114,17 +127,30 @@ function ConnectionRow({ connection }: ConnectionRowProps) {
           Reconnect
         </a>
       ) : (
-        !isSignInConnection && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDisconnect}
-            isPending={isPending}
-            pendingLabel="Disconnecting…"
-          >
-            Disconnect
-          </Button>
-        )
+        <span className="flex items-center gap-1">
+          {/*
+            The second consent, offered exactly where the first one is listed.
+            Only when it would change something: a connection already at `repos`
+            has installed, and a button that repeats a completed step reads as
+            the product not paying attention.
+          */}
+          {connection.capability === "identity" && installUrl && (
+            <a href={installUrl} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              Choose repositories
+            </a>
+          )}
+          {!isSignInConnection && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDisconnect}
+              isPending={isPending}
+              pendingLabel="Disconnecting…"
+            >
+              Disconnect
+            </Button>
+          )}
+        </span>
       )}
     </li>
   );

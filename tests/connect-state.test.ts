@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { mintConnectState, verifyConnectState } from "@/shared/infra/connect-state";
+import { mintConnectState, verifyConnectState } from "@/git-provider/storage/connect-state";
 
 /**
  * The one failure in this phase with a security consequence.

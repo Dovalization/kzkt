@@ -1,7 +1,7 @@
 import GitHub from "next-auth/providers/github";
 
+import { CONNECT_SCOPES } from "@/git-provider/config";
 import { env } from "@/shared/infra/env";
-import { CONNECT_SCOPES } from "@/shared/infra/git-provider-config";
 import { ssoConfigFrom } from "@/shared/infra/sso";
 
 import type { NextAuthConfig } from "next-auth";

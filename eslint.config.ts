@@ -215,7 +215,12 @@ export default defineConfig([
      * inside: `store.ts` and `cache.ts` are impure leaves a directory boundary
      * cannot describe, and `shared/lib` stayed behind in the app entirely.
      */
-    files: ["src/shared/**/*.ts", "src/board/**/*.ts", "packages/kzkt/src/**/*.ts"],
+    files: [
+      "src/shared/**/*.ts",
+      "src/board/**/*.ts",
+      "src/git-provider/**/*.ts",
+      "packages/kzkt/src/**/*.ts",
+    ],
     ignores: [
       // The named impure side. Folder globs and filename conventions, patterned
       // rather than per-file so the list cannot rot into an inventory.
@@ -287,7 +292,12 @@ export default defineConfig([
   },
   {
     // No `any` where the numbers live.
-    files: ["src/board/**/*.ts", "src/shared/**/*.ts", "packages/kzkt/src/**/*.ts"],
+    files: [
+      "src/board/**/*.ts",
+      "src/shared/**/*.ts",
+      "src/git-provider/**/*.ts",
+      "packages/kzkt/src/**/*.ts",
+    ],
     rules: { "@typescript-eslint/no-explicit-any": "error" },
   },
 ]);
