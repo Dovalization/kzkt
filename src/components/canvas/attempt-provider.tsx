@@ -1,15 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { type Attempt } from "kzkt/scenario/attempt";
 import { type Verdict, verdictFor } from "kzkt/scenario/verdict";
-
-import { loadScenarioAttempts, submitScenarioAttempt } from "@/app/scenarios/actions";
-import { sceneHref } from "@/app/scenes";
-import { toast } from "@/components/ui/toast";
-import { stashPendingAttempt, takePendingAttempt } from "@/storage/scenario/pending-attempt";
 
 import { useInteraction } from "./interaction-provider";
 import { components } from "./registry";
@@ -35,12 +29,8 @@ interface AttemptState {
   /** Absent until something is submitted; "not submitted" and "scored nothing" differ. */
   verdict: Verdict | undefined;
   isRevealed: boolean;
-  /** Whether `saveAndSignIn` is the offer to make — see that function. */
-  isSignedIn: boolean;
   submit: () => void;
   startFresh: () => void;
-  /** Bridges the latest attempt across sign-in — see `pending-attempt.ts`. */
-  saveAndSignIn: () => void;
 }
 
 const AttemptContext = createContext<AttemptState | null>(null);
@@ -50,64 +40,22 @@ const NOT_A_SCENARIO: AttemptState = {
   attempts: [],
   verdict: undefined,
   isRevealed: false,
-  isSignedIn: true,
   submit: () => {},
   startFresh: () => {},
-  saveAndSignIn: () => {},
 };
 
 interface AttemptProviderProps {
   children: ReactNode;
-  /** See `design-provider.tsx`'s prop of the same name — same default, same reason. */
-  isSignedIn?: boolean;
 }
 
-export function AttemptProvider({ children, isSignedIn = true }: AttemptProviderProps) {
+export function AttemptProvider({ children }: AttemptProviderProps) {
   const scenario = useScenario();
   const input = useSolveInput();
-  const router = useRouter();
   const costRate = useInteraction((state) => state.costRate);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
 
   const scenarioId = scenario?.id;
-
-  useEffect(() => {
-    // Signed out, there is nothing to load — a stateless preview never wrote
-    // anything anywhere to begin with (`docs/MILESTONE-9.md`).
-    if (scenarioId === undefined || !isSignedIn) return;
-
-    // Async, and this effect runs twice under Strict Mode, so a resolved load
-    // can land after the component has moved on. Same guard as `board.tsx` and
-    // `design-provider.tsx` use, for the same reason.
-    const active = { current: true };
-
-    // Read synchronously, before anything async — Strict Mode's second,
-    // back-to-back invocation of this effect finds `sessionStorage` already
-    // empty (the first invocation already cleared it) and falls through to
-    // the plain load below, so only one of the two ever submits it.
-    const pending = takePendingAttempt();
-
-    const run = async () => {
-      if (pending && pending.scenarioId === scenarioId) {
-        const submitted = await submitScenarioAttempt(scenarioId, pending.attempt);
-        if (active.current && submitted.success) {
-          setAttempts(submitted.data);
-          setIsRevealed(true);
-          return;
-        }
-      }
-
-      const loaded = await loadScenarioAttempts(scenarioId);
-      if (active.current && loaded.success) setAttempts(loaded.data);
-    };
-
-    void run();
-
-    return () => {
-      active.current = false;
-    };
-  }, [scenarioId, isSignedIn]);
 
   const submit = useCallback(() => {
     if (scenarioId === undefined) return;
@@ -132,54 +80,24 @@ export function AttemptProvider({ children, isSignedIn = true }: AttemptProvider
 
     setIsRevealed(true);
 
-    if (!isSignedIn) {
-      // Stateless preview: the verdict below computes and shows immediately —
-      // interaction is free — but nothing is persisted, since there is no
-      // account to scope a row to. Appended locally so comparing against a
-      // prior attempt still works within the visit. `saveAndSignIn` below is
-      // the explicit, opt-in path to persistence — submitting itself never
-      // forces a redirect nobody asked for.
-      setAttempts((previous) => [...previous, attempt]);
-      return;
-    }
-
-    // The verdict above is already on screen — it comes from a pure solve, not
-    // from here. What can fail is KEEPING the attempt, so that is what this says.
-    void submitScenarioAttempt(scenarioId, attempt).then((result) => {
-      if (result.success) {
-        setAttempts(result.data);
-        return;
-      }
-
-      toast.add({
-        title: "This attempt was not saved",
-        description: `${result.message} The verdict above still stands for this session.`,
-        type: "error",
-      });
-    });
-  }, [scenarioId, input, isSignedIn]);
+    /*
+     * Kept for the visit and no longer.
+     *
+     * An `Attempt` holds a design, a workload and a registry version, which is
+     * Design data — and invariant 12 leaves it nowhere durable to live. What is
+     * lost is comparing against your own past attempts across visits; what is
+     * kept is comparing within one, which is what `isRevealed` is already
+     * making a claim about.
+     *
+     * Nothing can fail here, which is why nothing reports. The verdict comes
+     * from a pure solve and is already on screen.
+     */
+    setAttempts((previous) => [...previous, attempt]);
+  }, [scenarioId, input]);
 
   const startFresh = useCallback(() => {
     setIsRevealed(false);
   }, []);
-
-  /**
-   * The offer made once a signed-out visitor has something worth keeping.
-   *
-   * Bridges only the latest attempt, not the whole local session's history —
-   * "save this one" is the claim `isRevealed` is already making about it.
-   * Earlier local-only attempts from the same visit are not recoverable after
-   * the redirect; that is the accepted cost of never having persisted them.
-   */
-  const saveAndSignIn = useCallback(() => {
-    if (scenarioId === undefined) return;
-    const latest = attempts.at(-1);
-    if (!latest) return;
-
-    stashPendingAttempt({ scenarioId, attempt: latest });
-    const target = new URLSearchParams({ callbackUrl: sceneHref.scenario(scenarioId) });
-    router.push(`/sign-in?${target.toString()}`);
-  }, [scenarioId, attempts, router]);
 
   const value = useMemo<AttemptState>(() => {
     if (!scenario) return NOT_A_SCENARIO;
@@ -188,12 +106,10 @@ export function AttemptProvider({ children, isSignedIn = true }: AttemptProvider
       attempts,
       verdict: verdictFor(attempts, scenario, components, costRate),
       isRevealed,
-      isSignedIn,
       submit,
       startFresh,
-      saveAndSignIn,
     };
-  }, [scenario, attempts, isRevealed, isSignedIn, submit, startFresh, saveAndSignIn, costRate]);
+  }, [scenario, attempts, isRevealed, submit, startFresh, costRate]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

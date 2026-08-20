@@ -20,7 +20,7 @@ import type { CanvasScene } from "@/app/scenes";
 
 const mount = (scene: CanvasScene = FIXTURE_SCENARIO) =>
   render(
-    <CanvasProviders scene={scene} isSignedIn={false}>
+    <CanvasProviders scene={scene}>
       <ScenarioLog />
     </CanvasProviders>,
   );

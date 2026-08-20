@@ -14,13 +14,15 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/sign-in")).toBe(true);
   });
 
-  it("exempts the scenario picker and individual scenarios", () => {
-    expect(isExemptRoute("/scenarios")).toBe(true);
-    expect(isExemptRoute("/scenarios/checkout-fanout")).toBe(true);
+  it("exempts the menu, which describes the product rather than doing its work", () => {
+    expect(isExemptRoute("/")).toBe(true);
   });
 
-  it("does not exempt the menu, designs, or import", () => {
-    expect(isExemptRoute("/")).toBe(false);
+  it("does not exempt anything the app actually does", () => {
+    // Including scenarios, which ran unauthenticated by design until Phase 26
+    // reversed it — see `ROADMAP.md`, "Reopened once, on the record".
+    expect(isExemptRoute("/scenarios")).toBe(false);
+    expect(isExemptRoute("/scenarios/checkout.fan-out")).toBe(false);
     expect(isExemptRoute("/designs")).toBe(false);
     expect(isExemptRoute("/designs/abc123")).toBe(false);
     expect(isExemptRoute("/import")).toBe(false);

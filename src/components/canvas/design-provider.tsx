@@ -45,13 +45,6 @@ declare global {
 interface DesignProviderProps {
   children: ReactNode;
   scene: CanvasScene;
-  /**
-   * Defaults `true` because `"design"` is already behind `proxy.ts`'s gate by
-   * the time this mounts. Only `ScenarioPage` ever passes `false`: a scenario
-   * is the one route exempt from that gate (`docs/MILESTONE-9.md`), and this
-   * is what makes the difference visible here rather than only in routing.
-   */
-  isSignedIn?: boolean;
   /** Threaded straight to `createDesignStore` — see `DesignStoreState.readOnly`. */
   readOnly?: boolean;
 }
@@ -130,12 +123,7 @@ const noteAutosaveRecovered = () => {
   autosaveWarning.hasFired = false;
 };
 
-export function DesignProvider({
-  children,
-  scene,
-  isSignedIn = true,
-  readOnly = false,
-}: DesignProviderProps) {
+export function DesignProvider({ children, scene, readOnly = false }: DesignProviderProps) {
   const { NODE_ENV } = env;
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
@@ -205,16 +193,15 @@ export function DesignProvider({
   }, [store, scene]);
 
   /**
-   * A signed-in visitor's progress on this scenario, loaded once on mount.
+   * This visitor's progress on this scenario, loaded once on mount.
    *
-   * Signed out, this does nothing at all — `initialDocument` already seeded
-   * the scenario's own starter, and the stateless-preview decision in
-   * `docs/MILESTONE-9.md` is exactly that nothing here should try to reach
-   * Postgres with no `userId` to scope it by. `"design"` scenes don't need
-   * this at all: the server already sent the current row as `scene.design`.
+   * No signed-out branch since Phase 26: a scenario is behind the gate like
+   * everything else the app does, so there is always a `userId` to scope by.
+   * `"design"` scenes don't need this at all — the server already sent the
+   * current row as `scene.design`.
    */
   useEffect(() => {
-    if (scene.name !== "scenario" || !isSignedIn) return;
+    if (scene.name !== "scenario") return;
 
     const { scenarioId } = scene;
     const active = { current: true };
@@ -229,7 +216,7 @@ export function DesignProvider({
     return () => {
       active.current = false;
     };
-  }, [store, scene, isSignedIn]);
+  }, [store, scene]);
 
   /**
    * Cloud autosave — for a `"design"` scene, a debounced call to the same
@@ -310,7 +297,7 @@ export function DesignProvider({
       );
     }
 
-    if (scene.name === "scenario" && isSignedIn) {
+    if (scene.name === "scenario") {
       const { scenarioId } = scene;
       // No log: a scenario's row is scratch state for an attempt, not a shared
       // document with a record (`docs/MILESTONE-16.md`).
@@ -320,7 +307,7 @@ export function DesignProvider({
     }
 
     return undefined;
-  }, [store, scene, isSignedIn, readOnly, router]);
+  }, [store, scene, readOnly, router]);
 
   /**
    * Turns a rejected read-only mutation into visible feedback. The store itself

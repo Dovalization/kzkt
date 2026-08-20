@@ -216,19 +216,24 @@ function Seed({
 /**
  * Mount a story inside a live canvas.
  *
- * `isSignedIn: false` by default and it is load-bearing twice over: it skips
- * the attempt-loading Server Action on mount, and it skips autosave — both of
- * which would reach a database Storybook does not have.
+ * It used to pass `isSignedIn: false`, and the comment here claimed that
+ * skipped two things reaching a database Storybook does not have. Half of that
+ * was true: the flag gated the SCENARIO branch of both the progress load and
+ * autosave, and the harness mounts a `"design"` scene, which neither branch
+ * ever applied to. Phase 26 removed the flag with the signed-out mode it
+ * described.
+ *
+ * What actually keeps a story off the database is that autosave is debounced
+ * and writes only on a CHANGE — a story that renders and asserts never triggers
+ * one. A `play` function that edits and then waits out the debounce would, and
+ * the stub would throw. Nothing does today; if one ever needs to, the fix is a
+ * sink the harness supplies rather than a flag that says "signed out".
  */
 export const canvasHarness = (
   options: Seeded & { scene?: CanvasScene; readOnly?: boolean; className?: string } = {},
 ) => {
   const CanvasHarness = (Story: () => ReactNode) => (
-    <CanvasProviders
-      scene={options.scene ?? designScene()}
-      isSignedIn={false}
-      readOnly={options.readOnly ?? false}
-    >
+    <CanvasProviders scene={options.scene ?? designScene()} readOnly={options.readOnly ?? false}>
       <Seed
         {...(options.nodeId !== undefined && { nodeId: options.nodeId })}
         {...(options.edgeId !== undefined && { edgeId: options.edgeId })}

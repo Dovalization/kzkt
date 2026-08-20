@@ -36,12 +36,6 @@ interface WorkspaceProps {
   /** Which of the three canvases this is — see `CanvasScene`. */
   scene: CanvasScene;
   /**
-   * Defaults `true`: every scene but `"scenario"` is already behind
-   * `proxy.ts`'s gate by the time this renders. Only `ScenarioPage` passes a
-   * real value — see `CanvasProviders`.
-   */
-  isSignedIn?: boolean;
-  /**
    * The `SharePanel`, server-rendered by `[id]/page.tsx` the same way
    * `account` is — absent for a viewer (nothing there for one to do) and for
    * every scene but `"design"` (a scenario isn't a shared document).
@@ -70,16 +64,9 @@ const SIDEBAR_STYLE = {
   "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
 } as CSSProperties;
 
-export function Workspace({
-  account,
-  scene,
-  isSignedIn = true,
-  share,
-  history,
-  readOnly = false,
-}: WorkspaceProps) {
+export function Workspace({ account, scene, share, history, readOnly = false }: WorkspaceProps) {
   return (
-    <CanvasProviders scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
+    <CanvasProviders scene={scene} readOnly={readOnly}>
       {/*
         A column, not the provider's default row: the header spans the page,
         and everything else is the workspace grid under it.

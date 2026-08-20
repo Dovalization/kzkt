@@ -52,23 +52,16 @@ import type { ReactNode } from "react";
 interface CanvasProvidersProps {
   children: ReactNode;
   scene: CanvasScene;
-  /** Threaded to `DesignProvider` and `AttemptProvider`, the two that persist. */
-  isSignedIn?: boolean;
   /** Threaded to `DesignProvider` alone — see `DesignStoreState.readOnly`. */
   readOnly?: boolean;
 }
 
-export function CanvasProviders({
-  children,
-  scene,
-  isSignedIn = true,
-  readOnly = false,
-}: CanvasProvidersProps) {
+export function CanvasProviders({ children, scene, readOnly = false }: CanvasProvidersProps) {
   return (
-    <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
+    <DesignProvider scene={scene} readOnly={readOnly}>
       <InteractionProvider>
         <SolutionProvider>
-          <AttemptProvider isSignedIn={isSignedIn}>
+          <AttemptProvider>
             <FindingsProvider>{children}</FindingsProvider>
           </AttemptProvider>
         </SolutionProvider>

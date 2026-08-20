@@ -37,7 +37,7 @@ function FindingsProbe() {
  */
 const mount = () =>
   render(
-    <CanvasProviders scene={FIXTURE_SCENARIO} isSignedIn={false}>
+    <CanvasProviders scene={FIXTURE_SCENARIO}>
       <ScenarioLog />
       <FindingsProbe />
     </CanvasProviders>,

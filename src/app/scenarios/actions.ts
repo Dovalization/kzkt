@@ -1,23 +1,21 @@
 "use server";
 
 import { Design } from "kzkt/design/design";
-import { Attempt } from "kzkt/scenario/attempt";
 import { WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { currentUser } from "@/shared/infra/auth";
 import { fail, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import * as designs from "@/storage/design/designs";
-import * as attempts from "@/storage/scenario/attempts";
 
 /**
- * Scenario continuity and attempts, as Server Actions.
+ * Scenario continuity, as Server Actions.
  *
- * The split from `@/app/designs/actions.ts` mirrors the storage split
- * (`storage/design/designs.ts`'s scenario functions vs.
- * `storage/scenario/attempts.ts`) rather than duplicating it: this file is
- * the session half for both, the same way `designs/actions.ts` is for a named
- * design.
+ * Attempts were here too and are not any more: an attempt lives for the visit
+ * (Phase 26), so there is nothing to write and nothing to scope by a session.
+ * What is left is the in-progress DESIGN, which is a design like any other and
+ * persists the way one does — the split from `@/app/designs/actions.ts` is the
+ * storage split it mirrors, not a duplicate of it.
  */
 
 const ScenarioId = z.string().min(1);
@@ -83,30 +81,4 @@ export async function saveScenarioProgress(
   });
 
   return succeed(null);
-}
-
-export async function loadScenarioAttempts(scenarioId: unknown): Promise<Result<Attempt[]>> {
-  const userId = await requireUserId();
-  if (!userId) return unauthorized();
-
-  const parsedId = ScenarioId.safeParse(scenarioId);
-  if (!parsedId.success) return fail("That does not look like a scenario id.", 400);
-
-  return succeed(await attempts.loadAttempts(userId, parsedId.data));
-}
-
-export async function submitScenarioAttempt(
-  scenarioId: unknown,
-  attempt: unknown,
-): Promise<Result<Attempt[]>> {
-  const userId = await requireUserId();
-  if (!userId) return unauthorized();
-
-  const parsedId = ScenarioId.safeParse(scenarioId);
-  if (!parsedId.success) return fail("That does not look like a scenario id.", 400);
-
-  const parsedAttempt = Attempt.safeParse(attempt);
-  if (!parsedAttempt.success) return fail("That does not look like an attempt.", 400);
-
-  return succeed(await attempts.recordAttempt(userId, parsedId.data, parsedAttempt.data));
 }

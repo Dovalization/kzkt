@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
-import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
 
@@ -25,14 +24,16 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
 /**
  * A scenario, opened as a canvas.
  *
- * The one route exempt from `proxy.ts`'s gate (`docs/MILESTONE-9.md`, Phase
- * 9): a scenario is registry content, the same for everyone, and a stateless
- * preview needs no account. Signed in, it's more than a preview — progress
- * and attempts persist in Postgres, scoped by `userId` + `scenarioId`
- * (`storage/design/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`,
- * `storage/scenario/attempts.ts`) — so leaving and coming back finds the work
- * where it was left. Signed out, nothing survives leaving at all; that's the
- * decision, not a gap.
+ * Behind `proxy.ts`'s gate like everything else the app does. It was the one
+ * route exempt from it — a scenario is registry content, the same for
+ * everyone, and a stateless preview needed no account (`docs/MILESTONE-9.md`,
+ * step 4) — and Phase 26 reversed that: what is public is the menu describing
+ * the product, not the product.
+ *
+ * Progress persists in Postgres, scoped by `userId` + `scenarioId`
+ * (`storage/design/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`), so
+ * leaving and coming back finds the work where it was left. The ATTEMPT does
+ * not: it lives for the visit, which is the same phase's other half.
  *
  * Only the id crosses to the client — the registry is bundled there too
  * (invariant 12), so `DesignProvider` looks the scenario up rather than having
@@ -44,13 +45,5 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
-  const user = await currentUser();
-
-  return (
-    <Workspace
-      account={<AccountPanel />}
-      scene={{ name: "scenario", scenarioId: id }}
-      isSignedIn={user !== null}
-    />
-  );
+  return <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id }} />;
 }
