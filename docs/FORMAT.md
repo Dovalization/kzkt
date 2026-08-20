@@ -171,10 +171,23 @@ collide on a key.
 `groups[].tags`, `meta.tags`, `nodes[].owners`, `edges[].carries`. They have no key to sort
 on and their order may mean something.
 
-### 4.4 Key order within an id-keyed map
+### 4.4 Key order wherever the keys are data
 
-Keys are emitted in **ascending order of their UTF-16 code units** — the ordering JavaScript's
-`<` operator gives, and the one a byte-wise comparison of UTF-8 gives for the same strings.
+§4.2 orders the keys this document declares. Every other mapping is keyed by data — a node
+id, a param name, a segment id — and those keys are emitted in **ascending order of their
+UTF-16 code units**, the ordering JavaScript's `<` operator gives and the one a byte-wise
+comparison of UTF-8 gives for the same strings.
+
+The rule covers every one of them:
+
+| Mapping                                    | Keys are       |
+| ------------------------------------------ | -------------- |
+| `nodes`, `edges`, `groups`                 | element ids    |
+| `segments`, `profiles`                     | element ids    |
+| `nodes[].params`                           | param names    |
+| `nodes[].provenance`, `edges[].provenance` | param names    |
+| any `bySegment` mapping (§5.8)             | segment ids    |
+| retained layout extras (§6)                | renderer's own |
 
 A writer MUST NOT use a locale-sensitive collation. Locale-dependent ordering is the
 classic way two conforming implementations produce different bytes for the same document,
@@ -481,6 +494,11 @@ Keyed by profile id. Named presets a reader may offer.
 | `label`    | string                                       | ✓   |
 | `rps`      | number                                       | ✓   |
 | `segments` | id-keyed map of partial segments, overriding |     |
+
+A profile's `segments` entries are **partial** — every key of §7.1 is optional, and the ones
+present override that segment for this profile. The segment id is the key, so an override
+always names what it overrides; a writer handed an override with no segment to attach it to
+MUST refuse rather than drop or invent one.
 
 ---
 

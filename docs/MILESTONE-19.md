@@ -7,11 +7,13 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19. In progress — step 0 drafted 2026-08-19.** First slice of the arc in
-`docs/GIT-NATIVE.md`. Depends on nothing unshipped.
+**Scoped 2026-08-19. In progress — steps 0 and 1 done 2026-08-19.** First slice of the arc
+in `docs/GIT-NATIVE.md`. Depends on nothing unshipped.
 
-`docs/FORMAT.md` exists as a draft. It carries five decisions this milestone did not take —
-they are listed in its own §12 and belong at this phase's gate. No code yet.
+`docs/FORMAT.md` is the spec, and it carries five decisions this milestone did not take —
+listed in its own §12, for this phase's gate. `src/design/format/` holds `document.ts` and
+`errors.ts`; `Design` has lost its `id`. Steps 2 to 4 — text, versioning, the golden
+corpus — are unbuilt.
 
 ## Why this is first, and why it is not a small phase
 
@@ -345,6 +347,20 @@ to the type this phase makes.
 `fromDocument(toDocument(d))` deep-equals `d`. Serialisation is deterministic — the same
 design twice is byte-identical. Property tests, not examples.
 
+**Done 2026-08-19, with one correction to that criterion.** Deep equality is not available
+and asking for it was a small mistake in the scoping: `nodes` is an ARRAY in memory and a
+MAP on disk, so the order a caller happened to build the array in is exactly what a
+key-sorted mapping cannot carry. What is asserted instead is equality of
+`canonicalDesignForm`, which is where this project already says the order of an id-bearing
+array is not semantic — the same decision, reused rather than restated. It is stronger in
+one direction: a shuffled design produces a byte-identical document, which a deep-equal
+over an already-sorted fixture would not have caught. Deep equality DOES hold one level
+up, and is asserted there: **the document is a fixed point**, so write → read → write is
+byte-stable, which is the property files actually need.
+
+`layout` is compared separately, since the canonical form excludes it. The workload gets
+the same treatment for the same reason — `segments` is an id-bearing array too.
+
 ### Step 2 — the document becomes text
 
 `text.ts`: emit and parse YAML, dynamically imported. Emission is stable — no anchors, no
@@ -379,7 +395,23 @@ are byte-stable across runs and across machines. `pnpm check`, `pnpm test`,
 
 ## Open, to answer at the gate
 
-Nothing, deliberately — and that is worth a sentence rather than an empty heading.
+### A profile's segment override can name nothing to override
+
+_(Raised by step 1, 2026-08-19 — the first entry here, and the kind this section is for:
+the code raised it.)_
+
+`WorkloadSpec` types `profiles[].segments` as `TrafficSegment.partial()`, which makes `id`
+optional. An override with no `id` names no segment, so there is no key to file it under
+and no way to apply it either — it is meaningless in memory as well as on disk, which
+suggests the schema is wrong rather than the format.
+
+`toWorkloadDocument` refuses it, naming the profile and the index. That is the honest
+behaviour for a writer and it leaves the schema alone, per this milestone's own rule that
+anything the format wants from the type is a finding rather than an edit taken mid-phase.
+The gate decides whether `id` becomes required on a profile's segment override, at which
+point the refusal becomes unreachable and goes.
+
+Nothing else, deliberately — and that is worth a sentence rather than an empty heading.
 
 This phase was scoped with five questions filed for the gate, four of which were inputs to
 step 0 rather than things you learn by building; they were settled at scoping. A second
