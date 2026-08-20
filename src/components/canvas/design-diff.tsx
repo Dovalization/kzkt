@@ -76,7 +76,7 @@ interface DesignDiffProps {
    * they're adjacent, since both come from the same generic vocabulary of
    * edit labels. The arrow is what a reader already parses as "these are two
    * different points" everywhere else this shape appears — `DeltaRow` below,
-   * `changeLines`' own replica-count lines — so reusing it here costs nothing
+   * `describeChanges`' own replica-count lines — so reusing it here costs nothing
    * new to learn.
    */
   currentLabel: string;
@@ -104,7 +104,7 @@ interface ChangeListProps {
  * actually exists on: a removed node is not in the current design, and looking
  * it up there would print a truncated id for the one case the line is about.
  */
-const changeLines = (
+const describeChanges = (
   diff: DesignDiff,
   before: Design,
   after: Design,
@@ -189,7 +189,7 @@ export function DesignDiff({ currentLabel }: DesignDiffProps) {
   if (!comparison) return null;
 
   const { diff, moved, system, label, before } = comparison;
-  const lines = changeLines(diff, before, input.design, components);
+  const lines = describeChanges(diff, before, input.design, components);
 
   const clearComparison = () => {
     interaction.getState().setComparisonPosition(undefined);
