@@ -138,5 +138,12 @@ export const credentialFrom = (account: SignedInAccount): ForgeCredential | unde
  * identity. It is written down because the alternative an OAuth App would need
  * is `repo`, which grants access to EVERY repository the user can reach, and
  * choosing not to ask for that is the reason this is an App at all.
+ *
+ * The App itself asks for `contents: write` and nothing more. Not
+ * `administration: write`, which is what `POST /user/repos` needs and what
+ * auto-provisioning a draft repository would have required: it reads at install
+ * time as "can create and delete your repositories", which is the same alarming
+ * prompt in a different dialog. KZKT never creates a repository — the user picks
+ * one or makes one. `docs/MILESTONE-29.md`.
  */
 export const FORGE_SCOPES = "read:user user:email";

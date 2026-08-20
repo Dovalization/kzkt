@@ -119,12 +119,63 @@ src/shared/infra/auth.ts             Wiring only — `account` in on sign-in, pu
 - The token cannot be imported into a Client Component.
 - No KV layer, no new service, and `docs/GIT-NATIVE.md`'s two questions are struck.
 
-## Open, to answer at the gate
+## Answered at the gate, 2026-08-20
 
-- **Whether the draft repo is created at sign-in or on first write.** The scoping note calls
-  this "the single largest unknown" in repo-connect and it is genuinely that phase's, but it
-  is the first thing that will exercise this one — a token that works for `GET /user` and
-  fails on `POST /user/repos` is a discovery best made early.
-- **What a user who installed the App on no repositories sees.** An App with an installation
-  and zero repository grants is a legitimate, reachable state that has no analogue in the
-  OAuth App this replaces.
+Both questions turned on one fact, which was checked rather than assumed. GitHub lists
+`POST /user/repos` as **`administration` · write · UAT · ✗**: a GitHub App **can** create a
+repository in a user's personal namespace, but only with a **user** access token, never an
+installation one.
+
+That vindicates this phase's token split — creating the draft repo is exactly a thing done
+AS the user — and it prices the feature. `administration: write` is what somebody reads at
+install time as _"this app can create and delete my repositories"_, which is the alarming
+prompt an App was chosen to avoid. Auto-provisioning would have put it straight back.
+
+### The draft repo is not created for you
+
+**KZKT never creates a repository.** The App asks for `contents: write` and nothing more, and
+the user picks an existing repository or makes one — in GitHub's own new-repository flow,
+which they already know and which we can deep-link.
+
+The cost is real and accepted: shape A promised "the forge is your disk", a zero-ceremony
+scratch space, and one repository choice now stands between sign-in and a saved design. What
+it buys is an install dialog nobody has to think hard about, which is the thing the App
+decision was for.
+
+Lazy-versus-eager barely mattered next to that — the permission is the same either way, and
+lazy only moves the surprise later. A repository materialising in your account minutes after
+you granted something is more unsettling, not less, than one that appears while you are
+reading the dialog.
+
+### Zero repository grants is the normal first state, so it is a screen rather than an error
+
+With nothing auto-created, an installation with no repositories is where every new user
+starts. The empty state is therefore the onboarding screen and has to be good rather than
+defensive: _your designs live in a repository you own; pick one, or make a new one._
+
+### The canvas comes before the forge
+
+The deeper risk was upstream of both questions. Today: sign in → New design → canvas. Under
+the arc as written: sign in → install the App → choose repositories → New design → canvas.
+For something positioned as portfolio-now, the first thing an evaluator would meet is a
+permissions dance, and the canvas is the thing that makes the product good.
+
+**So a signed-in user reaches the canvas immediately, on a design that lives in the browser
+session until it is given a home.** "Save to a repository" is the action that connects.
+
+**This needs no change to invariant 12, and the invariant says so itself.** Its stated test
+is _"would this storage let someone use the tool across a reload without ever having an
+account? If yes, it's the kind that's gone."_ Both halves fail here: an account is required
+to reach the canvas at all, and the design dies with the tab. It is the same shape as
+`storage/scenario/pending-attempt.ts`, which the invariant already names as the kind that
+was never the problem.
+
+What this is NOT is the local-only mode Phase 9 killed. That was durable Design data in
+IndexedDB, usable across reloads by somebody with no account — every clause of which is
+false here. The distinction is worth writing down because the two look alike from a
+distance, and the next reader will be someone deciding whether to widen it.
+
+The cost to carry: losing ten minutes of work to a stray reload is a worse experience than
+anything local-only mode had. That makes the arc's `dirty` sync state load-bearing rather
+than decorative — an unsaved design has to say so loudly, and this is the phase that gives
+that state its reason to exist.
