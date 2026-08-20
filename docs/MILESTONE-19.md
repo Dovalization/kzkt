@@ -7,13 +7,17 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19. In progress — steps 0 to 3 done 2026-08-19.** First slice of the arc
-in `docs/GIT-NATIVE.md`. Depends on nothing unshipped.
+**Scoped 2026-08-19. Built 2026-08-19/20 — all five steps done; at the gate.** First slice
+of the arc in `docs/GIT-NATIVE.md`. Depended on nothing unshipped.
 
 `docs/FORMAT.md` is the spec, and it carries six decisions this milestone did not take —
-listed in its own §12, for this phase's gate. `src/design/format/` holds `document.ts`,
-`text.ts`, `positions.ts`, `migrate.ts` and `errors.ts`; `Design` has lost its `id`. Step 4
-— the secret check and the golden corpus — is unbuilt.
+listed in its own §12. `src/design/format/` holds `document.ts`, `text.ts`, `positions.ts`,
+`migrate.ts`, `checks.ts` and `errors.ts`; `Design` has lost its `id`; the golden corpus is
+`tests/format/golden/`. Nothing in the app reads any of it yet, by design — Phase 30 is the
+first phase that opens a repository.
+
+**Two questions for the gate**, both below: a profile's segment override that names nothing,
+and whether `discover.ts` belongs here or with the phase that first walks a tree.
 
 ## Why this is first, and why it is not a small phase
 
@@ -316,6 +320,7 @@ src/design/format/
   text.ts         DesignDocument <-> YAML text. Owns `yaml`. Dynamically imported.
   positions.ts    The source position map, alongside the parse.
   discover.ts     Find designs: glob **/design.yaml, keep what the schema line claims.
+                  NOT BUILT — see the gate. `node:*` is fenced out of this context.
   migrate.ts      The version chain, and failing by name.
   checks.ts       Secret-shaped keys, non-finite numbers, unknown versions.
   errors.ts       Typed failures — every one names a file and a path.
@@ -464,6 +469,36 @@ change to the format is a visible diff in review rather than a silent re-encodin
 are byte-stable across runs and across machines. `pnpm check`, `pnpm test`,
 `pnpm test:stories` green.
 
+**Done 2026-08-20.** All three hold, and the interesting half of this step was the word
+list.
+
+**The secret check needed two tiers, and the corpus is why.** `docs/FORMAT.md` shipped a
+single substring list containing `token` and — implicitly, through `apikey` — the shape of
+`key`. Implementing it against the registry found `keySkew`, a real param on `cache.redis`,
+and the obvious near-miss beside it: `tokenBucketSize` is what a rate limiter would declare,
+`authorizationTimeoutMs` is what a payments design would. All three are refused by a
+substring match and none of them is a credential. **A refusal blocks a save**, so a false
+positive here is not a warning anybody can dismiss — it is a design that cannot be stored,
+which is the failure invariant 6 exists to prevent. So the list is now "contains" for the
+words that are never innocent as a part and "equals" for the four that are ordinary as a
+part and suspicious alone. `refuses no param the corpus declares` is the regression test,
+and it fails if a word is added that breaks a shipped component.
+
+`auth0` went from the list. It was arbitrary — a company name that reached a spec because
+it looked like it belonged near `auth`.
+
+**The refusals moved to `checks.ts`, which is what the phase's own shape said.**
+`refuseNonFiniteNumbers` had been living in `document.ts` since step 1. Both take plain
+structures rather than the document types, so `document.ts` and `text.ts` reach them with
+no cycle.
+
+**The golden corpus is a directory per design**, matching §1's own claim that a design is a
+directory — and `feed.read-path` has no `layout.yaml`, which is that claim proved against
+the corpus rather than asserted. Generation and comparison are the same code, behind
+`UPDATE_GOLDEN=1`: a separate script would be a second implementation of the thing under
+test. `maximal/` is the file that earns the most, being the only one stating every optional
+field.
+
 ## Open, to answer at the gate
 
 ### A profile's segment override can name nothing to override
@@ -481,6 +516,27 @@ behaviour for a writer and it leaves the schema alone, per this milestone's own 
 anything the format wants from the type is a finding rather than an edit taken mid-phase.
 The gate decides whether `id` becomes required on a profile's segment override, at which
 point the refusal becomes unreachable and goes.
+
+### `discover.ts` is in this phase's shape and in none of its steps
+
+_(Raised while closing step 4, 2026-08-20.)_
+
+"The shape" above lists `discover.ts` — glob `**/design.yaml`, keep what the schema line
+claims. No step asks for it and no acceptance criterion mentions it, so it was never
+sequenced. It is also **not buildable where the shape puts it**: `src/design/**` is fenced
+against `node:*`, so nothing in this context can walk a directory, and a forge adapter reads
+a tree over HTTP rather than off a disk anyway.
+
+What survives is the half that is genuinely ours: given a listing of paths and their
+contents, decide which are designs and pair each with its sidecars. That is pure, it is
+`docs/FORMAT.md` §2, and it has no caller until Phase 23 walks a working tree or Phase 30
+reads a repository.
+
+Three ways to settle it, and the gate should pick one rather than leaving the module in a
+shape it can never take: build the pure half here against no caller; move §2's
+implementation to whichever of 23 or 30 lands first; or delete the module from the shape and
+let §2 stay a rule that two implementations follow. The spec is written either way, which is
+the part that had to happen in this phase.
 
 Nothing else, deliberately — and that is worth a sentence rather than an empty heading.
 

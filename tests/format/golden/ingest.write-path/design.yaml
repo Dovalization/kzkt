@@ -1,0 +1,28 @@
+schema: sdc/design@1
+title: "Every event, written twice"
+scenarioId: ingest.write-path
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  events:
+    component: storage.nosql
+    replicas: 1
+  ingest:
+    component: compute.app_server
+    replicas: 4
+edges:
+  client-ingest:
+    from:
+      node: client
+    to:
+      node: ingest
+    mode: sync
+    fanout: 1
+  ingest-events:
+    from:
+      node: ingest
+    to:
+      node: events
+    mode: sync
+    fanout: 1

@@ -241,13 +241,31 @@ inside a double-quoted scalar are the YAML standard set.
 A **param key that names a secret is refused, at parse and at write**, naming the key and
 the node that carries it.
 
-The check is on **keys**, in `nodes[].params` and nowhere else. A key is refused when its
-lowercase form, with `-`, `_` and `.` removed, contains any of:
+The check is on **keys**, in `nodes[].params` and nowhere else — the one open key space in
+the format. Everywhere else the keys are this document's own, and none of them is a
+credential.
+
+Compare a key by its lowercase form with `-`, `_` and `.` removed. It is refused when that
+form **contains** any of:
 
 ```
-password  passwd  passphrase  secret  token  apikey  credential
-privatekey  accesskey  authorization  auth0  clientsecret
+password  passwd  passphrase  secret  credential  apikey  apitoken
+accesskey  accesstoken  privatekey  authtoken  refreshtoken
+bearertoken  sessiontoken
 ```
+
+or when it **equals** any of:
+
+```
+key  token  auth  authorization
+```
+
+**The two tiers are not decoration.** A refusal blocks a save, so a false positive is not a
+warning anyone can dismiss — it is a design that cannot be stored. The words in the second
+list are ordinary as part of a longer name and suspicious only alone: `keySkew` is a real
+param on a shipped component, `tokenBucketSize` is what a rate limiter would declare, and
+`authorizationTimeoutMs` is what a payments design would. A single substring list refuses
+all three.
 
 This is deliberately a check on keys and **not a scan of values**. A value scanner is a
 heuristic that both misses things and cries wolf, and shipping one would imply a guarantee
@@ -655,8 +673,11 @@ had to make to be implementable, and are the ones to argue with:
    implementation to diverge.
 4. **`layout.yaml` entries are open where everything else drops unknown keys** (§6),
    because `LayoutHint` is a loose object today and renderer extras are its stated purpose.
-5. **The secret-key list is enumerated** (§4.8). The milestone says "`password`, `secret`,
-   `token`, `apiKey`, `credential` and friends"; a spec cannot ship "and friends".
+5. **The secret-key list is enumerated, in two tiers** (§4.8). The milestone says
+   "`password`, `secret`, `token`, `apiKey`, `credential` and friends", and a spec cannot
+   ship "and friends". The tiers came from implementing it: a single substring list
+   containing `key` and `token` refuses `keySkew`, which a shipped component declares
+   today.
 6. **`writtenBy` and `migratedFrom` do not survive into a reader's model** (§5.2). The
    milestone says a migration records that it happened and does not say for how long. The
    alternative — carrying them through an edit and a write-back — puts file provenance in

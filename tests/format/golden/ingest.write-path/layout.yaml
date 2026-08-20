@@ -1,0 +1,11 @@
+schema: sdc/layout@1
+nodes:
+  client:
+    x: -260
+    "y": 0
+  events:
+    x: 260
+    "y": 0
+  ingest:
+    x: 0
+    "y": 0

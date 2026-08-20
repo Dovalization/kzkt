@@ -4,6 +4,7 @@ import { NumericValue } from "@/shared/lib/primitives";
 import { TrafficSegment } from "@/simulation/workload";
 
 import { Design, Edge, Group, LayoutHint, NodeInstance } from "../design";
+import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
 import { FormatError } from "./errors";
 
 import type { RetryPolicy } from "../design";
@@ -27,9 +28,9 @@ import type { WorkloadSpec } from "@/simulation/workload";
  *   code-unit order** (§4.2, §4.4). Explicit construction rather than a spread
  *   of the source, because insertion order IS the emitted order and a spread
  *   would inherit whatever order the caller happened to build.
- * - **Non-finite numbers are refused, naming the path** (§4.5). Only on the way
- *   out: `z.number()` already refuses `NaN` and both infinities on the way in,
- *   and the issue it raises carries the path.
+ * - **A value the format may not carry is refused, naming the path** — a
+ *   non-finite number (§4.5) or a param key that names a secret (§4.8). Both
+ *   live in `checks.ts`, and the parser runs the same two on the way in.
  *
  * What is NOT here: `-0` normalising to `0`, which §4.5 puts on the write path
  * and which only a text writer can act on — `JSON.stringify(-0)` is already
@@ -281,40 +282,6 @@ const profileValue = (
       }),
 });
 
-// ── Refusals ──
-
-/**
- * Every number in a document, checked once on the way out.
- *
- * A walk rather than a check at each of the thirty positions a number can
- * occupy, because `params` is an open record and no per-field check would ever
- * reach it. `canonicalDesignForm` refuses the same values for the same reason —
- * a form that silently differs is worse than one that refuses.
- *
- * Exported because the parser runs it too, BEFORE Zod: YAML spells `.inf` and
- * `.nan`, so a file can carry one, and Zod's own refusal reports "expected
- * number, received number" — a true sentence that tells a reader nothing. One
- * walk in both directions is also what makes `docs/FORMAT.md` §4.5's "at parse
- * and at write" one mechanism rather than two that can disagree.
- */
-export const refuseNonFiniteNumbers = (value: unknown, file: string, path = ""): void => {
-  if (typeof value === "number") {
-    if (Number.isFinite(value)) return;
-    throw new FormatError(file, path, `${String(value)} is not a finite number`);
-  }
-
-  if (Array.isArray(value)) {
-    value.forEach((each, index) => refuseNonFiniteNumbers(each, file, `${path}[${index}]`));
-    return;
-  }
-
-  if (value !== null && typeof value === "object") {
-    Object.entries(value).forEach(([key, each]) =>
-      refuseNonFiniteNumbers(each, file, path === "" ? key : `${path}.${key}`),
-    );
-  }
-};
-
 export function toDesignDocument(design: Design): DesignDocument {
   const document: DesignDocument = {
     schema: "sdc/design@1",
@@ -327,6 +294,7 @@ export function toDesignDocument(design: Design): DesignDocument {
   };
 
   refuseNonFiniteNumbers(document, DESIGN_FILE);
+  refuseSecretKeys(document.nodes, DESIGN_FILE);
   return document;
 }
 

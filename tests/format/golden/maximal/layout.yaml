@@ -1,0 +1,11 @@
+schema: sdc/layout@1
+nodes:
+  alpha:
+    x: 0
+    "y": 0
+  zeta:
+    x: 10
+    "y": 20
+    layer: 2
+    collapsed: true
+    gridCell: b2

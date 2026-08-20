@@ -1,0 +1,40 @@
+schema: sdc/design@1
+title: The checkout that retries itself down
+scenarioId: checkout.fan-out
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  edge:
+    component: net.load_balancer
+    replicas: 2
+  orders:
+    component: compute.app_server
+    replicas: 4
+  records:
+    component: storage.nosql
+    replicas: 2
+edges:
+  client-edge:
+    from:
+      node: client
+    to:
+      node: edge
+    mode: sync
+    fanout: 1
+  edge-orders:
+    from:
+      node: edge
+    to:
+      node: orders
+    mode: sync
+    fanout: 1
+  orders-records:
+    from:
+      node: orders
+    to:
+      node: records
+    mode: sync
+    fanout: 3
+    retry:
+      attempts: 3

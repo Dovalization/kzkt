@@ -1,0 +1,8 @@
+schema: sdc/design@1
+title: "The feed, under load"
+scenarioId: feed.read-path
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+edges: {}

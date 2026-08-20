@@ -1,11 +1,11 @@
 import { Document, LineCounter, parseDocument, Scalar, visit } from "yaml";
 
+import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
 import {
   DESIGN_FILE,
   DesignDocument,
   LAYOUT_FILE,
   LayoutDocument,
-  refuseNonFiniteNumbers,
   WORKLOAD_FILE,
   WorkloadDocument,
 } from "./document";
@@ -188,8 +188,16 @@ export const parseVersionedText = <T>(
   };
 };
 
-export const parseDesignText = (text: string): ParsedDocument<DesignDocument> =>
-  parseVersionedText(DesignDocument, DESIGN_SCHEMA, DESIGN_FILE, text);
+/**
+ * The secret check runs here rather than inside the shared core, because it is
+ * about `nodes[].params` and only a design has those (§4.8). After Zod, so the
+ * key it names is a key that survived parsing.
+ */
+export const parseDesignText = (text: string): ParsedDocument<DesignDocument> => {
+  const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, DESIGN_FILE, text);
+  refuseSecretKeys(parsed.document.nodes, DESIGN_FILE);
+  return parsed;
+};
 
 export const parseLayoutText = (text: string): ParsedDocument<LayoutDocument> =>
   parseVersionedText(LayoutDocument, LAYOUT_SCHEMA, LAYOUT_FILE, text);

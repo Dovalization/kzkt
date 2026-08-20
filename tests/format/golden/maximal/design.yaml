@@ -1,0 +1,86 @@
+schema: sdc/design@1
+meta:
+  title: Maximal
+  author: the corpus
+  license: CC0
+  tags:
+    - b
+    - a
+title: Every field at once
+scenarioId: checkout.fan-out
+nodes:
+  alpha:
+    component: traffic.client
+    replicas: 1
+  zeta:
+    component: compute.app_server
+    label: API
+    replicas: 3
+    params:
+      autoscale: true
+      note: hot path
+      rpsPerReplica: 800
+      serviceTimeMs: 40
+    provenance:
+      rpsPerReplica:
+        source: derived
+      serviceTimeMs:
+        source: measured
+    owners:
+      - payments
+      - platform
+edges:
+  e1:
+    from:
+      node: alpha
+      port: out
+    to:
+      node: zeta
+      port: in
+    mode: async
+    awaited: true
+    carries:
+      - write
+      - read
+    fanout:
+      bySegment:
+        read: 1
+        write: 150
+      default: 1
+    share: 0.5
+    timeoutMs:
+      bySegment:
+        read: 200
+    retry:
+      bySegment:
+        write:
+          attempts: 2
+          backoff: exponential
+          jitter: true
+          budget: 0.1
+      default:
+        attempts: 1
+    circuitBreaker:
+      errorThreshold: 0.5
+      openMs: 5000
+      halfOpenProbes: 3
+      openFraction: 0.2
+    fallback: stale_cache
+    label: "checkout → api"
+    provenance:
+      fanout:
+        source: measured
+groups:
+  g0:
+    label: Edge
+    tags: []
+    children:
+      - alpha
+    parent: g1
+  g1:
+    label: Payments
+    tags:
+      - ownership
+      - trust_zone
+    children:
+      - zeta
