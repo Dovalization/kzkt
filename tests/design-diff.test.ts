@@ -149,12 +149,12 @@ describe("diffDesigns", () => {
 describe("completeness against the canonical form", () => {
   /**
    * The arms a diff is not expected to see. `move` and `unsetLayout` are layout,
-   * which the canonical form drops; `batch` only wraps arms already here. Proved
-   * below rather than asserted in a comment.
+   * which the canonical form drops; `batch` only wraps arms already here. Both
+   * sets below are keyed by one of these, so neither can drift.
    */
-  const LAYOUT_ONLY = ["move", "unsetLayout"] as const;
+  type LayoutOnlyOp = "move" | "unsetLayout";
 
-  type DiffableOp = Exclude<Command["op"], (typeof LAYOUT_ONLY)[number] | "batch">;
+  type DiffableOp = Exclude<Command["op"], LayoutOnlyOp | "batch">;
 
   /**
    * Every command arm that moves the canonical form, KEYED BY ITS OP.
@@ -207,12 +207,12 @@ describe("completeness against the canonical form", () => {
     // check is whether an EXCLUSION deserves to be one. A layout command that
     // started moving the canonical form would otherwise sit silently outside a
     // record that looks exhaustive.
-    const layoutOnly: Command[] = [
-      { op: "move", nodeId: "db", to: { x: 99, y: 99 } },
-      { op: "unsetLayout", nodeId: "db" },
-    ];
+    const layoutOnly: Record<LayoutOnlyOp, Command> = {
+      move: { op: "move", nodeId: "db", to: { x: 99, y: 99 } },
+      unsetLayout: { op: "unsetLayout", nodeId: "db" },
+    };
 
-    layoutOnly.forEach((command) => {
+    Object.values(layoutOnly).forEach((command) => {
       expect(canonicalDesignForm(after(command)), command.op).toBe(canonicalDesignForm(CHAIN));
     });
   });
