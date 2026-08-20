@@ -1,6 +1,7 @@
 import { signInWithGitHub } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { Button } from "@/components/ui/button";
+import { GitHubIcon } from "@/components/ui/git-provider-icons";
 import { currentUser } from "@/shared/infra/auth";
 
 /**
@@ -22,6 +23,7 @@ export async function AccountPanel() {
     return (
       <form action={signInWithGitHub.bind(null, "/")}>
         <Button type="submit" size="sm" variant="outline">
+          <GitHubIcon data-icon="inline-start" />
           Sign in with GitHub
         </Button>
       </form>

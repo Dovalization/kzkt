@@ -1,0 +1,453 @@
+import { z } from "zod";
+
+/**
+ * What the app knows about its right to act on a Git provider as you.
+ *
+ * **Pure, and in its own module for a reason that is about tests rather than
+ * taste.** `tests/stubs/auth.ts` replaces `@/shared/infra/auth` wholesale,
+ * because the real module imports `next-auth`, which resolves `next/server`
+ * through an export condition only Next's bundler sets up. Anything with rules
+ * in it that lived there would be untestable by construction — so the rules
+ * live here and `auth.ts` keeps only the wiring.
+ *
+ * Nothing here performs a refresh. It decides WHETHER one is due and folds the
+ * answer back in; the fetch belongs to the module that already talks to the
+ * outside.
+ */
+
+/**
+ * A place repositories live, and the app can hold a connection to.
+ *
+ * **Not Auth.js's "provider", which is a way of signing in.** The two words
+ * overlap on GitHub and nowhere else — GitLab is a Git provider nobody signs in
+ * with here, and the OIDC issuer is a sign-in provider with no repositories
+ * behind it. Spelled `gitProvider` everywhere, never bare, so which one is
+ * meant is never a question the reader has to answer from context.
+ *
+ * The identifiers double as Auth.js provider ids where they DO overlap, which
+ * is what lets `signInConnection` decide by parsing rather than by keeping a
+ * list of names in step.
+ */
+export const GitProvider = z.enum(["github", "gitlab"]);
+export type GitProvider = z.infer<typeof GitProvider>;
+
+/**
+ * Where a Git provider answers when nobody says otherwise — a DEFAULT, never a
+ * constant.
+ *
+ * GitHub Enterprise Server is not `api.github.com`: it answers at
+ * `https://<host>/api/v3` on infrastructure the customer runs. So a host is not
+ * a GitLab quirk to be handled once GitLab arrives; it is the norm for the
+ * enterprise this is built for, on either provider.
+ */
+export const DEFAULT_GIT_PROVIDER_HOST: Record<GitProvider, string> = {
+  github: "github.com",
+  gitlab: "gitlab.com",
+};
+
+/**
+ * A bare host, normalised, because it is half of a key.
+ *
+ * `github.com` and `HTTPS://GitHub.com/` naming two different connections is
+ * exactly the bug a key exists to prevent, so the scheme and the path are not
+ * accepted-and-stripped — they are refused. Anything that reaches here comes
+ * from a query string, and a host that is really a URL is a caller getting the
+ * shape wrong rather than a user typing loosely.
+ */
+export const GitProviderHost = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/,
+        "A Git provider host is a hostname, with no scheme and no path",
+      ),
+  );
+
+/**
+ * What a connection lets the app do, which is not the same as whether it
+ * exists.
+ *
+ * A GitHub App splits authorisation into two user actions on two consent
+ * screens: OAuth says who you are, INSTALLATION grants access to repositories
+ * you pick. Only the first happens at sign-in — so "connected" and "usable" are
+ * different states, and collapsing them would make the app tell a signed-in
+ * user that GitHub is not connected, which is false and sends them to the wrong
+ * button.
+ */
+export const GitProviderCapability = z.enum(["identity", "repos"]);
+export type GitProviderCapability = z.infer<typeof GitProviderCapability>;
+
+/**
+ * How a connection came to exist, which is the whole of the rule that one of
+ * them cannot be removed.
+ *
+ * Kept ON the connection rather than as a key named elsewhere on the token: a
+ * cross-reference can dangle, and a token whose `identityKey` names nothing
+ * would have to be either repaired or thrown away on every read.
+ */
+export const ConnectionOrigin = z.enum(["sign-in", "connected"]);
+export type ConnectionOrigin = z.infer<typeof ConnectionOrigin>;
+
+/**
+ * A credential, or the reason there is not one.
+ *
+ * `expired` is a state rather than an absence, and the distinction is the whole
+ * point: a user whose refresh token was revoked — by uninstalling the App —
+ * still has an account, still has designs, and still uses most of the tool. The
+ * fix is a re-authorisation prompt, not a sign-out.
+ */
+export const GitProviderCredential = z.union([
+  z.object({
+    status: z.literal("active"),
+    accessToken: z.string(),
+    /** Epoch milliseconds. Absent for a token that does not expire. */
+    expiresAt: z.number().optional(),
+    refreshToken: z.string().optional(),
+  }),
+  z.object({ status: z.literal("expired") }),
+]);
+export type GitProviderCredential = z.infer<typeof GitProviderCredential>;
+
+/** One provider, one host, and the right the app holds on it. */
+export const GitProviderConnection = z.object({
+  gitProvider: GitProvider,
+  host: GitProviderHost,
+  capability: GitProviderCapability,
+  origin: ConnectionOrigin,
+  credential: GitProviderCredential,
+});
+export type GitProviderConnection = z.infer<typeof GitProviderConnection>;
+
+/**
+ * Everything connected, keyed by `${provider}:${host}`.
+ *
+ * `github` on its own is not a key. Two connections can both be `gitlab` and be
+ * different servers, and — the part that is easy to get wrong — both can be
+ * `github` too. The hosted providers get their canonical host rather than a
+ * special case, because a key whose shape depends on which provider it is, is a
+ * key every reader has to stop and think about.
+ *
+ * **The set lives on the session's JWT, so it lives as long as the session.**
+ * Signing out drops every connection and signing back in re-establishes the one
+ * you signed in with; a second provider is one click to reconnect. That is the
+ * price of `docs/MILESTONE-29.md`'s decision that a token rides the session
+ * rather than a store, and the pressure point that would reopen it is somebody
+ * reconnecting often enough to notice — not caution now.
+ */
+export const GitProviderConnections = z.record(z.string(), GitProviderConnection);
+export type GitProviderConnections = z.infer<typeof GitProviderConnections>;
+
+/**
+ * Case and whitespace folded, so one server is one key.
+ *
+ * `GitProviderHost` already does this — at a PARSE boundary, which is where a host
+ * arrives from a query string. What it cannot reach is a connection built in
+ * code, and that gap is real rather than theoretical: `withConnection` takes a
+ * typed object, so nothing parses, and `GitHub.com` beside `github.com` would
+ * be two connections to one server with no error anywhere.
+ *
+ * The two layers do different jobs and both are needed. The schema REFUSES a
+ * host that is really a URL; this CANONICALISES one that is merely typed
+ * differently.
+ */
+const normaliseHost = (host: string): string => host.trim().toLowerCase();
+
+export const connectionKey = (gitProvider: GitProvider, host: string): string =>
+  `${gitProvider}:${normaliseHost(host)}`;
+
+/**
+ * How long before expiry a token counts as stale.
+ *
+ * A token that expires during the request it was fetched for is a token that
+ * expired, so the window has to cover the slowest thing done with one. A minute
+ * is well past a provider round trip and well short of the eight hours a GitHub
+ * user-to-server token lives.
+ */
+export const REFRESH_WINDOW_MS = 60_000;
+
+/**
+ * Written as three refusals rather than one expression, and the middle one is
+ * the reason: without it the arithmetic still gives the right answer, because
+ * `undefined - 60000` is `NaN` and `NaN <= now` is false. That is correct by
+ * accident, unobservable to any test, and exactly the kind of thing that stops
+ * being true when somebody rearranges the comparison.
+ */
+export const isStale = (credential: GitProviderCredential, now: number): boolean => {
+  if (credential.status !== "active") return false;
+  if (credential.expiresAt === undefined) return false;
+  return credential.expiresAt - REFRESH_WINDOW_MS <= now;
+};
+
+/**
+ * A token with no expiry never goes stale, which is not an oversight: a GitHub
+ * OAuth App token has no lifetime at all, and an App that has not turned on
+ * expiring user tokens issues the same. Treating absent-expiry as
+ * expire-immediately would refresh on every request with nothing to refresh
+ * from.
+ */
+export const needsRefresh = (
+  credential: GitProviderCredential | undefined,
+  now: number,
+): credential is Extract<GitProviderCredential, { status: "active" }> =>
+  credential !== undefined && credential.status === "active" && isStale(credential, now);
+
+/** What a provider hands back from the token endpoint. */
+export const RefreshResponse = z.object({
+  access_token: z.string(),
+  /** Seconds, which is what OAuth 2 says and what GitHub sends. */
+  expires_in: z.number().optional(),
+  refresh_token: z.string().optional(),
+});
+export type RefreshResponse = z.infer<typeof RefreshResponse>;
+
+/**
+ * The credential a refresh produced.
+ *
+ * The old refresh token is kept when the response omits one, because a rotating
+ * provider sends a new one and a non-rotating provider sends none — and dropping it
+ * on the second would turn a working credential into one that can never be
+ * renewed again.
+ */
+export const refreshed = (
+  previous: Extract<GitProviderCredential, { status: "active" }>,
+  response: RefreshResponse,
+  now: number,
+): GitProviderCredential => ({
+  status: "active",
+  accessToken: response.access_token,
+  ...(response.expires_in === undefined ? {} : { expiresAt: now + response.expires_in * 1000 }),
+  ...((response.refresh_token ?? previous.refreshToken)
+    ? { refreshToken: response.refresh_token ?? previous.refreshToken }
+    : {}),
+});
+
+/** What Auth.js hands the `jwt` callback on the sign-in call, as far as this cares. */
+export const SignedInAccount = z.object({
+  access_token: z.string().optional(),
+  expires_at: z.number().optional(),
+  refresh_token: z.string().optional(),
+});
+export type SignedInAccount = z.infer<typeof SignedInAccount>;
+
+/**
+ * The credential a sign-in established, or nothing when the provider issued no
+ * token. Nothing in the app does today, since GitHub is the only way in since
+ * Phase 25 — but a provider that issues no token is a shape Auth.js supports
+ * and this refuses to guess about.
+ *
+ * `expires_at` is SECONDS from Auth.js, matching the OAuth response it came
+ * from, and every other number here is milliseconds. Converting at the one
+ * boundary where the unit changes is what stops the mistake from being made
+ * again at the next reader.
+ */
+export const credentialFrom = (account: SignedInAccount): GitProviderCredential | undefined => {
+  if (account.access_token === undefined) return undefined;
+
+  return {
+    status: "active",
+    accessToken: account.access_token,
+    ...(account.expires_at === undefined ? {} : { expiresAt: account.expires_at * 1000 }),
+    ...(account.refresh_token === undefined ? {} : { refreshToken: account.refresh_token }),
+  };
+};
+
+/**
+ * The connection a sign-in establishes, or nothing when what you signed in with
+ * was not a Git provider.
+ *
+ * **`authProviderId` is Auth.js's word, and it is not this module's.** Auth.js
+ * calls GitHub, the OIDC issuer and the developer bypass all "providers", and
+ * `GitProvider` here means something narrower: a place repositories live. The
+ * two vocabularies overlap on GitHub and nowhere else, so the parameter is
+ * named for whose word it is.
+ *
+ * The overlap is also the mechanism: an Auth.js provider id that parses as a
+ * `GitProvider` is one, and `sso` and `dev` do not parse. That keeps the check
+ * to one question rather than a list of names to keep in step with the provider
+ * list.
+ *
+ * `identity`, never `repos`: OAuth authorises, installation grants, and only
+ * the first of those happened here. `origin: "sign-in"` is what later makes
+ * this the one connection that cannot be disconnected.
+ */
+export const signInConnection = (
+  authProviderId: string,
+  account: SignedInAccount,
+): GitProviderConnection | undefined => {
+  const gitProvider = GitProvider.safeParse(authProviderId);
+  if (!gitProvider.success) return undefined;
+
+  const credential = credentialFrom(account);
+  if (credential === undefined) return undefined;
+
+  return {
+    gitProvider: gitProvider.data,
+    host: DEFAULT_GIT_PROVIDER_HOST[gitProvider.data],
+    capability: "identity",
+    origin: "sign-in",
+    credential,
+  };
+};
+
+/**
+ * The connections on a token, or none.
+ *
+ * A shape that does not parse is DROPPED rather than thrown on. What reaches
+ * here is a cookie the browser has been carrying since whenever, and the only
+ * thing a throw would achieve is a signed-in user who cannot load a page — for
+ * a field whose worst case is reconnecting a provider.
+ */
+export const readConnections = (value: unknown): GitProviderConnections => {
+  const parsed = GitProviderConnections.safeParse(value);
+  return parsed.success ? parsed.data : {};
+};
+
+/**
+ * What may be asked of the set from outside the `jwt` callback.
+ *
+ * This is the INPUT channel `unstable_update` writes through, and it is parsed
+ * on arrival for the ordinary reason: the caller is a route handler or a Server
+ * Action, and a client is not a trust boundary.
+ */
+const ConnectionUpdate = z.object({
+  connect: GitProviderConnection.optional(),
+  disconnect: z.string().optional(),
+});
+
+/**
+ * One update folded in, refusals included.
+ *
+ * **The disconnect rule is enforced here as well as at the action that offers
+ * it**, and that is not belt-and-braces for its own sake: the action's check is
+ * what produces a message a person can read, and this one is what makes the
+ * rule true. A UI that hid the button would still leave the update reachable.
+ */
+export const applyConnectionUpdate = (
+  connections: GitProviderConnections,
+  update: unknown,
+): GitProviderConnections => {
+  const parsed = ConnectionUpdate.safeParse(update);
+  if (!parsed.success) return connections;
+
+  const connected = parsed.data.connect
+    ? withConnection(connections, parsed.data.connect)
+    : connections;
+
+  const key = parsed.data.disconnect;
+  if (key === undefined) return connected;
+
+  const target = connected[key];
+  if (target === undefined || !canDisconnect(target)) return connected;
+
+  return withoutConnection(connected, key);
+};
+
+/**
+ * The set with one connection added or replaced.
+ *
+ * **A replacement keeps the existing origin**, which is what makes reconnecting
+ * the provider you signed in with a re-authorisation rather than a demotion. An
+ * expired identity connection is reconnected through the ordinary connect flow,
+ * and it must not come back as something you can then disconnect out from under
+ * your own session.
+ */
+export const withConnection = (
+  connections: GitProviderConnections,
+  connection: GitProviderConnection,
+): GitProviderConnections => {
+  const host = normaliseHost(connection.host);
+  const key = connectionKey(connection.gitProvider, host);
+  const origin = connections[key]?.origin === "sign-in" ? "sign-in" : connection.origin;
+
+  // The stored host is the normalised one too, so what a surface prints and
+  // what the key says can never disagree.
+  return { ...connections, [key]: { ...connection, host, origin } };
+};
+
+/**
+ * Whether a connection may be removed.
+ *
+ * You cannot disconnect the one you signed in with. Doing so would leave a
+ * session whose identity provider it can no longer talk to — signed in, and
+ * unable to prove to whom. Disconnecting it is signing out, and the surface
+ * should say that rather than offering a button that half-works.
+ *
+ * Downgrading it is a different matter and is allowed: revoking the App's
+ * repository access leaves an `identity` connection, which is a coherent state
+ * and the one every new user starts in.
+ */
+export const canDisconnect = (connection: GitProviderConnection): boolean =>
+  connection.origin !== "sign-in";
+
+/** The set with one connection removed. Removing an absent key is a no-op. */
+export const withoutConnection = (
+  connections: GitProviderConnections,
+  key: string,
+): GitProviderConnections => {
+  const { [key]: _removed, ...rest } = connections;
+  return rest;
+};
+
+/** The set with one connection's credential replaced, the rest untouched. */
+export const withCredential = (
+  connections: GitProviderConnections,
+  key: string,
+  credential: GitProviderCredential,
+): GitProviderConnections => {
+  const existing = connections[key];
+  if (existing === undefined) return connections;
+
+  return { ...connections, [key]: { ...existing, credential } };
+};
+
+/** Which connections are due a refresh, so the caller fetches only those. */
+export const staleKeys = (connections: GitProviderConnections, now: number): string[] =>
+  Object.entries(connections)
+    .filter(([, connection]) => needsRefresh(connection.credential, now))
+    .map(([key]) => key);
+
+/**
+ * What a connection looks like with the credential taken out.
+ *
+ * This is the ONLY shape that may cross to a client. Everything a surface needs
+ * to draw — which provider, which host, what it can do, whether it is dead — is
+ * here, and the token is not, so the page listing your connections is an
+ * ordinary Server Component reading an ordinary session rather than a
+ * server-only module with a redaction step somebody has to remember.
+ */
+export interface GitProviderConnectionSummary {
+  key: string;
+  gitProvider: GitProvider;
+  host: string;
+  capability: GitProviderCapability;
+  origin: ConnectionOrigin;
+  status: GitProviderCredential["status"];
+}
+
+/**
+ * The set, redacted and ordered.
+ *
+ * Sorted with the identity connection first and the rest by key, because a list
+ * that reorders itself between renders reads as a bug — and because the one you
+ * signed in with is the one the reader is looking for.
+ */
+export const summariseConnections = (
+  connections: GitProviderConnections,
+): GitProviderConnectionSummary[] =>
+  Object.entries(connections)
+    .map(([key, connection]) => ({
+      key,
+      gitProvider: connection.gitProvider,
+      host: connection.host,
+      capability: connection.capability,
+      origin: connection.origin,
+      status: connection.credential.status,
+    }))
+    .sort((left, right) => {
+      if (left.origin !== right.origin) return left.origin === "sign-in" ? -1 : 1;
+      return left.key.localeCompare(right.key);
+    });

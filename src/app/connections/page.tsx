@@ -1,0 +1,168 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { z } from "zod";
+
+import { sceneHref } from "@/app/scenes";
+import { ConnectionList } from "@/components/auth/connection-list";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { GitProviderIcon } from "@/components/ui/git-provider-icons";
+import { Input } from "@/components/ui/input";
+import { auth } from "@/shared/infra/auth";
+import { env } from "@/shared/infra/env";
+import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/shared/infra/git-provider-config";
+import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/shared/infra/git-provider-identity";
+import { cn } from "@/shared/utils/cn";
+
+import type { ConnectFailure } from "@/app/connect/redirects";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Connections",
+};
+
+/**
+ * `?error=` is minted by the connect routes and is also whatever anybody types.
+ * Parsed rather than read, and an unrecognised reason renders nothing at all.
+ */
+const ConnectionsSearchParams = z.object({ error: z.string().optional() });
+
+interface ConnectionsPageProps {
+  searchParams: Promise<z.input<typeof ConnectionsSearchParams>>;
+}
+
+/**
+ * Where your work can go, which is a different question from who you are.
+ *
+ * The provider you signed in with is already here — you do not "connect GitHub"
+ * after signing in with GitHub, which is asking somebody to say the same thing
+ * twice. What you add here is a SECOND destination, and the case that motivates
+ * it is ordinary rather than exotic: a repository moving from one provider to
+ * another, with both live until the cutover.
+ */
+export default async function ConnectionsPage({ searchParams }: ConnectionsPageProps) {
+  const session = await auth();
+  // `proxy.ts` already refuses an unauthenticated visitor. This guards the
+  // narrower gap `designs/page.tsx` guards: `User.id` is optional on Auth.js's
+  // own type.
+  if (!session?.user?.id) redirect("/sign-in");
+
+  const connections = session.connections ?? [];
+  const connected = new Set(connections.map((connection) => connection.key));
+  const gitProviders = connectableGitProviders(env);
+  const addable = gitProviders.filter(
+    (gitProvider) =>
+      !connected.has(connectionKey(gitProvider, DEFAULT_GIT_PROVIDER_HOST[gitProvider])),
+  );
+
+  const parsedParams = ConnectionsSearchParams.safeParse(await searchParams);
+  const failure = parsedParams.success ? failureFrom(parsedParams.data.error) : undefined;
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-medium">Connections</h1>
+        <p className="text-base text-muted-foreground">
+          Where your designs can go. Signing in connects that provider; add another to keep a second
+          destination live.
+        </p>
+      </div>
+
+      {failure && (
+        <p role="alert" className="border border-destructive/40 px-3 py-2 text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+
+      <ConnectionList connections={connections} />
+
+      {addable.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-base">Add another</h2>
+          <div className="flex flex-wrap gap-2">
+            {addable.map((gitProvider) => (
+              /*
+               * An anchor wearing `buttonVariants`, not a `Button` rendering as
+               * one: this navigates, and `Button` with `nativeButton={false}`
+               * would announce a link as a button. Plain `<a>` rather than
+               * `Link` because the target is a Route Handler — a client
+               * navigation lands in the router instead of at the redirect.
+               */
+              <a
+                key={gitProvider}
+                href={`/connect/${gitProvider}`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <GitProviderIcon gitProvider={gitProvider} data-icon="inline-start" />
+                Connect {GIT_PROVIDER_NAME[gitProvider]}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {gitProviders.length > 0 && (
+        <form method="get" className="flex flex-col gap-2">
+          <h2 className="text-base">A server you host</h2>
+          <p className="text-sm leading-snug text-muted-foreground">
+            GitHub Enterprise Server and self-managed GitLab are the ordinary case, not an edge.
+            Give the hostname — no scheme, no path.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="text"
+              name="host"
+              required
+              placeholder="git.acme.com"
+              aria-label="GitProvider hostname"
+              className="w-56"
+            />
+            {/*
+              One form, one button per gitProvider, each with its own `formAction`.
+              A native GET submit builds `?host=…` on the button's URL, so the
+              whole control needs no client state and no select.
+            */}
+            {gitProviders.map((gitProvider) => (
+              <Button
+                key={gitProvider}
+                type="submit"
+                variant="outline"
+                size="sm"
+                formAction={`/connect/${gitProvider}`}
+              >
+                <GitProviderIcon gitProvider={gitProvider} data-icon="inline-start" />
+                {GIT_PROVIDER_NAME[gitProvider]}
+              </Button>
+            ))}
+          </div>
+        </form>
+      )}
+
+      <Link
+        href={sceneHref.menu()}
+        className="text-base text-muted-foreground underline-offset-4 hover:underline"
+      >
+        Back
+      </Link>
+    </main>
+  );
+}
+
+/**
+ * The copy lives here rather than in the redirect, because a reason travels in
+ * a URL the user can edit and a sentence should not.
+ *
+ * Keyed by `ConnectFailure`, so a slug the routes can mint and this cannot
+ * spell is a build failure rather than a blank space where a message should be.
+ */
+const FAILURES: Record<ConnectFailure, string> = {
+  state: "That connection request could not be verified. Start it again from this page.",
+  declined: "Access was not granted. Nothing changed.",
+  exchange: "That provider would not complete the connection. Try again.",
+  "unknown-provider": "That provider is not available on this deployment.",
+  "bad-host": "That is not a hostname. Give the host on its own, with no scheme and no path.",
+};
+
+/** Anything else in `?error=` is somebody editing the URL, and says nothing. */
+const failureFrom = (reason: string | undefined): string | undefined =>
+  reason !== undefined && reason in FAILURES ? FAILURES[reason as ConnectFailure] : undefined;

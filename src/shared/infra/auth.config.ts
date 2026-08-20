@@ -1,7 +1,7 @@
 import GitHub from "next-auth/providers/github";
 
 import { env } from "@/shared/infra/env";
-import { FORGE_SCOPES } from "@/shared/infra/forge-identity";
+import { CONNECT_SCOPES } from "@/shared/infra/git-provider-config";
 import { ssoConfigFrom } from "@/shared/infra/sso";
 
 import type { NextAuthConfig } from "next-auth";
@@ -85,7 +85,7 @@ export default {
      * which is the whole reason this list is as short as it is.
      */
     GitHub({
-      authorization: { params: { scope: FORGE_SCOPES } },
+      authorization: { params: { scope: CONNECT_SCOPES.github } },
       /**
        * The migration path for accounts that arrived by magic link, and it had
        * to ship in the same change that retired it (`docs/MILESTONE-25.md`).

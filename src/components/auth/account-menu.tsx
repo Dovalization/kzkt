@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 
-import { FolderOpen, LogOut, Target } from "lucide-react";
+import { FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
@@ -76,6 +76,10 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
         <DropdownMenuItem render={<Link href={sceneHref.scenarios()} />}>
           <Target aria-hidden />
           Scenarios
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href={sceneHref.connections()} />}>
+          <Plug aria-hidden />
+          Connections
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

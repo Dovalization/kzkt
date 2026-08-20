@@ -75,4 +75,9 @@ export const sceneHref = {
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   designs: () => "/designs",
   design: (designId: string) => `/designs/${designId}`,
+  connections: () => "/connections",
+  connect: (gitProvider: string, host?: string) =>
+    host === undefined
+      ? `/connect/${gitProvider}`
+      : `/connect/${gitProvider}?host=${encodeURIComponent(host)}`,
 } as const;

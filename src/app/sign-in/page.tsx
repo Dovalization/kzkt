@@ -5,6 +5,7 @@ import { z } from "zod";
 import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { Button } from "@/components/ui/button";
+import { GitHubIcon } from "@/components/ui/git-provider-icons";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { ssoConfigFrom } from "@/shared/infra/sso";
@@ -59,6 +60,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
       <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
         <Button type="submit" className="w-full">
+          <GitHubIcon data-icon="inline-start" />
           Continue with GitHub
         </Button>
       </form>
@@ -74,7 +76,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       )}
 
       {/* The magic link was the second way in and retired with Phase 25 — every
-          phase after it assumes a forge identity, and an account with none can
+          phase after it assumes a provider identity, and an account with none can
           do nothing the product offers. "Try a scenario without signing in"
           stood here too, and stopped being true when Phase 26 put scenarios
           behind the gate.

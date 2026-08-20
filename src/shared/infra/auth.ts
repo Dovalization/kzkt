@@ -6,12 +6,51 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import authConfig from "@/shared/infra/auth.config";
 import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
-import { credentialFrom, ForgeCredential, SignedInAccount } from "@/shared/infra/forge-identity";
-import { refreshCredential } from "@/shared/infra/forge-session";
+import {
+  applyConnectionUpdate,
+  readConnections,
+  SignedInAccount,
+  signInConnection,
+  summariseConnections,
+  withConnection,
+} from "@/shared/infra/git-provider-identity";
+import { refreshConnections } from "@/shared/infra/git-provider-session";
 import { getPrisma } from "@/shared/infra/prisma";
 import { isEntitled } from "@/shared/infra/sso";
 
+import type {
+  GitProviderConnection,
+  GitProviderConnectionSummary,
+} from "@/shared/infra/git-provider-identity";
 import type { User } from "next-auth";
+
+/**
+ * `Session` is two channels wearing one type, and the difference matters more
+ * than the fields do.
+ *
+ * `unstable_update` takes a `Partial<Session>`, so anything passed through it
+ * has to be declared here — which means **`Session` will appear to carry fields
+ * it never carries at runtime.** `connect` and `disconnect` are INPUT: they
+ * exist to be read by the `jwt` callback and are never written by the `session`
+ * one, so a component that reads `session.connect` reads `undefined`, always.
+ *
+ * `connections` is the OUTPUT, and it is the redacted summary rather than the
+ * set: no access token, no refresh token, nothing that is a credential.
+ *
+ * The rule for anyone adding a field: the `session` callback is the gate. A
+ * field it does not write cannot reach a client, and a field it does write
+ * reaches every client, so put nothing there that would be a secret.
+ */
+declare module "next-auth" {
+  interface Session {
+    /** Output. Redacted, and safe to serialise. */
+    connections?: GitProviderConnectionSummary[];
+    /** Input to `unstable_update` only. Never on a session a client sees. */
+    connect?: GitProviderConnection;
+    /** Input to `unstable_update` only. The key of a connection to remove. */
+    disconnect?: string;
+  }
+}
 
 /**
  * The Node-runtime half. Everything edge-incompatible belongs here and only
@@ -76,7 +115,7 @@ const developerProviders = devSignInEnabled(env)
     ]
   : [];
 
-export const { auth, handlers, signIn, signOut } = NextAuth({
+export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
   providers: [...authConfig.providers, ...developerProviders],
   adapter: PrismaAdapter(getPrisma()),
@@ -104,47 +143,67 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
      * ownership check in Phase C would be comparing against undefined.
      */
     /**
-     * The one place a forge credential enters and stays fresh.
+     * The one place a provider credential enters and stays fresh.
      *
      * `account` is present only on the sign-in call, which is the only moment
      * the provider hands over a token at all. Every request after that arrives
      * with the credential already on the token, and the job is to notice when
      * it has gone stale.
      *
-     * **The rules are in `forge-identity.ts`, not here.** This module is
+     * **The rules are in `git-provider-identity.ts`, not here.** This module is
      * stubbed wholesale in tests — `tests/stubs/auth.ts` — so anything with a
      * decision in it would be untestable by construction.
      */
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger, session }) {
       // `user` is only present on the sign-in call, and its `id` is optional in
       // Auth.js's own types — an adapter is allowed not to supply one.
       if (user?.id) token.sub = user.id;
 
-      if (account) {
-        const parsed = SignedInAccount.safeParse(account);
-        const credential = parsed.success ? credentialFrom(parsed.data) : undefined;
-        // Absent for the magic link, which issues no token and gives its user
-        // no forge identity at all. Left absent rather than marked expired:
-        // there was never a credential to expire.
-        if (credential) token["forge"] = credential;
+      // `unstable_update` arrives here, and it is the only way a connection is
+      // added or removed after sign-in. What it may ask for, and what it is
+      // refused, is `applyConnectionUpdate`.
+      if (trigger === "update") {
+        token["gitProviders"] = applyConnectionUpdate(
+          readConnections(token["gitProviders"]),
+          session,
+        );
         return token;
       }
 
-      const existing = ForgeCredential.safeParse(token["forge"]);
-      if (!existing.success) return token;
+      if (account) {
+        const parsed = SignedInAccount.safeParse(account);
+        const connection = parsed.success
+          ? signInConnection(account.provider, parsed.data)
+          : undefined;
+        // Absent for SSO and for the developer sign-in, neither of which is a
+        // provider. Left absent rather than marked expired: there was never a
+        // credential to expire.
+        if (connection) token["gitProviders"] = withConnection({}, connection);
+        return token;
+      }
 
-      token["forge"] = await refreshCredential(existing.data, Date.now());
+      const connections = readConnections(token["gitProviders"]);
+      if (Object.keys(connections).length === 0) return token;
+
+      token["gitProviders"] = await refreshConnections(connections, Date.now());
       return token;
     },
     /**
-     * `session` is Auth.js's CLIENT-facing shape, so the forge credential is
+     * `session` is Auth.js's CLIENT-facing shape, so a provider CREDENTIAL is
      * deliberately not on it. Nothing sends a session to the browser today —
      * there is no `SessionProvider` anywhere — but "nothing does today" is
      * exactly how a token ends up in a client bundle later, when somebody adds
-     * one for an unrelated reason. Server code reads the JWT instead.
+     * one for an unrelated reason.
+     *
+     * What does cross is `summariseConnections`, which is the same set with
+     * every token dropped: which provider, which host, what it can do, whether it
+     * is dead. That is what a page listing your connections needs, and it is
+     * safe to serialise — so the redaction is a function with a test on it
+     * rather than a step somebody has to remember not to skip.
      */
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
+      session.connections = summariseConnections(readConnections(token["gitProviders"]));
       return session;
     },
   },

@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  CONNECT_SCOPES,
+  connectableGitProviders,
+  endpointsFor,
+  gitProviderClientFrom,
+  GRANTED_CAPABILITY,
+} from "@/shared/infra/git-provider-config";
+
+/**
+ * Where each Git provider answers, and what the app asks it for.
+ *
+ * The scope assertions moved here from `git-provider-identity.test.ts` when the
+ * scopes did: there is one table naming every provider's ask, and the test that
+ * guards it belongs beside it.
+ */
+
+const GITHUB = { AUTH_GITHUB_ID: "id", AUTH_GITHUB_SECRET: "secret" };
+const GITLAB = { AUTH_GITLAB_ID: "id", AUTH_GITLAB_SECRET: "secret" };
+
+describe("what the app asks a user for", () => {
+  it("asks GitHub for identity and nothing that touches a repository", () => {
+    // The whole reason this is a GitHub App: an OAuth App would need `repo`,
+    // which grants every repository the user can reach. What the App may do to
+    // a repository is granted per-repository at installation instead.
+    expect(CONNECT_SCOPES.github).not.toMatch(/\brepo\b/);
+    expect([...CONNECT_SCOPES.github.split(" ")].sort()).toEqual(["read:user", "user:email"]);
+  });
+
+  it("asks for nothing that can create or delete a repository, on either", () => {
+    // `POST /user/repos` needs `administration`, and it reads at install time
+    // as "can create and delete your repositories". KZKT never creates one —
+    // the user picks one or makes one. `docs/MILESTONE-29.md`.
+    Object.values(CONNECT_SCOPES).forEach((scopes) => {
+      expect(scopes).not.toMatch(/admin/);
+      expect(scopes).not.toMatch(/delete/);
+    });
+  });
+
+  it("gets a coarser grant from GitLab than from GitHub, and says which", () => {
+    // Not a wrinkle in the model — a real difference between the products.
+    // GitHub grants repository access by installation on chosen repositories;
+    // GitLab has no installation, so the OAuth grant is the whole of it and it
+    // is account-wide. The consent screen a user sees differs accordingly.
+    expect(GRANTED_CAPABILITY.github).toBe("identity");
+    expect(GRANTED_CAPABILITY.gitlab).toBe("repos");
+    expect(CONNECT_SCOPES.gitlab).toMatch(/write_repository/);
+  });
+});
+
+describe("where a provider answers", () => {
+  it("puts GitHub's hosted API on its own host", () => {
+    expect(endpointsFor("github", "github.com")).toEqual({
+      authorizeUrl: "https://github.com/login/oauth/authorize",
+      tokenUrl: "https://github.com/login/oauth/access_token",
+      apiBaseUrl: "https://api.github.com",
+    });
+  });
+
+  it("puts an Enterprise Server's API on a path, which is the case that bites", () => {
+    // The arc had reachability filed as a GitLab problem. It is not: GitHub
+    // Enterprise Server is self-hosted too and answers at `/api/v3`, so no
+    // provider host is a constant and `api.github.com` is a default.
+    expect(endpointsFor("github", "ghe.acme.test")).toEqual({
+      authorizeUrl: "https://ghe.acme.test/login/oauth/authorize",
+      tokenUrl: "https://ghe.acme.test/login/oauth/access_token",
+      apiBaseUrl: "https://ghe.acme.test/api/v3",
+    });
+  });
+
+  it("treats self-managed GitLab exactly like gitlab.com", () => {
+    // No asymmetry to remember here: GitLab puts everything on the host it is
+    // installed on, hosted or not.
+    expect(endpointsFor("gitlab", "gitlab.com").apiBaseUrl).toBe("https://gitlab.com/api/v4");
+    expect(endpointsFor("gitlab", "git.acme.test")).toEqual({
+      authorizeUrl: "https://git.acme.test/oauth/authorize",
+      tokenUrl: "https://git.acme.test/oauth/token",
+      apiBaseUrl: "https://git.acme.test/api/v4",
+    });
+  });
+
+  it("leaves no trailing slash, so a caller joining with one gets one", () => {
+    expect(endpointsFor("gitlab", "git.acme.test").apiBaseUrl).not.toMatch(/\/$/);
+    expect(endpointsFor("github", "ghe.acme.test").apiBaseUrl).not.toMatch(/\/$/);
+  });
+});
+
+describe("which providers a deployment can offer", () => {
+  it("offers only what it has registered credentials for", () => {
+    // GitLab being absent is the ordinary case rather than a
+    // misconfiguration — a deployment that has not registered a GitLab
+    // application offers no GitLab button, which is how a second provider stays
+    // invisible to anybody who does not have one.
+    expect(connectableGitProviders(GITHUB)).toEqual(["github"]);
+    expect(connectableGitProviders({ ...GITHUB, ...GITLAB })).toEqual(["github", "gitlab"]);
+    expect(connectableGitProviders({})).toEqual([]);
+  });
+
+  it("counts a half-configured provider as absent", () => {
+    // Not one that mostly works — one that fails at the token exchange, after
+    // the user has already granted access on the provider's own screen.
+    expect(gitProviderClientFrom({ AUTH_GITLAB_ID: "id" }, "gitlab")).toBeUndefined();
+    expect(gitProviderClientFrom({ AUTH_GITLAB_SECRET: "secret" }, "gitlab")).toBeUndefined();
+    expect(connectableGitProviders({ ...GITHUB, AUTH_GITLAB_ID: "id" })).toEqual(["github"]);
+  });
+
+  it("reads each provider's own pair, never the other's", () => {
+    // The mistake this would hide: GitLab connecting with GitHub's client id,
+    // which fails at the provider with a message nobody here can improve.
+    expect(gitProviderClientFrom({ ...GITHUB, ...GITLAB }, "github")).toEqual({
+      clientId: "id",
+      clientSecret: "secret",
+    });
+    expect(gitProviderClientFrom(GITHUB, "gitlab")).toBeUndefined();
+    expect(gitProviderClientFrom(GITLAB, "github")).toBeUndefined();
+  });
+});

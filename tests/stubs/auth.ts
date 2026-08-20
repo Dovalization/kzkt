@@ -33,6 +33,15 @@ export async function signOut(): Promise<never> {
   throw new Error("signOut is not available in tests — see tests/stubs/auth.ts");
 }
 
+/**
+ * Throws rather than no-ops, because a silent one would let a test claim a
+ * connection was written when nothing was. What it writes is decided by
+ * `applyConnectionUpdate`, which is pure and tested directly.
+ */
+export async function unstable_update(): Promise<never> {
+  throw new Error("unstable_update is not available in tests — see tests/stubs/auth.ts");
+}
+
 /** Only `api/auth/[...nextauth]/route.ts` imports this, and no test reaches a route handler. */
 export const handlers = {
   GET: async () => new Response(null, { status: 501 }),

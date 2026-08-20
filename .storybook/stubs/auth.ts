@@ -24,7 +24,13 @@ export async function currentUser(): Promise<User | null> {
   return null;
 }
 
+/**
+ * Held too, since Phase 29.5: `disconnectGitProvider` reads the session before
+ * it decides anything, so an unheld `auth()` would return null and the action
+ * would refuse instantly — a pending story that never sees `pending`.
+ */
 export async function auth(): Promise<Session | null> {
+  await waitWhileHeld();
   return null;
 }
 
@@ -36,6 +42,16 @@ export async function signIn(): Promise<never> {
 export async function signOut(): Promise<never> {
   await waitWhileHeld();
   throw new Error("signOut is not available in Storybook — see .storybook/stubs/auth.ts");
+}
+
+/**
+ * Held by the same knob, because disconnecting a Git provider reaches this one
+ * rather than `currentUser` — the action reads the session, refuses or writes,
+ * and the write is what a pending story wants to sit inside.
+ */
+export async function unstable_update(): Promise<never> {
+  await waitWhileHeld();
+  throw new Error("unstable_update is not available in Storybook — see .storybook/stubs/auth.ts");
 }
 
 export const handlers = {

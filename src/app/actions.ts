@@ -1,7 +1,10 @@
 "use server";
 
-import { signIn, signOut } from "@/shared/infra/auth";
+import { auth, signIn, signOut, unstable_update } from "@/shared/infra/auth";
 import { DeveloperEmail } from "@/shared/infra/dev-sign-in";
+import { fail, succeed } from "@/shared/utils/result";
+
+import type { Result } from "@/shared/utils/result";
 
 /**
  * Auth mutations, as Server Actions rather than fetches to a Route Handler.
@@ -27,6 +30,41 @@ export async function signInWithSso(redirectTo = "/"): Promise<void> {
 
 export async function signOutOfAccount(): Promise<void> {
   await signOut({ redirectTo: "/" });
+}
+
+/**
+ * Remove a provider connection, or say why it will not.
+ *
+ * **The refusal is here for the message and in `applyConnectionUpdate` for the
+ * rule.** This one produces a sentence a person can act on; that one is what
+ * makes it true, because a client is not a trust boundary and hiding a button
+ * would leave the update reachable regardless.
+ *
+ * It reads the refusal off the session's redacted summary rather than the
+ * credential set, which is the whole reason the summary carries `origin`:
+ * deciding this needs to know how a connection came to exist and nothing about
+ * the token behind it.
+ *
+ * **No `revalidatePath`, and its absence is deliberate.** It was here and it did
+ * not work: `unstable_update` writes a new session cookie onto this response,
+ * while a revalidation re-renders inside this same request — where `auth()`
+ * still reads the cookie the browser SENT. The row came back, unchanged, and
+ * read as a click that missed. The caller refreshes after the response instead,
+ * which is the first moment the new cookie exists.
+ */
+export async function disconnectGitProvider(key: string): Promise<Result<null>> {
+  const session = await auth();
+  if (!session?.user) return fail("You need to be signed in to do that.", 401);
+
+  const connection = session.connections?.find((candidate) => candidate.key === key);
+  if (!connection) return fail("That is not connected.", 404);
+
+  if (connection.origin === "sign-in") {
+    return fail("You signed in with this provider. Disconnecting it means signing out.", 409);
+  }
+
+  await unstable_update({ disconnect: key });
+  return succeed(null);
 }
 
 /** `null` is success, and unreachable — `signIn` redirects before returning. */

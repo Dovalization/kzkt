@@ -7,7 +7,7 @@ import { isEntitled, ssoConfigFrom } from "@/shared/infra/sso";
  *
  * Both rules live outside `auth.ts` because `tests/stubs/auth.ts` replaces that
  * module wholesale — a gate whose decision cannot be tested is a gate nobody
- * has checked, which is the same reason `dev-sign-in.ts` and `forge-identity.ts`
+ * has checked, which is the same reason `dev-sign-in.ts` and `git-provider-identity.ts`
  * are their own files.
  */
 
