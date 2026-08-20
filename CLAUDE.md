@@ -23,6 +23,7 @@ a number against reality.
 | `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.                       |
 | the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel.                  |
 | `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                                   |
+| `docs/FORMAT.md`        | **The file format, normatively.** Public API. Draft — Phase 19 step 0.                          |
 | `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                                       |
 | `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                                          |
 | `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                                      |
@@ -46,7 +47,7 @@ a number against reality.
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
 | `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
 | `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
-| `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. Scoped, not started.                 |
+| `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. In progress.                         |
 | `docs/MILESTONE-22.md`  | Phase 22 in detail — the engine moves into a package. Scoped, not started.                      |
 | `docs/MILESTONE-23.md`  | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
 | `docs/scoping/`         | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |

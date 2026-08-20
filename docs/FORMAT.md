@@ -1,0 +1,636 @@
+# The KZKT design file format
+
+**Version `sdc/design@1`.** Status: draft, tracking Phase 19. Nothing implements this yet.
+
+This is a **specification**, not a rationale document. It says what a conforming file
+looks like and what a conforming reader and writer must do. The reasoning behind each
+rule — the options weighed and rejected — is in `docs/MILESTONE-19.md` under "Settled at
+scoping", and the direction it serves is `docs/GIT-NATIVE.md`. Where this document and
+those disagree about a rule, this one is wrong and should be fixed.
+
+It is public API. Files in this format live in repositories that outlive the build that
+wrote them, so a field named wrong is named wrong for years.
+
+## Conformance language
+
+**MUST**, **MUST NOT**, **SHOULD** and **MAY** carry their usual force. A **reader** is
+anything that parses these files; a **writer** is anything that produces them. KZKT's app
+and its CLI are both, and are two independent implementations of this document — that is
+the point of writing it down.
+
+---
+
+## 1. A design is a directory
+
+A design is **three files with fixed names**, in one directory:
+
+```
+infra/checkout/
+  deployment.yaml               # the manifests this design is about — not ours
+  service.yaml
+  kzkt/
+    design.yaml                 # the semantic design            REQUIRED
+    layout.yaml                 # the visual sidecar             OPTIONAL
+    workload.yaml               # the pinned solve input         REQUIRED to check
+```
+
+- The three names are fixed. A writer MUST NOT vary them, prefix them, or derive them
+  from the directory name.
+- The containing directory MAY be named anything. `kzkt/` is what KZKT's app creates;
+  nothing depends on it.
+- Moving a design is moving its directory. `git mv` carries the history.
+
+### The three files are three invariants made physical
+
+| File            | Holds                   | Why it is separate                                             |
+| --------------- | ----------------------- | -------------------------------------------------------------- |
+| `design.yaml`   | The architecture        | —                                                              |
+| `layout.yaml`   | Where the nodes sit     | Invariant 5 — deleting it leaves a valid design                |
+| `workload.yaml` | The traffic asked of it | Invariant 4 — the workload is an input, not part of the design |
+
+- A reader MUST accept a design directory with no `layout.yaml`. The design is complete
+  and simulable without one.
+- A reader MUST accept a design directory with no `workload.yaml`, and MUST NOT invent
+  one. Such a design parses; it cannot be solved. A checker MUST report the missing file
+  by path and decline to check, rather than substituting a default workload.
+
+### `layout.yaml` is generated content
+
+A repository holding designs SHOULD carry:
+
+```gitattributes
+**/kzkt/layout.yaml linguist-generated=true
+```
+
+so forges collapse it in review by default. Dragging a node changes only this file, which
+is what keeps the semantic diff on a pull request readable as pure architecture.
+
+---
+
+## 2. Discovery
+
+To find the designs in a tree:
+
+1. Glob `**/design.yaml`.
+2. Parse each candidate far enough to read its top-level `schema` key.
+3. Keep the ones whose `schema` matches `sdc/design@` followed by a positive integer.
+4. The design's sidecars are `layout.yaml` and `workload.yaml` **in the same directory**,
+   and nowhere else.
+
+Discovery is **content-based, not name-based**. `design.yaml` is a generic name and
+another tool may own one; the `schema` line is the only thing that can answer whether a
+file is ours. A reader MUST NOT treat a file as a design on the strength of its path.
+
+A reader MUST NOT fail the whole discovery because one candidate did not parse. A file
+that is not ours is skipped silently; a file that claims `sdc/design@N` and then fails to
+parse is reported by path and skipped.
+
+---
+
+## 3. A design has no id — its path is its identity
+
+There is no `id` field in `design.yaml`. The design's identity is **the path of its
+directory** within its repository.
+
+- A writer MUST NOT emit an `id` key at the top level of `design.yaml`.
+- A reader MUST drop one if present, under the unknown-key rule (§4.6).
+- Copying a design directory produces **two designs**. That is what a copy is. No reader
+  owes anyone a duplicate-id check, because there are no ids to duplicate.
+- Renaming or moving the directory is the design moving. Git's rename detection carries
+  its history; nothing inside the files changes.
+
+This applies to the design document only. Nodes, edges, groups and traffic segments all
+carry ids, and those ids are the keys the format is built on (§4.3).
+
+---
+
+## 4. Rules common to all three files
+
+### 4.1 Encoding and layout
+
+- UTF-8, no byte-order mark.
+- LF line endings. A writer MUST NOT emit CRLF; a reader MUST accept it.
+- One trailing newline at end of file, and no other trailing whitespace.
+- Two-space indentation.
+- Block style throughout. A writer MUST NOT emit flow mappings or sequences, except for
+  the empty collections `{}` and `[]`, which block style cannot express.
+- No anchors, no aliases, no tags, no directives, no document separators. One YAML
+  document per file.
+
+### 4.2 Field order is schema declaration order
+
+Keys within a mapping are emitted in the order this document declares them (§5, §6, §7) —
+**not alphabetically**. Alphabetical order puts `carries` above `fanout` above `from`,
+which reviews badly and reads worse.
+
+- A writer MUST emit declared keys in declaration order, omitting absent optional ones.
+- A reader MUST NOT depend on key order. Order is a property of the file, not of the
+  document.
+
+This is the one rule where the file deliberately diverges from `canonicalDesignForm`,
+which sorts keys recursively. The two serve different questions — "are these the same
+design" versus "what does this look like on disk" — and both are deterministic, which is
+the only property the file needs from canonicalisation.
+
+### 4.3 Arrays of id-bearing elements are maps keyed by id
+
+Every collection whose elements carry a string `id` is an **array in memory and a mapping
+on disk**, keyed by that id, with the id **not repeated** in the value:
+
+```yaml
+nodes:
+  a3f2b1c8-5d90-4e11-8f3a-2c7b91e04d16:
+    component: service.app
+    replicas: 3
+    params:
+      rpsPerReplica: 800
+```
+
+This applies to exactly these collections:
+
+| File            | Collection | Keyed by            |
+| --------------- | ---------- | ------------------- |
+| `design.yaml`   | `nodes`    | `NodeInstance.id`   |
+| `design.yaml`   | `edges`    | `Edge.id`           |
+| `design.yaml`   | `groups`   | `Group.id`          |
+| `workload.yaml` | `segments` | `TrafficSegment.id` |
+| `workload.yaml` | `profiles` | profile `id`        |
+
+- A writer MUST NOT emit an `id` key inside such a value.
+- A reader MUST reconstruct each element's `id` from its key.
+- Keys MUST be unique within their mapping. A duplicate key is a parse failure naming the
+  file, the collection and the key. (YAML permits duplicates; this format does not.)
+
+This is the single decision that lets plain `git merge` be mostly-correct on a design with
+no custom merge driver, and it is only safe because of two properties decided for other
+reasons: params are sparse (invariant 3), so two branches touching different params of one
+node produce disjoint diffs; and ids are UUIDs, so two branches each adding a node cannot
+collide on a key.
+
+**Arrays of plain strings stay arrays**, in their original order: `groups[].children`,
+`groups[].tags`, `meta.tags`, `nodes[].owners`, `edges[].carries`. They have no key to sort
+on and their order may mean something.
+
+### 4.4 Key order within an id-keyed map
+
+Keys are emitted in **ascending order of their UTF-16 code units** — the ordering JavaScript's
+`<` operator gives, and the one a byte-wise comparison of UTF-8 gives for the same strings.
+
+A writer MUST NOT use a locale-sensitive collation. Locale-dependent ordering is the
+classic way two conforming implementations produce different bytes for the same document,
+and this format exists to be implemented more than once.
+
+### 4.5 Numbers
+
+- Every number in these files is an IEEE-754 double.
+- Non-finite numbers (`NaN`, `Infinity`, `-Infinity`) are **refused**, at parse and at
+  write, naming the path that held one. YAML can spell them; this format cannot carry
+  them, because a value that compares inconsistently is worse than one that is rejected.
+- `-0` normalises to `0` on write.
+- A writer MUST emit the **shortest decimal that round-trips** to the same double: no
+  trailing zeros, no leading `+`, no leading zeros beyond a single `0`, and an exponent
+  only where the shortest form has one (magnitude at or above 1e21, or below 1e-6).
+- A reader MUST NOT alter a number it did not have to touch.
+
+Number formatting is the most likely place for two implementations to disagree on bytes.
+It is specified this tightly on purpose, and the golden files in `tests/format/golden/`
+are the shared fixture that proves agreement.
+
+### 4.6 Unknown keys are dropped
+
+**In `design.yaml` and `workload.yaml`**, a key this version does not define is discarded
+at parse. What you parse is all that exists — no hidden payload rides through a round trip,
+and no older build silently re-emits a field it did not understand.
+
+A reader SHOULD report dropped keys where a human will see them (a warning, not a failure),
+because a dropped key is usually either a typo or a file from a newer build (§8).
+
+**`layout.yaml` is the exception** (§6). Its entries are open, and unknown keys are carried
+through unchanged.
+
+### 4.7 Strings
+
+A writer MUST double-quote a string scalar unless it is safe as a plain scalar, and a
+string is safe when all of the following hold:
+
+- it is non-empty;
+- it matches `^[A-Za-z0-9][A-Za-z0-9 _.\-/@]*$`;
+- it does not end with a space;
+- it is not one of `true`, `false`, `null`, `yes`, `no`, `on`, `off`, `y`, `n`, `~`, in any
+  case; and
+- it would not parse as a number.
+
+A string containing a newline MUST be emitted as a literal block scalar (`|`). Escapes
+inside a double-quoted scalar are the YAML standard set.
+
+### 4.8 Nothing here may hold a secret
+
+A **param key that names a secret is refused, at parse and at write**, naming the key and
+the node that carries it.
+
+The check is on **keys**, in `nodes[].params` and nowhere else. A key is refused when its
+lowercase form, with `-`, `_` and `.` removed, contains any of:
+
+```
+password  passwd  passphrase  secret  token  apikey  credential
+privatekey  accesskey  authorization  auth0  clientsecret
+```
+
+This is deliberately a check on keys and **not a scan of values**. A value scanner is a
+heuristic that both misses things and cries wolf, and shipping one would imply a guarantee
+this format cannot make. The honest claim is _there is nowhere here that a secret belongs_,
+and this check enforces exactly that claim and no more. Text params never reach the solver
+(invariant 10), so no field in this schema has a credential as its purpose.
+
+---
+
+## 5. `design.yaml`
+
+### 5.1 Top level
+
+| Key          | Type               | Req | Since |
+| ------------ | ------------------ | --- | ----- |
+| `schema`     | `"sdc/design@N"`   | ✓   | @1    |
+| `meta`       | mapping, §5.2      |     | @1    |
+| `title`      | string             | ✓   | @1    |
+| `scenarioId` | string             |     | @1    |
+| `nodes`      | id-keyed map, §5.3 | ✓   | @1    |
+| `edges`      | id-keyed map, §5.4 | ✓   | @1    |
+| `groups`     | id-keyed map, §5.6 |     | @1    |
+
+`nodes` and `edges` are required and MAY be empty mappings (`{}`). Every design is
+simulable (invariant 6); there is no completeness gate anywhere in this format.
+
+There is no `layout` key — that is `layout.yaml` (§6). There is no `id` key (§3). There is
+no registry version, and there MUST NOT be one (§5.7).
+
+### 5.2 `meta`
+
+Free-form provenance. Nothing in the engine reads it, and no reader may behave differently
+because of it.
+
+| Key            | Type             | Written when                         |
+| -------------- | ---------------- | ------------------------------------ |
+| `title`        | string           | never by KZKT — `title` is top-level |
+| `author`       | string           | never by KZKT                        |
+| `license`      | string           | never by KZKT                        |
+| `tags`         | array of strings | never by KZKT                        |
+| `writtenBy`    | string           | on migration only, §8.4              |
+| `migratedFrom` | string           | on migration only, §8.4              |
+
+A writer MUST NOT stamp `writtenBy` on an ordinary write. Stamping every write would dirty
+every design file in a repository on every KZKT upgrade, with a diff carrying no semantic
+content — the exact review noise the layout split exists to avoid.
+
+### 5.3 `nodes`
+
+Keyed by node id. Each value:
+
+| Key          | Type                                   | Req | Since |
+| ------------ | -------------------------------------- | --- | ----- |
+| `component`  | string — a `ComponentDef` id           | ✓   | @1    |
+| `label`      | string                                 |     | @1    |
+| `replicas`   | number                                 | ✓   | @1    |
+| `params`     | mapping, string → number\|string\|bool |     | @1    |
+| `provenance` | mapping, §5.5                          |     | @1    |
+| `owners`     | array of strings                       |     | @1    |
+
+**`params` is sparse, and MUST stay sparse.** Only values the user actually set appear.
+An absent key resolves to the component's default at solve time (invariant 3). A writer
+MUST NOT write a resolved default into a file: doing so breaks both the improve-defaults-
+retroactively property and, more urgently for this format, the disjoint-diff property that
+makes git merge work on §4.3's maps.
+
+`component` names an id in the registry the _reader's engine_ ships (§5.7). A design whose
+component id no reader recognises still parses; it is an integrity problem, reported by the
+checker, not a parse failure.
+
+### 5.4 `edges`
+
+Keyed by edge id. Each value:
+
+| Key              | Type                                                 | Req | Since |
+| ---------------- | ---------------------------------------------------- | --- | ----- |
+| `from`           | `{ node: string, port?: string }`                    | ✓   | @1    |
+| `to`             | `{ node: string, port?: string }`                    | ✓   | @1    |
+| `mode`           | `sync` \| `async`                                    | ✓   | @1    |
+| `awaited`        | boolean                                              |     | @1    |
+| `carries`        | array of segment ids                                 |     | @1    |
+| `fanout`         | per-segment number, §5.8                             | ✓   | @1    |
+| `share`          | per-segment number, §5.8                             |     | @1    |
+| `timeoutMs`      | per-segment number, §5.8                             |     | @1    |
+| `retry`          | per-segment retry policy, §5.8 / §5.9                |     | @1    |
+| `circuitBreaker` | mapping, §5.10                                       |     | @1    |
+| `fallback`       | `none` \| `stale_cache` \| `default_value` \| `shed` |     | @1    |
+| `label`          | string                                               |     | @1    |
+| `provenance`     | mapping, §5.5                                        |     | @1    |
+
+`from.node` and `to.node` name node ids. An edge naming a node that does not exist parses
+and is an integrity problem, not a parse failure — this is precisely the case plain text
+merge can produce and only a checker can catch.
+
+`carries` omitted means every segment. `share` absent means 1, not an even split.
+
+### 5.5 `provenance`
+
+Keyed by the param name it describes. Each value is `{ source: measured | derived }`.
+
+`measured` is a value observed from outside; `derived` is one this tool back-computed from
+an observation. There is no timestamp, deliberately — a wall clock inside a design changes
+what the design compares as, and the one that used to be here recorded when the _import_
+ran rather than when the value was _observed_, which cannot answer how stale a measurement
+is.
+
+### 5.6 `groups`
+
+Keyed by group id. Each value:
+
+| Key        | Type                       | Req | Since |
+| ---------- | -------------------------- | --- | ----- |
+| `label`    | string                     | ✓   | @1    |
+| `tags`     | array of strings           | ✓   | @1    |
+| `children` | array of node or group ids | ✓   | @1    |
+| `parent`   | string                     |     | @1    |
+
+`tags` and `children` keep their authored order (§4.3). `tags` is an open set; the
+suggested values are `deployment`, `trust_zone`, `ownership`, `logical`, and a reader MUST
+accept any string.
+
+### 5.7 The design pins no registry version
+
+A design file MUST NOT declare which registry or engine version it was written against.
+
+A design is sparse, so it needs a registry to be interpretable — but the version that
+matters is **the reader's**, pinned where every other tool version is pinned: the workflow
+file. `npx kzkt@1.4.0 check` is reproducible. A design pinning its own registry would mean
+designs going stale in place, and every file in the repository needing an edit to adopt an
+improved default — which is what invariant 3 exists to prevent.
+
+### 5.8 Per-segment values
+
+A value that may vary by traffic segment is either the bare value, or a mapping:
+
+```yaml
+fanout: 1 # uniform
+fanout: # per segment
+  bySegment:
+    read: 1
+    write: 150
+  default: 1 # optional; used for segments not named
+```
+
+A writer SHOULD emit the bare form when the value is uniform. A reader MUST accept both.
+Segment ids are an open set declared in `workload.yaml`; a `bySegment` key naming a segment
+no workload declares parses, and is a checker's problem.
+
+### 5.9 `retry`
+
+The per-segment value of `retry` is:
+
+| Key        | Type                               | Req |
+| ---------- | ---------------------------------- | --- |
+| `attempts` | number                             | ✓   |
+| `backoff`  | `none` \| `fixed` \| `exponential` |     |
+| `jitter`   | boolean                            |     |
+| `budget`   | number — fraction of base load     |     |
+
+### 5.10 `circuitBreaker`
+
+| Key              | Type           | Req |
+| ---------------- | -------------- | --- |
+| `errorThreshold` | number         | ✓   |
+| `openMs`         | number         | ✓   |
+| `halfOpenProbes` | number         |     |
+| `openFraction`   | number, 0 to 1 |     |
+
+`openFraction` is the only one of the four the solver reads. The other three describe
+timing, and a closed-form steady state with no clock (invariant 1) cannot answer a question
+about a moment. They are carried because they are true of the system being described.
+
+---
+
+## 6. `layout.yaml`
+
+| Key      | Type                          | Req | Since |
+| -------- | ----------------------------- | --- | ----- |
+| `schema` | `"sdc/layout@N"`              | ✓   | @1    |
+| `nodes`  | mapping, node id → hint below | ✓   | @1    |
+
+Each hint:
+
+| Key     | Type   | Req | Meaning                                   |
+| ------- | ------ | --- | ----------------------------------------- |
+| `x`     | number | ✓   | World-space position                      |
+| `y`     | number | ✓   |                                           |
+| `layer` | number |     | Paint order; higher is in front, absent 0 |
+
+**A layout entry is open.** Unlike every other mapping in this format, unknown keys under a
+node's hint are **retained**, not dropped: renderer-specific extras (a grid cell, a sprite
+variant, a collapsed flag) belong here, and a reader that rewrites the file MUST carry them
+through unchanged. On emission, declared keys come first in the order above, then retained
+keys in code-unit order (§4.4).
+
+This is the exception to §4.6 and it is narrow on purpose. The drop-unknown rule protects
+the _semantic_ file from carrying a payload nobody parsed; nothing in `layout.yaml` is
+semantic, nothing gates on it, and deleting the whole file leaves a valid design.
+
+A layout entry for a node id that does not exist in `design.yaml` is ignored. A node with no
+layout entry is positioned by the reader however it likes.
+
+---
+
+## 7. `workload.yaml`
+
+The load a design is asked to carry. Not part of the design (invariant 4) — a pinned input
+to `solve()`, which is why it is a separate file you can delete.
+
+| Key        | Type               | Req | Since |
+| ---------- | ------------------ | --- | ----- |
+| `schema`   | `"sdc/workload@N"` | ✓   | @1    |
+| `rps`      | number             | ✓   | @1    |
+| `segments` | id-keyed map, §7.1 | ✓   | @1    |
+| `profiles` | id-keyed map, §7.2 |     | @1    |
+
+`rps` is the headline user-facing figure. A traffic multiplier scales share-based segments
+and leaves absolute ones alone.
+
+### 7.1 `segments`
+
+Keyed by segment id. These ids are what `edges[].carries` and every `bySegment` mapping in
+`design.yaml` refer to.
+
+| Key            | Type                                     | Req | Since |
+| -------------- | ---------------------------------------- | --- | ----- |
+| `label`        | string                                   | ✓   | @1    |
+| `source`       | node id where this segment enters        | ✓   | @1    |
+| `rate`         | `{ share: number }` or `{ rps: number }` | ✓   | @1    |
+| `kind`         | `read` \| `write`                        |     | @1    |
+| `payloadBytes` | number                                   |     | @1    |
+| `color`        | string                                   |     | @1    |
+
+`source` is any node, not only a front door: batch and analytics traffic enters at a worker
+or a scheduler. `kind` absent means `read` — every workload predates the field, and
+requiring it would invalidate files to state what they already mean.
+
+### 7.2 `profiles`
+
+Keyed by profile id. Named presets a reader may offer.
+
+| Key        | Type                                         | Req |
+| ---------- | -------------------------------------------- | --- |
+| `label`    | string                                       | ✓   |
+| `rps`      | number                                       | ✓   |
+| `segments` | id-keyed map of partial segments, overriding |     |
+
+---
+
+## 8. Versioning
+
+### 8.1 The four rules
+
+0. **The schema bumps for every addition, and unknown keys are dropped** (§4.6).
+   Migrations are therefore routine and mostly trivial, rather than rare and dramatic.
+1. **A known older version migrates.** Migrations are a chain of pure functions shipped in
+   the reader, and they never disappear. A reader that supports `@3` supports `@1` and `@2`
+   forever.
+2. **An unknown newer version fails by name**, and MUST NOT reach schema validation:
+
+   > `infra/checkout/kzkt/design.yaml` is `sdc/design@2`; this build understands up to
+   > `sdc/design@1`. Upgrade `kzkt`.
+
+   A mysterious validation failure on an unrecognised field is the failure mode this
+   designs out, because the reader will be someone whose colleague upgraded first.
+
+3. **A migration is never silent.** A reader that migrated a document MUST report that it
+   did, and from which version, so an app can offer to write it back rather than doing so
+   behind the user.
+
+### 8.2 A document declares the lowest version that can read it
+
+The version in `schema` is a property of the **content**, not of the writer.
+
+A writer MUST emit the lowest version able to express what the document actually contains.
+The hosted app, always latest, writing `sdc/design@3` into a repository whose CI is pinned
+to `kzkt@1` would make our release their outage, on a file our own app produced. So it
+does not.
+
+Adding a field at `@3` does not touch a design that does not use it: that design still says
+`@1`, and a pinned `kzkt@1` reads it correctly, forever. A build refuses exactly the
+documents that genuinely use something it cannot understand.
+
+Two consequences:
+
+- **Every field records the version that introduced it** — the `Since` column in §5, §6 and
+  §7. That table is load-bearing: a field whose introducing version is wrong produces
+  documents older builds cannot read, or, worse, ones they read wrongly.
+- **A declared version can go down**, when someone removes the last use of a newer feature.
+  This reads oddly in a diff and is correct.
+
+At `@1` every field is introduced at `@1`, so every document written today declares `@1`.
+The mechanism ships before it is needed, exercised by a fixture (§8.3), rather than being
+first tested on the day it first matters.
+
+### 8.3 The three files version independently
+
+`design.yaml`, `layout.yaml` and `workload.yaml` each carry their own `schema` line and
+each have their own version chain. A design at `sdc/design@2` beside a `sdc/workload@1` is
+ordinary and MUST NOT be reported as a mismatch.
+
+### 8.4 A migrated document loses its positions, and says so
+
+A reader SHOULD retain a source position — line and column — for every value it parses, so
+that a finding can point at `kzkt/design.yaml:47` rather than at the file.
+
+A **migration rewrites values, so the positions no longer describe the file**. A reader
+MUST drop them rather than carry them approximately, and MUST annotate a report on a
+migrated file at file level with one note saying so and naming the fix. A line number that
+is sometimes wrong is worse than none: a reader who follows one to the wrong field stops
+trusting all of them and has no way to tell which kind they are looking at.
+
+A reader that migrates and then writes the document back MUST record it in `meta` (§5.2):
+
+```yaml
+meta:
+  writtenBy: kzkt@1.4.0
+  migratedFrom: sdc/design@1
+```
+
+---
+
+## 9. Comments are not preserved in v1
+
+A reader MUST NOT be assumed to preserve YAML comments, and KZKT's writers do not.
+Hand-annotate a design and the annotation is gone the next time an app writes that file.
+
+A writer that did not itself author a file it is about to overwrite SHOULD say so before
+the first such write, and SHOULD carry a visible mark for as long as that is true.
+
+The consequence to carry forward: **inline suppression is foreclosed for v1.** A
+`# kzkt-disable` comment that the app silently deletes on its next write is worse than no
+suppression at all, so suppression lives in a configuration file instead
+(`docs/MILESTONE-23.md`).
+
+Preserving comments means surgical writes — patching the parsed document through YAML's
+concrete syntax tree rather than emitting fresh text — which also makes the round-trip
+property much harder to even state: "identity" becomes "identity modulo the formatting we
+chose to keep". That machinery is not lost work; it is needed for **foreign** files —
+Kubernetes YAML nobody's tool wrote — which is a genuinely different code path, and it gets
+built there against the case that requires it.
+
+---
+
+## 10. What a consumer may assume
+
+**May assume:**
+
+- Round-tripping a document through a conforming reader and writer is **identity** — the
+  same document, and byte-for-byte the same file.
+- Two writers conforming to this document produce the same bytes for the same document.
+- A design parses without its registry present. Component ids are resolved later.
+- A parsed design is simulable. There are no required-but-empty fields, no validation gate,
+  and no "configure this before continuing" state (invariant 6).
+- Ids are opaque strings. They are UUIDs in practice; nothing may depend on that.
+
+**May not assume:**
+
+- That a design is _correct_. Text merge can produce an edge pointing at a node the other
+  branch deleted. Parsing is not checking; `findIntegrityProblems` and the solver are.
+- That `component` names something the registry has.
+- That `bySegment` keys name segments the workload declares.
+- That a `carries` entry names a declared segment.
+- That every node has a layout entry, or that any file has a `layout.yaml` at all.
+- That key order, comments, or the absence of dropped unknown keys survive a write.
+
+---
+
+## 11. The compatibility promise
+
+- A file valid at `sdc/design@N` will be readable by every future build, forever, through
+  the migration chain.
+- A field, once shipped in a released version, is never repurposed. It may be deprecated
+  and ignored; its meaning does not change.
+- Removing a field is a migration, and the migration is shipped before the removal.
+- The `Since` table is append-only.
+- This document changes only by adding a version. A rule stated here for `@1` describes
+  `@1` for as long as `@1` exists.
+
+---
+
+## 12. Decisions this document makes, flagged for the Phase 19 gate
+
+Everything above except these follows from `docs/MILESTONE-19.md`. These five are calls the
+spec had to make to be implementable, and are the ones to argue with:
+
+1. **Sidecars carry their own `schema` line and version independently** (§8.3). The
+   milestone versions `design.yaml` and is silent on the other two. The alternative — one
+   version governing all three — couples a layout change to a semantic migration.
+2. **Key order is UTF-16 code-unit order, not locale collation** (§4.4).
+   `canonicalDesignForm` uses `localeCompare`, which is locale-sensitive and therefore
+   cannot be the file rule if two implementations are to agree.
+3. **Number emission is pinned to shortest-round-trip** (§4.5). The milestone requires
+   byte-stability and does not say how; this is the most likely place for a second
+   implementation to diverge.
+4. **`layout.yaml` entries are open where everything else drops unknown keys** (§6),
+   because `LayoutHint` is a loose object today and renderer extras are its stated purpose.
+5. **The secret-key list is enumerated** (§4.8). The milestone says "`password`, `secret`,
+   `token`, `apiKey`, `credential` and friends"; a spec cannot ship "and friends".

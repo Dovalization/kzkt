@@ -7,8 +7,11 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. First slice of the arc in `docs/GIT-NATIVE.md`.
-Depends on nothing unshipped.
+**Scoped 2026-08-19. In progress — step 0 drafted 2026-08-19.** First slice of the arc in
+`docs/GIT-NATIVE.md`. Depends on nothing unshipped.
+
+`docs/FORMAT.md` exists as a draft. It carries five decisions this milestone did not take —
+they are listed in its own §12 and belong at this phase's gate. No code yet.
 
 ## Why this is first, and why it is not a small phase
 
