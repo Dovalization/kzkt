@@ -22,6 +22,8 @@ import { loadScenarioRegistry } from "@/registry/loader";
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
 import type { Design } from "@/design/design";
+import type { PositionMap } from "@/design/format/positions";
+import type { ParsedDocument } from "@/design/format/text";
 
 /**
  * A document ↔ the bytes on disk. `docs/FORMAT.md` §4.1 and §4.7 are what these
@@ -243,6 +245,12 @@ describe("a file the parser refuses", () => {
   });
 });
 
+/** Positions are absent only for a MIGRATED document, which none of these are. */
+const positionsOrThrow = <T>(parsed: ParsedDocument<T>): PositionMap => {
+  if (parsed.positions === undefined) throw new Error("this document was not migrated");
+  return parsed.positions;
+};
+
 describe("the source positions", () => {
   /**
    * Nothing reads these yet, which is why they are asserted against known
@@ -260,7 +268,7 @@ describe("the source positions", () => {
     "",
   ].join("\n");
 
-  const positions = parseDesignText(text).positions;
+  const positions = positionsOrThrow(parseDesignText(text));
 
   it("points at the key, so an annotation lands on the whole field", () => {
     expect(positions.get("nodes.alpha.replicas")).toEqual({ line: 6, column: 5 });
@@ -269,18 +277,20 @@ describe("the source positions", () => {
   });
 
   it("spells a path the way a refusal does", () => {
-    const owners = parseDesignText(
-      text.replace("    replicas: 1", "    replicas: 1\n    owners:\n      - payments"),
-    ).positions;
+    const owners = positionsOrThrow(
+      parseDesignText(
+        text.replace("    replicas: 1", "    replicas: 1\n    owners:\n      - payments"),
+      ),
+    );
 
     expect(owners.get("nodes.alpha.owners[0]")).toEqual({ line: 8, column: 9 });
   });
 
   it("covers every value in the corpus's largest design", () => {
-    const parsed = parseDesignText(toDesignText(toDesignDocument(MAXIMAL)));
+    const parsed = positionsOrThrow(parseDesignText(toDesignText(toDesignDocument(MAXIMAL))));
 
-    expect(parsed.positions.get("nodes.zeta.params.rpsPerReplica")).toBeDefined();
-    expect(parsed.positions.get("edges.e1.circuitBreaker.openFraction")).toBeDefined();
-    expect(parsed.positions.get("edges.e1.retry.bySegment.write.backoff")).toBeDefined();
+    expect(parsed.get("nodes.zeta.params.rpsPerReplica")).toBeDefined();
+    expect(parsed.get("edges.e1.circuitBreaker.openFraction")).toBeDefined();
+    expect(parsed.get("edges.e1.retry.bySegment.write.backoff")).toBeDefined();
   });
 });

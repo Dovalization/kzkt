@@ -17,6 +17,7 @@ import { loadScenarioRegistry } from "@/registry/loader";
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
 import type { Design } from "@/design/design";
+import type { DesignDocument } from "@/design/format/document";
 import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
@@ -146,6 +147,19 @@ describe("the document's shape", () => {
     // something — `canonicalise` leaves them alone for the same reason.
     expect(document.edges["e1"]?.carries).toEqual(["write", "read"]);
     expect(document.groups?.["g1"]?.tags).toEqual(["ownership", "trust_zone"]);
+  });
+
+  it("keeps the two fields only a migration writes off the `Design` it rebuilds", () => {
+    // `writtenBy` and `migratedFrom` are provenance about a FILE, and a design
+    // loaded, edited and saved is a fresh write of current content — so they do
+    // not survive into the in-memory type. `docs/FORMAT.md` §5.2.
+    const migrated: DesignDocument = {
+      ...document,
+      meta: { ...document.meta, writtenBy: "kzkt@1.4.0", migratedFrom: "sdc/design@0" },
+    };
+
+    expect(fromDesignDocument(migrated).meta).toEqual(MAXIMAL.meta);
+    expect(toDesignDocument(fromDesignDocument(migrated))).toEqual(document);
   });
 
   it("leaves an absent param absent rather than writing an empty map", () => {

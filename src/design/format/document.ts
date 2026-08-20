@@ -48,6 +48,23 @@ const SegmentValue = TrafficSegment.omit({ id: true });
 const ProfileSegmentValue = SegmentValue.partial();
 
 /**
+ * `Design`'s `meta`, plus the two fields a migration writes and nothing else
+ * does (§5.2).
+ *
+ * They live on the FILE rather than on the document, and so do not survive
+ * `fromDesignDocument`: a design loaded, edited and saved is a fresh write of
+ * current content, and "the file this came from had been migrated" is history
+ * about a file that no longer exists in that form. Carrying them into `Design`
+ * would put file provenance in the in-memory type for the sake of a sentence
+ * nothing reads.
+ */
+const DocumentMeta = Design.shape.meta.unwrap().extend({
+  writtenBy: z.string().optional(),
+  migratedFrom: z.string().optional(),
+});
+type DocumentMeta = z.infer<typeof DocumentMeta>;
+
+/**
  * Derived from `Design` rather than restated, so a field added to the type
  * cannot be silently absent from the file: a new REQUIRED field stops
  * `toDesignDocument` compiling until it is given a position in the order.
@@ -61,6 +78,7 @@ export const DesignDocument = Design.omit({
   groups: true,
   layout: true,
 }).extend({
+  meta: DocumentMeta.optional(),
   nodes: z.record(z.string(), NodeValue),
   edges: z.record(z.string(), EdgeValue),
   groups: z.record(z.string(), GroupValue).optional(),
@@ -350,6 +368,12 @@ export function toWorkloadDocument(workload: WorkloadSpec): WorkloadDocument {
   return document;
 }
 
+/** The four fields a `Design` has; the two a migration wrote stay on the file. */
+const designMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
+  const { writtenBy: _writtenBy, migratedFrom: _migratedFrom, ...carried } = meta;
+  return carried;
+};
+
 /**
  * The layout document is a separate argument because it is a separate FILE —
  * a design directory may not have one, and a design without one is complete.
@@ -360,7 +384,7 @@ export function fromDesignDocument(
 ): Design {
   return {
     schema: "sdc/design@1",
-    ...(document.meta === undefined ? {} : { meta: document.meta }),
+    ...(document.meta === undefined ? {} : { meta: designMeta(document.meta) }),
     title: document.title,
     nodes: listedById(document.nodes, (id, value) => ({ id, ...value })),
     edges: listedById(document.edges, (id, value) => ({ id, ...value })),

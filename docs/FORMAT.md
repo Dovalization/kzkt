@@ -295,6 +295,11 @@ A writer MUST NOT stamp `writtenBy` on an ordinary write. Stamping every write w
 every design file in a repository on every KZKT upgrade, with a diff carrying no semantic
 content — the exact review noise the layout split exists to avoid.
 
+`writtenBy` and `migratedFrom` describe the **file**, not the design. A reader MUST accept
+them and MUST NOT require them to survive into whatever model it builds: a design loaded,
+edited and written back is a fresh write of current content, and "the file this came from
+had been migrated" is history about a file that no longer exists in that form.
+
 ### 5.3 `nodes`
 
 Keyed by node id. Each value:
@@ -636,8 +641,8 @@ built there against the case that requires it.
 
 ## 12. Decisions this document makes, flagged for the Phase 19 gate
 
-Everything above except these follows from `docs/MILESTONE-19.md`. These five are calls the
-spec had to make to be implementable, and are the ones to argue with:
+Everything above except these follows from `docs/MILESTONE-19.md`. These are calls the spec
+had to make to be implementable, and are the ones to argue with:
 
 1. **Sidecars carry their own `schema` line and version independently** (§8.3). The
    milestone versions `design.yaml` and is silent on the other two. The alternative — one
@@ -652,3 +657,7 @@ spec had to make to be implementable, and are the ones to argue with:
    because `LayoutHint` is a loose object today and renderer extras are its stated purpose.
 5. **The secret-key list is enumerated** (§4.8). The milestone says "`password`, `secret`,
    `token`, `apiKey`, `credential` and friends"; a spec cannot ship "and friends".
+6. **`writtenBy` and `migratedFrom` do not survive into a reader's model** (§5.2). The
+   milestone says a migration records that it happened and does not say for how long. The
+   alternative — carrying them through an edit and a write-back — puts file provenance in
+   the in-memory type for the sake of a line nothing reads.

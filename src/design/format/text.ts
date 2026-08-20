@@ -10,8 +10,10 @@ import {
   WorkloadDocument,
 } from "./document";
 import { FormatError } from "./errors";
+import { DESIGN_SCHEMA, LAYOUT_SCHEMA, migrateToLatest, WORKLOAD_SCHEMA } from "./migrate";
 import { positionsIn } from "./positions";
 
+import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
 import type { z } from "zod";
 
@@ -34,7 +36,19 @@ import type { z } from "zod";
 
 export interface ParsedDocument<T> {
   document: T;
-  positions: PositionMap;
+  /**
+   * Absent when the document was migrated — `docs/FORMAT.md` §8.4.
+   *
+   * A migration rewrites values, so the positions describe a file that is no
+   * longer what was parsed. A line number that is sometimes wrong is worse than
+   * none: a reader who follows one to the wrong field stops trusting all of
+   * them and has no way to tell which kind they are looking at. The two absences
+   * are correlated on purpose — this is missing exactly when `migratedFrom` is
+   * present, which is how a report knows to annotate at file level and say so.
+   */
+  positions: PositionMap | undefined;
+  /** The version the file declared, when that was not the current one. */
+  migratedFrom: number | undefined;
 }
 
 /** `lineWidth: 0` disables folding, which is a formatting decision a writer must not make. */
@@ -128,7 +142,27 @@ const schemaFailure = (file: string, error: z.ZodError): FormatError => {
   );
 };
 
-const parseInto = <T>(schema: z.ZodType<T>, file: string, text: string): ParsedDocument<T> => {
+/**
+ * Text → a document of the current version, in the one order that works.
+ *
+ * Syntax, then the numbers, then the version, then the shape. The version has
+ * to come before Zod (§8.1 rule 2), and the non-finite walk has to come before
+ * the version, so that the path it names is a path into the file the reader is
+ * looking at rather than into whatever a migration turned it into.
+ *
+ * **The three wrappers below are the API; this is exported so that the version
+ * machinery can be exercised before a second version exists.** Every shipped
+ * schema is at `@1` with an empty chain, so migrating — and therefore §8.4's
+ * dropped position map — is unreachable through them, and a rule nothing can
+ * reach is a rule nothing has checked. A test passes a synthetic schema here
+ * and gets the production path rather than a rehearsal of it.
+ */
+export const parseVersionedText = <T>(
+  zodSchema: z.ZodType<T>,
+  versioned: VersionedSchema,
+  file: string,
+  text: string,
+): ParsedDocument<T> => {
   const lineCounter = new LineCounter();
   const parsed = parseDocument(text, { lineCounter });
 
@@ -142,17 +176,23 @@ const parseInto = <T>(schema: z.ZodType<T>, file: string, text: string): ParsedD
   const value: unknown = parsed.toJS();
   refuseNonFiniteNumbers(value, file);
 
-  const result = schema.safeParse(value);
+  const migrated = migrateToLatest(versioned, file, value);
+
+  const result = zodSchema.safeParse(migrated.value);
   if (!result.success) throw schemaFailure(file, result.error);
 
-  return { document: result.data, positions: positionsIn(parsed, lineCounter) };
+  return {
+    document: result.data,
+    positions: migrated.migratedFrom === undefined ? positionsIn(parsed, lineCounter) : undefined,
+    migratedFrom: migrated.migratedFrom,
+  };
 };
 
 export const parseDesignText = (text: string): ParsedDocument<DesignDocument> =>
-  parseInto(DesignDocument, DESIGN_FILE, text);
+  parseVersionedText(DesignDocument, DESIGN_SCHEMA, DESIGN_FILE, text);
 
 export const parseLayoutText = (text: string): ParsedDocument<LayoutDocument> =>
-  parseInto(LayoutDocument, LAYOUT_FILE, text);
+  parseVersionedText(LayoutDocument, LAYOUT_SCHEMA, LAYOUT_FILE, text);
 
 export const parseWorkloadText = (text: string): ParsedDocument<WorkloadDocument> =>
-  parseInto(WorkloadDocument, WORKLOAD_FILE, text);
+  parseVersionedText(WorkloadDocument, WORKLOAD_SCHEMA, WORKLOAD_FILE, text);

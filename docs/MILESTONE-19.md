@@ -7,13 +7,13 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19. In progress — steps 0 to 2 done 2026-08-19.** First slice of the arc
+**Scoped 2026-08-19. In progress — steps 0 to 3 done 2026-08-19.** First slice of the arc
 in `docs/GIT-NATIVE.md`. Depends on nothing unshipped.
 
-`docs/FORMAT.md` is the spec, and it carries five decisions this milestone did not take —
+`docs/FORMAT.md` is the spec, and it carries six decisions this milestone did not take —
 listed in its own §12, for this phase's gate. `src/design/format/` holds `document.ts`,
-`text.ts`, `positions.ts` and `errors.ts`; `Design` has lost its `id`. Steps 3 and 4 —
-versioning and the golden corpus — are unbuilt.
+`text.ts`, `positions.ts`, `migrate.ts` and `errors.ts`; `Design` has lost its `id`. Step 4
+— the secret check and the golden corpus — is unbuilt.
 
 ## Why this is first, and why it is not a small phase
 
@@ -419,6 +419,40 @@ it first matters.
 **Acceptance.** An unknown newer version fails naming both versions and never reaches Zod.
 The `@0` fixture migrates and reports it did. A test asserts that the set of shipped
 migrations is contiguous from the oldest supported version.
+
+**Done 2026-08-19.** All three hold. Four things worth carrying forward.
+
+**The chain is a VALUE, which is what makes it exercisable.** `migrateToLatest` takes the
+versioned schema as an argument rather than reading a module-level table, so the synthetic
+`@0` runs the production code path instead of a rehearsal of it. That is also why
+`parseVersionedText` is exported beside the three named wrappers: every shipped schema is
+at `@1` with an empty chain, so §8.4's dropped position map is unreachable through them,
+and a rule nothing can reach is a rule nothing has checked. The first version of that test
+asserted the position/`migratedFrom` correlation on a document that had NOT been migrated,
+which passes whatever the parser does — a vacuous test, caught by asking what it would
+take to make it fail.
+
+**The order in the parser is load-bearing and now stated where it is.** Syntax, then the
+non-finite walk, then the version, then Zod. The version has to precede Zod (rule 2); the
+walk has to precede the version, so the path it names is a path into the file the reader is
+looking at rather than into whatever a migration turned it into.
+
+**Three refusals the scoping did not ask for, all of them files that are not ours.** A
+missing `schema` line, a line that is not an identifier, and — the one that will actually
+happen — a `workload.yaml` copied over a `design.yaml`, which is a KZKT document of the
+wrong kind. Discovery (§2) cannot prevent that, since it keys on the schema line of
+`design.yaml` and the sidecars are found by position.
+
+**§8.2's machinery is deliberately absent, and this is the decision rather than an
+oversight.** A document declares the LOWEST version that can read it, which needs a table
+of which version introduced each field. At `@1` that table has no rows: every field is
+`@1`, so every document is `@1`, and `toDesignDocument`'s literal `sdc/design@1` is already
+what the rule requires. Building the table now means designing its shape — a field path? a
+predicate? — against zero evidence, and the day it stops being trivial is a day already
+spent editing the schema, the writer and the chain together, so it is in-context work
+rather than a retrofit. This is not the `@0` case: the chain is machinery whose ABSENCE
+bites, where this is a computation that is correct as a constant until there is something
+to compute.
 
 ### Step 4 — the checks, and the corpus
 
