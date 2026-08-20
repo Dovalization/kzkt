@@ -4,6 +4,24 @@ Dated 2026-08-19. Read-only investigation against the tree at `e9f3d4e`. This is
 **scoping note, not a milestone**: it proposes a decomposition, states dependencies with
 their direction, and reports what the code says that `docs/GIT-NATIVE.md` does not.
 
+> **SUPERSEDED IN PART, 2026-08-20 — read `docs/MILESTONE-30.md` first.**
+>
+> Phases 22, 25, 29 and 29.5 landed after this was written, and four of the eight
+> contradictions in §4 are dead: **§4.2** (repo creation — reopened and deferred to Phase 31),
+> **§4.3** (the token store — the user access token rides the session, no KV), **§4.4**
+> (magic-link accounts — Phase 25 shipped the linking), and the premise of **§1** (there is a
+> connection set with declared scopes now, not a bare OAuth sign-in with an unread column).
+>
+> Paths moved too: `src/design/**` is `packages/kzkt/src/design/**`, `src/design/storage/`
+> is `src/storage/design/`, `src/realtime/**` is deleted, and "forge" is spelled
+> `GitProvider`.
+>
+> What is still live and still worth reading: **§3** (rate limits, the debounce, and the
+> seven sync states), **§4.1** (the sequence deletes Postgres before it migrates designs
+> out), **§4.5** (invariant 12 has no text for a design with two homes), **§4.6** (a retarget
+> replays checkpoints, not WIP), **§4.7** (public repos make a session-gated viewer look
+> wrong) and **§4.8**.
+
 Everything below is grounded in files that exist today. Line references are to the tree
 as read.
 
