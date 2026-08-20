@@ -1,17 +1,13 @@
 import { canonicalJson } from "./canonical-form";
 
 import type { Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
-import type { SolveResult } from "@/simulation/output";
-import type { WorkloadSpec } from "@/simulation/workload";
 
 /**
  * What changed between two designs — computed from the designs rather than from
  * the commands between them, so six edits that cancel out are no diff. Nothing
- * here knows the log exists.
- *
- * The solved `impact` block is attached by the caller, which is what keeps the
- * comparison attributable: both sides answer under one pinned workload, so a
- * difference is a difference in the design and nothing else.
+ * here knows the log exists, and nothing here knows the solver does either: what
+ * a change DID is a separate question, asked one layer up by whoever has a
+ * workload to pin. `design-diff.tsx` is that caller.
  */
 
 const differs = (before: unknown, after: unknown): boolean =>
@@ -98,9 +94,10 @@ export interface DesignDiff {
    * The document's own name, which `canonicalDesignForm` carries because it
    * excludes only `layout`.
    *
-   * A required key holding `undefined` rather than an optional one: `diffDesigns`
-   * always answers this question, where `impact` below is genuinely optional
-   * because a later pass supplies it. Two different kinds of absence.
+   * A required key holding `undefined` rather than an optional one, because
+   * `diffDesigns` always answers this question — every other field here is a
+   * list that arrives empty rather than absent, and this is the scalar version
+   * of the same promise.
    */
   titleChanged: { from: string; to: string } | undefined;
   nodesAdded: string[];
@@ -113,12 +110,6 @@ export interface DesignDiff {
   groupsAdded: string[];
   groupsRemoved: string[];
   groupsChanged: string[];
-  /** Both sides solved under one pinned workload. This is the payoff. */
-  impact?: {
-    workload: WorkloadSpec;
-    before: SolveResult["system"];
-    after: SolveResult["system"];
-  };
 }
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
@@ -167,7 +158,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
 /**
  * Whether a diff says anything at all — one claim rather than eleven emptiness
  * checks written out at each call site, with one forgotten when a field is
- * added. `impact` is not consulted: two identical designs solve identically.
+ * added.
  *
  * The comment above was already true and the file did it anyway: `titleChanged`
  * is here because it was missing, and a rename reported nothing. What stops the

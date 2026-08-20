@@ -1267,9 +1267,20 @@ are not mistaken for oversights.
   instead of a comment claiming it — checked by letting `layout` into the canonical form and
   watching it fail.
 
-- **`DesignDiff.impact` is declared and never used.** `diff.ts` types it; nothing writes it,
-  nothing reads it. It is also precisely the field Phase 38's PR view wants, so it should be
-  designed rather than inherited.
+- ~~**`DesignDiff.impact` is declared and never used.**~~ — **deleted 2026-08-19.** It typed
+  a solved before/after that nothing ever wrote, and the module doc explained at length how a
+  caller would attach it. No caller ever did — `design-diff.tsx` computes the same thing as a
+  SIBLING of the diff rather than a field on it, which is the better shape and the one that
+  actually shipped.
+
+  Deleting it took `SolveResult` and `WorkloadSpec` with it: they were imported into the
+  structural differ for that field alone, so `design/diff.ts` no longer reaches into
+  `@/simulation` at all. What changed between two designs and what that change DID are
+  separate questions, and only the second one needs a workload.
+
+  Phase 38's PR view still wants both together — it should compose them where it lives, the
+  way the popover already does, rather than embedding a solver-shaped field in a pure
+  structural diff.
 
 - **`Provenance` puts a wall-clock timestamp inside the canonical form.** Both importers
   stamp `createdAt`, `canonicalDesignForm` excludes only `layout`, and `solveKey` is built

@@ -260,8 +260,10 @@ now does.
 - **Invariant 12's interim text.** Phases 30–35 have forge writes while Postgres is still the
   home. Two homes at once is the hybrid the arc rejected, and there is no wording for the
   transition.
-- **Whether `DesignDiff.impact` should exist.** Declared, written nowhere, read nowhere — and
-  precisely the field Phase 38 wants. Decide it rather than inherit it.
+- ~~**Whether `DesignDiff.impact` should exist.**~~ — **no; deleted 2026-08-19.** Phase 38
+  composes structure and impact where it renders them, as `design-diff.tsx` already does.
+  Embedding a solved block in the structural differ would make `design/diff.ts` import the
+  solver's types for a field only a UI assembles.
 - **Self-hosted GitLab is usually unreachable from a Vercel-hosted app.** "Where the paying
   enterprises are" therefore points at a self-hosted KZKT, which nothing in the arc scopes.
 - **The commit cadence.** 500 ms autosave becomes 10–30 seconds; invariant 12 v3 blocks the
