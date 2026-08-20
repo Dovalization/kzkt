@@ -83,6 +83,9 @@ export default defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    // Bundled by `pnpm build:package`. Linting a bundle reports on the source
+    // twice and on `esbuild`'s output once, and only the source is editable.
+    "packages/*/dist/**",
     "coverage/**",
     "node_modules/**",
     "next-env.d.ts",
@@ -223,6 +226,11 @@ export default defineConfig([
       "packages/kzkt/src/*/store.ts",
       "packages/kzkt/src/*/cache.ts",
       "packages/kzkt/src/registry/generated.ts",
+      // The CLI is the shell around the engine, and reading files is its whole
+      // job. The fence forbidding `node:*` on the pure side is what makes that
+      // split structural rather than a convention — the engine CANNOT read a
+      // file, so `cli/` is where the disk lives and the only place it can.
+      "packages/kzkt/src/cli/**",
     ],
     rules: fence(
       {

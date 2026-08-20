@@ -151,6 +151,39 @@ Two boundaries depend on file _content_ rather than path, so ESLint cannot
 express them and `scripts/check-code-style.ts` does instead: a server component
 importing the renderer, and a server-only module missing its marker.
 
+## The gate
+
+The engine ships as `kzkt`, and the command built on it fails a pull request that makes an
+architecture worse — in your CI, with no account, no credentials and no network.
+
+```sh
+npx kzkt check                 # every design in the repo, solved and reported
+npx kzkt check infra/          # or just these
+npx kzkt fmt --check           # canonical form, terraform fmt's job
+npx kzkt version               # engine, registry and rules — a bug report needs all three
+```
+
+Exit codes are the interface. **0** nothing at or above the threshold; **1** findings, or a
+design that does not parse; **2** the tool could not do its job — bad flags, or a file from
+a build newer than yours. That third one matters: a colleague's newer design arriving in an
+older CLI must not read as "your design is broken".
+
+`kzkt.config.yaml` at the repo root says what to gate on:
+
+```yaml
+failOn: error # error | warn | never
+ignore: # still reported, no longer blocking
+  - retry.without-timeout
+gateProfiles: # which declared workload profiles CI runs
+  - peak
+```
+
+The traffic is never a flag. `workload.yaml` declares what traffic exists and the config
+declares what you gate on, so a finding is never quoted without the load that produced it.
+
+This repository gates itself the same way — `.github/workflows/design.yml`, against a design
+committed in `kzkt/`.
+
 ## Licence
 
 **Two licences, and which one applies follows from the directory.** There is no manifest

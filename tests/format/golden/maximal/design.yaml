@@ -33,10 +33,10 @@ edges:
   e1:
     from:
       node: alpha
-      port: out
+      port: requests
     to:
       node: zeta
-      port: in
+      port: requests
     mode: async
     awaited: true
     carries:

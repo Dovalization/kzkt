@@ -11,3 +11,4 @@ public/storybook/
 .env.test
 .vercel
 .env*
+packages/kzkt/dist/

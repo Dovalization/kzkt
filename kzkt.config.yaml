@@ -1,0 +1,13 @@
+# What this repository gates its own pull requests on.
+#
+# `kzkt/checkout/` is a design of KZKT's own example checkout path, committed so
+# the gate has something real to run against — dogfooding the wedge rather than
+# describing it.
+#
+# `retry.without-timeout` is ignored rather than fixed on purpose: the design is
+# the scenario's starter, which exists precisely BECAUSE it retries without a
+# timeout. Fixing it would make the corpus stop teaching the thing it teaches,
+# and a gate that reports the finding while not blocking on it is exactly the
+# adoption story the CLI was built for.
+ignore:
+  - retry.without-timeout

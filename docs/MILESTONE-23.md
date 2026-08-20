@@ -8,7 +8,21 @@ network.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. Fifth slice of the arc in `docs/GIT-NATIVE.md`.
+**Scoped 2026-08-19; built 2026-08-20, short of the publish.** Fifth slice of the arc in
+`docs/GIT-NATIVE.md`.
+
+Everything below is built and tested except `npm publish` itself, which needs an account
+this repository does not have and is the one step nobody should take on somebody's behalf.
+The artefact it would publish exists: `pnpm build:package` bundles it, and running it with
+plain `node` from a directory with no KZKT checkout in scope reports a real finding and
+exits 1.
+
+**Two sections went stale between scoping and building.** "The ESLint fence already is the
+extraction boundary" repeats the `shared/lib` + `shared/utils` claim that Phase 22 checked
+and found wrong — only `primitives.ts` had an engine consumer. And "The shape" puts the CLI
+in `src/cli/` and calls for a `package.kzkt.json` and a path-manifest `LICENSE-APACHE`; the
+CLI is `packages/kzkt/src/cli/`, the manifest is the package's own, and Phase 22 replaced
+the path manifest with a directory anyone can point at.
 
 **Depends on Phase 19**, whose blocking decisions were all settled at its scoping
 (2026-08-19) rather than left to its gate. Three shape this phase directly: **the workload
@@ -90,6 +104,32 @@ cannot change a number and folding them in would invalidate every cached solve o
 in a `message`. That comment ends with the instruction this phase follows — _"If findings
 are ever cached in their own right they need their own version, not a share of this one."_
 Findings are now an API. They get their own version.
+
+### Built, with three amendments
+
+**The bundle assertion walks the import graph rather than reading the manifest.** The
+acceptance says the published artefact pulls in no `react`, `pixi.js`, `zustand` or
+`@prisma/client` — and `zustand` **is** a declared dependency of the package, because
+`design/store.ts` moved with its context in Phase 22 and `reconcile.ts` genuinely needs it.
+A manifest check would have failed and been wrong to. What matters is that the COMMAND never
+reaches it, which only a walk from the `bin` can say. `tests/cli/dependencies.test.ts` walks
+it, and asserts the opposite too: the engine's own entry DOES reach zustand, so the walk is
+measuring something.
+
+**The package is bundled, not shipped as source.** The app consumes TypeScript through the
+workspace, and `npx kzkt` cannot: every import in the package is extensionless because a
+bundler has always been on the other side of them, and `kzkt/*` self-references resolve
+through a tsconfig path that no consumer has. `scripts/build-package.ts` bundles with
+esbuild, leaving `yaml` and `zod` external.
+
+**SARIF is asserted structurally rather than against the published schema.** The acceptance
+asked for validation, "not merely parses". What is asserted is every member SARIF 2.1.0
+requires of what we emit — the version, the `$schema`, one run, a driver name, a defined
+`level` on every result, a `uri` on every location, and `region` ABSENT where there is no
+line. Full validation needs `ajv` plus a vendored 200KB schema for one test, against a
+document produced by one function whose every branch is already covered. Recorded as a
+deviation rather than quietly skipped; if a consumer ever rejects our output, that is the
+evidence for taking it.
 
 ### The command surface is small on purpose
 

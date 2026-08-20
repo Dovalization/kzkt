@@ -1,4 +1,4 @@
-import { FormatError } from "./errors";
+import { FormatError, UnsupportedVersionError } from "./errors";
 
 /**
  * The version chain, and the refusal that comes before it.
@@ -98,9 +98,10 @@ export function migrateToLatest(
   const here = schemaLine(schema.kind, schema.latest);
 
   if (from > schema.latest) {
-    throw new FormatError(
+    throw new UnsupportedVersionError(
       file,
-      "schema",
+      schemaLine(schema.kind, from),
+      here,
       `this file is \`${schemaLine(schema.kind, from)}\`; this build understands up to \`${here}\`. Upgrade \`kzkt\`.`,
     );
   }

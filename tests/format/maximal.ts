@@ -7,7 +7,12 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  *
  * A round trip over three scenario starters proves very little about
  * `circuitBreaker`, `provenance` or a `bySegment` fanout — none of them appear
- * there. `tests/format/document.test.ts` asserts that this states every key the
+ * there.
+ *
+ * It is also a design that HOLDS TOGETHER, which it was not at first: the port
+ * keys were invented, so `findIntegrityProblems` refused it and `kzkt check`
+ * could not check the one file that states every field. A fixture the tool
+ * rejects is a fixture half the suites cannot use. `tests/format/document.test.ts` asserts that this states every key the
  * schema declares, which is what stops it rotting into a fixture that covers
  * less than it claims.
  */
@@ -32,8 +37,8 @@ export const MAXIMAL: Design = {
   edges: [
     {
       id: "e1",
-      from: { node: "alpha", port: "out" },
-      to: { node: "zeta", port: "in" },
+      from: { node: "alpha", port: "requests" },
+      to: { node: "zeta", port: "requests" },
       mode: "async",
       awaited: true,
       carries: ["write", "read"],

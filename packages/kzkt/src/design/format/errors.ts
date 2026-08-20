@@ -17,3 +17,23 @@ export class FormatError extends Error {
     this.name = "FormatError";
   }
 }
+
+/**
+ * A file from a build newer than this one — `docs/FORMAT.md` §8.1 rule 2.
+ *
+ * Its own class rather than a `code` field, because the one caller that has to
+ * tell it apart is an exit code: a colleague's newer file arriving in an older
+ * CLI is the tool being unable to do its job, not the design being wrong, and a
+ * pipeline that cannot distinguish those tells its reader the wrong thing.
+ */
+export class UnsupportedVersionError extends FormatError {
+  constructor(
+    file: string,
+    readonly declared: string,
+    readonly supported: string,
+    reason: string,
+  ) {
+    super(file, "schema", reason);
+    this.name = "UnsupportedVersionError";
+  }
+}

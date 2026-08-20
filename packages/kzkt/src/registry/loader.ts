@@ -136,4 +136,20 @@ const fnv1a = (input: string): string =>
 
 export const REGISTRY_VERSION: string = fnv1a(JSON.stringify(COMPONENT_DOCUMENTS));
 
+/**
+ * The version of the RULES, which is a different question and always was.
+ *
+ * The comment above ends by saying that if findings are ever cached in their
+ * own right they need their own version rather than a share of this one. They
+ * are not cached — they are worse than cached, they are **API**: `kzkt check`
+ * fails somebody's build on them, and the first question a red pipeline raises
+ * is whether the design got worse or the rules got stricter. A report carrying
+ * only `REGISTRY_VERSION` cannot answer it, because a rule edit does not move
+ * that number, on purpose.
+ *
+ * Scenarios are in neither. They seed a design and grade an attempt; nothing
+ * about them reaches a solve or a finding.
+ */
+export const RULES_VERSION: string = fnv1a(JSON.stringify(RULE_DOCUMENTS));
+
 export { RegistryError } from "./validate";

@@ -1,0 +1,283 @@
+import { run } from "kzkt/cli/main";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+/**
+ * The command, end to end, against a real directory.
+ *
+ * **The exit codes are the interface**, and the one that is easy to get wrong is
+ * the third. A colleague's newer file arriving in an older CLI must not read as
+ * "your design is broken" — it is the TOOL that cannot do its job, and a
+ * pipeline that cannot tell those apart tells its reader the wrong thing.
+ *
+ * `process.chdir` rather than a root argument: the command resolves paths from
+ * the working directory the way every CI step invokes it, and a root parameter
+ * only tests would ever pass is a seam that proves less than it costs.
+ */
+
+const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
+
+const OK = 0;
+const FOUND = 1;
+const UNUSABLE = 2;
+
+/** A const-owned box, because the suite needs a fresh directory per test. */
+const sandbox = { repo: "", cwd: "" };
+
+const output: string[] = [];
+const write = (text: string) => {
+  output.push(text);
+};
+const written = () => output.join("");
+
+/** A repository with one design in it, laid out the way the format expects. */
+const plant = (name: string, at: string, mutate?: (text: string) => string) => {
+  const directory = join(sandbox.repo, at);
+  mkdirSync(directory, { recursive: true });
+  ["design.yaml", "workload.yaml", "layout.yaml"].forEach((file) => {
+    try {
+      const text = readFileSync(join(GOLDEN, name, file), "utf8");
+      writeFileSync(
+        join(directory, file),
+        file === "design.yaml" && mutate ? mutate(text) : text,
+        "utf8",
+      );
+    } catch {
+      // `feed.read-path` has no layout, which is the point of it being optional.
+    }
+  });
+};
+
+beforeEach(() => {
+  sandbox.repo = mkdtempSync(join(tmpdir(), "kzkt-cli-"));
+  sandbox.cwd = process.cwd();
+  process.chdir(sandbox.repo);
+  output.length = 0;
+});
+
+afterEach(() => {
+  process.chdir(sandbox.cwd);
+  rmSync(sandbox.repo, { recursive: true, force: true });
+});
+
+describe("kzkt check", () => {
+  it("exits 0 and says so when a design has nothing to report", () => {
+    plant("feed.read-path", "infra/feed/kzkt");
+
+    expect(run(["check", "--format=human"], write)).toBe(OK);
+    expect(written()).toContain("Nothing to report.");
+  });
+
+  it("exits 1 on a finding, naming the file and the rule", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+
+    expect(run(["check", "--format=human"], write)).toBe(FOUND);
+    expect(written()).toContain("infra/checkout/kzkt/design.yaml");
+    expect(written()).toContain("(retry.without-timeout)");
+  });
+
+  it("exits 1 on a file that does not parse, naming the field", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
+      text.replace("replicas: 4", "replicas: four"),
+    );
+
+    expect(run(["check", "--format=human"], write)).toBe(FOUND);
+    expect(written()).toMatch(/nodes\.orders\.replicas/);
+  });
+
+  it("exits 2 on a file from a build newer than this one", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
+      text.replace("sdc/design@1", "sdc/design@2"),
+    );
+
+    // Not 1: the design is not the problem, this build is.
+    expect(run(["check", "--format=human"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("Upgrade `kzkt`");
+  });
+
+  it("finds every design in a tree, and only the files that claim to be ours", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("feed.read-path", "infra/feed/kzkt");
+    // Somebody else's `design.yaml`, which the schema line is the only way to
+    // tell apart — `docs/FORMAT.md` §2.
+    mkdirSync(join(sandbox.repo, "vendor"), { recursive: true });
+    writeFileSync(
+      join(sandbox.repo, "vendor", "design.yaml"),
+      "schema: acme/thing@1\nname: theirs\n",
+    );
+
+    expect(run(["check", "--format=github"], write)).toBe(FOUND);
+    expect(written()).not.toContain("vendor/design.yaml");
+  });
+
+  it("takes a single file as readily as a directory", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+
+    expect(run(["check", "infra/checkout/kzkt/design.yaml", "--format=human"], write)).toBe(FOUND);
+  });
+
+  it("says nothing about a repository with no designs at all", () => {
+    expect(run(["check", "--format=human"], write)).toBe(OK);
+  });
+
+  it("writes byte-identical output on two runs of the same commit", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+
+    run(["check", "--format=sarif"], write);
+    const first = written();
+    output.length = 0;
+    run(["check", "--format=sarif"], write);
+
+    expect(written()).toBe(first);
+  });
+});
+
+describe("kzkt check, configured", () => {
+  const configure = (yaml: string) => {
+    writeFileSync(join(sandbox.repo, "kzkt.config.yaml"), yaml, "utf8");
+  };
+
+  it("still reports an ignored rule, and stops failing on it", () => {
+    // The behaviour that makes the gate adoptable: a team turns it on, sees
+    // everything, and blocks only on what they agreed to block on.
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("ignore:\n  - retry.without-timeout\n");
+
+    expect(run(["check", "--format=human"], write)).toBe(OK);
+    expect(written()).toContain("(retry.without-timeout)");
+  });
+
+  it("refuses an ignored rule id no rule declares", () => {
+    // A typo'd suppression that appears to work is how a gate stops gating.
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("ignore:\n  - retry.without-timout\n");
+
+    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("which no rule declares");
+  });
+
+  it("takes `failOn` from the config, and lets a flag override it", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("failOn: never\n");
+
+    expect(run(["check", "--format=human"], write)).toBe(OK);
+    output.length = 0;
+    expect(run(["check", "--fail-on=error", "--format=human"], write)).toBe(FOUND);
+  });
+
+  it("refuses a gate profile the workload does not declare", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("gateProfiles:\n  - black-friday\n");
+
+    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("black-friday");
+  });
+
+  it("says which profile produced a finding when the config names one", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const workload = join(sandbox.repo, "infra/checkout/kzkt/workload.yaml");
+    writeFileSync(
+      workload,
+      `${readFileSync(workload, "utf8")}profiles:\n  peak:\n    label: Peak\n    rps: 40000\n`,
+      "utf8",
+    );
+    configure("gateProfiles:\n  - peak\n");
+
+    expect(run(["check", "--format=human"], write)).toBe(FOUND);
+    expect(written()).toContain("[peak]");
+  });
+});
+
+describe("kzkt fmt", () => {
+  it("passes --check on the golden files, which are already canonical", () => {
+    plant("maximal", "kzkt");
+
+    expect(run(["fmt", "--check"], write)).toBe(OK);
+    expect(written()).toContain("already in canonical form");
+  });
+
+  it("rewrites a hand-formatted file, and is then idempotent", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const design = join(sandbox.repo, "infra/checkout/kzkt/design.yaml");
+    // Flow style and a quoted key: legal YAML, not what the format writes.
+    writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
+
+    expect(run(["fmt"], write)).toBe(OK);
+    expect(written()).toContain("infra/checkout/kzkt/design.yaml");
+
+    output.length = 0;
+    expect(run(["fmt", "--check"], write)).toBe(OK);
+    expect(written()).toContain("already in canonical form");
+  });
+
+  it("exits 1 under --check when something would change, and writes nothing", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const design = join(sandbox.repo, "infra/checkout/kzkt/design.yaml");
+    const before = readFileSync(design, "utf8");
+    writeFileSync(design, before.replace("fanout: 3", '"fanout": 3'), "utf8");
+    const handEdited = readFileSync(design, "utf8");
+
+    expect(run(["fmt", "--check"], write)).toBe(FOUND);
+    expect(readFileSync(design, "utf8")).toBe(handEdited);
+  });
+});
+
+describe("kzkt version", () => {
+  it("prints all three, because a bug report without them is a guess", () => {
+    expect(run(["version"], write)).toBe(OK);
+    expect(written()).toMatch(/^kzkt \d+\.\d+\.\d+\nregistry [0-9a-f]{8}\nrules [0-9a-f]{8}\n$/);
+  });
+});
+
+describe("the command line itself", () => {
+  it("prints usage and succeeds with no arguments", () => {
+    expect(run([], write)).toBe(OK);
+    expect(written()).toContain("kzkt check");
+  });
+
+  it("exits 2 on a command it does not have", () => {
+    expect(run(["deploy"], write)).toBe(UNUSABLE);
+  });
+
+  it("exits 2 on a format it does not have", () => {
+    expect(run(["check", "--format=xml"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("unknown --format");
+  });
+});
+
+describe("the published tree", () => {
+  it("ships the registry corpus, so the rules are readable by whoever runs them", () => {
+    // A package whose rules nobody can read is the thing the open-source
+    // decision was made to avoid.
+    const packaged = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "..", "..", "packages", "kzkt", "package.json"),
+        "utf8",
+      ),
+    ) as { files: string[]; bin: Record<string, string>; license: string };
+
+    expect(packaged.files).toContain("registry");
+    expect(packaged.bin["kzkt"]).toBeDefined();
+    expect(packaged.license).toBe("Apache-2.0");
+  });
+
+  it("publishes the bundle rather than the source it is built from", () => {
+    // `dist/` is gitignored and built by `pnpm build:package`. What is asserted
+    // here is that the manifest points at it — a `files` list naming `src`
+    // would ship TypeScript that `npx kzkt` cannot run, which is exactly the
+    // failure the bundle step exists to prevent.
+    const packaged = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "..", "..", "packages", "kzkt", "package.json"),
+        "utf8",
+      ),
+    ) as { files: string[]; bin: Record<string, string>; main: string };
+
+    expect(packaged.bin["kzkt"]).toBe("./dist/kzkt.js");
+    expect(packaged.main).toBe("./dist/index.js");
+    expect(packaged.files).toContain("dist");
+    expect(packaged.files).not.toContain("src");
+  });
+});

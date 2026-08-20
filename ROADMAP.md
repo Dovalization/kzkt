@@ -1320,6 +1320,43 @@ project was collecting `zod`'s own test suite out of `packages/kzkt/node_modules
 comment-path rule found twelve comments pointing at moved files — which is exactly what it
 is for.
 
+### Phase 23 — `kzkt check`, and the engine goes out into the world
+
+**Built 2026-08-20, short of the publish.** Full breakdown in `docs/MILESTONE-23.md`.
+
+The wedge. `kzkt check` discovers designs in a repository, solves them and reports what the
+rules say — with no account, no credentials and no network. Three commands (`check`, `fmt`,
+`version`), three reporters (human, SARIF, GitHub annotations), a config file, and 62 tests.
+This repository now gates its own pull requests on a design committed in it.
+
+**The one assertion worth naming is the one that would have been wrong.** The acceptance
+said the published artefact pulls in no `zustand` — and zustand IS a declared dependency,
+since `design/store.ts` moved with its context in Phase 22. A manifest check would have
+failed and been right to fail by its own terms and wrong about the thing that matters. What
+matters is that the COMMAND never reaches it, which only a walk from the `bin` can say. The
+test walks it, and asserts the converse too, so it is measuring something.
+
+**Findings got their own version**, which `registry/loader.ts` predicted years of comments
+ago: `REGISTRY_VERSION` hashes components only, deliberately, so a rule edit does not
+invalidate every cached solve. Findings are now API — `kzkt check` fails somebody's build on
+them — and the first question a red pipeline raises is whether the design got worse or the
+rules got stricter. `RULES_VERSION` answers it, and every report carries all three.
+
+**Phase 19's gate question about `discover.ts` is answered**: it lands here, as the pure
+half, because this is the first phase that walks a tree. The rule is ours — which paths are
+designs, what sits beside each — and the walking is the caller's, since a forge adapter reads
+over HTTP and the context is fenced against `node:*` anyway. That fence, chosen so the
+registry could be bundled rather than served, turns out to be this phase's layering: **the
+engine cannot read a file**, so the split between it and its command line is structural.
+
+The maximal fixture changed to make this possible. It was parseable and not VALID — it named
+ports no component declares — so `findIntegrityProblems` refused the one file that states
+every field. A fixture the tool rejects is a fixture half the suites cannot use.
+
+What is not done is `npm publish`: it needs an account this repository does not have, and it
+is the one step nobody should take on somebody's behalf. The artefact exists — plain `node`
+running the bundle from a directory with no KZKT checkout reports a real finding and exits 1.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

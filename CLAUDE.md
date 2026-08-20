@@ -249,6 +249,7 @@ packages/kzkt/                                     ← Apache-2.0, imported as `
                  store.ts                          ← impure: zustand
     scenario/    scenario slo attempt findings-gate
     registry/    ComponentDef, Rule + loader yaml validate generated
+    cli/         check fmt version — the ONE place allowed to touch a disk
     primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
 
 src/                                               ← AGPL-3.0

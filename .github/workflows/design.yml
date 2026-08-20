@@ -1,0 +1,71 @@
+# KZKT gating KZKT.
+#
+# The wedge, pointed at this repository: `kzkt/checkout/` is a real design
+# committed here, and this job fails a pull request that makes it worse. It is
+# the same command a stranger runs, reading the same `kzkt.config.yaml`, with no
+# account, no credentials and no network — which is the claim the whole
+# open-source decision rests on, tested here rather than described.
+#
+# Scoped to `kzkt/` rather than the repository root on purpose. Discovery is
+# content-based (`docs/FORMAT.md` §2), so a bare run also finds the golden
+# fixtures under `tests/format/golden/` — which are corpus, not architecture,
+# and some of them are deliberately broken.
+name: design
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: design-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # For the SARIF upload below, which is what puts a finding in the
+      # repository's security tab rather than only in a log.
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The registry compiles to a typed module, so the engine needs it built
+      # before it can say anything. A published `kzkt` ships it already built;
+      # this repo is the one place that has to make it first.
+      - run: pnpm build:registry
+
+      # Annotations on the diff. `--format` defaults to `github` under
+      # GITHUB_ACTIONS, so the flag here is documentation rather than need.
+      - name: kzkt check
+        run: pnpm kzkt check kzkt --format github
+
+      # The same findings, again, as SARIF — a second run rather than a tee,
+      # because a report is a pure function of the design and running it twice
+      # is cheaper than plumbing two writers through one command.
+      - name: kzkt check --format sarif
+        if: always()
+        run: pnpm kzkt check kzkt --format sarif --fail-on never > kzkt.sarif
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: kzkt.sarif
+          category: kzkt
+
+      # Design files drift into hand-formatted variants that diff noisily
+      # forever unless something says so. `terraform fmt -check`'s job.
+      - name: kzkt fmt --check
+        run: pnpm kzkt fmt --check kzkt

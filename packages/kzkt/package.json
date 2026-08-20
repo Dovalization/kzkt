@@ -1,20 +1,41 @@
 {
   "name": "kzkt",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
   "description": "The KZKT engine: the solver, the rule matcher, the registry schema and the design format.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./design/*": "./src/design/*.ts",
+    "./primitives": "./src/primitives.ts",
     "./registry/*": "./src/registry/*.ts",
     "./scenario/*": "./src/scenario/*.ts",
-    "./simulation/*": "./src/simulation/*.ts",
-    "./primitives": "./src/primitives.ts"
+    "./simulation/*": "./src/simulation/*.ts"
   },
   "dependencies": {
     "yaml": "^2.9.0",
     "zod": "^4.1.13",
     "zustand": "^5.0.8"
+  },
+  "bin": {
+    "kzkt": "./dist/kzkt.js"
+  },
+  "files": [
+    "dist",
+    "registry",
+    "LICENSE"
+  ],
+  "keywords": [
+    "architecture",
+    "capacity",
+    "simulation",
+    "ci",
+    "sarif",
+    "system-design"
+  ],
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsx ../../scripts/build-package.ts"
   }
 }
