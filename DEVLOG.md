@@ -2646,3 +2646,98 @@ silently dropped, and `nativeButton={false}` is the answer. First place in this 
 render a `Button` as anything else.
 
 1448 tests. Phase 29.5 is closed.
+
+## Phase 30 — the provider port, and a repo you can read
+
+The first phase that talks to a provider's API, and therefore the first with an outbound HTTP
+client at all — everything before it either went to Postgres through Prisma or sent one email.
+So conditional requests, rate-limit accounting and the 403-means-two-things trap all arrived at
+once, in one module, so the adapter above it could be about GitHub's shapes rather than about
+HTTP.
+
+**Re-scoping first was the right call and half the note was dead.** Four of the eight
+contradictions in the investigator note had been killed by phases that landed after it was
+written — repo creation, the token store, magic-link accounts, and its entire §1 premise, which
+describes a bare OAuth sign-in with an `Account.access_token` column nothing reads. None of that
+has been true since Phase 29. The note is marked superseded in part rather than edited, with the
+half that still reads true listed, because it is an investigation record and rewriting it would
+make it say something it did not.
+
+**The capability is derived, and the difference matters more than it sounds.** GitHub sends the
+user back from an installation with `installation_id` and `setup_action` in the query. Acting on
+those is acting on a string a browser can type, and it fails in the worse direction: a forged
+`setup_action=install` marks a connection usable when it can read nothing, and the user meets
+that later as a repository list that is empty for no stated reason. `GET /user/installations` is
+the truth, it is the same call the repository list already needs, and a connection is `repos`
+exactly when it can see a repository. Installing on zero repositories stays `identity` — the
+honest reading, and the one a recorded flag gets wrong.
+
+**A repository browser rather than a merged design list**, which is the decision that kept the
+phase small. Listing repo-backed designs beside Postgres ones needs an index cache to be
+affordable, the cache needs webhooks to know when to drop an entry, and webhooks are two phases
+away — so building it here means building it blind. A pointer column on `designs` would also be
+a migration in a table the arc deletes. Two clicks instead of one, no cache, no column, and
+nothing written to a provider, so invariant 12 needs no interim clause. That last part is the
+whole reason this was landable on its own.
+
+Five things the build found.
+
+**The vocabulary had to move before the context could be fenced.** `src/git-provider/` cannot
+import `@/shared/infra/**` — the fence forbids that layer by name — and `GitProvider`, the host
+schema and the connection set all lived there. They were pure and were in an impure folder only
+by accident of when they were written. Moving them **revived `src/*/storage/**`**, a fence
+exemption that has matched nothing since Phase 22 moved storage to `src/storage/`. The gate
+question asked whether to revive it or delete it; the context has four modules on its outward
+edge, which is exactly the shape the exemption describes, so it lives. Proved with a deliberate
+violation the same day, which is what `eslint.config.ts` says about itself and had not been
+exercised in a while.
+
+**Three outcomes were collapsed into one, and the browser found it.** `listTree` returned an
+empty listing on every failure, so `nobody/nothing` — a repository that does not exist — rendered
+"No designs here", identical to an empty one. That is the same conflation Phase 29.5 refused
+between an expired connection and an absent one, made again one phase later, by me. It answers
+`undefined` for "could not read" now and the page is `notFound()`. Every non-answer collapses
+there on purpose: telling a 404 from a 403 for somebody else's repository is the enumeration
+oracle this codebase refuses to be everywhere else.
+
+**Two pages disagreed about one fact.** `/repositories` derived capability from the API;
+`/connections` read what was stored on the token. Revoke an installation and one says "with
+repository access" beside the other saying "no repositories yet". Both derive now — a page render
+cannot write a cookie, only a Route Handler or Server Action can, so the stored value stays what
+the install callback writes and is a cheap default rather than the truth.
+
+**A catch-all must be the last segment of a route.** So a URL cannot carry two variable-length
+paths, and a repository path nests on GitLab while a design path nests at any depth. One of them
+leaves the path. The file travels as `?path=` on a route with a fixed segment in front of the
+catch-all, and it is the one place the `designs/[id]/page.tsx` convention — a design is a
+resource, not a mode — bends, because the framework decides it rather than taste.
+
+**The checker's own JSON exemption was dead.** ZD001 exempts "the parser helper" at
+`src/lib/http-json.ts`, and that file has not existed for some time. An exemption whose subject
+is gone exempts nothing while reading as though it protects something — the same failure as the
+fence glob, found the same way, by adding the first new entry in a long time. It is
+`JSON_BOUNDARY_MODULES` now and the qualification is structural rather than a favour: a module
+belongs there only if it hands the body out as `unknown`, so the type system forces its caller
+to narrow. The client was written with a generic `get<T>` and an `as T` first — nothing had
+parsed anything — which is precisely the lie the rule exists to catch, and it caught it.
+
+Two members of the port earned their places differently. **`resolveIdentity` is not declared**:
+nothing in this phase reads who the token belongs to, and the port's own rule says a member
+added for a caller that does not exist is decoration the second adapter pays for. **`headOf` was
+heading the same way and now has a caller** — the design page shows the commit it read at,
+because `HEAD` is a moving target and a git-native tool that cannot say which version is on
+screen has given up the one thing it claims. It is also the parent Phase 31 will commit against.
+
+Four mutations were run against the pure half and one survived: deleting the `Math.max` that
+stops a negative `retry-after` becoming a negative wait. The test that looked like it covered
+it covered the other branch — the reset-timestamp path — so the guard on the header path was
+unprotected. A negative wait reaching `setTimeout` fires immediately, which is a retry storm
+rather than a crash and therefore the kind nobody notices.
+
+**One claim this phase does not make: the adapter has never run against GitHub.** Every pure
+module is tested, every failure path is exercised against a dead credential, and the pages and
+their refusals are verified in the running app. The success paths are not. A test against a
+mocked `fetch` would prove the mock matches the code rather than the code matching GitHub, so it
+was not written and the milestone says so at the top rather than in a footnote.
+
+1470 tests and 207 stories. Phase 30 is closed.

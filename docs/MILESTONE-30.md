@@ -6,8 +6,16 @@ see a repository at all.
 
 ## Status
 
-**Scoped 2026-08-20.** Not started. Sixth slice of the arc in `docs/GIT-NATIVE.md`, and the
-first that talks to a provider's API.
+**Scoped and built 2026-08-20.** Sixth slice of the arc in `docs/GIT-NATIVE.md`, and the first
+that talks to a provider's API.
+
+**One thing the phase could not verify and does not claim to have**: the GitHub adapter has
+never run against GitHub. Every pure module is tested and mutation-checked, the pages and their
+refusals are verified in the running app, and the HTTP layer is exercised only against a dead
+credential — which proves the failure paths and nothing about the success ones. A test of the
+adapter against a mocked `fetch` would prove that our mock matches our code rather than that our
+code matches GitHub, so it was not written. First contact with a real installation is where the
+response shapes get confirmed.
 
 Re-scoped rather than scoped: `docs/scoping/scope-repo-connect.md` is the investigator note
 behind it, written 2026-08-19 against the tree at `e9f3d4e`. **Four of its eight recorded
@@ -291,11 +299,86 @@ nothing is written anywhere.
 - The port has one adapter and an interface a second one could satisfy.
 - `pnpm check`, `pnpm test`, `pnpm test:db`, `pnpm test:stories` green.
 
+## Found while building
+
+### The vocabulary had to move before the context could be fenced
+
+`src/git-provider/` cannot import `@/shared/infra/**` — the fence forbids that layer by name —
+and `GitProvider`, `GitProviderHost` and the connection set all lived there. They are pure and
+were only in an impure folder by accident of when they were written, so they moved:
+`identity.ts`, `config.ts` into the context, `session.ts` and `connect-state.ts` into its
+`storage/`.
+
+That is what **revived `src/*/storage/**`**, which had matched nothing since Phase 22. The glob
+was the one the gate question asked about and the answer turned out to be use it: the context
+now has four modules on its outward edge, which is exactly the shape the exemption describes.
+
+The fence was proved by a deliberate violation the same day, per `eslint.config.ts`'s own rule
+about itself.
+
+### Three outcomes were collapsed into one, and the browser found it
+
+`listTree` returned an empty listing on every failure, so a repository that does not exist
+rendered identically to one holding no designs — "No designs here", for `nobody/nothing`. It is
+the same conflation `docs/MILESTONE-29.5.md` refused between an expired connection and an
+absent one, made again one phase later.
+
+`listTree` and `headOf` answer `undefined` for "could not read" now, and the page is
+`notFound()`. Every non-answer collapses there deliberately — no such repository, no permission,
+budget exhausted — because telling a 404 from a 403 for somebody else's repository is the
+enumeration oracle this codebase refuses to be everywhere else.
+
+### Two pages disagreed about one fact
+
+`/repositories` derived capability from what the API answered; `/connections` read the value
+stored on the token. With an installation revoked, one said "with repository access" while the
+other said "no repositories yet".
+
+Both derive now. A page render cannot write a cookie — only a Route Handler or a Server Action
+can — so the stored value is still what `/connect/[gitProvider]/installed` writes, and it is a
+cheap default rather than the truth. The truth costs one request on a page nobody loads in a
+loop, which is what scoping priced.
+
+### A catch-all must be the last segment of a route
+
+So a URL cannot carry two variable-length paths, and a repository path nests (GitLab) while a
+design path nests (any depth). One of them leaves the path.
+
+The design file travels as `?path=`, on a route distinguished by a fixed segment —
+`/repositories/design/<provider>/<host>/<projectPath>`. It is the one place the convention in
+`designs/[id]/page.tsx` bends ("a design is a resource, not a mode"), and the framework decides
+it rather than taste.
+
+### The checker's own JSON exemption was dead
+
+ZD001 exempts "the parser helper" at `src/lib/http-json.ts`, and **that file has not existed for
+some time** — an exemption whose subject is gone exempts nothing while reading as though it
+protects something. Same failure as the fence glob, found the same way: by adding the first new
+entry in a long time.
+
+It is `JSON_BOUNDARY_MODULES` now, and the qualification is structural rather than a favour: a
+module belongs there only if it hands the body out as `unknown`, so the type system forces its
+caller to narrow and the only narrowing tool here is Zod. The client was written with a generic
+`get<T>` and an `as T` first, which is exactly the lie the rule exists to catch — it catches it.
+
+## Answered while building
+
+### `resolveIdentity` is not on the port; `headOf` earned its place
+
+The gate question asked whether `resolveIdentity` was decoration. It was: nothing in this phase
+reads who the token belongs to, so it is not declared, and Phase 31 adds it with the commit
+author that needs it.
+
+`headOf` was heading the same way and now has a caller. The design page shows the commit it read
+at, because `HEAD` is a moving target and **a git-native tool that cannot say which version is
+on screen has given up the one thing it claims.** It is also the parent Phase 31 commits
+against, so the value is the one the write path already needs.
+
 ## Open, to answer at the gate
 
-- **Whether `src/*/storage/**` was worth reviving.** This phase is the argument for it. If the
-  context ends up with one adapter file and no other outward edge, the honest answer may be
-  that `src/storage/` should have taken it and the glob should have gone.
+- **Whether the adapter survives contact with GitHub.** It has not run against it. The response
+  shapes are parsed narrowly and every failure path is exercised; the success paths are not.
+  This is the phase's one unverified claim and it is the first thing to check.
 - **What a repository browser costs on a monorepo.** N name-matches means N reads, and nothing
   here bounds N. A repository with fifty `design.yaml` files is fifty requests to draw a list.
   The index cache is the answer and it needs webhooks; what this phase should learn is whether
