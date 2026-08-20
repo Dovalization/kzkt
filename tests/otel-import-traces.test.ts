@@ -27,8 +27,6 @@ const createIdFactory = (prefix = "id"): (() => string) => {
   };
 };
 
-const now = () => "2026-08-07T00:00:00.000Z";
-
 const nodeByLabel = (design: Design, label: string): NodeInstance | undefined =>
   design.nodes.find((node) => node.label === label);
 
@@ -65,7 +63,7 @@ const CLEAN_BUNDLE = traceExport(
 
 describe("importTraces", () => {
   it("builds a design that passes integrity and solves without edits", () => {
-    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -81,7 +79,7 @@ describe("importTraces", () => {
   });
 
   it("places a client, both services and the store, connected in the right order", () => {
-    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -102,15 +100,15 @@ describe("importTraces", () => {
   });
 
   it("defaults every node's replicas to 1 — a trace carries no such signal", () => {
-    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout")?.replicas).toBe(1);
     expect(nodeByLabel(design, "inventory")?.replicas).toBe(1);
     expect(nodeByLabel(design, "orders-db")?.replicas).toBe(1);
   });
 
-  it("records measured provenance on fanout, timestamped by `now`", () => {
-    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
+  it("records measured provenance on fanout, and no clock with it", () => {
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -119,9 +117,7 @@ describe("importTraces", () => {
     );
 
     expect(edge?.fanout).toEqual({ bySegment: { default: 1 } });
-    expect(edge?.provenance).toEqual({
-      fanout: { source: "measured", createdAt: "2026-08-07T00:00:00.000Z" },
-    });
+    expect(edge?.provenance).toEqual({ fanout: { source: "measured" } });
   });
 
   it("skips and reports an unrecognized db.system, without breaking the rest of the import", () => {
@@ -135,7 +131,7 @@ describe("importTraces", () => {
         },
       ]),
     ]);
-    const { design, skipped } = importTraces(createIdFactory(), now, withUnrecognized);
+    const { design, skipped } = importTraces(createIdFactory(), withUnrecognized);
 
     expect(skipped).toEqual(["some-future-database"]);
     expect(design.nodes.map((node) => node.component)).not.toContain("storage.sql");
@@ -145,7 +141,7 @@ describe("importTraces", () => {
   });
 
   it("connects the client to the service with the most spans entered from outside the batch", () => {
-    const { design } = importTraces(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
@@ -161,7 +157,7 @@ describe("importTraces", () => {
 
   it("stays valid and simulable with no cross-service calls at all — topology-only, invariant 6", () => {
     const soloService = traceExport([resource("standalone-worker", [{ spanId: "root" }])]);
-    const { design } = importTraces(createIdFactory(), now, soloService);
+    const { design } = importTraces(createIdFactory(), soloService);
 
     expect(design.nodes).toHaveLength(2); // client + the one service
     expect(design.edges).toHaveLength(1); // client -> the service, nothing else
@@ -184,7 +180,7 @@ describe("importTraces", () => {
       resource("checkout", [{ spanId: "checkout-entry", parentSpanId: "upstream-not-in-batch" }]),
       resource("inventory", [{ spanId: "inventory-call", parentSpanId: "checkout-entry" }]),
     ]);
-    const { design } = importTraces(createIdFactory(), now, partialCapture);
+    const { design } = importTraces(createIdFactory(), partialCapture);
 
     expect(design.nodes.map((node) => node.label)).not.toContain("upstream-not-in-batch");
 
@@ -210,11 +206,7 @@ describe("importTraces", () => {
   });
 
   it("degrades to a lone client node on input with nothing this importer recognizes", () => {
-    const { design, skipped } = importTraces(
-      createIdFactory(),
-      now,
-      "not a trace export at all: {{{",
-    );
+    const { design, skipped } = importTraces(createIdFactory(), "not a trace export at all: {{{");
 
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.component).toBe("traffic.client");
@@ -226,8 +218,8 @@ describe("importTraces", () => {
   });
 
   it("is deterministic given the same id sequence and clock", () => {
-    const first = importTraces(createIdFactory("x"), now, CLEAN_BUNDLE);
-    const second = importTraces(createIdFactory("x"), now, CLEAN_BUNDLE);
+    const first = importTraces(createIdFactory("x"), CLEAN_BUNDLE);
+    const second = importTraces(createIdFactory("x"), CLEAN_BUNDLE);
 
     expect(first.design.nodes).toEqual(second.design.nodes);
     expect(first.design.edges).toEqual(second.design.edges);

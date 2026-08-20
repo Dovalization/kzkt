@@ -13,7 +13,6 @@ const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
 
 const measuredEdge = (
   idFactory: () => string,
-  now: () => string,
   fromNodeId: string,
   toNodeId: string,
   fanout: number,
@@ -25,7 +24,7 @@ const measuredEdge = (
   fanout: { bySegment: { default: fanout } },
   // The schema's only `measured` provenance: every other imported field,
   // Kubernetes' replica counts included, is `derived`.
-  provenance: { fanout: { source: "measured", createdAt: now() } },
+  provenance: { fanout: { source: "measured" } },
 });
 
 const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: string): Edge => ({
@@ -56,7 +55,6 @@ const dependencyNode = (idFactory: () => string, dependency: InferredDependency)
  *  ones. `InferredServiceEdge` and `DependencyEdge` share a shape by construction. */
 const resolvedEdge = (
   idFactory: () => string,
-  now: () => string,
   nodeIdByName: ReadonlyMap<string, string>,
   inferred: InferredServiceEdge | DependencyEdge,
 ): Edge[] => {
@@ -64,24 +62,20 @@ const resolvedEdge = (
   const toNodeId = nodeIdByName.get(inferred.to);
   if (!fromNodeId || !toNodeId) return [];
 
-  return [measuredEdge(idFactory, now, fromNodeId, toNodeId, inferred.fanout)];
+  return [measuredEdge(idFactory, fromNodeId, toNodeId, inferred.fanout)];
 };
 
 /**
  * A `Design` built from an OTLP trace export — the same
- * `(idFactory, now, source) => ImportResult` shape `importManifests` has:
- * pure, client-safe, no store, no auth.
+ * `(idFactory, source) => ImportResult` shape `importManifests` has: pure,
+ * client-safe, no store, no auth.
  *
  * `skipped` names every unrecognised `db.system`/`messaging.system` value the
  * batch carried, as the bare value (`"some-future-database"`) rather than the
  * `kind/name` the Kubernetes importer reports: a span has no such identity,
  * and `dependencyMappingFor` does not say which attribute matched.
  */
-export function importTraces(
-  idFactory: () => string,
-  now: () => string,
-  traceJsonText: string,
-): ImportResult {
+export function importTraces(idFactory: () => string, traceJsonText: string): ImportResult {
   const spans = parseTraces(traceJsonText);
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 
@@ -101,8 +95,8 @@ export function importTraces(
 
   const serviceEdges = inferEdges(spans);
   const edges: Edge[] = [
-    ...serviceEdges.flatMap((inferred) => resolvedEdge(idFactory, now, nodeIdByName, inferred)),
-    ...dependencyEdges.flatMap((inferred) => resolvedEdge(idFactory, now, nodeIdByName, inferred)),
+    ...serviceEdges.flatMap((inferred) => resolvedEdge(idFactory, nodeIdByName, inferred)),
+    ...dependencyEdges.flatMap((inferred) => resolvedEdge(idFactory, nodeIdByName, inferred)),
   ];
 
   const clientNodeId = idFactory();

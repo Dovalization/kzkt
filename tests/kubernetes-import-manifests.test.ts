@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { canonicalDesignForm } from "@/design/canonical-form";
 import { assertDesignIntegrity } from "@/design/integrity";
 import { importManifests } from "@/design/kubernetes-import/import-manifests";
 import { loadComponentRegistry } from "@/registry/loader";
@@ -26,8 +27,6 @@ const createIdFactory = (prefix = "id"): (() => string) => {
     return `${prefix}-${String(counter.value)}`;
   };
 };
-
-const now = () => "2026-08-06T00:00:00.000Z";
 
 const nodeByLabel = (design: Design, label: string): NodeInstance | undefined =>
   design.nodes.find((node) => node.label === label);
@@ -82,7 +81,7 @@ const CLEAN_BUNDLE = [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE].join("\n---\n"
 
 describe("importManifests", () => {
   it("builds a design that passes integrity and solves without edits", () => {
-    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), CLEAN_BUNDLE);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -98,7 +97,7 @@ describe("importManifests", () => {
   });
 
   it("places a client, the app server and the store, connected in the right order", () => {
-    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), CLEAN_BUNDLE);
 
     const app = nodeByLabel(design, "checkout-api");
     const db = nodeByLabel(design, "orders-db");
@@ -116,7 +115,7 @@ describe("importManifests", () => {
   });
 
   it("reads replicas from the manifest", () => {
-    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
+    const { design } = importManifests(createIdFactory(), CLEAN_BUNDLE);
 
     expect(nodeByLabel(design, "checkout-api")?.replicas).toBe(4);
     expect(nodeByLabel(design, "orders-db")?.replicas).toBe(3);
@@ -124,20 +123,18 @@ describe("importManifests", () => {
 
   it("defaults replicas to 1 when a manifest omits it, Kubernetes' own default", () => {
     const noReplicas = CHECKOUT_API.replace("  replicas: 4\n", "");
-    const { design } = importManifests(
-      createIdFactory(),
-      now,
-      [noReplicas, ORDERS_DB].join("\n---\n"),
-    );
+    const { design } = importManifests(createIdFactory(), [noReplicas, ORDERS_DB].join("\n---\n"));
 
     expect(nodeByLabel(design, "checkout-api")?.replicas).toBe(1);
   });
 
-  it("records derived provenance on the replica count, timestamped by `now`", () => {
-    const { design } = importManifests(createIdFactory(), now, CLEAN_BUNDLE);
+  it("records derived provenance on the replica count, and no clock with it", () => {
+    const { design } = importManifests(createIdFactory(), CLEAN_BUNDLE);
 
+    // `derived` rather than `measured`: a replica count read off a manifest is
+    // what someone declared, not what anyone observed running.
     expect(nodeByLabel(design, "checkout-api")?.provenance).toEqual({
-      replicas: { source: "derived", createdAt: "2026-08-06T00:00:00.000Z" },
+      replicas: { source: "derived" },
     });
   });
 
@@ -145,7 +142,6 @@ describe("importManifests", () => {
     const unmappable = ORDERS_DB.replace("image: postgres:16", "image: example/custom-thing:1.0");
     const { design, skipped } = importManifests(
       createIdFactory(),
-      now,
       [CHECKOUT_API, unmappable, ORDERS_DB_SERVICE].join("\n---\n"),
     );
 
@@ -179,7 +175,6 @@ spec:
     // not merely that it agrees.
     const { design } = importManifests(
       createIdFactory(),
-      now,
       [ORDERS_DB, ORDERS_DB_SERVICE, ingress].join("\n---\n"),
     );
 
@@ -210,7 +205,6 @@ spec:
 `;
     const { design } = importManifests(
       createIdFactory(),
-      now,
       [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE, standaloneWorker].join("\n---\n"),
     );
 
@@ -273,7 +267,6 @@ spec:
 `;
     const { design } = importManifests(
       createIdFactory(),
-      now,
       [reportingWorker, billingWorker].join("\n---\n"),
     );
 
@@ -299,11 +292,7 @@ spec:
   });
 
   it("degrades to a lone client node on input with nothing this importer recognizes", () => {
-    const { design, skipped } = importManifests(
-      createIdFactory(),
-      now,
-      "not a manifest at all: {{{",
-    );
+    const { design, skipped } = importManifests(createIdFactory(), "not a manifest at all: {{{");
 
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.component).toBe("traffic.client");
@@ -314,11 +303,17 @@ spec:
     }).not.toThrow();
   });
 
-  it("is deterministic given the same id sequence and clock", () => {
-    const first = importManifests(createIdFactory("x"), now, CLEAN_BUNDLE);
-    const second = importManifests(createIdFactory("x"), now, CLEAN_BUNDLE);
+  it("is deterministic given the same id sequence, with no clock to hold still", () => {
+    const first = importManifests(createIdFactory("x"), CLEAN_BUNDLE);
+    const second = importManifests(createIdFactory("x"), CLEAN_BUNDLE);
 
     expect(first.design.nodes).toEqual(second.design.nodes);
     expect(first.design.edges).toEqual(second.design.edges);
+
+    // The canonical form is the assertion that matters, and the one that used to
+    // fail: `Provenance` carried the import's own wall clock, so two imports of
+    // one bundle compared as different designs and missed the solve cache. This
+    // is what a reintroduced clock would break.
+    expect(canonicalDesignForm(first.design)).toBe(canonicalDesignForm(second.design));
   });
 });

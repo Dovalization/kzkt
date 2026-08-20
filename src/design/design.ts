@@ -28,6 +28,15 @@ export type LayoutHint = z.infer<typeof LayoutHint>;
  *
  * Resolution order: absent from params → default. In params, not here →
  * stated. Here → whatever this says.
+ *
+ * It carried a `createdAt` and does not any more. The stamp was the import's
+ * own wall clock, which put a value that changes on every run inside
+ * `canonicalDesignForm` — so importing one manifest set twice produced two
+ * designs that compared as different and missed the solve cache, for a reason
+ * that was not semantic. It could not have earned that cost either: it recorded
+ * when the IMPORT ran rather than when the value was observed, so it could never
+ * answer how stale a measurement was, which is the only question a date here
+ * would be for. Both importers are pure functions of their inputs again.
  */
 const Provenance = z.record(
   z.string(),
@@ -35,10 +44,6 @@ const Provenance = z.record(
     /** `derived` = back-computed by the tool, e.g. rpsPerReplica from an
      *  observed p99. Calling that `measured` would be a lie. */
     source: z.enum(["measured", "derived"]),
-    /** When the IMPORT ran, not when the value was observed: both importers
-     *  stamp `now()`, so a `measured` number dates from its import rather than
-     *  from the trace it came out of. */
-    createdAt: z.string().optional(),
   }),
 );
 

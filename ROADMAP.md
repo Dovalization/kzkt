@@ -1282,11 +1282,23 @@ are not mistaken for oversights.
   way the popover already does, rather than embedding a solver-shaped field in a pure
   structural diff.
 
-- **`Provenance` puts a wall-clock timestamp inside the canonical form.** Both importers
-  stamp `createdAt`, `canonicalDesignForm` excludes only `layout`, and `solveKey` is built
-  from it — so importing identical manifests twice yields designs that compare as different
-  and miss the solve cache, for a reason that is not semantic. Harmless today; visible diff
-  noise once designs are files.
+- ~~**`Provenance` puts a wall-clock timestamp inside the canonical form.**~~ — **fixed
+  2026-08-19 by deleting `createdAt`.** Both importers stamped the import's own clock,
+  `canonicalDesignForm` excludes only `layout`, and `solveKey` is built from it — so one
+  manifest set imported twice produced two designs that compared as different and missed
+  the solve cache, for a reason that was not semantic.
+
+  ISO formatting was not the issue and never had been: both call sites already passed
+  `new Date().toISOString()`. A wall clock breaks identity in any format.
+
+  Dropped rather than excluded from the canonical form, because the field could not have
+  earned its cost — its own comment admitted it recorded when the IMPORT ran rather than
+  when the value was observed, so it could never answer how stale a measurement was, the
+  only question a date there would be for. `source: "measured" | "derived"` stays, being
+  the half that says something. `import-manifests.ts` called `createdAt` "the only other
+  clock here", so both importers are pure functions of their inputs again and the `now`
+  parameter is gone from them and from every caller. The determinism test compares
+  canonical forms now, which is what a reintroduced clock would break.
 
 - ~~**A held-connection archetype, and a coordination store.**~~ **Half shipped, half deleted — see the record below.** Found by trying to model KZKT
   itself during Phase 17 and failing, which is worth recording precisely because the tool's

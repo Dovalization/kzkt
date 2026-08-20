@@ -42,11 +42,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // every page load, only to whoever actually opens this form with this
       // source selected.
       const { importManifests } = await import("@/design/kubernetes-import/import-manifests");
-      return importManifests(
-        () => crypto.randomUUID(),
-        () => new Date().toISOString(),
-        manifestText,
-      );
+      return importManifests(() => crypto.randomUUID(), manifestText);
     },
   },
   otel: {
@@ -56,11 +52,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     placeholder: '{ "resourceSpans": [ ... ] }',
     parse: async (traceJsonText) => {
       const { importTraces } = await import("@/design/otel-import/import-traces");
-      return importTraces(
-        () => crypto.randomUUID(),
-        () => new Date().toISOString(),
-        traceJsonText,
-      );
+      return importTraces(() => crypto.randomUUID(), traceJsonText);
     },
   },
 };

@@ -53,19 +53,17 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
  * A `Design` built from a Kubernetes manifest set — pure, client-safe, no
  * store, no auth, the shape `new-design.ts`'s seeds already have.
  *
- * `now` is a parameter for the reason `idFactory` is: invariant 1's
- * no-ambient-state discipline reaches anything meant to be deterministic given
- * its inputs, and `Provenance.createdAt` is the only other clock here.
+ * `idFactory` is a parameter for invariant 1's reason: no-ambient-state reaches
+ * anything meant to be deterministic given its inputs. It is now the ONLY such
+ * parameter — `Provenance.createdAt` was the other clock here and is gone, so
+ * the same manifests twice produce the same design rather than two that differ
+ * by a timestamp nothing reads.
  *
  * `skipped` names every workload recognised but not mappable onto a registry
  * component, as Kubernetes' own `"kind/name"`. Not a failure: invariant 6 asks
  * that the design which DOES get built runs, not that nothing was left out.
  */
-export function importManifests(
-  idFactory: () => string,
-  now: () => string,
-  manifestText: string,
-): ImportResult {
+export function importManifests(idFactory: () => string, manifestText: string): ImportResult {
   const resources = parseManifests(manifestText);
   const workloads = resources.filter(isK8sWorkload);
 
@@ -88,7 +86,7 @@ export function importManifests(
       // Kubernetes' own default when a Deployment/StatefulSet omits it.
       replicas: workload.spec.replicas ?? 1,
       label: workload.metadata.name,
-      provenance: { replicas: { source: "derived", createdAt: now() } },
+      provenance: { replicas: { source: "derived" } },
     });
   });
 
