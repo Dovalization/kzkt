@@ -54,6 +54,56 @@ rather than editing it away, because the reasoning matters more than the state:
   it would have been the wrong trade at any career value. _(Invariant 12 itself was
   reversed later — see the entry immediately below.)_
 
+**"There is no local draft" is no longer true, reversed 2026-08-20 — but the
+account stays.** Phase 9 removed IndexedDB along with the signed-out canvas. The
+gate is untouched: an account is still required for everything the app does, and
+Phase 26 tightened it further by taking the scenario exemption away. What returns
+is durable **local designs for a signed-in user** — a design with no remote,
+kept in the browser.
+
+It falls out of a model that arrived while discussing something else. A design's
+home is not a repository, it is a set of destinations, and the same concept runs
+from zero to many:
+
+| Destinations  | What it is            | Git's own equivalent  |
+| ------------- | --------------------- | --------------------- |
+| 0             | a local design        | `git init`, no remote |
+| 1 origin      | the normal case       | one remote            |
+| 1 + N mirrors | a migration in flight | multiple remotes      |
+
+The motivating case is the third: a repo on GitHub being moved to GitLab, with
+both live until the cutover. Git answers that with multiple remotes and so does
+this — **origin is the design's identity and the save; mirrors receive the same
+commits and are best-effort.** Dual writes are not atomic, so something has to be
+the truth, and making every save as reliable as your least reliable forge is the
+wrong trade precisely during a migration, when the new one is the one you trust
+least. A mirror write is fast-forward-only: if somebody committed directly to it,
+stop mirroring and say so rather than force-push.
+
+Zero destinations then needs no special pleading — it is a repo with no remote —
+and it is what makes the first run good, since the alternative puts an OAuth
+consent screen in front of the canvas.
+
+**Phase 9's strongest objection survives being restated, and the arc answers
+it.** That argument was not really about IndexedDB: it was that a local path and
+a cloud path are two things that must stay in sync, and the Phase 8
+`DesignProvider` autosave defect came from exactly that. It removed a class of
+bug, not an instance.
+
+What changed is that the two paths collapsed. Phase 19 made a design a set of
+FILES, and a remote design and a local one are now the same document, the same
+parser and the same canonical form — the only difference is whether a commit gets
+pushed anywhere. There is no second representation and no second loader, which is
+where that bug actually lived.
+
+Cost, named rather than left implicit: **invariant 12 v3's wording was silent
+about the browser and would have permitted this by accident.** v1 said the browser
+was the only home, v2 banned it, v3 said "no Design data in any KZKT store"
+thinking about servers. Decided by statement instead — see `docs/GIT-NATIVE.md`.
+And a local design is durable in ONE browser: no sync, no sharing, no recovery
+from a cleared profile. That is what having no remote means, and the UI has to say
+so rather than let somebody discover it.
+
 **"A design has a content hash" is no longer true, reversed 2026-08-11.** The
 canonical semantic form survives — `layout` excluded, keys sorted, id-bearing
 arrays sorted — and is what the diff's `differs` and the solve cache key always

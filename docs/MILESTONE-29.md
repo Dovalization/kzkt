@@ -119,6 +119,21 @@ src/shared/infra/auth.ts             Wiring only — `account` in on sign-in, pu
 - The token cannot be imported into a Client Component.
 - No KV layer, no new service, and `docs/GIT-NATIVE.md`'s two questions are struck.
 
+## Superseded in part, 2026-08-20
+
+**This phase assumed one forge, and that is wrong.** The identity provider and the
+destination are different things: sign in with GitHub, push to GitHub and GitLab at once —
+the motivating case being a repository migrating between them with both live until cutover.
+
+So `token.forge` becomes a keyed set, refresh becomes per-forge, and connecting a second
+forge is **not** a sign-in, since Auth.js models account-linking through the adapter's
+`Account` table that this arc deletes. `docs/GIT-NATIVE.md`'s "Destinations" entry carries
+the model; the work is not done here.
+
+What survives unchanged is everything below: a GitHub App rather than an OAuth App, the
+user-to-server / installation split, the credential riding the JWT rather than a KV layer,
+and the rules living outside `auth.ts` so they can be tested at all.
+
 ## Answered at the gate, 2026-08-20
 
 Both questions turned on one fact, which was checked rather than assumed. GitHub lists

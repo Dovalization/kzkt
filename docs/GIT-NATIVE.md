@@ -46,6 +46,41 @@ decision below flows from that call.
 | **Postgres deleted.** Prisma, `compose.yaml`, `pnpm dev:up`, the test database, the migrations — all of it                   | JWT sessions with no Auth.js adapter; a thin KV layer remains for App refresh tokens, webhook dedupe, and a rebuildable designs-index cache                                                                                                                                                                                                                    |
 | **Multiplayer deleted.** Presence, cursors, locks, relay, the realtime route, the local realtime server, and Redis with them | One concurrency model — git's. The forge is the collaboration layer. It was live for nobody (`REDIS_URL` unset in production). The reconnect-replay machinery survives, repurposed as the branch-moved-externally refresh                                                                                                                                      |
 
+### Destinations — a design's home is a set, not a repository _(added 2026-08-20)_
+
+The identity provider and the destination are **different things**. Sign in with GitHub and
+push to GitHub and GitLab, both at once. The arc had treated GitLab as a second adapter for
+different USERS (Phase 43); this is both adapters for one user, simultaneously, and it is a
+different requirement.
+
+| Destinations  | What it is            | Git's own equivalent  |
+| ------------- | --------------------- | --------------------- |
+| 0             | a local design        | `git init`, no remote |
+| 1 origin      | the normal case       | one remote            |
+| 1 + N mirrors | a migration in flight | multiple remotes      |
+
+- **Origin is the design's identity and the save.** Phase 19 §3 says a design is identified
+  by its path in a repository; under more than one, that is origin's path. Mirrors are
+  copies.
+- **Mirrors are best-effort, and never block a save.** Dual writes are not atomic, so
+  something has to be the truth. Requiring both makes every save as reliable as your least
+  reliable forge — the wrong trade exactly during a migration, when the new one is the one
+  you trust least. A mirror's state is shown separately and never reported as success.
+- **A mirror write is fast-forward-only.** If somebody committed directly to it, stop
+  mirroring and say so. Losing a direct commit to a migration tool is unrecoverable in a way
+  nothing else here is.
+- **Promotion is how a migration ends**: add the mirror, keep both current, promote it to
+  origin, drop the old one. Every step reversible except the last.
+- **Zero destinations is a design with no remote**, durable in the browser. It is also what
+  makes the first run good — the alternative puts an OAuth consent screen in front of the
+  canvas.
+
+Consequence for Phase 29, which assumed one credential: `token.forge` becomes a keyed set,
+refresh becomes per-forge, and **connecting a second forge is not a sign-in** — Auth.js
+models account-linking through the adapter's `Account` table, which this arc deletes, so that
+OAuth round trip becomes ours to run. That is the piece to design before repo-connect is built
+on it.
+
 ### The format — public API, designed first
 
 - **Id-keyed maps** in the file serialization, derived from `canonicalDesignForm`
@@ -140,11 +175,24 @@ decision below flows from that call.
 
 ## What this does to the invariants
 
-- **Invariant 12 completes its arc.** v1 "no design data outside the browser" →
-  v2 "no Design data outside Postgres" → v3, final form: **no Design data in any KZKT
-  store — git is the only durable home; KZKT holds only tokens and caches it could
-  lose without losing anything.** The v3 text lands in `CLAUDE.md` when the demolition
-  phases ship, not before — the invariant describes the code as it is.
+- **Invariant 12 completes its arc — and v3's wording is REPLACED, 2026-08-20.** v1
+  "no design data outside the browser" → v2 "no Design data outside Postgres" → v3.
+
+  v3 was first written as _"no Design data in any KZKT store — git is the only durable
+  home"_, which was about our SERVERS and accidentally silent about the browser. That
+  silence would have permitted durable local designs by omission, which is the wrong way
+  to decide something v2 removed on purpose. Decided by statement instead:
+
+  > **No Design data on a KZKT server.** A design's durable home is its repository. A
+  > design with NO remote is durable in the browser and nowhere else, for a signed-in
+  > user — and the account requirement is untouched, which is the half of invariant 12
+  > that never moved.
+
+  The v3 text lands in `CLAUDE.md` when the demolition phases ship, not before — the
+  invariant describes the code as it is. `ROADMAP.md`, "Reopened once, on the record",
+  carries the argument, including why Phase 9's objection does not apply to a world where
+  a design is files.
+
 - **Invariant 11's dropped hash returns by other means** — git's own content
   addressing. `canonicalDesignForm` becomes the basis of the file format, and the
   open canonicalisation question ("agreement across independent implementations")
