@@ -382,8 +382,8 @@ This phase was scoped with five questions filed for the gate, four of which were
 step 0 rather than things you learn by building; they were settled at scoping. A second
 pass settled the four that replaced them. What remains open about the format is genuinely
 downstream: how a rule's subject resolves to a line lives with the reporter that needs it
-(`docs/MILESTONE-21.md`), and whether the registry corpus ships beside the engine lives
-with the move (`docs/MILESTONE-20.md`).
+(`docs/MILESTONE-23.md`), and whether the registry corpus ships beside the engine lives
+with the move (`docs/MILESTONE-22.md`).
 
 If this phase produces a question, it will be one the code raised, and it belongs here
 when it does. A gate section that has to invent something to hold is worse than one that

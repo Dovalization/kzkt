@@ -1,4 +1,4 @@
-# Milestone 21 — `kzkt check`, and the engine goes out into the world
+# Milestone 23 — `kzkt check`, and the engine goes out into the world
 
 The solver, the rules and the registry ship as an installable package, and a command
 built on them gates a pull request in someone else's CI with no KZKT server involved.
@@ -8,7 +8,7 @@ network.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. Third slice of the arc in `docs/GIT-NATIVE.md`.
+**Scoped 2026-08-19.** Not started. Fifth slice of the arc in `docs/GIT-NATIVE.md`.
 
 **Depends on Phase 19**, whose blocking decisions were all settled at its scoping
 (2026-08-19) rather than left to its gate. Three shape this phase directly: **the workload
@@ -37,7 +37,7 @@ after four slices of forge integration.
 **Not the forge.** No App, no webhooks, no PR comments, no `solve-diff` in a review. This
 phase emits annotations that a CI provider renders; it never talks to a forge API.
 
-**Not the extraction.** Phase 20 already moved the engine into `packages/kzkt/`. This
+**Not the extraction.** Phase 22 already moved the engine into `packages/kzkt/`. This
 phase claims the npm name, adds the `bin`, and publishes what is already sitting there.
 
 **Not `kzkt fix`.** Phases 12 and 13 can prove a fix and apply it, so a CLI that repairs a
@@ -72,7 +72,7 @@ the same way `scripts/` sits outside `src/` and reads the registry YAML there.
 main export and the CLI is its `bin`. That keeps one version number covering engine,
 registry and rules together, which is precisely what a CI pin needs to mean.
 
-Phase 20 made the boundary structural, so this phase inherits it rather than arguing it. A
+Phase 22 made the boundary structural, so this phase inherits it rather than arguing it. A
 bundle test still runs — asserting the published artefact pulls in no `react`, `pixi.js`,
 `zustand` or `@prisma/client` — because a directory boundary cannot catch a dependency
 added to the package's own `package.json`.

@@ -1214,77 +1214,68 @@ Argo/Flux converges — which is automatic deployment with zero credential custo
 
 Slices become numbered phases as each is scoped into a milestone doc.
 
-### Phase 19 — the file format, which is public API
+### Phases 19–43 — the arc, decomposed
 
-**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-19.md`. Depends on nothing
-unshipped, and everything else in the arc depends on it.
+**Scoped 2026-08-19.** Twenty-five phases. `docs/GIT-NATIVE.md` carries the full table with
+sizes, dependencies and the parallel track; `docs/MILESTONE-19.md`, `-22.md` and `-23.md`
+are written in full. The rest have investigator notes and become milestone docs as they are
+picked up.
 
-A design becomes files that can live in someone else's repository forever: a semantic
-document, a layout sidecar, and the pinned workload. The format is derived from
-`canonicalDesignForm`'s STRUCTURE and deliberately not from its key order — id-bearing
-arrays become maps keyed by id, which is what lets plain `git merge` handle a design
-correctly, and which is only safe because sparse params (invariant 3) make concurrent
-edits produce disjoint diffs. Alphabetical keys do not carry over; the file uses schema
-declaration order, because it has to be read by people.
+The decomposition came from seven parallel investigations of the actual code, and three of
+its findings changed the plan rather than filling it in.
 
-The layout split is the part that makes design review viable at all — dragging a node
-touches only the sidecar file, so a PR's semantic diff is pure architecture. Invariants
-4 and 5 become file separation, which is the strongest form either has ever had.
+**Multiplayer now comes out before the package move** (20–21, then 22). The move is a wide
+mechanical diff that has to read as "files moved, behaviour identical", and deleting
+realtime first takes about 2,000 lines and eight test files out of what it carries — and
+stops it relocating `store.ts` and `reconcile.ts` two phases before they are gutted.
 
-It also closes the `sdc/thing@1` migration question, dormant for eighteen phases
-because nothing had ever written a file somewhere it could outlive the build that wrote
-It also closes the `sdc/thing@1` migration question. Five decisions were taken at scoping
-rather than left to the gate, which was a correction: file naming, whether the workload is
-a file, comment preservation, source positions and design identity are all INPUTS to
-writing a spec, and the gate convention is for questions answered by building. A design is
-a directory of three files; the format is not comment-preserving in v1, which forecloses
-inline suppression in Phase 20; the parser retains source positions before anything reads
-them; and a design has no `id`, because checking the code found that field already
-vestigial — everything keys on the Postgres row id, which is about to disappear.
+**Demolition II was one slice and is six phases, two of which come after repo-connect.**
+Designs exist only in `designs.design` and there is no export path, so migration must run
+while the tables still exist. The original ordering — Postgres deleted, then designs
+migrated — was impossible.
 
-### Phase 20 — the engine moves into a package of its own
+**Git notes are out.** The command log was to attach as `refs/notes/kzkt`; notes are not in
+the default fetch refspec, GitHub has not rendered them since 2014 and has no notes API,
+GitLab has none at all, and each write costs four or five requests against a budget that
+turns out to be 500 an hour rather than 5,000. A tracked `.kzkt/log/` file wins on every
+one of those.
 
-**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-20.md`. Depends on Phase 19.
+Three phases are written in full: **19** the file format, **22** the engine moves into a
+package, **23** `kzkt check`. Seven phases run parallel to the spine — the GitLab reporter,
+three small demolitions, provenance, node threads and patch-out.
 
-The four pure contexts and the shared vocabulary relocate to `packages/kzkt/`; nothing
-changes behaviour. It was scoped as part of the CLI slice, where the package would have
-been built from `src/` and the boundary proven by a bundle test, and it was split out
-deliberately: the licence boundary is a legal question, and "everything under
-`packages/kzkt/` is Apache-2.0" is a sentence anyone can verify by looking, where a path
-manifest is one they have to be told to trust. Splitting it also makes both diffs
-reviewable — a move touching every import in the app has to read as one thing.
-
-On the record: this phase delivers nothing a user can see, and it delays the wedge.
-
-### Phase 21 — `kzkt check`, and the engine goes out into the world
-
-**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-20.md`. Depends on Phase 19, and
-on one of its gate questions: `solve()` needs a workload, so whether the workload ships as
-a file has to be settled there.
-
-The solver, rules and registry ship as `kzkt` on npm — the name is free, checked — and a
-command built on them gates a pull request in someone else's CI with no server, no account
-and no network. This is the wedge, and it is also the honest test of the open-source
-decision: purity, a bundled registry and a clockless solver were each chosen for other
-reasons, and together they mean the whole engine runs offline in a stranger's pipeline.
-
-Two things the codebase had already decided settle most of this phase. The ESLint fence IS
-the extraction boundary — `simulation`, `registry`, `design` and `scenario` import from
-each other and `shared` and nothing else, verified rather than assumed — and its ban on
-`node:*` hands the phase its layering, since an engine that cannot read a file needs a
-shell that can. And `registry/loader.ts` already wrote down what to do about versioning
-findings: `REGISTRY_VERSION` covers components only, deliberately, and its comment ends by
-saying that if findings ever become cacheable in their own right they need their own
-version. Findings are an API now, so they get one.
-
-Suppression lives in a config file rather than in the design YAML, because an ESLint-style
-disable comment collides with Phase 19's open question about comment preservation — a
-suppression the app silently deletes on its next write is worse than none.
+One finding is a live defect rather than a plan change, recorded under Not scheduled below.
 
 ## Not scheduled
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
+
+- **`diffDesigns` is blind to `setTitle` — a live defect, found 2026-08-19.** Renaming a
+  design produces an empty diff, so `design-diff.tsx` prints "this is the same design", the
+  one answer its own comment says it must never get wrong. `setTitle` writes `design.title`,
+  `canonicalDesignForm` includes `title` since it excludes only `layout`, and `DesignDiff`
+  has no title field.
+
+  The guard that exists to prevent exactly this has gone stale. `tests/design-diff.test.ts`
+  checks coverage against a **hand-written** list of eleven command arms; the union has
+  fourteen. `setTitle`, `unsetParam` and `unsetLayout` were all added without it noticing —
+  and its own comment says "a ninth command added without a case here would ship with the
+  diff blind to it, and this file would still read as complete." It is now that failure.
+
+  The fix is small: a `titleChanged` field, and a guard derived from the union rather than
+  restating it. It matters more after Phase 19, where git will show `title:` changed while
+  KZKT says nothing did — two implementations disagreeing in review.
+
+- **`DesignDiff.impact` is declared and never used.** `diff.ts` types it; nothing writes it,
+  nothing reads it. It is also precisely the field Phase 38's PR view wants, so it should be
+  designed rather than inherited.
+
+- **`Provenance` puts a wall-clock timestamp inside the canonical form.** Both importers
+  stamp `createdAt`, `canonicalDesignForm` excludes only `layout`, and `solveKey` is built
+  from it — so importing identical manifests twice yields designs that compare as different
+  and miss the solve cache, for a reason that is not semantic. Harmless today; visible diff
+  noise once designs are files.
 
 - ~~**A held-connection archetype, and a coordination store.**~~ **Half shipped, half deleted — see the record below.** Found by trying to model KZKT
   itself during Phase 17 and failing, which is worth recording precisely because the tool's

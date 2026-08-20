@@ -1,4 +1,4 @@
-# Milestone 20 — the engine moves into a package of its own
+# Milestone 22 — the engine moves into a package of its own
 
 The four pure contexts and the shared vocabulary relocate to `packages/kzkt/`. Nothing
 changes behaviour. The point is that after this, "everything under `packages/kzkt/` is
@@ -7,7 +7,7 @@ have to be told to trust.
 
 ## Status
 
-**Scoped 2026-08-19.** Not started. Second slice of the arc in `docs/GIT-NATIVE.md`.
+**Scoped 2026-08-19.** Not started. Fourth slice of the arc in `docs/GIT-NATIVE.md`.
 Depends on Phase 19, because moving `design/format/` after it exists is one move and
 moving it before would be two.
 

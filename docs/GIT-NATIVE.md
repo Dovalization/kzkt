@@ -65,6 +65,20 @@ decision below flows from that call.
 - **KZKT never runs git.** Forge APIs for read, write, branch and PR; structural
   three-way merge in pure TypeScript; real git exists only in the user's environment
   and the CLI. No clones, no git binary, no hosted repos.
+- **The write primitive is `commit({ branch, changes[] })`, never blobs → trees → refs.**
+  _(Added 2026-08-19.)_ GitHub's Git Data API can write git objects individually; **GitLab
+  has no object-write API at all.** So plumbing must not leak above the forge port, or the
+  second adapter cannot implement the first one's interface. Everywhere this document said
+  "the forge's Git Data API", read "one atomic commit call".
+- **A repository is `{ forge, projectPath }`, not `{ owner, repo }`.** GitLab projects nest
+  arbitrarily deep, so a two-part identifier is a GitHub assumption. It also makes the
+  draft repo a port method rather than a string template.
+- **The write budget is roughly 500 requests per hour, not 5,000.** GitHub's primary limit
+  covers reads; the SECONDARY limit caps content-generating requests at 80 a minute and 500
+  an hour, and every commit and ref update is content-generating. The auto-WIP mechanism is
+  therefore **debounce, append, squash at checkpoint** — explicitly not amend, which costs
+  four to six requests where an append costs one. The accepted cost: durability regresses
+  from today's 500 ms autosave to something like 10–30 seconds.
 - **Truth in git, working state ephemeral.** Client-side session state with debounced
   auto-WIP commits as durability; an explicit named checkpoint makes an authored
   commit — message pre-drafted from the command log, since commands are semantic —
@@ -77,8 +91,16 @@ decision below flows from that call.
   parseable merge is almost always a runnable one. The CLI ships `merge-driver` and
   `diff-driver` for local power users via `.gitattributes`.
 - **History translates.** Git log is the checkpoint history; Phase 16's fine-grained
-  command log attaches per-commit as git notes (`refs/notes/kzkt`) — portable,
-  survives clones.
+  command log lives in a **tracked `.kzkt/log/` file**, committed like everything else.
+  _(Corrected 2026-08-19 — this said git notes, `refs/notes/kzkt`, "portable, survives
+  clones", and every part of that was wrong. `refs/notes/*` is not in the default fetch
+  refspec, so it does NOT survive a clone; GitHub has not rendered notes since 2014 and
+  exposes no notes API, which contradicts the very next bullet about putting things where
+  the forge shows them; GitLab has no notes support at all, so notes could never be in the
+  "design to the intersection" set the GitLab adapter needs; and a notes write costs four
+  or five extra requests per checkpoint against a budget far smaller than assumed. A
+  tracked file beats it on all four: zero extra requests, visible on both forges, survives
+  a clone unconditionally, and no shared ref for concurrent sessions to serialise on.)_
 - **Comments are forge review comments.** Id-keyed YAML makes node ↔ file-line
   mapping possible, so a thread on a node renders in KZKT anchored to the node and on
   the forge anchored to the diff. One comment store, theirs.
@@ -136,38 +158,117 @@ decision below flows from that call.
 - **Phase 14** (permissions, sharing) — replaced by forge repo access. Anyone-can-
   propose via forks is the open-source contribution model for architecture.
 - **Phase 16** (persisted history) — survives, translated: git log for checkpoints,
-  git notes for the command log, the panel reading both.
-- **Phase 17** (realtime) — deleted, except the reconnect-replay machinery, which
-  becomes the webhook-driven refresh when a branch moves under an open session.
+  the tracked `.kzkt/log/` file for the command log, the panel reading both.
+- **Phase 17** (realtime) — deleted whole. _(Corrected 2026-08-19: this said the
+  reconnect-replay machinery survives from Phase 17. It is not Phase 17's. `rebasedPatch`
+  lives in `src/design/reconcile.ts`, imports nothing from `@/realtime`, and is triggered
+  by an autosave 409 through `design-provider.tsx`. It therefore needs no protection during
+  the deletion — but its only trigger is a Postgres conflict, so removing Postgres leaves it
+  with no caller until the branch-moved refresh arrives.)_
 
 ## The sequence
 
-Provisional; each slice becomes a milestone when scoped. Every slice is
-independently valuable.
+Twenty-five phases, decomposed 2026-08-19 by seven parallel investigations of the actual
+code. The slice list this replaces was a sketch; what follows is dependency-ordered, and
+the numbers are the order. Sizes are the investigators' estimates.
 
-1. **The format** — spec, id-keyed serialization, layout split, versioning and
-   migrations, the secrets check. Nothing visible ships; everything depends on it.
-2. **The move** — the four pure contexts and `shared/lib`/`shared/utils` relocate to
-   `packages/kzkt/`. No behaviour changes. Scoped as part of the CLI slice and split
-   out deliberately: the licence boundary is a legal question, and a directory anyone
-   can point at beats a path manifest they have to be told to trust.
-3. **The CLI + CI gate** — `npx kzkt check`: parse, integrity, solve, rules; exit
-   codes, SARIF and GitHub annotations. The open-sourcing happens here. Standalone
-   value before any App exists.
-4. **Demolition I** — multiplayer, Redis, the realtime route and local server.
-5. **Demolition II** — Postgres, Prisma, magic link, the permissions and history
-   tables; JWT auth and the KV layer in; forge OAuth as the identity.
-6. **Repo connect + drafts** — the GitHub App, the auto-provisioned draft repo,
-   retarget-on-push, migration of existing designs, sync-state UI (dirty/clean,
-   ahead/behind).
-7. **Repo-backed editing** — branch-per-session, auto-WIP + named checkpoints,
-   webhook refresh via the repurposed replay.
-8. **PRs in the product** — propose-from-canvas, solve-diff + findings-delta
-   comment, node-anchored comments, the conflict assistant.
-9. **The GitLab adapter** — proves the port; self-hosted arrives with it.
-10. **The deploy junction** — import provenance, manifest patch-out, design and
-    infra in one PR, GitOps convergence. The original vision, delivered with zero
-    credential custody.
+**One correction from that pass reshaped the order**: multiplayer comes out BEFORE the
+package move, because the move is a wide mechanical diff that must read as "files moved,
+behaviour identical", and it is safer over a smaller settled codebase. Deleting realtime
+first removes about 2,000 lines and eight test files from what the move has to carry, and
+stops the move relocating `store.ts` and `reconcile.ts` two phases before they are gutted.
+
+### The spine
+
+| #   | Phase                                            | Size | Depends on                    |
+| --- | ------------------------------------------------ | ---- | ----------------------------- |
+| 19  | the file format, which is public API             | L    | —                             |
+| 20  | multiplayer comes out                            | L    | —                             |
+| 21  | the document forgets the room                    | M    | 20                            |
+| 22  | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
+| 23  | `kzkt check`, and the engine ships               | L    | 22                            |
+| 29  | a forge App, and the KV layer it needs           | M    | — (additive)                  |
+| 30  | the forge port, and a repo you can read          | M    | 19, 29                        |
+| 31  | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
+| 32  | a session edits on a branch                      | L    | 31                            |
+| 33  | a checkpoint is a commit somebody wrote          | M    | 32                            |
+| 34  | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
+| 35  | designs leave the table                          | L    | 34                            |
+| 36  | Postgres goes, and the container with it         | M    | 35, 25, 26, 27                |
+| 37  | the panel reads git                              | M    | 33, 31                        |
+| 38  | propose from the canvas, and the PR answers back | L    | 19, 23, 31, 32                |
+| 39  | a conflict is two designs you can run            | L    | 38                            |
+| 42  | design and infra in one pull request             | S    | 38, 41                        |
+| 43  | the forge port grows its second adapter          | L    | 38                            |
+
+### Runs in parallel
+
+These have no place on the spine and should be picked up whenever there is capacity.
+
+| #   | Phase                                            | Size | Ready after | Notes                                                                            |
+| --- | ------------------------------------------------ | ---- | ----------- | -------------------------------------------------------------------------------- |
+| 24  | the gate speaks GitLab's dialect                 | S    | 23          | A CI-job artifact, no forge API. Also answers Phase 23's "is SARIF alone enough" |
+| 25  | the magic link retires                           | S    | —           | Removes the adapter's only structural requirement                                |
+| 26  | a scenario attempt dies with the tab             | S    | —           |                                                                                  |
+| 27  | sharing retires, and a design is one person's    | M    | 21          | ~950 lines                                                                       |
+| 28  | a node remembers where it came from              | M    | 22          | Touches the importers, which nothing else in the arc does                        |
+| 40  | a thread hangs on a node, and lives on the forge | M    | 38          | Needs Phase 19's position map INVERTED — feed that back while 19 is unbuilt      |
+| 41  | a proven fix, written back as a patch            | M–L  | 28          | See the deploy note below                                                        |
+
+### The ordering trap, and why Demolition II is six phases
+
+Designs exist **only** in `designs.design`. There is no export path — `share-link.ts` is
+decided-and-unbuilt with zero importers. So the original sequence, which deleted Postgres
+at slice 5 and migrated designs at slice 6, was impossible. Migration (34) reads the tables,
+so it must run while they still exist, and only then can 35 and 36 remove them.
+
+The other four Demolition II phases have no such constraint and became parallel work: 25,
+26, 27, and the additive App/KV phase 29.
+
+### What the deploy slice actually is
+
+The investigation found that **exactly one fix field patches out to a Kubernetes manifest**:
+`replicas`. Ten of fourteen rules ship a fix; five target `replicas`, two `timeoutMs`, two
+`mode`, one `fanout`. `mode` and `fanout` describe application behaviour and appear in no
+manifest; `timeoutMs` lives in an Istio VirtualService or a Gateway API HTTPRoute, neither
+of which the importer parses.
+
+This inverts the argument that motivated the slice. `ROADMAP.md` sold it with "set a timeout
+of 340ms on `checkout → search`" — the non-patchable case — while the field that does work,
+`replicas`, is the "twelve instances or fourteen" number `CLAUDE.md` disclaims on its first
+page. **The positioning has to be re-argued on the record before Phase 41 is scoped.** It is
+winnable: `resolveFix` proves its number by closed-form inversion and refuses rather than
+invents. But that argument was not made at the gate, and pretending otherwise is the exact
+overclaim the project exists not to make.
+
+The useful reframe: patch-out coverage is bounded above by IMPORT coverage. The lever is
+widening what the importer reads, not building a bigger writer.
+
+## Open, raised by the scoping pass
+
+Seven investigations of the code, 2026-08-19. These are questions the arc did not have and
+now does.
+
+- **What backs the KV layer.** Phase 20 deletes Redis; the arc requires a KV one line later
+  and never says what serves it. Two investigators found this independently.
+- **Whether magic-link accounts can be migrated at all.** They own designs, Auth.js links
+  accounts by provider, and they have no forge identity. There may be no path, in which case
+  the answer is an explicit data-loss decision rather than an oversight.
+- **Which token the App uses.** Repo creation in a personal namespace is user-to-server;
+  `auth.config.ts` requests no scopes today and `Account.access_token` is stored and read
+  nowhere. This decides whether the App phase needs the KV layer at all.
+- **Invariant 12's interim text.** Phases 30–35 have forge writes while Postgres is still the
+  home. Two homes at once is the hybrid the arc rejected, and there is no wording for the
+  transition.
+- **Whether `DesignDiff.impact` should exist.** Declared, written nowhere, read nowhere — and
+  precisely the field Phase 38 wants. Decide it rather than inherit it.
+- **Self-hosted GitLab is usually unreachable from a Vercel-hosted app.** "Where the paying
+  enterprises are" therefore points at a self-hosted KZKT, which nothing in the arc scopes.
+- **The commit cadence.** 500 ms autosave becomes 10–30 seconds; invariant 12 v3 blocks the
+  obvious local-buffer fix. The loss window is a product decision.
+- **Two YAML writers with opposite contracts.** Phase 19 is deliberately not
+  comment-preserving for our files; Phase 41 must be, for foreign manifests. That boundary
+  should be structural rather than a comment.
 
 ## Open, deliberately
 
