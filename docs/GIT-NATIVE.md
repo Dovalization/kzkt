@@ -147,31 +147,42 @@ independently valuable.
 
 1. **The format** — spec, id-keyed serialization, layout split, versioning and
    migrations, the secrets check. Nothing visible ships; everything depends on it.
-2. **The CLI + CI gate** — `npx kzkt check`: parse, integrity, solve, rules; exit
-   codes and GitHub annotations. The engine extracts into the Apache-licensed
-   package; the open-sourcing happens here. Standalone value before any App exists.
-3. **Demolition I** — multiplayer, Redis, the realtime route and local server.
-4. **Demolition II** — Postgres, Prisma, magic link, the permissions and history
+2. **The move** — the four pure contexts and `shared/lib`/`shared/utils` relocate to
+   `packages/kzkt/`. No behaviour changes. Scoped as part of the CLI slice and split
+   out deliberately: the licence boundary is a legal question, and a directory anyone
+   can point at beats a path manifest they have to be told to trust.
+3. **The CLI + CI gate** — `npx kzkt check`: parse, integrity, solve, rules; exit
+   codes, SARIF and GitHub annotations. The open-sourcing happens here. Standalone
+   value before any App exists.
+4. **Demolition I** — multiplayer, Redis, the realtime route and local server.
+5. **Demolition II** — Postgres, Prisma, magic link, the permissions and history
    tables; JWT auth and the KV layer in; forge OAuth as the identity.
-5. **Repo connect + drafts** — the GitHub App, the auto-provisioned draft repo,
+6. **Repo connect + drafts** — the GitHub App, the auto-provisioned draft repo,
    retarget-on-push, migration of existing designs, sync-state UI (dirty/clean,
    ahead/behind).
-6. **Repo-backed editing** — branch-per-session, auto-WIP + named checkpoints,
+7. **Repo-backed editing** — branch-per-session, auto-WIP + named checkpoints,
    webhook refresh via the repurposed replay.
-7. **PRs in the product** — propose-from-canvas, solve-diff + findings-delta
+8. **PRs in the product** — propose-from-canvas, solve-diff + findings-delta
    comment, node-anchored comments, the conflict assistant.
-8. **The GitLab adapter** — proves the port; self-hosted arrives with it.
-9. **The deploy junction** — import provenance, manifest patch-out, design and
-   infra in one PR, GitOps convergence. The original vision, delivered with zero
-   credential custody.
+9. **The GitLab adapter** — proves the port; self-hosted arrives with it.
+10. **The deploy junction** — import provenance, manifest patch-out, design and
+    infra in one PR, GitOps convergence. The original vision, delivered with zero
+    credential custody.
 
 ## Open, deliberately
 
 - **Drafts shape B** (KZKT-hosted bundles) — the upgrade trigger is draft latency or
   forge-pollution actually biting, not a schedule.
 - ~~**The `kzkt` npm name**~~ — checked 2026-08-19, unregistered. Claimed in Phase 20.
-- **Scenario attempts' new home** — KV or session-only; small, decided in
-  Demolition II.
-- **When the history panel switches to git log** — phase 6 or 7.
+- ~~**Scenario attempts' new home**~~ — **resolved: scenarios stay loadable, attempts
+  become session-only.** The picker and the seeded designs survive and grading stays
+  live; the submitted attempt dies with the tab. An `Attempt` holds a design, a workload
+  and a registry version, which is Design data — so storing it anywhere of ours needs an
+  exception to invariant 12 v3, and it does not earn one. What is lost is comparing
+  against your own past attempts.
+- ~~**When the history panel switches to git log**~~ — **resolved: with repo-backed
+  editing.** One switch rather than a transitional period where the panel merges two
+  histories and has to explain which is which. The phase that breaks it is the phase
+  that fixes it.
 - **The paid boundary** — product-shaped says don't foreclose it; nothing draws it yet.
 - **Deploy rungs 3–4** — see Rejected; deferred is not never.

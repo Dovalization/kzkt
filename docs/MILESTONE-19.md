@@ -147,6 +147,10 @@ human reading a bug report. Nothing reads it, and the gate should confirm that.
 
 `schema: sdc/design@1` already exists on the type and becomes load-bearing. Three rules:
 
+0. **The schema bumps for EVERY addition, and unknown keys are dropped.** What you parse
+   is all that exists — no hidden payload riding through a round trip, and no older build
+   silently eating a field it did not understand. Migrations are therefore routine and
+   mostly trivial rather than rare and dramatic.
 1. **A known older version migrates.** Migrations are a chain of pure functions, shipped
    in the parser, and they never disappear.
 2. **An unknown NEWER version fails by name** — "this file is `sdc/design@2`; this build
@@ -155,6 +159,26 @@ human reading a bug report. Nothing reads it, and the gate should confirm that.
    colleague upgraded first.
 3. **A migration is never silent.** Reading a v1 file with a v2 parser reports that it
    migrated, so an app can offer to write it back rather than doing so behind the user.
+
+### A document declares the LOWEST version that can read it
+
+Rule 0 above has an obvious and bad consequence, and it is worth writing down how it is
+avoided. If the version were a property of the WRITER, then the hosted app — always latest
+— would stamp `sdc/design@3` into a repo whose CI is pinned to `kzkt@1`, and our release
+would become their outage, on a file our own app produced.
+
+So it is a property of the CONTENT. The schema still bumps for every addition; a
+**document** declares the lowest version able to express what it actually contains. Adding
+a field at `@3` does not touch a design that does not use it — that design still says
+`@1`, and a pinned `kzkt@1` reads it correctly, forever. A build refuses exactly the
+documents that genuinely use something it cannot understand, which is the honest failure
+rather than an annoying one.
+
+Two consequences to carry. Every field added to the schema records which version
+introduced it, and that table is load-bearing — a field whose introducing version is wrong
+produces documents older builds cannot read or, worse, ones they read wrongly. And a
+design's declared version can go **down** when someone removes the last use of a newer
+feature, which reads oddly in a diff and is correct.
 
 This closes the `sdc/thing@1` entry in `CLAUDE.md`'s open list, which was dormant for
 eighteen phases precisely because nothing had ever stored a file anywhere it could outlive
@@ -245,6 +269,40 @@ with it. Share links do not need it, because `ShareBundle` embeds the entire doc
 referenced — `component: cache.redis`, `supersededBy`, `scenarioId`. `Design` stops
 inheriting that requirement rather than the base changing under the documents that need it.
 
+### `meta` records a writing version only when it migrated
+
+Nothing on an ordinary write. When the parser migrates a document forward, it records that
+it did and from what.
+
+Stamping every write was rejected for a reason the layout split already established:
+upgrading KZKT would dirty every design file in the repo with a diff carrying no semantic
+content, which is precisely the review noise this format is designed to avoid. Recording
+nothing at all was the other candidate, and it loses the one case where the provenance is
+genuinely read — "why does this file look different from the one beside it".
+
+### A migrated document loses its positions, and says so
+
+A migration rewrites values; the positions describe the file as it was. Rather than carry
+them approximately, they are **dropped**, and a report about a migrated file annotates at
+file level with one note: this design is an older format, run `kzkt fmt` to bring it
+current and get line-accurate findings.
+
+A line number that is sometimes wrong is worse than none, because a reader who follows one
+to the wrong field stops trusting all of them and has no way to tell which kind they are
+looking at. This turns the degraded case into a prompt for the fix that resolves it, and
+it keeps `check` strictly read-only — which is what a gate should be.
+
+### The app marks files it did not write, and asks once before overwriting
+
+A design the app knows it did not author carries a visible mark for as long as that is
+true; the first write asks, and then stops asking.
+
+A once-per-session confirmation was rejected: one yes would authorise destroying comments
+in files the user has not opened yet, which is blanket consent for unrelated damage and
+the pattern every other destructive guard in this app deliberately avoids. The standing
+mark is the part that matters — a dialog is a thing people dismiss, and the second person
+to open the design needs the same signal the first one got.
+
 ## The shape
 
 ```
@@ -318,24 +376,26 @@ are byte-stable across runs and across machines. `pnpm check`, `pnpm test`,
 
 ## Open, to answer at the gate
 
-Four of the five questions this phase was scoped with were answered before it started, and
-that was a correction rather than efficiency: file naming, whether the workload is a file,
-comment preservation and design identity are all INPUTS to step 0, since a spec cannot be
-written without them. The gate convention is for questions you answer by building. What is
-left genuinely is.
+Nothing, deliberately — and that is worth a sentence rather than an empty heading.
 
-- **Whether `meta` records the writing version at all.** Provenance nobody reads is a field
-  that rots. The argument for it is bug reports; the argument against is invariant 3's
-  spirit — do not write into a document what you do not need from it.
-- **Whether the position map survives contact with migration.** A migrated v0 document has
-  positions that describe a file the values no longer match. Either positions are dropped on
-  migration, which makes annotations worse for exactly the files most likely to be wrong, or
-  they are carried approximately, which means a line number that lies. Only building it says
-  which is tolerable.
-- **How loudly the app warns about comments.** Once per file, once per session, or a
-  persistent mark on a design the app knows it did not author. The first is honest and
-  annoying; the third is more work and probably right.
-- **Whether `fromDocument` should be lossless about unknown keys.** A newer KZKT writes a
-  field this build does not know; the round-trip either preserves it or silently drops it on
-  the next save. Preserving is what stops an older client eating a newer client's work, and
-  it is also a second representation to carry through every transform.
+This phase was scoped with five questions filed for the gate, four of which were inputs to
+step 0 rather than things you learn by building; they were settled at scoping. A second
+pass settled the four that replaced them. What remains open about the format is genuinely
+downstream: how a rule's subject resolves to a line lives with the reporter that needs it
+(`docs/MILESTONE-21.md`), and whether the registry corpus ships beside the engine lives
+with the move (`docs/MILESTONE-20.md`).
+
+If this phase produces a question, it will be one the code raised, and it belongs here
+when it does. A gate section that has to invent something to hold is worse than one that
+says the questions were answered.
+
+## Postscript — why the gate emptied
+
+Both rounds hit the same failure and it is worth naming, because the next milestone will
+be scoped by someone who can make it again. **"Open, to answer at the gate" is for
+questions whose answer is produced by doing the work.** File naming, file count, comment
+policy and document identity are not those — they are decisions the work is downstream of,
+and filing them for the gate meant step 0 could not have been started.
+
+The tell is simple: if step 0 cannot begin until the question is answered, it was never a
+gate question.

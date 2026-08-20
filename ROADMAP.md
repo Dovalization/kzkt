@@ -1242,7 +1242,21 @@ inline suppression in Phase 20; the parser retains source positions before anyth
 them; and a design has no `id`, because checking the code found that field already
 vestigial — everything keys on the Postgres row id, which is about to disappear.
 
-### Phase 20 — `kzkt check`, and the engine goes out into the world
+### Phase 20 — the engine moves into a package of its own
+
+**Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-20.md`. Depends on Phase 19.
+
+The four pure contexts and the shared vocabulary relocate to `packages/kzkt/`; nothing
+changes behaviour. It was scoped as part of the CLI slice, where the package would have
+been built from `src/` and the boundary proven by a bundle test, and it was split out
+deliberately: the licence boundary is a legal question, and "everything under
+`packages/kzkt/` is Apache-2.0" is a sentence anyone can verify by looking, where a path
+manifest is one they have to be told to trust. Splitting it also makes both diffs
+reviewable — a move touching every import in the app has to read as one thing.
+
+On the record: this phase delivers nothing a user can see, and it delays the wedge.
+
+### Phase 21 — `kzkt check`, and the engine goes out into the world
 
 **Scoped 2026-08-19.** Full breakdown in `docs/MILESTONE-20.md`. Depends on Phase 19, and
 on one of its gate questions: `solve()` needs a workload, so whether the workload ships as

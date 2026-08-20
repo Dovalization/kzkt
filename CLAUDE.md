@@ -47,7 +47,8 @@ a number against reality.
 | `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
 | `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
 | `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. Scoped, not started.                 |
-| `docs/MILESTONE-20.md`  | Phase 20 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
+| `docs/MILESTONE-20.md`  | Phase 20 in detail — the engine moves into a package. Scoped, not started.                      |
+| `docs/MILESTONE-21.md`  | Phase 21 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
 | `registry/`             | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`         | TypeScript, React and Next conventions. Binding, not aspirational.                              |
 | `docs/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
@@ -510,7 +511,12 @@ Don't resolve these silently — flag them.
   named contribution in `errorBreakdown` — the rejected share, attributable rather than
   folded anonymously into `errorRate`. `docs/MILESTONE-5.md` §4
 
-- **The insertion default of `replicas: 1`.** Right for a stateless service, arguably
-  wrong for a datastore, and it is why Phase 3's SPOF rule is about stores rather than
-  about replica counts. A product decision about what a freshly-dropped node claims to
-  be, not a rule
+- ~~**The insertion default of `replicas: 1`.**~~ — **resolved (2026-08-19): it stays 1,
+  for everything.** Open since Phase 3, and settled on the honesty argument rather than
+  the ergonomic one: a design should say exactly what was declared and nothing that was
+  not. A registry-declared default per component was the alternative and is the better
+  ergonomics — a dropped Postgres would stop claiming to be a single box — but 3 is as
+  arbitrary as 1, just less often wrong, and it writes a number the user did not choose
+  into their document. The consequence is accepted and unchanged: Phase 3's SPOF rule is
+  about stores rather than replica counts, and a fresh design carries findings that are
+  artefacts of the default
