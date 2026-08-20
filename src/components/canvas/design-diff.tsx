@@ -114,6 +114,9 @@ const changeLines = (
   const labelAfter = (id: string) => nodeLabel(id, after, components);
 
   return [
+    ...(diff.titleChanged === undefined
+      ? []
+      : [`renamed “${diff.titleChanged.from}” → “${diff.titleChanged.to}”`]),
     ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
     ...diff.nodesRemoved.map((id) => `removed ${labelBefore(id)}`),
     ...diff.replicasChanged.map(

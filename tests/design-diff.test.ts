@@ -22,7 +22,11 @@ const CHAIN: Design = {
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 6 },
+    // A stated param, so `unsetParam` has something to clear as a standalone
+    // command below — the same reason the group beneath exists. `db` is left
+    // bare on purpose: the sparse-param test above reads its `from` as
+    // `undefined`.
+    { id: "api", component: "compute.app_server", replicas: 6, params: { rpsPerReplica: 400 } },
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
@@ -143,71 +147,73 @@ describe("diffDesigns", () => {
  * so nobody would have remembered it.
  */
 describe("completeness against the canonical form", () => {
-  const EVERY_COMMAND: { label: string; command: Command }[] = [
-    {
-      label: "addNode",
-      command: { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
-    },
-    { label: "removeNode", command: { op: "removeNode", nodeId: "db" } },
-    {
-      label: "setParam",
-      command: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
-    },
-    { label: "setReplicas", command: { op: "setReplicas", nodeId: "db", replicas: 9 } },
-    {
-      label: "addEdge",
-      command: { op: "addEdge", edge: edge("client-db", "client", "db") },
-    },
-    { label: "removeEdge", command: { op: "removeEdge", edgeId: "api-db" } },
-    {
-      label: "patchEdge",
-      command: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
-    },
-    {
-      label: "setGroup",
-      command: {
-        op: "setGroup",
-        group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
-      },
-    },
-    { label: "removeGroup", command: { op: "removeGroup", groupId: "existing" } },
-  ];
+  /**
+   * The arms a diff is not expected to see. `move` and `unsetLayout` are layout,
+   * which the canonical form drops; `batch` only wraps arms already here. Proved
+   * below rather than asserted in a comment.
+   */
+  const LAYOUT_ONLY = ["move", "unsetLayout"] as const;
 
-  it.each(EVERY_COMMAND)(
-    "reports something after $label, which moves the canonical form",
-    ({ command }) => {
+  type DiffableOp = Exclude<Command["op"], (typeof LAYOUT_ONLY)[number] | "batch">;
+
+  /**
+   * Every command arm that moves the canonical form, KEYED BY ITS OP.
+   *
+   * A record rather than an array with a hand-written list of what the array
+   * should hold. That list was this file's own bug: it named eleven arms against
+   * a union of fourteen, and `setTitle`, `unsetParam` and `unsetLayout` were each
+   * added without it noticing — exactly the failure its comment described. One of
+   * them mattered: `diffDesigns` was blind to `setTitle`, so renaming a design
+   * reported no change at all and the panel said "this is the same design".
+   *
+   * A record cannot drift. A new arm is a missing key, and a missing key does not
+   * compile.
+   */
+  const EVERY_COMMAND: Record<DiffableOp, Command> = {
+    addNode: {
+      op: "addNode",
+      node: { id: "cache", component: "cache.redis", replicas: 1 },
+    },
+    removeNode: { op: "removeNode", nodeId: "db" },
+    setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
+    unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+    setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
+    removeEdge: { op: "removeEdge", edgeId: "api-db" },
+    patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
+    setGroup: {
+      op: "setGroup",
+      group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
+    },
+    removeGroup: { op: "removeGroup", groupId: "existing" },
+    setTitle: { op: "setTitle", title: "Renamed" },
+  };
+
+  it.each(Object.entries(EVERY_COMMAND))(
+    "reports something after %s, which moves the canonical form",
+    (label, command) => {
       const changed = after(command);
 
-      // The premise. If a command does not move the canonical form it belongs
-      // in the `move` case above, not here.
-      expect(canonicalDesignForm(changed)).not.toBe(canonicalDesignForm(CHAIN));
-      expect(isEmptyDiff(diffDesigns(CHAIN, changed))).toBe(false);
+      // The premise. If a command does not move the canonical form it belongs in
+      // `LAYOUT_ONLY`, not here.
+      expect(canonicalDesignForm(changed), label).not.toBe(canonicalDesignForm(CHAIN));
+      expect(isEmptyDiff(diffDesigns(CHAIN, changed)), label).toBe(false);
     },
   );
 
-  it("covers every command arm that touches the design", () => {
-    // The guard on the guard, in the tradition of `rule-corpus.test.ts`: a
-    // ninth command added without a case here would ship with the diff blind
-    // to it, and this file would still read as complete.
-    //
-    // `move` and `batch` are the two exclusions and both are deliberate — one
-    // is layout, which the canonical form drops, and the other is a wrapper
-    // around the arms already listed.
-    const covered = new Set(EVERY_COMMAND.map((each) => each.label));
-    const arms = [
-      "addNode",
-      "removeNode",
-      "setParam",
-      "setReplicas",
-      "addEdge",
-      "removeEdge",
-      "patchEdge",
-      "setGroup",
-      "removeGroup",
-      "move",
-      "batch",
+  it("excludes only the arms that cannot move the canonical form", () => {
+    // The other half of the guard, and the half that was missing. Membership of
+    // `EVERY_COMMAND` is now checked by the compiler; what the compiler cannot
+    // check is whether an EXCLUSION deserves to be one. A layout command that
+    // started moving the canonical form would otherwise sit silently outside a
+    // record that looks exhaustive.
+    const layoutOnly: Command[] = [
+      { op: "move", nodeId: "db", to: { x: 99, y: 99 } },
+      { op: "unsetLayout", nodeId: "db" },
     ];
 
-    expect(arms.filter((arm) => !covered.has(arm))).toEqual(["move", "batch"]);
+    layoutOnly.forEach((command) => {
+      expect(canonicalDesignForm(after(command)), command.op).toBe(canonicalDesignForm(CHAIN));
+    });
   });
 });

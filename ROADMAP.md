@@ -1251,21 +1251,21 @@ One finding is a live defect rather than a plan change, recorded under Not sched
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
 
-- **`diffDesigns` is blind to `setTitle` — a live defect, found 2026-08-19.** Renaming a
-  design produces an empty diff, so `design-diff.tsx` prints "this is the same design", the
-  one answer its own comment says it must never get wrong. `setTitle` writes `design.title`,
-  `canonicalDesignForm` includes `title` since it excludes only `layout`, and `DesignDiff`
-  has no title field.
+- ~~**`diffDesigns` is blind to `setTitle`.**~~ — **fixed 2026-08-19.** Renaming a design
+  produced an empty diff, so the panel printed "this is the same design" — the one answer
+  its own comment says it must never get wrong. `DesignDiff` now carries `titleChanged`.
 
-  The guard that exists to prevent exactly this has gone stale. `tests/design-diff.test.ts`
-  checks coverage against a **hand-written** list of eleven command arms; the union has
-  fourteen. `setTitle`, `unsetParam` and `unsetLayout` were all added without it noticing —
-  and its own comment says "a ninth command added without a case here would ship with the
-  diff blind to it, and this file would still read as complete." It is now that failure.
+  The interesting half was the guard. `tests/design-diff.test.ts` checked coverage against
+  a **hand-written** list of eleven command arms against a union of fourteen, so `setTitle`,
+  `unsetParam` and `unsetLayout` had each been added without it noticing — precisely the
+  failure its own comment described. It is a `Record` keyed by the op union now, so a new
+  arm is a missing key and a missing key does not compile. Verified by removing `setTitle`
+  from it: the file stops type-checking.
 
-  The fix is small: a `titleChanged` field, and a guard derived from the union rather than
-  restating it. It matters more after Phase 19, where git will show `title:` changed while
-  KZKT says nothing did — two implementations disagreeing in review.
+  The exclusions are proved rather than asserted, too. `move` and `unsetLayout` are left out
+  because layout cannot move the canonical form, and a second test now demonstrates that
+  instead of a comment claiming it — checked by letting `layout` into the canonical form and
+  watching it fail.
 
 - **`DesignDiff.impact` is declared and never used.** `diff.ts` types it; nothing writes it,
   nothing reads it. It is also precisely the field Phase 38's PR view wants, so it should be

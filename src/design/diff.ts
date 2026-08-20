@@ -94,6 +94,15 @@ const changedPairs = <T extends { id: string }>(
  * design, and `canonicalDesignForm` drops it for the same reason.
  */
 export interface DesignDiff {
+  /**
+   * The document's own name, which `canonicalDesignForm` carries because it
+   * excludes only `layout`.
+   *
+   * A required key holding `undefined` rather than an optional one: `diffDesigns`
+   * always answers this question, where `impact` below is genuinely optional
+   * because a later pass supplies it. Two different kinds of absence.
+   */
+  titleChanged: { from: string; to: string } | undefined;
   nodesAdded: string[];
   nodesRemoved: string[];
   paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
@@ -125,6 +134,9 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
   const commonNodes = commonPairs(beforeNodes, afterNodes);
 
   return {
+    titleChanged:
+      before.title === after.title ? undefined : { from: before.title, to: after.title },
+
     nodesAdded: addedIds(beforeNodes, afterNodes),
     nodesRemoved: removedIds(beforeNodes, afterNodes),
 
@@ -153,11 +165,18 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
 }
 
 /**
- * Whether a diff says anything at all — one claim rather than ten emptiness
+ * Whether a diff says anything at all — one claim rather than eleven emptiness
  * checks written out at each call site, with one forgotten when a field is
  * added. `impact` is not consulted: two identical designs solve identically.
+ *
+ * The comment above was already true and the file did it anyway: `titleChanged`
+ * is here because it was missing, and a rename reported nothing. What stops the
+ * next one is not this comment but the completeness guard in
+ * `tests/design-diff.test.ts`, which is keyed by the command union rather than
+ * listing it.
  */
 export const isEmptyDiff = (diff: DesignDiff): boolean =>
+  diff.titleChanged === undefined &&
   diff.nodesAdded.length === 0 &&
   diff.nodesRemoved.length === 0 &&
   diff.paramsChanged.length === 0 &&
