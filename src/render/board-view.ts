@@ -19,7 +19,6 @@ import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection
 import { renderBoard } from "./board-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
 import {
-  type HeldNode,
   type NodeStage,
   type PendingConnection,
   renderableNodes,
@@ -58,7 +57,7 @@ import type { Finding, SolveResult } from "@/simulation/output";
  * import alias.
  */
 
-export { type HeldNode, type PendingConnection } from "./graph-layer";
+export { type PendingConnection } from "./graph-layer";
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -137,7 +136,6 @@ export interface BoardViewState {
    * Nodes somebody ELSE is editing, keyed by node id. Resolved upstream, and
    * never containing this client's own holds — you are not shown to yourself.
    */
-  heldNodes: ReadonlyMap<string, HeldNode>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
@@ -269,7 +267,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     criticalEdges: new Set(),
     writeSegmentIds: new Set(),
     hovered: undefined,
-    heldNodes: new Map(),
     marquee: undefined,
     isAnimating: () => false,
     elapsed: 0,
@@ -339,7 +336,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
       loop.nodeFindings,
-      loop.heldNodes,
     );
     const typeIcon = typeIconFor("canvas-label-dim");
     renderIcons(stageFor, iconPool, renderables, (renderable) => {
@@ -445,7 +441,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         },
       );
     });
-    renderLabels(stageFor, labelPool, projector, renderables, loop.heldNodes);
+    renderLabels(stageFor, labelPool, projector, renderables);
     renderOverlay(
       overlay,
       projector,

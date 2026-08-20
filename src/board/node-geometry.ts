@@ -175,36 +175,6 @@ export const utilisationFillBounds = (position: Point, utilisation: number): Wor
  */
 const STACK = { offset: 4, max: 3 };
 
-/**
- * The band above the rule — the "Replicas" row, and the only region on a face
- * that encodes nothing of its own.
- *
- * Which is what makes it available to say a node is held. The outline is
- * already the status colour, so tinting THAT would make a held-and-saturated
- * node choose which fact to tell (`docs/MILESTONE-17.md` step 5).
- */
-export const headerBandBounds = (position: Point): WorldRect => {
-  const card = nodeBounds(position);
-  return {
-    minX: card.minX,
-    maxX: card.maxX,
-    minY: cardBodyLayout(position).divider.y,
-    maxY: card.maxY,
-  };
-};
-
-/** The holder's mark, sitting just clear of the card's top-right corner. */
-const HOLDER_MARK = { radius: 9, gap: 3 };
-export const HOLDER_MARK_RADIUS = HOLDER_MARK.radius;
-
-export const holderMarkCentre = (position: Point): Point => {
-  const card = nodeBounds(position);
-  return {
-    x: card.maxX - HOLDER_MARK.radius,
-    y: card.maxY + HOLDER_MARK.radius + HOLDER_MARK.gap,
-  };
-};
-
 export const stackDepth = (replicas: number): number =>
   Math.min(Math.max(replicas - 1, 0), STACK.max);
 

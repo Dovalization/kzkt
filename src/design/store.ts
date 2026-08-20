@@ -3,7 +3,6 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import {
   applyCommand,
   applyCommands,
-  claimedNodesOf,
   type DirtySet,
   emptyDirty,
   mergeDirty,
@@ -11,14 +10,7 @@ import {
 } from "./commands";
 import { nodeById } from "./lookup";
 import { normaliseParamCommand } from "./param-command";
-import {
-  confirmedPatch,
-  persistedPatch,
-  rebasedPatch,
-  type RebaseOutcome,
-  reseededPatch,
-  rollbackPatch,
-} from "./reconcile";
+import { persistedPatch, rebasedPatch, type RebaseOutcome, reseededPatch } from "./reconcile";
 
 import type { Design } from "./design";
 import type { Command, HistoryEntry } from "./history";
@@ -92,51 +84,32 @@ export interface DesignStoreState {
 
   /** Fixed for the store's lifetime. The gated methods below no-op under it. */
   readOnly: boolean;
-  /** `entityId` to the `connectionId` holding it. Empty for a design with no room. */
-  locks: Map<string, string>;
-  /** This client's own connection, so its own locks read as available. */
-  selfConnectionId: string | null;
-  setLocks: (locks: Map<string, string>, selfConnectionId: string | null) => void;
-  /** Take back this client's unsaved edits to a node the room refused it. */
-  rollbackDenied: (nodeId: string) => void;
   /**
    * Set whenever a gated method refuses, for a React-layer listener to render.
    * `occurrence` counts refusals rather than flagging one, so the same refusal
    * twice running is two events a `useEffect` keyed on it fires for; it is not
    * a position in anything.
    *
-   * A union rather than one shape with a nullable holder. A read-only refusal
-   * has nobody to name, and the holder on the other arm is the connection the
-   * lock check just read out of `locks`, so it is never absent — which is a
-   * guard the reader used to have to write for itself.
+   * No reason, because there is one: the design is read-only. It carried a
+   * discriminant while a node somebody else was holding was the other answer,
+   * and a discriminant with one value is a check no reader can fail.
    *
-   * What was attempted is not carried. The store logs it, and both listeners
-   * report the refusal rather than the edit: one says you cannot edit this
-   * design at all, the other names who is holding the node.
+   * What was attempted is not carried. The store logs it, and the listener
+   * reports the refusal rather than the edit — a reader needs to know that
+   * editing is unavailable, not that "scaled to 2" was the thing refused.
    */
-  rejection:
-    | { reason: "read-only"; occurrence: number }
-    | { reason: "held-by-another"; holderConnectionId: string; occurrence: number }
-    | null;
+  rejection: { occurrence: number } | null;
 
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
   setWorkload: (workload: WorkloadSpec) => void;
-  /** A viewer may not change the workload, but must still see it change. */
-  applyRemoteWorkload: (workload: WorkloadSpec) => void;
   /**
    * Record what a save assigned. Monotonic. Takes the rows rather than a tip
    * because `createdAt` is Postgres's, and a peer filing an entry needs the
    * same timestamp a reload would show.
    */
   markPersisted: (rows: readonly PersistedRow[]) => void;
-  /**
-   * The entries the last save persisted, paired with the refs they were relayed
-   * under. A field rather than a callback because `RealtimeProvider` mounts
-   * INSIDE `DesignProvider`, so the seam has to subscribe inward.
-   */
-  lastPersisted: PersistedCommand[];
   /**
    * Replace the document and its log wholesale, keeping camera and selection.
    * The recovery of last resort — unsaved local work does not survive.
@@ -149,33 +122,8 @@ export interface DesignStoreState {
    * recovery it replaces, only harder to notice.
    */
   rebase: (design: Design, workload: WorkloadSpec, seed?: DesignSeed) => RebaseOutcome;
-  /**
-   * Somebody else's edit, applied at once and held UNLOGGED under `ref`. It has
-   * no `logPosition` until its writer's save lands, and `history` has to stay
-   * dense for `designAt` to slice it.
-   *
-   * So while a preview is outstanding, `designAt(tip)` is missing it, and an
-   * undo computes its inverse against a document without somebody's in-flight
-   * edit. Safe exactly when the two touch different entities, which is what the
-   * locks guarantee.
-   */
-  applyRemotePreview: (ref: string, command: Command, label: string) => void;
-  /**
-   * File persisted entries into the log at the positions Postgres gave them,
-   * applying any that were never previewed.
-   */
-  confirmRemote: (entries: readonly PersistedCommand[]) => void;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadSpec) => void;
-  /** Remote edits applied to `design` but not yet in `history`, oldest first. */
-  pendingRemote: { ref: string; command: Command; label: string }[];
-  /**
-   * Refs this client minted, for entries it has not seen persisted yet. The
-   * relay publishes to the whole channel, so your own command comes back to
-   * you; this is how it is recognised, and applying it again would double every
-   * edit you make.
-   */
-  localRefs: Map<string, number>;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
@@ -185,8 +133,6 @@ export type DesignStore = StoreApi<DesignStoreState>;
 export interface DesignStoreOptions {
   /** Injected because `HistoryEntry.createdAt` is a clock, and a clock in a test is a flake. */
   now?: () => string;
-  /** Mints the id a command is relayed under. Injected for the reason `now` is. */
-  newRef?: () => string;
   /** Defaults `false` — every caller but a viewer-role design page. */
   readOnly?: boolean;
   /**
@@ -243,20 +189,6 @@ export const designAt = (
 };
 
 /**
- * The ref this client relayed the entry at `logPosition` under, or `undefined`
- * for a peer's entry and for one already saved — `persistedPatch` drops a ref
- * once the position it names is durable.
- *
- * A scan rather than a second index kept in step with the first. `localRefs` is
- * keyed by ref because the hot read is the other direction: every frame the
- * relay delivers asks whether it is this client's own echo.
- */
-export const localRefAt = (
-  state: Pick<DesignStoreState, "localRefs">,
-  logPosition: number,
-): string | undefined => [...state.localRefs].find(([, at]) => at === logPosition)?.[0];
-
-/**
  * Keeps a workload pointing at a node that exists. Returns the same object when
  * every source still resolves, which is what the autosave subscription tests to
  * decide whether to write.
@@ -282,7 +214,6 @@ export function createDesignStore(
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());
-  const newRef = options.newRef ?? (() => crypto.randomUUID());
   const readOnly = options.readOnly ?? false;
   const { components, seed } = options;
 
@@ -309,18 +240,7 @@ export function createDesignStore(
 
     const rejectReadOnly = (attempted: string) => {
       console.warn(`${attempted}: ignored — this design is read-only`);
-      set((state) => ({ rejection: { reason: "read-only", occurrence: nextOccurrence(state) } }));
-    };
-
-    const rejectHeld = (attempted: string, holderConnectionId: string) => {
-      console.warn(`${attempted}: ignored — that node is held by another editor`);
-      set((state) => ({
-        rejection: {
-          reason: "held-by-another",
-          holderConnectionId,
-          occurrence: nextOccurrence(state),
-        },
-      }));
+      set((state) => ({ rejection: { occurrence: nextOccurrence(state) } }));
     };
 
     /**
@@ -381,16 +301,8 @@ export function createDesignStore(
         // A gesture cannot fold across an undo — the entry it would fold into
         // is no longer the last thing that happened.
         coalesceKey: undefined,
-        // A reversal is relayed like any other edit, which takes a ref. Never
-        // folded, so this is always a fresh one.
-        localRefs: new Map(state.localRefs).set(newRef(), logPosition),
         dirty: mergeDirty(state.dirty, result.dirty),
       });
-    };
-
-    const confirmOne = (entry: PersistedCommand): void => {
-      const patch = confirmedPatch(get(), entry);
-      if (patch !== null) set(patch);
     };
 
     return {
@@ -420,21 +332,6 @@ export function createDesignStore(
           return;
         }
 
-        /*
-         * Enforcement only — the claim itself happens on selection
-         * (`docs/MILESTONE-17.md`, step 5), so almost nothing reaches here.
-         * What is left is the paths that mutate a node without selecting it — a
-         * replica stepper under the pointer, a rule's fix reaching a node
-         * elsewhere — and the round trip between selecting and being told no.
-         */
-        const heldBy = claimedNodesOf(command)
-          .map((nodeId) => state.locks.get(nodeId))
-          .find((holder) => holder !== undefined && holder !== state.selfConnectionId);
-        if (heldBy !== undefined) {
-          rejectHeld(label, heldBy);
-          return;
-        }
-
         // Invariant 3, enforced at the one point every command passes through.
         const logged = commandToLog(command, state.design);
         if (logged === null) return;
@@ -449,15 +346,6 @@ export function createDesignStore(
 
           const kept = foldedEntry ? state.history.slice(0, -1) : state.history;
           const logPosition = foldedEntry?.logPosition ?? nextPosition(state);
-
-          /*
-           * One ref per LOG ENTRY, so a coalescing drag keeps the one it
-           * started with — which is what lets the relay's throttle collapse
-           * forty frames of a drag into one edit on everybody else's board. A
-           * ref per dispatch would relay forty commands for an edit that is one.
-           */
-          const existingRef = foldedEntry ? localRefAt(state, logPosition) : undefined;
-          const ref = existingRef ?? newRef();
 
           const entry: HistoryEntry = {
             logPosition,
@@ -487,10 +375,6 @@ export function createDesignStore(
             // entered the stack, so it has no business emptying the other one.
             redoable: options.skipUndo ? state.redoable : [],
             coalesceKey: options.coalesceKey,
-            localRefs:
-              existingRef === undefined
-                ? new Map(state.localRefs).set(ref, logPosition)
-                : state.localRefs,
             dirty: mergeDirty(state.dirty, result.dirty),
           });
         } catch (error) {
@@ -518,19 +402,6 @@ export function createDesignStore(
         set({ workload });
       },
 
-      applyRemoteWorkload: (workload) => {
-        set({ workload });
-      },
-
-      setLocks: (locks, selfConnectionId) => {
-        set({ locks, selfConnectionId });
-      },
-
-      rollbackDenied: (nodeId) => {
-        const patch = rollbackPatch(get(), nodeId);
-        if (patch !== null) set(patch);
-      },
-
       markPersisted: (rows) => {
         const patch = persistedPatch(get(), rows);
         if (patch !== null) set(patch);
@@ -544,32 +415,6 @@ export function createDesignStore(
         const outcome = rebasedPatch(get(), design, workload, seed);
         set(outcome.patch);
         return outcome;
-      },
-
-      applyRemotePreview: (ref, command, label) => {
-        const state = get();
-        // Your own edit, come back around: it is already in `history` from the
-        // dispatch that sent it.
-        if (state.localRefs.has(ref)) return;
-        // Already previewed, and replaying a command twice is not idempotent.
-        if (state.pendingRemote.some((each) => each.ref === ref)) return;
-
-        try {
-          const result = applyCommand(state.design, command);
-
-          set({
-            design: result.design,
-            pendingRemote: [...state.pendingRemote, { ref, command, label }],
-            dirty: mergeDirty(state.dirty, result.dirty),
-          });
-        } catch (error) {
-          // The two documents have diverged, which retrying cannot fix.
-          console.error(`applyRemotePreview: "${label}" did not apply —`, error);
-        }
-      },
-
-      confirmRemote: (entries) => {
-        for (const entry of entries) confirmOne(entry);
       },
 
       load: (design, workload) => {
@@ -588,9 +433,6 @@ export function createDesignStore(
           persistedThrough: 0,
           undoable: [],
           redoable: [],
-          pendingRemote: [],
-          localRefs: new Map(),
-          lastPersisted: [],
           coalesceKey: undefined,
           // Everything on screen is stale, including whatever the outgoing
           // design had drawn.
@@ -618,26 +460,3 @@ export const canRedo = (state: DesignStoreState): boolean => state.redoable.leng
  */
 export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
-
-/**
- * Local edits the room may be told about now, with the refs to tell it under.
- * Safe to call on every change: the relay drops a ref whose payload has not
- * moved, so re-offering the same list costs nothing.
- *
- * `unansweredClaims` is a required argument rather than an optional one because
- * there is no correct use of the unfiltered list. A claim is answered a round
- * trip after selecting, and the throttle's leading edge puts a drag's first
- * frame on the socket immediately — so relaying inside that window, for an edit
- * `rollbackDenied` may take back, leaves every other board with a move no save
- * will confirm. Held here instead, and offered again once the claim is answered.
- */
-export const pendingRelay = (
-  state: DesignStoreState,
-  unansweredClaims: ReadonlySet<string>,
-): { ref: string; command: Command; label: string }[] =>
-  pendingHistory(state).flatMap((entry) => {
-    const ref = localRefAt(state, entry.logPosition);
-    if (ref === undefined) return [];
-    if (claimedNodesOf(entry.command).some((nodeId) => unansweredClaims.has(nodeId))) return [];
-    return [{ ref, command: entry.command, label: entry.label }];
-  });

@@ -72,21 +72,10 @@ const groupClickOutcome = (
   design: Design,
   world: Point | null,
   coalesceKey: string,
-  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
   const group = groupById(design, groupId);
   const members = group ? groupMemberNodeIds(design, group) : [];
-
-  /*
-   * One held member and the whole group stays put.
-   *
-   * The alternative is dragging the members nobody holds and leaving the rest
-   * behind, which takes a group's shape apart to honour a lock — worse than
-   * not moving. Selecting the group still works: it is the NODES that are
-   * held, and renaming or retagging touches none of them.
-   */
-  const isDraggable =
-    group !== undefined && world !== null && !members.some((each) => heldByOthers.has(each));
+  const isDraggable = group !== undefined && world !== null;
 
   return {
     selection,
@@ -103,26 +92,14 @@ const nodeClickOutcome = (
   nodeId: string,
   world: Point | null,
   coalesceKey: string,
-  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome => {
   // A shift-click that just REMOVED the node has nothing left to drag.
   if (!selection.nodes.has(nodeId)) return { selection, gesture: undefined };
 
-  /*
-   * A node somebody else is holding is selected by nobody and dragged by
-   * nobody. The SELECTION returned is the ungated one on purpose — the store's
-   * gate is what drops it, and dropping it there is what raises the sentence
-   * naming who has it. What must not survive is the gesture: a drag over a node
-   * that cannot move dispatches a refusal per frame.
-   */
-  if (heldByOthers.has(nodeId)) return { selection, gesture: undefined };
-
   const gesture: Gesture | undefined = world
     ? {
         kind: "move",
-        // Whoever is left after the gate. Grabbing a multi-selection that a
-        // marquee already filtered cannot pick a held node back up.
-        nodeIds: [...selection.nodes].filter((each) => !heldByOthers.has(each)),
+        nodeIds: [...selection.nodes],
         lastWorld: world,
         moved: false,
         coalesceKey,
@@ -139,15 +116,10 @@ export function clickOutcome(
   shiftKey: boolean,
   world: Point | null,
   coalesceKey: string,
-  /**
-   * Nodes the room says somebody else has. Empty on a board with no room, which
-   * is what leaves single-player untouched by any of this.
-   */
-  heldByOthers: ReadonlySet<string>,
 ): ClickOutcome {
   const next = selectionAfterClick(target, selection, shiftKey);
 
   return target.kind === "group"
-    ? groupClickOutcome(next, target.groupId, design, world, coalesceKey, heldByOthers)
-    : nodeClickOutcome(next, target.nodeId, world, coalesceKey, heldByOthers);
+    ? groupClickOutcome(next, target.groupId, design, world, coalesceKey)
+    : nodeClickOutcome(next, target.nodeId, world, coalesceKey);
 }

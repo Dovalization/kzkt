@@ -3,7 +3,6 @@ import {
   BACKGROUND_TONE,
   BADGE_LEVEL_COLOUR,
   BORDER_TONE,
-  CURSOR_COLOURS,
   MODE_COLOUR,
   SEVERITY_COLOUR,
   STATUS_COLOUR,
@@ -193,15 +192,6 @@ export const Tokens: Story = {
           <ToneSwatch key={state} tone={tone} name={state} />
         ))}
         <ToneSwatch tone={MODE_COLOUR} name="edge mode" />
-      </Section>
-
-      <Section
-        title="Cursors"
-        hint="One per person in a room, assigned by connection so one person's two tabs differ. Not separated from the status ramp by hue and cannot be — what separates a cursor is that it moves, sits where no node is, and carries a name chip."
-      >
-        {CURSOR_COLOURS.map((tone, index) => (
-          <ToneSwatch key={tone} tone={tone} name={`cursor ${index + 1}`} />
-        ))}
       </Section>
 
       <Section

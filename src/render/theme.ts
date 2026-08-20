@@ -145,8 +145,6 @@ export const TEXT_SIZE = {
   nodeRow: 11,
   /** The percentage inside the usage meter. */
   nodeMeter: 10,
-  /** The initials in a lock holder's mark, knocked out of a bright disc. */
-  holderInitials: 8,
 } as const;
 
 /**

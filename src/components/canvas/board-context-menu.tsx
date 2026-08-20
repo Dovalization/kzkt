@@ -54,9 +54,8 @@ import type { ReactNode, RefObject } from "react";
  * over — gets Select all. Every item shown is one that applies, with one
  * deliberate exception noted below.
  *
- * Lock and Release were in this menu when it was scoped and are gone. The lock
- * IS the selection now (`docs/MILESTONE-17.md`, step 5), so an explicit Lock
- * item would have to mean "select this without selecting it".
+ * Lock and Release were in this menu when it was scoped, went when locking
+ * became selection, and have no subject at all now that multiplayer is gone.
  *
  * `render` on the trigger rather than a wrapper element: the board's own div is
  * the trigger, so this adds no box to the layout and nothing between the canvas

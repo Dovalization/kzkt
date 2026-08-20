@@ -338,9 +338,9 @@ describe("sharing management", () => {
  * The traffic model is not part of the Design (invariant 4) and has no command,
  * so a change to it has nothing pending — which used to mean it went through
  * `saveDesign`'s no-history path and rewrote the whole record, `design` column
- * included. In a room that column may already carry a peer's previewed command,
- * and making it durable here would leave it in the row with no log entry behind
- * it (`docs/MILESTONE-17.md`, step 10).
+ * included. Two tabs are enough to make that lose an edit: the one saving a
+ * workload writes back whatever design it last read, over whatever the other
+ * has since committed.
  */
 describe("saving the workload on its own", () => {
   it("writes the workload and leaves the design exactly as it was", async () => {

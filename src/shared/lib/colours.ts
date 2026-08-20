@@ -4,10 +4,10 @@ import type { Severity } from "@/registry/rule";
 /**
  * What colour means what, as theme tokens rather than values.
  *
- * Nothing here holds a colour any more. A status, a severity, a badge level and
- * a person's cursor each name a token, and the two halves of the app resolve
- * that name their own way: the frame hands the browser a `var()` or wears a
- * Tailwind class, `render/theme.ts` hands Pixi an integer.
+ * Nothing here holds a colour any more. A status, a severity and a badge level
+ * each name a token, and the two halves of the app resolve that name their own
+ * way: the frame hands the browser a `var()` or wears a Tailwind class,
+ * `render/theme.ts` hands Pixi an integer.
  *
  * That split is the point. This file used to hold 31 integers for the canvas
  * while `globals.css` held 23 hex strings for the frame, the two matched by
@@ -48,12 +48,7 @@ export type Tone =
   | "status-queueing"
   | "status-shedding"
   | "status-saturated"
-  | "status-down"
-  | "cursor-1"
-  | "cursor-2"
-  | "cursor-3"
-  | "cursor-4"
-  | "cursor-5";
+  | "status-down";
 
 export const TEXT_TONE: Record<Tone, string> = {
   "status-idle": "text-status-idle",
@@ -62,11 +57,6 @@ export const TEXT_TONE: Record<Tone, string> = {
   "status-shedding": "text-status-shedding",
   "status-saturated": "text-status-saturated",
   "status-down": "text-status-down",
-  "cursor-1": "text-cursor-1",
-  "cursor-2": "text-cursor-2",
-  "cursor-3": "text-cursor-3",
-  "cursor-4": "text-cursor-4",
-  "cursor-5": "text-cursor-5",
 };
 
 export const BACKGROUND_TONE: Record<Tone, string> = {
@@ -76,11 +66,6 @@ export const BACKGROUND_TONE: Record<Tone, string> = {
   "status-shedding": "bg-status-shedding",
   "status-saturated": "bg-status-saturated",
   "status-down": "bg-status-down",
-  "cursor-1": "bg-cursor-1",
-  "cursor-2": "bg-cursor-2",
-  "cursor-3": "bg-cursor-3",
-  "cursor-4": "bg-cursor-4",
-  "cursor-5": "bg-cursor-5",
 };
 
 export const BORDER_TONE: Record<Tone, string> = {
@@ -90,11 +75,6 @@ export const BORDER_TONE: Record<Tone, string> = {
   "status-shedding": "border-status-shedding",
   "status-saturated": "border-status-saturated",
   "status-down": "border-status-down",
-  "cursor-1": "border-cursor-1",
-  "cursor-2": "border-cursor-2",
-  "cursor-3": "border-cursor-3",
-  "cursor-4": "border-cursor-4",
-  "cursor-5": "border-cursor-5",
 };
 
 /**
@@ -110,11 +90,6 @@ export const RING_TONE: Record<Tone, string> = {
   "status-shedding": "ring-status-shedding",
   "status-saturated": "ring-status-saturated",
   "status-down": "ring-status-down",
-  "cursor-1": "ring-cursor-1",
-  "cursor-2": "ring-cursor-2",
-  "cursor-3": "ring-cursor-3",
-  "cursor-4": "ring-cursor-4",
-  "cursor-5": "ring-cursor-5",
 };
 
 /**
@@ -134,48 +109,6 @@ export const mixColour = (from: number, to: number, amount: number): number => {
   };
 
   return channel(16) | channel(8) | channel(0);
-};
-
-/**
- * One colour per person in a room, assigned by connection.
- *
- * **These are not separated from `STATUS_COLOUR` by hue, and cannot be.** That
- * ramp already occupies green, amber, orange, red and violet — most of the warm
- * space — so a set of people-colours that avoided all of it would be reduced to
- * the cyans, which is what the grid and every edge already are. What separates a
- * cursor from a status instead is that it MOVES, it sits where no node is, and
- * it carries a name chip. Hue only has to tell one person from another.
- *
- * Five rather than six for the same reason the status ramp is not eight: a sixth
- * that is nearly a fifth is worse than reuse. Past five, the assignment wraps and
- * the chip is what disambiguates — which is also the honest answer for viewers,
- * who are never told anybody's name (`visibleTo`) and so are always relying on
- * colour alone.
- */
-export const CURSOR_COLOURS = [
-  "cursor-1",
-  "cursor-2",
-  "cursor-3",
-  "cursor-4",
-  "cursor-5",
-] as const satisfies readonly Tone[];
-
-/**
- * Which colour a connection gets — stable for as long as the socket lives, and
- * deliberately keyed on `connectionId` rather than `userId` so one person's two
- * tabs are two cursors you can tell apart.
- *
- * A sum of code points rather than a real hash: the input is a UUID, the output
- * space is five, and nothing here needs avalanche behaviour. It must stay pure
- * and total, because the canvas and the roster both call it and a disagreement
- * would put someone's avatar in one colour and their pointer in another.
- */
-export const cursorColourFor = (connectionId: string): Tone => {
-  const total = [...connectionId].reduce(
-    (sum, character) => sum + (character.codePointAt(0) ?? 0),
-    0,
-  );
-  return CURSOR_COLOURS[total % CURSOR_COLOURS.length] ?? CURSOR_COLOURS[0];
 };
 
 /**

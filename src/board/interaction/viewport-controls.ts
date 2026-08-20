@@ -9,13 +9,7 @@ import {
   screenRectFrom,
 } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
-import {
-  EMPTY_SELECTION,
-  heldByOthersIn,
-  type InteractionStore,
-  selectEdge,
-  withoutHeldNodes,
-} from "@/board/store";
+import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
 import { nodeById } from "@/design/lookup";
 import { type DesignStore } from "@/design/store";
 
@@ -270,7 +264,7 @@ export function attachViewportControls({
           : undefined;
     if (!target) return;
 
-    const { selection, setSelection, setGesture, locks, selfConnectionId } = interaction.getState();
+    const { selection, setSelection, setGesture } = interaction.getState();
     const outcome = clickOutcome(
       target,
       design.getState().design,
@@ -279,7 +273,6 @@ export function attachViewportControls({
       projector().unprojectGround(point),
       // One key per gesture, so the whole drag is one history entry.
       crypto.randomUUID(),
-      heldByOthersIn(locks, selfConnectionId),
     );
     setSelection(outcome.selection);
     if (outcome.gesture) setGesture(outcome.gesture);
@@ -436,26 +429,11 @@ export function attachViewportControls({
           )
         : [];
 
-    /*
-     * A marquee skips what somebody else is holding, QUIETLY.
-     *
-     * `setSelection` gates too, and would say so — right for a click, wrong
-     * here: dragging a rectangle over a busy board is not an attempt to edit
-     * the one node inside it that is taken, and a toast per held node would be
-     * noise. Filtered first so the gate has nothing left to announce.
-     */
-    const { locks, selfConnectionId } = interaction.getState();
-    setSelection(
-      withoutHeldNodes(
-        {
-          nodes: new Set([...gesture.base.nodes, ...inside]),
-          edges: gesture.base.edges,
-          groups: gesture.base.groups,
-        },
-        locks,
-        selfConnectionId,
-      ).selection,
-    );
+    setSelection({
+      nodes: new Set([...gesture.base.nodes, ...inside]),
+      edges: gesture.base.edges,
+      groups: gesture.base.groups,
+    });
   };
 
   const onWheel = (event: WheelEvent) => {

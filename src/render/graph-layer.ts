@@ -5,9 +5,6 @@ import { statusBadgeGroupsFor } from "@/board/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
 import {
   cardBodyLayout,
-  headerBandBounds,
-  HOLDER_MARK_RADIUS,
-  holderMarkCentre,
   nodeBounds,
   rectCentre,
   stackDepth,
@@ -19,7 +16,7 @@ import {
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { BADGE_LEVEL_COLOUR, cursorColourFor, STATUS_COLOUR } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
 import { PALETTE, themeColour } from "./theme";
@@ -59,13 +56,6 @@ const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): b
 
   return true;
 };
-
-/** Who is holding a node, resolved before it crosses the seam. */
-export interface HeldNode {
-  connectionId: string;
-  /** Empty when the reader may not be told who this is — a viewer sees colour only. */
-  initials: string;
-}
 
 export interface RenderableNode {
   id: string;
@@ -151,12 +141,6 @@ interface CardContext {
   isConnecting: boolean;
   /** The worst finding naming this node, or nothing on a design it never fired on. */
   finding: Finding | undefined;
-  /**
-   * Who ELSE is editing it. Never this client's own hold — you are not shown to
-   * yourself, the same way the roster leaves you out and the server drops your
-   * own cursor echo.
-   */
-  held: HeldNode | undefined;
 }
 
 /**
@@ -176,7 +160,6 @@ export const renderNodes = (
   hoveredNode: string | undefined,
   isConnecting: boolean,
   nodeFindings: ReadonlyMap<string, Finding>,
-  heldNodes: ReadonlyMap<string, HeldNode>,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -216,7 +199,6 @@ export const renderNodes = (
       isAddressed: selected || hoveredNode === renderable.id,
       isConnecting,
       finding: nodeFindings.get(renderable.id),
-      held: heldNodes.get(renderable.id),
     });
   });
 };
@@ -225,7 +207,7 @@ const drawCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, replicas }: RenderableNode,
-  { selected, isAddressed, isConnecting, finding, held }: CardContext,
+  { selected, isAddressed, isConnecting, finding }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -252,27 +234,6 @@ const drawCard = (
 
   if (traceRect(graphics, projector, card)) {
     graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
-  }
-
-  /*
-   * Held by somebody: tint the band above the rule, and mark the corner.
-   *
-   * Under the rule and the row's own contents, so the numbers stay readable —
-   * this says who is touching the node, not what it says.
-   */
-  if (held) {
-    if (traceRect(graphics, projector, headerBandBounds(position))) {
-      graphics.fill({ color: themeColour(cursorColourFor(held.connectionId)), alpha: 0.22 });
-    }
-
-    // And a filled disc off the corner, which `renderLabels` writes the
-    // holder's initials into. Outlined in the field colour for the same
-    // reason a cursor is: it can sit over anything.
-    const centre = projector.project(holderMarkCentre(position));
-    graphics
-      .circle(centre.x, centre.y, Math.max(4, HOLDER_MARK_RADIUS * scale))
-      .fill({ color: themeColour(cursorColourFor(held.connectionId)) })
-      .stroke({ color: PALETTE.field, width: Math.max(1, 1.5 * scale) });
   }
 
   // The rule under the count, separating the one editable value from the readings.

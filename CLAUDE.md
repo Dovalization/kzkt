@@ -49,6 +49,7 @@ a number against reality.
 | `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
 | `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. Built, at the gate.                  |
 | `docs/MILESTONE-20.md`  | Phase 20 in detail — multiplayer comes out. Closed.                                             |
+| `docs/MILESTONE-21.md`  | Phase 21 in detail — the document forgets the room. Closed.                                     |
 | `docs/MILESTONE-22.md`  | Phase 22 in detail — the engine moves into a package. Scoped, not started.                      |
 | `docs/MILESTONE-23.md`  | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
 | `docs/scoping/`         | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |

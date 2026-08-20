@@ -1258,6 +1258,35 @@ its only consumer was the deleted cursor layer.
 Phase 21, deliberately: this phase deletes a feature, and that one is surgery on the two
 hottest stores in the app, where a regression in undo must not be attributable to either.
 
+### Phase 21 — the document forgets the room
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-21.md`.
+
+The surface Phase 20 left inert: `locks` nothing populated, a `pendingRemote` queue nothing
+enqueued to, a held-node tint drawn from a permanently empty map. Roughly 1,400 lines out of
+the two stores, the reconciler, the renderer and the palette, and 47 tests with them.
+
+It is the defect `CLAUDE.md` already names. The pitched camera's `pitch` and `yaw` were
+deleted rather than pinned because "a field nobody can change is state that misleads"; every
+field here had become exactly that.
+
+**`rejection` lost its discriminant, not just its second arm.** Its own comment argued for
+the union shape on the grounds that one arm names a holder and the other has nobody to name
+— reasoning entirely about having two arms. With one, `reason: "read-only"` is a check no
+reader can fail, so it collapsed to `{ occurrence: number } | null`.
+
+The palette's own claim got exercised. `Tone` lost five members, and because
+`TEXT_TONE`/`BACKGROUND_TONE`/`BORDER_TONE`/`RING_TONE` are plain `Record<Tone, string>`, the
+compiler named all twenty entries rather than a grep finding nineteen.
+
+Two things the scoping pass had wrong. `headerBandBounds` was listed as surviving because it
+was "used elsewhere"; its only consumer was the held branch. And the gating was described as
+living in `selectNodes`, but `click-target.ts` threaded `heldByOthers` through three
+functions of its own — a group refusing to drag when one member was held, a multi-selection
+filtering the held out of its move.
+
+`rebasedPatch` is untouched, with its caller and its tests, for the third phase running.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

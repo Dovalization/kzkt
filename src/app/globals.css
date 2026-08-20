@@ -55,7 +55,7 @@
  * So the names all survive -- `bg-secondary` still says something `bg-muted`
  * does not, and `themeColour` resolves an alias chain to the same integer -- but
  * there is one place to change each colour. What stayed distinct stayed on
- * purpose: the chrome's depth steps, the two prose tiers, the cursor identities.
+ * purpose: the chrome's depth steps, and the two prose tiers.
  */
 :root {
   --background: #0c0e1a;
@@ -222,16 +222,6 @@
   --status-down: #8b5cf6;
 
   /*
-   * Cursor identity, assigned by connection. Five, so a sixth person repeats a
-   * colour rather than reaching for one nobody chose.
-   */
-  --cursor-1: #ff79c6;
-  --cursor-2: #ffa657;
-  --cursor-3: #f2e05e;
-  --cursor-4: #5ee89b;
-  --cursor-5: #b388ff;
-
-  /*
    * `--font-*-loaded` comes from `next/font` in `layout.tsx`, which mints a
    * hashed family name at build time -- so it cannot be written here directly.
    * The system stack stays behind it as the tail: a face that fails to load
@@ -305,11 +295,6 @@
   --color-status-down: var(--status-down);
 
   /* Cursor identity, so a roster avatar and a pointer wear one class. */
-  --color-cursor-1: var(--cursor-1);
-  --color-cursor-2: var(--cursor-2);
-  --color-cursor-3: var(--cursor-3);
-  --color-cursor-4: var(--cursor-4);
-  --color-cursor-5: var(--cursor-5);
 
   /*
    * The step below `text-xs`, for the two places that need one: an avatar's

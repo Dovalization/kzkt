@@ -22,31 +22,6 @@ export interface DirtySet {
 }
 
 /**
- * The nodes a command CLAIMS, for locking — deliberately not the nodes it
- * dirties, and node-scoped rather than covering edges and groups.
- * `docs/MILESTONE-17.md`, step 5, has why on both counts.
- */
-export const claimedNodesOf = (command: Command): string[] => {
-  switch (command.op) {
-    case "addNode":
-      // Nobody can be holding an id that did not exist a moment ago, but it is
-      // claimed all the same — the next command about it should find it yours.
-      return [command.node.id];
-    case "removeNode":
-    case "setParam":
-    case "unsetParam":
-    case "setReplicas":
-    case "move":
-    case "unsetLayout":
-      return [command.nodeId];
-    case "batch":
-      return [...new Set(command.commands.flatMap(claimedNodesOf))];
-    default:
-      return [];
-  }
-};
-
-/**
  * Both halves of one walk: a separate `dirtyFor` would traverse the command a
  * second time and have to be kept in agreement by hand, and the symptom of
  * drift — a stale screen — reads as a renderer bug rather than a reducer one.

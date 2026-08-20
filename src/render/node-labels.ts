@@ -2,19 +2,14 @@ import { Text } from "pixi.js";
 
 import { bodyRowsFor, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-frame";
-import {
-  cardBodyLayout,
-  holderMarkCentre,
-  meterReadingAnchor,
-  stepperLayout,
-} from "@/board/node-geometry";
+import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
 import { PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
 
-import type { HeldNode, RenderableNode } from "./graph-layer";
+import type { RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
 
 /**
@@ -44,14 +39,6 @@ export interface NodeLabels {
    * exactly when the eye is on the card.
    */
   rows: { label: Text; value: Text }[];
-  /**
-   * The initials in the holder's mark, hidden unless somebody else is editing.
-   *
-   * Pooled with the rest rather than built when a lock arrives: a lock arrives
-   * exactly when the eye is on the node, which is the worst moment to build a
-   * `Text` — the same argument the eleven above are pooled for.
-   */
-  holder: Text;
 }
 
 const body = (fill: number, size: number) =>
@@ -73,16 +60,6 @@ const buildLabels = (): NodeLabels => {
       style: { fill: PALETTE.labelDim, fontFamily: themeFont(), fontSize: TEXT_SIZE.nodeName },
     }),
     meter: body(PALETTE.label, TEXT_SIZE.nodeMeter),
-    // Dark on a bright disc, like the badge glyphs and the cursor chip.
-    holder: new Text({
-      text: "",
-      style: {
-        fill: PALETTE.errorGlyph,
-        fontFamily: themeFont(),
-        fontSize: TEXT_SIZE.holderInitials,
-        fontWeight: "700",
-      },
-    }),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
      * from the four below it: `replicas` is the one value on the card you can change,
@@ -142,7 +119,6 @@ export const renderLabels = (
   projector: Projector,
   renderables: RenderableNode[],
   /** Who is holding each node — never this client itself. */
-  heldNodes: ReadonlyMap<string, HeldNode>,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -170,22 +146,6 @@ export const renderLabels = (
     if (!existing) {
       container.addChild(...everyText(labels));
       pool.set(renderable.id, labels);
-    }
-
-    /*
-     * The initials in the holder's mark, which `renderNodes` drew the disc for.
-     *
-     * Empty for a viewer, who is told nobody's name — the disc's colour is all
-     * they get, which is also all their cursor carries.
-     */
-    const held = heldNodes.get(renderable.id);
-    labels.holder.visible = held !== undefined && held.initials !== "";
-    if (held && held.initials !== "") {
-      labels.holder.text = held.initials;
-      const centre = projector.project(holderMarkCentre(renderable.position));
-      labels.holder.anchor.set(0.5);
-      labels.holder.position.set(centre.x, centre.y);
-      labels.holder.scale.set(Math.max(0.6, projector.scaleAt(renderable.position)));
     }
 
     const { position } = renderable;
@@ -273,6 +233,5 @@ const everyText = (labels: NodeLabels): Text[] => [
   labels.name,
   labels.replicas,
   labels.meter,
-  labels.holder,
   ...labels.rows.flatMap(({ label, value }) => [label, value]),
 ];

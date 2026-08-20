@@ -184,8 +184,7 @@ interface Seeded {
  *
  * A selection is not a prop anywhere — the board sets it from a pointer event,
  * and the inspector reads it. A story has no pointer, so it reaches the store
- * the same way the board does. `setSelection` is filtered by `withoutHeldNodes`,
- * which is a no-op here: a story joins no room, so nothing is ever locked.
+ * the same way the board does.
  */
 function Seed({
   nodeId,
