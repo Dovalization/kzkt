@@ -229,26 +229,27 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 
 ### The spine
 
-| #   | Phase                                            | Size | Depends on                    |
-| --- | ------------------------------------------------ | ---- | ----------------------------- |
-| 19  | the file format, which is public API             | L    | —                             |
-| 20  | multiplayer comes out                            | L    | —                             |
-| 21  | the document forgets the room                    | M    | 20                            |
-| 22  | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
-| 23  | `kzkt check`, and the engine ships               | L    | 22                            |
-| 29  | the forge identity — tokens, scopes, refresh     | S    | — (additive)                  |
-| 30  | the forge port, and a repo you can read          | M    | 19, 29                        |
-| 31  | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
-| 32  | a session edits on a branch                      | L    | 31                            |
-| 33  | a checkpoint is a commit somebody wrote          | M    | 32                            |
-| 34  | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
-| 35  | designs leave the table                          | L    | 34                            |
-| 36  | Postgres goes, and the container with it         | M    | 35, 25, 26, 27                |
-| 37  | the panel reads git                              | M    | 33, 31                        |
-| 38  | propose from the canvas, and the PR answers back | L    | 19, 23, 31, 32                |
-| 39  | a conflict is two designs you can run            | L    | 38                            |
-| 42  | design and infra in one pull request             | S    | 38, 41                        |
-| 43  | the forge port grows its second adapter          | L    | 38                            |
+| #    | Phase                                            | Size | Depends on                    |
+| ---- | ------------------------------------------------ | ---- | ----------------------------- |
+| 19   | the file format, which is public API             | L    | —                             |
+| 20   | multiplayer comes out                            | L    | —                             |
+| 21   | the document forgets the room                    | M    | 20                            |
+| 22   | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
+| 23   | `kzkt check`, and the engine ships               | L    | 22                            |
+| 29   | the forge identity — tokens, scopes, refresh     | S    | — (additive)                  |
+| 29.5 | a second forge, and the flow that connects it    | M    | 29                            |
+| 30   | the forge port, and a repo you can read          | M    | 19, 29.5                      |
+| 31   | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
+| 32   | a session edits on a branch                      | L    | 31                            |
+| 33   | a checkpoint is a commit somebody wrote          | M    | 32                            |
+| 34   | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
+| 35   | designs leave the table                          | L    | 34                            |
+| 36   | Postgres goes, and the container with it         | M    | 35, 25, 26, 27                |
+| 37   | the panel reads git                              | M    | 33, 31                        |
+| 38   | propose from the canvas, and the PR answers back | L    | 19, 23, 31, 32                |
+| 39   | a conflict is two designs you can run            | L    | 38                            |
+| 42   | design and infra in one pull request             | S    | 38, 41                        |
+| 43   | the forge port grows its second adapter          | L    | 38                            |
 
 ### Runs in parallel
 
