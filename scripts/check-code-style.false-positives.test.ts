@@ -57,6 +57,40 @@ export const NOTE = 1;
     expect(findingsFor(repoRoot, "CS013")).toEqual([]);
   });
 
+  it("keeps the English word `any`, which is not an assertion", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/auth/notice.tsx",
+      `
+export function Notice() {
+  return (
+    <p>
+      Signs in as any address, with no password. The options are: any of them.
+    </p>
+  );
+}
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS001")).toEqual([]);
+  });
+
+  it("still catches an assertion that resembles it", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/loose.ts",
+      `
+export const widen = (value: unknown) => value as any;
+export const also = (value: any) => value;
+export const inList: any[] = [];
+`.trim(),
+    );
+
+    expect(findingsFor(repoRoot, "CS001")).toHaveLength(3);
+  });
+
   it("keeps a reference that resolves, however the writer spelled the root", () => {
     const repoRoot = createRepo();
     writeRepoFile(repoRoot, "src/registry/yaml.ts", "export const YAML = 1;");

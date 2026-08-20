@@ -1673,7 +1673,16 @@ const codeShapeRules: Rule[] = [
           file,
           "CS001",
           "error",
-          (line) => /\bas\s+any\b|:\s*any\b/.test(line),
+          // The negative lookahead is what keeps this off ENGLISH. `as any`
+          // and `: any` are followed by punctuation or a line end in a type
+          // position, and by a noun in a sentence — so "signs in as any
+          // address" in JSX text is prose, not an assertion. `lineFindings`
+          // already skips comments; JSX text is not a comment, and this rule's
+          // own header calls a false positive here the worst kind.
+          //
+          // The one real construct it gives up is `as any as T`, which is a
+          // double assertion and CS002's to catch.
+          (line) => /\bas\s+any\b(?!\s+[a-z])|:\s*any\b(?!\s+[a-z])/.test(line),
           "Avoid `any`; use `unknown`, a schema, or a narrow type.",
         ),
       ),

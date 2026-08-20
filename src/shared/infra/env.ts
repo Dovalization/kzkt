@@ -35,6 +35,14 @@ import { z } from "zod";
  */
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /**
+   * Arms the local-development sign-in, which is an authentication bypass.
+   *
+   * Deliberately a second condition rather than trusting `NODE_ENV` alone:
+   * that variable is one a preview deploy or a container default can get
+   * wrong, and this one nobody sets by accident. `dev-sign-in.ts` has the rest.
+   */
+  DEV_SIGN_IN: z.literal("1").optional(),
   // Long enough that a placeholder like "changeme" cannot pass. Auth.js signs
   // session JWTs with this, so a weak value is a forgeable session.
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional(),
@@ -73,6 +81,7 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID,
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
+    DEV_SIGN_IN: process.env.DEV_SIGN_IN,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_EMAIL_FROM: process.env.RESEND_EMAIL_FROM,
   });

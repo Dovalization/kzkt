@@ -3,7 +3,10 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { signInWithGitHub } from "@/app/actions";
+import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { Button } from "@/components/ui/button";
+import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
+import { env } from "@/shared/infra/env";
 
 import type { Metadata } from "next";
 
@@ -62,7 +65,12 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           phase after it assumes a forge identity, and an account with none can
           do nothing the product offers. "Try a scenario without signing in"
           stood here too, and stopped being true when Phase 26 put scenarios
-          behind the gate. */}
+          behind the gate.
+
+          What replaced the link's one useful side effect is below, and only in
+          local development: two sessions without two GitHub accounts. */}
+      {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
+
       <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
         Back to the menu
       </Link>

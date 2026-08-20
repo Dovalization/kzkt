@@ -1,8 +1,11 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
 
 import authConfig from "@/shared/infra/auth.config";
+import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
+import { env } from "@/shared/infra/env";
 import { credentialFrom, ForgeCredential, SignedInAccount } from "@/shared/infra/forge-identity";
 import { refreshCredential } from "@/shared/infra/forge-session";
 import { getPrisma } from "@/shared/infra/prisma";
@@ -32,8 +35,49 @@ import type { User } from "next-auth";
  * so it is only as fresh as the token. That is fine for an owner check and
  * wrong for anything that needs live user state.
  */
+/**
+ * Signing in as anybody, in local development only.
+ *
+ * Declared here rather than in `auth.config.ts` for the reason the magic link
+ * was: it reaches Prisma, and the edge config `proxy.ts` builds from cannot.
+ * The magic link's structural slot, taken by the thing that replaced its one
+ * genuinely useful side effect — two sessions without two GitHub accounts.
+ *
+ * **The guard is `devSignInEnabled`, and it is the whole of it.** When that is
+ * false the provider is not in the list at all, so there is nothing to reach
+ * rather than something that refuses. `tests/dev-sign-in.test.ts` exhausts it;
+ * what no test here can reach is this one line of wiring, which is why the
+ * decision lives in a module that is not stubbed.
+ *
+ * `authorize` upserts because the adapter does not run for this provider — a
+ * credentials sign-in never creates a `User` row on its own, and without one
+ * `token.sub` would name nothing and every ownership check would compare
+ * against a stranger.
+ */
+const developerProviders = devSignInEnabled(env)
+  ? [
+      Credentials({
+        id: "dev",
+        name: "Local development",
+        credentials: { email: { label: "Email", type: "email" } },
+        authorize: async (raw) => {
+          const parsed = DeveloperEmail.safeParse(raw?.["email"]);
+          if (!parsed.success) return null;
+
+          const email = parsed.data;
+          return getPrisma().user.upsert({
+            where: { email },
+            update: {},
+            create: { email, name: developerNameFrom(email) },
+          });
+        },
+      }),
+    ]
+  : [];
+
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
+  providers: [...authConfig.providers, ...developerProviders],
   adapter: PrismaAdapter(getPrisma()),
   session: { strategy: "jwt" },
   callbacks: {

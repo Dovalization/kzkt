@@ -22,9 +22,27 @@ unconfigured the link prints to the dev console, "which is how you sign in as a 
 account with no second GitHub account". Verifying the owner/editor/viewer split needs two
 sessions, and that was how you got one.
 
-Nothing replaces it. A second GitHub account is the honest answer, and it is what a real
-deployment has anyway. Worth noting that Phase 27 retires sharing entirely, so the thing the
-trick existed to test is itself on the way out.
+**It is replaced, deliberately** — a second GitHub account is a poor answer to a
+local-development problem, and this cost was not worth paying. `DEV_SIGN_IN=1` arms a
+credentials provider that signs in as any address with no password.
+
+It is an authentication bypass and it is treated as one. Three things guard it:
+
+- **`NODE_ENV === "development"`, an allow-list rather than the `!== "production"` idiom
+  used elsewhere in this repo.** A fourth value somebody adds — a `staging` — arms a
+  deny-list silently and leaves an allow-list alone. It is off under `test` too, where
+  nothing needs it and an armed bypass is one more thing a suite could lean on.
+- **An explicit opt-in**, because `NODE_ENV` is what a preview deploy or a container default
+  gets wrong. Enabling a bypass should be something a person did on purpose.
+- **The decision lives in `shared/infra/dev-sign-in.ts`, not in `auth.ts`**, which is stubbed
+  wholesale in tests. A bypass whose guard cannot be tested is a bypass with no guard;
+  `tests/dev-sign-in.test.ts` exhausts all nine environments and exactly one is armed.
+
+The form says what it is on its face rather than in a comment, so meeting it on a deployed
+site reads as alarming immediately.
+
+Phase 27 retires sharing entirely, so the thing the trick existed to test is on the way out —
+but two identities is worth having regardless, and it now costs one environment variable.
 
 ## Settled at scoping
 
