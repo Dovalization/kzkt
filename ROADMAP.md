@@ -1446,7 +1446,7 @@ works across a reload with no account and both halves fail here. It is not the l
 mode Phase 9 killed, and the milestone says why at length, because from a distance they look
 alike.
 
-The refresh rules live in `forge-identity.ts` rather than in the `jwt` callback, because
+The refresh rules live in `git-provider-identity.ts` rather than in the `jwt` callback, because
 `tests/stubs/auth.ts` replaces `@/shared/infra/auth` wholesale — anything with a decision in
 it written there is untestable by construction.
 
@@ -1455,6 +1455,49 @@ left every test passing, because `undefined - 60000` is `NaN` and `NaN <= now` i
 behaviour was right by accident. `isStale` is three refusals now rather than one expression
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
+
+### Phase 29.5 — a second Git provider, and the flow that connects it
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-29.5.md`.
+
+Phase 29 gave the app one credential: the one you signed in with. That conflates **who you
+are** with **where your work goes**, and the motivating case is ordinary rather than exotic —
+a repository moving from GitHub to GitLab, both live until the cutover. A user holds a SET of
+connections now, keyed by `${gitProvider}:${host}`.
+
+**The host is half the key, and that is the part it is easy to get wrong.** Two connections
+can both be `gitlab` and be different servers — and both can be `github` too, because GitHub
+Enterprise Server answers at `https://<host>/api/v3` on infrastructure the customer runs. The
+arc had filed reachability as a GitLab problem; it is not, and `api.github.com` is a default
+rather than a constant.
+
+**Connecting is not signing in**, so the OAuth round trip is ours. `signIn(provider)` would
+replace the identity rather than add a connection, and Auth.js's account-linking goes through
+the adapter's `Account` table this arc deletes. That makes the `state` parameter ours to get
+right: it is the whole CSRF defence, and a callback accepted without one is an attacker's
+authorization written into somebody else's session. Signed rather than merely `httpOnly`,
+because a sibling subdomain can toss a cookie that `httpOnly` does nothing about. Three
+mutations — the nonce comparison, the signature, the cross-provider replay check — each fail
+a test.
+
+**One connection cannot be removed: the one you signed in with.** Disconnecting it would
+leave a session whose identity provider it can no longer talk to. Reconnecting it is allowed
+and keeps its origin, so an expired identity connection is repaired through the ordinary flow
+without becoming removable.
+
+Four things the build found that scoping did not. A connection set on the JWT **dies with the
+session** — named as the cost of having no store rather than discovered later. `withConnection`
+took a typed object, so the host schema's normalisation never ran and `GitHub.com` would have
+been a second connection to one server. A refusal slug spelled `unknown-forge` in the route
+and `unknown-provider` in the page rendered **no message at all**, which is now a build error.
+And `revalidatePath` cannot show the result of a session write: `unstable_update` writes the
+new cookie onto the response, while the revalidation re-renders against the cookie the browser
+sent — disconnect worked and the row stayed.
+
+**"Forge" was retired here.** It is the term of art and it is jargon. `GitProvider` in code,
+"Git provider" in prose, and never spelled bare — Auth.js already owns "provider", and the two
+vocabularies overlap on GitHub and nowhere else. `docs/GIT-NATIVE.md` has the rule; milestone
+docs written before this one keep the old word, because they are the record.
 
 ### Phase 26 — a scenario attempt dies with the tab, and needs an account first
 

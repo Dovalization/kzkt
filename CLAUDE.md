@@ -52,6 +52,10 @@ a number against reality.
 | `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                     |
 | `docs/MILESTONE-22.md`    | Phase 22 in detail — the engine moves into a package. Closed.                                   |
 | `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
+| `docs/MILESTONE-25.md`    | Phase 25 in detail — the magic link retires. Closed.                                            |
+| `docs/MILESTONE-26.md`    | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                |
+| `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                |
+| `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.            |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
@@ -142,7 +146,7 @@ disagreement, it's rework.
 - **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
 - **Auth.js v5** with one provider — GitHub — and **Prisma 7** over Postgres. Every design
   lives here for now; see invariant 12. A magic link over Resend was the second way in and
-  retired with Phase 25, because every phase after it assumes a forge identity. Two
+  retired with Phase 25, because every phase after it assumes a Git provider identity. Two
   consequences survive it. `allowDangerousEmailAccountLinking` is ON, deliberately: it is
   the migration path for accounts that arrived by link, and its name is about the
   pre-registration attack rather than about two verified claims to one address
@@ -340,6 +344,12 @@ matches nothing enforces nothing, silently.
   **Decisions go in the docs**, not beside the code: a decision written twice drifts, and the
   copy in the source is the one that rots. `code-style.md`, "Prefer Self-Documenting Code",
   has the audit that settled this
+- **`GitProvider`, never a bare `provider`.** GitHub and GitLab are `gitProvider` in code
+  and "Git provider" in prose; Auth.js's own notion — GitHub, the OIDC issuer, the developer
+  bypass — is `authProviderId`. The two overlap on GitHub and nowhere else, and a bare
+  `provider` variable is the ambiguity this spelling exists to remove. "Forge" was the word
+  until 2026-08-20 and is retired; milestone docs written before then keep it, deliberately,
+  because they are the record. `docs/GIT-NATIVE.md`
 - Hit-testing in world space, not through Pixi's event tree
 - Before touching the renderer, read `docs/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file

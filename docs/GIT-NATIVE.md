@@ -19,7 +19,7 @@ reconnect replay is a rebase with conflict detection.
 
 The fork that followed — git as mental model over Postgres, or git as the actual
 substrate — was decided for the substrate: **designs are files in real repos, and the
-forge's branches, PRs and permissions are THE branches, PRs and permissions.** Every
+provider's branches, PRs and permissions are THE branches, PRs and permissions.** Every
 decision below flows from that call.
 
 ## The decision set
@@ -28,7 +28,7 @@ decision below flows from that call.
 
 | Decision                                                                                                   | Reasoning, in one line                                                                                              |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Git is the substrate.** Designs are files in the user's GitHub/GitLab repo                               | Not a metaphor; the forge drives collaboration, review and history                                                  |
+| **Git is the substrate.** Designs are files in the user's GitHub/GitLab repo                               | Not a metaphor; the provider drives collaboration, review and history                                               |
 | **Deployment lands via GitOps delegation** — design change + manifest patch in one PR, Argo/Flux converges | Automatic deployment with zero credential custody; rungs 3–4 (KZKT holding cloud credentials) deferred indefinitely |
 | **The CI gate is the wedge** — findings as checks, solve-diff as a review comment                          | The one thing no adjacent tool can copy without building a solver first                                             |
 | **Open source everything** — the whole tool, not open-core                                                 | The CI gate gave open-sourcing the product reason it lacked; IaC culture reads what gates its builds                |
@@ -40,11 +40,11 @@ decision below flows from that call.
 | Decision                                                                                                                     | Consequence                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Forge account required; magic link retires**                                                                               | GitHub OAuth (then GitLab) is the identity                                                                                                                                                                                                                                                                                                                     |
-| **The canvas comes before the forge** _(added 2026-08-20)_                                                                   | A signed-in user reaches the board immediately, on a design that lives in the browser session until "Save to a repository" gives it a home. Needs no invariant-12 change: its own test asks whether the tool works across a reload with no account, and both halves fail. `docs/MILESTONE-29.md`                                                               |
+| **The canvas comes before the provider** _(added 2026-08-20)_                                                                | A signed-in user reaches the board immediately, on a design that lives in the browser session until "Save to a repository" gives it a home. Needs no invariant-12 change: its own test asks whether the tool works across a reload with no account, and both halves fail. `docs/MILESTONE-29.md`                                                               |
 | **Everything migrates to repos** — no app-hosted mode survives                                                               | Invariant 12 reverses a second time; see below                                                                                                                                                                                                                                                                                                                 |
-| **Drafts, shape A — AMENDED 2026-08-20: the forge is your disk, and you bring the disk**                                     | The repository is one the user picks or creates; **KZKT never creates one**. Auto-provisioning needs `administration: write` on the App, which reads at install time as "can create and delete your repositories" — the alarming prompt an App was chosen to avoid. "Push" is still a retarget. Shape B (KZKT-hosted git bundles) stays deferred, not rejected |
+| **Drafts, shape A — AMENDED 2026-08-20: the provider is your disk, and you bring the disk**                                  | The repository is one the user picks or creates; **KZKT never creates one**. Auto-provisioning needs `administration: write` on the App, which reads at install time as "can create and delete your repositories" — the alarming prompt an App was chosen to avoid. "Push" is still a retarget. Shape B (KZKT-hosted git bundles) stays deferred, not rejected |
 | **Postgres deleted.** Prisma, `compose.yaml`, `pnpm dev:up`, the test database, the migrations — all of it                   | JWT sessions with no Auth.js adapter; a thin KV layer remains for App refresh tokens, webhook dedupe, and a rebuildable designs-index cache                                                                                                                                                                                                                    |
-| **Multiplayer deleted.** Presence, cursors, locks, relay, the realtime route, the local realtime server, and Redis with them | One concurrency model — git's. The forge is the collaboration layer. It was live for nobody (`REDIS_URL` unset in production). The reconnect-replay machinery survives, repurposed as the branch-moved-externally refresh                                                                                                                                      |
+| **Multiplayer deleted.** Presence, cursors, locks, relay, the realtime route, the local realtime server, and Redis with them | One concurrency model — git's. The provider is the collaboration layer. It was live for nobody (`REDIS_URL` unset in production). The reconnect-replay machinery survives, repurposed as the branch-moved-externally refresh                                                                                                                                   |
 
 ### Destinations — a design's home is a set, not a repository _(added 2026-08-20)_
 
@@ -64,7 +64,7 @@ different requirement.
   copies.
 - **Mirrors are best-effort, and never block a save.** Dual writes are not atomic, so
   something has to be the truth. Requiring both makes every save as reliable as your least
-  reliable forge — the wrong trade exactly during a migration, when the new one is the one
+  reliable provider — the wrong trade exactly during a migration, when the new one is the one
   you trust least. A mirror's state is shown separately and never reported as success.
 - **A mirror write is fast-forward-only.** If somebody committed directly to it, stop
   mirroring and say so. Losing a direct commit to a migration tool is unrecoverable in a way
@@ -74,31 +74,53 @@ different requirement.
 - **Zero destinations is a design with no remote**, durable in the browser. It is also what
   makes the first run good — the alternative puts an OAuth consent screen in front of the
   canvas.
-- **The forge you sign in with is connected from that moment**, so nobody is asked to connect
-  a forge they just logged in with. Connected is not the same as usable: a GitHub App
+- **The provider you sign in with is connected from that moment**, so nobody is asked to connect
+  a provider they just logged in with. Connected is not the same as usable: a GitHub App
   authorises (identity) and installs (repositories) in two separate consents, and only the
   first happens at sign-in. A connection therefore carries a CAPABILITY — `identity` or
   `repos` — and "connected, no repositories yet" is the honest first state rather than "not
   connected". `docs/MILESTONE-29.5.md`.
 
 Consequence for Phase 29, which assumed one credential: `token.forge` becomes a keyed set,
-refresh becomes per-forge, and **connecting a second forge is not a sign-in** — Auth.js
+refresh becomes per-provider, and **connecting a second provider is not a sign-in** — Auth.js
 models account-linking through the adapter's `Account` table, which this arc deletes, so that
-OAuth round trip becomes ours to run. That is the piece to design before repo-connect is built
-on it.
+OAuth round trip becomes ours to run. **Built 2026-08-20**, as `token.gitProviders` keyed by
+`${gitProvider}:${host}`, with the round trip and its `state` in `shared/infra/connect-state.ts`.
+
+### "Forge" is retired as vocabulary _(decided 2026-08-20)_
+
+The word above used to be **forge** — the term of art for GitHub, GitLab, Gitea and their
+kind. It is precise and it is insider jargon: a reader who has not met it cannot guess it,
+and this arc's own documents are the first thing somebody reads. **`GitProvider` replaces it
+everywhere in code, and "Git provider" in prose.**
+
+Spelled as two words joined, never bare, and that is the load-bearing half. **Auth.js already
+owns the word "provider"** — GitHub, an OIDC issuer and the developer bypass are all
+"providers" to it, and `account.provider` is a field this code reads. The two vocabularies
+overlap on GitHub and nowhere else: GitLab is a Git provider nobody signs in with here, and
+an IdP is a sign-in provider with no repositories behind it. So ours is always `gitProvider`,
+Auth.js's is always `authProviderId`, and a bare `provider` variable appears nowhere.
+
+That overlap is also the mechanism rather than only a hazard: an Auth.js provider id that
+parses as a `GitProvider` is one, which is how `signInConnection` decides without keeping a
+list of names in step with the provider list.
+
+**Milestone documents before this one keep the old word**, deliberately — they are the record
+of what was decided when, and rewriting them would make the record say something it did not.
+Read "forge" there as "Git provider".
 
 ### Identity is pluggable; entitlement is somebody else's _(added 2026-08-20)_
 
 Drawn from how this works in a real enterprise rather than from first principles: sign-in via
 Okta, access to each app requested through SailPoint sitting in the Okta dashboard, approval
 flows and self-service owned there, and **the applications themselves knowing none of it**.
-An engineer requests access to the forge, to the app, and to the network as three separate
+An engineer requests access to the provider, to the app, and to the network as three separate
 things, and each application only ever sees the result.
 
 Three consequences, and the third is the one that keeps this small.
 
-- **Identity is not the forge.** Phase 29.5 already separates who you are from where your
-  work goes, so an OIDC identity with zero forge connections is an expressible state rather
+- **Identity is not the provider.** Phase 29.5 already separates who you are from where your
+  work goes, so an OIDC identity with zero provider connections is an expressible state rather
   than a special case — it is a user whose designs are local until they connect one.
   **Built 2026-08-20**, as generic OIDC over an `issuer` rather than a provider per vendor.
 - **Entitlement is a claim to read, not a workflow to build.** Built with it: an optional
@@ -117,7 +139,7 @@ Three consequences, and the third is the one that keeps this small.
   entitlement lives, which is what central identity exists to prevent.
 
 These cluster with self-hosting rather than standing alone: the customer who wants Okta is
-the customer whose forge is behind their own boundary. If it is ever scoped, it is scoped as
+the customer whose provider is behind their own boundary. If it is ever scoped, it is scoped as
 one thing.
 
 ### The format — public API, designed first
@@ -142,10 +164,10 @@ one thing.
   and the CLI. No clones, no git binary, no hosted repos.
 - **The write primitive is `commit({ branch, changes[] })`, never blobs → trees → refs.**
   _(Added 2026-08-19.)_ GitHub's Git Data API can write git objects individually; **GitLab
-  has no object-write API at all.** So plumbing must not leak above the forge port, or the
+  has no object-write API at all.** So plumbing must not leak above the provider port, or the
   second adapter cannot implement the first one's interface. Everywhere this document said
-  "the forge's Git Data API", read "one atomic commit call".
-- **A repository is `{ forge, projectPath }`, not `{ owner, repo }`.** GitLab projects nest
+  "the provider's Git Data API", read "one atomic commit call".
+- **A repository is `{ gitProvider, projectPath }`, not `{ owner, repo }`.** GitLab projects nest
   arbitrarily deep, so a two-part identifier is a GitHub assumption. It also makes the
   draft repo a port method rather than a string template.
 - **The write budget is roughly 500 requests per hour, not 5,000.** GitHub's primary limit
@@ -171,17 +193,17 @@ one thing.
   clones", and every part of that was wrong. `refs/notes/*` is not in the default fetch
   refspec, so it does NOT survive a clone; GitHub has not rendered notes since 2014 and
   exposes no notes API, which contradicts the very next bullet about putting things where
-  the forge shows them; GitLab has no notes support at all, so notes could never be in the
+  the provider shows them; GitLab has no notes support at all, so notes could never be in the
   "design to the intersection" set the GitLab adapter needs; and a notes write costs four
   or five extra requests per checkpoint against a budget far smaller than assumed. A
-  tracked file beats it on all four: zero extra requests, visible on both forges, survives
+  tracked file beats it on all four: zero extra requests, visible on both Git providers, survives
   a clone unconditionally, and no shared ref for concurrent sessions to serialise on.)_
-- **Comments are forge review comments.** Id-keyed YAML makes node ↔ file-line
+- **Comments are provider review comments.** Id-keyed YAML makes node ↔ file-line
   mapping possible, so a thread on a node renders in KZKT anchored to the node and on
-  the forge anchored to the diff. One comment store, theirs.
-- **The forge port exists from day one.** GitHub adapter first (App + Checks API);
+  the provider anchored to the diff. One comment store, theirs.
+- **The provider port exists from day one.** GitHub adapter first (App + Checks API);
   GitLab second, self-hosted included (a base-URL config, and disproportionately
-  where paying enterprises are). Design to the intersection, decorate per-forge —
+  where paying enterprises are). Design to the intersection, decorate per-provider —
   GitHub check annotations, GitLab code-quality artifacts.
 - **Rules become API.** `kzkt check` pins engine and registry versions in its output,
   so a CI failure is attributable to our rule changes or their design changes, never
@@ -198,7 +220,7 @@ one thing.
 - **The hybrid** (native engine, git mirror) — recommended and overruled; the mirror
   keeps two sources of truth, which is the sync-bug factory the substrate avoids.
 - **Closed CLI or server-side checks** — a black box gating builds fights IaC
-  culture; server checks add availability coupling and exclude self-hosted forges.
+  culture; server checks add availability coupling and exclude self-hosted Git providers.
 - **AGPL everything** — enterprises blanket-ban AGPL in CI, which lands the friction
   exactly on the adoption wedge. **Apache everything** — zero protection for the
   hosted product. The split takes both halves' strengths.
@@ -206,7 +228,7 @@ one thing.
   killed with the magic link itself.
 - **Keeping multiplayer alongside branching** — two answers to "what happens when two
   people edit." Figma-with-branching is the complicated hybrid; the editor's answer —
-  single-player tool, forge collaboration — is one model, and it is the grammar KZKT
+  single-player tool, provider collaboration — is one model, and it is the grammar KZKT
   already borrows everywhere else.
 - **Deploy rungs 3–4** (KZKT applies with credentials; KZKT as control plane) —
   deferred indefinitely, revisit only on real user pull, and only re-argued on the
@@ -243,7 +265,7 @@ one thing.
 
 ## What happens to shipped phases
 
-- **Phase 14** (permissions, sharing) — replaced by forge repo access. Anyone-can-
+- **Phase 14** (permissions, sharing) — replaced by provider repo access. Anyone-can-
   propose via forks is the open-source contribution model for architecture.
 - **Phase 16** (persisted history) — survives, translated: git log for checkpoints,
   the tracked `.kzkt/log/` file for the command log, the panel reading both.
@@ -275,9 +297,9 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 | 21   | the document forgets the room                    | M    | 20                            |
 | 22   | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
 | 23   | `kzkt check`, and the engine ships               | L    | 22                            |
-| 29   | the forge identity — tokens, scopes, refresh     | S    | — (additive)                  |
-| 29.5 | a second forge, and the flow that connects it    | M    | 29                            |
-| 30   | the forge port, and a repo you can read          | M    | 19, 29.5                      |
+| 29   | the provider identity — tokens, scopes, refresh  | S    | — (additive)                  |
+| 29.5 | a second provider, and the flow that connects it | M    | 29                            |
+| 30   | the provider port, and a repo you can read       | M    | 19, 29.5                      |
 | 31   | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
 | 32   | a session edits on a branch                      | L    | 31                            |
 | 33   | a checkpoint is a commit somebody wrote          | M    | 32                            |
@@ -288,21 +310,21 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 | 38   | propose from the canvas, and the PR answers back | L    | 19, 23, 31, 32                |
 | 39   | a conflict is two designs you can run            | L    | 38                            |
 | 42   | design and infra in one pull request             | S    | 38, 41                        |
-| 43   | the forge port grows its second adapter          | L    | 38                            |
+| 43   | the provider port grows its second adapter       | L    | 38                            |
 
 ### Runs in parallel
 
 These have no place on the spine and should be picked up whenever there is capacity.
 
-| #   | Phase                                            | Size | Ready after | Notes                                                                            |
-| --- | ------------------------------------------------ | ---- | ----------- | -------------------------------------------------------------------------------- |
-| 24  | the gate speaks GitLab's dialect                 | S    | 23          | A CI-job artifact, no forge API. Also answers Phase 23's "is SARIF alone enough" |
-| 25  | the magic link retires                           | S    | —           | Removes the adapter's only structural requirement                                |
-| 26  | a scenario attempt dies with the tab             | S    | —           |                                                                                  |
-| 27  | sharing retires, and a design is one person's    | M    | 21          | ~950 lines                                                                       |
-| 28  | a node remembers where it came from              | M    | 22          | Touches the importers, which nothing else in the arc does                        |
-| 40  | a thread hangs on a node, and lives on the forge | M    | 38          | Needs Phase 19's position map INVERTED — feed that back while 19 is unbuilt      |
-| 41  | a proven fix, written back as a patch            | M–L  | 28          | See the deploy note below                                                        |
+| #   | Phase                                               | Size | Ready after | Notes                                                                               |
+| --- | --------------------------------------------------- | ---- | ----------- | ----------------------------------------------------------------------------------- |
+| 24  | the gate speaks GitLab's dialect                    | S    | 23          | A CI-job artifact, no provider API. Also answers Phase 23's "is SARIF alone enough" |
+| 25  | the magic link retires                              | S    | —           | Removes the adapter's only structural requirement                                   |
+| 26  | a scenario attempt dies with the tab                | S    | —           |                                                                                     |
+| 27  | sharing retires, and a design is one person's       | M    | 21          | ~950 lines                                                                          |
+| 28  | a node remembers where it came from                 | M    | 22          | Touches the importers, which nothing else in the arc does                           |
+| 40  | a thread hangs on a node, and lives on the provider | M    | 38          | Needs Phase 19's position map INVERTED — feed that back while 19 is unbuilt         |
+| 41  | a proven fix, written back as a patch               | M–L  | 28          | See the deploy note below                                                           |
 
 ### The ordering trap, and why Demolition II is six phases
 
@@ -348,7 +370,7 @@ now does.
   a poor pair, which is why Phase 20 deleted `redis.ts` outright rather than re-pointing it.
   `docs/MILESTONE-29.md`.
 - **Whether magic-link accounts can be migrated at all.** They own designs, Auth.js links
-  accounts by provider, and they have no forge identity. There may be no path, in which case
+  accounts by provider, and they have no provider identity. There may be no path, in which case
   the answer is an explicit data-loss decision rather than an oversight.
 - ~~**Which token the App uses.**~~ — **resolved 2026-08-20: both, split by what they act
   AS.** A user-to-server token for anything acting as the USER — reading and writing designs,
@@ -362,22 +384,22 @@ now does.
   repository the user can reach. An App is installed per repository. And as the scoping note
   predicted, it dissolved the KV question above. `docs/MILESTONE-29.md`.
 
-- **Invariant 12's interim text.** Phases 30–35 have forge writes while Postgres is still the
+- **Invariant 12's interim text.** Phases 30–35 have provider writes while Postgres is still the
   home. Two homes at once is the hybrid the arc rejected, and there is no wording for the
   transition.
 - ~~**Whether `DesignDiff.impact` should exist.**~~ — **no; deleted 2026-08-19.** Phase 38
   composes structure and impact where it renders them, as `design-diff.tsx` already does.
   Embedding a solved block in the structural differ would make `design/diff.ts` import the
   solver's types for a field only a UI assembles.
-- **A self-hosted forge is usually unreachable from a Vercel-hosted app, and this is not a
+- **A self-hosted provider is usually unreachable from a Vercel-hosted app, and this is not a
   GitLab problem.** _(Widened 2026-08-20 from field experience.)_ GitHub Enterprise Server is
   equally self-hosted and equally behind a customer's network boundary, and it answers at
-  `https://<host>/api/v3` rather than `api.github.com`. So **no forge host is a constant**,
-  and the forge port must carry a base URL from its first commit rather than gaining one when
+  `https://<host>/api/v3` rather than `api.github.com`. So **no provider host is a constant**,
+  and the provider port must carry a base URL from its first commit rather than gaining one when
   GitLab arrives.
 
-  It also makes the reachability problem a property of the DEPLOYMENT rather than of a forge:
-  if either forge can sit behind a boundary, a hosted KZKT serves that customer for neither,
+  It also makes the reachability problem a property of the DEPLOYMENT rather than of a provider:
+  if either provider can sit behind a boundary, a hosted KZKT serves that customer for neither,
   and self-hosted KZKT stops being an enterprise nicety and becomes the only shape that
   works. Still unscoped, and now clearly clustered — see the entitlement entry below.
 
@@ -390,7 +412,7 @@ now does.
 ## Open, deliberately
 
 - **Drafts shape B** (KZKT-hosted bundles) — the upgrade trigger is draft latency or
-  forge-pollution actually biting, not a schedule.
+  provider-pollution actually biting, not a schedule.
 - ~~**The `kzkt` npm name**~~ — checked 2026-08-19, unregistered. Claimed in Phase 23.
 - ~~**Scenario attempts' new home**~~ — **resolved: scenarios stay loadable, attempts
   become session-only.** The picker and the seeded designs survive and grading stays
