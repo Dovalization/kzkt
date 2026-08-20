@@ -43,6 +43,21 @@ const schema = z.object({
    * wrong, and this one nobody sets by accident. `dev-sign-in.ts` has the rest.
    */
   DEV_SIGN_IN: z.literal("1").optional(),
+  /**
+   * Single sign-on, as generic OIDC rather than a named vendor.
+   *
+   * All-or-nothing: with the first three unset there is no provider, no button
+   * and nothing for an individual to read past — which is how this stays
+   * invisible on a deployment that is one person. `shared/infra/sso.ts` has
+   * the rest, including why entitlement is read here and never decided here.
+   */
+  SSO_ISSUER: z.string().url("SSO_ISSUER must be the issuer URL").optional(),
+  SSO_CLIENT_ID: z.string().min(1).optional(),
+  SSO_CLIENT_SECRET: z.string().min(1).optional(),
+  /** What the button says. Deployments call their own SSO their own name. */
+  SSO_NAME: z.string().min(1).optional(),
+  /** Narrows an IdP application that fronts more than one audience. */
+  SSO_REQUIRED_GROUP: z.string().min(1).optional(),
   // Long enough that a placeholder like "changeme" cannot pass. Auth.js signs
   // session JWTs with this, so a weak value is a forgeable session.
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional(),
@@ -82,6 +97,11 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
     DEV_SIGN_IN: process.env.DEV_SIGN_IN,
+    SSO_ISSUER: process.env.SSO_ISSUER,
+    SSO_CLIENT_ID: process.env.SSO_CLIENT_ID,
+    SSO_CLIENT_SECRET: process.env.SSO_CLIENT_SECRET,
+    SSO_NAME: process.env.SSO_NAME,
+    SSO_REQUIRED_GROUP: process.env.SSO_REQUIRED_GROUP,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_EMAIL_FROM: process.env.RESEND_EMAIL_FROM,
   });

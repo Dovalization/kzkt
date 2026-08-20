@@ -9,6 +9,7 @@ import { env } from "@/shared/infra/env";
 import { credentialFrom, ForgeCredential, SignedInAccount } from "@/shared/infra/forge-identity";
 import { refreshCredential } from "@/shared/infra/forge-session";
 import { getPrisma } from "@/shared/infra/prisma";
+import { isEntitled } from "@/shared/infra/sso";
 
 import type { User } from "next-auth";
 
@@ -81,6 +82,22 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(getPrisma()),
   session: { strategy: "jwt" },
   callbacks: {
+    /**
+     * The only gate this app applies, and it applies it to one provider.
+     *
+     * Entitlement is the identity layer's — an IdP will not issue tokens for a
+     * user the application is not assigned to, so the common case is already
+     * decided before anything reaches here. `SSO_REQUIRED_GROUP` covers the one
+     * that is not: an IdP application fronting more than one audience.
+     *
+     * The rule is `isEntitled`, in `sso.ts`, because this module is stubbed
+     * wholesale in tests — a gate whose decision cannot be tested is a gate
+     * nobody has checked.
+     */
+    signIn({ account, profile }) {
+      if (account?.provider !== "sso") return true;
+      return isEntitled(profile, env.SSO_REQUIRED_GROUP);
+    },
     /**
      * The adapter writes the user row, but a JWT session never reads it back —
      * so without this the id never reaches `session.user.id`, and every

@@ -48,9 +48,12 @@ GitLab's API is Phase 43.
 
 ### A connection is keyed by forge AND host
 
-`github` is not a key. Self-hosted GitLab is the whole reason: two connections can both be
-`gitlab` and be different servers, and `docs/GIT-NATIVE.md` already notes that self-hosted is
-"disproportionately where paying enterprises are".
+`github` is not a key. Two connections can both be `gitlab` and be different servers — and
+**both can be `github` too**, which is the part it is easy to get wrong. GitHub Enterprise
+Server is not `api.github.com`; it answers at `https://<host>/api/v3` on infrastructure the
+customer runs. So a host is not a GitLab quirk to be handled once GitLab arrives. It is the
+NORM for the enterprise the arc says it is chasing, on either forge, and `api.github.com` is
+a default rather than a constant.
 
 So the key is `${forge}:${host}` — `github:github.com`, `gitlab:gitlab.com`,
 `gitlab:git.acme.com`. The hosted forges get their canonical host rather than a special case,

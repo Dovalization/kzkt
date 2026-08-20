@@ -87,6 +87,39 @@ models account-linking through the adapter's `Account` table, which this arc del
 OAuth round trip becomes ours to run. That is the piece to design before repo-connect is built
 on it.
 
+### Identity is pluggable; entitlement is somebody else's _(added 2026-08-20)_
+
+Drawn from how this works in a real enterprise rather than from first principles: sign-in via
+Okta, access to each app requested through SailPoint sitting in the Okta dashboard, approval
+flows and self-service owned there, and **the applications themselves knowing none of it**.
+An engineer requests access to the forge, to the app, and to the network as three separate
+things, and each application only ever sees the result.
+
+Three consequences, and the third is the one that keeps this small.
+
+- **Identity is not the forge.** Phase 29.5 already separates who you are from where your
+  work goes, so an OIDC identity with zero forge connections is an expressible state rather
+  than a special case — it is a user whose designs are local until they connect one.
+  **Built 2026-08-20**, as generic OIDC over an `issuer` rather than a provider per vendor.
+- **Entitlement is a claim to read, not a workflow to build.** Built with it: an optional
+  required group, checked in the `signIn` callback. Most deployments will not set it, because
+  an IdP does not issue tokens for a user the application is not assigned to — the gate is
+  already upstream, and this covers only an IdP application fronting several audiences.
+- **It is invisible to everyone else, and that is the mechanism rather than a policy.** With
+  no issuer configured there is no provider and no button, so an individual never learns
+  single sign-on exists here. It also means **this is the first candidate for the paid
+  boundary** the entry below leaves open: SSO is per-DEPLOYMENT configuration already, so
+  drawing a team tier around it later needs no change to how it works.
+- **The request-and-approval flow is NOT the app's.** Rebuilding it inside KZKT means
+  rebuilding SailPoint badly, and it needs durable non-Design state — permitted by invariant
+  12, which bans Design data rather than all data, and still a database the demolition just
+  removed. An app that answers "should this person have access?" itself is one more place
+  entitlement lives, which is what central identity exists to prevent.
+
+These cluster with self-hosting rather than standing alone: the customer who wants Okta is
+the customer whose forge is behind their own boundary. If it is ever scoped, it is scoped as
+one thing.
+
 ### The format — public API, designed first
 
 - **Id-keyed maps** in the file serialization, derived from `canonicalDesignForm`
@@ -336,8 +369,18 @@ now does.
   composes structure and impact where it renders them, as `design-diff.tsx` already does.
   Embedding a solved block in the structural differ would make `design/diff.ts` import the
   solver's types for a field only a UI assembles.
-- **Self-hosted GitLab is usually unreachable from a Vercel-hosted app.** "Where the paying
-  enterprises are" therefore points at a self-hosted KZKT, which nothing in the arc scopes.
+- **A self-hosted forge is usually unreachable from a Vercel-hosted app, and this is not a
+  GitLab problem.** _(Widened 2026-08-20 from field experience.)_ GitHub Enterprise Server is
+  equally self-hosted and equally behind a customer's network boundary, and it answers at
+  `https://<host>/api/v3` rather than `api.github.com`. So **no forge host is a constant**,
+  and the forge port must carry a base URL from its first commit rather than gaining one when
+  GitLab arrives.
+
+  It also makes the reachability problem a property of the DEPLOYMENT rather than of a forge:
+  if either forge can sit behind a boundary, a hosted KZKT serves that customer for neither,
+  and self-hosted KZKT stops being an enterprise nicety and becomes the only shape that
+  works. Still unscoped, and now clearly clustered — see the entitlement entry below.
+
 - **The commit cadence.** 500 ms autosave becomes 10–30 seconds; invariant 12 v3 blocks the
   obvious local-buffer fix. The loss window is a product decision.
 - **Two YAML writers with opposite contracts.** Phase 19 is deliberately not

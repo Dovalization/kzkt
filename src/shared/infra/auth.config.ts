@@ -2,6 +2,7 @@ import GitHub from "next-auth/providers/github";
 
 import { env } from "@/shared/infra/env";
 import { FORGE_SCOPES } from "@/shared/infra/forge-identity";
+import { ssoConfigFrom } from "@/shared/infra/sso";
 
 import type { NextAuthConfig } from "next-auth";
 
@@ -39,6 +40,37 @@ if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
  * needs an adapter and this config deliberately has none — see the comment on
  * it there.
  */
+/**
+ * Present only when a deployment configures it, which is the whole of how this
+ * stays out of an individual's way: no issuer, no provider, no button.
+ *
+ * Here rather than in `auth.ts` — unlike the magic link that used to live
+ * there, an OIDC provider needs no adapter, so `proxy.ts`'s edge instance can
+ * carry it like it carries GitHub.
+ *
+ * No `allowDangerousEmailAccountLinking`, deliberately, and the asymmetry with
+ * GitHub is the point: that flag is defensible there because GitHub returns a
+ * VERIFIED primary address. A generic OIDC provider's `email` claim is only as
+ * trustworthy as whoever configured the IdP, and this code cannot know. Signing
+ * in both ways therefore makes two accounts, which is the safe failure — and
+ * the deployment this is for has one identity provider and never meets it.
+ */
+const ssoProviders = (() => {
+  const sso = ssoConfigFrom(env);
+  if (!sso) return [];
+
+  return [
+    {
+      id: "sso",
+      name: sso.name,
+      type: "oidc" as const,
+      issuer: sso.issuer,
+      clientId: sso.clientId,
+      clientSecret: sso.clientSecret,
+    },
+  ];
+})();
+
 export default {
   providers: [
     /**
@@ -77,6 +109,7 @@ export default {
        */
       allowDangerousEmailAccountLinking: true,
     }),
+    ...ssoProviders,
   ],
   pages: { signIn: "/sign-in" },
 } satisfies NextAuthConfig;

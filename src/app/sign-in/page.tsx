@@ -2,11 +2,12 @@ import Link from "next/link";
 
 import { z } from "zod";
 
-import { signInWithGitHub } from "@/app/actions";
+import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { Button } from "@/components/ui/button";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
+import { ssoConfigFrom } from "@/shared/infra/sso";
 
 import type { Metadata } from "next";
 
@@ -45,6 +46,7 @@ interface SignInPageProps {
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
   const callbackUrl = parsed.success ? parsed.data.callbackUrl : undefined;
+  const sso = ssoConfigFrom(env);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
@@ -60,6 +62,16 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           Continue with GitHub
         </Button>
       </form>
+
+      {/* Only on a deployment that configured one. An individual never learns
+          that single sign-on is a thing this app has. */}
+      {sso && (
+        <form action={signInWithSso.bind(null, callbackUrl ?? "/")}>
+          <Button type="submit" variant="outline" className="w-full">
+            Continue with {sso.name}
+          </Button>
+        </form>
+      )}
 
       {/* The magic link was the second way in and retired with Phase 25 — every
           phase after it assumes a forge identity, and an account with none can

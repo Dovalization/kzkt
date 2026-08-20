@@ -15,6 +15,16 @@ export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
   await signIn("github", { redirectTo });
 }
 
+/**
+ * Sign in through the deployment's own identity provider.
+ *
+ * Reachable only when one is configured — with no issuer there is no provider
+ * and the page renders no button, so this is unreachable rather than refusing.
+ */
+export async function signInWithSso(redirectTo = "/"): Promise<void> {
+  await signIn("sso", { redirectTo });
+}
+
 export async function signOutOfAccount(): Promise<void> {
   await signOut({ redirectTo: "/" });
 }
