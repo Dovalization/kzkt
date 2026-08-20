@@ -113,7 +113,7 @@ decision below flows from that call.
   ambiguously either. Rule and solver changes become semver events — the existing
   sign-off discipline, promoted to contract.
 - **CI failure policy**: errors fail the build, warnings annotate, configurable.
-  Confirmed as the default; specified in `docs/MILESTONE-20.md`, including where
+  Confirmed as the default; specified in `docs/MILESTONE-23.md`, including where
   suppression lives — a config file, not a comment in the design YAML.
 
 ## Rejected, and why
@@ -276,7 +276,7 @@ now does.
 
 - **Drafts shape B** (KZKT-hosted bundles) — the upgrade trigger is draft latency or
   forge-pollution actually biting, not a schedule.
-- ~~**The `kzkt` npm name**~~ — checked 2026-08-19, unregistered. Claimed in Phase 20.
+- ~~**The `kzkt` npm name**~~ — checked 2026-08-19, unregistered. Claimed in Phase 23.
 - ~~**Scenario attempts' new home**~~ — **resolved: scenarios stay loadable, attempts
   become session-only.** The picker and the seeded designs survive and grading stays
   live; the submitted attempt dies with the tab. An `Attempt` holds a design, a workload

@@ -71,7 +71,7 @@ slices. This phase moves what exists rather than anticipating that.
 
 `packages/kzkt/` exists after this phase and is published in the next one. Creating the
 directory, the `package.json` and the licence is this phase's work; claiming the npm name
-and shipping a `bin` is Phase 21's.
+and shipping a `bin` is Phase 23's.
 
 ## Steps
 

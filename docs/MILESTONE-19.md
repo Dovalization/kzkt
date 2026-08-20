@@ -201,7 +201,7 @@ check enforces exactly that claim and no more.
 
 `solve()` takes a `WorkloadSpec`, so a design in a repo that does not carry one is a design
 nothing can check. The alternatives were both worse: refusing to check such designs makes
-Phase 20's gate unusable until repo-connect lands two slices later, and defaulting to an
+Phase 23's gate unusable until repo-connect lands, and defaulting to an
 invented workload grades everyone's architecture against a number they did not choose —
 which is the exact species of fiction the positioning exists to refuse.
 
@@ -227,14 +227,14 @@ there, against the case that actually requires it.
 
 The consequence to carry forward: **inline `# kzkt-disable` suppression is foreclosed for
 v1**, because a suppression the app silently deletes on its next write is worse than no
-suppression at all. Phase 20's config file is therefore the only suppression channel, not
+suppression at all. Phase 23's config file is therefore the only suppression channel, not
 merely the preferred one.
 
 ### The parser retains source positions, before anything reads them
 
 A line and column per value, carried alongside the parsed document.
 
-Nothing in this phase consumes them, which is the whole reason to decide it here. Phase 20
+Nothing in this phase consumes them, which is the whole reason to decide it here. Phase 23
 wants annotations that point at `kzkt/design.yaml:47` rather than at the file, and that is
 most of the difference between a gate a team leaves on and one they mute. Retaining
 positions is cheap while the parser is being written against `yaml`'s Document API and
