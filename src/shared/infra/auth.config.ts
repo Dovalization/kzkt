@@ -1,6 +1,7 @@
 import GitHub from "next-auth/providers/github";
 
 import { env } from "@/shared/infra/env";
+import { FORGE_SCOPES } from "@/shared/infra/forge-identity";
 
 import type { NextAuthConfig } from "next-auth";
 
@@ -39,7 +40,20 @@ if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
  * it there.
  */
 export default {
-  providers: [GitHub],
+  providers: [
+    /**
+     * A GitHub **App**'s client credentials, not an OAuth App's — same OAuth
+     * endpoints, different consent model. An OAuth App that writes to a private
+     * repository needs the `repo` scope, which grants access to every
+     * repository the user can reach; an App is installed per repository and the
+     * user chooses which. `docs/MILESTONE-29.md` has the argument.
+     *
+     * The scopes asked for here are about IDENTITY. What the App may do to a
+     * repository is declared on the App itself and granted at installation,
+     * which is the whole reason this list is as short as it is.
+     */
+    GitHub({ authorization: { params: { scope: FORGE_SCOPES } } }),
+  ],
   pages: {
     signIn: "/sign-in",
     // Where Auth.js lands you after a magic link has been sent, rather than

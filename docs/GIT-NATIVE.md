@@ -187,7 +187,7 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 | 21  | the document forgets the room                    | M    | 20                            |
 | 22  | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
 | 23  | `kzkt check`, and the engine ships               | L    | 22                            |
-| 29  | a forge App, and the KV layer it needs           | M    | — (additive)                  |
+| 29  | the forge identity — tokens, scopes, refresh     | S    | — (additive)                  |
 | 30  | the forge port, and a repo you can read          | M    | 19, 29                        |
 | 31  | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
 | 32  | a session edits on a branch                      | L    | 31                            |
@@ -249,14 +249,30 @@ widening what the importer reads, not building a bigger writer.
 Seven investigations of the code, 2026-08-19. These are questions the arc did not have and
 now does.
 
-- **What backs the KV layer.** Phase 20 deletes Redis; the arc requires a KV one line later
-  and never says what serves it. Two investigators found this independently.
+- ~~**What backs the KV layer.**~~ — **resolved 2026-08-20: nothing, because nothing needs
+  it yet.** The reason given for it was "App refresh tokens", and that dissolves — the token
+  rides the encrypted JWT, which is already `strategy: "jwt"`, already server-only (no
+  `SessionProvider`, no `useSession` anywhere in the app), and already durable. The other two
+  reasons are real and belong to later phases: webhook dedupe with the PR slice, the
+  designs-index cache with repo-connect. When the first lands, the direction is Upstash over
+  HTTP rather than `ioredis` over TCP — a Vercel function and a long-lived TCP connection are
+  a poor pair, which is why Phase 20 deleted `redis.ts` outright rather than re-pointing it.
+  `docs/MILESTONE-29.md`.
 - **Whether magic-link accounts can be migrated at all.** They own designs, Auth.js links
   accounts by provider, and they have no forge identity. There may be no path, in which case
   the answer is an explicit data-loss decision rather than an oversight.
-- **Which token the App uses.** Repo creation in a personal namespace is user-to-server;
-  `auth.config.ts` requests no scopes today and `Account.access_token` is stored and read
-  nowhere. This decides whether the App phase needs the KV layer at all.
+- ~~**Which token the App uses.**~~ — **resolved 2026-08-20: both, split by what they act
+  AS.** A user-to-server token for anything acting as the USER — reading and writing designs,
+  commits, PRs — because a commit has to say the user wrote it, which is Phase 16's authored
+  history translated rather than dropped, and an installation token authors as a bot. An
+  installation token for what the App does alone: Checks, webhooks. Only the first is built;
+  the second has no consumer until Checks.
+
+  It also settled the credential itself: **a GitHub App rather than the OAuth App**, because
+  an OAuth App writing to a private repo needs the `repo` scope, which grants every
+  repository the user can reach. An App is installed per repository. And as the scoping note
+  predicted, it dissolved the KV question above. `docs/MILESTONE-29.md`.
+
 - **Invariant 12's interim text.** Phases 30–35 have forge writes while Postgres is still the
   home. Two homes at once is the hybrid the arc rejected, and there is no wording for the
   transition.

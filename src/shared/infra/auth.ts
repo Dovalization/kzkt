@@ -6,6 +6,8 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import authConfig from "@/shared/infra/auth.config";
 import { sendMagicLinkEmail } from "@/shared/infra/email";
 import { env } from "@/shared/infra/env";
+import { credentialFrom, ForgeCredential, SignedInAccount } from "@/shared/infra/forge-identity";
+import { refreshCredential } from "@/shared/infra/forge-session";
 import { getPrisma } from "@/shared/infra/prisma";
 
 import type { User } from "next-auth";
@@ -64,12 +66,46 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
      * so without this the id never reaches `session.user.id`, and every
      * ownership check in Phase C would be comparing against undefined.
      */
-    jwt({ token, user }) {
+    /**
+     * The one place a forge credential enters and stays fresh.
+     *
+     * `account` is present only on the sign-in call, which is the only moment
+     * the provider hands over a token at all. Every request after that arrives
+     * with the credential already on the token, and the job is to notice when
+     * it has gone stale.
+     *
+     * **The rules are in `forge-identity.ts`, not here.** This module is
+     * stubbed wholesale in tests — `tests/stubs/auth.ts` — so anything with a
+     * decision in it would be untestable by construction.
+     */
+    async jwt({ token, user, account }) {
       // `user` is only present on the sign-in call, and its `id` is optional in
       // Auth.js's own types — an adapter is allowed not to supply one.
       if (user?.id) token.sub = user.id;
+
+      if (account) {
+        const parsed = SignedInAccount.safeParse(account);
+        const credential = parsed.success ? credentialFrom(parsed.data) : undefined;
+        // Absent for the magic link, which issues no token and gives its user
+        // no forge identity at all. Left absent rather than marked expired:
+        // there was never a credential to expire.
+        if (credential) token["forge"] = credential;
+        return token;
+      }
+
+      const existing = ForgeCredential.safeParse(token["forge"]);
+      if (!existing.success) return token;
+
+      token["forge"] = await refreshCredential(existing.data, Date.now());
       return token;
     },
+    /**
+     * `session` is Auth.js's CLIENT-facing shape, so the forge credential is
+     * deliberately not on it. Nothing sends a session to the browser today —
+     * there is no `SessionProvider` anywhere — but "nothing does today" is
+     * exactly how a token ends up in a client bundle later, when somebody adds
+     * one for an unrelated reason. Server code reads the JWT instead.
+     */
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
       return session;

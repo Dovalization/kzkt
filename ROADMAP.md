@@ -1357,6 +1357,38 @@ What is not done is `npm publish`: it needs an account this repository does not 
 is the one step nobody should take on somebody's behalf. The artefact exists — plain `node`
 running the bundle from a directory with no KZKT checkout reports a real finding and exits 1.
 
+### Phase 29 — the forge identity
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-29.md`. It settles the two
+questions the scoping pass left open, and one of them dissolves the other exactly as that
+note predicted.
+
+**Which credential: a GitHub App, and two tokens split by what they act AS.** A
+user-to-server token for anything acting as the USER — designs, commits, PRs — because a
+commit has to say the user wrote it, which is Phase 16's authored history translated rather
+than dropped, and an installation token authors as a bot. An installation token for what the
+App does alone: Checks, webhooks, neither of which has a consumer yet.
+
+An App rather than the OAuth App we had, and the deciding argument is the permission prompt:
+an OAuth App writing to a private repository needs `repo`, which grants **every** repository
+the user can reach. An App is installed per repository and the user chooses.
+
+**What backs the KV layer: nothing, because nothing needs it.** The reason the arc gave was
+"App refresh tokens", and the token rides the encrypted JWT instead — already
+`strategy: "jwt"`, already server-only (this app has no `SessionProvider` and no
+`useSession` anywhere), already durable across deploys. The other two reasons are real and
+belong to later phases. **Phase 29 was M and is S.**
+
+The refresh rules live in `forge-identity.ts` rather than in the `jwt` callback, because
+`tests/stubs/auth.ts` replaces `@/shared/infra/auth` wholesale — anything with a decision in
+it written there is untestable by construction.
+
+A mutation survived and was worth chasing: removing the absent-expiry guard from `isStale`
+left every test passing, because `undefined - 60000` is `NaN` and `NaN <= now` is false. The
+behaviour was right by accident. `isStale` is three refusals now rather than one expression
+that happened to work, and the test says plainly that it pins the behaviour and cannot pin
+the guard.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.
