@@ -26,8 +26,6 @@ import { config as loadEnvFile } from "dotenv";
  * failure mode for a suite whose whole job is truncating tables.
  */
 const liveDatabaseUrl = process.env.DATABASE_URL;
-// Captured before the override too, for the identical Redis check further down.
-const liveRedisUrl = process.env.REDIS_URL;
 
 const result = loadEnvFile({ path: ".env.test", override: true });
 if (result.error) {
@@ -75,30 +73,5 @@ if (
 ) {
   throw new Error(
     ".env.test's DATABASE_URL names the same database as .env's. tests/db/**/*.db.test.ts truncate `users`/`design` on every run, which would wipe the database your dev server uses. Point .env.test at a separate database — `pnpm dev:up` creates `kzkt_test` for exactly this. See .env.test.example.",
-  );
-}
-
-/**
- * The same rule for Redis, added the moment `room.db.test.ts` existed.
- *
- * That suite calls `FLUSHDB` in `beforeEach` — the identical shape of hazard,
- * one line of config away from wiping whatever the dev server is holding. Redis
- * numbers its databases rather than naming them, so the check compares the
- * path; `redis://host:6379` and `redis://host:6379/0` are the same database
- * spelled two ways, which is why an empty path normalises to `0`.
- *
- * Written as a guard rather than trusted to a comment because that is exactly
- * what the Postgres one above did not do, once, and it cost real local data.
- */
-const redisDatabaseOf = (url: string): string => new URL(url).pathname.replace(/^\//, "") || "0";
-
-const testRedisUrl = process.env.REDIS_URL;
-
-if (
-  liveRedisUrl !== undefined &&
-  (testRedisUrl === undefined || redisDatabaseOf(liveRedisUrl) === redisDatabaseOf(testRedisUrl))
-) {
-  throw new Error(
-    ".env.test's REDIS_URL selects the same Redis database as .env's, or does not declare one at all. tests/db/room.db.test.ts calls FLUSHDB on every test, which would wipe whatever room state your dev server is holding. Use a different database number — `redis://localhost:6379/1` is what .env.test.example uses.",
   );
 }

@@ -41,22 +41,6 @@ const schema = z.object({
   AUTH_GITHUB_ID: z.string().min(1).optional(),
   AUTH_GITHUB_SECRET: z.string().min(1).optional(),
   DATABASE_URL: z.string().url("DATABASE_URL must be a connection URL").optional(),
-  // Room state for the realtime phase — presence, cursors, locks, and the
-  // replay buffer. Optional on the same client-bundling grounds as the four
-  // above, and genuinely optional besides: with it unset the realtime route
-  // refuses to open a socket and the board is single-player, which invariant 6
-  // requires anyway. Nothing durable lives here (invariant 12).
-  REDIS_URL: z.string().url("REDIS_URL must be a connection URL").optional(),
-  /**
-   * Where the browser opens its room socket, when that is not this app.
-   *
-   * `NEXT_PUBLIC_` because it is read in the browser, and one of only two names
-   * a bundler will substitute there. Set in local dev, where the upgrade cannot
-   * happen inside Next and `pnpm dev:realtime` serves rooms on its own port.
-   * Absent in production, where the client derives `wss://<this host>/api/rooms`
-   * — which is the point of the route being part of the same app.
-   */
-  NEXT_PUBLIC_REALTIME_PORT: z.string().regex(/^\d+$/).optional(),
   // Both optional, and deliberately not validated as a pair: `email.ts` logs
   // an invite to the console instead of sending when either is absent, so
   // local dev never needs a real Resend key.
@@ -89,8 +73,6 @@ const parseEnv = (): Env => {
     AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID,
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
-    REDIS_URL: process.env.REDIS_URL,
-    NEXT_PUBLIC_REALTIME_PORT: process.env.NEXT_PUBLIC_REALTIME_PORT,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_EMAIL_FROM: process.env.RESEND_EMAIL_FROM,
   });

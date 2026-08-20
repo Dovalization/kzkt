@@ -30,10 +30,10 @@ export const proxy = auth((request) => {
    * An API route is refused, not redirected.
    *
    * A redirect to `/sign-in` is a browser-navigation affordance and means
-   * nothing to a caller that is not navigating. The case that found this is the
-   * realtime route: a WebSocket client cannot follow a 307 to an HTML page, so
-   * the upgrade simply hung with no status and no log line — which reads as a
-   * broken route rather than a missing session.
+   * nothing to a caller that is not navigating. Found by a WebSocket client
+   * that could not follow a 307 to an HTML page: the upgrade hung with no
+   * status and no log line, which reads as a broken route rather than a missing
+   * session. That socket is gone; the rule holds for any API caller.
    *
    * The gate itself is unchanged. Every API route still requires an account
    * (invariant 12); only the shape of the refusal differs, and it differs

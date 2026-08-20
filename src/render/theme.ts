@@ -130,7 +130,7 @@ export const waitForTheme = async (): Promise<void> => {
  * Pixi takes a number rather than a class, so these cannot be theme tokens the
  * way the colours are — but they can at least be in one place, which is what
  * this file's own header promised while six literals sat in `node-labels.ts`
- * and `cursor-layer.ts`. Naming them is what let `Design System/Typography`
+ * and the layer beside it. Naming them is what let `Design System/Typography`
  * show the board's scale beside the frame's without copying the numbers into
  * a story, where they would have drifted the moment anybody tuned one.
  *
@@ -147,8 +147,6 @@ export const TEXT_SIZE = {
   nodeMeter: 10,
   /** The initials in a lock holder's mark, knocked out of a bright disc. */
   holderInitials: 8,
-  /** The name chip that travels with someone else's cursor. */
-  cursorChip: 10,
 } as const;
 
 /**

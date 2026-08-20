@@ -35,13 +35,13 @@ describe("isExemptRoute", () => {
 /**
  * Not about WHETHER to refuse — an API route still needs a session — but about
  * the shape of the refusal. A redirect to `/sign-in` is a browser-navigation
- * affordance, and the case that found this was a WebSocket client hanging on a
- * 307 it could not follow.
+ * affordance, and an API client cannot follow one. Found by a WebSocket client
+ * hanging on a 307; that socket is gone and the rule is not about it.
  */
 describe("isApiRoute", () => {
   it("recognises API routes", () => {
     expect(isApiRoute("/api")).toBe(true);
-    expect(isApiRoute("/api/rooms/abc123")).toBe(true);
+    expect(isApiRoute("/api/auth/session")).toBe(true);
   });
 
   it("leaves page routes to the redirect", () => {

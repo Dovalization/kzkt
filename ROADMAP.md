@@ -1197,6 +1197,67 @@ session and never written; a new finding raises the badge and moves nothing, whi
 rather than one of the board's hover panels, so it can be pinned, tabbed to and dismissed —
 which is what put the teaching within reach of a keyboard at all.
 
+### Phase 19 — the file format, which is public API
+
+**Built 2026-08-19/20, at the gate.** Full breakdown in `docs/MILESTONE-19.md`; the format
+itself is `docs/FORMAT.md`, which outlives the milestone and is the thing to read before
+changing what a file says.
+
+A design becomes three files in a directory — `design.yaml`, `layout.yaml`, `workload.yaml` —
+with id-bearing arrays written as **maps keyed by id**, which is the one decision that lets
+plain `git merge` be mostly-correct with no custom driver. It is only safe because of two
+things decided for other reasons: sparse params (invariant 3) make two branches touching one
+node produce disjoint diffs, and ids are UUIDs so two branches adding a node cannot collide.
+Invariants 4 and 5 become file separation, which is the strongest form either has had — you
+can delete a file and watch the design still simulate.
+
+`Design` lost its `id`, the one amendment to the type. It was already dead: every route, link,
+history entry and permission check keys on the Postgres row id. Keeping it would have promoted
+a dead field to load-bearing and brought a failure mode with it — copy a design directory and
+two documents claim to be one design.
+
+Three things the work decided that the scoping had not. **Emission is pinned harder than
+"stable"**, because stable has to mean two libraries agree: `yaml` writes the string `yes`
+unquoted, which a YAML 1.1 reader — most of them outside JavaScript — reads as `true`. **Key
+order is code-unit, not `localeCompare`**, which is locale-sensitive and so cannot be a file
+rule. And **the secret-key check needed two tiers**: a substring match on `key` refuses
+`keySkew`, a real param on a shipped component, and a refusal blocks a save.
+
+Six decisions the spec took beyond the milestone are listed in `docs/FORMAT.md` §12. Two
+questions are open at the gate — a profile's segment override that names nothing, and where
+`discover.ts` belongs, since `src/design/**` is fenced against `node:*` and cannot walk a
+directory at all.
+
+### Phase 20 — multiplayer comes out
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-20.md`.
+
+Presence, live cursors, one editor per node, the WebSocket route, the local realtime server
+and Redis — all deleted. Thirteen files and roughly 3,150 lines of source, nine test files and
+~2,838 lines of tests, four packages, one Docker service. After it, KZKT has **one concurrency
+model**, and `pnpm dev:up` starts Postgres alone.
+
+It could have gone first in the arc; it depends on nothing. It goes before the package move
+because that diff has to read as "files moved, behaviour identical", and deleting a context
+first takes 2,000 lines out of what the move carries.
+
+**The one product decision turned out to be already taken.** The scoping pass called the
+header gap "the one visual decision this slice actually has to take" — what fills the roster's
+slot. `presence-roster.tsx` returns `null` when you are alone, with a comment saying why, so
+the solo layout is the shipped layout and nothing replaces it.
+
+Three claims from the scoping pass did not survive contact. The identity assertion in
+`selection-locks.test.ts` was said to outlive the locks; it is about `withoutHeldNodes`
+returning its input unchanged, and `selectNodes` is a plain constructor with no such property,
+so the file went whole. `CLAUDE.md` was said to carry four false paragraphs; it carries two —
+the Layout tree never listed `realtime/`. And `TEXT_SIZE.cursorChip` was in nobody's list, but
+its only consumer was the deleted cursor layer.
+
+**The lock surface is still there** — `locks`, `selfConnectionId`, `rollbackDenied`,
+`withoutHeldNodes`, the held-node tint — inert, compiling and permanently empty. That is
+Phase 21, deliberately: this phase deletes a feature, and that one is surgery on the two
+hottest stores in the app, where a regression in undo must not be attributable to either.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

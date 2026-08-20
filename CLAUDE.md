@@ -23,7 +23,7 @@ a number against reality.
 | `docs/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, context map, glossary.                       |
 | the context folders     | **Canonical for the schema.** Each context owns its types; there is no barrel.                  |
 | `docs/SCHEMA.md`        | How the schema works and why. Read before changing the types.                                   |
-| `docs/FORMAT.md`        | **The file format, normatively.** Public API. Draft — Phase 19 step 0.                          |
+| `docs/FORMAT.md`        | **The file format, normatively.** Public API — read before changing what a file says.           |
 | `docs/DESIGN.md`        | Product rationale, competitive context, rejected options.                                       |
 | `ROADMAP.md`            | **Sequencing and status.** Phases, and what is locked.                                          |
 | `DEVLOG.md`             | Narrative log, one entry per phase. Written as it happens.                                      |
@@ -47,7 +47,8 @@ a number against reality.
 | `docs/MILESTONE-17.md`  | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
 | `docs/MILESTONE-18.md`  | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
 | `docs/GIT-NATIVE.md`    | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
-| `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. In progress.                         |
+| `docs/MILESTONE-19.md`  | Phase 19 in detail — the file format, which is public API. Built, at the gate.                  |
+| `docs/MILESTONE-20.md`  | Phase 20 in detail — multiplayer comes out. Closed.                                             |
 | `docs/MILESTONE-22.md`  | Phase 22 in detail — the engine moves into a package. Scoped, not started.                      |
 | `docs/MILESTONE-23.md`  | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
 | `docs/scoping/`         | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
@@ -145,22 +146,15 @@ disagreement, it's rework.
   throws `MissingAdapter` without one, and the edge config `proxy.ts` builds from has no
   adapter by design. With Resend unconfigured the link prints to the dev console, which
   is how you sign in as a second account with no second GitHub account
-- **The local backing services are Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
-  serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`)
-  and one Redis for Phase 17's room state. This replaced `prisma exec dev`, whose two
+- **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
+  serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
+  A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced
+  `prisma exec dev`, whose two
   quirks had both leaked into the codebase: it would not host a shadow database, so every
   migration through Phase 16 was hand-written from `prisma migrate diff`, and it did not
   isolate databases by name, so `tests/setup-db.ts` had to compare ports rather than
   database names to know the test suite was not about to truncate the dev data. **Both are
   gone** — `migrate dev` works, and the guard checks the thing it always meant to
-- **Realtime is a WebSocket route on Vercel, and cannot be upgraded locally.**
-  `@vercel/functions`' `experimental_upgradeWebSocket` reads a context the Vercel
-  runtime injects and throws without one, so `next dev` — and `vercel dev`, which
-  shells out to it — cannot open a socket at all. `pnpm dev:realtime` serves the
-  same rooms on port 3100 for local work. **Only the upgrade is duplicated**:
-  presence, ordering, relay, locks and redaction are `realtime/storage/session.ts`
-  and the role is `participantFor`, both shared, because a local server with its
-  own idea of permissions would let you test a model nobody deploys
 - Compressed URL for sharing
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. `globals.css` is the whole

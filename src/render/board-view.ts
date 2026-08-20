@@ -17,7 +17,6 @@ import { type ScreenRect } from "@/board/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { renderBoard } from "./board-layer";
-import { type CursorPool, type RemoteCursor, renderCursors } from "./cursor-layer";
 import { edgeBadges, renderEdges } from "./edge-layer";
 import {
   type HeldNode,
@@ -59,7 +58,6 @@ import type { Finding, SolveResult } from "@/simulation/output";
  * import alias.
  */
 
-export { type RemoteCursor } from "./cursor-layer";
 export { type HeldNode, type PendingConnection } from "./graph-layer";
 
 /**
@@ -135,15 +133,6 @@ export interface BoardViewState {
    * a set of ids is made once, in the layer that owns the document.
    */
   writeSegmentIds: ReadonlySet<string>;
-  /**
-   * Other people's pointers, in world space. Empty when nobody else is here,
-   * which is every scenario, every solo design and every board with no room.
-   *
-   * Resolved upstream like everything else crossing this seam: redaction already
-   * happened at the socket, so a `name` absent here is one this reader is not
-   * entitled to rather than one the renderer chose to withhold.
-   */
-  cursors: readonly RemoteCursor[];
   /**
    * Nodes somebody ELSE is editing, keyed by node id. Resolved upstream, and
    * never containing this client's own holds — you are not shown to yourself.
@@ -236,14 +225,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    */
   const edgeIcons = new Container();
   const overlay = new Graphics();
-  /**
-   * Above everything, the overlay included: a cursor is the one mark on the
-   * board belonging to a person rather than to the document, and a marquee
-   * drawn over somebody's pointer reads as the board having lost them.
-   */
-  const cursors = new Graphics();
-  const cursorLabels = new Container();
-  const cursorPool: CursorPool = new Map();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
   const iconPool = new Map<string, PooledIcon>();
@@ -259,7 +240,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, edges, edgeIcons, nodes, overlay, cursors, cursorLabels);
+  world.addChild(board, groups, edges, edgeIcons, nodes, overlay);
   app.stage.addChild(world);
 
   /**
@@ -288,7 +269,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     criticalEdges: new Set(),
     writeSegmentIds: new Set(),
     hovered: undefined,
-    cursors: [],
     heldNodes: new Map(),
     marquee: undefined,
     isAnimating: () => false,
@@ -476,30 +456,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // recomputing it in both subscriptions plus on every frame of a drag.
       loop.design ? selectionBounds(loop.design, loop.selection) : null,
     );
-    /*
-     * On wall-clock `timestamp`, not `elapsed`.
-     *
-     * `elapsed` advances only while the simulation runs, and cursors have to
-     * move while the board is idle — which is most of the time somebody is
-     * watching you work. Driving the tween off the animation clock would freeze
-     * every remote pointer the moment traffic stopped.
-     */
-    const renderedCursors = renderCursors(
-      cursors,
-      cursorLabels,
-      cursorPool,
-      projector,
-      loop.cursors,
-      timestamp,
-    );
     app.render();
 
-    // The flow, and now a cursor part-way to its newest position — the first
-    // thing since the removed card tween that animates on a paused board, and
-    // the reason `renderCursors` reports back rather than returning void.
-    if (isAnimating || renderedCursors) {
-      requestRender();
-    }
+    if (isAnimating) requestRender();
   };
 
   function requestRender(): void {

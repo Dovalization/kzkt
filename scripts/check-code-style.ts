@@ -1581,7 +1581,6 @@ const COMMENT_PATH_CONTEXTS = new Set([
   "board",
   "components",
   "design",
-  "realtime",
   "registry",
   "render",
   "scenario",

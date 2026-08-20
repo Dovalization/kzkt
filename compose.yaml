@@ -1,4 +1,4 @@
-# The local backing services: one Postgres, one Redis.
+# The local backing service: one Postgres.
 #
 # This replaces `prisma exec dev`, which was two managed servers on two ports —
 # one for the app, one for `pnpm test:db` — and which had two problems a real
@@ -11,7 +11,7 @@
 #
 # One server with three databases is the shape a real Postgres makes safe.
 #
-# `pnpm dev:up` starts both and waits for them to be healthy.
+# `pnpm dev:up` starts it and waits for it to be healthy.
 name: kzkt
 
 services:
@@ -41,26 +41,5 @@ services:
       timeout: 3s
       retries: 30
 
-  redis:
-    # For Phase 17's room state. Upstash in production, and the client is
-    # `ioredis` over TCP rather than `@upstash/redis` over REST
-    # (`docs/MILESTONE-17.md`) — which is what makes a plain Redis a true local
-    # stand-in rather than an approximation needing a REST proxy in front.
-    image: redis:8-alpine
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    # Persisted so a restart does not silently empty the room state mid-debug.
-    # Nothing here is durable data — Postgres holds all of that (invariant 12).
-    volumes:
-      - redis-data:/data
-    command: ["redis-server", "--appendonly", "yes"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
-
 volumes:
   postgres-data:
-  redis-data:

@@ -208,6 +208,5 @@ const BOARD_SIZES = [
   { px: TEXT_SIZE.nodeRow, weight: 700, what: "first figure label" },
   { px: TEXT_SIZE.nodeRow, weight: 400, what: "figure label and value" },
   { px: TEXT_SIZE.nodeMeter, weight: 400, what: "usage meter" },
-  { px: TEXT_SIZE.cursorChip, weight: 700, what: "cursor chip" },
   { px: TEXT_SIZE.holderInitials, weight: 700, what: "lock holder initials" },
 ] as const;

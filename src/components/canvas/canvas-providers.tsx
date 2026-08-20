@@ -4,7 +4,6 @@ import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
 import { FindingsProvider } from "./findings-provider";
 import { InteractionProvider } from "./interaction-provider";
-import { RealtimeProvider } from "./realtime-provider";
 import { SolutionProvider } from "./solution-provider";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -68,22 +67,11 @@ export function CanvasProviders({
   return (
     <DesignProvider scene={scene} isSignedIn={isSignedIn} readOnly={readOnly}>
       <InteractionProvider>
-        {/* Inside BOTH stores it joins up, and outside everything else because
-            presence is not a solve input. It applies relayed commands to the
-            document, and it claims a lock for whatever the selection names —
-            which is what moved it in here from between the two: the lock IS the
-            selection (`docs/MILESTONE-17.md`, step 5), so the seam has to be
-            able to read one and write the other.
-
-            A scenario passes no id and therefore joins no room — its row is
-            scratch state for an attempt, not a shared document. */}
-        <RealtimeProvider designId={scene.name === "design" ? scene.design.id : undefined}>
-          <SolutionProvider>
-            <AttemptProvider isSignedIn={isSignedIn}>
-              <FindingsProvider>{children}</FindingsProvider>
-            </AttemptProvider>
-          </SolutionProvider>
-        </RealtimeProvider>
+        <SolutionProvider>
+          <AttemptProvider isSignedIn={isSignedIn}>
+            <FindingsProvider>{children}</FindingsProvider>
+          </AttemptProvider>
+        </SolutionProvider>
       </InteractionProvider>
     </DesignProvider>
   );

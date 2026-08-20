@@ -47,12 +47,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/**
- * Every slot filled, the way an owner opening a shared document sees it.
- *
- * No `selfUserId`: that slot is the presence roster, and a roster needs a room
- * to have anybody in it. `UI/Avatar` shows what it looks like populated.
- */
+/** Every slot filled, the way an owner opening a shared document sees it. */
 export const FullyDressed: Story = {
   args: {
     share: (

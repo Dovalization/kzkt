@@ -7,7 +7,6 @@ import { FolderOpen, LogOut, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
-import { announceSignOut } from "@/components/auth/session-channel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,7 +46,6 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
       // Before the action, not after: it redirects, so anything queued behind
       // it may never run. Other tabs are signed out the moment the cookie goes
       // either way, so telling them a beat early is the honest order.
-      announceSignOut();
       await signOutOfAccount();
     });
   };

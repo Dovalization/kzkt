@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/toast";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
-import { PresenceRoster } from "./presence-roster";
 
 import type { ReactNode } from "react";
 
@@ -28,11 +27,6 @@ interface WorkspaceHeaderProps {
   history?: ReactNode;
   /** True when the viewer's role is `"viewer"` — see `designRoleFor`. */
   readOnly: boolean;
-  /**
-   * Whose session this is, so `PresenceRoster` can leave them out of the room
-   * it shows. Absent for a scene with no room — a scenario joins none.
-   */
-  selfUserId?: string | undefined;
 }
 
 /**
@@ -69,13 +63,7 @@ interface WorkspaceHeaderProps {
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function WorkspaceHeader({
-  account,
-  share,
-  history,
-  readOnly,
-  selfUserId,
-}: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ account, share, history, readOnly }: WorkspaceHeaderProps) {
   const title = useDocumentTitle();
 
   return (
@@ -105,11 +93,6 @@ export function WorkspaceHeader({
       {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
 
       <div className="ml-auto flex items-center gap-2">
-        {/* Leftmost of the right-hand group, because it is the only thing here
-            that changes on its own — a control moving under the hand reaching
-            for it is worse than one sitting past a list that grew. */}
-        {selfUserId !== undefined && <PresenceRoster selfUserId={selfUserId} />}
-
         <>{history}</>
 
         {/* A viewer sees why they can't edit; an owner/editor sees who else
