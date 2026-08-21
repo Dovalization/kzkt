@@ -51,17 +51,21 @@ interface RepositoryDesignPageProps {
 /**
  * A design that lives in somebody's repository, on the canvas.
  *
- * **Read-only, and not as a permission.** `readOnly` on a Postgres design means
- * "you are a viewer of this document". Here it means something simpler and more
- * absolute: nothing in this phase can write to a provider, so an editable
- * canvas would accept edits it could never make durable. `design-provider.tsx`
- * skips autosave entirely on a read-only store, which is exactly right — there
- * is no sink to skip TO yet. Phase 31 builds one.
+ * **Editable since Phase 31, and the permission behind that is the
+ * installation.** A GitHub App is installed on repositories the user chose,
+ * with `contents: write`, on a consent screen that said so — which is a
+ * stronger designation than anything this app could record, and the reason
+ * there is no second "designate a home" step. `repositories/actions.ts` has the
+ * argument.
  *
- * The `id` on the scene is the design's ADDRESS rather than a row id, and
- * nothing reads it: the only consumer is the autosave effect, which returns
- * before touching it. Making it the address rather than a fabricated cuid means
- * that if something ever does read it, it reads something true.
+ * The `id` on the scene is the design's ADDRESS rather than a row id, and it
+ * stays that way now that the sink no longer reads it at all: a repo-backed
+ * design commits, and `commitDesign` is told where by `scene.design.repository`.
+ * An address is still the honest value for a field something might one day read.
+ *
+ * `headSha` is a STARTING point rather than live state — every commit moves it,
+ * and the committer carries it forward. What this page supplies is the parent
+ * for the first write of the session.
  */
 export default async function RepositoryDesignPage({
   params,
@@ -89,6 +93,10 @@ export default async function RepositoryDesignPage({
   const port = gitProviderFor(connection);
   if (!port) notFound();
 
+  const summary = (await port.listRepositories()).find(
+    (each) => each.repository.projectPath === repository.data.projectPath,
+  );
+
   /*
    * The design and the commit it was read at, together.
    *
@@ -98,22 +106,39 @@ export default async function RepositoryDesignPage({
    * parent Phase 31 will commit against, so the value is the same one the write
    * path needs.
    */
+  const branch = summary?.defaultBranch ?? "HEAD";
   const [opened, head] = await Promise.all([
-    openDesign(port, repository.data, "HEAD", parsedSearch.data.path),
-    port.headOf(repository.data, "HEAD"),
+    openDesign(port, repository.data, branch, parsedSearch.data.path),
+    port.headOf(repository.data, branch),
   ]);
   if (!opened) notFound();
+
+  // A design whose head could not be resolved cannot be committed against, so
+  // it opens read-only rather than accepting edits with nowhere to put them.
+  const canCommit = head !== undefined;
 
   return (
     <Workspace
       account={<AccountPanel />}
-      readOnly
+      readOnly={!canCommit}
       scene={{
         name: "design",
         design: {
           id: `${repository.data.gitProvider}:${repository.data.host}:${repository.data.projectPath}:${parsedSearch.data.path}`,
           design: opened.design,
           workload: opened.workload,
+          ...(head === undefined
+            ? {}
+            : {
+                repository: {
+                  gitProvider: repository.data.gitProvider,
+                  host: repository.data.host,
+                  projectPath: repository.data.projectPath,
+                  designPath: parsedSearch.data.path,
+                  branch,
+                  headSha: head,
+                },
+              }),
         },
       }}
       share={

@@ -9,6 +9,7 @@ import {
 } from "kzkt/design/format/document";
 import { parseDesignText, parseLayoutText, parseWorkloadText } from "kzkt/design/format/text";
 
+import { directoryOf } from "@/git-provider/design-path";
 import { NOT_MODIFIED } from "@/git-provider/port";
 import { scanForDesigns } from "@/git-provider/tree";
 
@@ -135,12 +136,15 @@ export async function openDesign(
   ref: string,
   designPath: string,
 ): Promise<OpenedDesign | undefined> {
-  const directory = designPath.slice(0, designPath.lastIndexOf("/") + 1);
+  // Through the same helper the write path uses, so a design read from a
+  // directory and written back to one cannot disagree about where that is.
+  const directory = directoryOf(designPath);
+  const at = directory === "" ? "" : `${directory}/`;
 
   const [designFile, layoutFile, workloadFile] = await Promise.all([
     port.readFile(repository, ref, designPath),
-    port.readFile(repository, ref, `${directory}${LAYOUT_FILE}`),
-    port.readFile(repository, ref, `${directory}${WORKLOAD_FILE}`),
+    port.readFile(repository, ref, `${at}${LAYOUT_FILE}`),
+    port.readFile(repository, ref, `${at}${WORKLOAD_FILE}`),
   ]);
 
   if (designFile === null || designFile === NOT_MODIFIED) return undefined;

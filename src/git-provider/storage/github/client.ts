@@ -37,6 +37,13 @@ export type GitHubResult<T> =
 export interface GitHubClient {
   get(path: string, options?: { etag?: string | undefined }): Promise<GitHubResult<unknown>>;
   /**
+   * A write. **Every call is one of the 500 an hour** GitHub allows for
+   * content-generating requests — see `docs/MILESTONE-31.md`, where the cadence
+   * arithmetic is per request rather than per commit because an atomic
+   * three-file commit is three of these.
+   */
+  send(method: "POST" | "PATCH", path: string, body: unknown): Promise<GitHubResult<unknown>>;
+  /**
    * Follows `Link: rel="next"` to the end. Every page is a fresh request.
    *
    * `itemsOf` is required rather than optional, and that is the parse: a
@@ -132,6 +139,48 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
   return {
     get,
+
+    async send(method, path, body) {
+      const answer = await fetch(`${base}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${options.accessToken}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "X-GitHub-Api-Version": API_VERSION,
+          "User-Agent": USER_AGENT,
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+      });
+
+      if (isRateLimited(answer.status, answer.headers, now())) {
+        return { outcome: "rate-limited", retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0 };
+      }
+      if (answer.status === 404) return { outcome: "not-found" };
+
+      if (!answer.ok) {
+        /*
+         * The message rather than the status alone, because on a write the two
+         * are not interchangeable: a 422 from a ref update is "somebody else
+         * committed" and a 422 from a tree is a malformed request, and only the
+         * body says which. Read as text so a non-JSON error page cannot throw
+         * on a path that is already failing.
+         */
+        return {
+          outcome: "failed",
+          status: answer.status,
+          message: (await answer.text().catch(() => "")) || answer.statusText,
+        };
+      }
+
+      return {
+        outcome: "ok",
+        data: await answer.json(),
+        etag: undefined,
+        budget: budgetFrom(answer.headers),
+      };
+    },
 
     async getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitHubResult<T[]>> {
       const collected: T[] = [];

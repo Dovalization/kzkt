@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
@@ -17,8 +17,10 @@ import { toast } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
 import { startAutosave } from "@/storage/design/autosave";
 
+import { createCommitter, initialSnapshot } from "./commit-sink";
 import { components, scenarios } from "./registry";
 
+import type { Committer, SyncSnapshot } from "./commit-sink";
 import type { CanvasScene } from "@/app/scenes";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
@@ -34,6 +36,24 @@ import type { ReactNode } from "react";
  * what makes that split possible at all.
  */
 const DesignStoreContext = createContext<DesignStore | null>(null);
+
+/**
+ * Where a repository-backed design stands, and how to commit it now.
+ *
+ * `null` for a design that lives in Postgres, which is what the header reads to
+ * decide whether there is anything to show at all — invariant 12's interim
+ * clause says a design has exactly one home, so exactly one of the two sinks is
+ * running and this is which.
+ */
+export interface RepositorySync {
+  snapshot: SyncSnapshot;
+  /** Commit now with an authored message. Absent while the sink is starting. */
+  checkpoint: (message: string) => Promise<void>;
+  draftMessage: () => string;
+  branch: string;
+}
+
+const RepositorySyncContext = createContext<RepositorySync | null>(null);
 
 declare global {
   interface Window {
@@ -128,6 +148,19 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   const shouldExposeStoreOnWindow = NODE_ENV !== "production";
   const router = useRouter();
 
+  /*
+   * Where a repository-backed design stands with its repository, and the
+   * committer that moves it there.
+   *
+   * Both live here rather than in the sink's own module because the header
+   * reads the first and the checkpoint control calls the second, and both are
+   * rendered inside this provider. A ref for the committer because it is not
+   * render state — nothing about it changes what is drawn.
+   */
+  const home = scene.name === "design" ? scene.design.repository : undefined;
+  const [sync, setSync] = useState(() => initialSnapshot(home?.headSha ?? ""));
+  const committer = useRef<Committer | null>(null);
+
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
     // The seed is the RECORD of how this design got here; `design` above is
@@ -162,9 +195,24 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   useEffect(() => {
     if (scene.name !== "design") return;
 
-    const { design, workload, history } = scene.design;
-    const serverTip = history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0;
-    if (serverTip <= store.getState().persistedThrough) return;
+    const { design, workload, history, repository } = scene.design;
+
+    /*
+     * Two ways to know the document moved somewhere else, because the two homes
+     * count differently.
+     *
+     * Postgres counts log positions, so a newer tip means newer work. A
+     * repository has no log to compare — its history is the git log, and this
+     * client's copy is a commit sha. So for a repo-backed design the test is
+     * whether the head this refresh brought is one this client has not
+     * committed against, which is exactly the `stale` it just recovered from.
+     */
+    const movedElsewhere = repository
+      ? repository.headSha !== committer.current?.basedOn()
+      : (history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0) >
+        store.getState().persistedThrough;
+
+    if (!movedElsewhere) return;
 
     const { replayed, dropped } = store
       .getState()
@@ -177,6 +225,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // Silent when this client had nothing pending: a peer's edit arriving is
     // ordinary, and the relay delivers those without announcement all day. The
     // interruption is owed only when work of YOURS was at stake.
+    // The committer builds its next write on what arrived, and drops whatever
+    // refused before — the refusal was about a parent that is no longer ours.
+    if (repository) committer.current?.rebasedOnto(repository.headSha);
+
     if (dropped.length > 0) {
       toast.add({
         title: `${dropped.length === 1 ? "An edit" : `${dropped.length} edits`} could not be reapplied`,
@@ -235,6 +287,15 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // ever call a Server Action that's going to reject it anyway.
     if (readOnly) return undefined;
 
+    if (scene.name === "design" && scene.design.repository) {
+      const running = createCommitter(store, scene.design.repository, setSync);
+      committer.current = running;
+      return () => {
+        committer.current = null;
+        running.stop();
+      };
+    }
+
     if (scene.name === "design") {
       const { id } = scene.design;
       return startAutosave(
@@ -291,9 +352,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
           }
           return null;
         },
-        // A named design keeps a log, so nothing pending means the change came
-        // from a peer and belongs in THEIR save.
-        { onlySaveLocalEdits: true },
+        // A named design keeps a log, so nothing pending means the change was
+        // a rebase adopting the server's document or the save that just landed
+        // clearing it — neither of which is work to write.
+        { onlyWhenLogPending: true },
       );
     }
 
@@ -354,7 +416,30 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  return <DesignStoreContext value={store}>{children}</DesignStoreContext>;
+  const repositorySync: RepositorySync | null = home
+    ? {
+        snapshot: sync,
+        checkpoint: async (message) => committer.current?.checkpoint(message),
+        draftMessage: () => committer.current?.draftMessage() ?? "Update design",
+        branch: home.branch,
+      }
+    : null;
+
+  return (
+    <DesignStoreContext value={store}>
+      <RepositorySyncContext value={repositorySync}>{children}</RepositorySyncContext>
+    </DesignStoreContext>
+  );
+}
+
+/**
+ * The repository sync, or `null` for a design that lives in Postgres.
+ *
+ * Nullable rather than throwing, unlike `useDesignStore`: a design without a
+ * repository is an ordinary design, not a caller in the wrong place.
+ */
+export function useRepositorySync(): RepositorySync | null {
+  return useContext(RepositorySyncContext);
 }
 
 export function useDesignStore(): DesignStore {

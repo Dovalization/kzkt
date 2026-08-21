@@ -8,6 +8,8 @@ import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type {
+  CommitRequest,
+  CommitResult,
   FileContent,
   GitProviderPort,
   ReadResult,
@@ -15,6 +17,7 @@ import type {
   TreeListing,
 } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
+import type { GitHubResult } from "@/git-provider/storage/github/client";
 
 /**
  * GitHub, as the port sees it.
@@ -63,6 +66,9 @@ const ContentResponse = z.object({
 });
 
 const RefResponse = z.object({ object: z.object({ sha: z.string() }) });
+
+const CommitResponse = z.object({ sha: z.string(), tree: z.object({ sha: z.string() }) });
+const TreeCreated = z.object({ sha: z.string() });
 
 /**
  * A port bound to one credential on one host.
@@ -181,6 +187,89 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       return content;
     },
 
+    /**
+     * Three content-generating requests, and two reads in front of them.
+     *
+     * GitHub's Contents API writes one file per commit, so three files that
+     * must land together need the Git Data API: create a tree, create a commit,
+     * move the ref. That is the whole reason the cadence arithmetic in
+     * `docs/MILESTONE-31.md` is per REQUEST — a 30-second commit is 3 of the
+     * 500 an hour, not 1.
+     *
+     * The two reads in front are cheap (they are on the primary limit, which is
+     * ten times larger) and one of them is load-bearing: **checking the head
+     * BEFORE writing turns a stale commit into one read instead of three
+     * wasted writes.** The ref update still refuses on its own, because the
+     * branch can move between the check and the write.
+     */
+    async writeCommit(
+      repository: Repository,
+      branch: string,
+      request: CommitRequest,
+    ): Promise<CommitResult> {
+      const project = repository.projectPath;
+
+      const head = await this.headOf(repository, branch);
+      if (head === undefined) return { outcome: "failed", reason: "no such branch" };
+      if (head !== request.parentSha) return { outcome: "stale" };
+
+      const parent = await client.get(`/repos/${project}/git/commits/${request.parentSha}`);
+      if (parent.outcome !== "ok") return { outcome: "failed", reason: "parent unreadable" };
+
+      const parsedParent = CommitResponse.safeParse(parent.data);
+      if (!parsedParent.success) return { outcome: "failed", reason: "parent unreadable" };
+
+      const tree = await client.send("POST", `/repos/${project}/git/trees`, {
+        base_tree: parsedParent.data.tree.sha,
+        tree: request.files.map((file) => ({
+          path: file.path,
+          // `100644` is a non-executable file. Spelled rather than named,
+          // because it is git's own constant and every other value here would
+          // be a different KIND of entry rather than a different permission.
+          mode: "100644",
+          type: "blob",
+          // Inline rather than a blob per file, which is what keeps this at
+          // three requests instead of three-plus-one-per-file.
+          content: file.text,
+        })),
+      });
+      const written = failureOf(tree, "tree");
+      if (written) return written;
+
+      const treeSha = TreeCreated.safeParse(tree.outcome === "ok" ? tree.data : undefined);
+      if (!treeSha.success) return { outcome: "failed", reason: "tree unreadable" };
+
+      const commit = await client.send("POST", `/repos/${project}/git/commits`, {
+        message: request.message,
+        tree: treeSha.data.sha,
+        parents: [request.parentSha],
+      });
+      const committed = failureOf(commit, "commit");
+      if (committed) return committed;
+
+      const commitSha = TreeCreated.safeParse(commit.outcome === "ok" ? commit.data : undefined);
+      if (!commitSha.success) return { outcome: "failed", reason: "commit unreadable" };
+
+      const moved = await client.send(
+        "PATCH",
+        `/repos/${project}/git/refs/heads/${encodeURIComponent(branch)}`,
+        // No `force`. A non-fast-forward is somebody else's commit, and the
+        // answer is to rebase onto it rather than to overwrite it — which is
+        // the whole reason `stale` is a separate outcome.
+        { sha: commitSha.data.sha, force: false },
+      );
+
+      // The race the head check cannot close: the branch moved between the
+      // check and this request. GitHub answers 422; it is the same situation
+      // and gets the same answer.
+      if (moved.outcome === "failed" && moved.status === 422) return { outcome: "stale" };
+
+      const landed = failureOf(moved, "ref");
+      if (landed) return landed;
+
+      return { outcome: "committed", sha: commitSha.data.sha };
+    },
+
     async headOf(repository: Repository, ref: string): Promise<string | undefined> {
       const answer = await client.get(
         `/repos/${repository.projectPath}/git/ref/heads/${encodeURIComponent(ref)}`,
@@ -201,3 +290,18 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
  * version, and a file called `a b.yaml` is why it cannot simply be left alone.
  */
 const encodePath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
+
+/**
+ * The two non-answers a write shares with every other call, converted once.
+ *
+ * `undefined` means the call succeeded and the caller should carry on — a
+ * shape that reads oddly in isolation and keeps three near-identical blocks
+ * out of `writeCommit`, where they would bury the sequence they interrupt.
+ */
+const failureOf = (answer: GitHubResult<unknown>, step: string): CommitResult | undefined => {
+  if (answer.outcome === "ok") return undefined;
+  if (answer.outcome === "rate-limited") {
+    return { outcome: "rate-limited", retryAfterMs: answer.retryAfterMs };
+  }
+  return { outcome: "failed", reason: `${step} refused` };
+};

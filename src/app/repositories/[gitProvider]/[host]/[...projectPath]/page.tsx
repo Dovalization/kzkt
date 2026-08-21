@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
+import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { connectionKey } from "@/git-provider/identity";
 import { Repository, repositoryUrl } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
@@ -72,7 +73,12 @@ export default async function RepositoryPage({ params }: RepositoryPageProps) {
   const port = gitProviderFor(connection);
   if (!port) notFound();
 
-  const scan = await scanRepository(port, repository.data, "HEAD");
+  const summary = (await port.listRepositories()).find(
+    (each) => each.repository.projectPath === repository.data.projectPath,
+  );
+  const branch = summary?.defaultBranch ?? "HEAD";
+
+  const scan = await scanRepository(port, repository.data, branch);
   // No listing is not an empty listing. A repository that does not exist, or
   // that this credential cannot see, is `notFound` — the same answer the rest
   // of this codebase gives for anything owned by somebody else, because a page
@@ -82,14 +88,18 @@ export default async function RepositoryPage({ params }: RepositoryPageProps) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-mono text-xl font-medium">{repository.data.projectPath}</h1>
-        <a
-          href={repositoryUrl(repository.data)}
-          className="text-base text-muted-foreground underline-offset-4 hover:underline"
-        >
-          {repository.data.host}
-        </a>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-mono text-xl font-medium">{repository.data.projectPath}</h1>
+          <a
+            href={repositoryUrl(repository.data)}
+            className="text-base text-muted-foreground underline-offset-4 hover:underline"
+          >
+            {repository.data.host}
+          </a>
+        </div>
+
+        <NewDesignInRepository repository={repository.data} branch={branch} />
       </div>
 
       <DesignsInRepository scan={scan} repository={repository.data} />

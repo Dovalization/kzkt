@@ -161,6 +161,34 @@ export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
   };
 };
 
+/**
+ * The same design, living in a repository rather than in Postgres.
+ *
+ * Its presence is what switches the sink and what makes `useRepositorySync`
+ * answer at all — invariant 12's interim clause says a design has exactly one
+ * home, so this is the OTHER one. A story mounted with it gets the commit path,
+ * including the indicator that only exists there.
+ */
+export const repositoryDesignScene = (): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should be a design");
+
+  return {
+    ...scene,
+    design: {
+      ...scene.design,
+      repository: {
+        gitProvider: "github",
+        host: "github.com",
+        projectPath: "acme/platform",
+        designPath: "checkout/design.yaml",
+        branch: "main",
+        headSha: "8f3c1de0000000000000000000000000000000aa",
+      },
+    },
+  };
+};
+
 interface Seeded {
   nodeId?: string;
   edgeId?: string;

@@ -302,3 +302,95 @@ describe("work that was already pending when autosave subscribed", () => {
     stop();
   });
 });
+
+/**
+ * The floor, which is what makes a Git provider affordable.
+ *
+ * A debounce alone is beaten by a rhythm — type, pause, type, pause — and
+ * against Postgres that is harmless. Against a provider each commit is THREE
+ * content-generating requests against a 500-an-hour limit
+ * (`docs/MILESTONE-31.md`), so how often this side is allowed to issue one is
+ * not a tuning knob, it is the difference between working and a 403 that reads
+ * as a permission error.
+ */
+describe("the shortest gap between two flushes", () => {
+  const saving = () =>
+    vi.fn<(document: AutosaveDocument) => Promise<PersistedRow[] | null>>((document) =>
+      Promise.resolve(persistedThrough(document)),
+    );
+
+  it("holds a second flush back until the floor has passed", () => {
+    const design = store();
+    const save = saving();
+    const stop = startAutosave(design, save, { debounceMs: 100, floorMs: 1000 });
+    const target = nodeId(design);
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 2 }, "up");
+    vi.advanceTimersByTime(100);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    // The rhythm the floor exists for: an edit well after the debounce, and
+    // well before the floor.
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 3 }, "up");
+    vi.advanceTimersByTime(100);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(900);
+    expect(save).toHaveBeenCalledTimes(2);
+
+    stop();
+  });
+
+  it("never delays the first flush, which has no previous one to measure from", () => {
+    // `lastFlushAt` starts at -Infinity rather than 0 for exactly this: a floor
+    // measured against the epoch would hold the first write for its full
+    // duration on a store nobody had saved yet.
+    const design = store();
+    const save = saving();
+    const stop = startAutosave(design, save, { debounceMs: 100, floorMs: 60_000 });
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: nodeId(design), replicas: 2 }, "up");
+    vi.advanceTimersByTime(100);
+
+    expect(save).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("still debounces when the floor has already passed", () => {
+    // The floor is a minimum, never a maximum: an edit long after the last
+    // flush still waits for the burst to settle.
+    const design = store();
+    const save = saving();
+    const stop = startAutosave(design, save, { debounceMs: 500, floorMs: 100 });
+    const target = nodeId(design);
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 2 }, "up");
+    vi.advanceTimersByTime(500);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(5000);
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 3 }, "up");
+    vi.advanceTimersByTime(400);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(100);
+    expect(save).toHaveBeenCalledTimes(2);
+
+    stop();
+  });
+
+  it("is absent by default, so the Postgres path is unchanged", () => {
+    const design = store();
+    const save = saving();
+    const stop = startAutosave(design, save, { debounceMs: 100 });
+    const target = nodeId(design);
+
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 2 }, "up");
+    vi.advanceTimersByTime(100);
+    design.getState().dispatch({ op: "setReplicas", nodeId: target, replicas: 3 }, "up");
+    vi.advanceTimersByTime(100);
+
+    expect(save).toHaveBeenCalledTimes(2);
+    stop();
+  });
+});

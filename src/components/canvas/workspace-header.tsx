@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
+import { SyncIndicator } from "@/components/canvas/sync-indicator";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 
@@ -93,6 +94,11 @@ export function WorkspaceHeader({ account, share, history, readOnly }: Workspace
       {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
 
       <div className="ml-auto flex items-center gap-2">
+        {/* Renders nothing for a design that lives in Postgres, which is
+            invariant 12's interim clause showing up as an absent component
+            rather than as a rule somebody has to remember. */}
+        <SyncIndicator />
+
         <>{history}</>
 
         {/* A viewer sees why they can't edit; an owner/editor sees who else

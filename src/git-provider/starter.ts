@@ -1,0 +1,57 @@
+/**
+ * The repository somebody's designs go in, before they have one.
+ *
+ * **KZKT does not create it through the API, and that is the decision rather
+ * than a limitation.** `POST /user/repos` needs `administration: write` on the
+ * App, which every installer would then see described as "repository creation,
+ * deletion, settings, teams, and collaborators" — including the majority who
+ * only ever connect a repository that already exists.
+ *
+ * A prefilled `github.com/new` costs no permission at all and gives MORE: the
+ * API creates an empty repository, and a template hands back one that already
+ * contains `.kzkt/` and a `kzkt check` workflow. **The CI gate is the wedge**
+ * (`docs/GIT-NATIVE.md`), so arriving with it wired is the outcome rather than
+ * a consolation prize. `docs/MILESTONE-31.md` has the full comparison.
+ *
+ * The two costs are real and are paid in the flow rather than hidden: after the
+ * round trip this app has to ask which repository came back, and the new
+ * repository is not covered by the existing installation, so the last step
+ * sends them to add it.
+ */
+
+/**
+ * The template this points at, which has to EXIST for any of it to work.
+ *
+ * It is the first artefact this project publishes that is not code, and its
+ * contents are a product surface: they are what somebody's first repository
+ * looks like, and what a reviewer meets in the first pull request.
+ */
+export const STARTER_TEMPLATE = {
+  owner: "kzkt",
+  name: "designs-starter",
+} as const;
+
+/** A sensible name, which the person is free to change on GitHub's own form. */
+export const SUGGESTED_REPOSITORY_NAME = "kzkt-designs";
+
+/**
+ * Where to send somebody to create a designs repository.
+ *
+ * Built from the connection's host for the reason every URL here is: a
+ * self-hosted Enterprise Server serves `/new` on its own domain, and a template
+ * on `github.com` is not visible from it — which is why a self-hosted
+ * deployment gets the plain form and no template, rather than a link that
+ * fails.
+ */
+export const newRepositoryUrl = (host: string, isHosted: boolean): string => {
+  const parameters = new URLSearchParams({
+    name: SUGGESTED_REPOSITORY_NAME,
+    description: "System designs, as files. Checked by kzkt in CI.",
+    visibility: "private",
+    ...(isHosted
+      ? { template_owner: STARTER_TEMPLATE.owner, template_name: STARTER_TEMPLATE.name }
+      : {}),
+  });
+
+  return `https://${host}/new?${parameters.toString()}`;
+};

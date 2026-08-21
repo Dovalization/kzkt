@@ -165,6 +165,7 @@ const SERVER_ONLY_MODULES = new Set<string>([
   "src/git-provider/storage/session.ts",
   "src/git-provider/storage/connections.ts",
   "src/git-provider/storage/read-design.ts",
+  "src/git-provider/storage/write-design.ts",
 ]);
 /**
  * Raised from 500 once `simulation/solver/`'s 17-file split proved the

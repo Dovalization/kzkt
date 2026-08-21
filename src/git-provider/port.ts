@@ -75,6 +75,37 @@ export type NotModified = typeof NOT_MODIFIED;
  */
 export type ReadResult = FileContent | NotModified | null;
 
+/** One file in a commit. Text only — a design is three YAML documents. */
+export interface CommitFile {
+  path: string;
+  text: string;
+}
+
+export interface CommitRequest {
+  /**
+   * The commit this write is built on. **The write is refused if the branch
+   * has moved past it**, which is what makes concurrent editing safe without a
+   * lock — the same shape as the `expectedTip` the Postgres path already uses.
+   */
+  parentSha: string;
+  files: CommitFile[];
+  message: string;
+}
+
+/**
+ * What a write did, and the four things it can do instead.
+ *
+ * `stale` is separate from `failed` because it is the only one with a recovery:
+ * refresh, rebase, replay. The app already has that loop for a stale
+ * `expectedTip`, and this gives it a second caller rather than a second
+ * implementation.
+ */
+export type CommitResult =
+  | { outcome: "committed"; sha: string }
+  | { outcome: "stale" }
+  | { outcome: "rate-limited"; retryAfterMs: number }
+  | { outcome: "failed"; reason: string };
+
 export interface GitProviderPort {
   /** Everything the credential can reach. Paginated by the adapter, not here. */
   listRepositories(): Promise<RepositorySummary[]>;
@@ -107,19 +138,32 @@ export interface GitProviderPort {
    * `listTree` distinguishes it: an empty string would be a sha nobody has.
    */
   headOf(repository: Repository, ref: string): Promise<string | undefined>;
+
+  /**
+   * One commit, containing every file given, or no commit at all.
+   *
+   * **A file SET rather than a file, and that is the load-bearing decision.**
+   * `design.yaml`, `layout.yaml` and `workload.yaml` must land together or a
+   * reader sees a layout referencing nodes that do not exist yet — Phase 30
+   * reads them as one logical read for the same reason.
+   *
+   * It is also why the port must never expose blobs, then trees, then refs.
+   * GitHub can write git objects individually and **GitLab has no object-write
+   * API at all**, so plumbing above this line would mean the second adapter
+   * cannot implement the first one's interface. What each adapter does BELOW
+   * the line is its own business: GitHub's takes three requests, GitLab's will
+   * take one.
+   */
+  writeCommit(
+    repository: Repository,
+    branch: string,
+    request: CommitRequest,
+  ): Promise<CommitResult>;
 }
 
 /**
  * Where this grows, written down so the shape does not foreclose it.
  *
- * - **`writeCommit(repository, branch, { parentSha, files, message })`** — Phase
- *   31. It takes a file SET rather than a file, and that is the load-bearing
- *   part: `design.yaml`, `layout.yaml` and `workload.yaml` must land in ONE
- *   commit or a reader sees a layout referencing nodes that do not exist yet.
- *   It is also why the port must never expose blobs-then-trees-then-refs —
- *   GitHub can write git objects individually and **GitLab has no object-write
- *   API at all**, so plumbing above the port means the second adapter cannot
- *   implement the first one's interface.
  * - **`createBranch(repository, fromSha, name)`** — Phase 32, a session on a
  *   branch.
  * - **`openPullRequest(...)`** — Phase 38.

@@ -37,6 +37,32 @@ export interface OpenDesign {
    * every dispatch; the panel pages the rest from the server.
    */
   history?: DesignHistorySeed | undefined;
+  /**
+   * Where this design lives, when it lives in a repository rather than in
+   * Postgres.
+   *
+   * Its presence is what switches the sink: a design with one commits, a design
+   * without one saves a row. **Never both** — invariant 12's interim clause
+   * says a design has exactly one home at a time, and this field is where that
+   * is true or false rather than a rule somebody remembers.
+   */
+  repository?: RepositoryHome | undefined;
+}
+
+/**
+ * A design's repository home, as much of it as the client needs.
+ *
+ * `headSha` is the parent for the next commit and moves with every write, so
+ * this is a STARTING point rather than live state — the provider carries it
+ * forward from there.
+ */
+export interface RepositoryHome {
+  gitProvider: string;
+  host: string;
+  projectPath: string;
+  designPath: string;
+  branch: string;
+  headSha: string;
 }
 
 /** What `historyWindow` hands the client, flattened for the RSC boundary. */

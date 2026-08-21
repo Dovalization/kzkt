@@ -8,16 +8,32 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
 export interface AutosaveOptions {
   debounceMs?: number;
   /**
-   * Hold back a flush whose change came from a peer rather than from here. Only
-   * a sink that keeps a command log can tell the two apart, which is why this
-   * is off by default: one with no log has nothing pending EVER, and the same
-   * rule would stop it saving at all.
+   * The shortest gap between two flushes, whatever the debounce says.
    *
-   * A peer's edit reaches the row through THEIR save, in the same transaction
-   * that appends its log entry. Writing it here too would put a command in the
-   * `design` column with no entry behind it.
+   * A debounce alone is beaten by a rhythm: type, pause, type, pause. Against
+   * Postgres that is harmless and this stays 0. Against a Git provider it is
+   * the difference between fitting inside a rate limit and not — see
+   * `docs/MILESTONE-31.md` for the arithmetic, which is per REQUEST rather than
+   * per commit.
    */
-  onlySaveLocalEdits?: boolean;
+  floorMs?: number;
+  /**
+   * Skip a flush that has nothing unpersisted behind it.
+   *
+   * **The name used to be `onlySaveLocalEdits` and described a peer**, back
+   * when a second person's previewed command could move this store. Phase 20
+   * deleted all of that; the guard survived because it is still right, for a
+   * reason nobody had written down.
+   *
+   * What it actually prevents: `history` moves without producing work to write
+   * in two ordinary cases — a rebase adopting the server's document, and
+   * `markPersisted` clearing the log after a save landed. Both would otherwise
+   * schedule a write of something already durable.
+   *
+   * Off by default because a sink with no log has nothing pending EVER, so the
+   * same rule would stop it saving at all. A scenario attempt is that sink.
+   */
+  onlyWhenLogPending?: boolean;
 }
 
 const DEBOUNCE_MS = 500;
@@ -59,14 +75,25 @@ export function startAutosave(
   options: AutosaveOptions = {},
 ): () => void {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS;
-  const onlySaveLocalEdits = options.onlySaveLocalEdits ?? false;
+  const floorMs = options.floorMs ?? 0;
+  const onlyWhenLogPending = options.onlyWhenLogPending ?? false;
 
   const pending: {
     timer: ReturnType<typeof setTimeout> | null;
     document: AutosaveDocument | null;
+    /**
+     * When the last flush STARTED, not when it landed.
+     *
+     * The floor is about how often this side issues a write, and a slow save
+     * must not earn the next one an earlier slot than a fast one did.
+     */
+    lastFlushAt: number;
   } = {
     timer: null,
     document: null,
+    // `-Infinity` rather than 0 so the very first flush is never held back by a
+    // floor measured against an epoch nobody was editing in.
+    lastFlushAt: Number.NEGATIVE_INFINITY,
   };
 
   const flush = () => {
@@ -76,6 +103,8 @@ export function startAutosave(
     const document = pending.document;
     pending.document = null;
     if (!document) return;
+
+    pending.lastFlushAt = Date.now();
 
     // The rows the save assigned, not a tip this side computed: `createdAt` is
     // Postgres's. `null` is a refusal, and leaves everything pending.
@@ -93,7 +122,12 @@ export function startAutosave(
       expectedTip: state.persistedThrough,
     };
     if (pending.timer !== null) clearTimeout(pending.timer);
-    pending.timer = setTimeout(flush, debounceMs);
+
+    // Whichever is later: the debounce from now, or the floor from the last
+    // flush. `Math.max` rather than a branch, because a floor of 0 then
+    // collapses to the debounce with nothing to read past.
+    const sinceLast = Date.now() - pending.lastFlushAt;
+    pending.timer = setTimeout(flush, Math.max(debounceMs, floorMs - sinceLast));
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
@@ -104,17 +138,17 @@ export function startAutosave(
     const pendingLocal = pendingHistory(state);
 
     /*
-     * Whose edit moved the document. The LOG is the test, not the design: this
-     * client's own work always moves `history`, and a peer's previewed command
-     * waits in `pendingRemote` instead.
+     * Whether anything moved that is worth writing. The LOG is the test, not
+     * the design — `history` moves for reasons that produce no work: a rebase
+     * adopts the server's entries, and `markPersisted` clears the ones a save
+     * just landed. Both change `history` and leave nothing pending.
      *
-     * Both halves are needed. Without the identity check a peer typing steadily
-     * resets this debounce and holds our own unsaved work back; without the
-     * pending check, a `confirmRemote` for an entry this client never previewed
-     * moves both, and brings the redundant write straight back.
+     * Both halves are needed. The identity check alone would fire on a
+     * `markPersisted` that changed nothing else; the pending check alone would
+     * fire on every unrelated state change while work happened to be pending.
      */
-    const hasLocalEditToWrite = state.history !== previous.history && pendingLocal.length > 0;
-    if (onlySaveLocalEdits && !hasLocalEditToWrite && !hasWorkloadChanged) return;
+    const hasWorkToWrite = state.history !== previous.history && pendingLocal.length > 0;
+    if (onlyWhenLogPending && !hasWorkToWrite && !hasWorkloadChanged) return;
 
     schedule(state);
   });
@@ -141,7 +175,23 @@ export function startAutosave(
   const initial = store.getState();
   if (pendingHistory(initial).length > 0) schedule(initial);
 
+  /*
+   * A tab going away is the moment the pending write is most likely to be the
+   * only copy, and at a thirty-second cadence it is up to thirty seconds of
+   * somebody's work rather than half a second.
+   *
+   * `visibilitychange` rather than `beforeunload`: a mobile browser may never
+   * fire `beforeunload` at all, and `hidden` is the last event guaranteed
+   * before a tab is discarded. Guarded because this module is exercised in a
+   * Node test environment where there is no document.
+   */
+  const flushOnHide = () => {
+    if (globalThis.document?.visibilityState === "hidden") flush();
+  };
+  globalThis.document?.addEventListener("visibilitychange", flushOnHide);
+
   return () => {
+    globalThis.document?.removeEventListener("visibilitychange", flushOnHide);
     flush();
     unsubscribe();
   };
