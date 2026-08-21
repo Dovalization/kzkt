@@ -3,7 +3,6 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
-import { resolvePositions } from "@/board/layout";
 import {
   boardShowing,
   hitNodeId,
@@ -16,13 +15,12 @@ import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/stor
 
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
+import { dragTargetFor, nodeDragCommands } from "./drag-nodes";
 import { hoveredAt } from "./hover-target";
-import { moveTo } from "./move-command";
 import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { Command } from "kzkt/design/history";
 import type { ComponentDef } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -305,20 +303,17 @@ export function attachViewportControls({
     const world = projector().unprojectGround(point);
     if (!world) return;
 
-    const dragged = design.getState().design;
-    const positions = resolvePositions(dragged);
     // By the world delta rather than snapping each node's centre to the
     // cursor, so a node grabbed by its corner keeps that grip — and every
     // dragged node keeps its own offset from the others.
-    const deltaX = world.x - gesture.lastWorld.x;
-    const deltaY = world.y - gesture.lastWorld.y;
-
-    const moves: Command[] = gesture.nodeIds.flatMap((nodeId) => {
-      const position = positions.get(nodeId);
-      return position
-        ? [moveTo(dragged, nodeId, { x: position.x + deltaX, y: position.y + deltaY })]
-        : [];
-    });
+    const moves = nodeDragCommands(
+      dragTargetFor(design.getState().design),
+      gesture.nodeIds,
+      { x: world.x - gesture.lastWorld.x, y: world.y - gesture.lastWorld.y },
+      interaction.getState().snapStep,
+    );
+    // None mid-cell, which is the common case: leaving `lastWorld` where it is
+    // is what lets a slow drag accumulate until it crosses a boundary.
     if (moves.length === 0) return;
 
     const label = moves.length > 1 ? "moved nodes" : "moved node";

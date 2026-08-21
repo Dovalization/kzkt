@@ -1,5 +1,6 @@
 import { type Graphics } from "pixi.js";
 
+import { GRID_MAJOR_EVERY, GRID_STEP } from "@/board/grid";
 import {
   type Camera,
   type Point,
@@ -14,8 +15,9 @@ import { PALETTE } from "./theme";
  * The ground plane: field, grid, and the falloff that gives the board a centre.
  */
 
-const GRID_MINOR_STEP = 48;
-const GRID_MAJOR_EVERY = 5;
+// `board/` owns the grid now — one constant, three readers. `render/` may
+// import from `board/` and already does; the forbidden direction is the other.
+const GRID_MINOR_STEP = GRID_STEP;
 const GRID_MAJOR_STEP = GRID_MINOR_STEP * GRID_MAJOR_EVERY;
 
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;

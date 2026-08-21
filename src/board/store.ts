@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { GRID_STEP, type SnapStep } from "@/board/grid";
 import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 
@@ -146,6 +147,16 @@ export interface InteractionState {
    * put "I looked at this" in the undo stack.
    */
   comparisonPosition: number | undefined;
+  /**
+   * How far a dragged node moves at a time.
+   *
+   * UI state rather than Design data — it decides how the board behaves, not
+   * what a design IS, which is the same carve-out `CLAUDE.md` makes for which
+   * panel is open and which theme is on. Two people editing one design may
+   * choose differently and never fight, because `SNAP_STEPS` is a ladder where
+   * each step divides the next.
+   */
+  snapStep: SnapStep;
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
   setCostRate: (rate: number | undefined) => void;
@@ -154,6 +165,7 @@ export interface InteractionState {
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setComparisonPosition: (logPosition: number | undefined) => void;
+  setSnapStep: (step: SnapStep) => void;
 }
 
 export type InteractionStore = StoreApi<InteractionState>;
@@ -170,6 +182,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     isRunning: true,
     gesture: { kind: "idle" },
     comparisonPosition: undefined,
+    snapStep: GRID_STEP,
 
     setCamera: (next) => set({ camera: next }),
     setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
@@ -179,6 +192,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     setHovered: (hovered) => set({ hovered }),
     setGesture: (next) => set({ gesture: next }),
     setComparisonPosition: (logPosition) => set({ comparisonPosition: logPosition }),
+    setSnapStep: (step) => set({ snapStep: step }),
   }));
 }
 

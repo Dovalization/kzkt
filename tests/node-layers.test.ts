@@ -2,6 +2,8 @@ import { canonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
+import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
+import { dragTargetFor, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { moveTo } from "@/board/interaction/move-command";
 import { placedNodes } from "@/board/layout";
@@ -229,38 +231,153 @@ describe("moveTo", () => {
   const placed = design({ ...FLAT, second: { x: 10, y: 20, layer: 7 } });
 
   it("keeps the layer a node was already on", () => {
-    const moved = applyCommands(placed, [moveTo(placed, "second", { x: 40, y: 20 })]).design;
+    const moved = applyCommands(placed, [
+      moveTo(placed, "second", { x: 36, y: 24 }, FINEST_STEP),
+    ]).design;
 
-    expect(moved.layout?.second).toEqual({ x: 40, y: 20, layer: 7 });
+    expect(moved.layout?.second).toEqual({ x: 36, y: 24, layer: 7 });
   });
 
   it("keeps renderer extras, since a hint is a loose object on purpose", () => {
     const withExtras = design({ ...FLAT, second: { x: 0, y: 0, collapsed: true } as LayoutHint });
 
-    const moved = applyCommands(withExtras, [moveTo(withExtras, "second", { x: 5, y: 6 })]).design;
+    const moved = applyCommands(withExtras, [
+      moveTo(withExtras, "second", { x: 12, y: 24 }, FINEST_STEP),
+    ]).design;
 
-    expect(moved.layout?.second).toMatchObject({ x: 5, y: 6, collapsed: true });
+    expect(moved.layout?.second).toMatchObject({ x: 12, y: 24, collapsed: true });
   });
 
   it("sets a layer when asked, which is what a restack does", () => {
-    const moved = applyCommands(placed, [moveTo(placed, "second", { x: 10, y: 20 }, 2)]).design;
+    const moved = applyCommands(placed, [
+      moveTo(placed, "second", { x: 12, y: 24 }, FINEST_STEP, 2),
+    ]).design;
 
     expect(moved.layout?.second?.layer).toBe(2);
   });
 
   it("adds no layer to a node that never had one", () => {
-    const moved = applyCommands(placed, [moveTo(placed, "third", { x: 1, y: 2 })]).design;
+    const moved = applyCommands(placed, [
+      moveTo(placed, "third", { x: 12, y: 24 }, FINEST_STEP),
+    ]).design;
 
-    expect(moved.layout?.third).toEqual({ x: 1, y: 2 });
+    expect(moved.layout?.third).toEqual({ x: 12, y: 24 });
   });
 
   /** The shape `dragNodes` builds — a batch of moves under one gesture. */
   it("survives a whole drag, not just one frame", () => {
-    const frames = [40, 80, 120].reduce(
-      (document, x) => applyCommands(document, [moveTo(document, "second", { x, y: 20 })]).design,
+    const frames = [36, 84, 120].reduce(
+      (document, x) =>
+        applyCommands(document, [moveTo(document, "second", { x, y: 24 }, FINEST_STEP)]).design,
       placed,
     );
 
-    expect(frames.layout?.second).toEqual({ x: 120, y: 20, layer: 7 });
+    expect(frames.layout?.second).toEqual({ x: 120, y: 24, layer: 7 });
+  });
+});
+
+/**
+ * Snapping, in the one funnel every position change goes through.
+ *
+ * `moveTo` is where it happens rather than at the two call sites, because a
+ * snap somebody has to remember is a snap somebody forgets — and the point of
+ * quantised coordinates is that there is no way to write an unquantised one.
+ * `docs/MILESTONE-31.5.md`.
+ */
+describe("what a move does to a coordinate", () => {
+  const placed = design({ ...FLAT, second: { x: 0, y: 0 } });
+
+  it("puts a node on the grid, whatever the pointer said", () => {
+    // The value that started all of this: a raw world delta writes
+    // `x: 128.34719`, and a coordinate should be a number somebody could have
+    // chosen.
+    const moved = applyCommands(placed, [
+      moveTo(placed, "second", { x: 128.34719, y: 61.5 }, GRID_STEP),
+    ]).design;
+
+    expect(moved.layout?.second).toEqual({ x: 144, y: 48 });
+  });
+
+  it("is identity on a point already there, so a restack cannot drag a node", () => {
+    // `layer-commands` passes a node's own position straight back through to
+    // change its layer. If that were not identity, changing what draws in front
+    // would move things sideways.
+    const onGrid = { x: 96, y: 48 };
+    const moved = applyCommands(placed, [moveTo(placed, "second", onGrid, GRID_STEP)]).design;
+
+    expect(moved.layout?.second).toMatchObject(onGrid);
+  });
+
+  it("never leaves the ladder, so two people at different steps agree", () => {
+    // Each step divides the next, so a coordinate produced at 96 is a valid
+    // coordinate at 12. A free numeric field would let 50 and 48 fight forever.
+    SNAP_STEPS.forEach((step) => {
+      const moved = applyCommands(placed, [
+        moveTo(placed, "second", { x: 517.3, y: -213.8 }, step),
+      ]).design;
+
+      const hint = moved.layout?.second;
+      expect(hint && isSnapped(hint, FINEST_STEP)).toBe(true);
+    });
+  });
+
+  it("writes a plain zero rather than a negative one", () => {
+    // `Math.round(-0.41) * 12` is -0, YAML emits `-0`, and `Object.is` says
+    // that is not `0`. A node dragged just left of the origin would otherwise
+    // write a coordinate that compares unequal to the one just right of it.
+    const moved = applyCommands(placed, [
+      moveTo(placed, "second", { x: -5, y: -5 }, FINEST_STEP),
+    ]).design;
+
+    expect(Object.is(moved.layout?.second?.x, 0)).toBe(true);
+    expect(Object.is(moved.layout?.second?.y, 0)).toBe(true);
+  });
+
+  it("snaps a negative coordinate the same way, which `Math.round` does not for .5", () => {
+    // Left of the origin is ordinary — the board has no bounds. `-60` sits
+    // exactly between two 48-cells, and the rule only has to be consistent.
+    const moved = applyCommands(placed, [
+      moveTo(placed, "second", { x: -60, y: -96 }, GRID_STEP),
+    ]).design;
+
+    expect(moved.layout?.second).toEqual({ x: -48, y: -96 });
+  });
+});
+
+/**
+ * One frame of a drag, with no canvas, no store and no pointer.
+ *
+ * This is what extracting `drag-nodes.ts` from `viewport-controls.ts` bought:
+ * the interesting part of a drag is which frames produce a command and which do
+ * not, and that was previously only reachable through a real pointer gesture.
+ */
+describe("what one frame of a drag produces", () => {
+  const dragging = dragTargetFor(design({ ...FLAT, second: { x: 0, y: 0 } }));
+
+  it("nothing at all while the cursor stays inside the cell", () => {
+    // The case that makes snapping work rather than merely tidy up after it.
+    // Emit here and `lastWorld` advances, so the node is left behind forever.
+    expect(nodeDragCommands(dragging, ["second"], { x: 7, y: -9 }, GRID_STEP)).toEqual([]);
+  });
+
+  it("a move the moment the cursor crosses one", () => {
+    const [move] = nodeDragCommands(dragging, ["second"], { x: 30, y: 0 }, GRID_STEP);
+
+    expect(move).toEqual({ op: "move", nodeId: "second", to: { x: 48, y: 0 } });
+  });
+
+  it("moves the whole selection together, or none of it", () => {
+    // Every node takes the same delta and every node is on the same ladder, so
+    // they cross their boundaries on the same frame and keep their offsets.
+    const both = dragTargetFor(
+      design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: 96, y: 48 } }),
+    );
+
+    expect(nodeDragCommands(both, ["second", "third"], { x: 7, y: 0 }, GRID_STEP)).toHaveLength(0);
+    expect(nodeDragCommands(both, ["second", "third"], { x: 30, y: 0 }, GRID_STEP)).toHaveLength(2);
+  });
+
+  it("skips a node it has no position for rather than inventing one", () => {
+    expect(nodeDragCommands(dragging, ["nobody"], { x: 96, y: 0 }, GRID_STEP)).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { FINEST_STEP } from "@/board/grid";
 import { placedNodes } from "@/board/layout";
 
 import { moveTo } from "./move-command";
@@ -77,7 +78,11 @@ const restack = (
 
   return {
     commands: moving.map(({ node, position }, index): Command =>
-      moveTo(design, node.id, position, base + index),
+      // `FINEST_STEP` because this is not a move: the position is the one the
+      // node already has, and re-snapping a snapped point is identity. Passing
+      // the user's step here would DRAG a node that is off-grid — an imported
+      // design, say — sideways as a side effect of changing its layer.
+      moveTo(design, node.id, position, FINEST_STEP, base + index),
     ),
     label: `${toFront ? "brought" : "sent"} ${countedAs(moving.length)} to the ${
       toFront ? "front" : "back"

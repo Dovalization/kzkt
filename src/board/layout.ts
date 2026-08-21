@@ -1,3 +1,4 @@
+import { GRID_STEP } from "./grid";
 import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
@@ -124,13 +125,15 @@ const unionOf = (bounds: readonly WorldRect[]): WorldRect | null => {
 };
 
 /**
- * One grid cell of breathing room around a group's contents. The value, not
- * the constant, matches `board-layer.ts`'s own `GRID_MINOR_STEP` — `board/`
- * cannot import from `render/`, so this stays a value kept in step by eye
- * rather than a shared import, the same way `NODE_FOOTPRINT` and the meter's
- * own height are kept in step by the throw in `node-geometry.ts`.
+ * One grid cell of breathing room around a group's contents.
+ *
+ * It used to be the literal `48`, "kept in step by eye rather than a shared
+ * import" because `board/` cannot import from `render/`, where the grid lived.
+ * The grid lives in `board/grid.ts` now and `render/` reads it from there —
+ * that was always the allowed direction — so this is the constant rather than a
+ * copy of its value.
  */
-const GROUP_PADDING = 48;
+const GROUP_PADDING = GRID_STEP;
 
 /**
  * A group has no `x`/`y`/`width`/`height` of its own — its region is always
