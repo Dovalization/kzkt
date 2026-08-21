@@ -139,8 +139,7 @@ code and not with the demolition.
 - **`writeCommit` on the port**, with GitHub's adapter behind it: three files, one commit.
 - **The write path**: a debounced commit replaces the Postgres autosave for repo-backed designs
   only. Postgres-backed designs keep the 500 ms path untouched.
-- **Named checkpoints**: an authored commit, with a message pre-drafted from the command log,
-  and the WIP squashed beneath it.
+- **Named checkpoints**: an authored commit, with a message pre-drafted from the command log.
 - **The sync-state vocabulary**, and the header indicator that shows it.
 
 ## What this is not
@@ -203,10 +202,18 @@ acceptable **with** a "make it durable now" gesture, so shipping the cadence wit
 checkpoint ships the cost without the mitigation.
 
 A checkpoint is an authored commit whose message is **pre-drafted from the command log** —
-possible because commands are semantic, which is what Phase 15 bought and Phase 16 persisted. It
-squashes the WIP beneath it, which is `docs/GIT-NATIVE.md`'s "debounce, append, squash at
-checkpoint" — explicitly **not** amend, which costs four to six requests where an append costs
-one.
+possible because commands are semantic, which is what Phase 15 bought and Phase 16 persisted.
+
+**It does NOT squash the WIP beneath it, and that is a correction to what this document
+originally said.** `docs/GIT-NATIVE.md`'s "debounce, append, squash at checkpoint" needs the
+squash half to rewrite history — the WIP commits are already on the branch, so replacing them
+with one authored commit is a force-push. `writeCommit` refuses non-fast-forwards on purpose,
+and the reason is this phase's own boundary: it commits to a repository's DEFAULT branch, and
+force-pushing one of those is the single most destructive thing this app could learn to do.
+
+So squashing waits for Phase 32, where a session has a branch of its own and rewriting it harms
+nobody. Until then a checkpoint is an authored commit on top, which is honest and readable —
+`wip:` commits are visibly WIP, and the authored one says what the work was.
 
 ### Six sync states, and `ahead` is deliberately absent
 

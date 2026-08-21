@@ -9,10 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { commitMessage } from "@/git-provider/commit-message";
 import { needsAttention } from "@/git-provider/sync-state";
 import { TEXT_TONE } from "@/shared/lib/colours";
 
+import type { DraftMessage } from "@/git-provider/commit-message";
 import type { SyncState } from "@/git-provider/sync-state";
 import type { Tone } from "@/shared/lib/colours";
 
@@ -64,7 +67,13 @@ const toneClass = (state: SyncState): string | undefined => {
 
 export function SyncIndicator() {
   const sync = useRepositorySync();
-  const [message, setMessage] = useState<string | null>(null);
+  /*
+   * The draft as its two parts, which is how it is edited and how it is
+   * displayed. `commitMessage` is the only thing that knows git joins them with
+   * a blank line, and it is called once, at the moment a commit needs one
+   * string. Nobody typing into a box has to know that convention exists.
+   */
+  const [draft, setDraft] = useState<DraftMessage | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
 
   if (!sync) return null;
@@ -80,7 +89,7 @@ export function SyncIndicator() {
 
   /** Opening drafts the message; closing throws the draft away. */
   const toggle = (next: boolean) => {
-    setMessage(next ? sync.draftMessage() : null);
+    setDraft(next ? sync.draftMessage() : null);
   };
 
   const onCommit = () => {
@@ -90,18 +99,18 @@ export function SyncIndicator() {
   };
 
   const commit = async () => {
-    if (message === null) return;
+    if (draft === null) return;
     setIsCommitting(true);
     try {
-      await sync.checkpoint(message.trim() || sync.draftMessage());
-      setMessage(null);
+      await sync.checkpoint(commitMessage(draft));
+      setDraft(null);
     } finally {
       setIsCommitting(false);
     }
   };
 
   return (
-    <Popover open={message !== null} onOpenChange={toggle}>
+    <Popover open={draft !== null} onOpenChange={toggle}>
       <PopoverTrigger
         render={
           <Button
@@ -140,13 +149,33 @@ export function SyncIndicator() {
           <p className="text-sm leading-snug text-destructive">The last commit failed: {failure}</p>
         )}
 
+        {/*
+          Two fields, not one.
+          
+          A commit message is a subject and a body, and git joins them with a
+          blank line — a convention that belongs in `commitMessage` rather than
+          in a box somebody types into. The first build put the joined string in
+          one control, where the blank line was invisible and one keystroke from
+          gone: the draft rendered as "2 changes- moved node- scaled to 2".
+        */}
         <Input
-          value={message ?? ""}
-          onChange={(event) => setMessage(event.target.value)}
+          value={draft?.subject ?? ""}
+          onChange={(event) => setDraft({ subject: event.target.value, body: draft?.body ?? "" })}
           aria-label="Commit message"
           // Drafted from the command log rather than blank, which is possible
           // only because commands are semantic — see `commit-message.ts`.
           placeholder="What changed"
+        />
+
+        <Textarea
+          value={draft?.body ?? ""}
+          onChange={(event) =>
+            setDraft({ subject: draft?.subject ?? "", body: event.target.value })
+          }
+          rows={3}
+          aria-label="Details"
+          placeholder="Details (optional)"
+          className="font-mono text-sm"
         />
 
         <Button size="sm" onClick={onCommit} isPending={isCommitting} pendingLabel="Committing…">

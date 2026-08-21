@@ -144,8 +144,13 @@ export async function createDesignInRepository(
   const found = await portFor(parsed.data);
   if (!found) return unauthorized();
 
+  /*
+   * `undefined` here is not a failure — it is a repository with no commits,
+   * which is the most ordinary way to arrive: somebody creates an empty
+   * repository for their designs and installs KZKT on it. The write becomes
+   * git's own first commit, parentless, creating the branch as it lands.
+   */
   const head = await found.port.headOf(found.repository, parsed.data.branch);
-  if (head === undefined) return fail("That branch could not be read.", 404);
 
   /*
    * The Web Crypto global rather than `node:crypto`.
@@ -169,13 +174,32 @@ export async function createDesignInRepository(
   });
 
   if (result.outcome !== "committed") {
-    return fail(
-      result.outcome === "stale"
-        ? "The branch moved while this was being created. Try again."
-        : "That design could not be created.",
-      409,
-    );
+    /*
+     * The provider's own words, for the same reason `writeCommit` carries
+     * them: "that design could not be created" names nothing a person can act
+     * on, and the difference between a missing permission and a moved branch
+     * is the difference between a settings page and a retry.
+     */
+    return fail(reasonFor(result), 409);
   }
 
   return succeed({ designPath: parsed.data.designPath, sha: result.sha });
 }
+
+/**
+ * What went wrong, in the provider's words where there are any.
+ *
+ * The same reason `writeCommit` carries GitHub's message rather than a step
+ * name: "that design could not be created" names nothing a person can act on,
+ * and the difference between a missing permission and a moved branch is the
+ * difference between a settings page and a retry.
+ */
+const reasonFor = (result: CommitResult): string => {
+  if (result.outcome === "stale") {
+    return "The branch moved while this was being created. Try again.";
+  }
+  if (result.outcome === "rate-limited") {
+    return `Rate limited by the provider — try again in ${Math.ceil(result.retryAfterMs / 1000)}s.`;
+  }
+  return result.outcome === "failed" ? result.reason : "That design could not be created.";
+};

@@ -86,8 +86,14 @@ export interface CommitRequest {
    * The commit this write is built on. **The write is refused if the branch
    * has moved past it**, which is what makes concurrent editing safe without a
    * lock — the same shape as the `expectedTip` the Postgres path already uses.
+   *
+   * **`undefined` is git's own first commit: parentless.** A repository somebody
+   * just created has no commits at all — `default_branch` is declared and the
+   * branch does not exist — and that is the ordinary way to arrive here, not an
+   * edge. Found the first time this ran against a real repository, where every
+   * git-data call answered 409.
    */
-  parentSha: string;
+  parentSha: string | undefined;
   files: CommitFile[];
   message: string;
 }
@@ -119,6 +125,10 @@ export interface GitProviderPort {
    * `docs/MILESTONE-29.5.md` refused between an expired connection and an
    * absent one. A caller has to be able to tell them apart, because one needs a
    * different page.
+   *
+   * A repository with no commits is neither: it is readable and holds nothing,
+   * so it answers an EMPTY listing. The adapter is what knows that GitHub says
+   * so with a 409.
    */
   listTree(repository: Repository, ref: string): Promise<TreeListing | undefined>;
 

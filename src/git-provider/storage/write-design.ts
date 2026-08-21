@@ -27,6 +27,15 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
 /**
  * Every file a write of this design touches.
  *
+ * **`design.yaml` is FIRST, and the order is load-bearing rather than tidy.**
+ * GitHub cannot create a repository's first commit through the Git Data API —
+ * it answers 409 on an empty repository — so the adapter bootstraps one through
+ * the Contents API, which writes a single file: `files[0]`. A reader who
+ * arrives between that commit and the one carrying the sidecars sees a design
+ * with no layout and no workload, which invariants 5 and 4 both call complete.
+ * Put the layout first and that same reader sees one referencing nodes that do
+ * not exist.
+ *
  * **`layout.yaml` is absent when the design has no layout, and its absence
  * means "unchanged" rather than "empty".** Invariant 5 says deleting `layout`
  * entirely must leave a valid, simulable design, so a design with none is

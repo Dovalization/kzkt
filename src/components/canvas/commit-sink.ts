@@ -4,6 +4,7 @@ import { syncStateFrom } from "@/git-provider/sync-state";
 import { startAutosave } from "@/storage/design/autosave";
 
 import type { RepositoryHome } from "@/app/scenes";
+import type { DraftMessage } from "@/git-provider/commit-message";
 import type { CommitResult } from "@/git-provider/port";
 import type { SyncState } from "@/git-provider/sync-state";
 import type { DesignStore } from "kzkt/design/store";
@@ -49,7 +50,7 @@ export interface Committer {
    */
   checkpoint(message: string): Promise<void>;
   /** The message a checkpoint opens with, drafted from what was done. */
-  draftMessage(): string;
+  draftMessage(): DraftMessage;
   /** Adopt a head this client did not write — a refresh brought a newer one. */
   rebasedOnto(sha: string): void;
   /** The commit the next write builds on, so a refresh can tell if it moved. */
@@ -134,8 +135,29 @@ export function createCommitter(
     },
   );
 
+  /*
+   * `dirty` is a state BETWEEN writes, so it cannot be published by writing.
+   *
+   * The first build only republished inside `write`, which meant the indicator
+   * said "Committed" for the entire thirty seconds during which the work was
+   * not committed — the exact window the indicator exists to cover, showing the
+   * exact opposite of the truth. Found by editing a real design and watching
+   * the header not change.
+   *
+   * So the store is subscribed to directly, the same way `startAutosave` is and
+   * for the same reason: a background fact about the document should not depend
+   * on a render happening.
+   */
+  const unsubscribe = store.subscribe((state, previous) => {
+    if (state.design === previous.design && state.workload === previous.workload) return;
+    publish({});
+  });
+
   return {
-    stop,
+    stop: () => {
+      unsubscribe();
+      stop();
+    },
 
     async checkpoint(message: string) {
       const state = store.getState();

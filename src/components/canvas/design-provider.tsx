@@ -22,6 +22,7 @@ import { components, scenarios } from "./registry";
 
 import type { Committer, SyncSnapshot } from "./commit-sink";
 import type { CanvasScene } from "@/app/scenes";
+import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
 
@@ -49,7 +50,7 @@ export interface RepositorySync {
   snapshot: SyncSnapshot;
   /** Commit now with an authored message. Absent while the sink is starting. */
   checkpoint: (message: string) => Promise<void>;
-  draftMessage: () => string;
+  draftMessage: () => DraftMessage;
   branch: string;
 }
 
@@ -420,7 +421,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     ? {
         snapshot: sync,
         checkpoint: async (message) => committer.current?.checkpoint(message),
-        draftMessage: () => committer.current?.draftMessage() ?? "Update design",
+        draftMessage: () =>
+          committer.current?.draftMessage() ?? { subject: "Update design", body: "" },
         branch: home.branch,
       }
     : null;

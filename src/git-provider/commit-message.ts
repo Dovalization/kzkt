@@ -52,22 +52,53 @@ export const wipMessage = (entries: readonly HistoryEntry[]): string => {
 };
 
 /**
- * The message a checkpoint OPENS WITH, before somebody edits it.
+ * A commit message as its two parts, never as one string with a convention in
+ * it.
+ *
+ * Git joins a subject and a body with a blank line, and **that convention is
+ * git's, not a thing a person editing a message should have to know.** The
+ * first build returned the joined string and put it in one control, where the
+ * blank line was invisible and easy to destroy. Two fields say what the two
+ * parts are; `commitMessage` puts them back together at the one point that
+ * needs a single string.
+ */
+export interface DraftMessage {
+  subject: string;
+  /** Empty when there is nothing a subject cannot say. */
+  body: string;
+}
+
+/**
+ * What a checkpoint OPENS WITH, before somebody edits it.
  *
  * A subject that says what happened and a body that lists it. The body is where
  * a long run of edits goes, because a subject line that has to be truncated has
  * lost the information it was truncated for.
  */
-export const draftCheckpointMessage = (entries: readonly HistoryEntry[]): string => {
+export const draftCheckpointMessage = (entries: readonly HistoryEntry[]): DraftMessage => {
   const lines = summarise(entries);
   const first = lines[0];
 
-  if (first === undefined) return "Update design";
-  if (lines.length === 1) return capitalised(first);
+  if (first === undefined) return { subject: "Update design", body: "" };
+  if (lines.length === 1) return { subject: capitalised(first), body: "" };
 
-  return [capitalised(`${lines.length} changes`), "", ...lines.map((line) => `- ${line}`)].join(
-    "\n",
-  );
+  return {
+    subject: capitalised(`${lines.length} changes`),
+    body: lines.map((line) => `- ${line}`).join("\n"),
+  };
+};
+
+/**
+ * The two parts as the one string a commit takes.
+ *
+ * The blank line lives here and only here, which is the point of the split: one
+ * place knows git's convention, and it is not a person typing into a box.
+ */
+export const commitMessage = (draft: DraftMessage): string => {
+  const subject = draft.subject.trim() || "Update design";
+  const body = draft.body.trim();
+
+  return body === "" ? subject : `${subject}\n\n${body}`;
 };
 
 /**

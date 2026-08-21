@@ -42,7 +42,11 @@ export interface GitHubClient {
    * arithmetic is per request rather than per commit because an atomic
    * three-file commit is three of these.
    */
-  send(method: "POST" | "PATCH", path: string, body: unknown): Promise<GitHubResult<unknown>>;
+  send(
+    method: "POST" | "PATCH" | "PUT",
+    path: string,
+    body: unknown,
+  ): Promise<GitHubResult<unknown>>;
   /**
    * Follows `Link: rel="next"` to the end. Every page is a fresh request.
    *

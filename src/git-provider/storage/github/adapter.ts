@@ -17,7 +17,7 @@ import type {
   TreeListing,
 } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
-import type { GitHubResult } from "@/git-provider/storage/github/client";
+import type { GitHubClient, GitHubResult } from "@/git-provider/storage/github/client";
 
 /**
  * GitHub, as the port sees it.
@@ -140,7 +140,14 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       const answer = await client.get(
         `/repos/${repository.projectPath}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
       );
-      // Every non-answer collapses to `undefined` here — no such repository,
+      // A repository with no commits is READABLE and holds nothing, which is
+      // an answer rather than a failure — GitHub says so with a 409 on every
+      // git-data endpoint, because `default_branch` is declared before the
+      // branch exists. Found the first time this ran against a real repository
+      // somebody had just created, which is the ordinary way to arrive here.
+      if (isEmptyRepository(answer)) return { entries: [], truncated: false };
+
+      // Every other non-answer collapses to `undefined` — no such repository,
       // no permission, budget exhausted — and that is deliberate: they are one
       // thing to the caller, which is "there is no listing", and telling a
       // 404 from a 403 for somebody else's repository is an enumeration
@@ -213,18 +220,59 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
     ): Promise<CommitResult> {
       const project = repository.projectPath;
 
-      const head = await this.headOf(repository, branch);
-      if (head === undefined) return { outcome: "failed", reason: "no such branch" };
-      if (head !== request.parentSha) return { outcome: "stale" };
+      /*
+       * The first commit of a repository has no parent, and that is a whole
+       * branch of this method rather than a null check.
+       *
+       * A repository somebody just created has no commits: `default_branch`
+       * says `main`, the branch does not exist, and every git-data call answers
+       * 409. So there is no head to compare, no tree to build on, and the ref
+       * has to be CREATED rather than moved.
+       */
+      const head =
+        request.parentSha === undefined ? undefined : await this.headOf(repository, branch);
+      if (request.parentSha !== undefined) {
+        if (head === undefined) return { outcome: "failed", reason: "no such branch" };
+        if (head !== request.parentSha) return { outcome: "stale" };
+      }
 
-      const parent = await client.get(`/repos/${project}/git/commits/${request.parentSha}`);
-      if (parent.outcome !== "ok") return { outcome: "failed", reason: "parent unreadable" };
+      /*
+       * An empty repository has to be bootstrapped through a different API
+       * entirely, and this is the one thing about GitHub that first contact
+       * taught rather than the docs.
+       *
+       * `POST /git/trees` answers 409 "Git Repository is empty" — even with no
+       * `base_tree`, where creating a tree from nothing ought to be exactly the
+       * supported case. **The Git Data API cannot create a repository's first
+       * commit at all.** Only the Contents API can, and that writes one file.
+       *
+       * So the first design in an empty repository lands as TWO commits, and
+       * the order is the safety property rather than an implementation detail:
+       * `design.yaml` goes first, alone, and the sidecars follow atomically on
+       * top. A reader between the two sees a design with no layout and no
+       * workload, which invariant 5 and invariant 4 both say is a complete,
+       * simulable design. The forbidden direction — a layout referencing nodes
+       * that do not exist — cannot occur, because the layout is never the one
+       * that goes first.
+       */
+      const bootstrapped =
+        request.parentSha === undefined ? await bootstrap(client, project, branch, request) : null;
+      if (bootstrapped && bootstrapped.outcome !== "committed") return bootstrapped;
 
-      const parsedParent = CommitResponse.safeParse(parent.data);
-      if (!parsedParent.success) return { outcome: "failed", reason: "parent unreadable" };
+      // One file was the whole design, so the bootstrap WAS the commit.
+      if (bootstrapped && request.files.length === 1) return bootstrapped;
+
+      const parentSha = bootstrapped ? bootstrapped.sha : request.parentSha;
+
+      const baseTree = await treeOfParent(client, project, parentSha);
+      if (baseTree === null) return { outcome: "failed", reason: "parent unreadable" };
 
       const tree = await client.send("POST", `/repos/${project}/git/trees`, {
-        base_tree: parsedParent.data.tree.sha,
+        // Omitted for an initial commit: with no base, the tree IS the commit's
+        // whole content, which is exactly right when there is nothing to
+        // inherit. Omitting it against an existing parent would delete every
+        // file the commit does not list.
+        ...(baseTree === undefined ? {} : { base_tree: baseTree }),
         tree: request.files.map((file) => ({
           path: file.path,
           // `100644` is a non-executable file. Spelled rather than named,
@@ -246,7 +294,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       const commit = await client.send("POST", `/repos/${project}/git/commits`, {
         message: request.message,
         tree: treeSha.data.sha,
-        parents: [request.parentSha],
+        parents: parentSha === undefined ? [] : [parentSha],
       });
       const committed = failureOf(commit, "commit");
       if (committed) return committed;
@@ -254,14 +302,25 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       const commitSha = TreeCreated.safeParse(commit.outcome === "ok" ? commit.data : undefined);
       if (!commitSha.success) return { outcome: "failed", reason: "commit unreadable" };
 
-      const moved = await client.send(
-        "PATCH",
-        `/repos/${project}/git/refs/heads/${encodeURIComponent(branch)}`,
-        // No `force`. A non-fast-forward is somebody else's commit, and the
-        // answer is to rebase onto it rather than to overwrite it — which is
-        // the whole reason `stale` is a separate outcome.
-        { sha: commitSha.data.sha, force: false },
-      );
+      /*
+       * Create the ref, or move it. Two endpoints, and git's own distinction:
+       * a branch that does not exist yet is `POST /git/refs` with a full
+       * `refs/heads/...` name, and one that does is `PATCH` on it.
+       */
+      const moved =
+        parentSha === undefined
+          ? await client.send("POST", `/repos/${project}/git/refs`, {
+              ref: `refs/heads/${branch}`,
+              sha: commitSha.data.sha,
+            })
+          : await client.send(
+              "PATCH",
+              `/repos/${project}/git/refs/heads/${encodeURIComponent(branch)}`,
+              // No `force`. A non-fast-forward is somebody else's commit, and
+              // the answer is to rebase onto it rather than to overwrite it —
+              // which is the whole reason `stale` is a separate outcome.
+              { sha: commitSha.data.sha, force: false },
+            );
 
       // The race the head check cannot close: the branch moved between the
       // check and this request. GitHub answers 422; it is the same situation
@@ -294,6 +353,80 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
  * version, and a file called `a b.yaml` is why it cannot simply be left alone.
  */
 const encodePath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
+
+const ContentWriteResponse = z.object({ commit: z.object({ sha: z.string() }) });
+
+/**
+ * The first commit of an empty repository, through the only API that can make
+ * one.
+ *
+ * Writes `files[0]` and nothing else — `designFiles` puts `design.yaml` first
+ * precisely so this is the file that lands alone. Everything about why is on
+ * the caller.
+ */
+const bootstrap = async (
+  client: GitHubClient,
+  project: string,
+  branch: string,
+  request: CommitRequest,
+): Promise<Extract<CommitResult, { outcome: "committed" }> | CommitResult> => {
+  const first = request.files[0];
+  if (!first) return { outcome: "failed", reason: "a commit with no files" };
+
+  const written = await client.send("PUT", `/repos/${project}/contents/${encodePath(first.path)}`, {
+    // NOT the caller's message. Both commits carrying "Add design: X" makes a
+    // log where the same thing appears to have happened twice — which is what
+    // it looked like the first time this ran. This one is what it is: the
+    // commit that gives the repository a first commit.
+    message: "Initialize repository",
+    content: Buffer.from(first.text, "utf8").toString("base64"),
+    branch,
+  });
+
+  const refused = failureOf(written, "initial commit");
+  if (refused) return refused;
+
+  const parsed = ContentWriteResponse.safeParse(
+    written.outcome === "ok" ? written.data : undefined,
+  );
+  return parsed.success
+    ? { outcome: "committed", sha: parsed.data.commit.sha }
+    : { outcome: "failed", reason: "initial commit unreadable" };
+};
+
+/**
+ * GitHub's answer for "this repository has no commits", on every git-data
+ * endpoint: a bare 409.
+ *
+ * Not documented as such and not distinguishable by body — the message is just
+ * "Conflict" — so this is the shape rather than the wording. It was found by
+ * running against a repository created two minutes earlier, which is the most
+ * ordinary starting point there is.
+ */
+const isEmptyRepository = (answer: GitHubResult<unknown>): boolean =>
+  answer.outcome === "failed" && answer.status === 409;
+
+/**
+ * The tree a new one is built on: a sha, or `undefined` for an initial commit,
+ * or `null` when the parent could not be read at all.
+ *
+ * Three outcomes in one return because the caller needs all three and the
+ * middle one is not a failure — `undefined` means "there is deliberately no
+ * base", which is what an empty repository asks for.
+ */
+const treeOfParent = async (
+  client: GitHubClient,
+  project: string,
+  parentSha: string | undefined,
+): Promise<string | undefined | null> => {
+  if (parentSha === undefined) return undefined;
+
+  const parent = await client.get(`/repos/${project}/git/commits/${parentSha}`);
+  if (parent.outcome !== "ok") return null;
+
+  const parsed = CommitResponse.safeParse(parent.data);
+  return parsed.success ? parsed.data.tree.sha : null;
+};
 
 /**
  * The two non-answers a write shares with every other call, converted once.
