@@ -1,4 +1,4 @@
-# Milestone 31.5 — one file, and a design that is one
+# Milestone 31.5 — one file, and coordinates that mean something
 
 Three files become one, layout coordinates stop being noise, and a design stops being a
 directory. A format change made now because the format has no users yet and will not stay that
@@ -57,7 +57,45 @@ That is what makes one file acceptable rather than merely tolerable:
 - the values read like something a person would have typed
 - a deliberate nudge still produces a diff, which is correct — it was a change
 
-Grid snapping is a different question, about the board rather than the format, and is not this.
+### Nodes snap to the grid, and the grid stops lying
+
+Rounding at the format boundary is a safety net. **Snapping on the board is the mechanism**, and
+it is the better half of the same idea: a drag that ends in the same cell produces no change at
+all, rather than a change that gets rounded away.
+
+It is also an honesty fix. **The board already draws a grid** — `GRID_MINOR_STEP = 48`, major
+every fifth line — and nodes float freely over it. A visible grid that nothing aligns to is a
+grid that is lying about what it is.
+
+**The step is a user preference, chosen from a ladder rather than typed**: `12 · 24 · 48 · 96`,
+defaulting to **48**, the minor grid that is already on screen. The ladder is not decoration —
+each step divides the next, so somebody working at 96 lands on coordinates somebody at 12 also
+accepts. **Two people on one design with different steps therefore never fight**, which a free
+numeric field would not give.
+
+The preference is UI state, not Design data: it decides how the board behaves, not what a design
+is, and `CLAUDE.md`'s carve-out for "which panel is open, theme, and the like" is exactly its
+shape.
+
+**No free placement.** A modifier drops to the finest step rather than turning snapping off —
+free placement is what produced `x: 128.34719`, and the whole point is that a coordinate should
+be a number somebody could have chosen.
+
+**Existing coordinates snap once, in the migration.** Not on load — a design that re-snapped
+every time it was opened would rewrite layouts nobody touched. `@1 → @2` is the one moment where
+rewriting every coordinate is expected, so it happens there and never again.
+
+### One grid constant, because there are already two
+
+`48` exists twice today: `GRID_MINOR_STEP` in `render/board-layer.ts` and `GROUP_PADDING` in
+`board/layout.ts`, whose comment says plainly that it is "kept in step by eye rather than a
+shared import" because `board/` cannot import from `render/`.
+
+Snapping would make three. So the constant moves **into `board/`**, where the fence allows what
+is needed: `render/` may import from `board/` and already does — `projection`, `edge-geometry`.
+The direction that is forbidden is the one the comment was about.
+
+One constant, three readers, and a by-eye coupling that has been waiting for a reason to go.
 
 ### A design is a file, not a directory
 
@@ -125,7 +163,16 @@ More than a format change usually does, because three of these are things built 
 
 ## Steps
 
-### Step 0 — the document
+### Step 0 — one grid constant, and snapping
+
+`GRID_STEP` moves into `board/`, `render/board-layer.ts` and `board/layout.ts` read it, and a
+drag lands on a multiple of the chosen step.
+
+**Acceptance.** Two drags ending in the same cell produce the same coordinate — asserted,
+because it is the property everything below rests on. The step ladder is closed: a value that is
+not on it cannot be chosen, so the divides-the-next guarantee cannot be broken by a preference.
+
+### Step 1 — the document
 
 One schema, `layout` last in key order, coordinates rounded at the format boundary. `Design` and
 `WorkloadSpec` are untouched — this is `document.ts` and `text.ts` only.
@@ -134,15 +181,16 @@ One schema, `layout` last in key order, coordinates rounded at the format bounda
 from float input, and a sub-unit drag produces byte-identical output — asserted, because that is
 the property the whole decision rests on.
 
-### Step 1 — the migration
+### Step 2 — the migration
 
 `@1 → @2` through the chain that has never carried one, and the registry corpus migrated by it.
 
 **Acceptance.** A `@1` file parses, migrates and reports `migratedFrom: 1`, which is the first
 time `provenance.ts` sees a real value rather than a synthetic one. The corpus is `@2` and
-`tests/registry-corpus.test.ts` still guards it.
+`tests/registry-corpus.test.ts` still guards it. Coordinates are snapped by the migration and
+never again, so migrating twice is a no-op.
 
-### Step 2 — a design is a file
+### Step 3 — a design is a file
 
 Discovery, identity, and the path arithmetic that assumed a directory.
 
@@ -150,7 +198,7 @@ Discovery, identity, and the path arithmetic that assumed a directory.
 a repository holding both shapes finds only the new one — an old three-file design is not half
 discovered.
 
-### Step 3 — collapse what is now redundant
+### Step 4 — collapse what is now redundant
 
 `writeCommit`'s file set, the bootstrap ordering rule, `read-design`/`write-design`, and the
 tests that pin behaviour that no longer exists.
@@ -161,7 +209,9 @@ shape intact should be asked why.
 ## Done when
 
 - A design is one file, and one file is a design.
-- Layout is integers, and a trivial drag changes nothing.
+- A node lands on the grid it is drawn over, at a step somebody chose.
+- A drag that ends in the same cell changes nothing at all.
+- `48` is one constant with three readers rather than two values kept in step by eye.
 - `@1` migrates to `@2` through the real chain, on the real corpus.
 - Invariants 4 and 5 hold exactly as before, in the model, where they were always about.
 - `writeCommit` takes files because commits do, not because a design needs three.
@@ -171,10 +221,12 @@ shape intact should be asked why.
 - **Whether `.design.yaml` survives contact with a real repository.** It is a double extension,
   which some editors and some tooling handle worse than a single one. Worth checking against a
   YAML language server and a schema mapping before it is in anybody's repository.
-- **Whether integers are enough quantisation.** A one-pixel nudge still produces a diff, which is
-  correct in principle and may be noise in practice if the board's drag is jittery. Measure on a
-  real design before reaching for a grid step, since a grid step is a visible product decision
-  and rounding is not.
+- **Whether 48 is too coarse to feel good.** Not an alignment question — a node's `x`/`y` is its
+  CENTRE, so every step on the ladder aligns nodes with each other and the fact that 120 is two
+  and a half cells only means a card's top and bottom edges sit on half-lines, which nobody is
+  looking for. The question is feel: 48 is a quarter of a node's width as a minimum move, which
+  may read as chunky. 24 gives finer control and still snaps. Decide it by dragging on a real
+  design, not by arithmetic.
 - **Whether the workload should be able to live apart after all.** One design under several
   workloads — peak, steady, incident — is a real thing somebody will want, and it is expressible
   in one file only as a list. Nothing scopes it; this note exists so that when it is scoped,
