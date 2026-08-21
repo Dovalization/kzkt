@@ -1456,6 +1456,46 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 31 — the draft repo, and a design that commits itself
+
+**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-31.md`. The arc's central claim
+becomes true for a real document: a design made in KZKT lives in a repository, as three files,
+in commits.
+
+**Three decisions were taken before anything was built**, because each changed what got built.
+Repository creation goes through a prefilled `github.com/new` carrying a `template_name` — no
+new permission on the App, and the repository comes back already holding a `kzkt check`
+workflow, which is more than `POST /user/repos` gives since that creates an empty one. The
+commit cadence is 30 seconds. And invariant 12 gained an interim clause, landed with the code:
+**a design has exactly one home at a time**, Postgres until migrated, its repository afterwards,
+never both. Mirroring was declined as the hybrid this arc already called the sync-bug factory.
+
+**The cadence arithmetic was wrong when the decision was offered, and the choice survived it.**
+The options were priced per commit against GitHub's 500-an-hour secondary limit. A commit is
+three content-generating requests — create tree, create commit, move ref — because the Contents
+API writes one file per commit and three must land together. Repriced: 30 seconds is 72% of the
+budget and **20 seconds would have been over it**. The slowest option was not the conservative
+one, it was the only one that fits.
+
+**The installation turned out to be the designation.** Scoping said writes go to "a home you
+designated", which implied a preference to store. Building it showed the designation already
+exists and is stronger: an App is installed on repositories the user chose, with
+`contents: write`, on a consent screen that said so. So there is no preference column and
+nothing to delete at the demolition.
+
+Four more things the build found. **A repo-backed design has no log positions**, so the
+rebase-on-refresh effect returned before doing anything — the conflict recovery this phase
+depends on would silently never have run; it compares head shas now. **A `"use server"` module
+may export only async functions**, which Turbopack refuses outright, and the fix was better than
+the original: path arithmetic became a pure module both the writer and the dialog can import.
+**`node:crypto` at module scope broke twenty-three stories at once** — Next strips server-action
+bodies from the client build and Storybook's Vite does not. And **axe caught a popover with no
+accessible name**, which a sibling component had already solved.
+
+Two things it does not claim: the adapter has still never run against GitHub, and the starter
+template does not exist yet — the link is built and correct and hands back an empty repository
+until somebody publishes it.
+
 ### Phase 30 — the provider port, and a repo you can read
 
 **Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-30.md`.

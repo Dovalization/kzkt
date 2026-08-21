@@ -57,7 +57,7 @@ a number against reality.
 | `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                |
 | `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.            |
 | `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                        |
-| `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Scoped, decided.         |
+| `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                  |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
@@ -128,6 +128,17 @@ disagreement, it's rework.
     merely enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
     once, on the record".)_
+
+    **Interim clause, added with Phase 31 (2026-08-20): a given design has exactly
+    one home at a time.** Postgres until it is migrated, its repository afterwards,
+    **never both**. A design's home is a property of the DESIGN rather than of the
+    deployment, which is why the two kinds coexist in one app with neither being a
+    copy of the other — `scene.design.repository` is present or absent, and exactly
+    one sink runs. Mirroring during a transition was the alternative and was
+    declined: it is the hybrid `docs/GIT-NATIVE.md` already rejected, where "the
+    mirror keeps two sources of truth, which is the sync-bug factory the substrate
+    avoids." The v3 text ("no Design data in any KZKT store") still waits for the
+    demolition; this is what the invariant means while both homes exist.
 
     The rule is narrower than "no browser storage" — it's **no Design data is durable
     anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one
@@ -267,9 +278,10 @@ src/                                               ← AGPL-3.0
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
   git-provider/  the port — identity config port repository tree rate-limit
-                 install provenance
+                 install provenance starter design-path sync-state commit-message
                  storage/     github/ session connect-state connections
-                              read-design port-for   ← impure: fetch, next/headers
+                              read-design write-design port-for
+                                                     ← impure: fetch, next/headers
   render/        Pixi — draws a resolved BoardViewState and nothing else
   storage/       design/ scenario/                 ← impure whole: Prisma, sessionStorage
   shared/  lib/    the frame's vocabulary — colours, format, initials, icons

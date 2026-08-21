@@ -313,9 +313,6 @@ export function createDesignStore(
       history: seed?.history ?? [],
       // A seeded window came FROM the server, so its tip is already durable.
       persistedThrough: seed?.history.at(-1)?.logPosition ?? seed?.basePosition ?? 0,
-      pendingRemote: [],
-      localRefs: new Map(),
-      lastPersisted: [],
       undoable: [],
       redoable: [],
       coalesceKey: undefined,

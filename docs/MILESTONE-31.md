@@ -8,9 +8,15 @@ KZKT lives in your repository, as files, committed by you.
 **Scoped 2026-08-20.** Not started. Seventh slice of the arc in `docs/GIT-NATIVE.md`, and the
 first that writes.
 
-**The three decisions this phase turned on were taken 2026-08-20**, before any of it was
-built, and they are at the top because each one changes what gets built rather than how it is
-finished.
+**Scoped, decided and built 2026-08-20.** The three decisions are at the top because each one
+changed what got built rather than how it was finished, and all three were taken before any of
+it existed.
+
+**Two things this phase does not claim.** The GitHub adapter has still never run against
+GitHub — Phase 30's unverified half is now load-bearing for writes as well as reads, and
+`writeCommit` adds three request shapes to it. And the starter template
+`kzkt/designs-starter` **does not exist yet**: the link that points at it is built and correct,
+and it will hand back an empty repository until somebody publishes the template.
 
 ---
 
@@ -57,9 +63,29 @@ number to raise: a commit per keystroke is also a history nobody can read, which
 arc's WIP-plus-checkpoint split exists to avoid.
 
 So the cadence is a debounce on quiet with a hard floor between commits, and the number chosen
-is the **slowest** of the three considered — 10, 20 and 30 seconds. What that buys: about 120
-commits an hour at worst, a quarter of the write budget, and the most readable WIP history of
-the three, since each auto-commit under a checkpoint covers more work.
+is the **slowest** of the three considered — 10, 20 and 30 seconds.
+
+**The arithmetic behind that choice was wrong when it was offered, and the choice survives it.**
+The options were priced per COMMIT against GitHub's 500-an-hour secondary limit. A commit is not
+a request: an atomic three-file commit through the Git Data API is **three** content-generating
+requests — create tree, create commit, update ref — because the Contents API writes one file per
+commit and three files must land together.
+
+Repriced:
+
+| Cadence | Commits/hour | Requests/hour | Against a 500/hour limit |
+| ------- | ------------ | ------------- | ------------------------ |
+| 30s     | 120          | **360**       | 72%, workable            |
+| 20s     | 180          | 540           | **over the limit**       |
+| 10s     | 360          | 1080          | more than double         |
+
+So 30 seconds was not the conservative option among three workable ones. **It was the only one
+that fits**, and 20 seconds would have exceeded the budget under continuous editing — which
+nobody would have discovered until a user hit a 403 that reads as a permission error.
+
+What it buys, then: the only cadence inside the limit, 28% headroom for checkpoints and Phase
+32's branch operations, and the most readable WIP history of the three since each auto-commit
+under a checkpoint covers more work.
 
 What it costs is the thing to keep in view: **the window of work a crash loses goes from half a
 second to half a minute, a sixty-fold increase.**
@@ -216,6 +242,61 @@ question forever.
 
 It dies with the `User` table in the demolition, which is fine: by then a design's home is the
 repository it is already in.
+
+## Found while building
+
+### The installation IS the designation
+
+Scoping said writes go to "a home you designated", which implied a preference to store and a
+step to designate it. Building it showed the designation already exists and is stronger than
+anything this app could record: **a GitHub App is installed on repositories the user chose,
+with `contents: write`, on a consent screen that said so.** Inventing a second one would ask
+somebody to say the same thing twice — the exact move Phase 29.5 refused about connecting the
+provider you signed in with.
+
+So there is no `User.designsRepository`, no migration, and nothing to delete at the demolition.
+What survives of the original worry is the narrow part: committing to the default branch of a
+real project repository. That is Phase 32's, and this phase's honesty about it is that the
+branch is named on the indicator and in the checkpoint panel.
+
+### The cadence arithmetic was wrong when the decision was offered
+
+Priced per COMMIT against a 500-an-hour limit. A commit is three content-generating requests —
+create tree, create commit, move ref — because the Contents API writes one file per commit and
+three files must land together. The table above is repriced: 30 seconds is 72% of the budget,
+**20 seconds would have been over it.**
+
+The choice survived the correction, which is luck rather than judgement, and the number is now
+right for a reason that is written down.
+
+### A repo-backed design has no log positions to compare
+
+The rebase-on-refresh effect gates on `serverTip > persistedThrough`, and a design read from a
+repository has no history seed at all — so `serverTip` is 0 and the effect returned before doing
+anything. The conflict recovery this phase depends on would silently never have run.
+
+The two homes count differently and now say so: Postgres compares log positions, a repository
+compares the head sha this client last committed against. Same effect, two tests, one branch.
+
+### A `"use server"` module may export only async functions
+
+`directoryNameFrom` is a pure helper and lived beside the action that used it. Turbopack refuses
+that outright, which is how it was found — and the fix is better than the original: path
+arithmetic is now `git-provider/design-path.ts`, pure, imported by the writer AND by the dialog
+that shows a path before it is written. Neither of those could have imported the other.
+
+### `node:crypto` at module scope broke twenty-three stories at once
+
+The same shape `.storybook/stubs/prisma.ts` exists for: Next strips `"use server"` bodies from
+the client build, and Storybook's Vite does not. Every canvas story reaches the commit sink,
+which reaches the action. `crypto.randomUUID()` — the Web Crypto global — needs no import and no
+stub.
+
+### Axe caught a popover with no accessible name
+
+Base UI renders a `role="dialog"`, and one without a name fails. `legend-popover.tsx` already
+solved it with `aria-label` and this did not. Found by the story suite, which is the argument
+for running axe at `error` rather than as a backlog.
 
 ## Found while scoping
 
