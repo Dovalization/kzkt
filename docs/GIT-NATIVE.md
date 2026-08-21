@@ -171,10 +171,20 @@ one thing.
 - **Id-keyed maps** in the file serialization, derived from `canonicalDesignForm`
   (arrays-as-maps), so plain git text merge is mostly-correct with no custom driver.
   Sparse params (invariant 3) do the rest: disjoint edits produce disjoint diffs.
-- **A design is a directory** holding three fixed names — `design.yaml` (semantic),
-  `layout.yaml` (the sidecar, in a file reviewers collapse, so drag-churn is quarantined
-  out of review diffs) and `workload.yaml` (invariant 4, as file separation). Discovery is
-  content-based: glob `**/design.yaml` and keep what the schema line claims.
+- ~~**A design is a directory** holding three fixed names~~ — **AMENDED 2026-08-21: a design is
+  one FILE**, `<name>.design.yaml`, and discovery globs `**/*.design.yaml` and keeps what the
+  schema line claims. Content-based, as before.
+
+  The split was two model invariants applied to files. Invariants 4 and 5 are about the MODEL —
+  `WorkloadSpec` is not a field on `Design`, and no `layout` key says what no `layout.yaml`
+  said — so both survive untouched while the file becomes a container for all three documents.
+
+  What actually justified separating the layout was drag-churn in review diffs, and the real
+  cause of that was **unquantised float coordinates**, not co-location. Rounding at the format
+  boundary makes a trivial drag produce no diff at all, which is a better fix than collapsing a
+  file. The `linguist-generated` collapse is the loss, and it is on the record.
+  `docs/MILESTONE-31.5.md`.
+
 - **`schema: sdc/design@1`** with migrations shipped in the loader forever. Files in
   user repos never die; an old CLI meeting a newer file fails by name. The dormant
   registry-migration question is now load-bearing and gets designed here.
@@ -339,7 +349,8 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 | 29.5 | a second provider, and the flow that connects it | M    | 29                            |
 | 30   | the provider port, and a repo you can read       | M    | 19, 29.5                      |
 | 31   | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
-| 32   | **the working tree** — git in the browser        | L    | 31                            |
+| 31.5 | **one file** — the three become one              | M    | 31 · before 32                |
+| 32   | **the working tree** — git in the browser        | L    | 31.5                          |
 | 33   | **the workspace** — several repos, and push      | L    | 32                            |
 | 34   | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
 | 35   | designs leave the table                          | L    | 34                            |

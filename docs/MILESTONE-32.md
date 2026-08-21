@@ -8,6 +8,10 @@ filesystem, with objects, refs, branches and a log that `git` itself would read.
 **Scoped 2026-08-21.** Not started. **Replaces the previous Phase 32** ("a session edits on a
 branch"), which dissolves rather than ships: with a local repository, a branch is a branch.
 
+**Depends on Phase 31.5**, which makes a design one file. The working tree is written against
+whatever the format says, and writing it against three files and then again against one is the
+avoidable version.
+
 ## Why this exists, and the thing it deletes
 
 Phase 31 conflated two operations that are separate in every editor ever written, and it had to,
