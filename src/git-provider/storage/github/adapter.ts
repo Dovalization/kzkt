@@ -111,14 +111,18 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
      * derivation costs nothing extra — the surface was already making it.
      */
     async listRepositories() {
-      const installations = await client.get("/user/installations");
+      // Paginated like everything else. Rare to matter — thirty installations
+      // is a lot — and it is one line here versus a bug that only appears for
+      // somebody in many organisations, which is exactly the person whose
+      // repositories are hardest to debug remotely.
+      const installations = await client.getAll(
+        "/user/installations?per_page=100",
+        (body) => InstallationsResponse.safeParse(body).data?.installations ?? [],
+      );
       if (installations.outcome !== "ok") return [];
 
-      const parsed = InstallationsResponse.safeParse(installations.data);
-      if (!parsed.success) return [];
-
       const perInstallation = await Promise.all(
-        parsed.data.installations.map(async (installation) => {
+        installations.data.map(async (installation) => {
           const answer = await client.getAll(
             `/user/installations/${installation.id}/repositories?per_page=100`,
             (body) => InstallationRepositories.safeParse(body).data?.repositories ?? [],
@@ -297,11 +301,43 @@ const encodePath = (path: string): string => path.split("/").map(encodeURICompon
  * `undefined` means the call succeeded and the caller should carry on — a
  * shape that reads oddly in isolation and keeps three near-identical blocks
  * out of `writeCommit`, where they would bury the sequence they interrupt.
+ *
+ * **The provider's own message is carried through, not replaced.** "tree
+ * refused" says which of three requests failed and nothing about why; GitHub's
+ * body says "Resource not accessible by integration" when the App lacks
+ * `contents: write`, which is the difference between a five-minute fix and an
+ * afternoon. It reaches the user, so it is trimmed rather than dumped.
  */
 const failureOf = (answer: GitHubResult<unknown>, step: string): CommitResult | undefined => {
   if (answer.outcome === "ok") return undefined;
   if (answer.outcome === "rate-limited") {
     return { outcome: "rate-limited", retryAfterMs: answer.retryAfterMs };
   }
-  return { outcome: "failed", reason: `${step} refused` };
+  // `not-modified` cannot arise on a write — no etag is sent — and is narrowed
+  // rather than cast, because the union belongs to the client and this is the
+  // caller that has to prove it read it.
+  if (answer.outcome !== "failed") return { outcome: "failed", reason: `${step}: not found` };
+
+  return { outcome: "failed", reason: `${step}: ${githubSaid(answer.message)}` };
+};
+
+/**
+ * What GitHub said, as one line.
+ *
+ * The body is JSON with a `message`, or an HTML error page when something has
+ * gone properly wrong. Parsed leniently and capped, because this is rendered in
+ * a panel rather than logged.
+ */
+const githubSaid = (body: string): string => {
+  const parsed = z.object({ message: z.string() }).safeParse(
+    ((): unknown => {
+      try {
+        return JSON.parse(body);
+      } catch {
+        return undefined;
+      }
+    })(),
+  );
+
+  return (parsed.success ? parsed.data.message : body).slice(0, 200);
 };

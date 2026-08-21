@@ -93,9 +93,25 @@ export default async function RepositoryDesignPage({
   const port = gitProviderFor(connection);
   if (!port) notFound();
 
+  /*
+   * The installation's own list is the gate, not just the source of a branch
+   * name.
+   *
+   * A repository absent from it is one this credential cannot act on — a
+   * hand-typed path, or one the App was never installed on — and attempting the
+   * read anyway would send a request we know will be refused. `notFound` is the
+   * same answer the rest of this codebase gives for anything owned by somebody
+   * else.
+   *
+   * It also removes a `?? "HEAD"` fallback that could not work: `git/trees`
+   * accepts a ref, but `git/ref/heads/HEAD` is a 404 because there is no branch
+   * called HEAD. The fallback would have produced a read-only canvas with no
+   * stated reason.
+   */
   const summary = (await port.listRepositories()).find(
     (each) => each.repository.projectPath === repository.data.projectPath,
   );
+  if (!summary) notFound();
 
   /*
    * The design and the commit it was read at, together.
@@ -106,7 +122,7 @@ export default async function RepositoryDesignPage({
    * parent Phase 31 will commit against, so the value is the same one the write
    * path needs.
    */
-  const branch = summary?.defaultBranch ?? "HEAD";
+  const branch = summary.defaultBranch;
   const [opened, head] = await Promise.all([
     openDesign(port, repository.data, branch, parsedSearch.data.path),
     port.headOf(repository.data, branch),

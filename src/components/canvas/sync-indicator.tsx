@@ -69,7 +69,14 @@ export function SyncIndicator() {
 
   if (!sync) return null;
 
-  const { state } = sync.snapshot;
+  const { state, lastResult } = sync.snapshot;
+
+  const failure =
+    lastResult?.outcome === "failed"
+      ? lastResult.reason
+      : lastResult?.outcome === "rate-limited"
+        ? `rate limited — try again in ${Math.ceil(lastResult.retryAfterMs / 1000)}s`
+        : undefined;
 
   /** Opening drafts the message; closing throws the draft away. */
   const toggle = (next: boolean) => {
@@ -124,6 +131,14 @@ export function SyncIndicator() {
           Commits everything now, under a message you write, on{" "}
           <span className="font-mono">{sync.branch}</span>.
         </p>
+
+        {/* What the provider actually said, where somebody can read it. A
+            failure that only says "cannot reach the repository" sends people to
+            the server log; "Resource not accessible by integration" sends them
+            to the App's permissions, which is where the answer is. */}
+        {failure && (
+          <p className="text-sm leading-snug text-destructive">The last commit failed: {failure}</p>
+        )}
 
         <Input
           value={message ?? ""}
