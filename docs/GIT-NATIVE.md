@@ -183,9 +183,23 @@ one thing.
 
 ### Architecture rules
 
-- **KZKT never runs git.** Forge APIs for read, write, branch and PR; structural
-  three-way merge in pure TypeScript; real git exists only in the user's environment
-  and the CLI. No clones, no git binary, no hosted repos.
+- ~~**KZKT never runs git.**~~ — **AMENDED 2026-08-21: the SERVER never runs git; the browser
+  does.** The original wording was wrong twice over. Nothing in this codebase ever shelled out to
+  git — not the app, not the CLI, whose entire dependency list is `yaml`, `zod`, `zustand` — so
+  "real git exists in the CLI" described something that was not there; the CLI reads files in a
+  directory that is usually a checkout and does not know that it is.
+
+  And the rule ruled out the thing that turns out to be right. **Phase 32 puts a real git
+  repository in the browser** — `isomorphic-git` over a filesystem, with objects, refs and
+  branches — because the alternative was conflating saving with committing, which is what forced
+  Phase 31's automatic commits, its debounce, and the WIP-versus-checkpoint machinery on top.
+  `docs/MILESTONE-32.md`.
+
+  What survives unchanged: **no server-side clones, no git binary, no hosted repos**, and
+  structural three-way merge in pure TypeScript. **Push is still provider APIs** rather than
+  git's wire protocol — GitHub sends no CORS headers on its git endpoints, so a browser push
+  would need a proxy that sees every design, and the port already writes commits without one.
+
 - **The write primitive is `commit({ branch, changes[] })`, never blobs → trees → refs.**
   _(Added 2026-08-19.)_ GitHub's Git Data API can write git objects individually; **GitLab
   has no object-write API at all.** So plumbing must not leak above the provider port, or the
@@ -325,8 +339,8 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 | 29.5 | a second provider, and the flow that connects it | M    | 29                            |
 | 30   | the provider port, and a repo you can read       | M    | 19, 29.5                      |
 | 31   | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
-| 32   | a session edits on a branch                      | L    | 31                            |
-| 33   | a checkpoint is a commit somebody wrote          | M    | 32                            |
+| 32   | **the working tree** — git in the browser        | L    | 31                            |
+| 33   | **the workspace** — several repos, and push      | L    | 32                            |
 | 34   | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
 | 35   | designs leave the table                          | L    | 34                            |
 | 36   | Postgres goes, and the container with it         | M    | 35, 25, 26, 27                |
