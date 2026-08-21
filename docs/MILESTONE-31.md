@@ -52,9 +52,19 @@ installation, so the flow ends by sending them to add it.
 and be marked as a template. It is the first artefact KZKT publishes that is not code, and its
 contents are a product surface — what a person's first repository looks like.
 
-### 2. The commit cadence is 30 seconds
+### 2. The commit cadence is 30 seconds — SUPERSEDED by Phase 32 (2026-08-21)
 
 **DECIDED: at most one commit per 30 seconds, after 30 seconds of quiet.**
+
+**And superseded the next day, because the constraint it answered went away.** Phase 32 puts a
+working tree in the browser, so saving stops being committing: files are written on every edit,
+locally and free, and a commit becomes something a person performs. There is no cadence to
+choose. `docs/MILESTONE-32.md`.
+
+The arithmetic below is kept rather than deleted, for two reasons. It is the record of an error
+worth not repeating — the options were priced per commit against a per-REQUEST limit — and it is
+still the budget that governs **push**, which replays local commits through the same three
+content-generating requests each.
 
 `src/storage/design/autosave.ts` debounces at **500 ms**. Against a provider that is one write
 per half-second of continuous editing — 7,200 an hour for one user before a single read —

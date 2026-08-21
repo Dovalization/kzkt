@@ -137,6 +137,13 @@ export type GitProviderConnection = z.infer<typeof GitProviderConnection>;
  * price of `docs/MILESTONE-29.md`'s decision that a token rides the session
  * rather than a store, and the pressure point that would reopen it is somebody
  * reconnecting often enough to notice — not caution now.
+ *
+ * **Phase 32 makes that pressure lower rather than higher**, which is worth
+ * noting where the cost is stated: with a working tree in the browser, a
+ * connection is needed to PUSH and for nothing else. Editing, committing,
+ * branching and reverting all happen with no credential at all, so a connection
+ * that expired between sessions is met at the moment somebody chose to publish
+ * rather than in the middle of their work.
  */
 export const GitProviderConnections = z.record(z.string(), GitProviderConnection);
 export type GitProviderConnections = z.infer<typeof GitProviderConnections>;

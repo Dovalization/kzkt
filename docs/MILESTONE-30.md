@@ -379,13 +379,16 @@ against, so the value is the one the write path already needs.
 - **Whether the adapter survives contact with GitHub.** It has not run against it. The response
   shapes are parsed narrowly and every failure path is exercised; the success paths are not.
   This is the phase's one unverified claim and it is the first thing to check.
-- **What a repository browser costs on a monorepo.** N name-matches means N reads, and nothing
-  here bounds N. A repository with fifty `design.yaml` files is fifty requests to draw a list.
-  The index cache is the answer and it needs webhooks; what this phase should learn is whether
-  the problem is real or theoretical.
-- **Whether a read-only canvas is a good enough answer, or a trap.** Opening a design you
-  cannot edit is honest for one phase and infuriating as a destination. It is fine here because
-  Phase 31 is the next thing built; it would not be fine if 31 slipped.
+- ~~**What a repository browser costs on a monorepo.**~~ — **mostly answered by Phase 32
+  (2026-08-21).** N name-matches meaning N reads is a cost paid on every VISIT only while the
+  browser is the way designs are read. With a working tree the tree is walked once, when a
+  repository joins the workspace, and every later read is local. What remains is the one-off
+  clone cost, which is a different and much easier problem than a per-page-load one.
+- ~~**Whether a read-only canvas is a good enough answer, or a trap.**~~ — **answered
+  2026-08-21: a trap, and it stops being the destination.** "The workspace is the product", so
+  browsing somebody's repository is how you pick one to ADD to a workspace rather than a surface
+  you edit in place. This phase's browser survives with that job; `docs/MILESTONE-32.md` records
+  the open question of whether repository-backed designs fold into the workspace entirely.
 - **Whether `resolveIdentity` earns its place.** It is on the port because the arc's later
   phases want to know who a commit is authored by. Nothing in THIS phase reads it, which is the
   exact smell the port's own rule warns about — add it in 31 with its first caller if it looks

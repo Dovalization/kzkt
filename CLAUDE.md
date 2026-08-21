@@ -130,16 +130,26 @@ disagreement, it's rework.
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
     once, on the record".)_
 
-    **Interim clause, added with Phase 31 (2026-08-20): a given design has exactly
-    one home at a time.** Postgres until it is migrated, its repository afterwards,
-    **never both**. A design's home is a property of the DESIGN rather than of the
-    deployment, which is why the two kinds coexist in one app with neither being a
-    copy of the other — `scene.design.repository` is present or absent, and exactly
-    one sink runs. Mirroring during a transition was the alternative and was
-    declined: it is the hybrid `docs/GIT-NATIVE.md` already rejected, where "the
-    mirror keeps two sources of truth, which is the sync-bug factory the substrate
-    avoids." The v3 text ("no Design data in any KZKT store") still waits for the
-    demolition; this is what the invariant means while both homes exist.
+    **Interim clause, added with Phase 31 (2026-08-20), AMENDED for Phase 32
+    (2026-08-21): a given design has exactly one home at a time.** Postgres until it
+    is migrated, a git repository afterwards, **never both**. A design's home is a
+    property of the DESIGN rather than of the deployment, which is why the two kinds
+    coexist in one app with neither being a copy of the other. Mirroring across the
+    two during a transition was the alternative and was declined: it is the hybrid
+    `docs/GIT-NATIVE.md` rejected, where "the mirror keeps two sources of truth,
+    which is the sync-bug factory the substrate avoids."
+
+    **A working copy and its remote are ONE home, not two**, and the amendment
+    exists to say so. Phase 32 puts a real git repository in the browser, so a
+    design normally exists both there and at a remote it was pushed to — which
+    looks like the thing the clause forbids and is not. Two STORES with a sync
+    process between them is the rejected hybrid; a clone and its origin are one
+    repository in two places, and reconciling them is not a sync process somebody
+    has to write, it is what git is. The test is whether anything other than git
+    has to keep them in step. `docs/MILESTONE-32.md`.
+
+    The v3 text ("no Design data in any KZKT store") still waits for the
+    demolition; this is what the invariant means meanwhile.
 
     The rule is narrower than "no browser storage" — it's **no Design data is durable
     anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one

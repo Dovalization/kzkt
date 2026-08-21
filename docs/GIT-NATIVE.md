@@ -452,6 +452,21 @@ now does.
   by the three things that ship with it: a checkpoint that commits on demand, `dirty` as a
   visible state, and a flush on teardown and `visibilitychange`. **At this cadence those are
   acceptance criteria rather than polish.** `docs/MILESTONE-31.md`.
+- **Whether an account is still required once the work is local.** _(Raised 2026-08-21 by
+  Phase 32.)_ Invariant 12's own test asks whether a store would let somebody "use the tool
+  across a reload without ever having an account", and **a git repository in the browser would**
+  — it is `proxy.ts` gating every route that actually enforces the answer, not the storage.
+
+  The reasoning behind account-required was that every phase after 25 assumes a provider
+  identity: a design lives in a repository, a commit says who wrote it, a check runs under
+  somebody's installation. **With a working tree, that is only true of the push half.** Editing,
+  committing, branching, reverting and exporting a bundle need no identity at all.
+
+  So the question is real and is not urgent: is the gate still earning its place in front of
+  purely local work, or is signing in the thing you do when you want a remote? Both readings are
+  defensible and the answer is a positioning call rather than a technical one. Not resolved
+  here; recorded so Phase 32 does not settle it by accident.
+
 - **Two YAML writers with opposite contracts.** Phase 19 is deliberately not
   comment-preserving for our files; Phase 41 must be, for foreign manifests. That boundary
   should be structural rather than a comment.
