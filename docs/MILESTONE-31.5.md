@@ -6,9 +6,8 @@ way.
 
 ## Status
 
-**Scoped 2026-08-21. Steps 0–2 built 2026-08-23**, steps 3–4 outstanding. Inserted before
-Phase 32, because 32's working tree is written against whatever the format says and writing
-it twice is the avoidable version.
+**Scoped 2026-08-21. Built 2026-08-23.** Inserted before Phase 32, because 32's working tree
+is written against whatever the format says and writing it twice is the avoidable version.
 
 ## Why now, specifically
 
@@ -224,6 +223,14 @@ Discovery, identity, and the path arithmetic that assumed a directory.
 a repository holding both shapes finds only the new one — an old three-file design is not half
 discovered.
 
+**Built.** `DESIGN_FILE_NAME` became `DESIGN_EXTENSION` plus `isDesignPath`, `designNameFrom`
+and `designPathFrom`, and the last two are exact inverses because that is what lets the URL
+carry a design's identity rather than its file: `?design=systems/checkout` where it was
+`?path=systems%2Fcheckout%2Fdesign.yaml`, which is the complaint that started this milestone.
+`directoryOf` went with the directory. **A file named exactly `.design.yaml` is refused**, which
+is not defensive noise: it would name the design `""`, and two of them in one repository would
+be one design.
+
 ### Step 4 — collapse what is now redundant
 
 `writeCommit`'s file set, the bootstrap ordering rule, `read-design`/`write-design`, and the
@@ -231,6 +238,23 @@ tests that pin behaviour that no longer exists.
 
 **Acceptance.** The deletions are deletions, not adaptations. Anything that survives with its
 shape intact should be asked why.
+
+**Built, and one of them survived the question.** `writeCommit` keeps its file set: it was
+justified by three files landing together and is justified now by a commit carrying a tree —
+a rename, a delete, a design beside a `.gitattributes`. What went is everything that was
+about the design specifically: the ordering rule in `designFiles` (now `designFile`, which
+returns ONE and lets the caller wrap it), the bootstrap's second commit, `openDesign`'s three
+concurrent reads.
+
+Two things collapsed that were not on the list and turned out to be wrong rather than merely
+redundant. **`FormatError` stopped naming the file** — the format layer is handed text and
+knows no path, so the file it named was a constant every caller printed again in front of a
+path it actually knew, and the one consumer that read the FIELD rather than the message put
+that constant into a SARIF location, pointing a stranger's annotation at the repository root.
+And **`kzkt fmt` had to be given the workload back explicitly**, because `fromDesignDocument`
+leaves it behind by design; a rewrite that forgot would have deleted somebody's traffic and
+called it formatting. The idempotence test could not see it — a file with no workload is
+canonical too — so it has its own.
 
 ## Done when
 

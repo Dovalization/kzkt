@@ -6,8 +6,8 @@ import type { Document, LineCounter } from "yaml";
  * Where each value sat in the file it was parsed from.
  *
  * Nothing in Phase 19 reads this, which is the whole reason to build it now.
- * The CI gate wants an annotation that points at `kzkt/design.yaml:47` rather
- * than at the file, and that is most of the difference between a gate a team
+ * The CI gate wants an annotation that points at `checkout.design.yaml:47`
+ * rather than at the file, and that is most of the difference between a gate a team
  * leaves on and one they mute — but retaining positions is cheap while the
  * parser is being written and expensive once the parse path has consumers.
  * `docs/MILESTONE-19.md` has the argument; `tests/format/text.test.ts` is what

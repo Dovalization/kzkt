@@ -47,8 +47,6 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  * `docs/MILESTONE-31.5.md`.
  */
 
-export const DESIGN_FILE = "design.yaml";
-
 /**
  * The FILE's version, which is not the model's tag and stopped being the same
  * string here.

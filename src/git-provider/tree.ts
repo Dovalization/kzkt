@@ -1,4 +1,4 @@
-import { DESIGN_FILE_NAME } from "kzkt/design/format/discover";
+import { isDesignPath } from "kzkt/design/format/discover";
 
 import type { TreeEntry, TreeListing } from "@/git-provider/port";
 
@@ -6,10 +6,9 @@ import type { TreeEntry, TreeListing } from "@/git-provider/port";
  * Which paths in a tree are worth reading.
  *
  * **The name is a prefilter and never an answer.** `discoverDesigns` decides by
- * the `schema:` line inside the file, because `design.yaml` is a generic enough
- * name for another tool to own one — and it takes `{ path, text }`, so knowing
- * whether a repository holds a design means READING the candidates, not listing
- * them.
+ * the `schema:` line inside the file, because another tool may own a
+ * `*.design.yaml` — and it takes `{ path, text }`, so knowing whether a
+ * repository holds a design means READING the candidates, not listing them.
  *
  * That is the shape of the cost, stated once: one tree call finds the
  * name-matches, and every match is a read. Fine for a repository of designs,
@@ -19,8 +18,7 @@ import type { TreeEntry, TreeListing } from "@/git-provider/port";
 
 /** A blob whose file name is ours, wherever in the tree it sits. */
 const isCandidate = (entry: TreeEntry): boolean =>
-  entry.type === "blob" &&
-  (entry.path === DESIGN_FILE_NAME || entry.path.endsWith(`/${DESIGN_FILE_NAME}`));
+  entry.type === "blob" && isDesignPath(entry.path);
 
 /**
  * Sorted, because the order a provider returns a tree in is not a promise it

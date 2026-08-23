@@ -106,14 +106,20 @@ export const sceneHref = {
   repository: (gitProvider: string, host: string, projectPath: string) =>
     `/repositories/${gitProvider}/${host}/${projectPath}`,
   /**
-   * The design file travels as a QUERY, and that is Next's constraint rather
-   * than a preference. A catch-all must be the last segment of a route, so a
-   * URL cannot hold two variable-length paths — and a repository path nests
+   * The design travels as a QUERY, and that is Next's constraint rather than a
+   * preference. A catch-all must be the last segment of a route, so a URL
+   * cannot hold two variable-length paths — and a repository path nests
    * (GitLab) while a design path nests (any depth in the tree). One of them has
    * to leave the path, and the repository is the one that identifies the route.
+   *
+   * What it carries is the design's NAME rather than its file path — the path
+   * without the `*.design.yaml` extension, which §3 says is its identity
+   * anyway. The two are
+   * exact inverses, so nothing is lost, and `?design=systems/checkout` is a URL
+   * somebody can read where `?path=systems%2Fcheckout%2Fdesign.yaml` was not.
    */
-  repositoryDesign: (gitProvider: string, host: string, projectPath: string, designPath: string) =>
-    `/repositories/design/${gitProvider}/${host}/${projectPath}?path=${encodeURIComponent(designPath)}`,
+  repositoryDesign: (gitProvider: string, host: string, projectPath: string, name: string) =>
+    `/repositories/design/${gitProvider}/${host}/${projectPath}?design=${encodeURIComponent(name)}`,
   connect: (gitProvider: string, host?: string) =>
     host === undefined
       ? `/connect/${gitProvider}`

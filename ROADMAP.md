@@ -1456,6 +1456,50 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 31.5 — one file, and a design that is one
+
+**Shipped 2026-08-23.** Full breakdown in `docs/MILESTONE-31.5.md`. Inserted before Phase 32
+because the working tree is written against whatever the format says. `design.yaml`,
+`layout.yaml` and `workload.yaml` become one `<name>.design.yaml` at `sdc/design@2`, and the
+board snaps to the grid it draws.
+
+**The three-file split was answering the wrong question**, and saying why is most of the phase.
+It was justified as "three invariants made physical" — but invariant 4 (the workload is not part
+of the design) and invariant 5 (deleting the layout leaves a valid design) are both about the
+MODEL, and both hold untouched: `fromDesignDocument` still produces a design with no workload in
+it, and no `layout:` key says exactly what no `layout.yaml` said. Using a model invariant to
+justify a file boundary was a category error.
+
+**What made co-location acceptable rather than merely tolerable is that layout stops churning.**
+Coordinates round to integers at the format boundary and the board snaps, so a drag that ends in
+the same cell produces no diff at all. `layer` is deliberately NOT rounded — a fraction there is
+somebody putting a node between two others by hand, where rounding restacks their board rather
+than moving it a pixel. What is genuinely lost is the `linguist-generated` collapse, which works
+at file granularity and has no partial-file equivalent; the trade is recorded rather than waved
+away.
+
+**The migration this phase was scoped around does not exist, because it cannot.** A migration
+transforms one parsed value and `@1` was three FILES, so no transform of the design document can
+fold in two files it was never handed. The version bump still earns its keep on the other half —
+an `@1` file parses cleanly as a `@2` with its layout and workload silently gone, which is
+exactly what a version exists to refuse. `VersionedSchema.unreadable` shipped instead, so the
+refusal names the remedy, and `docs/FORMAT.md` §11 records that the compatibility promise
+therefore begins at `@2`. The chain is still untested by a real step, and will be until a
+version changes the DOCUMENT — a worse position than the milestone expected and the honest one.
+
+**Two things collapsed that were wrong rather than merely redundant.** `FormatError` stopped
+naming the file: the format layer is handed text and knows no path, so the file it named was a
+constant every caller printed again in front of a path it actually knew — and the one consumer
+that read the FIELD rather than the message put that constant into a SARIF location, pointing a
+stranger's annotation at the repository root. And `kzkt fmt` had to be handed the workload back
+explicitly, because `fromDesignDocument` leaves it behind by design; a rewrite that forgot would
+have deleted somebody's traffic and called it formatting, and the idempotence test could not
+have seen it, since a file with no workload is canonical too.
+
+**The URL was the complaint that started it** and is now `?design=systems/checkout` rather than
+`?path=systems%2Fcheckout%2Fdesign.yaml` — a design's identity is its path without the
+extension, so the URL carries the identity rather than the file.
+
 ### Phase 31 — the draft repo, and a design that commits itself
 
 **Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-31.md`. The arc's central claim

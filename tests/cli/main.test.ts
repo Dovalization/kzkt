@@ -32,16 +32,16 @@ const write = (text: string) => {
 };
 const written = () => output.join("");
 
-/** A repository with one design in it, laid out the way the format expects. */
+/** A repository with one design in it, at the path the format expects. */
 const plant = (name: string, at: string, mutate?: (text: string) => string) => {
   const directory = join(sandbox.repo, at);
   mkdirSync(directory, { recursive: true });
   const text = readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8");
-  writeFileSync(join(directory, "design.yaml"), mutate ? mutate(text) : text, "utf8");
+  writeFileSync(join(directory, `${name}.design.yaml`), mutate ? mutate(text) : text, "utf8");
 };
 
 /** The path `plant` wrote to, which every assertion here names. */
-const planted = (at: string) => join(sandbox.repo, at, "design.yaml");
+const planted = (name: string, at: string) => join(sandbox.repo, at, `${name}.design.yaml`);
 
 beforeEach(() => {
   sandbox.repo = mkdtempSync(join(tmpdir(), "kzkt-cli-"));
@@ -67,7 +67,7 @@ describe("kzkt check", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
 
     expect(run(["check", "--format=human"], write)).toBe(FOUND);
-    expect(written()).toContain("infra/checkout/kzkt/design.yaml");
+    expect(written()).toContain("infra/checkout/kzkt/checkout.fan-out.design.yaml");
     expect(written()).toContain("(retry.without-timeout)");
   });
 
@@ -93,22 +93,24 @@ describe("kzkt check", () => {
   it("finds every design in a tree, and only the files that claim to be ours", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     plant("feed.read-path", "infra/feed/kzkt");
-    // Somebody else's `design.yaml`, which the schema line is the only way to
+    // Somebody else's `.design.yaml`, which the schema line is the only way to
     // tell apart — `docs/FORMAT.md` §2.
     mkdirSync(join(sandbox.repo, "vendor"), { recursive: true });
     writeFileSync(
-      join(sandbox.repo, "vendor", "design.yaml"),
+      join(sandbox.repo, "vendor", "theirs.design.yaml"),
       "schema: acme/thing@1\nname: theirs\n",
     );
 
     expect(run(["check", "--format=github"], write)).toBe(FOUND);
-    expect(written()).not.toContain("vendor/design.yaml");
+    expect(written()).not.toContain("vendor/theirs.design.yaml");
   });
 
   it("takes a single file as readily as a directory", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
 
-    expect(run(["check", "infra/checkout/kzkt/design.yaml", "--format=human"], write)).toBe(FOUND);
+    expect(
+      run(["check", "infra/checkout/kzkt/checkout.fan-out.design.yaml", "--format=human"], write),
+    ).toBe(FOUND);
   });
 
   it("says nothing about a repository with no designs at all", () => {
@@ -192,12 +194,12 @@ describe("kzkt fmt", () => {
 
   it("rewrites a hand-formatted file, and is then idempotent", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
-    const design = planted("infra/checkout/kzkt");
+    const design = planted("checkout.fan-out", "infra/checkout/kzkt");
     // Flow style and a quoted key: legal YAML, not what the format writes.
     writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
 
     expect(run(["fmt"], write)).toBe(OK);
-    expect(written()).toContain("infra/checkout/kzkt/design.yaml");
+    expect(written()).toContain("infra/checkout/kzkt/checkout.fan-out.design.yaml");
 
     output.length = 0;
     expect(run(["fmt", "--check"], write)).toBe(OK);
@@ -210,7 +212,7 @@ describe("kzkt fmt", () => {
     // would delete somebody's traffic and call it formatting. The idempotence
     // test above cannot see that: a file with no workload is canonical too.
     plant("checkout.fan-out", "infra/checkout/kzkt");
-    const design = planted("infra/checkout/kzkt");
+    const design = planted("checkout.fan-out", "infra/checkout/kzkt");
     writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
 
     expect(run(["fmt"], write)).toBe(OK);
@@ -223,7 +225,7 @@ describe("kzkt fmt", () => {
 
   it("exits 1 under --check when something would change, and writes nothing", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
-    const design = planted("infra/checkout/kzkt");
+    const design = planted("checkout.fan-out", "infra/checkout/kzkt");
     const before = readFileSync(design, "utf8");
     writeFileSync(design, before.replace("fanout: 3", '"fanout": 3'), "utf8");
     const handEdited = readFileSync(design, "utf8");

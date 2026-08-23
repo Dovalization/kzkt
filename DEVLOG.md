@@ -2822,3 +2822,97 @@ will hand back an empty repository until somebody publishes the template. Both a
 the milestone rather than in a footnote.
 
 1493 tests and 210 stories. Phase 31 is closed.
+
+## Phase 31.5 — one file, and coordinates that mean something
+
+Three files become one. A design is `<name>.design.yaml` at `sdc/design@2`, holding what it is,
+the traffic it is asked to carry and where the nodes sit — and nodes land on the grid the board
+has been drawing under them since Phase 0.
+
+Done now because the format has no users and will not stay that way. Nothing outside this
+repository had a `design.yaml`, `sdc/design@1` had no users, and the one real design in the
+world was in a throwaway test repository. In three months this is a migration with a support
+story; today it was an edit.
+
+**The three-file split was answering the wrong question, and that is the finding rather than the
+merge.** It was justified as "three invariants made physical", and two of the three do not need
+a file to be true. Invariant 4 says the workload is not part of the `Design` — it is not, and
+`fromDesignDocument` still hands back a design with no workload in it while `workloadFrom` is a
+separate door. Invariant 5 says deleting the layout leaves a valid design — no `layout:` key
+says exactly what no `layout.yaml` said. A file is a container. Using a model invariant to
+justify a file boundary was a category error, and once it is named the merge is obvious.
+
+**The real objection was never co-location.** It was that `LayoutHint.x`/`.y` were unquantised
+floats written from a raw world delta, so a node nudged by a pixel emitted `x: 128.34719` and
+every drag churned the diff. Step 0 made the board snap and this step rounds at the format
+boundary, which are the same idea from both ends: the board stops producing noise, and the
+writer stops being able to record it. A drag that ends in the same cell produces no diff at all.
+
+**The snapping step had one trap and it would have shipped broken.** A drag applies a
+cumulative delta from the gesture's last world point, which advances every frame. Snap and emit
+unconditionally and a node **never moves at all**: each frame's few units round back to the cell
+it already occupies while the anchor walks off under the cursor. Emitting only when the SNAPPED
+target changed is what fixes it, because the early return is what stops the anchor advancing
+until a boundary is crossed. Deleting that filter fails two tests; `round` → `floor` fails six.
+
+Two things fell out of it. **`48` stopped being two values kept in step by eye** — it was
+`GRID_MINOR_STEP` in `render/board-layer.ts` and `GROUP_PADDING` in `board/layout.ts`, whose
+comment said it could not be shared because `board/` cannot import from `render/`. That is the
+FORBIDDEN direction; `render/` may import from `board/` and already does. And `snapTo` normalises
+negative zero, because `Math.round(-0.41) * 12` is `-0`, YAML emits `-0`, and `Object.is` says
+that is not `0` — a node dragged just left of the origin would have written a coordinate that
+compared unequal to the one just right of it.
+
+**`layer` is deliberately not rounded, and it took a moment to see why.** Rounding a coordinate
+moves a node by less than a pixel, which nobody sees. Rounding a `layer: 1.5` restacks somebody's
+board — a fraction there is the entire signal rather than the noise. Nothing this codebase writes
+produces one, which is exactly why the rule had to be stated: the value of a fractional layer is
+that a hand-edited file may have one.
+
+**The migration this phase was scoped around does not exist, because it cannot exist.** The plan
+said `@1 → @2` should ship as the version chain's first real step — Phase 19 built the chain
+against a synthetic `@0`, Phase 30 built the provenance reader that marks a migrated file, and
+neither had ever seen a real one. "The first real migration should happen while the stakes are
+zero" was a good reason and it evaporated on contact: **a migration transforms one parsed value,
+and `@1` was three FILES.** No transform of a design document can fold in two files it was never
+handed. The only migration expressible would have been the identity, which stamps a new version
+onto a document whose layout and workload have silently vanished — precisely what §8.1 rule 2
+exists to forbid.
+
+So the bump stands on its other half, which was always the stronger one, and what shipped is
+`VersionedSchema.unreadable`: a note keyed by a version the chain cannot carry, folded into the
+refusal so it says what the file needs rather than only which versions exist. One entry, `@1`.
+`docs/FORMAT.md` §11 records that the compatibility promise therefore **begins at `@2`** — a
+promise broken deliberately, on the record, while the format had no users outside this
+repository. The chain is still untested by a real step and will be until a version changes the
+document. That is worse than this phase expected to leave things, and writing a no-op to have
+written one would have been worse still.
+
+**Two collapses were wrong rather than redundant.** `FormatError` named a file, and the format
+layer is handed text and knows no path — so the file it named was the constant `design.yaml`,
+which every caller then printed a second time in front of a path it actually knew. The doubled
+message was cosmetic. What was not: the one consumer that read the FIELD instead of the message
+put that constant into a SARIF `artifactLocation`, so a stranger's annotation pointed at a file
+at their repository root rather than at their design. A field whose only reader is a bug is a
+field to delete.
+
+And **`kzkt fmt` had to be handed the workload back explicitly.** `fromDesignDocument` leaves it
+behind by design — invariant 4 at the one boundary where a file could smuggle one in — so a
+rewrite that forgot would delete somebody's traffic and call it formatting. The idempotence test
+already in the suite could not have caught it: rewrite, drop the workload, and `fmt --check`
+passes, because a file with no workload is canonical too. It has its own test now, and deleting
+the argument fails two.
+
+**The URL was the complaint that started the milestone** and is now `?design=systems/checkout`
+where it was `?path=systems%2Fcheckout%2Fdesign.yaml`. A design's identity is its path without
+the extension (§3), so the URL carries the identity rather than the file, and `designNameFrom`
+and `designPathFrom` are exact inverses because that is what makes it lossless. A file named
+exactly `.design.yaml` is refused, which is not defensive noise — it would name the design `""`,
+and two of them in one repository would be one design.
+
+What is genuinely lost is stated rather than waved away: `linguist-generated` works at file
+granularity and there is no partial-file equivalent, so a repository can no longer fold layout
+churn out of review by default. Quantisation is what makes that a smaller loss than it sounds,
+and it is still a real one on a design somebody rearranges a lot.
+
+1508 tests and 210 stories. Phase 31.5 is at the gate.

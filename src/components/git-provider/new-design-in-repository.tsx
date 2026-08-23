@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { designNameFrom } from "kzkt/design/format/discover";
+
 import { createDesignInRepository } from "@/app/repositories/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
@@ -66,7 +68,7 @@ export function NewDesignInRepository({ repository, branch }: NewDesignInReposit
           repository.gitProvider,
           repository.host,
           repository.projectPath,
-          result.data.designPath,
+          designNameFrom(result.data.designPath),
         ),
       );
     });

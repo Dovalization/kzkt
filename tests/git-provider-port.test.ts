@@ -79,21 +79,23 @@ describe("which paths in a tree are worth reading", () => {
   it("finds a design at any depth, and at the root", () => {
     expect(
       designCandidatePaths(
-        listing(["design.yaml", "systems/checkout/design.yaml", "a/b/c/design.yaml"]),
+        listing(["checkout.design.yaml", "systems/ingest.design.yaml", "a/b/c/deep.design.yaml"]),
       ),
-    ).toEqual(["a/b/c/design.yaml", "design.yaml", "systems/checkout/design.yaml"]);
+    ).toEqual(["a/b/c/deep.design.yaml", "checkout.design.yaml", "systems/ingest.design.yaml"]);
   });
 
-  it("does not match a file that merely ends in the name", () => {
-    // `my-design.yaml` is somebody else's file, and a suffix check without the
-    // separator would claim it.
-    expect(designCandidatePaths(listing(["my-design.yaml", "designs.yaml"]))).toEqual([]);
+  it("does not match a file that merely ends in the words", () => {
+    // A double extension is the whole point: `my-design.yaml` is somebody
+    // else's file, and a suffix check without the dot would claim it.
+    expect(
+      designCandidatePaths(listing(["my-design.yaml", "designs.yaml", ".design.yaml"])),
+    ).toEqual([]);
   });
 
-  it("ignores trees, so a DIRECTORY called design.yaml is not a candidate", () => {
+  it("ignores trees, so a DIRECTORY called checkout.design.yaml is not a candidate", () => {
     const withDirectory: TreeListing = {
       truncated: false,
-      entries: [{ path: "weird/design.yaml", type: "tree", sha: "abc" }],
+      entries: [{ path: "weird/checkout.design.yaml", type: "tree", sha: "abc" }],
     };
 
     expect(designCandidatePaths(withDirectory)).toEqual([]);
@@ -103,9 +105,9 @@ describe("which paths in a tree are worth reading", () => {
     // The designs found are real designs. What truncation says is that the list
     // is a FLOOR — rendering it as a failure tells somebody their repository is
     // broken when the provider just stopped walking.
-    const scan = scanForDesigns(listing(["design.yaml"], true));
+    const scan = scanForDesigns(listing(["checkout.design.yaml"], true));
 
-    expect(scan.paths).toEqual(["design.yaml"]);
+    expect(scan.paths).toEqual(["checkout.design.yaml"]);
     expect(scan.complete).toBe(false);
   });
 });

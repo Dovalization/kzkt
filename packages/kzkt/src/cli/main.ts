@@ -1,4 +1,4 @@
-import { claimsToBeADesign, DESIGN_FILE_NAME, discoverDesigns } from "kzkt/design/format/discover";
+import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
@@ -88,7 +88,7 @@ const parseArgs = (argv: readonly string[]): Args => {
 
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".git", ".next", "dist", "build"]);
 
-/** Every `design.yaml` under a root, as paths relative to it. */
+/** Every `*.design.yaml` under a root, as paths relative to it. */
 const candidatePaths = (root: string, within = ""): string[] => {
   const here = join(root, within);
   return readdirSync(here, { withFileTypes: true }).flatMap((entry) => {
@@ -97,7 +97,7 @@ const candidatePaths = (root: string, within = ""): string[] => {
         ? []
         : candidatePaths(root, join(within, entry.name));
     }
-    return entry.name === DESIGN_FILE_NAME ? [join(within, entry.name)] : [];
+    return isDesignPath(entry.name) ? [join(within, entry.name)] : [];
   });
 };
 
@@ -122,7 +122,7 @@ const sourcesUnder = (root: string): DesignSource[] => {
 };
 
 /**
- * A path may be a directory to walk or a single `design.yaml`. Both are what a
+ * A path may be a directory to walk or a single design file. Both are what a
  * CI step actually writes, and refusing the second would make the tool awkward
  * in exactly the case somebody is debugging one file.
  */

@@ -181,7 +181,7 @@ export const repositoryDesignScene = (): CanvasScene => {
         gitProvider: "github",
         host: "github.com",
         projectPath: "acme/platform",
-        designPath: "checkout/design.yaml",
+        designPath: "checkout.design.yaml",
         branch: "main",
         headSha: "8f3c1de0000000000000000000000000000000aa",
       },

@@ -23,20 +23,24 @@ the point of writing it down.
 
 ## 1. A design is one file
 
-A design is **one file**, and it MAY sit anywhere in a tree:
+A design is **one file, named `<name>.design.yaml`**, and it MAY sit anywhere in a tree:
 
 ```
 infra/checkout/
   deployment.yaml               # the manifests this design is about — not ours
   service.yaml
-  kzkt/
-    design.yaml                 # the design, entire
+  write-path.design.yaml        # the design, entire
 ```
 
-- The name is fixed. A writer MUST NOT vary it, prefix it, or derive it from the
-  directory name.
-- The containing directory MAY be named anything, and MAY hold anything else. `kzkt/` is
-  what KZKT's app creates; nothing depends on it.
+- The extension is fixed and is a DOUBLE extension: `.design.yaml`. A writer MUST NOT
+  vary it.
+- The `<name>` is free. It MAY be anything a git path admits, and it carries no meaning
+  beyond being the design's identity (§3) — in particular it is not the design's `title`,
+  which is inside the file and may say anything.
+- A file named exactly `.design.yaml` is NOT a design. It would name the design `""`,
+  which §3 cannot spell, and two of them in one repository would be one design.
+- The containing directory MAY be named anything and MAY hold anything else, including
+  other designs. Nothing groups a design with a directory.
 - Moving a design is moving the file. `git mv` carries the history.
 
 ### The three sections, and the two that used to be files
@@ -76,13 +80,13 @@ this format accepts to be one file.
 
 To find the designs in a tree:
 
-1. Glob `**/design.yaml`.
+1. Glob `**/*.design.yaml`.
 2. Parse each candidate far enough to read its top-level `schema` key.
 3. Keep the ones whose `schema` matches `sdc/design@` followed by a positive integer.
 
-Discovery is **content-based, not name-based**. `design.yaml` is a generic name and
-another tool may own one; the `schema` line is the only thing that can answer whether a
-file is ours. A reader MUST NOT treat a file as a design on the strength of its path.
+Discovery is **content-based, not name-based**. Another tool may own a `*.design.yaml`;
+the `schema` line is the only thing that can answer whether a file is ours. A reader MUST
+NOT treat a file as a design on the strength of its path.
 
 A reader MUST NOT fail the whole discovery because one candidate did not parse. A file
 that is not ours is skipped silently; a file that claims `sdc/design@N` and then fails to
@@ -92,10 +96,15 @@ parse is reported by path and skipped.
 
 ## 3. A design has no id — its path is its identity
 
-There is no `id` field in `design.yaml`. The design's identity is **the path of the file**
-within its repository.
+There is no `id` field. The design's identity is **the path of the file without its
+extension**, within its repository — `systems/checkout.design.yaml` is the design
+`systems/checkout`.
 
-- A writer MUST NOT emit an `id` key at the top level of `design.yaml`.
+A reader MAY use that name wherever it needs to refer to a design without a file: a URL,
+a report, a configuration key. The two directions MUST be exact inverses, so that a name
+round-trips to the same path it came from.
+
+- A writer MUST NOT emit an `id` key at the top level of the document.
 - A reader MUST drop one if present, under the unknown-key rule (§4.6).
 - Copying the file produces **two designs**. That is what a copy is. No reader owes
   anyone a duplicate-id check, because there are no ids to duplicate.
@@ -279,7 +288,7 @@ and this check enforces exactly that claim and no more. Text params never reach 
 
 ---
 
-## 5. `design.yaml`
+## 5. The design
 
 ### 5.1 Top level
 
@@ -512,7 +521,7 @@ and leaves absolute ones alone.
 ### 7.1 `segments`
 
 Keyed by segment id. These ids are what `edges[].carries` and every `bySegment` mapping in
-`design.yaml` refer to.
+the design refer to.
 
 | Key            | Type                                     | Req | Since |
 | -------------- | ---------------------------------------- | --- | ----- |
@@ -555,7 +564,7 @@ MUST refuse rather than drop or invent one.
    forever.
 2. **An unknown newer version fails by name**, and MUST NOT reach schema validation:
 
-   > `infra/checkout/kzkt/design.yaml` is `sdc/design@3`; this build understands up to
+   > `infra/checkout/write-path.design.yaml` is `sdc/design@3`; this build understands up to
    > `sdc/design@2`. Upgrade `kzkt`.
 
    A mysterious validation failure on an unrecognised field is the failure mode this
@@ -613,7 +622,7 @@ changes the file layout again owes its readers a tool, not a message.
 ### 8.4 A migrated document loses its positions, and says so
 
 A reader SHOULD retain a source position — line and column — for every value it parses, so
-that a finding can point at `kzkt/design.yaml:47` rather than at the file.
+that a finding can point at `write-path.design.yaml:47` rather than at the file.
 
 A **migration rewrites values, so the positions no longer describe the file**. A reader
 MUST drop them rather than carry them approximately, and MUST annotate a report on a

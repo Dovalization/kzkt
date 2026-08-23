@@ -23,9 +23,9 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /** One design found in a repository, as a list row. */
 export interface FoundDesign {
-  /** The directory the file sits in, `""` at the repository root. */
-  directory: string;
   designPath: string;
+  /** Its identity, and what a link carries: the path without its extension. */
+  name: string;
   title: string;
   /** True when the file claims to be ours and then does not parse. */
   broken: boolean;
@@ -44,8 +44,8 @@ export interface RepositoryScan {
  * Every design in a repository at a ref.
  *
  * The cost shape, stated where it is paid: one tree call, then one read per
- * path named `design.yaml`. `docs/MILESTONE-30.md` files "what this costs on a
- * monorepo" as a gate question rather than pretending the reads are free.
+ * path ending in `*.design.yaml`. `docs/MILESTONE-30.md` files "what this costs
+ * on a monorepo" as a gate question rather than pretending the reads are free.
  *
  * Reads run concurrently because they are independent and a serial walk of
  * twenty files is twenty round trips end to end. The rate limiter is the
@@ -77,7 +77,7 @@ export async function scanRepository(
   const present = candidates.filter((candidate) => candidate !== undefined);
 
   // Two filters, and the order is the point. `claimsToBeADesign` decides
-  // whether a file is OURS — somebody else's `design.yaml` is skipped in
+  // whether a file is OURS — somebody else's `*.design.yaml` is skipped in
   // silence. Only after that does a parse failure become a thing to report,
   // because a file that claims to be ours and then does not parse is a broken
   // design rather than a stranger's file.
@@ -93,8 +93,8 @@ export async function scanRepository(
       const parsed = safeParseDesign(text);
 
       return {
-        directory: design.directory,
         designPath: design.designPath,
+        name: design.name,
         // The path is the fallback rather than "Untitled": a broken file still
         // has a location, and that is what somebody needs to go fix it.
         title: parsed?.document.title ?? design.designPath,

@@ -1,8 +1,8 @@
 # What this repository gates its own pull requests on.
 #
-# `kzkt/checkout/` is a design of KZKT's own example checkout path, committed so
-# the gate has something real to run against — dogfooding the wedge rather than
-# describing it.
+# `kzkt/checkout.design.yaml` is a design of KZKT's own example checkout path,
+# committed so the gate has something real to run against — dogfooding the wedge
+# rather than describing it.
 #
 # `retry.without-timeout` is ignored rather than fixed on purpose: the design is
 # the scenario's starter, which exists precisely BECAUSE it retries without a

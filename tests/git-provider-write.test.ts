@@ -1,3 +1,4 @@
+import { designNameFrom, designPathFrom, isDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
@@ -5,8 +6,8 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { commitMessage, draftCheckpointMessage, wipMessage } from "@/git-provider/commit-message";
-import { designPathFor, directoryNameFrom, directoryOf } from "@/git-provider/design-path";
-import { designFiles } from "@/git-provider/storage/write-design";
+import { designPathFor, fileNameFrom } from "@/git-provider/design-path";
+import { designFile } from "@/git-provider/storage/write-design";
 import { needsAttention, syncStateFrom } from "@/git-provider/sync-state";
 
 import type { SyncInputs } from "@/git-provider/sync-state";
@@ -52,32 +53,27 @@ describe("what a design becomes on the way into a commit", () => {
     layout: Object.fromEntries(seeded.nodes.map((node) => [node.id, { x: 0, y: 0 }])),
   };
 
-  it("is one file, which is why nothing has to land together any more", () => {
-    expect(designFiles("systems/checkout", design, workload).map((file) => file.path)).toEqual([
-      "systems/checkout/design.yaml",
-    ]);
-  });
-
-  it("writes no leading slash at the repository root", () => {
-    // git tree paths have no leading slash, and `/design.yaml` is a different
-    // path from `design.yaml` to every API that takes one.
-    expect(designFiles("", design, workload).map((file) => file.path)).toEqual(["design.yaml"]);
+  it("is written at the path it was given, whole", () => {
+    // No join and no name to append, which is the whole of what a design being
+    // a file changed here — there is no leading slash to get wrong at the root.
+    expect(designFile("systems/checkout.design.yaml", design, workload).path).toBe(
+      "systems/checkout.design.yaml",
+    );
+    expect(designFile("checkout.design.yaml", design, workload).path).toBe("checkout.design.yaml");
   });
 
   it("states no layout when a design has none, which is every new design", () => {
     // Invariant 5: deleting `layout` entirely must leave a valid, simulable
     // design. An empty `layout:` would be a claim that every node sits at the
     // origin — a lie the format has no way to walk back.
-    const [file] = designFiles("", seeded, workload);
-    expect(file?.text).not.toContain("layout:");
+    expect(designFile("checkout.design.yaml", seeded, workload).text).not.toContain("layout:");
   });
 
   it("round-trips through the format, which is what a reader on the other end does", () => {
     // The only end-to-end claim available without a network: what this writes,
     // `read-design.ts` can read. A format that emitted something its own parser
     // refused would be caught here rather than in a repository.
-    const [file] = designFiles("", design, workload);
-    if (!file) throw new Error("expected a file");
+    const file = designFile("checkout.design.yaml", design, workload);
 
     const parsed = parseDesignText(file.text).document;
     expect(fromDesignDocument(parsed).title).toBe("A design");
@@ -87,25 +83,36 @@ describe("what a design becomes on the way into a commit", () => {
   it("turns a title into a path somebody will meet in a diff", () => {
     // The name is what a colleague sees in a pull request, so it is lower-case
     // and hyphenated rather than whatever was typed.
-    expect(designPathFor("Checkout write path")).toBe("checkout-write-path/design.yaml");
-    expect(directoryNameFrom("  Ingest fan-out — v3!  ")).toBe("ingest-fan-out-v3");
+    expect(designPathFor("Checkout write path")).toBe("checkout-write-path.design.yaml");
+    expect(fileNameFrom("  Ingest fan-out — v3!  ")).toBe("ingest-fan-out-v3");
   });
 
-  it("never produces an empty directory, however unlatin the title", () => {
+  it("never produces an empty name, however unlatin the title", () => {
     // Deliberately lossy rather than an error: a design called "決済" gets a
-    // directory it did not choose, and losing the name in a PATH beats
-    // refusing to create the design. The title itself is untouched.
-    expect(directoryNameFrom("決済")).toBe("design");
-    expect(directoryNameFrom("")).toBe("design");
-    expect(directoryNameFrom("---")).toBe("design");
+    // name it did not choose, and losing the name in a PATH beats refusing to
+    // create the design. The title itself is untouched.
+    expect(fileNameFrom("決済")).toBe("design");
+    expect(fileNameFrom("")).toBe("design");
+    expect(fileNameFrom("---")).toBe("design");
   });
 
-  it("agrees with the reader about where a directory ends", () => {
-    // One helper, because a read from `a/b/design.yaml` and a write back to it
-    // disagreeing about the trailing slash is a second copy of the design one
-    // directory up.
-    expect(directoryOf("systems/checkout/design.yaml")).toBe("systems/checkout");
-    expect(directoryOf("design.yaml")).toBe("");
+  it("round-trips a name through a path, which is what lets a URL carry one", () => {
+    // `docs/FORMAT.md` §3: a design's identity is its path without the
+    // extension, and the URL carries the identity rather than the file. The two
+    // being exact inverses is what makes that lossless.
+    ["checkout", "systems/checkout", "a/b/c/deep"].forEach((name) => {
+      expect(designNameFrom(designPathFrom(name))).toBe(name);
+      expect(isDesignPath(designPathFrom(name))).toBe(true);
+    });
+  });
+
+  it("does not treat a file that is only the extension as a design", () => {
+    // `.design.yaml` ends with the extension and names the EMPTY design, whose
+    // identity `""` is not a thing §3 can spell — two of them in a repository
+    // would be one design.
+    expect(isDesignPath(".design.yaml")).toBe(false);
+    expect(isDesignPath("design.yaml")).toBe(false);
+    expect(isDesignPath("a/.design.yaml")).toBe(true);
   });
 });
 

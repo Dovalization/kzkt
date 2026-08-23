@@ -1,5 +1,3 @@
-import { DESIGN_FILE } from "./document";
-
 /**
  * Which files in a tree are designs — `docs/FORMAT.md` §2, minus the walking.
  *
@@ -15,7 +13,35 @@ import { DESIGN_FILE } from "./document";
  * first caller that walks a tree, so it lands here, as the pure half.
  */
 
-/** A candidate the caller found: a path ending in `design.yaml`, and its text. */
+/**
+ * The extension, and it is a double one on purpose.
+ *
+ * `.design.yaml` reads as what the file is, where a `.kzkt.yaml` would read as
+ * branding — and every editor and schema-mapping already keys off `.yaml`, so
+ * the part in front is a name rather than a format nobody handles. It replaced
+ * a fixed `design.yaml` inside a directory when a design stopped needing
+ * sidecars to keep together. `docs/MILESTONE-31.5.md`.
+ */
+export const DESIGN_EXTENSION = ".design.yaml";
+
+/**
+ * A path a caller should read, by NAME alone.
+ *
+ * The `length >` is not defensive noise: a file called exactly `.design.yaml`
+ * ends with the extension and names the empty design, which §3 has no way to
+ * spell — its identity would be `""`, and two of them in one repository would
+ * be one design.
+ */
+export const isDesignPath = (path: string): boolean =>
+  path.length > DESIGN_EXTENSION.length && path.endsWith(DESIGN_EXTENSION);
+
+/** The design a path names — the path without its extension. §3. */
+export const designNameFrom = (path: string): string => path.slice(0, -DESIGN_EXTENSION.length);
+
+/** And back. The two are exact inverses, which is what lets a name be a URL. */
+export const designPathFrom = (name: string): string => `${name}${DESIGN_EXTENSION}`;
+
+/** A candidate the caller found: a path that ends in the extension, and its text. */
 export interface DesignCandidate {
   /** Relative to whatever root the caller walked. Used verbatim in reports. */
   path: string;
@@ -24,19 +50,20 @@ export interface DesignCandidate {
 
 /** One design found in a listing. */
 export interface DiscoveredDesign {
-  /** The directory the file sits in, `""` for a design at the root. */
-  directory: string;
   designPath: string;
+  /** Its identity: the path without the extension. §3. */
+  name: string;
 }
 
 /**
  * Content-based, never name-based.
  *
- * `design.yaml` is a generic enough name for another tool to own one, and the
- * schema line is the only thing that can answer whether a file is ours. Read
- * off the raw text rather than through the parser: a candidate that is somebody
- * else's file should be skipped in silence, and running it through Zod first
- * would turn "not ours" into a parse failure to explain away.
+ * The extension is a prefilter and the schema line is the answer — another tool
+ * may own a `.design.yaml`, and nothing but the line inside can say whether a
+ * file is ours. Read off the raw text rather than through the parser: a
+ * candidate that is somebody else's file should be skipped in silence, and
+ * running it through Zod first would turn "not ours" into a parse failure to
+ * explain away.
  *
  * Deliberately lax about the rest of the document. This answers "is this ours",
  * and a file that claims to be ours and then does not parse is a REPORTED
@@ -46,17 +73,11 @@ const DESIGN_SCHEMA_LINE = /^[ \t]*schema:[ \t]*["']?sdc\/design@(?:0|[1-9][0-9]
 
 export const claimsToBeADesign = (text: string): boolean => DESIGN_SCHEMA_LINE.test(text);
 
-/** The directory a path sits in, `""` at the root, with no `node:path` to hand. */
-const directoryOf = (path: string): string => {
-  const cut = path.lastIndexOf("/");
-  return cut === -1 ? "" : path.slice(0, cut);
-};
-
 /** The candidates that are ours. */
 export const discoverDesigns = (candidates: readonly DesignCandidate[]): DiscoveredDesign[] =>
   candidates
     .filter((candidate) => claimsToBeADesign(candidate.text))
-    .map((candidate) => ({ directory: directoryOf(candidate.path), designPath: candidate.path }));
-
-/** What a caller globs for. One name, because §1 fixes it. */
-export const DESIGN_FILE_NAME = DESIGN_FILE;
+    .map((candidate) => ({
+      designPath: candidate.path,
+      name: designNameFrom(candidate.path),
+    }));

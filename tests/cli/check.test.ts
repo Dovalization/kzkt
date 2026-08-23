@@ -30,7 +30,7 @@ const sourceFor = (name: string): DesignSource => {
   const directory = `kzkt/${name}`;
 
   return {
-    design: { directory, designPath: `${directory}/${name}.design.yaml` },
+    design: { designPath: `${directory}/${name}.design.yaml`, name: `${directory}/${name}` },
     designText: readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8"),
   };
 };

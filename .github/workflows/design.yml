@@ -1,6 +1,6 @@
 # KZKT gating KZKT.
 #
-# The wedge, pointed at this repository: `kzkt/checkout/` is a real design
+# The wedge, pointed at this repository: `kzkt/checkout.design.yaml` is a real design
 # committed here, and this job fails a pull request that makes it worse. It is
 # the same command a stranger runs, reading the same `kzkt.config.yaml`, with no
 # account, no credentials and no network — which is the claim the whole

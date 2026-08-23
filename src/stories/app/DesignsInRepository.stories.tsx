@@ -15,7 +15,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * would tell somebody their repository is broken when the provider simply
  * stopped walking.
  *
- * **A broken design is not a missing one.** Somebody else's `design.yaml` never
+ * **A broken design is not a missing one.** Somebody else's `*.design.yaml` never
  * appears — `discover.ts` decides by the `schema:` line and skips what is not
  * ours in silence. A file that CLAIMS to be ours and then does not parse is
  * listed and says so, because that one is somebody's mistake to fix.
@@ -47,14 +47,14 @@ const scan = (over: Partial<RepositoryScan> = {}): RepositoryScan => ({
   complete: true,
   designs: [
     {
-      directory: "",
-      designPath: "design.yaml",
+      designPath: "checkout-write-path.design.yaml",
+      name: "checkout-write-path",
       title: "Checkout write path",
       broken: false,
     },
     {
-      directory: "systems/ingest",
-      designPath: "systems/ingest/design.yaml",
+      designPath: "systems/ingest.design.yaml",
+      name: "systems/ingest",
       title: "Ingest fan-out",
       broken: false,
     },
@@ -91,9 +91,9 @@ export const BrokenDesign: Story = {
       designs: [
         ...scan().designs,
         {
-          directory: "systems/legacy",
-          designPath: "systems/legacy/design.yaml",
-          title: "systems/legacy/design.yaml",
+          designPath: "systems/legacy.design.yaml",
+          name: "systems/legacy",
+          title: "systems/legacy.design.yaml",
           broken: true,
         },
       ],

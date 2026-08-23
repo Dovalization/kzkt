@@ -17,7 +17,7 @@ import type { RepositoryScan } from "@/git-provider/storage/read-design";
  *
  * **A broken design is not a missing one.** A file that claims to be ours —
  * `discover.ts` decides that by the `schema:` line — and then does not parse is
- * listed, and says so. Somebody else's `design.yaml` is not listed at all,
+ * listed, and says so. Somebody else's `*.design.yaml` is not listed at all,
  * silently, because it was never ours to have an opinion about. Those two
  * outcomes staying separate is the property `discover.ts` was built for.
  */
@@ -31,7 +31,7 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
   if (scan.designs.length === 0) {
     return (
       <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        No designs here. KZKT looks for a <code>design.yaml</code> that says{" "}
+        No designs here. KZKT looks for a <code>.design.yaml</code> file that says{" "}
         <code>schema: sdc/design@2</code> — anywhere in the tree, at any depth.
         {!scan.complete && " This repository is large enough that the listing was cut short."}
       </p>
@@ -61,7 +61,7 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
                   repository.gitProvider,
                   repository.host,
                   repository.projectPath,
-                  design.designPath,
+                  design.name,
                 )}
                 className="flex flex-col gap-1 px-3 py-3 transition-colors hover:bg-accent/40"
               >

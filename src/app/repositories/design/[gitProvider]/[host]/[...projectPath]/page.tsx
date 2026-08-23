@@ -5,6 +5,7 @@ import "kzkt/registry/loader";
 
 import { notFound, redirect } from "next/navigation";
 
+import { designPathFrom } from "kzkt/design/format/discover";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -30,18 +31,23 @@ const Params = z.object({
 });
 
 /**
- * The file within the repository.
+ * The design within the repository, by name.
  *
  * A query rather than more path segments, and the framework decides that rather
  * than taste: **a catch-all must be the last segment of a route**, so a URL
  * cannot carry two variable-length paths. A repository path nests on GitLab and
  * a design path nests at any depth, so one of them leaves the path — and it is
- * the file, because the repository is what identifies the route.
+ * the design, because the repository is what identifies the route.
+ *
+ * The NAME rather than the file path, which `designPathFrom` turns back into
+ * one. `docs/FORMAT.md` §3 makes the path-without-extension a design's
+ * identity, so this is the identity travelling rather than a shortening of
+ * something else.
  *
  * `docs/MILESTONE-30.md` records this as the one place the `[id]/page.tsx`
  * convention ("a design is a resource, not a mode") bends, and why.
  */
-const Search = z.object({ path: z.string().min(1) });
+const Search = z.object({ design: z.string().min(1) });
 
 interface RepositoryDesignPageProps {
   params: Promise<z.input<typeof Params>>;
@@ -123,8 +129,9 @@ export default async function RepositoryDesignPage({
    * path needs.
    */
   const branch = summary.defaultBranch;
+  const designPath = designPathFrom(parsedSearch.data.design);
   const [opened, head] = await Promise.all([
-    openDesign(port, repository.data, branch, parsedSearch.data.path),
+    openDesign(port, repository.data, branch, designPath),
     port.headOf(repository.data, branch),
   ]);
   if (!opened) notFound();
@@ -140,7 +147,7 @@ export default async function RepositoryDesignPage({
       scene={{
         name: "design",
         design: {
-          id: `${repository.data.gitProvider}:${repository.data.host}:${repository.data.projectPath}:${parsedSearch.data.path}`,
+          id: `${repository.data.gitProvider}:${repository.data.host}:${repository.data.projectPath}:${designPath}`,
           design: opened.design,
           workload: opened.workload,
           ...(head === undefined
@@ -150,20 +157,14 @@ export default async function RepositoryDesignPage({
                   gitProvider: repository.data.gitProvider,
                   host: repository.data.host,
                   projectPath: repository.data.projectPath,
-                  designPath: parsedSearch.data.path,
+                  designPath,
                   branch,
                   headSha: head,
                 },
               }),
         },
       }}
-      share={
-        <ProvenanceNote
-          provenance={opened.provenance}
-          path={parsedSearch.data.path}
-          commit={head}
-        />
-      }
+      share={<ProvenanceNote provenance={opened.provenance} path={designPath} commit={head} />}
     />
   );
 }

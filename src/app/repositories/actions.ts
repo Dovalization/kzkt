@@ -6,12 +6,11 @@ import { createDefaultWorkload, WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { wipMessage } from "@/git-provider/commit-message";
-import { directoryOf } from "@/git-provider/design-path";
 import { connectionKey } from "@/git-provider/identity";
 import { Repository } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderFor } from "@/git-provider/storage/port-for";
-import { designFiles } from "@/git-provider/storage/write-design";
+import { designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
@@ -113,11 +112,7 @@ export async function commitDesign(
 
   const result = await found.port.writeCommit(found.repository, parsed.data.branch, {
     parentSha,
-    files: designFiles(
-      directoryOf(parsed.data.designPath),
-      checkedDesign.data,
-      checkedWorkload.data,
-    ),
+    files: [designFile(parsed.data.designPath, checkedDesign.data, checkedWorkload.data)],
     message: message ?? wipMessage(entries),
   });
 
@@ -164,10 +159,9 @@ export async function createDesignInRepository(
   const design = createSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
 
-  const directory = directoryOf(parsed.data.designPath);
   const result = await found.port.writeCommit(found.repository, parsed.data.branch, {
     parentSha: head,
-    files: designFiles(directory, design, workload),
+    files: [designFile(parsed.data.designPath, design, workload)],
     // An authored message rather than `wip:`, because this one IS an event
     // somebody will meet in a log: the design started here.
     message: `Add design: ${design.title}`,
