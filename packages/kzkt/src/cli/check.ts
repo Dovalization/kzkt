@@ -1,6 +1,6 @@
-import { fromDesignDocument, fromWorkloadDocument } from "kzkt/design/format/document";
+import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { UnsupportedVersionError } from "kzkt/design/format/errors";
-import { parseDesignText, parseLayoutText, parseWorkloadText } from "kzkt/design/format/text";
+import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
@@ -38,12 +38,10 @@ export interface CheckOptions {
   gateProfiles?: readonly string[] | undefined;
 }
 
-/** The three files, as text. `layout` and `workload` may be absent. */
+/** One design file, as text. */
 export interface DesignSource {
   design: DiscoveredDesign;
   designText: string;
-  layoutText: string | undefined;
-  workloadText: string | undefined;
 }
 
 export interface CheckedProfile {
@@ -60,11 +58,11 @@ export type CheckOutcome =
   | { kind: "unsupported"; design: DiscoveredDesign; file: string; reason: string };
 
 /**
- * A design with no `workload.yaml` is complete and uncheckable, and the format
- * says so: refusing to invent one is `docs/FORMAT.md` §1, and inventing one
- * would grade somebody's architecture against a number they did not choose.
+ * A design with no `workload:` section is complete and uncheckable, and the
+ * format says so: refusing to invent one is `docs/FORMAT.md` §1, and inventing
+ * one would grade somebody's architecture against a number they did not choose.
  */
-const MISSING_WORKLOAD = "no `workload.yaml` beside it, so there is no traffic to check it against";
+const MISSING_WORKLOAD = "no `workload:` section, so there is no traffic to check it against";
 
 /** A profile's overrides applied to the declared workload. */
 const withProfile = (workload: WorkloadSpec, profileId: string): WorkloadSpec | undefined => {
@@ -109,15 +107,13 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
 
   try {
     const parsed = parseDesignText(source.designText);
-    const layout = source.layoutText === undefined ? undefined : parseLayoutText(source.layoutText);
 
-    if (source.workloadText === undefined) {
-      return { kind: "rejected", design, file: design.workloadPath, reason: MISSING_WORKLOAD };
+    const workload = workloadFrom(parsed.document);
+    if (workload === undefined) {
+      return { kind: "rejected", design, file: design.designPath, reason: MISSING_WORKLOAD };
     }
-    const workloadDocument = parseWorkloadText(source.workloadText);
 
-    const document = fromDesignDocument(parsed.document, layout?.document);
-    const workload = fromWorkloadDocument(workloadDocument.document);
+    const document = fromDesignDocument(parsed.document);
 
     const problems = findIntegrityProblems(document, options.components);
     const firstProblem = problems[0];
@@ -143,7 +139,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
     const profiles = named.map((profileId): CheckedProfile => {
       const scoped = withProfile(workload, profileId);
       if (scoped === undefined) {
-        throw new ConfiguredProfileMissing(profileId, design.workloadPath);
+        throw new ConfiguredProfileMissing(profileId, design.designPath);
       }
       return { profile: profileId, findings: findingsFor(document, scoped, options) };
     });
@@ -151,7 +147,10 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
     return { kind: "checked", design, migrated: parsed.migratedFrom !== undefined, profiles };
   } catch (error) {
     if (error instanceof UnsupportedVersionError) {
-      return { kind: "unsupported", design, file: error.file, reason: error.message };
+      // `design.designPath`, never anything the format layer said: it is handed
+      // text and knows no path, so a `file` from there is a constant that a
+      // SARIF location would point somebody at the repository root with.
+      return { kind: "unsupported", design, file: design.designPath, reason: error.message };
     }
     if (error instanceof ConfiguredProfileMissing) throw error;
     return {

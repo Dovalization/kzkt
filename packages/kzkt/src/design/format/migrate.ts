@@ -15,12 +15,13 @@ import { FormatError, UnsupportedVersionError } from "./errors";
  * heap of validation issues about fields this build has never heard of, and the
  * reader will be someone whose colleague upgraded first.
  *
- * The three files version independently (§8.3). A design at `@2` beside a
- * workload at `@1` is ordinary, which is why this is a value per file rather
- * than one number for the format.
+ * There is one kind, because there is one file. The layout and the workload
+ * versioned independently while they were sidecars (§8.3); merged into the
+ * design document they have no version of their own to state, and a shape that
+ * can hold several kinds with one member in it is a shape describing a past.
  */
 
-export type SchemaKind = "design" | "layout" | "workload";
+export type SchemaKind = "design";
 
 /** Runs on the raw value, so a migration never sees a type this build declares. */
 export type Migration = (document: Record<string, unknown>) => Record<string, unknown>;
@@ -35,11 +36,31 @@ export interface VersionedSchema {
    * grows — which is what makes `oldestReadable` a subtraction.
    */
   migrations: Readonly<Record<number, Migration>>;
+  /**
+   * What to do about a version below `oldestReadable`, keyed by that version.
+   *
+   * **This exists because `@1 → @2` is not a document migration.** `@1` was
+   * three files and `@2` is one, and a chain that transforms one parsed value
+   * cannot fold in two files it was never handed — so there is no step, and the
+   * refusal is correct. What would not be correct is refusing without saying
+   * what the file needs, which is the whole reason `FormatError` names a path
+   * rather than merely a problem.
+   *
+   * It should stay a single entry. A version that changes the DOCUMENT gets a
+   * migration; this is for the rarer thing that changes the file layout around
+   * it.
+   */
+  unreadable?: Readonly<Record<number, string>> | undefined;
 }
 
-export const DESIGN_SCHEMA: VersionedSchema = { kind: "design", latest: 1, migrations: {} };
-export const LAYOUT_SCHEMA: VersionedSchema = { kind: "layout", latest: 1, migrations: {} };
-export const WORKLOAD_SCHEMA: VersionedSchema = { kind: "workload", latest: 1, migrations: {} };
+export const DESIGN_SCHEMA: VersionedSchema = {
+  kind: "design",
+  latest: 2,
+  migrations: {},
+  unreadable: {
+    1: "`@1` was three files — `design.yaml`, `layout.yaml` and `workload.yaml`. `@2` is one: move the layout under `layout:` and the workload under `workload:`, dropping both `schema:` lines.",
+  },
+};
 
 export const schemaLine = (kind: SchemaKind, version: number): string => `sdc/${kind}@${version}`;
 
@@ -55,25 +76,24 @@ export interface MigrationResult {
 
 const SCHEMA_LINE = /^sdc\/([a-z]+)@(0|[1-9][0-9]*)$/;
 
-const declaredVersion = (schema: VersionedSchema, file: string, value: unknown): number => {
+const declaredVersion = (schema: VersionedSchema, value: unknown): number => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new FormatError(file, "", "this file is not a mapping, so it is not a KZKT document");
+    throw new FormatError("", "this file is not a mapping, so it is not a KZKT document");
   }
 
   const declared = (value as Record<string, unknown>)["schema"];
   if (typeof declared !== "string") {
-    throw new FormatError(file, "schema", "missing, so there is no way to know how to read this");
+    throw new FormatError("schema", "missing, so there is no way to know how to read this");
   }
 
   const match = SCHEMA_LINE.exec(declared);
   const kind = match?.[1];
   const version = match?.[2];
   if (kind === undefined || version === undefined) {
-    throw new FormatError(file, "schema", `\`${declared}\` is not a schema identifier`);
+    throw new FormatError("schema", `\`${declared}\` is not a schema identifier`);
   }
   if (kind !== schema.kind) {
     throw new FormatError(
-      file,
       "schema",
       `this is a \`${kind}\` document, and a \`${schema.kind}\` was expected here`,
     );
@@ -89,17 +109,12 @@ const declaredVersion = (schema: VersionedSchema, file: string, value: unknown):
  * refusal that names the missing step rather than a crash — the contiguity a
  * test asserts statically, stated again where it would otherwise be assumed.
  */
-export function migrateToLatest(
-  schema: VersionedSchema,
-  file: string,
-  input: unknown,
-): MigrationResult {
-  const from = declaredVersion(schema, file, input);
+export function migrateToLatest(schema: VersionedSchema, input: unknown): MigrationResult {
+  const from = declaredVersion(schema, input);
   const here = schemaLine(schema.kind, schema.latest);
 
   if (from > schema.latest) {
     throw new UnsupportedVersionError(
-      file,
       schemaLine(schema.kind, from),
       here,
       `this file is \`${schemaLine(schema.kind, from)}\`; this build understands up to \`${here}\`. Upgrade \`kzkt\`.`,
@@ -108,10 +123,10 @@ export function migrateToLatest(
 
   const oldest = oldestReadable(schema);
   if (from < oldest) {
+    const remedy = schema.unreadable?.[from];
     throw new FormatError(
-      file,
       "schema",
-      `this file is \`${schemaLine(schema.kind, from)}\`; this build reads \`${schemaLine(schema.kind, oldest)}\` and newer.`,
+      `this file is \`${schemaLine(schema.kind, from)}\`; this build reads \`${schemaLine(schema.kind, oldest)}\` and newer.${remedy === undefined ? "" : ` ${remedy}`}`,
     );
   }
 
@@ -121,7 +136,6 @@ export function migrateToLatest(
       const step = schema.migrations[version];
       if (step === undefined) {
         throw new FormatError(
-          file,
           "schema",
           `no migration from \`${schemaLine(schema.kind, version)}\` — the chain in this build has a gap`,
         );

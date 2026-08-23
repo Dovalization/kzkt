@@ -15,8 +15,7 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  * The seam is deliberate and it is the one `scripts/build-registry.ts` already
  * argued for: the parsed document is the honest midpoint between text and typed
  * value. This module is the pure half — no `yaml`, no I/O, no clock — and the
- * half that gets extracted into the Apache-licensed package at Phase 22. The
- * parser and the emitter sit above it, and own the `yaml` dependency alone.
+ * parser and the emitter sit above it, owning the `yaml` dependency alone.
  *
  * `docs/FORMAT.md` is the specification, and where the two disagree the
  * specification is right. Three of its rules live here rather than there:
@@ -34,11 +33,34 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  * What is NOT here: `-0` normalising to `0`, which §4.5 puts on the write path
  * and which only a text writer can act on — `JSON.stringify(-0)` is already
  * `"0"`, so there is nothing for this layer to do about it.
+ *
+ * ── One file, two documents ──────────────────────────────────
+ *
+ * `layout` and `workload` are sections of the design file rather than sidecars
+ * beside it, and the invariants they used to be justified by are untouched,
+ * because both were always about the MODEL. Invariant 4 says the workload is
+ * not part of the `Design`, and it is not: `fromDesignDocument` produces a
+ * design with no workload in it and `workloadFrom` is a separate door.
+ * Invariant 5 says deleting the layout leaves a valid design, and it does: no
+ * `layout:` key says exactly what no `layout.yaml` said. A file is a container,
+ * and using a model invariant to justify a file boundary was a category error.
+ * `docs/MILESTONE-31.5.md`.
  */
 
 export const DESIGN_FILE = "design.yaml";
-export const LAYOUT_FILE = "layout.yaml";
-export const WORKLOAD_FILE = "workload.yaml";
+
+/**
+ * The FILE's version, which is not the model's tag and stopped being the same
+ * string here.
+ *
+ * `Design.schema` is `sdc/design@1` and stays there. It is inherited from
+ * `SchemaFileBase`, read by nothing, and written into every Postgres row and
+ * every history snapshot — so bumping it would invalidate every stored design
+ * for a field no code consults. The version `migrate.ts` walks is this one, and
+ * it never came from the model's field anyway: both directions have always
+ * written a literal.
+ */
+const DESIGN_SCHEMA_LINE = "sdc/design@2";
 
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
@@ -46,6 +68,26 @@ const EdgeValue = Edge.omit({ id: true });
 const GroupValue = Group.omit({ id: true });
 const SegmentValue = TrafficSegment.omit({ id: true });
 const ProfileSegmentValue = SegmentValue.partial();
+
+/**
+ * The workload, as a section rather than a file. No `schema` line of its own —
+ * the file has one, and §8.3's independent versioning went with the sidecars.
+ */
+const WorkloadSection = z.object({
+  rps: NumericValue,
+  segments: z.record(z.string(), SegmentValue),
+  profiles: z
+    .record(
+      z.string(),
+      z.object({
+        label: z.string(),
+        rps: NumericValue,
+        segments: z.record(z.string(), ProfileSegmentValue).optional(),
+      }),
+    )
+    .optional(),
+});
+type WorkloadSection = z.infer<typeof WorkloadSection>;
 
 /**
  * `Design`'s `meta`, plus the two fields a migration writes and nothing else
@@ -71,6 +113,11 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  *
  * `id` is not omitted here because `Design` no longer has one — a design is
  * identified by where it lives (§3).
+ *
+ * **`layout` is last, and that is the key order the emitter writes.** It is the
+ * generated half of the file: a reader scanning a diff should reach the end of
+ * what somebody designed before the coordinates start, and a rearranged board
+ * should not push a semantic hunk down the page.
  */
 export const DesignDocument = Design.omit({
   nodes: true,
@@ -78,42 +125,22 @@ export const DesignDocument = Design.omit({
   groups: true,
   layout: true,
 }).extend({
+  schema: z.literal(DESIGN_SCHEMA_LINE),
   meta: DocumentMeta.optional(),
   nodes: z.record(z.string(), NodeValue),
   edges: z.record(z.string(), EdgeValue),
   groups: z.record(z.string(), GroupValue).optional(),
+  workload: WorkloadSection.optional(),
+  layout: z.record(z.string(), LayoutHint).optional(),
 });
 export type DesignDocument = z.infer<typeof DesignDocument>;
-
-export const LayoutDocument = z.object({
-  schema: z.literal("sdc/layout@1"),
-  nodes: z.record(z.string(), LayoutHint),
-});
-export type LayoutDocument = z.infer<typeof LayoutDocument>;
-
-export const WorkloadDocument = z.object({
-  schema: z.literal("sdc/workload@1"),
-  rps: NumericValue,
-  segments: z.record(z.string(), SegmentValue),
-  profiles: z
-    .record(
-      z.string(),
-      z.object({
-        label: z.string(),
-        rps: NumericValue,
-        segments: z.record(z.string(), ProfileSegmentValue).optional(),
-      }),
-    )
-    .optional(),
-});
-export type WorkloadDocument = z.infer<typeof WorkloadDocument>;
 
 type NodeValue = z.infer<typeof NodeValue>;
 type EdgeValue = z.infer<typeof EdgeValue>;
 type GroupValue = z.infer<typeof GroupValue>;
 type SegmentValue = z.infer<typeof SegmentValue>;
 type ProfileSegmentValue = z.infer<typeof ProfileSegmentValue>;
-type Profile = NonNullable<WorkloadDocument["profiles"]>[string];
+type Profile = NonNullable<WorkloadSection["profiles"]>[string];
 
 /** A value that is uniform across traffic segments, or stated per segment. */
 type PerSegment<T> = { bySegment: Record<string, T>; default?: T | undefined };
@@ -222,17 +249,30 @@ const groupValue = (group: Group): GroupValue => ({
 /**
  * `x`, `y`, `layer`, then whatever the renderer added.
  *
+ * **`x` and `y` are rounded, and `layer` is not.** A coordinate is a position
+ * on a board whose grid is 48 units across, so a fraction of a unit is noise
+ * that churns the diff and reads as a number nobody chose — and the board
+ * snaps, so a rounded value is what a drag produces anyway. Rounding here is
+ * the net under that: an imported design, or a hand-edited file, gets integers
+ * without the board having to have been the thing that placed them.
+ *
+ * `layer` is a paint order, where a fraction is the entire signal rather than
+ * noise — `layer: 1.5` is somebody putting a node between two others, and
+ * rounding it would silently restack their board. Nothing this codebase writes
+ * produces one, which is exactly why the rule has to be stated: the value of a
+ * fractional layer is that a hand-edited file may have one.
+ *
  * The one mapping in this format that keeps unknown keys instead of dropping
  * them (§6): `LayoutHint` is a loose object because renderer-specific extras
- * are its stated purpose, and nothing in this file is semantic — delete it
+ * are its stated purpose, and nothing in this section is semantic — delete it
  * whole and the design still simulates.
  */
 const layoutHintValue = (hint: LayoutHint): LayoutHint => {
   const { x, y, layer, ...extras } = hint;
 
   return {
-    x,
-    y,
+    x: Math.round(x),
+    y: Math.round(y),
     ...(layer === undefined ? {} : { layer }),
     ...sortedByKey(extras),
   };
@@ -269,8 +309,7 @@ const profileValue = (
           profile.segments.map((segment, index) => {
             if (segment.id === undefined) {
               throw new FormatError(
-                WORKLOAD_FILE,
-                `profiles.${profileId}.segments[${index}]`,
+                `workload.profiles.${profileId}.segments[${index}]`,
                 "a profile's segment override states no `id`, so it names nothing to override",
               );
             }
@@ -281,57 +320,48 @@ const profileValue = (
       }),
 });
 
-export function toDesignDocument(design: Design): DesignDocument {
+const workloadSection = (workload: WorkloadSpec): WorkloadSection => ({
+  rps: workload.rps,
+  segments: keyedById(workload.segments, segmentValue),
+  ...(workload.profiles === undefined
+    ? {}
+    : {
+        profiles: keyed(
+          workload.profiles.map(
+            (profile) => [profile.id, profileValue(profile.id, profile)] as const,
+          ),
+        ),
+      }),
+});
+
+/**
+ * A design and the traffic it is pinned to, as one document.
+ *
+ * The workload is a separate ARGUMENT because it is a separate thing —
+ * invariant 4 — and optional because a design with no workload is complete and
+ * merely uncheckable, which is what `kzkt check` reports rather than refuses.
+ */
+export function toDesignDocument(design: Design, workload?: WorkloadSpec): DesignDocument {
   const document: DesignDocument = {
-    schema: "sdc/design@1",
+    schema: DESIGN_SCHEMA_LINE,
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
     nodes: keyedById(design.nodes, nodeValue),
     edges: keyedById(design.edges, edgeValue),
     ...(design.groups === undefined ? {} : { groups: keyedById(design.groups, groupValue) }),
-  };
-
-  refuseNonFiniteNumbers(document, DESIGN_FILE);
-  refuseSecretKeys(document.nodes, DESIGN_FILE);
-  return document;
-}
-
-/**
- * Absent when the design has no `layout` at all, which is what makes the file
- * optional rather than empty — invariant 5 as a file you can not-have.
- */
-export function toLayoutDocument(design: Design): LayoutDocument | undefined {
-  if (design.layout === undefined) return undefined;
-
-  const document: LayoutDocument = {
-    schema: "sdc/layout@1",
-    nodes: keyed(
-      Object.entries(design.layout).map(([id, hint]) => [id, layoutHintValue(hint)] as const),
-    ),
-  };
-
-  refuseNonFiniteNumbers(document, LAYOUT_FILE);
-  return document;
-}
-
-export function toWorkloadDocument(workload: WorkloadSpec): WorkloadDocument {
-  const document: WorkloadDocument = {
-    schema: "sdc/workload@1",
-    rps: workload.rps,
-    segments: keyedById(workload.segments, segmentValue),
-    ...(workload.profiles === undefined
+    ...(workload === undefined ? {} : { workload: workloadSection(workload) }),
+    ...(design.layout === undefined
       ? {}
       : {
-          profiles: keyed(
-            workload.profiles.map(
-              (profile) => [profile.id, profileValue(profile.id, profile)] as const,
-            ),
+          layout: keyed(
+            Object.entries(design.layout).map(([id, hint]) => [id, layoutHintValue(hint)] as const),
           ),
         }),
   };
 
-  refuseNonFiniteNumbers(document, WORKLOAD_FILE);
+  refuseNonFiniteNumbers(document);
+  refuseSecretKeys(document.nodes);
   return document;
 }
 
@@ -342,13 +372,10 @@ const designMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
 };
 
 /**
- * The layout document is a separate argument because it is a separate FILE —
- * a design directory may not have one, and a design without one is complete.
+ * The design half, with no workload in it — invariant 4, at the one boundary
+ * where a file could have smuggled one in.
  */
-export function fromDesignDocument(
-  document: DesignDocument,
-  layout?: LayoutDocument | undefined,
-): Design {
+export function fromDesignDocument(document: DesignDocument): Design {
   return {
     schema: "sdc/design@1",
     ...(document.meta === undefined ? {} : { meta: designMeta(document.meta) }),
@@ -358,17 +385,21 @@ export function fromDesignDocument(
     ...(document.groups === undefined
       ? {}
       : { groups: listedById(document.groups, (id, value) => ({ id, ...value })) }),
-    ...(layout === undefined ? {} : { layout: layout.nodes }),
+    ...(document.layout === undefined ? {} : { layout: document.layout }),
     ...(document.scenarioId === undefined ? {} : { scenarioId: document.scenarioId }),
   };
 }
 
-export function fromWorkloadDocument(document: WorkloadDocument): WorkloadSpec {
-  const profiles = document.profiles;
+/** The other half. Absent when the file declares no traffic to run. */
+export function workloadFrom(document: DesignDocument): WorkloadSpec | undefined {
+  const section = document.workload;
+  if (section === undefined) return undefined;
+
+  const profiles = section.profiles;
 
   return {
-    rps: document.rps,
-    segments: listedById(document.segments, (id, value) => ({ id, ...value })),
+    rps: section.rps,
+    segments: listedById(section.segments, (id, value) => ({ id, ...value })),
     ...(profiles === undefined
       ? {}
       : {

@@ -1,16 +1,7 @@
 import { claimsToBeADesign, DESIGN_FILE_NAME, discoverDesigns } from "kzkt/design/format/discover";
-import {
-  fromDesignDocument,
-  toDesignDocument,
-  toLayoutDocument,
-} from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
-import {
-  parseDesignText,
-  parseLayoutText,
-  toDesignText,
-  toLayoutText,
-} from "kzkt/design/format/text";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -127,8 +118,6 @@ const sourcesUnder = (root: string): DesignSource[] => {
   return discoverDesigns(candidates).map((design) => ({
     design,
     designText: candidates.find((each) => each.path === design.designPath)?.text ?? "",
-    layoutText: readIfPresent(join(root, design.layoutPath)),
-    workloadText: readIfPresent(join(root, design.workloadPath)),
   }));
 };
 
@@ -156,14 +145,7 @@ const sourcesFor = (root: string, paths: readonly string[]): DesignSource[] => {
     if (!claimsToBeADesign(text)) return [];
     const [discovered] = discoverDesigns([{ path: relative(root, absolute), text }]);
     if (discovered === undefined) return [];
-    return [
-      {
-        design: discovered,
-        designText: text,
-        layoutText: readIfPresent(join(root, discovered.layoutPath)),
-        workloadText: readIfPresent(join(root, discovered.workloadPath)),
-      },
-    ];
+    return [{ design: discovered, designText: text }];
   });
 };
 
@@ -258,30 +240,15 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
 
   sources.forEach((source) => {
     const parsed = parseDesignText(source.designText);
-    const layout = source.layoutText === undefined ? undefined : parseLayoutText(source.layoutText);
-    const design = fromDesignDocument(parsed.document, layout?.document);
+    // The workload is carried back through explicitly. `fromDesignDocument`
+    // leaves it behind by design — invariant 4 — so a rewrite that forgot to
+    // pass it would silently delete somebody's traffic and call it formatting.
+    const design = fromDesignDocument(parsed.document);
+    const formatted = toDesignText(toDesignDocument(design, workloadFrom(parsed.document)));
 
-    const files: { path: string; text: string; was: string | undefined }[] = [
-      {
-        path: source.design.designPath,
-        text: toDesignText(toDesignDocument(design)),
-        was: source.designText,
-      },
-    ];
-    const layoutDocument = toLayoutDocument(design);
-    if (layoutDocument !== undefined) {
-      files.push({
-        path: source.design.layoutPath,
-        text: toLayoutText(layoutDocument),
-        was: source.layoutText,
-      });
-    }
-
-    files.forEach((file) => {
-      if (file.text === file.was) return;
-      changed.push(file.path);
-      if (!checking) writeFileSync(join(root, file.path), file.text, "utf8");
-    });
+    if (formatted === source.designText) return;
+    changed.push(source.design.designPath);
+    if (!checking) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
   });
 
   if (changed.length === 0) {

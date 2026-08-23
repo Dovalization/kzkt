@@ -1,13 +1,6 @@
 import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
 import { Edge, NodeInstance } from "kzkt/design/design";
-import {
-  DESIGN_FILE,
-  fromDesignDocument,
-  fromWorkloadDocument,
-  toDesignDocument,
-  toLayoutDocument,
-  toWorkloadDocument,
-} from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
@@ -47,8 +40,7 @@ const corpusDesigns = (): { name: string; design: Design }[] => [
   { name: "the maximal design", design: MAXIMAL },
 ];
 
-const roundTripped = (design: Design): Design =>
-  fromDesignDocument(toDesignDocument(design), toLayoutDocument(design));
+const roundTripped = (design: Design): Design => fromDesignDocument(toDesignDocument(design));
 
 describe("a design becomes a document and comes back", () => {
   corpusDesigns().forEach(({ name, design }) => {
@@ -68,9 +60,7 @@ describe("a design becomes a document and comes back", () => {
      */
     it(`makes ${name}'s document a fixed point`, () => {
       const document = toDesignDocument(design);
-      expect(toDesignDocument(fromDesignDocument(document, toLayoutDocument(design)))).toEqual(
-        document,
-      );
+      expect(toDesignDocument(fromDesignDocument(document))).toEqual(document);
     });
   });
 
@@ -107,7 +97,10 @@ describe("the document's shape", () => {
   });
 
   it("writes declared keys in declaration order, not alphabetically", () => {
-    expect(Object.keys(document)).toEqual([
+    // `layout` LAST, which is the one position in this order that was chosen
+    // rather than inherited: it is the generated half, and a rearranged board
+    // must not push a semantic hunk down the page.
+    expect(Object.keys(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD))).toEqual([
       "schema",
       "meta",
       "title",
@@ -115,6 +108,8 @@ describe("the document's shape", () => {
       "nodes",
       "edges",
       "groups",
+      "workload",
+      "layout",
     ]);
     // Alphabetical would put `carries` above `fanout` above `from`, which is
     // the ordering `docs/FORMAT.md` §4.2 exists to rule out.
@@ -183,16 +178,16 @@ describe("the document's shape", () => {
   });
 });
 
-describe("the layout document", () => {
-  it("is absent when the design has no layout, which is what makes the file optional", () => {
-    expect(toLayoutDocument(createSeedDesign(() => "n"))).toBeUndefined();
+describe("the layout section", () => {
+  it("is absent when the design has no layout, which is invariant 5 as a key you can not-have", () => {
+    expect(toDesignDocument(createSeedDesign(() => "n"))).not.toHaveProperty("layout");
   });
 
   it("keeps the renderer's own keys, sorted after the ones it declares", () => {
     // The one mapping in this format that retains unknown keys — §6. Nothing
     // here is semantic, and a renderer extra has nowhere else to live.
-    const layout = toLayoutDocument(MAXIMAL);
-    expect(Object.keys(layout?.nodes["zeta"] ?? {})).toEqual([
+    const document = toDesignDocument(MAXIMAL);
+    expect(Object.keys(document.layout?.["zeta"] ?? {})).toEqual([
       "x",
       "y",
       "layer",
@@ -200,30 +195,66 @@ describe("the layout document", () => {
       "gridCell",
     ]);
   });
+
+  it("rounds coordinates, so a value nobody could have chosen never reaches a file", () => {
+    const drifted: Design = { ...MAXIMAL, layout: { zeta: { x: 128.34719, y: -47.6 } } };
+    const layout = toDesignDocument(drifted).layout?.["zeta"];
+
+    expect(layout?.x).toBe(128);
+    expect(layout?.y).toBe(-48);
+  });
+
+  it("does not round `layer`, where a fraction is the signal rather than the noise", () => {
+    // `layer: 1.5` is somebody putting a node between two others by hand.
+    // Rounding a coordinate moves a node by less than a pixel; rounding this
+    // restacks their board.
+    const between: Design = { ...MAXIMAL, layout: { zeta: { x: 0, y: 0, layer: 1.5 } } };
+    expect(toDesignDocument(between).layout?.["zeta"]?.layer).toBe(1.5);
+  });
+
+  it("makes a sub-unit move produce an identical document", () => {
+    // The property the whole one-file decision rests on: co-locating layout is
+    // only acceptable if layout stops churning the diff.
+    const before: Design = { ...MAXIMAL, layout: { zeta: { x: 96, y: 48 } } };
+    const nudged: Design = { ...MAXIMAL, layout: { zeta: { x: 96.4, y: 47.7 } } };
+
+    expect(toDesignDocument(nudged)).toEqual(toDesignDocument(before));
+  });
 });
 
-describe("the workload document", () => {
+describe("the workload section", () => {
+  const documentWith = (workload: WorkloadSpec) => toDesignDocument(MAXIMAL, workload);
+
   it("round-trips, profiles and all", () => {
     // `canonicalJson` for the same reason the design uses `canonicalDesignForm`
     // above: `segments` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.
-    expect(canonicalJson(fromWorkloadDocument(toWorkloadDocument(MAXIMAL_WORKLOAD)))).toBe(
+    expect(canonicalJson(workloadFrom(documentWith(MAXIMAL_WORKLOAD)))).toBe(
       canonicalJson(MAXIMAL_WORKLOAD),
     );
   });
 
-  it("makes the workload document a fixed point", () => {
-    const document = toWorkloadDocument(MAXIMAL_WORKLOAD);
-    expect(toWorkloadDocument(fromWorkloadDocument(document))).toEqual(document);
+  it("is absent when no workload was handed in, which is what keeps invariant 4", () => {
+    // `fromDesignDocument` must not be able to smuggle traffic into a `Design`,
+    // and the way it cannot is that the workload comes out through another door.
+    expect(toDesignDocument(MAXIMAL)).not.toHaveProperty("workload");
+    expect(workloadFrom(toDesignDocument(MAXIMAL))).toBeUndefined();
+    expect(fromDesignDocument(documentWith(MAXIMAL_WORKLOAD))).not.toHaveProperty("workload");
+  });
+
+  it("makes the document a fixed point with the workload carried back through", () => {
+    const document = documentWith(MAXIMAL_WORKLOAD);
+    const again = toDesignDocument(fromDesignDocument(document), workloadFrom(document));
+    expect(again).toEqual(document);
   });
 
   it("files segments under their ids in code-unit order", () => {
-    const document = toWorkloadDocument(MAXIMAL_WORKLOAD);
+    const workload = documentWith(MAXIMAL_WORKLOAD).workload;
 
-    expect(Object.keys(document.segments)).toEqual(["read", "write"]);
-    expect(document.segments["read"]).not.toHaveProperty("id");
-    expect(Object.keys(document.segments["read"] ?? {})).toEqual([
+    expect(Object.keys(workload?.segments ?? {})).toEqual(["read", "write"]);
+    expect(workload?.segments["read"]).not.toHaveProperty("id");
+    expect(Object.keys(workload?.segments["read"] ?? {})).toEqual([
       "label",
       "source",
       "rate",
@@ -242,8 +273,8 @@ describe("the workload document", () => {
       profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],
     };
 
-    expect(() => toWorkloadDocument(nameless)).toThrow(
-      /workload\.yaml: profiles\.peak\.segments\[0\] — .*names nothing to override/,
+    expect(() => documentWith(nameless)).toThrow(
+      /workload\.profiles\.peak\.segments\[0\] — .*names nothing to override/,
     );
   });
 });
@@ -259,7 +290,7 @@ describe("a non-finite number", () => {
     // has already got in, which is the only way one arrives on the write path.
     expect(() => toDesignDocument(withReplicas(Number.POSITIVE_INFINITY))).toThrow(FormatError);
     expect(() => toDesignDocument(withReplicas(Number.NaN))).toThrow(
-      `${DESIGN_FILE}: nodes.zeta.replicas — NaN is not a finite number`,
+      `nodes.zeta.replicas — NaN is not a finite number`,
     );
   });
 
@@ -274,9 +305,15 @@ describe("a non-finite number", () => {
     expect(() => toDesignDocument(design)).toThrow(/nodes\.zeta\.params\.rpsPerReplica/);
   });
 
-  it("is refused in the layout file as well", () => {
+  it("is refused in the layout section as well, which one walk now covers", () => {
     const design: Design = { ...MAXIMAL, layout: { zeta: { x: Number.NaN, y: 0 } } };
 
-    expect(() => toLayoutDocument(design)).toThrow("layout.yaml: nodes.zeta.x");
+    expect(() => toDesignDocument(design)).toThrow("layout.zeta.x");
+  });
+
+  it("is refused in the workload section too", () => {
+    const workload: WorkloadSpec = { ...MAXIMAL_WORKLOAD, rps: Number.POSITIVE_INFINITY };
+
+    expect(() => toDesignDocument(MAXIMAL, workload)).toThrow("workload.rps");
   });
 });

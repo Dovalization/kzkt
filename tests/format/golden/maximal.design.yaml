@@ -1,4 +1,4 @@
-schema: sdc/design@1
+schema: sdc/design@2
 meta:
   title: Maximal
   author: the corpus
@@ -84,3 +84,38 @@ groups:
       - trust_zone
     children:
       - zeta
+workload:
+  rps: 2000
+  segments:
+    read:
+      label: Reads
+      source: alpha
+      rate:
+        rps: 50
+      kind: read
+      payloadBytes: 2048
+      color: "#0ff"
+    write:
+      label: Writes
+      source: alpha
+      rate:
+        share: 0.2
+      kind: write
+  profiles:
+    peak:
+      label: Black Friday
+      rps: 20000
+      segments:
+        write:
+          rate:
+            share: 0.4
+layout:
+  alpha:
+    x: 0
+    "y": 0
+  zeta:
+    x: 10
+    "y": 20
+    layer: 2
+    collapsed: true
+    gridCell: b2

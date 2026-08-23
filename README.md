@@ -178,8 +178,9 @@ gateProfiles: # which declared workload profiles CI runs
   - peak
 ```
 
-The traffic is never a flag. `workload.yaml` declares what traffic exists and the config
-declares what you gate on, so a finding is never quoted without the load that produced it.
+The traffic is never a flag. The design's `workload:` section declares what traffic exists
+and the config declares what you gate on, so a finding is never quoted without the load
+that produced it.
 
 This repository gates itself the same way — `.github/workflows/design.yml`, against a design
 committed in `kzkt/`.

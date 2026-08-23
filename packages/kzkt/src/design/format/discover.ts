@@ -1,14 +1,14 @@
-import { DESIGN_FILE, LAYOUT_FILE, WORKLOAD_FILE } from "./document";
+import { DESIGN_FILE } from "./document";
 
 /**
  * Which files in a tree are designs — `docs/FORMAT.md` §2, minus the walking.
  *
  * **Nothing here touches a disk, and that is the whole shape of it.** The
- * context is fenced against `node:*`, and a forge adapter reads a tree over
- * HTTP rather than off a filesystem anyway, so a module that globbed would be
- * unusable by half the callers it is for. What is genuinely ours is the RULE:
- * given a listing of paths and their contents, which of them are designs and
- * what sits beside each one. The caller supplies the listing.
+ * context is fenced against `node:*`, and a Git provider adapter reads a tree
+ * over HTTP rather than off a filesystem anyway, so a module that globbed would
+ * be unusable by half the callers it is for. What is genuinely ours is the
+ * RULE: given a listing of paths and their contents, which of them are designs.
+ * The caller supplies the listing.
  *
  * Phase 19 left this at its gate — it was in that milestone's shape and in none
  * of its steps, and not buildable where the shape put it. `kzkt check` is the
@@ -22,13 +22,11 @@ export interface DesignCandidate {
   text: string;
 }
 
-/** One design directory, with the sidecar paths that would sit beside it. */
+/** One design found in a listing. */
 export interface DiscoveredDesign {
-  /** The directory holding the three files, `""` for a design at the root. */
+  /** The directory the file sits in, `""` for a design at the root. */
   directory: string;
   designPath: string;
-  layoutPath: string;
-  workloadPath: string;
 }
 
 /**
@@ -54,28 +52,11 @@ const directoryOf = (path: string): string => {
   return cut === -1 ? "" : path.slice(0, cut);
 };
 
-const join = (directory: string, name: string): string =>
-  directory === "" ? name : `${directory}/${name}`;
-
-/**
- * The candidates that are ours, each with the paths its sidecars would take.
- *
- * Sidecars are named rather than resolved, because whether they EXIST is a
- * question about the caller's tree. §1 says both are found in the same
- * directory and nowhere else, which is what makes this derivable at all.
- */
+/** The candidates that are ours. */
 export const discoverDesigns = (candidates: readonly DesignCandidate[]): DiscoveredDesign[] =>
   candidates
     .filter((candidate) => claimsToBeADesign(candidate.text))
-    .map((candidate) => {
-      const directory = directoryOf(candidate.path);
-      return {
-        directory,
-        designPath: candidate.path,
-        layoutPath: join(directory, LAYOUT_FILE),
-        workloadPath: join(directory, WORKLOAD_FILE),
-      };
-    });
+    .map((candidate) => ({ directory: directoryOf(candidate.path), designPath: candidate.path }));
 
 /** What a caller globs for. One name, because §1 fixes it. */
 export const DESIGN_FILE_NAME = DESIGN_FILE;

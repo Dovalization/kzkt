@@ -152,10 +152,12 @@ export interface GitProviderPort {
   /**
    * One commit, containing every file given, or no commit at all.
    *
-   * **A file SET rather than a file, and that is the load-bearing decision.**
-   * `design.yaml`, `layout.yaml` and `workload.yaml` must land together or a
-   * reader sees a layout referencing nodes that do not exist yet — Phase 30
-   * reads them as one logical read for the same reason.
+   * **A file SET rather than a file, because a commit carries a tree.** It was
+   * once justified by a design needing three files that had to land together;
+   * a design is one file now (`docs/FORMAT.md` §1), and the set survives
+   * unchanged because it was never really about the design — a rename, a
+   * delete and a design plus a `.gitattributes` are all one commit touching
+   * several paths.
    *
    * It is also why the port must never expose blobs, then trees, then refs.
    * GitHub can write git objects individually and **GitLab has no object-write

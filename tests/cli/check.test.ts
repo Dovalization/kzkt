@@ -1,6 +1,6 @@
 import { checkDesign } from "kzkt/cli/check";
-import { fromDesignDocument, fromWorkloadDocument } from "kzkt/design/format/document";
-import { parseDesignText, parseWorkloadText } from "kzkt/design/format/text";
+import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -27,27 +27,26 @@ const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 const CORPUS = ["checkout.fan-out", "feed.read-path", "ingest.write-path", "maximal"];
 
 const sourceFor = (name: string): DesignSource => {
-  const read = (file: string) => readFileSync(join(GOLDEN, name, file), "utf8");
   const directory = `kzkt/${name}`;
 
   return {
-    design: {
-      directory,
-      designPath: `${directory}/design.yaml`,
-      layoutPath: `${directory}/layout.yaml`,
-      workloadPath: `${directory}/workload.yaml`,
-    },
-    designText: read("design.yaml"),
-    layoutText: undefined,
-    workloadText: read("workload.yaml"),
+    design: { directory, designPath: `${directory}/${name}.design.yaml` },
+    designText: readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8"),
   };
 };
 
-/** What the app would show for the same two files. */
+/**
+ * The `workload:` section cut out, indented block and all — a design that is
+ * complete and uncheckable, which is a state the format allows on purpose.
+ */
+const withoutWorkload = (text: string): string => text.replace(/^workload:\n(?: +.*\n)*/m, "");
+
+/** What the app would show for the same file. */
 const asTheAppWould = (name: string) => {
-  const source = sourceFor(name);
-  const design = fromDesignDocument(parseDesignText(source.designText).document);
-  const workload = fromWorkloadDocument(parseWorkloadText(source.workloadText ?? "").document);
+  const parsed = parseDesignText(sourceFor(name).designText).document;
+  const design = fromDesignDocument(parsed);
+  const workload = workloadFrom(parsed);
+  if (workload === undefined) throw new Error(`${name} declares no workload`);
   const solution = solve(
     { design, workload, registryVersion: REGISTRY_VERSION },
     { components: COMPONENT_REGISTRY },
@@ -107,34 +106,40 @@ describe("a design the gate cannot check", () => {
     // The distinction the exit codes exist for: a colleague's newer file
     // arriving in an older CLI must not read as "your design is broken".
     const outcome = checkDesign(
-      brokenSource((text) => text.replace("sdc/design@1", "sdc/design@2")),
+      brokenSource((text) => text.replace("sdc/design@2", "sdc/design@3")),
       { components: COMPONENT_REGISTRY, rules: RULES },
     );
 
     expect(outcome.kind).toBe("unsupported");
     expect(outcome.kind === "unsupported" && outcome.reason).toMatch(
-      /`sdc\/design@2`.*understands up to.*`sdc\/design@1`/,
+      /`sdc\/design@3`.*understands up to.*`sdc\/design@2`/,
     );
   });
 
-  it("refuses to invent a workload for a design that ships none", () => {
+  it("refuses to invent a workload for a design that declares none", () => {
     const source = sourceFor("checkout.fan-out");
     const outcome = checkDesign(
-      { ...source, workloadText: undefined },
+      { ...source, designText: withoutWorkload(source.designText) },
       { components: COMPONENT_REGISTRY, rules: RULES },
     );
 
     // Grading somebody's architecture against a number they did not choose is
     // the exact species of fiction the positioning exists to refuse.
     expect(outcome.kind).toBe("rejected");
-    expect(outcome.kind === "rejected" && outcome.file).toBe("kzkt/checkout.fan-out/workload.yaml");
+    expect(outcome.kind === "rejected" && outcome.file).toBe(
+      "kzkt/checkout.fan-out/checkout.fan-out.design.yaml",
+    );
+    expect(outcome.kind === "rejected" && outcome.reason).toMatch(/no `workload:` section/);
   });
 });
 
 describe("the traffic the gate runs at", () => {
   const withProfile = (source: DesignSource, rps: number): DesignSource => ({
     ...source,
-    workloadText: `${source.workloadText ?? ""}profiles:\n  peak:\n    label: Peak\n    rps: ${rps.toString()}\n`,
+    designText: source.designText.replace(
+      /^workload:\n/m,
+      `workload:\n  profiles:\n    peak:\n      label: Peak\n      rps: ${rps.toString()}\n`,
+    ),
   });
 
   it("runs once per named profile, and each result says which", () => {

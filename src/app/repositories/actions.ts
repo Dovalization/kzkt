@@ -80,10 +80,10 @@ async function portFor(target: Target) {
 /**
  * One commit carrying the whole design.
  *
- * **Not a diff.** The three files are rewritten from the in-memory document
- * every time, because the format is deterministic — `canonicalDesignForm` plus
- * `format/text.ts`'s pinned emission — so an unchanged design produces
- * byte-identical files and git stores no change. Computing a minimal edit would
+ * **Not a diff.** The file is rewritten from the in-memory document every time,
+ * because the format is deterministic — `canonicalDesignForm` plus
+ * `format/text.ts`'s pinned emission — so an unchanged design produces a
+ * byte-identical file and git stores no change. Computing a minimal edit would
  * be work to produce the same commit.
  */
 export async function commitDesign(
@@ -128,7 +128,7 @@ export async function commitDesign(
 }
 
 /**
- * The first commit of a new design: three files where there were none.
+ * The first commit of a new design: one file where there was none.
  *
  * `parentSha` is the branch head, read here rather than taken from the client —
  * nothing in the browser knows it yet, and this is the one write with no

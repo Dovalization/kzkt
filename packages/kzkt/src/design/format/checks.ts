@@ -26,20 +26,20 @@ import { FormatError } from "./errors";
  * also what makes `docs/FORMAT.md` §4.5's "at parse and at write" one mechanism
  * rather than two that can disagree.
  */
-export const refuseNonFiniteNumbers = (value: unknown, file: string, path = ""): void => {
+export const refuseNonFiniteNumbers = (value: unknown, path = ""): void => {
   if (typeof value === "number") {
     if (Number.isFinite(value)) return;
-    throw new FormatError(file, path, `${String(value)} is not a finite number`);
+    throw new FormatError(path, `${String(value)} is not a finite number`);
   }
 
   if (Array.isArray(value)) {
-    value.forEach((each, index) => refuseNonFiniteNumbers(each, file, `${path}[${index}]`));
+    value.forEach((each, index) => refuseNonFiniteNumbers(each, `${path}[${index}]`));
     return;
   }
 
   if (value !== null && typeof value === "object") {
     Object.entries(value).forEach(([key, each]) =>
-      refuseNonFiniteNumbers(each, file, path === "" ? key : `${path}.${key}`),
+      refuseNonFiniteNumbers(each, path === "" ? key : `${path}.${key}`),
     );
   }
 };
@@ -103,15 +103,11 @@ interface NodeWithParams {
  * credential. Text params never reach the solver (invariant 10), so no field
  * here has a secret as its PURPOSE either.
  */
-export const refuseSecretKeys = (
-  nodes: Readonly<Record<string, NodeWithParams>>,
-  file: string,
-): void => {
+export const refuseSecretKeys = (nodes: Readonly<Record<string, NodeWithParams>>): void => {
   Object.entries(nodes).forEach(([nodeId, node]) => {
     Object.keys(node.params ?? {}).forEach((key) => {
       if (!isSecretShaped(key)) return;
       throw new FormatError(
-        file,
         `nodes.${nodeId}.params.${key}`,
         `\`${key}\` names a secret, and these files live in repositories that may be public`,
       );

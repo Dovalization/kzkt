@@ -74,7 +74,7 @@ export const Default: Story = { args: { scan: scan(), repository: REPOSITORY } }
 export const Empty: Story = {
   args: { scan: { designs: [], complete: true }, repository: REPOSITORY },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/sdc\/design@1/)).toBeVisible();
+    await expect(canvas.getByText(/sdc\/design@2/)).toBeVisible();
   },
 };
 

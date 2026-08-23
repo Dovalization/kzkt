@@ -1,0 +1,23 @@
+schema: sdc/design@2
+title: "The feed, under load"
+scenarioId: feed.read-path
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+edges: {}
+workload:
+  rps: 2000
+  segments:
+    read:
+      label: Reads
+      source: client
+      rate:
+        share: 0.95
+      kind: read
+    write:
+      label: Writes
+      source: client
+      rate:
+        share: 0.05
+      kind: write

@@ -1,19 +1,7 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
-import {
-  fromDesignDocument,
-  toDesignDocument,
-  toLayoutDocument,
-  toWorkloadDocument,
-} from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
-import {
-  parseDesignText,
-  parseLayoutText,
-  parseWorkloadText,
-  toDesignText,
-  toLayoutText,
-  toWorkloadText,
-} from "kzkt/design/format/text";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -44,16 +32,14 @@ const corpusDesigns = (): { name: string; design: Design }[] => [
 describe("a document becomes text and comes back", () => {
   corpusDesigns().forEach(({ name, design }) => {
     it(`is identity for ${name}`, () => {
-      const document = toDesignDocument(design);
-      const layout = toLayoutDocument(design);
-
+      const document = toDesignDocument(design, MAXIMAL_WORKLOAD);
       const read = parseDesignText(toDesignText(document));
-      const readLayout = layout === undefined ? undefined : parseLayoutText(toLayoutText(layout));
 
       expect(read.document).toEqual(document);
-      expect(canonicalDesignForm(fromDesignDocument(read.document, readLayout?.document))).toBe(
+      expect(canonicalDesignForm(fromDesignDocument(read.document))).toBe(
         canonicalDesignForm(design),
       );
+      expect(workloadFrom(read.document)).toEqual(workloadFrom(document));
     });
 
     it(`writes ${name} byte-identically twice`, () => {
@@ -62,9 +48,16 @@ describe("a document becomes text and comes back", () => {
     });
   });
 
-  it("round-trips the workload", () => {
-    const document = toWorkloadDocument(MAXIMAL_WORKLOAD);
-    expect(parseWorkloadText(toWorkloadText(document)).document).toEqual(document);
+  it("writes a layout coordinate as an integer, and never as negative zero", () => {
+    // `Math.round(-0.4)` is `-0`, which `yaml` emits as `-0` — so rounding a
+    // coordinate is a NEW way to reach the case §4.5 already ruled out, and the
+    // two halves of it live in two modules. This is where they meet.
+    const drifted: Design = { ...MAXIMAL, layout: { zeta: { x: -0.4, y: 128.34719 } } };
+    const text = toDesignText(toDesignDocument(drifted));
+
+    expect(text).toContain("x: 0");
+    expect(text).not.toContain("-0");
+    expect(text).toContain('"y": 128');
   });
 });
 
@@ -100,6 +93,7 @@ describe("what the emitter writes", () => {
       "nodes",
       "edges",
       "groups",
+      "layout",
     ]);
   });
 });
@@ -202,17 +196,15 @@ describe("a file the parser refuses", () => {
 
   it("names the file and the line when the YAML itself is broken", () => {
     expect(() => parseDesignText("nodes:\n  a: [1,\n")).toThrow(FormatError);
-    expect(() => parseDesignText("schema: sdc/design@1\nschema: sdc/design@1\n")).toThrow(
-      /design\.yaml: Map keys must be unique at line 2/,
+    expect(() => parseDesignText("schema: sdc/design@2\nschema: sdc/design@2\n")).toThrow(
+      /Map keys must be unique at line 2/,
     );
   });
 
   it("names the path and the reason when the shape is wrong", () => {
     const broken = design.replace("replicas: 3", "replicas: three");
 
-    expect(() => parseDesignText(broken)).toThrow(
-      /design\.yaml: nodes\.zeta\.replicas — .*expected number/,
-    );
+    expect(() => parseDesignText(broken)).toThrow(/nodes\.zeta\.replicas — .*expected number/);
   });
 
   it("refuses a non-finite number before Zod gets a confusing turn at it", () => {
@@ -221,7 +213,7 @@ describe("a file the parser refuses", () => {
     const broken = design.replace("replicas: 3", "replicas: .inf");
 
     expect(() => parseDesignText(broken)).toThrow(
-      "design.yaml: nodes.zeta.replicas — Infinity is not a finite number",
+      "nodes.zeta.replicas — Infinity is not a finite number",
     );
   });
 
@@ -257,7 +249,7 @@ describe("the source positions", () => {
    * gate that needs them is two phases away.
    */
   const text = [
-    "schema: sdc/design@1",
+    "schema: sdc/design@2",
     "title: Positioned",
     "nodes:",
     "  alpha:",

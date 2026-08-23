@@ -1,16 +1,9 @@
 import { Document, LineCounter, parseDocument, Scalar, visit } from "yaml";
 
 import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
-import {
-  DESIGN_FILE,
-  DesignDocument,
-  LAYOUT_FILE,
-  LayoutDocument,
-  WORKLOAD_FILE,
-  WorkloadDocument,
-} from "./document";
+import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
-import { DESIGN_SCHEMA, LAYOUT_SCHEMA, migrateToLatest, WORKLOAD_SCHEMA } from "./migrate";
+import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { positionsIn } from "./positions";
 
 import type { VersionedSchema } from "./migrate";
@@ -114,10 +107,8 @@ const emit = (value: unknown): string => {
 };
 
 export const toDesignText = (document: DesignDocument): string => emit(document);
-export const toLayoutText = (document: LayoutDocument): string => emit(document);
-export const toWorkloadText = (document: WorkloadDocument): string => emit(document);
 
-/** `nodes.zeta.replicas`, `profiles.peak.segments[0]` — the spelling a `FormatError` uses. */
+/** `nodes.zeta.replicas`, `workload.profiles.peak.segments[0]` — a `FormatError`'s spelling. */
 const pathOf = (segments: readonly PropertyKey[]): string =>
   segments
     .map((segment) => (typeof segment === "number" ? `[${segment}]` : `.${String(segment)}`))
@@ -132,11 +123,10 @@ const pathOf = (segments: readonly PropertyKey[]): string =>
  * can have a type that carries them when there is a consumer for it — inventing
  * one here would be a shape designed against no caller.
  */
-const schemaFailure = (file: string, error: z.ZodError): FormatError => {
+const schemaFailure = (error: z.ZodError): FormatError => {
   const [first, ...rest] = error.issues;
   const trailer = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
   return new FormatError(
-    file,
     pathOf(first?.path ?? []),
     `${first?.message ?? "did not match the schema"}${trailer}`,
   );
@@ -150,17 +140,16 @@ const schemaFailure = (file: string, error: z.ZodError): FormatError => {
  * the version, so that the path it names is a path into the file the reader is
  * looking at rather than into whatever a migration turned it into.
  *
- * **The three wrappers below are the API; this is exported so that the version
- * machinery can be exercised before a second version exists.** Every shipped
- * schema is at `@1` with an empty chain, so migrating — and therefore §8.4's
- * dropped position map — is unreachable through them, and a rule nothing can
- * reach is a rule nothing has checked. A test passes a synthetic schema here
- * and gets the production path rather than a rehearsal of it.
+ * **`parseDesignText` is the API; this is exported so a test can drive the
+ * version machinery with a synthetic schema.** That mattered more when every
+ * shipped schema was at `@1` with an empty chain and migration was unreachable
+ * through the wrapper. It still earns its keep: a synthetic chain can be given
+ * a gap, a version far in the future, or three steps, none of which the real
+ * one has.
  */
 export const parseVersionedText = <T>(
   zodSchema: z.ZodType<T>,
   versioned: VersionedSchema,
-  file: string,
   text: string,
 ): ParsedDocument<T> => {
   const lineCounter = new LineCounter();
@@ -170,16 +159,16 @@ export const parseVersionedText = <T>(
   // the parser's own default rather than by a pass of ours.
   const [failure] = parsed.errors;
   if (failure !== undefined) {
-    throw new FormatError(file, "", failure.message.split("\n")[0]?.replace(/:$/, "") ?? "");
+    throw new FormatError("", failure.message.split("\n")[0]?.replace(/:$/, "") ?? "");
   }
 
   const value: unknown = parsed.toJS();
-  refuseNonFiniteNumbers(value, file);
+  refuseNonFiniteNumbers(value);
 
-  const migrated = migrateToLatest(versioned, file, value);
+  const migrated = migrateToLatest(versioned, value);
 
   const result = zodSchema.safeParse(migrated.value);
-  if (!result.success) throw schemaFailure(file, result.error);
+  if (!result.success) throw schemaFailure(result.error);
 
   return {
     document: result.data,
@@ -194,13 +183,7 @@ export const parseVersionedText = <T>(
  * key it names is a key that survived parsing.
  */
 export const parseDesignText = (text: string): ParsedDocument<DesignDocument> => {
-  const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, DESIGN_FILE, text);
-  refuseSecretKeys(parsed.document.nodes, DESIGN_FILE);
+  const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, text);
+  refuseSecretKeys(parsed.document.nodes);
   return parsed;
 };
-
-export const parseLayoutText = (text: string): ParsedDocument<LayoutDocument> =>
-  parseVersionedText(LayoutDocument, LAYOUT_SCHEMA, LAYOUT_FILE, text);
-
-export const parseWorkloadText = (text: string): ParsedDocument<WorkloadDocument> =>
-  parseVersionedText(WorkloadDocument, WORKLOAD_SCHEMA, WORKLOAD_FILE, text);

@@ -201,11 +201,12 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
     /**
      * Three content-generating requests, and two reads in front of them.
      *
-     * GitHub's Contents API writes one file per commit, so three files that
-     * must land together need the Git Data API: create a tree, create a commit,
-     * move the ref. That is the whole reason the cadence arithmetic in
-     * `docs/MILESTONE-31.md` is per REQUEST — a 30-second commit is 3 of the
-     * 500 an hour, not 1.
+     * GitHub's Contents API writes one file per COMMIT, so a commit is the Git
+     * Data API's three steps — create a tree, create a commit, move the ref —
+     * whether it carries one path or six. That is the whole reason the cadence
+     * arithmetic in `docs/MILESTONE-31.md` is per REQUEST: a 30-second commit
+     * is 3 of the 500 an hour, not 1, and a design becoming one file did not
+     * change that.
      *
      * The two reads in front are cheap (they are on the primary limit, which is
      * ten times larger) and one of them is load-bearing: **checking the head
@@ -246,14 +247,13 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
        * supported case. **The Git Data API cannot create a repository's first
        * commit at all.** Only the Contents API can, and that writes one file.
        *
-       * So the first design in an empty repository lands as TWO commits, and
-       * the order is the safety property rather than an implementation detail:
-       * `design.yaml` goes first, alone, and the sidecars follow atomically on
-       * top. A reader between the two sees a design with no layout and no
-       * workload, which invariant 5 and invariant 4 both say is a complete,
-       * simulable design. The forbidden direction — a layout referencing nodes
-       * that do not exist — cannot occur, because the layout is never the one
-       * that goes first.
+       * A design is one file, so for the case this exists to serve the
+       * bootstrap IS the commit and there is no second one. A request carrying
+       * several paths into an empty repository still lands as two — the first
+       * file alone, the rest atomically on top — and a reader between them sees
+       * a partial tree. Nothing writes such a request today; the branch is here
+       * because `writeCommit` takes a file set and an empty repository is the
+       * one place that set cannot land at once.
        */
       const bootstrapped =
         request.parentSha === undefined ? await bootstrap(client, project, branch, request) : null;
@@ -360,9 +360,8 @@ const ContentWriteResponse = z.object({ commit: z.object({ sha: z.string() }) })
  * The first commit of an empty repository, through the only API that can make
  * one.
  *
- * Writes `files[0]` and nothing else — `designFiles` puts `design.yaml` first
- * precisely so this is the file that lands alone. Everything about why is on
- * the caller.
+ * Writes `files[0]` and nothing else, because that is all the Contents API can
+ * do in one commit. Everything about why is on the caller.
  */
 const bootstrap = async (
   client: GitHubClient,

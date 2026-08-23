@@ -1,12 +1,8 @@
-import {
-  toDesignDocument,
-  toLayoutDocument,
-  toWorkloadDocument,
-} from "kzkt/design/format/document";
-import { toDesignText, toLayoutText, toWorkloadText } from "kzkt/design/format/text";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -68,11 +64,11 @@ const cases = (): GoldenDesign[] => [
  * Compares, or writes and then compares. Never silently accepts: a run under
  * `UPDATE_GOLDEN` that wrote nothing new must still pass for the right reason.
  */
-const committed = (directory: string, file: string, produced: string): string => {
-  const path = join(GOLDEN, directory, file);
+const committed = (name: string, produced: string): string => {
+  const path = join(GOLDEN, `${name}.design.yaml`);
 
   if (UPDATING) {
-    mkdirSync(join(GOLDEN, directory), { recursive: true });
+    mkdirSync(GOLDEN, { recursive: true });
     writeFileSync(path, produced, "utf8");
   }
 
@@ -81,30 +77,17 @@ const committed = (directory: string, file: string, produced: string): string =>
 
 describe("the golden corpus", () => {
   cases().forEach(({ name, design, workload }) => {
-    it(`writes ${name}/design.yaml exactly as committed`, () => {
-      const produced = toDesignText(toDesignDocument(design));
-      expect(produced).toBe(committed(name, "design.yaml", produced));
+    it(`writes ${name} exactly as committed`, () => {
+      const produced = toDesignText(toDesignDocument(design, workload));
+      expect(produced).toBe(committed(name, produced));
     });
 
-    it(`writes ${name}/workload.yaml exactly as committed`, () => {
-      const produced = toWorkloadText(toWorkloadDocument(workload));
-      expect(produced).toBe(committed(name, "workload.yaml", produced));
-    });
-
-    it(`writes ${name}/layout.yaml only when there is a layout to write`, () => {
-      const layout = toLayoutDocument(design);
-      const path = join(GOLDEN, name, "layout.yaml");
-
-      if (layout === undefined) {
-        // The claim §1 makes about the sidecar, proved against the corpus
-        // rather than asserted: a design with no layout has no file, and is
-        // complete without one.
-        expect(existsSync(path), `${name} has no layout, so it should have no file`).toBe(false);
-        return;
-      }
-
-      const produced = toLayoutText(layout);
-      expect(produced).toBe(committed(name, "layout.yaml", produced));
+    it(`writes ${name} with a design that has no layout stating none`, () => {
+      // The claim invariant 5 makes, proved against the corpus rather than
+      // asserted: a design with no layout has no `layout:` key, and is complete
+      // without one — which is the same statement the missing sidecar made.
+      const text = toDesignText(toDesignDocument(design, workload));
+      expect(text.includes("\nlayout:")).toBe(design.layout !== undefined);
     });
   });
 

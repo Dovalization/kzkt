@@ -1,4 +1,4 @@
-schema: sdc/design@1
+schema: sdc/design@2
 title: The checkout that retries itself down
 scenarioId: checkout.fan-out
 nodes:
@@ -38,3 +38,31 @@ edges:
     fanout: 3
     retry:
       attempts: 3
+workload:
+  rps: 1200
+  segments:
+    browse:
+      label: Order history
+      source: client
+      rate:
+        share: 0.35
+      kind: read
+    orders:
+      label: Orders
+      source: client
+      rate:
+        share: 0.65
+      kind: write
+layout:
+  client:
+    x: -390
+    "y": 0
+  edge:
+    x: -130
+    "y": 0
+  orders:
+    x: 130
+    "y": 0
+  records:
+    x: 390
+    "y": 0

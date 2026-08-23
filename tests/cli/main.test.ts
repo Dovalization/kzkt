@@ -36,19 +36,12 @@ const written = () => output.join("");
 const plant = (name: string, at: string, mutate?: (text: string) => string) => {
   const directory = join(sandbox.repo, at);
   mkdirSync(directory, { recursive: true });
-  ["design.yaml", "workload.yaml", "layout.yaml"].forEach((file) => {
-    try {
-      const text = readFileSync(join(GOLDEN, name, file), "utf8");
-      writeFileSync(
-        join(directory, file),
-        file === "design.yaml" && mutate ? mutate(text) : text,
-        "utf8",
-      );
-    } catch {
-      // `feed.read-path` has no layout, which is the point of it being optional.
-    }
-  });
+  const text = readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8");
+  writeFileSync(join(directory, "design.yaml"), mutate ? mutate(text) : text, "utf8");
 };
+
+/** The path `plant` wrote to, which every assertion here names. */
+const planted = (at: string) => join(sandbox.repo, at, "design.yaml");
 
 beforeEach(() => {
   sandbox.repo = mkdtempSync(join(tmpdir(), "kzkt-cli-"));
@@ -89,7 +82,7 @@ describe("kzkt check", () => {
 
   it("exits 2 on a file from a build newer than this one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
-      text.replace("sdc/design@1", "sdc/design@2"),
+      text.replace("sdc/design@2", "sdc/design@3"),
     );
 
     // Not 1: the design is not the problem, this build is.
@@ -176,12 +169,11 @@ describe("kzkt check, configured", () => {
   });
 
   it("says which profile produced a finding when the config names one", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
-    const workload = join(sandbox.repo, "infra/checkout/kzkt/workload.yaml");
-    writeFileSync(
-      workload,
-      `${readFileSync(workload, "utf8")}profiles:\n  peak:\n    label: Peak\n    rps: 40000\n`,
-      "utf8",
+    plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
+      text.replace(
+        /^workload:\n/m,
+        "workload:\n  profiles:\n    peak:\n      label: Peak\n      rps: 40000\n",
+      ),
     );
     configure("gateProfiles:\n  - peak\n");
 
@@ -200,7 +192,7 @@ describe("kzkt fmt", () => {
 
   it("rewrites a hand-formatted file, and is then idempotent", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
-    const design = join(sandbox.repo, "infra/checkout/kzkt/design.yaml");
+    const design = planted("infra/checkout/kzkt");
     // Flow style and a quoted key: legal YAML, not what the format writes.
     writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
 
@@ -212,9 +204,26 @@ describe("kzkt fmt", () => {
     expect(written()).toContain("already in canonical form");
   });
 
+  it("carries the workload and the layout through a rewrite", () => {
+    // `fromDesignDocument` leaves the workload behind on purpose — invariant 4
+    // — so `fmt` has to hand it back explicitly, and a rewrite that forgot
+    // would delete somebody's traffic and call it formatting. The idempotence
+    // test above cannot see that: a file with no workload is canonical too.
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const design = planted("infra/checkout/kzkt");
+    writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
+
+    expect(run(["fmt"], write)).toBe(OK);
+
+    const rewritten = readFileSync(design, "utf8");
+    expect(rewritten).toContain("workload:");
+    expect(rewritten).toContain("rps: 1200");
+    expect(rewritten).toContain("layout:");
+  });
+
   it("exits 1 under --check when something would change, and writes nothing", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
-    const design = join(sandbox.repo, "infra/checkout/kzkt/design.yaml");
+    const design = planted("infra/checkout/kzkt");
     const before = readFileSync(design, "utf8");
     writeFileSync(design, before.replace("fanout: 3", '"fanout": 3'), "utf8");
     const handEdited = readFileSync(design, "utf8");

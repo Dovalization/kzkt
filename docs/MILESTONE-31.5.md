@@ -6,8 +6,9 @@ way.
 
 ## Status
 
-**Scoped 2026-08-21.** Not started. Inserted before Phase 32, because 32's working tree is
-written against whatever the format says and writing it twice is the avoidable version.
+**Scoped 2026-08-21. Steps 0–2 built 2026-08-23**, steps 3–4 outstanding. Inserted before
+Phase 32, because 32's working tree is written against whatever the format says and writing
+it twice is the avoidable version.
 
 ## Why now, specifically
 
@@ -130,6 +131,24 @@ will ever be true.
 So `@1 → @2` ships as a real migration, the corpus is migrated by it, and `migratedFrom` gets
 its first genuine value.
 
+> **AMENDED at build, 2026-08-23. There is no `@1 → @2` migration, because there cannot be
+> one.** A migration transforms one parsed value; `@1` was three FILES, and no transform of a
+> design document can fold in two files it was never handed. The reason the bump exists is
+> therefore the OTHER half, which is unaffected and stronger: an `@1` file parses cleanly as a
+> `@2` with its layout and workload silently gone, and §8.1 rule 2 exists to turn exactly that
+> into a named refusal.
+>
+> What shipped instead is `VersionedSchema.unreadable` — a note keyed by a version the chain
+> cannot carry, folded into the refusal so it says what the file needs rather than only which
+> versions exist. The one entry is `@1`. `docs/FORMAT.md` §8.3 and §11 record the exception,
+> including that it breaks the compatibility promise and that the promise therefore begins at
+> `@2`.
+>
+> The consequence for the chain: it is still untested by a real step, and will be until a
+> version changes the DOCUMENT. That is a worse position than this milestone expected to be in
+> and it is the honest one — a migration written to have written one would have been a no-op
+> that dropped two sections.
+
 ## What is lost, stated rather than waved away
 
 **`linguist-generated` collapse.** A `.gitattributes` line could mark `layout.yaml` generated so
@@ -181,14 +200,21 @@ One schema, `layout` last in key order, coordinates rounded at the format bounda
 from float input, and a sub-unit drag produces byte-identical output — asserted, because that is
 the property the whole decision rests on.
 
-### Step 2 — the migration
+### Step 2 — the migration ~~through the chain~~, and the refusal instead
 
-`@1 → @2` through the chain that has never carried one, and the registry corpus migrated by it.
+**Rescoped at build.** See the amendment above: `@1 → @2` is not expressible as a document
+migration. `@1` fails by name, with a refusal that names the remedy.
 
-**Acceptance.** A `@1` file parses, migrates and reports `migratedFrom: 1`, which is the first
-time `provenance.ts` sees a real value rather than a synthetic one. The corpus is `@2` and
-`tests/registry-corpus.test.ts` still guards it. Coordinates are snapped by the migration and
-never again, so migrating twice is a no-op.
+**Acceptance.** A `@1` file is refused, and the refusal says what to do with it — asserted
+against the real parser, not the synthetic chain. `unreadable` may only name versions below
+`oldestReadable`, so a note about a version the chain later CARRIES fails a test rather than
+rotting. `kzkt/checkout/` — this repository's own gated design, and the only real `@1` in
+existence — is one file, and `.github/workflows/design.yml` still passes on it.
+
+The half about coordinates moved with it. **Existing coordinates are not snapped**, because
+there is no migration to snap them in and re-snapping on load would rewrite layouts nobody
+touched. The starter layouts in `packages/kzkt/registry/scenarios/` are off-grid as a result,
+so the first drag of a starter node moves it up to half a step. Open below.
 
 ### Step 3 — a design is a file
 
@@ -212,7 +238,7 @@ shape intact should be asked why.
 - A node lands on the grid it is drawn over, at a step somebody chose.
 - A drag that ends in the same cell changes nothing at all.
 - `48` is one constant with three readers rather than two values kept in step by eye.
-- `@1` migrates to `@2` through the real chain, on the real corpus.
+- `@1` fails by name, and the refusal says what the file needs.
 - Invariants 4 and 5 hold exactly as before, in the model, where they were always about.
 - `writeCommit` takes files because commits do, not because a design needs three.
 
@@ -227,6 +253,12 @@ shape intact should be asked why.
   looking for. The question is feel: 48 is a quarter of a node's width as a minimum move, which
   may read as chunky. 24 gives finer control and still snaps. Decide it by dragging on a real
   design, not by arithmetic.
+- **Whether the starter layouts should be moved onto the grid.** `checkout.fan-out` places
+  nodes at ±130 and ±390, none of which is a multiple of 48, so a starter design is off-grid
+  the moment it loads and the first drag of any node jumps. The spacing is 260 — a node is 192
+  wide, so that is a 68-unit gap chosen by eye. 240 (5×48) or 288 (6×48) would both snap and
+  both look fine. It is a registry edit, not a code change, and it interacts with the step-size
+  question below: pick the step first.
 - **Whether the workload should be able to live apart after all.** One design under several
   workloads — peak, steady, incident — is a real thing somebody will want, and it is expressible
   in one file only as a list. Nothing scopes it; this note exists so that when it is scoped,

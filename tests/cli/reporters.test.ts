@@ -25,15 +25,8 @@ const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 const VERSIONS = { engine: "0.0.0-test", registry: REGISTRY_VERSION, rules: RULES_VERSION };
 
 const sourceFor = (name: string): DesignSource => ({
-  design: {
-    directory: `kzkt/${name}`,
-    designPath: `kzkt/${name}/design.yaml`,
-    layoutPath: `kzkt/${name}/layout.yaml`,
-    workloadPath: `kzkt/${name}/workload.yaml`,
-  },
-  designText: readFileSync(join(GOLDEN, name, "design.yaml"), "utf8"),
-  layoutText: undefined,
-  workloadText: readFileSync(join(GOLDEN, name, "workload.yaml"), "utf8"),
+  design: { directory: `kzkt/${name}`, designPath: `kzkt/${name}/${name}.design.yaml` },
+  designText: readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8"),
 });
 
 const reportFor = (name: string): Report => {
@@ -51,7 +44,7 @@ describe("where an annotation points", () => {
 
     // `orders-records` is the edge that retries with no timeout, and its key
     // is the line the position map is keyed by.
-    const lines = readFileSync(join(GOLDEN, "checkout.fan-out", "design.yaml"), "utf8").split("\n");
+    const lines = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8").split("\n");
 
     expect(annotation?.line).toBeDefined();
     expect(lines[(annotation?.line ?? 0) - 1]?.trim()).toBe("orders-records:");
@@ -117,7 +110,7 @@ describe("the human report", () => {
   it("names the file, the line, the claim and the rule", () => {
     const written = formatReport(reportFor("checkout.fan-out"), "human");
 
-    expect(written).toContain("kzkt/checkout.fan-out/design.yaml:");
+    expect(written).toContain("kzkt/checkout.fan-out/checkout.fan-out.design.yaml:");
     expect(written).toContain("(retry.without-timeout)");
   });
 
@@ -138,7 +131,9 @@ describe("the GitHub report", () => {
   const written = formatReport(reportFor("checkout.fan-out"), "github");
 
   it("emits a workflow command Actions turns into an annotation", () => {
-    expect(written).toMatch(/^::error file=kzkt\/checkout\.fan-out\/design\.yaml,line=\d+,title=/m);
+    expect(written).toMatch(
+      /^::error file=kzkt\/checkout\.fan-out\/checkout\.fan-out\.design\.yaml,line=\d+,title=/m,
+    );
   });
 
   it("escapes a newline, which would otherwise end the command", () => {

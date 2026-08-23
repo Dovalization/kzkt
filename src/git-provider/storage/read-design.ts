@@ -1,15 +1,9 @@
 import "server-only";
 
 import { claimsToBeADesign, discoverDesigns } from "kzkt/design/format/discover";
-import {
-  fromDesignDocument,
-  fromWorkloadDocument,
-  LAYOUT_FILE,
-  WORKLOAD_FILE,
-} from "kzkt/design/format/document";
-import { parseDesignText, parseLayoutText, parseWorkloadText } from "kzkt/design/format/text";
+import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 
-import { directoryOf } from "@/git-provider/design-path";
 import { NOT_MODIFIED } from "@/git-provider/port";
 import { scanForDesigns } from "@/git-provider/tree";
 
@@ -29,7 +23,7 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /** One design found in a repository, as a list row. */
 export interface FoundDesign {
-  /** The directory holding the three files, `""` at the repository root. */
+  /** The directory the file sits in, `""` at the repository root. */
   directory: string;
   designPath: string;
   title: string;
@@ -118,17 +112,17 @@ export interface OpenedDesign {
 }
 
 /**
- * One design, from its three files.
+ * One design, from one file.
  *
- * `layout.yaml` and `workload.yaml` are optional and their absence is not a
+ * `layout:` and `workload:` are optional sections and their absence is not a
  * failure: invariant 5 says deleting `layout` entirely must leave a valid,
  * simulable design, and invariant 4 keeps the workload out of the document
- * altogether. A directory with only `design.yaml` in it is a complete design.
+ * altogether. A file with neither is a complete design.
  *
- * The three are read concurrently rather than in sequence — they are one
- * logical read, and the atomicity that matters is on the WRITE side, where
- * Phase 31's `writeCommit` takes a file set so a reader cannot see a layout
- * referencing nodes that do not exist yet.
+ * It used to be three reads, run concurrently, with the atomicity argument on
+ * the write side — a reader must not see a layout naming nodes that do not
+ * exist yet. One file makes that argument unnecessary rather than satisfied:
+ * there is no moment at which half a design is visible.
  */
 export async function openDesign(
   port: GitProviderPort,
@@ -136,35 +130,15 @@ export async function openDesign(
   ref: string,
   designPath: string,
 ): Promise<OpenedDesign | undefined> {
-  // Through the same helper the write path uses, so a design read from a
-  // directory and written back to one cannot disagree about where that is.
-  const directory = directoryOf(designPath);
-  const at = directory === "" ? "" : `${directory}/`;
-
-  const [designFile, layoutFile, workloadFile] = await Promise.all([
-    port.readFile(repository, ref, designPath),
-    port.readFile(repository, ref, `${at}${LAYOUT_FILE}`),
-    port.readFile(repository, ref, `${at}${WORKLOAD_FILE}`),
-  ]);
-
+  const designFile = await port.readFile(repository, ref, designPath);
   if (designFile === null || designFile === NOT_MODIFIED) return undefined;
 
   const parsed = safeParseDesign(designFile.text);
   if (!parsed) return undefined;
 
-  const layout =
-    layoutFile === null || layoutFile === NOT_MODIFIED
-      ? undefined
-      : safeParse(() => parseLayoutText(layoutFile.text))?.document;
-
-  const workload =
-    workloadFile === null || workloadFile === NOT_MODIFIED
-      ? undefined
-      : safeParse(() => parseWorkloadText(workloadFile.text))?.document;
-
   return {
-    design: fromDesignDocument(parsed.document, layout),
-    workload: workload === undefined ? undefined : fromWorkloadDocument(workload),
+    design: fromDesignDocument(parsed.document),
+    workload: workloadFrom(parsed.document),
     // Read off the DOCUMENT, because `fromDesignDocument` drops both fields on
     // the way into the model — `provenance.ts` has the reasoning.
     provenance: {
@@ -175,16 +149,14 @@ export async function openDesign(
 }
 
 /**
- * The parsers throw on a malformed file, which is right for a CLI that should
- * exit non-zero and wrong for a page that should say which file is broken. One
- * boundary, converted once.
+ * `parseDesignText` throws on a malformed file, which is right for a CLI that
+ * should exit non-zero and wrong for a page that should say which file is
+ * broken. One boundary, converted once.
  */
-const safeParse = <T>(parse: () => T): T | undefined => {
+const safeParseDesign = (text: string) => {
   try {
-    return parse();
+    return parseDesignText(text);
   } catch {
     return undefined;
   }
 };
-
-const safeParseDesign = (text: string) => safeParse(() => parseDesignText(text));

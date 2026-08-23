@@ -1,4 +1,4 @@
-schema: sdc/design@1
+schema: sdc/design@2
 title: "Every event, written twice"
 scenarioId: ingest.write-path
 nodes:
@@ -26,3 +26,28 @@ edges:
       node: events
     mode: sync
     fanout: 1
+workload:
+  rps: 5000
+  segments:
+    events:
+      label: Events
+      source: client
+      rate:
+        share: 0.97
+      kind: write
+    status:
+      label: Status checks
+      source: client
+      rate:
+        share: 0.03
+      kind: read
+layout:
+  client:
+    x: -260
+    "y": 0
+  events:
+    x: 260
+    "y": 0
+  ingest:
+    x: 0
+    "y": 0

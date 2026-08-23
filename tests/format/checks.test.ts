@@ -30,7 +30,7 @@ const withParams = (params: Record<string, string | number | boolean>): Design =
 describe("a key that names a secret", () => {
   it("is refused on the way out, naming the node and the key", () => {
     expect(() => toDesignDocument(withParams({ apiKey: "x" }))).toThrow(
-      "design.yaml: nodes.n.params.apiKey — `apiKey` names a secret, and these files live in repositories that may be public",
+      "nodes.n.params.apiKey — `apiKey` names a secret, and these files live in repositories that may be public",
     );
   });
 
@@ -128,8 +128,8 @@ describe("where the check looks", () => {
   });
 
   it("names the node it found it on, not just the key", () => {
-    expect(() =>
-      refuseSecretKeys({ api: {}, worker: { params: { token: "x" } } }, "design.yaml"),
-    ).toThrow("design.yaml: nodes.worker.params.token");
+    expect(() => refuseSecretKeys({ api: {}, worker: { params: { token: "x" } } })).toThrow(
+      "nodes.worker.params.token",
+    );
   });
 });

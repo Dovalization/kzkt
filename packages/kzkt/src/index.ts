@@ -9,22 +9,9 @@
  */
 export { Design } from "./design/design";
 export { claimsToBeADesign, discoverDesigns } from "./design/format/discover";
-export {
-  fromDesignDocument,
-  fromWorkloadDocument,
-  toDesignDocument,
-  toLayoutDocument,
-  toWorkloadDocument,
-} from "./design/format/document";
+export { fromDesignDocument, toDesignDocument, workloadFrom } from "./design/format/document";
 export { FormatError, UnsupportedVersionError } from "./design/format/errors";
-export {
-  parseDesignText,
-  parseLayoutText,
-  parseWorkloadText,
-  toDesignText,
-  toLayoutText,
-  toWorkloadText,
-} from "./design/format/text";
+export { parseDesignText, toDesignText } from "./design/format/text";
 export { findIntegrityProblems } from "./design/integrity";
 export type { ComponentDef } from "./registry/component";
 export {
