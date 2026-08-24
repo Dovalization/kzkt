@@ -147,9 +147,24 @@ export function createCommitter(
    * So the store is subscribed to directly, the same way `startAutosave` is and
    * for the same reason: a background fact about the document should not depend
    * on a render happening.
+   *
+   * **`persistedThrough` is in the test for the mirror-image reason**, and that
+   * one shipped: `markPersisted` runs in `startAutosave`'s `.then`, strictly
+   * AFTER `save` resolves — so `write`'s last `publish` reads a
+   * `persistedThrough` that is still behind the tip and reports `dirty` on a
+   * commit that landed. Nothing published again, because a commit changes
+   * neither `design` nor `workload`, and the indicator stuck on "Uncommitted"
+   * until the next edit. Found by committing a real design to a real repository
+   * and reading the header against the git log.
    */
   const unsubscribe = store.subscribe((state, previous) => {
-    if (state.design === previous.design && state.workload === previous.workload) return;
+    if (
+      state.design === previous.design &&
+      state.workload === previous.workload &&
+      state.persistedThrough === previous.persistedThrough
+    ) {
+      return;
+    }
     publish({});
   });
 
