@@ -154,16 +154,22 @@ disagreement, it's rework.
 
     The rule is narrower than "no browser storage" — it's **no Design data is durable
     anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one
-    action is not what this bans. The import flow's own sessionStorage handoff was
-    read this way and then turned out not to need the exception at all: with both
-    ends behind a session, `/import` hands its design straight to `createDesignFrom`
-    and the relay was deleted. `storage/scenario/pending-attempt.ts` is the shape
-    that survives, bridging an attempt across the OAuth round trip. Same for
-    non-Design UI state — which panel is
-    open, theme, and the like. The test: would this storage let someone use the tool
-    across a reload without ever having an account? If yes, it's the kind that's gone.
-    If no — it dies with the tab, or it isn't Design data at all — it was never the
-    problem.
+    action is not what this bans.
+
+    **Nothing claims that exception any more, and both claimants went the same way.**
+    The import flow's sessionStorage handoff was read this way and then turned out not
+    to need it at all: with both ends behind a session, `/import` hands its design
+    straight to `createDesignFrom` and the relay was deleted. This text then named
+    `storage/scenario/pending-attempt.ts` as "the shape that survives", bridging an
+    attempt across the OAuth round trip — and Phase 26 had already deleted it, in the
+    commit called _an attempt dies with the tab_. A scenario attempt is a `Design` row
+    now (`storage/design/designs.ts`), so `sessionStorage` appears nowhere in `src/`.
+
+    The carve-out stays written down because the TEST is what matters, not its
+    examples — and non-Design UI state still uses it freely: which panel is open, the
+    grid step, theme. The test: would this storage let someone use the tool across a
+    reload without ever having an account? If yes, it's the kind that's gone. If no —
+    it dies with the tab, or it isn't Design data at all — it was never the problem.
 
 ## Stack
 
@@ -295,7 +301,7 @@ src/                                               ← AGPL-3.0
                               read-design write-design port-for
                                                      ← impure: fetch, next/headers
   render/        Pixi — draws a resolved BoardViewState and nothing else
-  storage/       design/ scenario/                 ← impure whole: Prisma, sessionStorage
+  storage/       design/                           ← impure whole: Prisma
   shared/  lib/    the frame's vocabulary — colours, format, initials, icons
            utils/  liftable anywhere — result, cn
            infra/  talks to the outside — env, prisma, auth

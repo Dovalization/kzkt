@@ -14,20 +14,28 @@ board geometry, and `lib/` was six unrelated things in twelve files.
 
 ## Bounded contexts
 
-| Context        | Home             | Responsibility                                                                              |
-| -------------- | ---------------- | ------------------------------------------------------------------------------------------- |
-| **Simulation** | `src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings |
-| **Design**     | `src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity                 |
-| **Board**      | `src/board`      | The spatial model — projection, picking, geometry — and the gestures over it                |
-| **Render**     | `src/render`     | Pixi. Draws a fully-resolved view state and nothing else                                    |
-| **Scenario**   | `src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                    |
-| **Registry**   | `src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                       |
+**Four of them live in the package now.** Phase 22 moved Simulation, Design, Scenario and
+Registry under `packages/kzkt/`, which is where the licence boundary is (Apache-2.0 there,
+AGPL-3.0 everywhere else). The contexts did not change; their home did.
+
+| Context          | Home                           | Responsibility                                                                              |
+| ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings |
+| **Design**       | `packages/kzkt/src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity, the format     |
+| **Scenario**     | `packages/kzkt/src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                    |
+| **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                       |
+| **Board**        | `src/board`                    | The spatial model — projection, picking, geometry — and the gestures over it                |
+| **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                    |
+| **Git provider** | `src/git-provider`             | The port onto GitHub and GitLab: identity, repositories, trees, commits                     |
+
+`board/` looks like it belongs in the package and does not: it is pure and fenced, but it
+is canvas geometry, and a CLI has no camera.
 
 Each context owns its model **and its schema**. There is no shared schema folder and no
-barrel: `Design` comes from `@/design/design`, `ComponentDef` from `@/registry/component`,
-`SolveResult` from `@/simulation/output`. An import naming three of them is three lines,
-and that is the point — it shows a reach across three contexts that a single barrel import
-concealed.
+barrel: `Design` comes from `kzkt/design/design`, `ComponentDef` from
+`kzkt/registry/component`, `SolveResult` from `kzkt/simulation/output`. An import naming
+three of them is three lines, and that is the point — it shows a reach across three
+contexts that a single barrel import concealed.
 
 Plus `shared/` (not a context — what contexts stand on), `components/` (all React) and
 `app/` (Next routes).
@@ -83,7 +91,7 @@ history), Board (the spatial model), Render (bespoke enough not to be generic �
 projection, depth carrying no information, two render modes), Scenario.
 
 **Generic — keep thin, do not over-model:** registry _loading_ (a YAML parse), persistence
-(IndexedDB, Prisma), auth (Auth.js), `shared/utils`.
+(Prisma, and a git repository), auth (Auth.js), `shared/utils`.
 
 > The registry _schema_ is not generic — invariant 9 lives there, and it is why contributors
 > set numbers and never write behaviour. The registry _loader_ is. Keep the distinction:
@@ -165,7 +173,7 @@ so the old word is not reintroduced by someone reading older code.
 | **Skew penalty**    | How many times over an even key would out-serve this one. Pairs with `utilisation` to ask about the gap.                                                 |
 | **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                         |
 | **Confidence tier** | `rule_of_thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                            |
-| **Slot**            | An IndexedDB key. `autosaveSlot` is per screen; `attemptsSlot` is per scenario.                                                                          |
+| **Design path**     | A design's identity: its file path without `.design.yaml`. `systems/checkout.design.yaml` is the design `systems/checkout`. `docs/FORMAT.md` §3.         |
 
 ### Cross-boundary term alignment
 

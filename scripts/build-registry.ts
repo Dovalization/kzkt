@@ -25,7 +25,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -117,7 +117,7 @@ const main = () => {
     writeFileSync(OUTPUT_FILE, serialize(groups), "utf8");
 
     console.log(
-      `registry: ${groups.map(({ dir, files }) => `${files.length} ${dir}`).join(", ")} -> src/registry/generated.ts`,
+      `registry: ${groups.map(({ dir, files }) => `${files.length} ${dir}`).join(", ")} -> ${relative(ROOT, OUTPUT_FILE)}`,
     );
   } catch (cause) {
     if (!(cause instanceof RegistryError)) throw cause;

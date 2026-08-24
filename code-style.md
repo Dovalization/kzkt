@@ -42,7 +42,7 @@ explaining this in a comment before it was written down here.
 
 All external or persisted data should be parsed before app code consumes it.
 
-Use Zod at boundaries: route `params`, `searchParams`, request bodies, Server Action inputs, API responses, IndexedDB reads, share-link payloads, database rows, the generated registry, and `registry/*.yaml`.
+Use Zod at boundaries: route `params`, `searchParams`, request bodies, Server Action inputs, API responses, design files read from a repository, share-link payloads, database rows, the generated registry, and `packages/kzkt/registry/*.yaml`.
 
 A client is not a trust boundary. Every Server Action re-parses what it was handed before it writes.
 
@@ -554,7 +554,7 @@ route searchParams
 Server Action inputs
 API responses
 FormData
-IndexedDB autosave
+design files read from a repository
 share-link payloads
 database rows
 the generated registry
@@ -596,11 +596,11 @@ contexts and `docs/strategic-ddd.md` draws the map. A schema lives with the
 thing it describes:
 
 ```txt
-src/design/design.ts        the document
-src/registry/component.ts   a component definition
-src/registry/rule.ts        a rule
-src/simulation/workload.ts  the load a design is asked to carry
-src/scenario/scenario.ts    a scenario and its SLOs
+packages/kzkt/src/design/design.ts        the document
+packages/kzkt/src/registry/component.ts   a component definition
+packages/kzkt/src/registry/rule.ts        a rule
+packages/kzkt/src/simulation/workload.ts  the load a design is asked to carry
+packages/kzkt/src/scenario/scenario.ts    a scenario and its SLOs
 ```
 
 Avoid re-export-only `types` files unless they reduce coupling. Re-exports that hide the true owner make import-boundary rules harder.
@@ -609,7 +609,7 @@ Avoid re-export-only `types` files unless they reduce coupling. Re-exports that 
 
 Pure logic that evaluates data belongs in the context that owns it — see `docs/strategic-ddd.md`.
 
-If both a context and the UI need display metadata, put it in `src/shared/lib/*` — that is what `palette.ts` is, after five components turned out to be importing it from inside the renderer.
+If both a context and the UI need display metadata, put it in `src/shared/lib/*` — that is what `colours.ts` is, after five components turned out to be importing it from inside the renderer.
 
 Validation helpers should be neutral, generic, side-effect-free, and not import feature data.
 
@@ -1165,7 +1165,7 @@ context -> components
 context -> render
 context -> another context's storage/ store.ts / interaction/
 context -> shared/infra
-context -> React, Pixi, zustand, Prisma, IndexedDB, node:*
+context -> React, Pixi, zustand, Prisma, node:*
 render  -> app
 render  -> components
 render  -> any store
@@ -1378,7 +1378,7 @@ starts being a lie; a gate that fails forever gets ignored. Downgrading is the
 only shape that avoids both — the debt still prints, and the gate still means
 something.
 
-There is one entry today: `src/registry/generated.ts` is machine-written against a 500-line
+There is one entry today: `packages/kzkt/src/registry/generated.ts` is machine-written against a 500-line
 budget, because the canonical schema is deliberately one file.
 
 ### Use ESLint For Code Shape And Imports

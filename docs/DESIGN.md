@@ -375,10 +375,17 @@ document is headlessly mutable, and the solver is fenced away from both._
   dirty-set for editing, live ticker for sim, switching between them. Annoying to
   retrofit — decide now.
 - **Deterministic engine runs entirely client-side.** Only LLM narration needs a server.
-  The tool works fully offline; AI is an enhancement, not a dependency.
-- **No-backend v1** (IndexedDB + compressed-URL sharing) is right for practice mode: zero
-  infra, instant load, shareable designs. Note the URL-share trick may not survive designs
-  carrying full parameter sets.
+  AI is an enhancement, not a dependency. _(The engine half holds and is invariant 12's
+  reason for keeping the registry in the bundle. "Works fully offline" does not — see
+  below.)_
+- ~~**No-backend v1** (IndexedDB + compressed-URL sharing) is right for practice mode:
+  zero infra, instant load, shareable designs.~~ **Reversed twice, and both are on the
+  record.** Phase 1.5 added Next, Auth.js and Postgres; Phase 9 then removed the
+  signed-out mode altogether, so an account is required and IndexedDB is gone from the
+  codebase. The reasoning for both is in `ROADMAP.md` under "Reopened once, on the
+  record", and the current rule is `CLAUDE.md` invariant 12. Kept here rather than
+  deleted, because this section is the 30 July design as it stood and a rationale
+  document that quietly loses its reversals stops being one.
 
 ---
 
