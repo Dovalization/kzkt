@@ -40,10 +40,12 @@ starter:
       to: { node: events }
       mode: sync
       fanout: 1
+  # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and a multiple of the
+  # grid step, so a starter opens already on the lattice it snaps to.
   layout:
-    client: { x: -260, y: 0 }
+    client: { x: -240, y: 0 }
     ingest: { x: 0, y: 0 }
-    events: { x: 260, y: 0 }
+    events: { x: 240, y: 0 }
 
 workload:
   rps: 5000

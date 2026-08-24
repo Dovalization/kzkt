@@ -271,18 +271,26 @@ canonical too — so it has its own.
 - **Whether `.design.yaml` survives contact with a real repository.** It is a double extension,
   which some editors and some tooling handle worse than a single one. Worth checking against a
   YAML language server and a schema mapping before it is in anybody's repository.
-- **Whether 48 is too coarse to feel good.** Not an alignment question — a node's `x`/`y` is its
-  CENTRE, so every step on the ladder aligns nodes with each other and the fact that 120 is two
-  and a half cells only means a card's top and bottom edges sit on half-lines, which nobody is
-  looking for. The question is feel: 48 is a quarter of a node's width as a minimum move, which
-  may read as chunky. 24 gives finer control and still snaps. Decide it by dragging on a real
-  design, not by arithmetic.
-- **Whether the starter layouts should be moved onto the grid.** `checkout.fan-out` places
-  nodes at ±130 and ±390, none of which is a multiple of 48, so a starter design is off-grid
-  the moment it loads and the first drag of any node jumps. The spacing is 260 — a node is 192
-  wide, so that is a 68-unit gap chosen by eye. 240 (5×48) or 288 (6×48) would both snap and
-  both look fine. It is a registry edit, not a code change, and it interacts with the step-size
-  question below: pick the step first.
+- ~~**Whether 48 is too coarse to feel good.**~~ — **answered 2026-08-24: the default is 24.**
+  The gate note was right about the geometry and the answer nearly went wrong on it anyway. The
+  tempting case for 24 is that it fits the card where 48 does not — `192 = 8 × 24`,
+  `120 = 5 × 24` — and it is false, because a card is CENTRED on its coordinate: what would have
+  to land on a line is the half-dimension, 96 and 60. Every step on the ladder divides 96; only
+  `12` divides 60. **No usable step puts a card's top and bottom edges on lines**, so the note's
+  own "which nobody is looking for" stands and the alignment argument is not available to either
+  value.
+
+  Chosen on the two things that survive it. A minimum move of an eighth of a card rather than a
+  quarter, which is the feel question the note said to settle by dragging. And **`board/layout.ts`'s
+  two paddings become whole numbers of cells** — `GROUP_PADDING` two, `SELECTION_PADDING` one,
+  both keeping the pixel values they had. At 48 they would be a cell and a half-cell, which is how
+  they got into trouble in the first place: step 0 wrote `GROUP_PADDING = GRID_STEP` and
+  `SELECTION_PADDING = 24`, one the constant and one a literal, true only while the grid was 48.
+
+- ~~**Whether the starter layouts should be moved onto the grid.**~~ — **done 2026-08-24.** 260
+  became **240**, which is `FALLBACK_SPACING`, so a node the board placed and a node somebody
+  authored finally land on the same lattice. `checkout.fan-out` is `-360 · -120 · 120 · 360` and
+  `ingest.write-path` is `-240 · 0 · 240`; the gap between cards is 48 where it was 68.
 - **Whether the workload should be able to live apart after all.** One design under several
   workloads — peak, steady, incident — is a real thing somebody will want, and it is expressible
   in one file only as a list. Nothing scopes it; this note exists so that when it is scoped,

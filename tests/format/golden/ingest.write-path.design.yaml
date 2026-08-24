@@ -43,10 +43,10 @@ workload:
       kind: read
 layout:
   client:
-    x: -260
+    x: -240
     "y": 0
   events:
-    x: 260
+    x: 240
     "y": 0
   ingest:
     x: 0

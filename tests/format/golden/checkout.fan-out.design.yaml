@@ -55,14 +55,14 @@ workload:
       kind: write
 layout:
   client:
-    x: -390
+    x: -360
     "y": 0
   edge:
-    x: -130
+    x: -120
     "y": 0
   orders:
-    x: 130
+    x: 120
     "y": 0
   records:
-    x: 390
+    x: 360
     "y": 0

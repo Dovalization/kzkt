@@ -48,11 +48,15 @@ starter:
       fanout: 3
       retry:
         attempts: 3
+  # On the grid the board draws, at the spacing an unpositioned node falls to.
+  # 240 is `FALLBACK_SPACING`, and every value here is a multiple of the 24-unit
+  # step — so the first drag of a starter node moves it one cell rather than
+  # jumping it onto a lattice it was never on.
   layout:
-    client: { x: -390, y: 0 }
-    edge: { x: -130, y: 0 }
-    orders: { x: 130, y: 0 }
-    records: { x: 390, y: 0 }
+    client: { x: -360, y: 0 }
+    edge: { x: -120, y: 0 }
+    orders: { x: 120, y: 0 }
+    records: { x: 360, y: 0 }
 
 workload:
   rps: 1200

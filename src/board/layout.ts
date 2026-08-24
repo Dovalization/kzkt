@@ -125,15 +125,20 @@ const unionOf = (bounds: readonly WorldRect[]): WorldRect | null => {
 };
 
 /**
- * One grid cell of breathing room around a group's contents.
+ * Two grid cells of breathing room around a group's contents.
  *
  * It used to be the literal `48`, "kept in step by eye rather than a shared
  * import" because `board/` cannot import from `render/`, where the grid lived.
  * The grid lives in `board/grid.ts` now and `render/` reads it from there —
- * that was always the allowed direction — so this is the constant rather than a
- * copy of its value.
+ * that was always the allowed direction.
+ *
+ * **A multiple of the step rather than the step itself**, which the first pass
+ * got wrong by making it exactly `GRID_STEP`. That held only while the grid was
+ * 48 and this was 48: two values that happened to agree. Halving the grid to 24
+ * would have halved a group's padding as a side effect of a snapping decision,
+ * and collapsed the deliberate gap between this and `SELECTION_PADDING` below.
  */
-const GROUP_PADDING = GRID_STEP;
+const GROUP_PADDING = GRID_STEP * 2;
 
 /**
  * A group has no `x`/`y`/`width`/`height` of its own — its region is always
@@ -180,11 +185,16 @@ export function groupBounds(
 }
 
 /**
- * Half a grid cell around a multi-selection. Tighter than `GROUP_PADDING` on
- * purpose: a group is a thing in the document with room of its own, and a
- * selection is a bracket drawn round what you happen to be holding.
+ * One grid cell around a multi-selection. Half of `GROUP_PADDING` on purpose: a
+ * group is a thing in the document with room of its own, and a selection is a
+ * bracket drawn round what you happen to be holding.
+ *
+ * The literal `24` it used to be described itself as "half a grid cell" and was
+ * only that by coincidence. Both paddings are stated in cells now, so the
+ * relationship survives a change to the grid instead of being re-derived by
+ * whoever notices.
  */
-const SELECTION_PADDING = 24;
+const SELECTION_PADDING = GRID_STEP;
 
 /**
  * The region a multi-node selection occupies, or nothing when it names fewer

@@ -1,5 +1,6 @@
 import { expect, screen } from "storybook/test";
 
+import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { BoardContextMenu } from "@/components/canvas/board-context-menu";
 
 import { BoardHost, canvasHarness, designScene, EDGE, NODE } from "./harness";
@@ -78,15 +79,14 @@ export const SnapStep: Story = {
     });
 
     const steps = await screen.findAllByRole("menuitemradio");
-    await expect(steps.map((step) => step.textContent)).toEqual([
-      "12 units",
-      "24 units",
-      "48 units",
-      "96 units",
-    ]);
-    // 48 is the minor grid already on screen. A visible grid that nothing
-    // aligns to is a grid that is lying about what it is.
-    await expect(steps[2]).toHaveAttribute("aria-checked", "true");
+    await expect(steps.map((step) => step.textContent)).toEqual(
+      SNAP_STEPS.map((step) => `${step} units`),
+    );
+    // Whichever rung is the drawn grid, derived rather than written down: a
+    // visible grid that nothing aligns to is a grid that is lying about what it
+    // is, and that claim is about the DEFAULT rather than about 48.
+    const checked = steps.filter((step) => step.getAttribute("aria-checked") === "true");
+    await expect(checked.map((step) => step.textContent)).toEqual([`${GRID_STEP} units`]);
   },
 };
 

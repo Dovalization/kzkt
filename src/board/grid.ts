@@ -29,11 +29,20 @@ export type SnapStep = (typeof SNAP_STEPS)[number];
  * The drawn minor grid, and the default step.
  *
  * A visible grid that nothing aligns to is a grid that is lying about what it
- * is, so the default is the one already on screen. `docs/MILESTONE-31.5.md`
- * leaves open whether it is too coarse to feel good — a node is 192 wide, so
- * this is a quarter of it as a minimum move.
+ * is, so the two are one constant: the default step IS the line you can see.
+ *
+ * **24 rather than 48, and it is a feel decision rather than a geometric one.**
+ * The tempting argument is that 24 fits the card where 48 does not — `192 = 8 ×
+ * 24`, `120 = 5 × 24` — and it is wrong, because a card is CENTRED on its
+ * coordinate. What would have to land on a line is the half-dimension, 96 and
+ * 60, and while every step on the ladder divides 96 only `12` divides 60. So no
+ * usable step puts a card's top and bottom edges on lines, `docs/MILESTONE-31.5.md`
+ * was right to call that alignment something nobody is looking for, and 24 is
+ * chosen for the two things that survive: a minimum move of an eighth of a card
+ * rather than a quarter, and paddings that are whole numbers of cells
+ * (`board/layout.ts`) instead of a cell and a half-cell.
  */
-export const GRID_STEP: SnapStep = 48;
+export const GRID_STEP: SnapStep = 24;
 
 /** Every fifth line is drawn brighter. `render/board-layer.ts` reads this. */
 export const GRID_MAJOR_EVERY = 5;

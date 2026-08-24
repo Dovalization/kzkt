@@ -295,14 +295,20 @@ describe("what a move does to a coordinate", () => {
       moveTo(placed, "second", { x: 128.34719, y: 61.5 }, GRID_STEP),
     ]).design;
 
-    expect(moved.layout?.second).toEqual({ x: 144, y: 48 });
+    // Derived from the step rather than written down: this test is about
+    // rounding, and hard-coding the answer would make it fail for a change to
+    // the grid, which is a different subject.
+    expect(moved.layout?.second).toEqual({
+      x: Math.round(128.34719 / GRID_STEP) * GRID_STEP,
+      y: Math.round(61.5 / GRID_STEP) * GRID_STEP,
+    });
   });
 
   it("is identity on a point already there, so a restack cannot drag a node", () => {
     // `layer-commands` passes a node's own position straight back through to
     // change its layer. If that were not identity, changing what draws in front
     // would move things sideways.
-    const onGrid = { x: 96, y: 48 };
+    const onGrid = { x: GRID_STEP * 4, y: GRID_STEP * 2 };
     const moved = applyCommands(placed, [moveTo(placed, "second", onGrid, GRID_STEP)]).design;
 
     expect(moved.layout?.second).toMatchObject(onGrid);
@@ -334,13 +340,16 @@ describe("what a move does to a coordinate", () => {
   });
 
   it("snaps a negative coordinate the same way, which `Math.round` does not for .5", () => {
-    // Left of the origin is ordinary — the board has no bounds. `-60` sits
-    // exactly between two 48-cells, and the rule only has to be consistent.
+    // Left of the origin is ordinary — the board has no bounds. The x sits
+    // exactly halfway between two cells, and the rule only has to be
+    // consistent: `Math.round` breaks a tie toward positive infinity, so it
+    // lands on the cell nearer zero.
+    const halfway = -GRID_STEP * 2.5;
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: -60, y: -96 }, GRID_STEP),
+      moveTo(placed, "second", { x: halfway, y: -GRID_STEP * 4 }, GRID_STEP),
     ]).design;
 
-    expect(moved.layout?.second).toEqual({ x: -48, y: -96 });
+    expect(moved.layout?.second).toEqual({ x: -GRID_STEP * 2, y: -GRID_STEP * 4 });
   });
 });
 
@@ -354,30 +363,42 @@ describe("what a move does to a coordinate", () => {
 describe("what one frame of a drag produces", () => {
   const dragging = dragTargetFor(design({ ...FLAT, second: { x: 0, y: 0 } }));
 
+  /** Under and over the half-cell boundary, in steps rather than in pixels. */
+  const inside = GRID_STEP / 2 - 1;
+  const across = GRID_STEP / 2 + 1;
+
   it("nothing at all while the cursor stays inside the cell", () => {
     // The case that makes snapping work rather than merely tidy up after it.
     // Emit here and `lastWorld` advances, so the node is left behind forever.
-    expect(nodeDragCommands(dragging, ["second"], { x: 7, y: -9 }, GRID_STEP)).toEqual([]);
+    expect(nodeDragCommands(dragging, ["second"], { x: inside, y: -inside }, GRID_STEP)).toEqual(
+      [],
+    );
   });
 
   it("a move the moment the cursor crosses one", () => {
-    const [move] = nodeDragCommands(dragging, ["second"], { x: 30, y: 0 }, GRID_STEP);
+    const [move] = nodeDragCommands(dragging, ["second"], { x: across, y: 0 }, GRID_STEP);
 
-    expect(move).toEqual({ op: "move", nodeId: "second", to: { x: 48, y: 0 } });
+    expect(move).toEqual({ op: "move", nodeId: "second", to: { x: GRID_STEP, y: 0 } });
   });
 
   it("moves the whole selection together, or none of it", () => {
     // Every node takes the same delta and every node is on the same ladder, so
     // they cross their boundaries on the same frame and keep their offsets.
     const both = dragTargetFor(
-      design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: 96, y: 48 } }),
+      design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),
     );
 
-    expect(nodeDragCommands(both, ["second", "third"], { x: 7, y: 0 }, GRID_STEP)).toHaveLength(0);
-    expect(nodeDragCommands(both, ["second", "third"], { x: 30, y: 0 }, GRID_STEP)).toHaveLength(2);
+    expect(
+      nodeDragCommands(both, ["second", "third"], { x: inside, y: 0 }, GRID_STEP),
+    ).toHaveLength(0);
+    expect(
+      nodeDragCommands(both, ["second", "third"], { x: across, y: 0 }, GRID_STEP),
+    ).toHaveLength(2);
   });
 
   it("skips a node it has no position for rather than inventing one", () => {
-    expect(nodeDragCommands(dragging, ["nobody"], { x: 96, y: 0 }, GRID_STEP)).toEqual([]);
+    expect(nodeDragCommands(dragging, ["nobody"], { x: GRID_STEP * 2, y: 0 }, GRID_STEP)).toEqual(
+      [],
+    );
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { GRID_STEP } from "@/board/grid";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { visibleRect } from "@/render/board-layer";
 
@@ -62,7 +63,11 @@ describe("the visible rect", () => {
     };
 
     // Margin aside, halving the zoom doubles what you can see. This is the whole
-    // reason the minor step has to fade: its screen spacing is `48 * zoom`.
-    expect(widthAt(0.5) - 96).toBeCloseTo((widthAt(1) - 96) * 2, 6);
+    // reason the minor step has to fade: its screen spacing is `GRID_STEP * zoom`.
+    //
+    // The margin is one step on each side, derived rather than written down —
+    // it was the literal `96` and silently became wrong when the grid halved.
+    const margin = GRID_STEP * 2;
+    expect(widthAt(0.5) - margin).toBeCloseTo((widthAt(1) - margin) * 2, 6);
   });
 });
