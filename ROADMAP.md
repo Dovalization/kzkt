@@ -1500,6 +1500,13 @@ have seen it, since a file with no workload is canonical too.
 `?path=systems%2Fcheckout%2Fdesign.yaml` — a design's identity is its path without the
 extension, so the URL carries the identity rather than the file.
 
+**Verified against a real repository**, which found two things no test had. `setSnapStep`
+shipped in step 0 with no caller, so the store held a preference nothing could change — it is a
+radio group in the board's context menu now, inline rather than a submenu because Base UI's
+`SubmenuRoot` injects a bare `<span aria-owns>` into the parent `role="menu"` and no story had
+ever opened one for axe to see. And the sync indicator said "Uncommitted" over a commit that had
+landed, which is Phase 31's bug and the mirror of the one its own comment records.
+
 ### Phase 31 — the draft repo, and a design that commits itself
 
 **Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-31.md`. The arc's central claim

@@ -2910,9 +2910,27 @@ and `designPathFrom` are exact inverses because that is what makes it lossless. 
 exactly `.design.yaml` is refused, which is not defensive noise — it would name the design `""`,
 and two of them in one repository would be one design.
 
+**Verifying it against a real repository found two things the tests could not.** The first was
+mine and missing rather than wrong: `setSnapStep` shipped with step 0 and had no caller, so the
+store held a preference nothing could change. It is a radio group in the board's context menu
+now — and the story written for it failed axe on its first run, because Base UI's `SubmenuRoot`
+puts a bare `<span aria-owns>` inside the parent `role="menu"` and no story had ever opened a
+submenu for axe to see it. Four short options did not need a second level, so the ladder is
+inline.
+
+The second was Phase 31's, and it is the mirror image of a bug `commit-sink.ts` already carries
+a comment about. That one said "Committed" through the thirty seconds when the work was not.
+This one said **"Uncommitted" over a commit that had landed**: `markPersisted` runs in
+`startAutosave`'s `.then`, strictly after `save` resolves, so the publish inside `write` read a
+`persistedThrough` still behind the log tip — and nothing published again, because a commit
+changes neither `design` nor `workload`. The header stuck until the next edit. Both are the
+indicator saying the opposite of the truth in exactly the window it exists to cover, and both
+were found the same way: by editing a real design and reading the header against the record.
+The sink had no tests at all; it has three now.
+
 What is genuinely lost is stated rather than waved away: `linguist-generated` works at file
 granularity and there is no partial-file equivalent, so a repository can no longer fold layout
 churn out of review by default. Quantisation is what makes that a smaller loss than it sounds,
 and it is still a real one on a design somebody rearranges a lot.
 
-1508 tests and 210 stories. Phase 31.5 is at the gate.
+1511 tests and 211 stories. Phase 31.5 is at the gate.
