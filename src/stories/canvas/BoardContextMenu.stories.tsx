@@ -1,3 +1,5 @@
+import { expect, screen } from "storybook/test";
+
 import { BoardContextMenu } from "@/components/canvas/board-context-menu";
 
 import { BoardHost, canvasHarness, designScene, EDGE, NODE } from "./harness";
@@ -16,6 +18,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * Every item dispatches a real `Command` into the design store — the same
  * mechanism undo, diff and history are built on, which is why none of them is
  * an ad-hoc mutation with a bespoke inverse.
+ *
+ * One item is not: **Snap to grid sets a board PREFERENCE**, not the document.
+ * It is always shown, because it is about the board rather than about what was
+ * right-clicked, and it is the reason a story here opens the menu at all —
+ * without that, the menu content exists in no story and axe never sees it.
  */
 const meta = {
   title: "Canvas/BoardContextMenu",
@@ -46,6 +53,41 @@ const onBoard = () => (
 export const NothingSelected: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   render: onBoard,
+};
+
+/**
+ * The menu open, on the one item that is always in it.
+ *
+ * `SNAP_STEPS` is a ladder where each step divides the next, so two people on
+ * one design with different steps land on coordinates the other also accepts —
+ * which is what a free numeric field could not give, and why this is a radio
+ * group rather than an input.
+ *
+ * It is also the story that found why the ladder is INLINE rather than in a
+ * submenu: Base UI's `SubmenuRoot` puts a bare `<span aria-owns>` inside the
+ * parent `role="menu"`, which `aria-required-children` forbids, and nothing had
+ * ever opened a submenu for axe to see it.
+ */
+export const SnapStep: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  render: onBoard,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: canvas.getByText(/right-click anywhere/i),
+    });
+
+    const steps = await screen.findAllByRole("menuitemradio");
+    await expect(steps.map((step) => step.textContent)).toEqual([
+      "12 units",
+      "24 units",
+      "48 units",
+      "96 units",
+    ]);
+    // 48 is the minor grid already on screen. A visible grid that nothing
+    // aligns to is a grid that is lying about what it is.
+    await expect(steps[2]).toHaveAttribute("aria-checked", "true");
+  },
 };
 
 /** One node — grouping is present but disabled, because one thing is not a group. */

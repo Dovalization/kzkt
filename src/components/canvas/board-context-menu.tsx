@@ -10,6 +10,7 @@ import {
   Ungroup,
 } from "lucide-react";
 
+import { SNAP_STEPS } from "@/board/grid";
 import {
   deleteSelection,
   duplicateNodes,
@@ -22,7 +23,11 @@ import { selectGroup, selectNodes } from "@/board/store";
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuGroup,
   ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
@@ -30,6 +35,7 @@ import {
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
+import type { SnapStep } from "@/board/grid";
 import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
 
@@ -73,6 +79,10 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const design = useDesignStore();
   const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
+  // Subscribed rather than read through `getState`, because the radio group
+  // renders the current step and so has to re-render when it changes.
+  const snapStep = useInteraction((state) => state.snapStep);
+  const setSnapStep = useInteraction((state) => state.setSnapStep);
 
   const selectedNodeCount = selection.nodes.size;
   const selectedGroupCount = selection.groups.size;
@@ -241,6 +251,40 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
             Select all
           </ContextMenuItem>
         )}
+        <ContextMenuSeparator />
+        {/*
+          Always shown, because it is about the BOARD rather than about what was
+          right-clicked — and a preference with no permanent control is exactly
+          what a context menu is for.
+
+          **Inline rather than a submenu, and that is an accessibility fix
+          rather than a layout preference.** Base UI's `SubmenuRoot` injects a
+          bare `<span aria-owns>` into the parent `role="menu"` to associate the
+          portalled popup with it, and `aria-required-children` forbids a menu
+          from containing anything that is not a `menuitem`, a `group` or a
+          `separator`. The two focus guards beside it carry `aria-hidden`; this
+          one cannot, because being in the accessibility tree is its whole job.
+          Four short options did not need a second level anyway.
+        */}
+        <ContextMenuGroup>
+          <ContextMenuLabel>Snap to grid</ContextMenuLabel>
+          {/* A radio group rather than a field: `SNAP_STEPS` is a LADDER where
+              each step divides the next, so two people on one design with
+              different steps never drag each other's nodes around. A free
+              number would not give that — 50 and 48 fight forever. */}
+          <ContextMenuRadioGroup
+            value={String(snapStep)}
+            onValueChange={(value) => {
+              setSnapStep(Number(value) as SnapStep);
+            }}
+          >
+            {SNAP_STEPS.map((step) => (
+              <ContextMenuRadioItem key={step} value={String(step)}>
+                {step} units
+              </ContextMenuRadioItem>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuGroup>
       </ContextMenuContent>
     </ContextMenu>
   );
