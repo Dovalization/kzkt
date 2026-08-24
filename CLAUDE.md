@@ -347,9 +347,10 @@ closed** — a new file dropped in a context is fenced by default and has to ear
 out, where a `domain/` folder would leave anything outside it silently unguarded.
 
 It forbids **packages as well as folders**. A context may not reach `react`, `pixi.js`,
-`zustand`, `@prisma/client`, `idb-keyval` or `node:*`; `zod` is the one exception, because
-the schema is Zod. That half was missing for three phases and nothing had tested it — see
-`DEVLOG.md`.
+`zustand`, `@prisma/client` or `node:*`; `zod` is the one exception, because the schema is
+Zod. That half was missing for three phases and nothing had tested it — see `DEVLOG.md`.
+`idb-keyval` was on the list until Phase 9 took IndexedDB out; a fence naming a package
+nothing can install is a rule that reads as enforced and is not.
 
 **`render/` has a fence of its own.** It takes a fully-resolved `BoardViewState`: no store,
 no solve, no registry load, no second opinion about anything decided upstream. That was a
