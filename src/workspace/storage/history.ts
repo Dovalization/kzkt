@@ -1,0 +1,105 @@
+import "client-only";
+
+import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { changes, git } from "@/workspace/storage/working-tree";
+
+/**
+ * A repository's history: making commits, and reading them back.
+ *
+ * The other half of `working-tree.ts`, and the half with no timer in it.
+ * **Committing is an act somebody performs**, which is the whole of Phase 32:
+ * Phase 31 had to commit in order to make work durable, because there was no
+ * disk, and the cadence apparatus that grew around that — WIP-versus-
+ * checkpoint, squashing, a thirty-second debounce, a floor, an arithmetic of
+ * content-generating requests per hour — was scaffolding around a missing
+ * filesystem. `docs/MILESTONE-32.md`
+ *
+ * Depends on the working tree, never the reverse: a commit has to know what
+ * changed, and writing a file does not care that commits exist.
+ */
+
+/**
+ * Who a commit says wrote it.
+ *
+ * Phase 29 settled that a commit has to say the USER wrote it rather than a bot,
+ * which is Phase 16's authored history translated rather than dropped. A local
+ * repository has no token to act under, so the same identity arrives as a value.
+ */
+export interface CommitAuthor {
+  name: string;
+  email: string;
+}
+
+export interface Commit {
+  oid: string;
+  message: string;
+  author: CommitAuthor;
+  /** Seconds since the epoch, which is what git stores. */
+  timestamp: number;
+}
+
+/**
+ * Commit the working tree, whole.
+ *
+ * Stages every change first — including deletions, which `add` does not handle
+ * and `remove` does. Nothing here stages selectively, which is what makes the
+ * changes panel honest: what somebody saw listed is what lands.
+ *
+ * Returns the new commit's oid, or `undefined` when there was nothing to commit
+ * — an empty commit is not a thing a person meant to make.
+ */
+export const commit = async (
+  workspaceId: string,
+  id: RepositoryId,
+  message: string,
+  author: CommitAuthor,
+): Promise<string | undefined> => {
+  const { add, commit: writeCommit, remove } = await git();
+  const fs = workspaceFilesystem(workspaceId);
+  const dir = repositoryRoot(id);
+
+  const pending = await changes(workspaceId, id);
+  if (pending.length === 0) return undefined;
+
+  await pending.reduce(async (done, change) => {
+    await done;
+    return change.kind === "deleted"
+      ? await remove({ fs, dir, filepath: change.path })
+      : await add({ fs, dir, filepath: change.path });
+  }, Promise.resolve());
+
+  return await writeCommit({ fs, dir, message, author });
+};
+
+/**
+ * The log, newest first.
+ *
+ * `commits` rather than `log`, which was the first name: `const log = await
+ * log(...)` is what every call site wants to write, and the collection's
+ * natural name being the query's name is a shadow on contact. It pairs with
+ * `changes` on the other half — both plural, both queries.
+ *
+ * Returns `[]` for a repository with no commits rather than throwing, which is
+ * what `isomorphic-git` does when `HEAD` resolves to nothing — a repository
+ * somebody just created is an ordinary state, not an error.
+ */
+export const commits = async (
+  workspaceId: string,
+  id: RepositoryId,
+  depth?: number,
+): Promise<Commit[]> => {
+  const { log } = await git();
+  const entries = await log({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ...(depth === undefined ? {} : { depth }),
+  }).catch(() => []);
+
+  return entries.map((entry) => ({
+    oid: entry.oid,
+    message: entry.commit.message,
+    author: { name: entry.commit.author.name, email: entry.commit.author.email },
+    timestamp: entry.commit.author.timestamp,
+  }));
+};

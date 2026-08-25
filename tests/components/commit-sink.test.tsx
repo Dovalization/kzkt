@@ -32,6 +32,7 @@ const HOME = {
   designPath: "checkout.design.yaml",
   branch: "main",
   headSha: "aaaaaaa",
+  text: "schema: sdc/design@2\ntitle: Checkout\n",
 };
 
 const committed = { outcome: "committed" as const, sha: "bbbbbbb" };

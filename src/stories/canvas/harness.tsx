@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
@@ -184,6 +186,10 @@ export const repositoryDesignScene = (): CanvasScene => {
         designPath: "checkout.design.yaml",
         branch: "main",
         headSha: "8f3c1de0000000000000000000000000000000aa",
+        // Derived rather than pasted, so the working copy this seeds opens
+        // clean — a hand-written literal would drift from the fixture and show
+        // a diff the story never made.
+        text: toDesignText(toDesignDocument(scene.design.design, scene.design.workload)),
       },
     },
   };

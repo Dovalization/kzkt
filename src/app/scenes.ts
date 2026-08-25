@@ -63,6 +63,15 @@ export interface RepositoryHome {
   designPath: string;
   branch: string;
   headSha: string;
+  /**
+   * The design file as the repository holds it, byte for byte.
+   *
+   * The seed for this design's working copy. It travels beside the parsed
+   * design rather than being re-serialised on the client for the reason
+   * `OpenedDesign.text` records: the local blob has to hash to the remote's, or
+   * opening a design shows a diff nobody made.
+   */
+  text: string;
 }
 
 /** What `historyWindow` hands the client, flattened for the RSC boundary. */

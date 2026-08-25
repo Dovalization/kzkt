@@ -109,6 +109,16 @@ export interface OpenedDesign {
   design: Design;
   workload: WorkloadSpec | undefined;
   provenance: Provenance;
+  /**
+   * The file, exactly as the repository holds it.
+   *
+   * Carried alongside the parsed model rather than re-derived from it, because
+   * the working copy has to hash to the blob the remote has. Re-serialising
+   * would produce whatever this build's formatter produces, and every
+   * difference between that and the committed bytes would open as a change
+   * nobody made. `src/workspace/storage/working-copy.ts`
+   */
+  text: string;
 }
 
 /**
@@ -139,6 +149,7 @@ export async function openDesign(
   return {
     design: fromDesignDocument(parsed.document),
     workload: workloadFrom(parsed.document),
+    text: designFile.text,
     // Read off the DOCUMENT, because `fromDesignDocument` drops both fields on
     // the way into the model — `provenance.ts` has the reasoning.
     provenance: {

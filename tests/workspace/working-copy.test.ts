@@ -2,8 +2,9 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
-import { changesIn, logOf, readFromTree, writeIntoTree } from "@/workspace/storage/git";
+import { commits } from "@/workspace/storage/history";
 import { openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
+import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**
  * Giving a remote-backed design a working tree, once.
@@ -29,8 +30,8 @@ describe("opening a working copy of a remote design", () => {
     ]);
 
     expect(created).toBe(true);
-    expect(await readFromTree(workspace, "designs", DESIGN)).toBe(REMOTE_TEXT);
-    expect(await logOf(workspace, "designs")).toHaveLength(1);
+    expect(await readFile(workspace, "designs", DESIGN)).toBe(REMOTE_TEXT);
+    expect(await commits(workspace, "designs")).toHaveLength(1);
   });
 
   it("leaves a clean tree, so opening a design shows no phantom diff", async () => {
@@ -40,14 +41,14 @@ describe("opening a working copy of a remote design", () => {
 
     // The blob has to hash to what the remote holds. Re-serialising the model
     // instead would surface every formatting difference as a change nobody made.
-    expect(await changesIn(workspace, "designs")).toEqual([]);
+    expect(await changes(workspace, "designs")).toEqual([]);
   });
 
   it("does not attribute the snapshot to a person", async () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
-    const [snapshot] = await logOf(workspace, "designs");
+    const [snapshot] = await commits(workspace, "designs");
 
     // Phase 29's rule is about commits the user WRITES. Nobody wrote this one.
     expect(snapshot?.author.name).toBe("kzkt");
@@ -58,7 +59,7 @@ describe("opening a working copy of a remote design", () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
-    const [snapshot] = await logOf(workspace, "designs");
+    const [snapshot] = await commits(workspace, "designs");
 
     expect(await remoteBaseOf(workspace, "designs", BRANCH)).toBe(snapshot?.oid);
   });
@@ -75,7 +76,7 @@ describe("opening a design that already has a working tree", () => {
   it("keeps uncommitted work rather than overwriting it", async () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
-    await writeIntoTree(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Edited\n");
+    await writeFile(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Edited\n");
 
     const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
       { path: DESIGN, text: REMOTE_TEXT },
@@ -84,16 +85,16 @@ describe("opening a design that already has a working tree", () => {
     // The whole reason this is idempotent: a second open must not throw away
     // an edit somebody made and has not committed.
     expect(created).toBe(false);
-    expect(await readFromTree(workspace, "designs", DESIGN)).toBe(
+    expect(await readFile(workspace, "designs", DESIGN)).toBe(
       "schema: sdc/design@2\ntitle: Edited\n",
     );
-    expect(await changesIn(workspace, "designs")).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(await changes(workspace, "designs")).toEqual([{ path: DESIGN, kind: "modified" }]);
   });
 
   it("does not overwrite the working tree when the remote has moved on", async () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
-    await writeIntoTree(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Mine\n");
+    await writeFile(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Mine\n");
 
     // Somebody else committed to the remote in the meantime, so `openWorkingCopy`
     // is handed different bytes than last time. The local copy is the one being
@@ -103,9 +104,9 @@ describe("opening a design that already has a working tree", () => {
     ]);
 
     expect(created).toBe(false);
-    expect(await readFromTree(workspace, "designs", DESIGN)).toBe(
+    expect(await readFile(workspace, "designs", DESIGN)).toBe(
       "schema: sdc/design@2\ntitle: Mine\n",
     );
-    expect(await logOf(workspace, "designs")).toHaveLength(1);
+    expect(await commits(workspace, "designs")).toHaveLength(1);
   });
 });

@@ -27,6 +27,7 @@ AGPL-3.0 everywhere else). The contexts did not change; their home did.
 | **Board**        | `src/board`                    | The spatial model — projection, picking, geometry — and the gestures over it                |
 | **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                    |
 | **Git provider** | `src/git-provider`             | The port onto GitHub and GitLab: identity, repositories, trees, commits                     |
+| **Workspace**    | `src/workspace`                | Repositories on the user's own disk: the working tree, the history, the working copy        |
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
 is canvas geometry, and a CLI has no camera.
@@ -136,6 +137,13 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
   grades `SolveResult`; it never computes a number. `engine/slo.ts` became `scenario/slo.ts`
   for exactly this reason.
 - **Shared kernel.** `shared/lib` — four primitives plus `NodeStatus`.
+- **One word, two contexts: `Repository`.** Git provider's is a remote ADDRESS —
+  `{ gitProvider, host, projectPath }`, enough to ask a provider for something. Workspace's
+  is a repository that EXISTS, on a disk, with objects and refs — `{ id, name, remote? }`.
+  Neither is a subset of the other and neither should be widened to cover both: a file
+  needing both aliases one of them, which is what a context boundary costs and is cheaper
+  than a `Repo` abbreviation that hides the fact two models met. Translation happens in
+  `components/canvas/working-tree-sink.ts`, which is the only place that holds both.
 
 ### One dependency the move made visible
 
@@ -174,6 +182,11 @@ so the old word is not reintroduced by someone reading older code.
 | **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                         |
 | **Confidence tier** | `rule_of_thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                            |
 | **Design path**     | A design's identity: its file path without `.design.yaml`. `systems/checkout.design.yaml` is the design `systems/checkout`. `docs/FORMAT.md` §3.         |
+| **Workspace**       | A set of repositories somebody works across — VS Code's sense of the word, not a screen. One filesystem, one directory per repository.                   |
+| **Working tree**    | The files of a repository as they are on disk. Never shortened to "tree": a **tree** in git is an object type, and this context talks about both.        |
+| **Working copy**    | A local repository standing in for a remote one. Invariant 12's word — "a working copy and its remote are ONE home, not two".                            |
+| **Change**          | One path that differs between the working tree and the last commit: added, modified or deleted. Never "diff", which means the design comparison.         |
+| **Home**            | Where a design lives: Postgres, or a git repository. Exactly one at a time (invariant 12). A working copy and its remote are one home, not two.          |
 
 ### Cross-boundary term alignment
 
@@ -184,4 +197,6 @@ Where a concept drifted into two names, the canonical form is:
 | The document the user authors  | `Design`        | `Scene` (means a screen), `Document` (means nothing in particular) |
 | A scenario's starting topology | `starter`       | `seed` (already means "a fresh empty design")                      |
 | The compressed-URL export      | `share-link.ts` | `share.ts` (reads as a verb, and sits next to `shared/`)           |
+| A repository, in Workspace     | `Repository`    | `Repo` (an abbreviation this codebase does not use anywhere else)  |
+| A repository's files on disk   | `working tree`  | `tree` (a git object type), `workdir` (isomorphic-git's spelling)  |
 | Shared, non-context code       | `shared/`       | `lib/` (was a grab-bag; the name invites another)                  |

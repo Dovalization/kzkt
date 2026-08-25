@@ -160,6 +160,7 @@ export default async function RepositoryDesignPage({
                   designPath,
                   branch,
                   headSha: head,
+                  text: opened.text,
                 },
               }),
         },

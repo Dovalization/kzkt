@@ -335,8 +335,8 @@ src/                                               ← AGPL-3.0
                  storage/     github/ session connect-state connections
                               read-design write-design port-for
                                                      ← impure: fetch, next/headers
-  workspace/     git in the browser — repo workspace status
-                 storage/     fs (LightningFS) git (isomorphic-git) bundle
+  workspace/     git in the browser — repository workspace status
+                 storage/     filesystem working-tree history working-copy
                                                      ← impure: IndexedDB. client-only
   render/        Pixi — draws a resolved BoardViewState and nothing else
   storage/       design/                           ← impure whole: Prisma

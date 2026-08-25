@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestDurableStorage, workspaceFilesystem } from "@/workspace/storage/fs";
+import { requestDurableStorage, workspaceFilesystem } from "@/workspace/storage/filesystem";
 
 /**
  * The disk under a workspace, and what the browser promises about keeping it.

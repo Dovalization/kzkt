@@ -1,67 +1,63 @@
 import { describe, expect, it } from "vitest";
 
-import { changesFrom, hasChanges, type StatusRow } from "@/workspace/status";
+import { changesFrom, type FileVersions, hasChanges } from "@/workspace/status";
 
 /**
- * Reading `isomorphic-git`'s status matrix, which is the pure half of `status`.
+ * Reading a repository's two sides against each other.
  *
- * Each column names the oldest version the file is identical to: HEAD is 1, the
- * working directory 2, and 0 means it did not exist.
+ * A blob oid on each side, and `undefined` where the file is not there. That is
+ * this context's own shape — it used to be `isomorphic-git`'s `StatusRow`
+ * tuple, restated locally so the fence would allow it, which put a library's
+ * shape in the domain layer and then outlived the call it was imitating.
  */
 
-const row = (path: string, head: 0 | 1, workdir: 0 | 1 | 2, stage = 0): StatusRow => [
-  path,
-  head,
-  workdir,
-  stage,
-];
+const versions = (
+  path: string,
+  committed: string | undefined,
+  working: string | undefined,
+): FileVersions => ({ path, committed, working });
 
-describe("what changed against HEAD", () => {
-  it("calls a file HEAD never had `added`", () => {
-    expect(changesFrom([row("a.design.yaml", 0, 2)])).toEqual([
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+
+describe("what changed against the last commit", () => {
+  it("calls a file the last commit never had `added`", () => {
+    expect(changesFrom([versions("a.design.yaml", undefined, A)])).toEqual([
       { path: "a.design.yaml", kind: "added" },
     ]);
   });
 
-  it("calls a file gone from the tree `deleted`", () => {
-    expect(changesFrom([row("a.design.yaml", 1, 0)])).toEqual([
+  it("calls a file gone from the working tree `deleted`", () => {
+    expect(changesFrom([versions("a.design.yaml", A, undefined)])).toEqual([
       { path: "a.design.yaml", kind: "deleted" },
     ]);
   });
 
-  it("calls a file that differs from HEAD `modified`", () => {
-    expect(changesFrom([row("a.design.yaml", 1, 2)])).toEqual([
+  it("calls a file whose contents hash differently `modified`", () => {
+    expect(changesFrom([versions("a.design.yaml", A, B)])).toEqual([
       { path: "a.design.yaml", kind: "modified" },
     ]);
   });
 
-  it("says nothing about a file identical to HEAD", () => {
-    expect(changesFrom([row("a.design.yaml", 1, 1)])).toEqual([]);
+  it("says nothing about a file identical on both sides", () => {
+    expect(changesFrom([versions("a.design.yaml", A, A)])).toEqual([]);
   });
 
-  it("says nothing about a path that exists in neither", () => {
-    // `statusMatrix` reports this for a path it was asked about explicitly.
-    expect(changesFrom([row("gone.design.yaml", 0, 0)])).toEqual([]);
-  });
-
-  it("ignores the stage entirely, at every value it can take", () => {
-    // Nothing stages selectively, so a half-done `git add` is a state this
-    // product cannot produce and the column can only invent distinctions.
-    const kinds = [0, 1, 2, 3].map(
-      (stage) => changesFrom([row("a.design.yaml", 1, 2, stage)])[0]?.kind,
-    );
-
-    expect(kinds).toEqual(["modified", "modified", "modified", "modified"]);
+  it("says nothing about a path present on neither side", () => {
+    expect(changesFrom([versions("gone.design.yaml", undefined, undefined)])).toEqual([]);
   });
 
   it("sorts by path, so an unchanged tree lists the same way twice", () => {
-    const changes = changesFrom([row("z.design.yaml", 1, 2), row("a.design.yaml", 0, 2)]);
+    const changes = changesFrom([
+      versions("z.design.yaml", A, B),
+      versions("a.design.yaml", undefined, A),
+    ]);
 
     expect(changes.map((each) => each.path)).toEqual(["a.design.yaml", "z.design.yaml"]);
   });
 
   it("knows an empty list is a clean tree", () => {
-    expect(hasChanges(changesFrom([row("a.design.yaml", 1, 1)]))).toBe(false);
-    expect(hasChanges(changesFrom([row("a.design.yaml", 1, 2)]))).toBe(true);
+    expect(hasChanges(changesFrom([versions("a.design.yaml", A, A)]))).toBe(false);
+    expect(hasChanges(changesFrom([versions("a.design.yaml", A, B)]))).toBe(true);
   });
 });

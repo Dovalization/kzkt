@@ -1,8 +1,9 @@
 import "client-only";
 
-import { type RepoId, repoRoot } from "@/workspace/repo";
-import { workspaceFilesystem } from "@/workspace/storage/fs";
-import { commitTree, initRepository, logOf, writeIntoTree } from "@/workspace/storage/git";
+import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { commit, commits } from "@/workspace/storage/history";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 /**
  * The local repository a remote-backed design is edited in.
@@ -81,26 +82,26 @@ export interface OpenedWorkingCopy {
  */
 export const openWorkingCopy = async (
   workspaceId: string,
-  id: RepoId,
+  id: RepositoryId,
   branch: string,
   files: readonly RemoteFile[],
 ): Promise<OpenedWorkingCopy> => {
   await initRepository(workspaceId, id);
 
-  if ((await logOf(workspaceId, id, 1)).length > 0) return { created: false };
+  if ((await commits(workspaceId, id, 1)).length > 0) return { created: false };
 
   await files.reduce(async (written, file) => {
     await written;
-    return await writeIntoTree(workspaceId, id, file.path, file.text);
+    return await writeFile(workspaceId, id, file.path, file.text);
   }, Promise.resolve());
 
-  const oid = await commitTree(workspaceId, id, snapshotMessage(branch), SNAPSHOT_AUTHOR);
+  const oid = await commit(workspaceId, id, snapshotMessage(branch), SNAPSHOT_AUTHOR);
 
   if (oid !== undefined) {
     const { writeRef } = await import("isomorphic-git");
     await writeRef({
       fs: workspaceFilesystem(workspaceId),
-      dir: repoRoot(id),
+      dir: repositoryRoot(id),
       ref: remoteRef(branch),
       value: oid,
       force: true,
@@ -140,13 +141,13 @@ const snapshotMessage = (branch: string): string =>
  */
 export const remoteBaseOf = async (
   workspaceId: string,
-  id: RepoId,
+  id: RepositoryId,
   branch: string,
 ): Promise<string | undefined> => {
   const { resolveRef } = await import("isomorphic-git");
   return await resolveRef({
     fs: workspaceFilesystem(workspaceId),
-    dir: repoRoot(id),
+    dir: repositoryRoot(id),
     ref: remoteRef(branch),
   }).catch(() => undefined);
 };
