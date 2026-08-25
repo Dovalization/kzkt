@@ -5,8 +5,15 @@ filesystem, with objects, refs, branches and a log that `git` itself would read.
 
 ## Status
 
-**Scoped 2026-08-21.** Not started. **Replaces the previous Phase 32** ("a session edits on a
-branch"), which dissolves rather than ships: with a local repository, a branch is a branch.
+**Scoped 2026-08-21; building since 2026-08-25.** **Replaces the previous Phase 32** ("a
+session edits on a branch"), which dissolves rather than ships: with a local repository, a
+branch is a branch.
+
+Step 0 and step 1's engine are in — the filesystem, the repository, the save/commit split
+and materialising a remote design into a working tree, all tested. **What is not wired yet
+is the app**: `design-provider.tsx` still runs Phase 31's committer, so nothing a user does
+reaches any of this. The two gate questions that block that wiring are answered below; the
+`scratch` one is not, and does not block it.
 
 **Depends on Phase 31.5**, which makes a design one file. The working tree is written against
 whatever the format says, and writing it against three files and then again against one is the
@@ -263,9 +270,30 @@ everything else has not.
 - **Whether `scratch` is a repository or an absence.** A workspace with no remote-backed
   repository still needs somewhere to put a first design. A repository called `scratch` with no
   remote is the git-shaped answer; "designs not in a repository yet" is the smaller one.
-- **What happens to the repository-backed designs Phase 31 can already edit.** They are edited
-  over the API with no local repository. Either they gain one — fetch the tree over REST, `init`,
-  one synthetic commit — or the two modes stay visibly different. The workspace being the product
-  argues for folding them in.
+- ~~**What happens to the repository-backed designs Phase 31 can already edit.**~~ —
+  **answered 2026-08-25: they gain a local repository.** On open, the tree is fetched over
+  REST, `init` runs, and one synthetic commit records what the remote said. Every design
+  then behaves identically, which is what lets Phase 31's cadence apparatus be deleted
+  rather than kept beside a second model. Two visibly different save behaviours in one app
+  was the alternative and buys only a smaller diff.
+
+  The synthetic commit is the cost, named rather than hidden: it is a SNAPSHOT labelled
+  with the sha it came from, not the repository's history, so the local log begins at the
+  moment you opened the design. Fetching real history needs the smart-HTTP path or a bulk
+  object fetch and is much larger than this step — it was the third option and is deferred,
+  not rejected. Phase 39's conflicts are the thing that will want it, since a true merge
+  base is exactly what a snapshot does not give.
+
+  **The consequence that nearly made this a regression: push is Phase 33.** Deleting the
+  API commit path here would leave a repo-backed design editing locally and never reaching
+  GitHub — work that used to be safe after thirty seconds becoming work that never leaves
+  the browser. So the REST write is NOT deleted; it is retargeted. **Committing means a
+  local commit and a push**, using the same `commitDesign` path, triggered by a person
+  instead of a timer. What dies is the cadence — the debounce, the floor, the `wip:`
+  messages, the squash — rather than the ability to reach the remote. That also happens to
+  be exactly what invariant 12's amendment already claims: a working copy and its remote
+  are ONE home, and reconciling them is what git is rather than a sync process somebody
+  writes.
+
 - **Whether OPFS should replace LightningFS.** OPFS is faster for many small files and needs an
   adapter `isomorphic-git` does not ship. Measure first.

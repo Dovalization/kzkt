@@ -1,0 +1,130 @@
+import "client-only";
+
+import { type RepoId, repoRoot } from "@/workspace/repo";
+import { workspaceFilesystem } from "@/workspace/storage/fs";
+import { commitTree, initRepository, logOf, writeIntoTree } from "@/workspace/storage/git";
+
+/**
+ * Giving a design that lives on a remote a local repository to be edited in.
+ *
+ * **Decided at Phase 32's gate (2026-08-25): every design gets one.** Phase 31
+ * edited repository-backed designs over the REST API with no working tree, and
+ * leaving that in place would have meant two save models in one app — a design
+ * that commits on a timer beside a design that commits when you say so. Folding
+ * them together is what lets the cadence apparatus be deleted rather than kept
+ * beside its replacement. `docs/MILESTONE-32.md`
+ *
+ * **This is a snapshot, not a clone, and the difference is the point.** The
+ * files are the ones the remote has right now; the history is one commit that
+ * says so. Fetching the real history needs the smart-HTTP path or a bulk object
+ * fetch, which is much larger than this step — deferred rather than rejected,
+ * and Phase 39's conflicts are what will want it, since a true merge base is
+ * exactly what a snapshot does not provide.
+ */
+
+/**
+ * A file as the remote gave it, byte for byte.
+ *
+ * **Raw text rather than a re-serialised design, deliberately.** Writing the
+ * model back out would produce whatever the current formatter produces, so any
+ * difference between that and what is committed on the remote would show up as
+ * a modification the moment the repository was opened — a diff nobody made,
+ * against a file nobody touched. The blob has to hash to what the remote holds.
+ */
+export interface RemoteFile {
+  path: string;
+  text: string;
+}
+
+/**
+ * The author of the one commit nobody wrote.
+ *
+ * A snapshot is not somebody's work, and attributing it to the signed-in user
+ * would put a commit in their name that they did not make. Phase 29's rule —
+ * a commit says the USER wrote it — is about commits the user writes.
+ */
+const SNAPSHOT_AUTHOR = { name: "kzkt", email: "kzkt@localhost" };
+
+/** Where the remote-tracking ref for a branch lives. */
+const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
+
+export interface Materialised {
+  /** Whether this call created the repository, or found one already there. */
+  created: boolean;
+}
+
+/**
+ * Make sure there is a local repository holding these files, once.
+ *
+ * **Idempotent, and that is what protects uncommitted work.** Opening a design
+ * a second time must not overwrite a working tree somebody has edited since,
+ * so a repository that already has a commit is left exactly as it is. What that
+ * cannot yet notice is the remote having MOVED — the local copy simply stays
+ * the one you have been working in, and reconciling the two is push and pull,
+ * which is Phase 33.
+ *
+ * The snapshot is also written to `refs/remotes/origin/<branch>`, because that
+ * is what it means: this is what we believe the remote had. Recording it as a
+ * remote-tracking ref rather than in a file keeps it out of the working tree
+ * and puts it where a later push already looks.
+ */
+export const materialise = async (
+  workspaceId: string,
+  id: RepoId,
+  branch: string,
+  files: readonly RemoteFile[],
+): Promise<Materialised> => {
+  await initRepository(workspaceId, id);
+
+  if ((await logOf(workspaceId, id, 1)).length > 0) return { created: false };
+
+  await files.reduce(async (written, file) => {
+    await written;
+    return await writeIntoTree(workspaceId, id, file.path, file.text);
+  }, Promise.resolve());
+
+  const oid = await commitTree(workspaceId, id, snapshotMessage(branch), SNAPSHOT_AUTHOR);
+
+  if (oid !== undefined) {
+    const { writeRef } = await import("isomorphic-git");
+    await writeRef({
+      fs: workspaceFilesystem(workspaceId),
+      dir: repoRoot(id),
+      ref: remoteRef(branch),
+      value: oid,
+      force: true,
+    });
+  }
+
+  return { created: true };
+};
+
+/**
+ * What the snapshot commit says it is.
+ *
+ * Written for somebody reading `git log` months later and finding a commit they
+ * did not make at the bottom of it. It has to explain itself there, because
+ * that is the only place it will ever be read.
+ */
+const snapshotMessage = (branch: string): string =>
+  [
+    `Snapshot of ${branch}`,
+    "",
+    "The state this design was opened at. KZKT wrote this commit, not a person —",
+    "it is the base local edits are made against, rather than the repository's",
+    "own history.",
+  ].join("\n");
+
+/** What the remote was believed to hold, if this repository was snapshotted. */
+export const snapshotBaseOf = async (
+  workspaceId: string,
+  id: RepoId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repoRoot(id),
+    ref: remoteRef(branch),
+  }).catch(() => undefined);
+};
