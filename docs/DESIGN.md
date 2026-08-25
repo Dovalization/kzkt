@@ -1,8 +1,12 @@
 # System Design Canvas — design doc
 
-**Status:** pre-implementation. Nothing built. Three prototype-blocking decisions resolved.
-**Last updated:** 30 July 2026
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md), [`src/design/design.ts`](../src/design/design.ts), `registry/`
+**Status:** binding for product rationale, and amended in place — a decision here carries
+the date it was taken, and the ones that were reversed say so rather than being edited away.
+The body is current; §1's framing is the original and is kept as written.
+**Last updated:** 25 August 2026 (drafted 30 July 2026)
+**Companion docs:** [`SCHEMA.md`](./SCHEMA.md),
+[`packages/kzkt/src/design/design.ts`](../packages/kzkt/src/design/design.ts),
+[`GIT-NATIVE.md`](./GIT-NATIVE.md), `packages/kzkt/registry/`
 
 ---
 
@@ -30,7 +34,9 @@ fourteen." Say so in the product. Overclaiming is the fastest way to lose an
 engineering team permanently: they check one number against reality, find it off by
 40%, and never open it again.
 
-**Naming:** unresolved. "System Design Canvas" is a working title.
+**Naming:** resolved 10 August 2026 — **KZKT**, read "Kaskat". "System Design Canvas"
+was the working title and survives as this file's name and the `sdc/` schema prefix,
+which predates the name and is the committed identifier. `CLAUDE.md` has the reasoning.
 
 ---
 
@@ -94,6 +100,60 @@ Three axes remain, in descending order of defensibility:
    someone pays for. Cost: much longer to a demo; data import is genuinely hard.
 2. **A deeper failure model.** See §4.
 3. **Craft.** See §6.
+
+### The funnel is visual, and the gate is the moat — DECIDED 2026-08-23
+
+**The CI gate is not the wedge, and calling it one had the funnel backwards.** The arc
+record says "findings as CI is the wedge — the one thing no adjacent tool can copy without
+building a solver first" (`docs/GIT-NATIVE.md`). The second half is true and is why the gate
+matters. The first half describes how somebody would ARRIVE, and as an account of arrival it
+does not survive contact with a stranger.
+
+The reason is concrete rather than a matter of taste: **`kzkt check` on a repository with no
+designs in it reports nothing.** The gate acts on designs, so it is worthless until a design
+exists, and nothing about installing a CLI produces the first one. A tool whose entry point
+is inert on every repository that has not already adopted it cannot be the thing that causes
+adoption.
+
+What an engineer actually meets first is a picture. They see a canvas with traffic running
+through it — a video, a screenshot, a GIF — and understand in one glance that this is a
+system design tool. That understanding is the wedge, and it is available before any
+install, any account and any repository.
+
+So the order is:
+
+| Step         | What happens                                                    |
+| ------------ | --------------------------------------------------------------- |
+| **Discover** | a moving picture of a system saturating. No install, no account |
+| **Try**      | the hosted canvas. Build something, turn the traffic up         |
+| **Keep**     | save it to a repository — now there is a design                 |
+| **Defend**   | `kzkt check` in CI, so it cannot silently get worse             |
+
+**The gate is the moat, not the door.** It is what makes the tool impossible to leave and
+impossible to copy, and both of those are properties you want acting on somebody who is
+already inside. Nothing about the engineering changes — the CLI, the licence split and the
+open-sourcing argument all stand exactly as recorded, and the reason open source works is
+still that IaC culture reads what gates its builds. What changes is what gets built and said
+FIRST, and where effort goes when the two compete.
+
+**The app may stay behind a login.** Discovery is public; use is not. This was asked
+explicitly and answered: the picture is the thing that has to be reachable by a stranger,
+and nothing about a sign-in wall stops a video being watched.
+
+Three consequences, none of them captured yet:
+
+- **The board must be a view of the document, not a status display.** If a screenshot is the
+  wedge, the screenshot has to communicate the architecture — and today a fan-out of 3, a
+  retry policy, a timeout and a circuit breaker are all in the document and none of them are
+  drawn. `EdgeMarkKind` is `"finding" | "async"`, so what the board renders is mostly how
+  things are FARING rather than what was designed. A reader who cannot see the fan-out
+  cannot see why the design fails.
+- **The starter designs have no topological width.** Every registry scenario is close to a
+  chain, and a chain does not photograph as a system. This is the cheapest of the two to
+  fix: it is a file.
+- **The README still opens in the old order** — format, then gate, then canvas — which is
+  the funnel backwards on the page a stranger actually lands on. Reordering is not worth
+  doing until there is something moving to put at the top, so the two land together.
 
 ### Rejected
 
