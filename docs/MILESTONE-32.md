@@ -9,11 +9,26 @@ filesystem, with objects, refs, branches and a log that `git` itself would read.
 session edits on a branch"), which dissolves rather than ships: with a local repository, a
 branch is a branch.
 
-Step 0 and step 1's engine are in — the filesystem, the repository, the save/commit split
-and opening a working copy of a remote design, all tested. **What is not wired yet
-is the app**: `design-provider.tsx` still runs Phase 31's committer, so nothing a user does
-reaches any of this. The two gate questions that block that wiring are answered below; the
-`scratch` one is not, and does not block it.
+**Steps 0 and 1 are done and verified against a real repository (2026-08-25).** The
+filesystem, the working copy, the save/commit split, and the wiring — Phase 31's committer,
+its debounce and its `wip:` messages are gone. Two of the three gate questions are answered
+below; the `scratch` one is not, and blocks nothing.
+
+**Verification found what the tests could not, which is the argument for doing it.** A
+reload silently destroyed uncommitted work: `openWorkingCopy` preserved the tree and the
+next line wrote the store — seeded from the SERVER's copy — straight over it, after which
+the header reported "Pushed" over work that no longer existed. `fake-indexeddb` cannot model
+a reload, so nothing had caught it. The tree wins on open now, and a test covers the
+situation even though it cannot cover the reload.
+
+Two smaller things the same session turned up, neither of this phase's making. A revoked
+credential read as an ungranted installation, because `listRepositories` turned every
+failure into `[]` — fixed, and it is why the phase could not be verified for an hour. And
+the header's commit sha is server-rendered, so it does not move after a commit; it was
+documented as "a STARTING point rather than live state" and that was harmless when every
+save was a commit.
+
+Steps 2 and 3 remain.
 
 **Depends on Phase 31.5**, which makes a design one file. The working tree is written against
 whatever the format says, and writing it against three files and then again against one is the
