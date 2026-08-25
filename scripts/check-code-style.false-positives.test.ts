@@ -564,3 +564,95 @@ export function portsFor(nodeId: string): string[] {
     expect(findingsFor(repoRoot, "PR003")).toEqual([]);
   });
 });
+
+describe("CS014 — names that finish themselves", () => {
+  it("keeps a preposition that LEADS, which is the conversion idiom", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/format.ts",
+      `
+export function toDesignDocument(design: string): string {
+  return design;
+}
+export function fromDesignDocument(document: string): string {
+  return document;
+}
+`,
+    );
+
+    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+  });
+
+  it("keeps the timestamp convention and the words that name endpoints", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/record.ts",
+      `
+export interface Row {
+  updatedAt: string;
+  resetAt: string;
+  from: string;
+  to: string;
+  at: string;
+}
+export function depthAt(point: number): number {
+  return point;
+}
+`,
+    );
+
+    // `At` left the list after one run flagged fifteen of these. `from`/`to`
+    // name an edge's endpoints and an email's recipient.
+    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+  });
+
+  it("keeps the blessed abbreviations, and words that merely contain a banned one", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/shapes.ts",
+      `
+export interface PanelProps {
+  hostRef: string;
+}
+export interface CliConfig {
+  root: string;
+}
+export function repositories(): string[] {
+  return [];
+}
+`,
+    );
+
+    // `Props`, `Ref` and `Config` are settled as universal. `repositories`
+    // contains no `Repo` segment — the boundary is what stops that firing.
+    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+  });
+
+  it("still catches the constructs those resemble", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/bad.ts",
+      `
+export function capacityFrom(spec: string): string {
+  return spec;
+}
+export interface Holder {
+  of: string;
+}
+export interface RepoSummary {
+  name: string;
+}
+export function materialiseDesign(): void {}
+`,
+    );
+
+    const ids = findingsFor(repoRoot, "CS014").map((each) => each.context?.name);
+    expect(ids).toEqual(
+      expect.arrayContaining(["capacityFrom", "of", "RepoSummary", "materialiseDesign"]),
+    );
+  });
+});

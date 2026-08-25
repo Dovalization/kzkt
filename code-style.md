@@ -140,12 +140,52 @@ models met. Alias at the one call site that holds both, and record the pair in
 because it is read almost entirely in `components/` where the other `Repository` is also
 in scope.
 
-**None of this is enforced yet, and saying so is the point.** `scripts/check-code-style.ts`
-stops at CS013; an earlier draft of this section claimed a CS014 that does not exist, which
-is the "glob that matches nothing" failure `CLAUDE.md` warns about, in prose. Which of these
-become rules is being decided against real counts rather than asserted here. Until then this
-is a review question — and the reason the section exists is that asking it late costs a
-rename every time.
+### A preposition may lead, never trail
+
+The rule the six failures resolve to, settled 2026-08-25 against a full audit.
+
+**Leading, a preposition announces a conversion** and reads as an idiom every TypeScript
+codebase knows. **Trailing, it promises a noun that never arrives** — so the reader opens
+the signature to finish the sentence, which is the thing a name exists to save them.
+
+```ts
+toDesignDocument(design)   fromDesignDocument(doc)   // ✓ leads: a conversion pair
+capacityFrom(spec)         reasonFor(outcome)        // ✗ trails: promises a noun, names none
+```
+
+So, by what the function is:
+
+| Kind                         | Shape                     | Example                                                 |
+| ---------------------------- | ------------------------- | ------------------------------------------------------- |
+| **Conversion** — X becomes Y | preposition LEADS         | `toCapacity(spec)`, `fromDesignDocument(doc)`           |
+| **Projection** — a part of X | no preposition            | `nodeLayer(node)`, `endpoints(connection)`              |
+| **Query that does I/O**      | verb LEADS                | `readCommits(…)`, `openRepository(…)`, `listChanges(…)` |
+| **Predicate**                | `is`/`has`/`can`/`should` | `hasUnpushedCommits`                                    |
+
+The verb on an I/O query is not decoration: it frees the plain noun for the caller's
+variable, which a bare noun does not. `const commits = await commits(…)` cannot be written,
+and renaming the query moves that collision rather than removing it — `log` became `commits`
+and `commit` immediately had to write `const pending = await changes(…)` instead.
+
+**Pure geometry keeps its bare nouns** — `nodeBounds(node)`, `portAnchors(node)`. They
+collide by the same test and callers almost never want the noun as a variable, so the cost
+is theoretical where the I/O cost is real.
+
+**Universal abbreviations are HTTP, API, URL, id, `Props`, `Ref` and `Config`** — the last
+three settled as either React's own vocabulary or near-universal. Everything else is spelled
+out.
+
+**CS014 enforces the mechanical half.** Trailing `Of`/`For`/`From` and bare `of`/`for` at
+**warn**, because ~130 exist and the sweep is its own phase; banned abbreviations and
+mechanism words at **error**, because both are at zero and the rule is a regression guard
+rather than a backlog. `In`, `By`, `To` and `At` are deliberately outside it: they trail
+phrasal verbs (`signIn`, `writableBy`), the universal timestamp convention (`updatedAt`,
+`resetAt`) and spatial queries that read perfectly (`depthAt(point)`). `At` was in for one
+run and produced fifteen findings of pure noise. **A rule that cries wolf is a rule nobody
+keeps**, which is why the omissions were measured rather than guessed.
+
+The rest is a review question, and the reason this section exists is that asking it late
+costs a rename every time.
 
 ### Match Case To Layer
 
