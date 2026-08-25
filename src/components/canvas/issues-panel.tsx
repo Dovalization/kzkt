@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 
 import { edgeById, nodeById } from "kzkt/design/lookup";
-import { CircleX, TriangleAlert, Wrench } from "lucide-react";
+import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -173,11 +173,36 @@ export function IssuesPanel() {
    * is trying to teach the opposite.
    */
   if (groups.length === 0) {
+    /*
+     * **Framed, where "nothing to report" is not**, and the asymmetry is the
+     * signal. One of these is an absence and the other is a STATE somebody put
+     * the panel into — so the withheld case gets the border, the icon and a
+     * lead at full contrast, and the clean case stays a dim line nobody needs
+     * to read twice. Styling them alike is how the previous copy managed to
+     * look like an all-clear.
+     *
+     * `w-fit` because the panel is as wide as the board and this is prose: a
+     * sentence stretched to 1500px reads as a banner rather than a message,
+     * and the border stops looking like a border. The finding rows below want
+     * the full width for the opposite reason — they carry content at both ends.
+     */
+    if (isWithheld) {
+      return (
+        <div className="m-3 flex w-fit max-w-prose items-start gap-3 rounded-sm border border-border/60 px-4 py-3">
+          <EyeOff aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="flex flex-col gap-1">
+            <p className="text-base font-medium text-foreground">Issues are hidden in a scenario</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Working out what is wrong is the exercise. Submit to reveal them.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        {isWithheld
-          ? "Held back until you submit. The objectives say whether this design is failing and the node faces say where — naming it is the exercise. Submitting reveals the findings, and you keep them."
-          : "Nothing to report. No rule fired against this design at the traffic it is carrying."}
+        Nothing to report. No rule fired against this design at the traffic it is carrying.
       </p>
     );
   }

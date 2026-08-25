@@ -85,7 +85,7 @@ export const WithoutAFix: Story = {
 export const Withheld: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), trafficFactor: 12 })],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(/held back until you submit/i)).toBeVisible();
+    await expect(await canvas.findByText(/issues are hidden in a scenario/i)).toBeVisible();
     await expect(canvas.queryByText(/no rule fired/i)).toBeNull();
   },
 };
@@ -102,7 +102,7 @@ export const NothingToReport: Story = {
   decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/nothing to report/i)).toBeVisible();
-    await expect(canvas.queryByText(/held back/i)).toBeNull();
+    await expect(canvas.queryByText(/issues are hidden/i)).toBeNull();
   },
 };
 

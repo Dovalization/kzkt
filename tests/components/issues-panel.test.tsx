@@ -66,10 +66,10 @@ describe("the issues panel", () => {
    * evidence the ruleset is weak — in the one place the exercise is teaching
    * the opposite.
    */
-  it("says findings are withheld, rather than that there are none", () => {
+  it("says issues are hidden, rather than that there are none", () => {
     mount({ name: "scenario", scenarioId: SCENARIO_ID });
 
-    expect(screen.getByText(/held back until you submit/i)).toBeInTheDocument();
+    expect(screen.getByText(/issues are hidden in a scenario/i)).toBeInTheDocument();
     expect(screen.queryByText(/no rule fired/i)).not.toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe("the issues panel", () => {
     mount(asDraftScene({ edges: [] }));
 
     expect(screen.getByText(/nothing to report/i)).toBeInTheDocument();
-    expect(screen.queryByText(/held back/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/issues are hidden/i)).not.toBeInTheDocument();
   });
 
   it("names a finding by the rule's own title", () => {
