@@ -196,6 +196,32 @@ visible rather than silent — a browser that says no is a browser where work ca
 **Acceptance.** Editing writes files and makes no commit. Committing is an act somebody
 performs. **No timer anywhere** — the absence is the deliverable.
 
+**Found while building it: `statusMatrix` cannot be used, and the reason generalises.**
+It reads a file's oid out of the index whenever the file's stats match the index's —
+`compareStats`, following git's own `racy-git.txt` — but it compares mtime at SECOND
+granularity and implements none of the "racily clean" re-check that makes that safe in
+real git. So two writes inside one second whose contents are the same LENGTH are
+invisible: the disk says one thing and status reports nothing changed.
+
+That is not an edge case here. `replicas: 2` becoming `replicas: 3` is the same length,
+saving writes on every edit, and the result is a design somebody cannot commit because
+the tool insists there is nothing to commit — with the file plainly different on disk.
+It reproduced on the second commit of the first test that made two same-size writes.
+
+`walk` with `WORKDIR()` is no escape: `GitWalkerFs.oid()` ends in the same
+`oid = stage.oid`. So `changesIn` hashes the working tree itself and compares against
+HEAD's tree, consulting no index at all — which is what `status.ts` already said the
+model was, made literal. **`add` is unaffected and does re-hash**, verified separately,
+so committing was always going to write the right bytes; the lie was only ever in the
+gate that decides whether there is anything to write.
+
+Two consequences for what follows. A union walk over `TREE` and `WORKDIR` descends into
+`.git`, which `statusMatrix` filters and raw `walk` does not — the TREE walker then
+rejects it as an unsafe path — so the two sides are walked separately. And **any later
+step that asks git "what changed" has the same trap**: Step 2's branch and checkout, and
+Step 3's bundle, must go through `changesIn` rather than reach for `statusMatrix`
+because it is shorter.
+
 ### Step 2 — branch, revert, and the log
 
 Free once there is a repository, which is the point. The history panel reads git instead of the
