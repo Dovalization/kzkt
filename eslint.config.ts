@@ -219,6 +219,7 @@ export default defineConfig([
       "src/shared/**/*.ts",
       "src/board/**/*.ts",
       "src/git-provider/**/*.ts",
+      "src/workspace/**/*.ts",
       "packages/kzkt/src/**/*.ts",
     ],
     ignores: [
@@ -296,6 +297,7 @@ export default defineConfig([
       "src/board/**/*.ts",
       "src/shared/**/*.ts",
       "src/git-provider/**/*.ts",
+      "src/workspace/**/*.ts",
       "packages/kzkt/src/**/*.ts",
     ],
     rules: { "@typescript-eslint/no-explicit-any": "error" },

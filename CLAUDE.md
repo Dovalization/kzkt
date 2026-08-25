@@ -149,12 +149,37 @@ disagreement, it's rework.
     has to write, it is what git is. The test is whether anything other than git
     has to keep them in step. `docs/MILESTONE-32.md`.
 
+    **IndexedDB is back, and the opening sentence's last clause is retired
+    (2026-08-25, with Phase 32).** "IndexedDB is gone from the codebase" was true
+    from Phase 9 until now, and stops being true the moment a repository lives in
+    the browser: `src/workspace/storage/fs.ts` is a POSIX filesystem over IndexedDB,
+    and a design in a workspace is durable there with no Postgres row anywhere.
+
+    **This does not reverse the invariant, because the invariant was never about
+    IndexedDB.** Its own test is the one at the bottom of this entry — would this
+    storage let someone use the tool across a reload WITHOUT EVER HAVING AN ACCOUNT?
+    — and a workspace fails that test in the direction that keeps it legal, because
+    `proxy.ts` still gates every route and reaching a workspace at all means signing
+    in first. What Phase 9 removed was the signed-out canvas; banning browser storage
+    was the mechanism, not the point. The mechanism has stopped fitting and the point
+    is untouched. `docs/GIT-NATIVE.md` reached the same conclusion when it recorded
+    "durable in the browser", and this is where it gets written down.
+
+    Two things it does NOT license. Storage that survives with no account is still
+    gone, which is the test doing its job rather than a second rule. And a workspace
+    is durable in ONE browser — no sync, no sharing, no recovery from a cleared
+    profile — so `requestDurableStorage` returns a refusal rather than swallowing
+    it, and the UI has to say so rather than let somebody discover it.
+
     The v3 text ("no Design data in any KZKT store") still waits for the
     demolition; this is what the invariant means meanwhile.
 
     The rule is narrower than "no browser storage" — it's **no Design data is durable
-    anywhere outside Postgres.** Ephemeral, single-flow storage that never outlives one
-    action is not what this bans.
+    outside the home the design declares.** _(Said "anywhere outside Postgres" until
+    2026-08-25, which was the pre-arc spelling of the same rule: a design's home is
+    Postgres, or a git repository, wherever that repository happens to sit.)_
+    Ephemeral, single-flow storage that never outlives one action is not what this
+    bans either.
 
     **Nothing claims that exception any more, and both claimants went the same way.**
     The import flow's sessionStorage handoff was read this way and then turned out not
@@ -185,6 +210,16 @@ disagreement, it's rework.
   nothing writes it — `PrismaAdapter` references `prisma.verificationToken`, so dropping the
   model is a compile error rather than a saving. Signing in as a second account now needs a
   second GitHub account; the printed console link used to be how
+- **Git in the browser is `isomorphic-git` over `@isomorphic-git/lightning-fs`**, both MIT.
+  LightningFS is a POSIX-shaped filesystem over IndexedDB, which is what makes the
+  repository real rather than a metaphor — objects, refs and an index, written the way they
+  would be on any disk. `isomorphic-git` is lazily imported; it is the largest thing in the
+  client bundle and nothing on the board's path needs it. Tests get a real IndexedDB from
+  `fake-indexeddb`, which is not optional: `new FS(name)` opens the database in its
+  CONSTRUCTOR, so it has to exist before the module under test is evaluated.
+  **`client-only` marks the browser side** the way `server-only` marks the other, and for
+  the same reason — importing IndexedDB from a Server Component should be a build error
+  rather than a crash at request time. `docs/MILESTONE-32.md`
 - **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
   serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
   A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced
@@ -300,6 +335,9 @@ src/                                               ← AGPL-3.0
                  storage/     github/ session connect-state connections
                               read-design write-design port-for
                                                      ← impure: fetch, next/headers
+  workspace/     git in the browser — repo workspace status
+                 storage/     fs (LightningFS) git (isomorphic-git) bundle
+                                                     ← impure: IndexedDB. client-only
   render/        Pixi — draws a resolved BoardViewState and nothing else
   storage/       design/                           ← impure whole: Prisma
   shared/  lib/    the frame's vocabulary — colours, format, initials, icons
