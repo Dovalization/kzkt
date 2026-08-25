@@ -119,7 +119,18 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
         "/user/installations?per_page=100",
         (body) => InstallationsResponse.safeParse(body).data?.installations ?? [],
       );
-      if (installations.outcome !== "ok") return [];
+
+      // **A rejected credential is not an empty account.** This returned `[]`
+      // for every failure until 2026-08-25, which the repositories page renders
+      // as "you have not chosen repositories yet" — so a dead token sent
+      // somebody to GitHub to redo a consent step that was already correct, and
+      // redoing it could not help. A GitHub App with expiring user tokens
+      // turned OFF issues no refresh token, so there is nothing to renew and
+      // reconnecting really is the only remedy: the answer has to say so.
+      if (installations.outcome === "failed" && installations.status === 401) {
+        return { kind: "unauthorized" };
+      }
+      if (installations.outcome !== "ok") return { kind: "unavailable" };
 
       const perInstallation = await Promise.all(
         installations.data.map(async (installation) => {
@@ -132,8 +143,10 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       );
 
       // One installation failing must not empty the list: a user with access
-      // through two organisations should still see the one that answered.
-      return perInstallation.flat().map(repositoryOf);
+      // through two organisations should still see the one that answered. That
+      // is a PARTIAL failure and stays partial — unlike the total one above,
+      // where nothing could be listed at all.
+      return { kind: "listed", repositories: perInstallation.flat().map(repositoryOf) };
     },
 
     async listTree(repository: Repository, ref: string): Promise<TreeListing | undefined> {

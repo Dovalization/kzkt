@@ -14,7 +14,7 @@ import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
-import type { RepositorySummary } from "@/git-provider/port";
+import type { RepositoryListing, RepositorySummary } from "@/git-provider/port";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -44,11 +44,16 @@ export default async function RepositoriesPage() {
   const perConnection = await Promise.all(
     connections.map(async (connection) => {
       const port = gitProviderFor(connection);
-      const repositories: RepositorySummary[] = port ? await port.listRepositories() : [];
+      const listing: RepositoryListing = port
+        ? await port.listRepositories()
+        : { kind: "unauthorized" };
+      const repositories: RepositorySummary[] =
+        listing.kind === "listed" ? listing.repositories : [];
 
       return {
         connection,
         repositories,
+        listing: listing.kind,
         // Derived, never believed: a connection can read repositories exactly
         // when it can see one. `install.ts` has why the query string GitHub
         // redirects with is not the answer.
@@ -108,6 +113,7 @@ export default async function RepositoriesPage() {
           <RepositoryList
             repositories={entry.repositories}
             capability={entry.capability}
+            listing={entry.listing}
             installUrl={entry.installUrl}
             isReadable={entry.isReadable}
             providerName={GIT_PROVIDER_NAME[entry.connection.gitProvider]}

@@ -114,9 +114,13 @@ export default async function RepositoryDesignPage({
    * called HEAD. The fallback would have produced a read-only canvas with no
    * stated reason.
    */
-  const summary = (await port.listRepositories()).find(
-    (each) => each.repository.projectPath === repository.data.projectPath,
-  );
+  const listing = await port.listRepositories();
+  const summary =
+    listing.kind === "listed"
+      ? listing.repositories.find(
+          (each) => each.repository.projectPath === repository.data.projectPath,
+        )
+      : undefined;
   if (!summary) notFound();
 
   /*

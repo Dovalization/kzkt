@@ -44,6 +44,7 @@ const INSTALL_URL = "https://github.com/apps/kzkt/installations/new";
 
 export const Default: Story = {
   args: {
+    listing: "listed",
     repositories: [
       repository("acme/platform"),
       repository("acme/checkout", { isPrivate: true }),
@@ -91,6 +92,7 @@ export const NestedProjectPath: Story = {
  */
 export const NeedsInstall: Story = {
   args: {
+    listing: "listed",
     repositories: [],
     capability: "identity",
     installUrl: INSTALL_URL,
@@ -112,6 +114,7 @@ export const NeedsInstall: Story = {
  */
 export const InstalledOnNothing: Story = {
   args: {
+    listing: "listed",
     repositories: [],
     capability: "repos",
     installUrl: INSTALL_URL,
@@ -132,6 +135,7 @@ export const InstalledOnNothing: Story = {
  */
 export const NoAdapterYet: Story = {
   args: {
+    listing: "listed",
     repositories: [],
     capability: "repos",
     installUrl: undefined,
@@ -141,6 +145,59 @@ export const NoAdapterYet: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/not built yet/i)).toBeVisible();
     // No install button: there is nothing about this state a consent screen fixes.
+    expect(canvas.queryByRole("link")).toBeNull();
+  },
+};
+
+/**
+ * The credential itself was refused, which is NOT "you granted nothing".
+ *
+ * This state had no story and no distinct rendering until 2026-08-25, and the
+ * absence cost a real session: a GitHub App user token was revoked, the adapter
+ * turned the 401 into an empty list, and the page told somebody to complete a
+ * consent screen they had already completed correctly. They went and did it
+ * again, and it could not have helped.
+ *
+ * The remedy is different from every other empty state here, which is the whole
+ * reason it renders differently: an App with expiring user tokens turned off
+ * issues no refresh token, so nothing renews in the background and signing in
+ * again is the entire fix.
+ */
+export const CredentialRejected: Story = {
+  args: {
+    listing: "unauthorized",
+    repositories: [],
+    capability: "repos",
+    installUrl: "https://github.com/apps/kzkt-dev/installations/new",
+    isReadable: true,
+    providerName: "GitHub",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/rejected this connection/i)).toBeVisible();
+    // The install link must NOT be offered here: it is the wrong remedy, and
+    // offering it is exactly what sent somebody to the wrong screen.
+    await expect(canvas.getByRole("link", { name: /sign in again/i })).toBeVisible();
+    expect(canvas.queryByRole("link", { name: /choose repositories/i })).toBeNull();
+  },
+};
+
+/**
+ * The provider could not answer, which is nobody's fault and not durable.
+ *
+ * Distinct from a rejection because the connection is fine — telling somebody to
+ * sign in again over a rate limit would be as wrong as the bug this replaced.
+ */
+export const ProviderUnavailable: Story = {
+  args: {
+    listing: "unavailable",
+    repositories: [],
+    capability: "repos",
+    installUrl: "https://github.com/apps/kzkt-dev/installations/new",
+    isReadable: true,
+    providerName: "GitHub",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/could not be reached/i)).toBeVisible();
     expect(canvas.queryByRole("link")).toBeNull();
   },
 };

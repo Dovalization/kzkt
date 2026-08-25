@@ -50,7 +50,11 @@ export async function GET(
   const port = gitProviderFor(connection);
   if (!port) return connectionsWith(request, "unknown-provider");
 
-  const capability = capabilityFrom(await port.listRepositories());
+  const listing = await port.listRepositories();
+  // Landing here from GitHub's install screen and being unable to list is not
+  // evidence the install failed — it is evidence the credential cannot ask.
+  const capability =
+    listing.kind === "listed" ? capabilityFrom(listing.repositories) : connection.capability;
 
   // Through the same channel a connect goes through, so there is one way a
   // connection changes rather than two that can drift. `withConnection` keeps

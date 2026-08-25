@@ -196,7 +196,15 @@ async function derivedCapabilities(
       const port = gitProviderFor(connections[summary.key] ?? EMPTY_CONNECTION);
       if (!port) return summary;
 
-      return { ...summary, capability: capabilityFrom(await port.listRepositories()) };
+      const listing = await port.listRepositories();
+      // A listing that failed says nothing about what the credential may reach,
+      // so the connection's own last-known capability stands rather than being
+      // overwritten with "identity" by a network error.
+      return {
+        ...summary,
+        capability:
+          listing.kind === "listed" ? capabilityFrom(listing.repositories) : summary.capability,
+      };
     }),
   );
 }
