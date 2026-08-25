@@ -30,13 +30,31 @@
 /**
  * What a push answered, in this context's own words.
  *
- * **An anticorruption layer, not a duplicate.** Git provider's `CommitResult`
- * carries a sha and a retry delay and a reason, none of which change which state
- * to show — and importing it here would make Workspace depend on the remote
- * context to describe its own local standing. `components/` holds both and
- * translates, which is what `components/` is for.
+ * **Three values where Git provider's `CommitResult` has four, and the missing
+ * one is the point.** `failed` and `rate-limited` are different facts about a
+ * REMOTE — one is an error, the other a quota — and identical facts about a
+ * working copy: the work is here and did not get there. Collapsing them at the
+ * boundary is the translation doing its job. A four-value mirror would read as
+ * duplication because half of it was, and the reader would rightly ask why two
+ * types existed to say one thing.
+ *
+ * `rejected` rather than `stale` for the same reason: `stale` describes the
+ * parent sha the remote refused, which is the remote's account of it. Git's own
+ * word for this from the pushing side is rejected — "updates were rejected
+ * because the remote contains work that you do not have locally" — and being
+ * behind is exactly what that means here.
+ *
+ * The payloads are not lost, only sent where they are read: the sha becomes
+ * `basedOn` and the reason becomes `failure`, both in `repository-binding.ts`,
+ * one line from this translation.
  */
-export type PushOutcome = "pushed" | "stale" | "failed" | "rate-limited";
+export type PushOutcome =
+  /** The remote has this work. */
+  | "pushed"
+  /** The remote refused it: it holds work this copy does not. */
+  | "rejected"
+  /** It could not be delivered — an error, a quota, a network. */
+  | "unreachable";
 
 export type LocalRepositoryState =
   /** The working tree is the last commit, and the remote has it. Nothing to do. */
@@ -107,10 +125,10 @@ export interface LocalRepositoryInputs {
  */
 export const localRepositoryStateFrom = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
   if (inputs.droppedOnRebase > 0) return "conflicted";
-  if (inputs.lastPush === "failed" || inputs.lastPush === "rate-limited") return "unreachable";
+  if (inputs.lastPush === "unreachable") return "unreachable";
 
   if (inputs.isPushing) return "pushing";
-  if (inputs.lastPush === "stale") return "behind";
+  if (inputs.lastPush === "rejected") return "behind";
 
   if (inputs.hasUncommittedChanges) return "uncommitted";
   return inputs.hasUnpushedCommits ? "unpushed" : "saved";

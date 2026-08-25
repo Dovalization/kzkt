@@ -60,17 +60,19 @@ describe("where a design's local repository stands", () => {
   it("says unreachable rather than uncommitted when the last push could not be made", () => {
     // "Uncommitted" would suggest committing is enough. It is not — the reason
     // the work has not travelled is the failure.
+    //
+    // One case rather than two: an error and a quota are different facts about
+    // a remote and the same fact about a working copy, and the boundary
+    // collapses them before this ever sees them.
     expect(
-      localRepositoryStateFrom(inputs({ hasUncommittedChanges: true, lastPush: "failed" })),
-    ).toBe("unreachable");
-
-    expect(
-      localRepositoryStateFrom(inputs({ hasUncommittedChanges: true, lastPush: "rate-limited" })),
+      localRepositoryStateFrom(inputs({ hasUncommittedChanges: true, lastPush: "unreachable" })),
     ).toBe("unreachable");
   });
 
-  it("says behind when the branch moved under us", () => {
-    expect(localRepositoryStateFrom(inputs({ lastPush: "stale" }))).toBe("behind");
+  it("says behind when the remote rejected the push", () => {
+    // Git's own account of it: updates were rejected because the remote holds
+    // work this copy does not.
+    expect(localRepositoryStateFrom(inputs({ lastPush: "rejected" }))).toBe("behind");
   });
 
   it("says conflicted above everything, including a push that then succeeded", () => {

@@ -106,11 +106,11 @@ export interface CommitRequest {
  * `expectedTip`, and this gives it a second caller rather than a second
  * implementation.
  */
-export type CommitResult =
-  | { outcome: "committed"; sha: string }
-  | { outcome: "stale" }
-  | { outcome: "rate-limited"; retryAfterMs: number }
-  | { outcome: "failed"; reason: string };
+export type CommitOutcome =
+  | { kind: "committed"; sha: string }
+  | { kind: "stale" }
+  | { kind: "rate-limited"; retryAfterMs: number }
+  | { kind: "failed"; reason: string };
 
 export interface GitProviderPort {
   /** Everything the credential can reach. Paginated by the adapter, not here. */
@@ -170,7 +170,7 @@ export interface GitProviderPort {
     repository: Repository,
     branch: string,
     request: CommitRequest,
-  ): Promise<CommitResult>;
+  ): Promise<CommitOutcome>;
 }
 
 /**

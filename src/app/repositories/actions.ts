@@ -13,7 +13,7 @@ import { designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { CommitResult } from "@/git-provider/port";
+import type { CommitOutcome } from "@/git-provider/port";
 import type { Result } from "@/shared/utils/result";
 
 /**
@@ -42,13 +42,6 @@ const Target = z.object({
   branch: z.string().min(1),
 });
 type Target = z.infer<typeof Target>;
-
-/** What a commit did, flattened for the client boundary. */
-export interface CommitOutcome {
-  result: CommitResult;
-  /** The new head, when there is one — the parent for the next write. */
-  sha: string | undefined;
-}
 
 /**
  * The port for a target, or the reason there is not one.
@@ -107,16 +100,19 @@ export async function commitDesign(
     return fail("That design could not be written.", 400);
   }
 
-  const result = await found.port.writeCommit(found.repository, parsed.data.branch, {
-    parentSha,
-    files: [designFile(parsed.data.designPath, checkedDesign.data, checkedWorkload.data)],
-    message,
-  });
-
-  return succeed({
-    result,
-    sha: result.outcome === "committed" ? result.sha : undefined,
-  });
+  /*
+   * The provider's answer, unwrapped. It used to be `{ result, sha }` — and the
+   * `sha` was `result.kind === "committed" ? result.sha : undefined`, which the
+   * union already says. A field derived from the value beside it is a second
+   * place for the same fact to be read from, and one of them eventually drifts.
+   */
+  return succeed(
+    await found.port.writeCommit(found.repository, parsed.data.branch, {
+      parentSha,
+      files: [designFile(parsed.data.designPath, checkedDesign.data, checkedWorkload.data)],
+      message,
+    }),
+  );
 }
 
 /**
@@ -164,7 +160,7 @@ export async function createDesignInRepository(
     message: `Add design: ${design.title}`,
   });
 
-  if (result.outcome !== "committed") {
+  if (result.kind !== "committed") {
     /*
      * The provider's own words, for the same reason `writeCommit` carries
      * them: "that design could not be created" names nothing a person can act
@@ -185,12 +181,12 @@ export async function createDesignInRepository(
  * and the difference between a missing permission and a moved branch is the
  * difference between a settings page and a retry.
  */
-const reasonFor = (result: CommitResult): string => {
-  if (result.outcome === "stale") {
+const reasonFor = (result: CommitOutcome): string => {
+  if (result.kind === "stale") {
     return "The branch moved while this was being created. Try again.";
   }
-  if (result.outcome === "rate-limited") {
+  if (result.kind === "rate-limited") {
     return `Rate limited by the provider — try again in ${Math.ceil(result.retryAfterMs / 1000)}s.`;
   }
-  return result.outcome === "failed" ? result.reason : "That design could not be created.";
+  return result.kind === "failed" ? result.reason : "That design could not be created.";
 };

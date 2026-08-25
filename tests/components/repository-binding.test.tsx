@@ -42,7 +42,7 @@ const HOME = {
   author: { name: "Ada", email: "ada@example.com" },
 };
 
-const pushed = { outcome: "committed" as const, sha: "bbbbbbb" };
+const pushed = { kind: "committed" as const, sha: "bbbbbbb" };
 
 /**
  * A design, and the file a repository would hold for it.
@@ -76,7 +76,7 @@ const bound = async () => {
 describe("binding a design to its repository", () => {
   beforeEach(() => {
     commitDesign.mockReset();
-    commitDesign.mockResolvedValue({ success: true, data: { result: pushed, sha: pushed.sha } });
+    commitDesign.mockResolvedValue({ success: true, data: pushed });
   });
 
   it("writes the working tree without committing anything", async () => {
@@ -109,7 +109,7 @@ describe("binding a design to its repository", () => {
   it("says the work is only on this device when the push fails", async () => {
     commitDesign.mockResolvedValue({
       success: true,
-      data: { result: { outcome: "failed", reason: "network" }, sha: undefined },
+      data: { kind: "failed", reason: "network" },
     });
 
     const { store, binding, seen, nodeId } = await bound();

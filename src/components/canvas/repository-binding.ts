@@ -14,7 +14,7 @@ import { changes, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
-import type { CommitResult } from "@/git-provider/port";
+import type { CommitOutcome } from "@/git-provider/port";
 import type { FileChange } from "@/workspace/status";
 import type { DesignStore } from "kzkt/design/store";
 
@@ -93,19 +93,31 @@ export const repositoryIdFor = (home: RepositoryHome): string =>
 /**
  * Git provider's answer, in the workspace's words.
  *
- * The anticorruption layer `local-repository-state.ts` describes: `CommitResult`
- * carries a sha, a retry delay and a reason, none of which change which state to
- * show. `components/` reads every context and is read by none, which is why the
- * translation belongs here rather than in either context.
+ * Four outcomes become three: `failed` and `rate-limited` are different facts
+ * about a remote and the same fact about a working copy, and this is where that
+ * collapse belongs. `components/` reads every context and is read by none,
+ * which is why the translation lives here rather than in either of them.
+ *
+ * Exhaustive by construction — a fifth arm on `CommitResult` stops this
+ * compiling, which is the point of translating at all rather than importing.
  */
-const pushOutcomeOf = (result: CommitResult): PushOutcome =>
-  result.outcome === "committed" ? "pushed" : result.outcome;
+const pushOutcomeOf = (outcome: CommitOutcome): PushOutcome => {
+  switch (outcome.kind) {
+    case "committed":
+      return "pushed";
+    case "stale":
+      return "rejected";
+    case "failed":
+    case "rate-limited":
+      return "unreachable";
+  }
+};
 
 /** The same answer as a sentence, or nothing when there is no bad news. */
-const failureFrom = (result: CommitResult): string | undefined => {
-  if (result.outcome === "failed") return result.reason;
-  if (result.outcome === "rate-limited") {
-    return `rate limited — try again in ${Math.ceil(result.retryAfterMs / 1000)}s`;
+const failureFrom = (outcome: CommitOutcome): string | undefined => {
+  if (outcome.kind === "failed") return outcome.reason;
+  if (outcome.kind === "rate-limited") {
+    return `rate limited — try again in ${Math.ceil(outcome.retryAfterMs / 1000)}s`;
   }
   return undefined;
 };
@@ -178,7 +190,7 @@ export const bindRepository = (
     queue.tail = queue.tail.then(work).catch(() => {
       // Swallowed on purpose: throwing here breaks the chain for every LATER
       // write, and the previous file is still intact either way.
-      publish({ lastPush: "failed", failure: "Could not write to this browser's storage." });
+      publish({ lastPush: "unreachable", failure: "Could not write to this browser's storage." });
     });
     return queue.tail;
   };
@@ -235,12 +247,12 @@ export const bindRepository = (
       );
 
       if (!answer.success) {
-        publish({ isPushing: false, lastPush: "failed", failure: answer.message });
+        publish({ isPushing: false, lastPush: "unreachable", failure: answer.message });
         return;
       }
 
-      const { result, sha } = answer.data;
-      if (result.outcome === "committed") {
+      const outcome = answer.data;
+      if (outcome.kind === "committed") {
         // The remote holds this local commit's CONTENT under a different sha —
         // a push replays through the REST API rather than git's wire protocol,
         // so the shas cannot match and nothing compares them.
@@ -249,9 +261,11 @@ export const bindRepository = (
 
       publish({
         isPushing: false,
-        lastPush: pushOutcomeOf(result),
-        failure: failureFrom(result),
-        ...(sha === undefined ? {} : { basedOn: sha }),
+        lastPush: pushOutcomeOf(outcome),
+        failure: failureFrom(outcome),
+        // The union already says whether there is a new head; a separate
+        // `sha` field beside it was a second place to read the same fact.
+        ...(outcome.kind === "committed" ? { basedOn: outcome.sha } : {}),
       });
       await refresh();
     },

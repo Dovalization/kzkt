@@ -8,8 +8,8 @@ import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type {
+  CommitOutcome,
   CommitRequest,
-  CommitResult,
   FileContent,
   GitProviderPort,
   ReadResult,
@@ -218,7 +218,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       repository: Repository,
       branch: string,
       request: CommitRequest,
-    ): Promise<CommitResult> {
+    ): Promise<CommitOutcome> {
       const project = repository.projectPath;
 
       /*
@@ -233,8 +233,8 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       const head =
         request.parentSha === undefined ? undefined : await this.headOf(repository, branch);
       if (request.parentSha !== undefined) {
-        if (head === undefined) return { outcome: "failed", reason: "no such branch" };
-        if (head !== request.parentSha) return { outcome: "stale" };
+        if (head === undefined) return { kind: "failed", reason: "no such branch" };
+        if (head !== request.parentSha) return { kind: "stale" };
       }
 
       /*
@@ -257,7 +257,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
        */
       const bootstrapped =
         request.parentSha === undefined ? await bootstrap(client, project, branch, request) : null;
-      if (bootstrapped && bootstrapped.outcome !== "committed") return bootstrapped;
+      if (bootstrapped && bootstrapped.kind !== "committed") return bootstrapped;
 
       // One file was the whole design, so the bootstrap WAS the commit.
       if (bootstrapped && request.files.length === 1) return bootstrapped;
@@ -265,7 +265,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       const parentSha = bootstrapped ? bootstrapped.sha : request.parentSha;
 
       const baseTree = await treeOfParent(client, project, parentSha);
-      if (baseTree === null) return { outcome: "failed", reason: "parent unreadable" };
+      if (baseTree === null) return { kind: "failed", reason: "parent unreadable" };
 
       const tree = await client.send("POST", `/repos/${project}/git/trees`, {
         // Omitted for an initial commit: with no base, the tree IS the commit's
@@ -289,7 +289,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       if (written) return written;
 
       const treeSha = TreeCreated.safeParse(tree.outcome === "ok" ? tree.data : undefined);
-      if (!treeSha.success) return { outcome: "failed", reason: "tree unreadable" };
+      if (!treeSha.success) return { kind: "failed", reason: "tree unreadable" };
 
       const commit = await client.send("POST", `/repos/${project}/git/commits`, {
         message: request.message,
@@ -300,7 +300,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       if (committed) return committed;
 
       const commitSha = TreeCreated.safeParse(commit.outcome === "ok" ? commit.data : undefined);
-      if (!commitSha.success) return { outcome: "failed", reason: "commit unreadable" };
+      if (!commitSha.success) return { kind: "failed", reason: "commit unreadable" };
 
       /*
        * Create the ref, or move it. Two endpoints, and git's own distinction:
@@ -325,12 +325,12 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       // The race the head check cannot close: the branch moved between the
       // check and this request. GitHub answers 422; it is the same situation
       // and gets the same answer.
-      if (moved.outcome === "failed" && moved.status === 422) return { outcome: "stale" };
+      if (moved.outcome === "failed" && moved.status === 422) return { kind: "stale" };
 
       const landed = failureOf(moved, "ref");
       if (landed) return landed;
 
-      return { outcome: "committed", sha: commitSha.data.sha };
+      return { kind: "committed", sha: commitSha.data.sha };
     },
 
     async headOf(repository: Repository, ref: string): Promise<string | undefined> {
@@ -368,9 +368,9 @@ const bootstrap = async (
   project: string,
   branch: string,
   request: CommitRequest,
-): Promise<Extract<CommitResult, { outcome: "committed" }> | CommitResult> => {
+): Promise<Extract<CommitOutcome, { kind: "committed" }> | CommitOutcome> => {
   const first = request.files[0];
-  if (!first) return { outcome: "failed", reason: "a commit with no files" };
+  if (!first) return { kind: "failed", reason: "a commit with no files" };
 
   const written = await client.send("PUT", `/repos/${project}/contents/${encodePath(first.path)}`, {
     // NOT the caller's message. Both commits carrying "Add design: X" makes a
@@ -389,8 +389,8 @@ const bootstrap = async (
     written.outcome === "ok" ? written.data : undefined,
   );
   return parsed.success
-    ? { outcome: "committed", sha: parsed.data.commit.sha }
-    : { outcome: "failed", reason: "initial commit unreadable" };
+    ? { kind: "committed", sha: parsed.data.commit.sha }
+    : { kind: "failed", reason: "initial commit unreadable" };
 };
 
 /**
@@ -440,17 +440,17 @@ const treeOfParent = async (
  * `contents: write`, which is the difference between a five-minute fix and an
  * afternoon. It reaches the user, so it is trimmed rather than dumped.
  */
-const failureOf = (answer: GitHubResult<unknown>, step: string): CommitResult | undefined => {
+const failureOf = (answer: GitHubResult<unknown>, step: string): CommitOutcome | undefined => {
   if (answer.outcome === "ok") return undefined;
   if (answer.outcome === "rate-limited") {
-    return { outcome: "rate-limited", retryAfterMs: answer.retryAfterMs };
+    return { kind: "rate-limited", retryAfterMs: answer.retryAfterMs };
   }
   // `not-modified` cannot arise on a write — no etag is sent — and is narrowed
   // rather than cast, because the union belongs to the client and this is the
   // caller that has to prove it read it.
-  if (answer.outcome !== "failed") return { outcome: "failed", reason: `${step}: not found` };
+  if (answer.outcome !== "failed") return { kind: "failed", reason: `${step}: not found` };
 
-  return { outcome: "failed", reason: `${step}: ${githubSaid(answer.message)}` };
+  return { kind: "failed", reason: `${step}: ${githubSaid(answer.message)}` };
 };
 
 /**
