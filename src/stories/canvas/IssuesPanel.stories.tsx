@@ -70,16 +70,39 @@ export const WithoutAFix: Story = {
 };
 
 /**
- * Nothing to report, and it says so rather than rendering nothing.
+ * Withheld, and it says so rather than claiming the design is clean.
  *
- * A scenario withholds its findings until submit, which is the same empty list
- * a clean design produces. The popover this replaced returned `null` here; a
- * tab that vanishes is a tab you cannot find, so this one stays and explains.
+ * **The two empty states are the point.** A scenario's findings are held back
+ * until submit, and the gate hands this panel the same `[]` a clean design
+ * produces — so for a while it answered both with "no rule fired against this
+ * design", to readers looking at a store above 300%. That reads as evidence the
+ * ruleset is weak, in the one place the exercise is teaching the opposite.
+ *
+ * These two stories exist so the panel can never quietly go back to one
+ * sentence: they assert the SAME component says different things about the same
+ * empty list.
  */
-export const Empty: Story = {
-  decorators: [canvasHarness({ scene: scenarioScene() })],
+export const Withheld: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene(), trafficFactor: 12 })],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/held back until you submit/i)).toBeVisible();
+    await expect(canvas.queryByText(/no rule fired/i)).toBeNull();
+  },
+};
+
+/**
+ * Genuinely nothing, on a draft with nothing to say about it.
+ *
+ * The popover this replaced returned `null` here; a tab that vanishes is a tab
+ * you cannot find, so this one stays and explains. Edges removed rather than
+ * traffic lowered — the starter's one finding at rest is an edge that retries
+ * without a timeout, so a design with no edges is the honest empty case.
+ */
+export const NothingToReport: Story = {
+  decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/nothing to report/i)).toBeVisible();
+    await expect(canvas.queryByText(/held back/i)).toBeNull();
   },
 };
 

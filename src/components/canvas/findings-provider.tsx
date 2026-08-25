@@ -33,6 +33,22 @@ import type { ReactNode } from "react";
  */
 const FindingsContext = createContext<Finding[] | null>(null);
 
+/**
+ * Whether the list is empty because nothing fired, or because the gate is shut.
+ *
+ * **Withholding erases the difference, and something downstream has to be able
+ * to tell.** The gate hands every surface `[]`, which is right for the marks —
+ * a disc that is not drawn says nothing false. It is wrong for a surface that
+ * puts the absence into WORDS: the issues panel read an empty list as "no rule
+ * fired against this design", which a reader at 318% utilisation would take as
+ * evidence the ruleset is weak. Exactly backwards, in the one place the
+ * exercise is trying to teach the opposite.
+ *
+ * A second context rather than a richer `useFindings`, because six callers want
+ * the list and one wants this.
+ */
+const WithheldContext = createContext(false);
+
 interface FindingsProviderProps {
   children: ReactNode;
 }
@@ -65,15 +81,19 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
    */
   const { isRevealed } = useAttempts();
 
+  const isWithheld = shouldWithholdFindings(design, isRevealed);
+
   const findings = useMemo(
     () =>
-      shouldWithholdFindings(design, isRevealed)
-        ? []
-        : collectFindings(rules, ruleContext(design, solution, components, workload)),
-    [design, solution, workload, isRevealed],
+      isWithheld ? [] : collectFindings(rules, ruleContext(design, solution, components, workload)),
+    [design, solution, workload, isWithheld],
   );
 
-  return <FindingsContext value={findings}>{children}</FindingsContext>;
+  return (
+    <WithheldContext value={isWithheld}>
+      <FindingsContext value={findings}>{children}</FindingsContext>
+    </WithheldContext>
+  );
 }
 
 export function useFindings(): Finding[] {
@@ -81,3 +101,6 @@ export function useFindings(): Finding[] {
   if (!findings) throw new Error("useFindings must be called inside <FindingsProvider>");
   return findings;
 }
+
+/** Whether an empty findings list means "withheld" rather than "nothing fired". */
+export const useFindingsWithheld = (): boolean => useContext(WithheldContext);

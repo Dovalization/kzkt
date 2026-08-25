@@ -32,11 +32,12 @@ const scenarioOrThrow = () => {
 };
 
 /** The checkout starter with its scenario tag removed — a draft of the same shape. */
-const asDraftScene = (): CanvasScene => {
+const asDraftScene = (overrides: Partial<Design> = {}): CanvasScene => {
   const scenario = scenarioOrThrow();
   const design: Design = {
     ...createScenarioSeedDesign(scenario),
     scenarioId: undefined,
+    ...overrides,
   };
 
   return { name: "design", design: { id: "design-id", design, workload: scenario.workload } };
@@ -50,12 +51,35 @@ const mount = (scene: CanvasScene) =>
   );
 
 describe("the issues panel", () => {
-  it("says the same thing for a withheld scenario as for a clean design", () => {
+  /*
+   * **Reversed 2026-08-25, and the previous behaviour was deliberate.** This
+   * test read "says the same thing for a withheld scenario as for a clean
+   * design", and its comment made the intent explicit: no consumer learns that
+   * a withheld mode exists.
+   *
+   * The reason it did not survive is the rest of the gate. Withholding was
+   * never a blackout — `findings-gate.ts` keeps the objectives grading live and
+   * the faces showing utilisation, precisely so "you can see the store is at
+   * 320%". A reader already knows something is wrong. Hiding the gate therefore
+   * bought no mystery and cost a false sentence: "no rule fired against this
+   * design", said to somebody looking at 318% and 0/2 objectives, is read as
+   * evidence the ruleset is weak — in the one place the exercise is teaching
+   * the opposite.
+   */
+  it("says findings are withheld, rather than that there are none", () => {
     mount({ name: "scenario", scenarioId: SCENARIO_ID });
 
-    // No consumer learns that a withheld mode exists — the sentence a scenario
-    // shows before submit is the sentence a design with nothing wrong shows.
+    expect(screen.getByText(/held back until you submit/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no rule fired/i)).not.toBeInTheDocument();
+  });
+
+  it("still says there are none when there genuinely are none", () => {
+    // The other half, and the reason this is two tests: one empty list, two
+    // meanings, and the panel has to keep telling them apart.
+    mount(asDraftScene({ edges: [] }));
+
     expect(screen.getByText(/nothing to report/i)).toBeInTheDocument();
+    expect(screen.queryByText(/held back/i)).not.toBeInTheDocument();
   });
 
   it("names a finding by the rule's own title", () => {

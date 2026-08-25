@@ -12,7 +12,7 @@ import { typeIconNameFor } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesign } from "./design-provider";
-import { useFindings } from "./findings-provider";
+import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixPreview } from "./fix-preview";
 import { useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
@@ -140,6 +140,7 @@ export function IssuesPanel() {
   const nodes = useDesign((state) => state.design.nodes);
   const edges = useDesign((state) => state.design.edges);
   const findings = useFindings();
+  const isWithheld = useFindingsWithheld();
   const interaction = useInteractionStore();
 
   const groups = groupBySubject(findings, (subject) =>
@@ -158,13 +159,25 @@ export function IssuesPanel() {
     });
   };
 
-  // Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
-  // you cannot find, and "nothing is wrong" is worth being told once you have
-  // asked.
+  /*
+   * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
+   * you cannot find, and "nothing is wrong" is worth being told once you have
+   * asked.
+   *
+   * **Two empty states, because an empty list has two meanings and only one of
+   * them is "nothing is wrong".** A scenario withholds its findings, and the
+   * gate hands every surface the same `[]` it hands a clean design — which is
+   * right for a mark that simply is not drawn, and wrong here, where the
+   * absence becomes a sentence. Saying "no rule fired" to somebody looking at a
+   * store at 318% tells them the ruleset is weak, in the one place the exercise
+   * is trying to teach the opposite.
+   */
   if (groups.length === 0) {
     return (
       <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing to report. No rule fired against this design at the traffic it is carrying.
+        {isWithheld
+          ? "Held back until you submit. The objectives say whether this design is failing and the node faces say where — naming it is the exercise. Submitting reveals the findings, and you keep them."
+          : "Nothing to report. No rule fired against this design at the traffic it is carrying."}
       </p>
     );
   }
