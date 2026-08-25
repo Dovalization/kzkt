@@ -26,19 +26,21 @@
  * contents are a product surface: they are what somebody's first repository
  * looks like, and what a reviewer meets in the first pull request.
  *
- * **The owner is a personal account, and it is a waypoint rather than a
- * decision.** It was `kzkt`, which is not an org this project failed to create
- * — `github.com/kzkt` is a dormant account somebody else registered on
- * 2026-01-23, and GitHub shares one namespace between users and orgs, so that
- * handle is unavailable rather than merely unclaimed. The button pointed at a
- * stranger.
+ * **The owner is a personal account, decided 2026-08-25.** It was `kzkt`, which
+ * is not an org this project failed to create — `github.com/kzkt` is a dormant
+ * account somebody else registered on 2026-01-23, and GitHub shares one
+ * namespace between users and orgs, so that handle is unavailable rather than
+ * merely unclaimed. The button pointed at a stranger.
  *
- * A studio org is where this lands. It is not named after the product, so none
- * of the above constrains it. What is worth knowing when it exists: this handle
- * appears only in GitHub's "generated from" attribution, so moving it is one
- * line here plus a repository transfer, and the name that actually carries the
- * product is the npm one a stranger types in CI — `npx kzkt check`, unscoped
- * and still claimable.
+ * An org was weighed and declined for now. It buys nothing at one contributor,
+ * and the cost of deferring is close to zero: this handle appears only in
+ * GitHub's "generated from" attribution, so moving later is one line here plus
+ * a repository transfer, and redirects survive it. What carries the product is
+ * the npm name a stranger types in CI — `npx kzkt check`, unscoped, and
+ * independent of where the repository lives.
+ *
+ * The window is open while the repository is private and unreferenced, and
+ * narrows once it is public. That is the thing to watch, not the calendar.
  */
 export const STARTER_TEMPLATE = {
   owner: "Dovalization",
