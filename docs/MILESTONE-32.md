@@ -10,7 +10,7 @@ session edits on a branch"), which dissolves rather than ships: with a local rep
 branch is a branch.
 
 Step 0 and step 1's engine are in — the filesystem, the repository, the save/commit split
-and materialising a remote design into a working tree, all tested. **What is not wired yet
+and opening a working copy of a remote design, all tested. **What is not wired yet
 is the app**: `design-provider.tsx` still runs Phase 31's committer, so nothing a user does
 reaches any of this. The two gate questions that block that wiring are answered below; the
 `scratch` one is not, and does not block it.

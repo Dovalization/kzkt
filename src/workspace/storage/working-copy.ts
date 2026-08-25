@@ -5,7 +5,14 @@ import { workspaceFilesystem } from "@/workspace/storage/fs";
 import { commitTree, initRepository, logOf, writeIntoTree } from "@/workspace/storage/git";
 
 /**
- * Giving a design that lives on a remote a local repository to be edited in.
+ * The local repository a remote-backed design is edited in.
+ *
+ * **"Working copy" is the invariant's own word for this**, not a coinage:
+ * invariant 12's amendment turns on it — "a working copy and its remote are ONE
+ * home, not two" — and the whole reason a browser repository does not break the
+ * one-home rule is that a clone and its origin are one repository in two places.
+ * Naming the module after the thing it produces keeps that argument reachable
+ * from the code it justifies.
  *
  * **Decided at Phase 32's gate (2026-08-25): every design gets one.** Phase 31
  * edited repository-backed designs over the REST API with no working tree, and
@@ -48,13 +55,17 @@ const SNAPSHOT_AUTHOR = { name: "kzkt", email: "kzkt@localhost" };
 /** Where the remote-tracking ref for a branch lives. */
 const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
 
-export interface Materialised {
+export interface OpenedWorkingCopy {
   /** Whether this call created the repository, or found one already there. */
   created: boolean;
 }
 
 /**
- * Make sure there is a local repository holding these files, once.
+ * Open the working copy, creating it from these files the first time.
+ *
+ * Named for what a caller wants rather than for what happens on the first call:
+ * opening is what every caller is doing, and whether that also had to create
+ * the repository is the return value rather than the point.
  *
  * **Idempotent, and that is what protects uncommitted work.** Opening a design
  * a second time must not overwrite a working tree somebody has edited since,
@@ -68,12 +79,12 @@ export interface Materialised {
  * remote-tracking ref rather than in a file keeps it out of the working tree
  * and puts it where a later push already looks.
  */
-export const materialise = async (
+export const openWorkingCopy = async (
   workspaceId: string,
   id: RepoId,
   branch: string,
   files: readonly RemoteFile[],
-): Promise<Materialised> => {
+): Promise<OpenedWorkingCopy> => {
   await initRepository(workspaceId, id);
 
   if ((await logOf(workspaceId, id, 1)).length > 0) return { created: false };

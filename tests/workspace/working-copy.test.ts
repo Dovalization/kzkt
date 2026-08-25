@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { changesIn, logOf, readFromTree, writeIntoTree } from "@/workspace/storage/git";
-import { materialise, snapshotBaseOf } from "@/workspace/storage/materialise";
+import { openWorkingCopy, snapshotBaseOf } from "@/workspace/storage/working-copy";
 
 /**
  * Giving a remote-backed design a working tree, once.
@@ -20,11 +20,11 @@ const REMOTE_TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
 const freshWorkspace = (): string =>
   (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
 
-describe("materialising a remote design", () => {
+describe("opening a working copy of a remote design", () => {
   it("writes the remote's files and one commit that says so", async () => {
     const workspace = freshWorkspace();
 
-    const { created } = await materialise(workspace, "designs", BRANCH, [
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
       { path: DESIGN, text: REMOTE_TEXT },
     ]);
 
@@ -36,7 +36,7 @@ describe("materialising a remote design", () => {
   it("leaves a clean tree, so opening a design shows no phantom diff", async () => {
     const workspace = freshWorkspace();
 
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
     // The blob has to hash to what the remote holds. Re-serialising the model
     // instead would surface every formatting difference as a change nobody made.
@@ -45,7 +45,7 @@ describe("materialising a remote design", () => {
 
   it("does not attribute the snapshot to a person", async () => {
     const workspace = freshWorkspace();
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
     const [snapshot] = await logOf(workspace, "designs");
 
@@ -56,7 +56,7 @@ describe("materialising a remote design", () => {
 
   it("records what the remote was believed to hold", async () => {
     const workspace = freshWorkspace();
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
     const [snapshot] = await logOf(workspace, "designs");
 
@@ -65,7 +65,7 @@ describe("materialising a remote design", () => {
 
   it("has no remote-tracking ref for a branch it never snapshotted", async () => {
     const workspace = freshWorkspace();
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
     expect(await snapshotBaseOf(workspace, "designs", "other")).toBeUndefined();
   });
@@ -74,10 +74,10 @@ describe("materialising a remote design", () => {
 describe("opening a design that already has a working tree", () => {
   it("keeps uncommitted work rather than overwriting it", async () => {
     const workspace = freshWorkspace();
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
     await writeIntoTree(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Edited\n");
 
-    const { created } = await materialise(workspace, "designs", BRANCH, [
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
       { path: DESIGN, text: REMOTE_TEXT },
     ]);
 
@@ -92,13 +92,13 @@ describe("opening a design that already has a working tree", () => {
 
   it("does not overwrite the working tree when the remote has moved on", async () => {
     const workspace = freshWorkspace();
-    await materialise(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
     await writeIntoTree(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Mine\n");
 
-    // Somebody else committed to the remote in the meantime, so `materialise`
+    // Somebody else committed to the remote in the meantime, so `openWorkingCopy`
     // is handed different bytes than last time. The local copy is the one being
     // worked in and stays — reconciling the two is push and pull, Phase 33.
-    const { created } = await materialise(workspace, "designs", BRANCH, [
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
       { path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" },
     ]);
 
