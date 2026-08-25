@@ -126,8 +126,19 @@ const snapshotMessage = (branch: string): string =>
     "own history.",
   ].join("\n");
 
-/** What the remote was believed to hold, if this repository was snapshotted. */
-export const snapshotBaseOf = async (
+/**
+ * The commit this working copy believes the remote is at.
+ *
+ * Read off `refs/remotes/origin/<branch>`, which is where `openWorkingCopy`
+ * put it — so this is git's own answer to the question rather than a second
+ * record beside it. `undefined` for a branch no working copy was opened on.
+ *
+ * It is what a push will build on, and what tells a later fetch whether the
+ * remote has moved since. Today the only writer is the snapshot commit, which
+ * is why that commit is the answer; a real fetch would move this ref and
+ * nothing reading it would need to change.
+ */
+export const remoteBaseOf = async (
   workspaceId: string,
   id: RepoId,
   branch: string,
