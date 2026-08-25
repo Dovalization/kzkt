@@ -143,7 +143,7 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
   Neither is a subset of the other and neither should be widened to cover both: a file
   needing both aliases one of them, which is what a context boundary costs and is cheaper
   than a `Repo` abbreviation that hides the fact two models met. Translation happens in
-  `components/canvas/working-tree-sink.ts`, which is the only place that holds both.
+  `components/canvas/repository-binding.ts`, which is the only place that holds both.
 
 ### One dependency the move made visible
 

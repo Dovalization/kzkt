@@ -15,7 +15,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * second. At that window an indicator is not decoration: without one, the way
  * to find out whether your work is safe is to reload and see.
  *
- * The states themselves are decided by `syncStateFrom`, which is pure and
+ * The states themselves are decided by `localRepositoryStateFrom`, which is pure and
  * exhausted in `tests/git-provider-write.test.ts`. What these stories cover is
  * the half a unit test cannot: that the control renders, that it opens, and
  * that it is **absent entirely** for a design living in Postgres.

@@ -56,7 +56,7 @@ const kindOf = (versions: FileVersions): ChangeKind | undefined => {
  * changes panel honest: what somebody saw listed is what lands.
  *
  * Order is by path, so a panel listing changes does not reshuffle between two
- * reads of an unchanged tree.
+ * reads of an unchanged working tree.
  */
 export const changesFrom = (files: readonly FileVersions[]): FileChange[] =>
   files

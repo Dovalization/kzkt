@@ -331,7 +331,7 @@ src/                                               ← AGPL-3.0
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
   git-provider/  the port — identity config port repository tree rate-limit
-                 install provenance starter design-path sync-state commit-message
+                 install provenance starter design-path commit-message
                  storage/     github/ session connect-state connections
                               read-design write-design port-for
                                                      ← impure: fetch, next/headers

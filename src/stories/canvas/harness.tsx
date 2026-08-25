@@ -166,7 +166,7 @@ export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
 /**
  * The same design, living in a repository rather than in Postgres.
  *
- * Its presence is what switches the sink and what makes `useRepositorySync`
+ * Its presence is what switches the save path and what makes `useRepositoryBinding`
  * answer at all — invariant 12's interim clause says a design has exactly one
  * home, so this is the OTHER one. A story mounted with it gets the commit path,
  * including the indicator that only exists there.

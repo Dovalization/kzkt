@@ -49,7 +49,7 @@ export interface RepositorySnapshot {
   /**
    * Why the last push could not be made, in words somebody can read.
    *
-   * Translated here rather than carried as a `CommitResult`, for the same
+   * Translated here rather than carried as a `CommitOutcome`, for the same
    * reason `PushOutcome` exists: a retry delay in milliseconds and a provider's
    * reason string are the remote context's shape, and a component drawing a
    * sentence should not be the thing that knows how to phrase either.
@@ -99,7 +99,7 @@ export const repositoryIdFor = (home: RepositoryHome): string =>
  * collapse belongs. `components/` reads every context and is read by none,
  * which is why the translation lives here rather than in either of them.
  *
- * Exhaustive by construction — a fifth arm on `CommitResult` stops this
+ * Exhaustive by construction — a fifth arm on `CommitOutcome` stops this
  * compiling, which is the point of translating at all rather than importing.
  */
 const pushOutcomeOf = (outcome: CommitOutcome): PushOutcome => {

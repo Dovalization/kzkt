@@ -75,10 +75,14 @@ export const commit = async (
 /**
  * The log, newest first.
  *
- * `commits` rather than `log`, which was the first name: `const log = await
- * log(...)` is what every call site wants to write, and the collection's
- * natural name being the query's name is a shadow on contact. It pairs with
- * `changes` on the other half — both plural, both queries.
+ * `commits` rather than `log`, which was the first name because `const log =
+ * await log(...)` is what every call site wants to write.
+ *
+ * **That did not actually fix it, and the file below proves so.** `commit`
+ * writes `const pending = await changes(...)` because `changes` was already
+ * bound by the import — the same shadow, one word over. Renaming the query
+ * moves the collision rather than removing it, and the general fix is a
+ * convention for query names that this codebase has not settled yet.
  *
  * Returns `[]` for a repository with no commits rather than throwing, which is
  * what `isomorphic-git` does when `HEAD` resolves to nothing — a repository

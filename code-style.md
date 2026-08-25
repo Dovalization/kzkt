@@ -140,9 +140,12 @@ models met. Alias at the one call site that holds both, and record the pair in
 because it is read almost entirely in `components/` where the other `Repository` is also
 in scope.
 
-`scripts/check-code-style.ts` enforces the mechanical half — banned words and
-abbreviations, CS014. The rest is a review question, and the reason this section exists is
-that asking it late costs a rename every time.
+**None of this is enforced yet, and saying so is the point.** `scripts/check-code-style.ts`
+stops at CS013; an earlier draft of this section claimed a CS014 that does not exist, which
+is the "glob that matches nothing" failure `CLAUDE.md` warns about, in prose. Which of these
+become rules is being decided against real counts rather than asserted here. Until then this
+is a review question — and the reason the section exists is that asking it late costs a
+rename every time.
 
 ### Match Case To Layer
 
