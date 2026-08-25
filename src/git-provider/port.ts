@@ -187,3 +187,24 @@ export interface GitProviderPort {
  * that does not exist yet is the decoration the rule above is about. It arrives
  * in Phase 31, with the commit author that needs it.
  */
+
+/**
+ * Why a commit did not land, in the provider's own words.
+ *
+ * **One function where there were two.** `actions.ts` had `reasonFor` and
+ * `repository-binding.ts` had `failureFrom`, both turning this union into a
+ * sentence, differing only in what they said when nothing was wrong. The
+ * decision table is the provider's and belongs beside the provider's answer;
+ * the fallback is the caller's, because "that design could not be created" and
+ * an indicator showing nothing are different right answers.
+ *
+ * `undefined` for a commit that landed, and for `stale` — which is not a
+ * failure but a race, and the caller that cares says so in its own words.
+ */
+export const describeCommitFailure = (outcome: CommitOutcome): string | undefined => {
+  if (outcome.kind === "failed") return outcome.reason;
+  if (outcome.kind === "rate-limited") {
+    return `Rate limited by the provider — try again in ${Math.ceil(outcome.retryAfterMs / 1000)}s.`;
+  }
+  return undefined;
+};

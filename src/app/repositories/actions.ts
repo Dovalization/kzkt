@@ -6,6 +6,7 @@ import { createDefaultWorkload, WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { connectionKey } from "@/git-provider/identity";
+import { describeCommitFailure } from "@/git-provider/port";
 import { Repository } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderFor } from "@/git-provider/storage/port-for";
@@ -51,7 +52,7 @@ type Target = z.infer<typeof Target>;
  * does not exist, which is the rule the rest of this codebase already follows
  * for anything owned by another user.
  */
-async function portFor(target: Target) {
+async function openRepository(target: Target) {
   const session = await auth();
   if (!session?.user?.id) return undefined;
 
@@ -86,7 +87,7 @@ export async function commitDesign(
   const parsed = Target.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 
-  const found = await portFor(parsed.data);
+  const found = await openRepository(parsed.data);
   if (!found) return unauthorized();
 
   /*
@@ -129,7 +130,7 @@ export async function createDesignInRepository(
   const parsed = Target.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 
-  const found = await portFor(parsed.data);
+  const found = await openRepository(parsed.data);
   if (!found) return unauthorized();
 
   /*
@@ -167,26 +168,14 @@ export async function createDesignInRepository(
      * on, and the difference between a missing permission and a moved branch
      * is the difference between a settings page and a retry.
      */
-    return fail(reasonFor(result), 409);
+    return fail(
+      describeCommitFailure(result) ??
+        (result.kind === "stale"
+          ? "The branch moved while this was being created. Try again."
+          : "That design could not be created."),
+      409,
+    );
   }
 
   return succeed({ designPath: parsed.data.designPath, sha: result.sha });
 }
-
-/**
- * What went wrong, in the provider's words where there are any.
- *
- * The same reason `writeCommit` carries GitHub's message rather than a step
- * name: "that design could not be created" names nothing a person can act on,
- * and the difference between a missing permission and a moved branch is the
- * difference between a settings page and a retry.
- */
-const reasonFor = (result: CommitOutcome): string => {
-  if (result.kind === "stale") {
-    return "The branch moved while this was being created. Try again.";
-  }
-  if (result.kind === "rate-limited") {
-    return `Rate limited by the provider — try again in ${Math.ceil(result.retryAfterMs / 1000)}s.`;
-  }
-  return result.kind === "failed" ? result.reason : "That design could not be created.";
-};

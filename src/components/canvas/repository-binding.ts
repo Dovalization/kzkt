@@ -3,6 +3,7 @@ import { toDesignText } from "kzkt/design/format/text";
 
 import { commitDesign } from "@/app/repositories/actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
+import { describeCommitFailure } from "@/git-provider/port";
 import {
   type LocalRepositoryState,
   localRepositoryStateFrom,
@@ -111,15 +112,6 @@ const pushOutcomeOf = (outcome: CommitOutcome): PushOutcome => {
     case "rate-limited":
       return "unreachable";
   }
-};
-
-/** The same answer as a sentence, or nothing when there is no bad news. */
-const failureFrom = (outcome: CommitOutcome): string | undefined => {
-  if (outcome.kind === "failed") return outcome.reason;
-  if (outcome.kind === "rate-limited") {
-    return `rate limited — try again in ${Math.ceil(outcome.retryAfterMs / 1000)}s`;
-  }
-  return undefined;
 };
 
 export const bindRepository = (
@@ -262,7 +254,7 @@ export const bindRepository = (
       publish({
         isPushing: false,
         lastPush: pushOutcomeOf(outcome),
-        failure: failureFrom(outcome),
+        failure: describeCommitFailure(outcome),
         // The union already says whether there is a new head; a separate
         // `sha` field beside it was a second place to read the same fact.
         ...(outcome.kind === "committed" ? { basedOn: outcome.sha } : {}),

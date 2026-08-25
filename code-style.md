@@ -89,6 +89,61 @@ scenario        a problem statement with a workload and SLOs
 
 Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known.
 
+### Finish The Name
+
+**A name has to be complete on its own.** The reader meeting it in an import list, a
+call stack or a jump-to-definition does not have the signature in front of them, and a
+name that needs one is a name that has not finished.
+
+Six failures, each with a real instance from this codebase. They are listed because
+every one of them shipped, was found in review, and had to be renamed afterwards.
+
+**A dangling preposition with a vague head noun.** `xOf(y)` and `xFor(y)` are fine —
+`layerOf(node)`, `endpointsFor(connection)` — when the head noun is precise, because the
+argument completes the phrase at the call site. They fail when the head noun is not:
+`reasonFor(outcome)` never says reason for _what_, and the answer — why the commit
+failed — is the whole content of the name. Ask what the missing noun is; if the name
+does not contain it, it is not there.
+
+**A name that describes what the function touches rather than what it returns.**
+`portFor(target)` returned `{ port, repository }` after an auth check and a database
+lookup. It was not a port and it was not a lookup.
+
+**Mechanism words where domain words exist.** `materialise` for opening a working copy,
+`sink` for the thing that binds a document to its repository. Both named the plumbing
+shape rather than the thing, and both survived precisely because plumbing words sound
+technical. If the word does not appear in `docs/strategic-ddd.md`'s glossary and is not
+a candidate for it, it is probably a mechanism word.
+
+**A word the architecture is defined against.** `SyncState` named the mirroring design
+`docs/GIT-NATIVE.md` rejects as "the sync-bug factory the substrate avoids". A type
+cannot be named for the thing that was deliberately not built.
+
+**A query whose name is the natural name for its result.** `const log = await log(...)`
+is what every caller wants to write, and cannot. It is `commits` now. This one announces
+itself the first time the function is used, so write the call site before settling the
+name.
+
+**Abbreviations.** `Repo` where the rest of the codebase says `Repository`. The only
+acceptable ones are universal — HTTP, API, URL, id.
+
+Two consequences worth stating separately.
+
+**The same word in two bounded contexts is fine and is not a collision.**
+`git-provider`'s `Repository` is a remote address; `workspace`'s is a repository on a
+disk. Reaching for `Repo` to dodge the overlap makes the naming worse and hides that two
+models met. Alias at the one call site that holds both, and record the pair in
+`docs/strategic-ddd.md`.
+
+**A qualifier belongs where the name travels, not where it lives.** `Repository` needs no
+`Local` inside `workspace/`, where nothing else exists. `LocalRepositoryState` earns it,
+because it is read almost entirely in `components/` where the other `Repository` is also
+in scope.
+
+`scripts/check-code-style.ts` enforces the mechanical half — banned words and
+abbreviations, CS014. The rest is a review question, and the reason this section exists is
+that asking it late costs a rename every time.
+
 ### Match Case To Layer
 
 Use PascalCase for components and exported named types.
