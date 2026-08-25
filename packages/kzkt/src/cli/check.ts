@@ -69,12 +69,12 @@ const withProfile = (workload: WorkloadSpec, profileId: string): WorkloadSpec | 
   const profile = workload.profiles?.find((each) => each.id === profileId);
   if (profile === undefined) return undefined;
 
-  // Keyed by the id the override names. A profile segment with no id names
-  // nothing to override — the format refuses to WRITE one, and a hand-edited
-  // file that carries one is skipped rather than applied to a guess.
-  const overrides = new Map(
-    (profile.segments ?? []).flatMap((each) => (each.id === undefined ? [] : [[each.id, each]])),
-  );
+  // Keyed by the id the override names, which the schema now guarantees is
+  // there — `id` is required on a profile's segment override, so the skip this
+  // carried for an id-less one is unreachable. A parsed file could never
+  // produce one anyway: the id is the KEY under `workload.profiles`, and
+  // `workloadFrom` reads it back off that key.
+  const overrides = new Map((profile.segments ?? []).map((each) => [each.id, each] as const));
 
   return {
     ...workload,

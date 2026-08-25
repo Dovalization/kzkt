@@ -4,13 +4,13 @@ import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/
 import { FormatError } from "kzkt/design/format/errors";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { WorkloadSpec } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
 import type { Design } from "kzkt/design/design";
 import type { DesignDocument } from "kzkt/design/format/document";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /**
  * `Design` ↔ `DesignDocument`, which is the half of the file format that has
@@ -264,18 +264,19 @@ describe("the workload section", () => {
     ]);
   });
 
-  it("refuses a profile override that names nothing to override", () => {
-    // `WorkloadSpec` types these as `TrafficSegment.partial()`, so `id` is
-    // optional and an override can name no segment. There is then no key to
-    // write it under, so it is refused rather than dropped or invented.
-    const nameless: WorkloadSpec = {
+  it("cannot be handed an override that names nothing, because the schema says so", () => {
+    // The writer used to refuse this at runtime, naming the profile and the
+    // index. `id` is required on a profile's segment override now, so the
+    // refusal is unreachable and gone — the schema turns it away first, and
+    // this is where that is pinned. `docs/MILESTONE-19.md`.
+    const nameless = {
       ...MAXIMAL_WORKLOAD,
       profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],
     };
 
-    expect(() => documentWith(nameless)).toThrow(
-      /workload\.profiles\.peak\.segments\[0\] — .*names nothing to override/,
-    );
+    const parsed = WorkloadSpec.safeParse(nameless);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path.join(".")).toBe("profiles.0.segments.0.id");
   });
 });
 

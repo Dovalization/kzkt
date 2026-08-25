@@ -7,17 +7,18 @@ decision in the git-native arc that cannot be taken back.
 
 ## Status
 
-**Scoped 2026-08-19. Built 2026-08-19/20 — all five steps done; at the gate.** First slice
+**Scoped 2026-08-19. Built 2026-08-19/20 — all five steps done. Gate closed 2026-08-25.** First slice
 of the arc in `docs/GIT-NATIVE.md`. Depended on nothing unshipped.
 
-`docs/FORMAT.md` is the spec, and it carries six decisions this milestone did not take —
-listed in its own §12. `src/design/format/` holds `document.ts`, `text.ts`, `positions.ts`,
-`migrate.ts`, `checks.ts` and `errors.ts`; `Design` has lost its `id`; the golden corpus is
-`tests/format/golden/`. Nothing in the app reads any of it yet, by design — Phase 30 is the
-first phase that opens a repository.
+`docs/FORMAT.md` is the spec. `packages/kzkt/src/design/format/` holds `document.ts`,
+`text.ts`, `positions.ts`, `migrate.ts`, `checks.ts`, `errors.ts` and `discover.ts`;
+`Design` has lost its `id`; the golden corpus is `tests/format/golden/`.
 
-**Two questions for the gate**, both below: a profile's segment override that names nothing,
-and whether `discover.ts` belongs here or with the phase that first walks a tree.
+**Both gate questions are answered below.** Note what has happened to the format since: the
+app has read and written it daily since Phase 30, and **Phase 31.5 revised it** — three
+files became one and `sdc/design@1` became `@2`, which also collapsed one of §12's six
+flagged decisions (sidecars versioning independently) into moot. Read `docs/MILESTONE-31.5.md`
+alongside this one; where they disagree about the format, that one is later.
 
 ## Why this is first, and why it is not a small phase
 
@@ -501,7 +502,24 @@ field.
 
 ## Open, to answer at the gate
 
-### A profile's segment override can name nothing to override
+### ~~A profile's segment override can name nothing to override~~ — answered 2026-08-25
+
+**`id` is required on a profile's segment override, and the refusal is gone.** The schema
+was the wrong shape, not the format: an override naming no segment is meaningless in
+memory as well as on disk, so the type should turn it away rather than the writer. It is
+`TrafficSegment.partial().required({ id: true })` now.
+
+Three things went with it, all of them unreachable the moment the type said so: the throw
+in `document.ts`'s `profileValue`, its `FormatError` import, and the skip in `check.ts`'s
+`withProfile` that dropped an id-less override rather than guessing. The test that pinned
+the refusal now pins the schema instead, at `profiles.0.segments.0.id`.
+
+Safe to take late because nothing authors one: no UI writes profiles, no code constructs an
+override, and a file cannot express the problem — the id is the KEY under
+`workload.profiles`, and `workloadFrom` reads it straight back off that key. The only way
+to build one was by hand, in memory, which is exactly what the type now prevents.
+
+The question as it stood:
 
 _(Raised by step 1, 2026-08-19 — the first entry here, and the kind this section is for:
 the code raised it.)_
@@ -517,7 +535,17 @@ anything the format wants from the type is a finding rather than an edit taken m
 The gate decides whether `id` becomes required on a profile's segment override, at which
 point the refusal becomes unreachable and goes.
 
-### `discover.ts` is in this phase's shape and in none of its steps
+### ~~`discover.ts` is in this phase's shape and in none of its steps~~ — settled in practice
+
+**The first of the three options won, by being built.** `discover.ts` lives in the format
+context as the pure half — given a listing of paths and their contents, which are designs —
+and it has callers now rather than none: the CLI walks a tree with it (Phase 23) and
+`read-design.ts` reads a repository with it (Phase 30), eight import sites in total.
+
+Recorded rather than decided: nobody chose at a gate, the phases that needed it simply used
+it where it was. Written down here 2026-08-25 so the shape stops looking unresolved.
+
+The question as it stood:
 
 _(Raised while closing step 4, 2026-08-20.)_
 

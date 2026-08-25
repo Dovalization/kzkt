@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { Design, Edge, Group, LayoutHint, NodeInstance } from "../design";
 import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
-import { FormatError } from "./errors";
 
 import type { RetryPolicy } from "../design";
 import type { WorkloadSpec } from "kzkt/simulation/workload";
@@ -286,35 +285,22 @@ const segmentValue = (segment: TrafficSegment): SegmentValue => ({
 });
 
 /**
- * An override has to name what it overrides.
+ * An override has to name what it overrides, and the TYPE says so now.
  *
- * `WorkloadSpec` types a profile's segments as `TrafficSegment.partial()`,
- * which makes `id` optional — and an override with no id names nothing, so
- * there is no key to file it under. Refused rather than invented, and filed as
- * a finding for the Phase 19 gate rather than fixed here: the milestone rules
- * out schema edits taken mid-phase.
+ * This carried a refusal — `WorkloadSpec` made `id` optional on a profile's
+ * segments, so a writer could be handed an override naming no segment, and
+ * there is no key to file that under. Phase 19 filed it for its gate rather
+ * than editing the schema mid-phase; the gate decided on 2026-08-25 that the
+ * schema was the wrong shape, `id` became required, and the throw became
+ * unreachable. `docs/MILESTONE-19.md`.
  */
-const profileValue = (
-  profileId: string,
-  profile: NonNullable<WorkloadSpec["profiles"]>[number],
-) => ({
+const profileValue = (profile: NonNullable<WorkloadSpec["profiles"]>[number]) => ({
   label: profile.label,
   rps: profile.rps,
   ...(profile.segments === undefined
     ? {}
     : {
-        segments: keyed(
-          profile.segments.map((segment, index) => {
-            if (segment.id === undefined) {
-              throw new FormatError(
-                `workload.profiles.${profileId}.segments[${index}]`,
-                "a profile's segment override states no `id`, so it names nothing to override",
-              );
-            }
-            const { id: _id, ...rest } = segment;
-            return [segment.id, rest] as const;
-          }),
-        ),
+        segments: keyed(profile.segments.map(({ id, ...rest }) => [id, rest] as const)),
       }),
 });
 
@@ -325,9 +311,7 @@ const workloadSection = (workload: WorkloadSpec): WorkloadSection => ({
     ? {}
     : {
         profiles: keyed(
-          workload.profiles.map(
-            (profile) => [profile.id, profileValue(profile.id, profile)] as const,
-          ),
+          workload.profiles.map((profile) => [profile.id, profileValue(profile)] as const),
         ),
       }),
 });

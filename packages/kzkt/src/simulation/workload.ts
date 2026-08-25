@@ -77,7 +77,20 @@ export const WorkloadSpec = z.object({
         id: z.string(),
         label: z.string(),
         rps: NumericValue,
-        segments: z.array(TrafficSegment.partial()).optional(),
+        /**
+         * Every key optional EXCEPT `id`, because an override has to name what
+         * it overrides.
+         *
+         * `.partial()` alone made `id` optional too, and an override naming no
+         * segment is meaningless in memory as well as on disk — there is no key
+         * to file it under and nothing to apply it to. `docs/MILESTONE-19.md`
+         * left the schema alone and had the WRITER refuse one, under that
+         * phase's rule that anything the format wants from a type is a finding
+         * rather than an edit taken mid-phase; the gate was to decide whether
+         * the type should say it instead. Decided 2026-08-25: it should, and
+         * the refusal it made unreachable went with it.
+         */
+        segments: z.array(TrafficSegment.partial().required({ id: true })).optional(),
       }),
     )
     .optional(),
