@@ -51,7 +51,7 @@ a number against reality.
 | `docs/MILESTONE-20.md`    | Phase 20 in detail — multiplayer comes out. Closed.                                             |
 | `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                     |
 | `docs/MILESTONE-22.md`    | Phase 22 in detail — the engine moves into a package. Closed.                                   |
-| `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Scoped, not started.                   |
+| `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.         |
 | `docs/MILESTONE-25.md`    | Phase 25 in detail — the magic link retires. Closed.                                            |
 | `docs/MILESTONE-26.md`    | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                |
 | `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                |

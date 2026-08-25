@@ -1,11 +1,16 @@
 /**
  * What a consumer gets by importing `kzkt`.
  *
- * Deliberately small. Everything else is reachable by subpath — `kzkt/design/design`,
- * `kzkt/simulation/solver` — which is how the app has used it since the package
- * existed. This entry point names the handful a stranger needs to run the engine
- * over a design they read themselves, and the three versions that make a result
+ * Deliberately small: the handful a stranger needs to run the engine over a
+ * design they read themselves, plus the three versions that make a result
  * attributable.
+ *
+ * **This is the whole published surface.** The subpaths the app imports by —
+ * `kzkt/design/design`, `kzkt/simulation/solver`, 58 of them — are a workspace
+ * mechanism rather than an API: they map onto `src`, which the tarball does not
+ * ship, and republishing them would make every internal module public on a
+ * package whose curated surface is this file. `publishConfig.exports` narrows to
+ * `.` at publish time; `tests/cli/package-manifest.test.ts` holds the two apart.
  */
 export { Design } from "./design/design";
 export { claimsToBeADesign, discoverDesigns } from "./design/format/discover";

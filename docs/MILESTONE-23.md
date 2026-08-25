@@ -17,6 +17,11 @@ The artefact it would publish exists: `pnpm build:package` bundles it, and runni
 plain `node` from a directory with no KZKT checkout in scope reports a real finding and
 exits 1.
 
+**Two things found since, both under "One published package" below.** The manifest published
+a library surface that resolved to files the tarball did not contain — fixed, and guarded by
+a test that would have caught it. And the tarball still carries no type declarations, which
+is the one thing that should block `npm publish` rather than merely accompany it.
+
 **Two sections went stale between scoping and building.** "The ESLint fence already is the
 extraction boundary" repeats the `shared/lib` + `shared/utils` claim that Phase 22 checked
 and found wrong — only `primitives.ts` had an engine consumer. And "The shape" puts the CLI
@@ -90,6 +95,40 @@ Phase 22 made the boundary structural, so this phase inherits it rather than arg
 bundle test still runs — asserting the published artefact pulls in no `react`, `pixi.js`,
 `zustand` or `@prisma/client` — because a directory boundary cannot catch a dependency
 added to the package's own `package.json`.
+
+**One manifest doing two jobs was a defect, found 2026-08-25 and fixed.** `exports` mapped
+`kzkt/design/design` onto `./src/design/design.ts` — which is what lets the app consume the
+package as TypeScript source and is why `pnpm dev` needs no package build — while `files`
+ships `dist` and `registry` and no `src`. Both are right for their own job and together they
+published a package whose every library entry point resolved to a file that was not in it.
+`npx kzkt check` worked throughout, because `bin` points into `dist`; `import { solve } from
+"kzkt"` was `ERR_MODULE_NOT_FOUND`.
+
+`publishConfig.exports` narrows the published surface to `.` alone. **Verified by packing
+rather than assumed** — pnpm documents `main` and `typings` there and does not mention
+`exports` — then installed from the tarball into a directory with no KZKT checkout, where
+`parseDesignText` → `solve` → `collectFindings` runs and `npx kzkt check` reports two real
+findings and exits 1, from the same install.
+
+Not republishing the 58 subpaths is the decision inside the fix. They would make every
+internal module public API on a package whose curated surface is `src/index.ts`, and an
+`exports` entry is a promise that costs a major version to withdraw.
+
+`tests/cli/package-manifest.test.ts` is the guard, and it holds the two manifests apart
+rather than checking one: the published one must name only shipped paths, the workspace one
+must still resolve to source, and a third case asserts the workspace manifest **fails** the
+first check — so the guard cannot quietly stop discriminating. Removing `publishConfig`
+fails two of its four cases.
+
+**What is still missing is types.** The tarball carries no `.d.ts`, so a TypeScript consumer
+importing `kzkt` gets `TS7016` — loud rather than a silent `any`, which is the tolerable
+version of wrong, but wrong for a project that is TypeScript-first everywhere else. The
+blocker is structural rather than a missing build flag: package source refers to itself as
+`kzkt/simulation/output` in 113 places, so `tsc` declaration output carries specifiers that
+only resolve if the subpaths this fix deliberately withdrew come back. Declaration
+**bundling** is the way out — one `index.d.ts` mirroring what esbuild already does for
+runtime — and it needs a tool choice. Blocking on nothing until there is a library consumer;
+`npm publish` should not happen without it.
 
 ### Version stamping, and the second version the registry always knew it would need
 
@@ -308,9 +347,14 @@ licence.
   design in a large PR hits GitHub's per-run limit and real findings start being truncated
   silently. The fallback — collapse to one annotation per finding — is worse reporting, so
   the trigger for taking it should be evidence rather than caution.
-- **What `check` does when `gateProfiles` names a profile the workload does not declare.**
-  Fail as a config error, or skip it with a warning. Failing is consistent with the
-  unknown-ignored-rule decision; skipping is friendlier to a repo mid-rename.
+- ~~**What `check` does when `gateProfiles` names a profile the workload does not
+  declare.**~~ — **answered in the build (2026-08-20), recorded 2026-08-25: it fails.**
+  `ConfiguredProfileMissing` names the profile, the file, and both remedies, and `main.ts`
+  groups it with `UsageError` so it exits **2** rather than 1. That is the stronger half of
+  the decision: a gate that silently skipped a renamed profile would go green while checking
+  nothing, and exit 1 would have blamed the design for a mistake in the config. Consistent
+  with the unknown-ignored-rule decision, as the question predicted. The friendliness the
+  alternative offered a repo mid-rename is real and is paid once, loudly.
 - **Whether the human reporter should print derivations.** The solver emits one per node and
   the CLI is where a reader has no inspector to open. Printing them is genuinely useful and
   genuinely enormous on a terminal.

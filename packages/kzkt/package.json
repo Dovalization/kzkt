@@ -37,5 +37,10 @@
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsx ../../scripts/build-package.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.js"
+    }
   }
 }
