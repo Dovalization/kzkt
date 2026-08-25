@@ -50,6 +50,8 @@ export interface BoundRepository {
   snapshot: RepositorySnapshot;
   /** Commit the working tree and push it, with a message somebody wrote. */
   commit: (message: string) => Promise<void>;
+  /** This repository as a `git clone`-able file, or nothing before the first commit. */
+  bundle: () => Promise<Uint8Array | undefined>;
   draftMessage: () => DraftMessage;
   branch: string;
 }
@@ -421,6 +423,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     ? {
         snapshot: repositoryAt,
         commit: async (message) => binding.current?.commit(message),
+        bundle: async () => await binding.current?.bundle(),
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         branch: home.branch,

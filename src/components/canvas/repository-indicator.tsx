@@ -18,6 +18,7 @@ import { needsAttention } from "@/workspace/local-repository-state";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Tone } from "@/shared/lib/colours";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
+import type { ChangeKind } from "@/workspace/status";
 
 /**
  * Where this design stands with its repository, and the button that settles it.
@@ -68,6 +69,19 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   unreachable: "status-saturated",
 };
 
+/** `git status`'s own letters, which a reader of a diff already knows. */
+const CHANGE_MARK: Record<ChangeKind, string> = {
+  added: "A",
+  modified: "M",
+  deleted: "D",
+};
+
+const CHANGE_TONE: Record<ChangeKind, string> = {
+  added: TEXT_TONE["status-idle"],
+  modified: TEXT_TONE["status-queueing"],
+  deleted: TEXT_TONE["status-saturated"],
+};
+
 const toneClass = (state: LocalRepositoryState): string | undefined => {
   const tone = TONE[state];
   return tone === undefined ? undefined : TEXT_TONE[tone];
@@ -86,7 +100,33 @@ export function RepositoryIndicator() {
 
   if (!repository) return null;
 
-  const { state, failure } = repository.snapshot;
+  const { state, failure, changes } = repository.snapshot;
+
+  /**
+   * Hand the bundle over as a file.
+   *
+   * A blob URL and a synthetic click, because there is no server to fetch it
+   * from — the bytes were assembled in this tab and never left it, which is the
+   * whole point of an escape hatch that works when nothing else does. Revoked
+   * immediately: the download has already started by the time the click
+   * returns, and an unrevoked blob URL pins its bytes for the life of the
+   * document.
+   */
+  const onDownloadBundle = () => {
+    void repository.bundle().then((bytes) => {
+      if (bytes === undefined) {
+        toast.add({ title: "Nothing to bundle yet", description: "Commit something first." });
+        return;
+      }
+
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${repository.branch}.bundle`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  };
 
   /** Opening drafts the message; closing throws the draft away. */
   const toggle = (next: boolean) => {
@@ -179,9 +219,45 @@ export function RepositoryIndicator() {
           className="font-mono text-sm"
         />
 
+        {/*
+          What is about to be committed, named rather than counted.
+
+          "3 changes" is a number somebody has to trust; a list of paths is one
+          they can check. It is also the only place the working tree is visible
+          at all — everywhere else in this app a design is a picture.
+        */}
+        {changes.length > 0 && (
+          <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
+            {changes.map((change) => (
+              <li key={change.path} className="flex items-center gap-2">
+                <span aria-hidden className={CHANGE_TONE[change.kind]}>
+                  {CHANGE_MARK[change.kind]}
+                </span>
+                <span className="truncate">{change.path}</span>
+                <span className="sr-only">{change.kind}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <Button size="sm" onClick={onCommit} isPending={isCommitting} pendingLabel="Committing…">
           Commit
         </Button>
+
+        {/*
+          The escape hatch, and it belongs beside the commit rather than in a
+          settings page: this is the repository's popover, and "take my work
+          somewhere else" is a thing about this repository.
+        */}
+        <div className="mt-1 flex flex-col gap-1 border-t border-border/60 pt-3">
+          <Button size="sm" variant="outline" onClick={onDownloadBundle}>
+            Download bundle
+          </Button>
+          <p className="text-xs leading-snug text-muted-foreground">
+            Every branch and its history, in one file. `git clone` it anywhere — it needs no account
+            and no network.
+          </p>
+        </div>
       </PopoverContent>
     </Popover>
   );

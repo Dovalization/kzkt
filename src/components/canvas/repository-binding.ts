@@ -9,6 +9,7 @@ import {
   localRepositoryStateFrom,
   type PushOutcome,
 } from "@/workspace/local-repository-state";
+import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
 import { markPushed, openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -85,6 +86,15 @@ export interface RepositoryBinding {
   basedOn(): string;
   /** Resolves once the working copy exists and the first write has landed. */
   ready: Promise<void>;
+  /**
+   * Everything in this repository, as a file somebody can `git clone`.
+   *
+   * The escape hatch, and the answer to both risks `docs/MILESTONE-32.md`
+   * names: a browser can evict storage, and local work does not follow you to
+   * another machine. `undefined` before the first commit — there is nothing to
+   * carry, and `git` refuses an empty bundle rather than writing a useless one.
+   */
+  bundle(): Promise<Uint8Array | undefined>;
 }
 
 /** The id a design's working copy lives under, stable across reloads. */
@@ -302,6 +312,11 @@ export const bindRepository = (
         ...(outcome.kind === "committed" ? { basedOn: outcome.sha } : {}),
       });
       await refresh();
+    },
+
+    bundle: async () => {
+      await ready;
+      return await createBundle(workspaceId, repositoryId);
     },
 
     draftMessage: () => draftCommitMessage(pendingOf(store)),
