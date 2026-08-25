@@ -15,6 +15,12 @@ import FS from "@isomorphic-git/lightning-fs";
  * time. `client-only` makes it a build error instead — the mirror of the
  * `server-only` marker every module under `git-provider/storage/` carries, and
  * the same argument: the boundary should fail where somebody can see it.
+ *
+ * **The marker is HERE and nowhere else in this folder**, because it is
+ * transitive: `client-only` throws under the `react-server` condition, so any
+ * server module that reaches this one through `working-tree`, `history`,
+ * `branches`, `bundle` or `working-copy` fails just the same. Repeating it on
+ * each of them would be five copies of a guard one import already provides.
  */
 
 /**

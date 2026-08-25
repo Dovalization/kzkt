@@ -28,7 +28,18 @@ the header's commit sha is server-rendered, so it does not move after a commit; 
 documented as "a STARTING point rather than live state" and that was harmless when every
 save was a commit.
 
-Steps 2 and 3 remain.
+**Steps 2 and 3 are in (2026-08-25), as the engine.** Branch, checkout, revert and the
+bundle; the panels that expose them are not built yet.
+
+Step 2 was as thin as the scoping promised — `branches.ts` is four operations over
+`isomorphic-git` and the acceptance is one test. Only `revert` needed writing out, because
+`isomorphic-git` has none: read the commit's parent, restore the file, commit that.
+
+**Step 3's acceptance earned its wording.** Asserting against real `git` rather than our own
+reader found a bug the same test written the easy way would have missed entirely: the
+bundle carried `refs/heads/*` and no `HEAD`, so `git clone` landed on git's own default
+branch name with no commits on it. `isomorphic-git` would have read that bundle back
+perfectly. Mutation-checked by removing the HEAD line — three of the five tests fail.
 
 **Depends on Phase 31.5**, which makes a design one file. The working tree is written against
 whatever the format says, and writing it against three files and then again against one is the

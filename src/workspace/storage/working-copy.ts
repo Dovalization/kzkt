@@ -1,5 +1,3 @@
-import "client-only";
-
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, commits } from "@/workspace/storage/history";

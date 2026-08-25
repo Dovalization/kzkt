@@ -1,5 +1,3 @@
-import "client-only";
-
 import { pathIn, type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { changesFrom, type FileChange, type FileVersions } from "@/workspace/status";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";

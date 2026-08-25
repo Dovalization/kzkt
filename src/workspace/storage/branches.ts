@@ -1,0 +1,129 @@
+import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { commit as makeCommit } from "@/workspace/storage/history";
+import { git, writeFile } from "@/workspace/storage/working-tree";
+
+/**
+ * Where a repository is pointing, and moving it.
+ *
+ * The third concern beside the working tree and the history, and it is a
+ * concern rather than a convenience: a branch is a pointer into history, and a
+ * checkout moves that pointer AND rewrites the files. Neither of the other two
+ * modules owns both halves, so this owns the operation that spans them.
+ *
+ * **Free once there is a repository, which is the point** — this whole module is
+ * thin because git already does it. Phase 32 replaced a session that "edits on a
+ * branch" as a metaphor with one where a branch is a branch, and the measure of
+ * that is how little had to be written here. `docs/MILESTONE-32.md`
+ */
+
+/**
+ * The branch HEAD is on, or `undefined` on a detached HEAD or an empty
+ * repository.
+ *
+ * `readCurrentBranch` rather than `currentBranch`, because the latter is the
+ * name every caller wants for the RESULT — the collision `code-style.md` records
+ * under "Finish The Name", and the reason a query that does I/O leads with a
+ * verb here.
+ */
+export const readCurrentBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string | undefined> => {
+  const { currentBranch } = await git();
+  return (
+    (await currentBranch({
+      fs: workspaceFilesystem(workspaceId),
+      dir: repositoryRoot(id),
+      fullname: false,
+    })) ?? undefined
+  );
+};
+
+/** Every branch this repository has, in git's own order. */
+export const listBranches = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
+  const { listBranches: read } = await git();
+  return await read({ fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) });
+};
+
+/**
+ * Start a branch here, and move onto it.
+ *
+ * `checkout: true` rather than a separate call: branching without moving is a
+ * thing git can do and nothing in this product wants — you branch because you
+ * are about to work somewhere else.
+ */
+export const createBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<void> => {
+  const { branch } = await git();
+  await branch({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: name,
+    checkout: true,
+  });
+};
+
+/**
+ * Move to a branch, rewriting the working tree to match it.
+ *
+ * **This overwrites uncommitted work, exactly as `git checkout` does.** The
+ * caller is responsible for asking first — `changes()` answers whether there is
+ * anything to lose, and the panel that offers this has to use it. Making the
+ * operation refuse instead was the alternative and was declined: a checkout that
+ * silently does something other than what git's does is a worse surprise than
+ * one that does what its name says.
+ */
+export const checkoutBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<void> => {
+  const { checkout } = await git();
+  await checkout({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: name,
+    force: true,
+  });
+};
+
+/**
+ * Undo a commit by making another one that reverses it.
+ *
+ * **git's revert, not Phase 15's.** They are different operations and the
+ * difference is the phase's own decision: `revertCommand` undoes "scaled DB to
+ * 9" semantically, because commands carry inverses, and it lives in the editor
+ * and dies with the session. This reverses a TEXT diff and lives in the history
+ * forever. Keeping both as durable records is two accounts of what happened that
+ * have to agree, which is the sync-bug factory one layer down.
+ *
+ * `isomorphic-git` has no `revert`, so this is the operation spelled out: read
+ * the commit's parent, restore the file to what it held there, and commit that.
+ * One file, because a design is one file — the general case would need a merge.
+ */
+export const revertCommit = async (
+  workspaceId: string,
+  id: RepositoryId,
+  oid: string,
+  path: string,
+  message: string,
+  author: { name: string; email: string },
+): Promise<string | undefined> => {
+  const { readBlob, readCommit } = await git();
+  const fs = workspaceFilesystem(workspaceId);
+  const dir = repositoryRoot(id);
+
+  const { commit } = await readCommit({ fs, dir, oid });
+  const [parent] = commit.parent;
+  if (parent === undefined) return undefined;
+
+  const before = await readBlob({ fs, dir, oid: parent, filepath: path }).catch(() => undefined);
+  if (before === undefined) return undefined;
+
+  await writeFile(workspaceId, id, path, new TextDecoder().decode(before.blob));
+  return await makeCommit(workspaceId, id, message, author);
+};
