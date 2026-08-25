@@ -229,6 +229,15 @@ step that asks git "what changed" has the same trap**: Step 2's branch and check
 Step 3's bundle, must go through `changesIn` rather than reach for `statusMatrix`
 because it is shorter.
 
+**Wired 2026-08-25, and three things fell out of the deletion.** `commitDesign` took the
+command log ONLY to draft an unattended `wip:` message, so deleting the fallback made the
+parameter unreachable and the compiler said so — a Server Action stopped needing the
+history. "Checkpoint" went with it: it was the escape hatch from the debounce, and when
+every commit is deliberate there is nothing to escape. And the sync vocabulary was
+rewritten rather than renamed, because `dirty` had meant "in one tab and nowhere else"
+— a hazard — and now means "on a real disk, not yet committed", which is ordinary. It
+split into `uncommitted` and `unpushed`, two facts with two remedies.
+
 ### Step 2 — branch, revert, and the log
 
 Free once there is a repository, which is the point. The history panel reads git instead of the

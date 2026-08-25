@@ -64,6 +64,23 @@ export interface RepositoryHome {
   branch: string;
   headSha: string;
   /**
+   * Who local commits are authored as.
+   *
+   * Phase 29 settled that a commit says the USER wrote it rather than a bot,
+   * which is Phase 16's authored history translated rather than dropped. The
+   * push carries the token's identity on its own; a LOCAL commit has no token
+   * to act under, so the identity travels as a value — read from the session on
+   * the server, the way `AccountPanel` already hands the menu plain strings.
+   */
+  author: { name: string; email: string };
+  /**
+   * The workspace this repository's working copy lives in.
+   *
+   * One per signed-in person, so two accounts on one browser never share a
+   * disk.
+   */
+  workspaceId: string;
+  /**
    * The design file as the repository holds it, byte for byte.
    *
    * The seed for this design's working copy. It travels beside the parsed

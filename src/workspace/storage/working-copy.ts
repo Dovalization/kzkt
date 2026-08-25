@@ -128,6 +128,35 @@ const snapshotMessage = (branch: string): string =>
   ].join("\n");
 
 /**
+ * Record that the remote now holds this local commit's content.
+ *
+ * **It stores a LOCAL oid, and that is not a mistake.** Pushing replays commits
+ * through the provider's REST API rather than git's wire protocol — no CORS
+ * proxy, `docs/MILESTONE-32.md` — so the commit the remote ends up with has a
+ * different sha than the one here. Nothing in this product compares shas across
+ * that boundary, and what a caller actually needs to know is which local commit
+ * has been mirrored. That is the question this answers.
+ *
+ * Same ref the snapshot writes, because it is the same fact: the local commit
+ * whose content the remote has.
+ */
+export const markPushed = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+  localOid: string,
+): Promise<void> => {
+  const { writeRef } = await import("isomorphic-git");
+  await writeRef({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: remoteRef(branch),
+    value: localOid,
+    force: true,
+  });
+};
+
+/**
  * The commit this working copy believes the remote is at.
  *
  * Read off `refs/remotes/origin/<branch>`, which is where `openWorkingCopy`

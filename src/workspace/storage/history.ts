@@ -103,3 +103,18 @@ export const commits = async (
     timestamp: entry.commit.author.timestamp,
   }));
 };
+
+/**
+ * The commit the current branch points at, or `undefined` before the first one.
+ *
+ * Cheaper than reading the log for its head, and says what it wants rather than
+ * taking the first of something.
+ */
+export const head = async (workspaceId: string, id: RepositoryId): Promise<string | undefined> => {
+  const { resolveRef } = await git();
+  return await resolveRef({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: "HEAD",
+  }).catch(() => undefined);
+};

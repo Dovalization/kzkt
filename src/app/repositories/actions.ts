@@ -5,7 +5,6 @@ import { createSeedDesign } from "kzkt/design/new-design";
 import { createDefaultWorkload, WorkloadSpec } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { wipMessage } from "@/git-provider/commit-message";
 import { connectionKey } from "@/git-provider/identity";
 import { Repository } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
@@ -16,7 +15,6 @@ import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
 import type { CommitResult } from "@/git-provider/port";
 import type { Result } from "@/shared/utils/result";
-import type { HistoryEntry } from "kzkt/design/history";
 
 /**
  * Writing a design into a repository.
@@ -90,8 +88,7 @@ export async function commitDesign(
   design: unknown,
   workload: unknown,
   parentSha: string,
-  entries: HistoryEntry[],
-  message?: string,
+  message: string,
 ): Promise<Result<CommitOutcome>> {
   const parsed = Target.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
@@ -113,7 +110,7 @@ export async function commitDesign(
   const result = await found.port.writeCommit(found.repository, parsed.data.branch, {
     parentSha,
     files: [designFile(parsed.data.designPath, checkedDesign.data, checkedWorkload.data)],
-    message: message ?? wipMessage(entries),
+    message,
   });
 
   return succeed({

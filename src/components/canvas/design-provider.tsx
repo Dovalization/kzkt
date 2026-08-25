@@ -17,10 +17,10 @@ import { toast } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
 import { startAutosave } from "@/storage/design/autosave";
 
-import { createCommitter, initialSnapshot } from "./commit-sink";
 import { components, scenarios } from "./registry";
+import { bindRepository, initialSnapshot } from "./repository-binding";
 
-import type { Committer, SyncSnapshot } from "./commit-sink";
+import type { RepositoryBinding, RepositorySnapshot } from "./repository-binding";
 import type { CanvasScene } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Scenario } from "kzkt/scenario/scenario";
@@ -43,18 +43,18 @@ const DesignStoreContext = createContext<DesignStore | null>(null);
  *
  * `null` for a design that lives in Postgres, which is what the header reads to
  * decide whether there is anything to show at all — invariant 12's interim
- * clause says a design has exactly one home, so exactly one of the two sinks is
+ * clause says a design has exactly one home, so exactly one of the two save paths is
  * running and this is which.
  */
-export interface RepositorySync {
-  snapshot: SyncSnapshot;
-  /** Commit now with an authored message. Absent while the sink is starting. */
-  checkpoint: (message: string) => Promise<void>;
+export interface BoundRepository {
+  snapshot: RepositorySnapshot;
+  /** Commit the working tree and push it, with a message somebody wrote. */
+  commit: (message: string) => Promise<void>;
   draftMessage: () => DraftMessage;
   branch: string;
 }
 
-const RepositorySyncContext = createContext<RepositorySync | null>(null);
+const BoundRepositoryContext = createContext<BoundRepository | null>(null);
 
 declare global {
   interface Window {
@@ -159,8 +159,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * render state — nothing about it changes what is drawn.
    */
   const home = scene.name === "design" ? scene.design.repository : undefined;
-  const [sync, setSync] = useState(() => initialSnapshot(home?.headSha ?? ""));
-  const committer = useRef<Committer | null>(null);
+  const [repositoryAt, setRepositoryAt] = useState(() => initialSnapshot(home?.headSha ?? ""));
+  const binding = useRef<RepositoryBinding | null>(null);
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
@@ -209,7 +209,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
      * committed against, which is exactly the `stale` it just recovered from.
      */
     const movedElsewhere = repository
-      ? repository.headSha !== committer.current?.basedOn()
+      ? repository.headSha !== binding.current?.basedOn()
       : (history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0) >
         store.getState().persistedThrough;
 
@@ -228,7 +228,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // interruption is owed only when work of YOURS was at stake.
     // The committer builds its next write on what arrived, and drops whatever
     // refused before — the refusal was about a parent that is no longer ours.
-    if (repository) committer.current?.rebasedOnto(repository.headSha);
+    if (repository) binding.current?.rebasedOnto(repository.headSha);
 
     if (dropped.length > 0) {
       toast.add({
@@ -289,10 +289,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     if (readOnly) return undefined;
 
     if (scene.name === "design" && scene.design.repository) {
-      const running = createCommitter(store, scene.design.repository, setSync);
-      committer.current = running;
+      const running = bindRepository(store, scene.design.repository, setRepositoryAt);
+      binding.current = running;
       return () => {
-        committer.current = null;
+        binding.current = null;
         running.stop();
       };
     }
@@ -417,19 +417,19 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  const repositorySync: RepositorySync | null = home
+  const boundRepository: BoundRepository | null = home
     ? {
-        snapshot: sync,
-        checkpoint: async (message) => committer.current?.checkpoint(message),
+        snapshot: repositoryAt,
+        commit: async (message) => binding.current?.commit(message),
         draftMessage: () =>
-          committer.current?.draftMessage() ?? { subject: "Update design", body: "" },
+          binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         branch: home.branch,
       }
     : null;
 
   return (
     <DesignStoreContext value={store}>
-      <RepositorySyncContext value={repositorySync}>{children}</RepositorySyncContext>
+      <BoundRepositoryContext value={boundRepository}>{children}</BoundRepositoryContext>
     </DesignStoreContext>
   );
 }
@@ -440,8 +440,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
  * Nullable rather than throwing, unlike `useDesignStore`: a design without a
  * repository is an ordinary design, not a caller in the wrong place.
  */
-export function useRepositorySync(): RepositorySync | null {
-  return useContext(RepositorySyncContext);
+export function useRepositoryBinding(): BoundRepository | null {
+  return useContext(BoundRepositoryContext);
 }
 
 export function useDesignStore(): DesignStore {

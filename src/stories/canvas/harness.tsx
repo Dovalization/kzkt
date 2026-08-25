@@ -190,6 +190,8 @@ export const repositoryDesignScene = (): CanvasScene => {
         // clean — a hand-written literal would drift from the fixture and show
         // a diff the story never made.
         text: toDesignText(toDesignDocument(scene.design.design, scene.design.workload)),
+        workspaceId: "story",
+        author: { name: "Ada Lovelace", email: "ada@example.com" },
       },
     },
   };
