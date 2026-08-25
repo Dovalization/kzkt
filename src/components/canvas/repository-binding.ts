@@ -1,5 +1,5 @@
-import { toDesignDocument } from "kzkt/design/format/document";
-import { toDesignText } from "kzkt/design/format/text";
+import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
 import { commitDesign } from "@/app/repositories/actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
@@ -11,7 +11,7 @@ import {
 } from "@/workspace/local-repository-state";
 import { commit, head } from "@/workspace/storage/history";
 import { markPushed, openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
-import { changes, writeFile } from "@/workspace/storage/working-tree";
+import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
@@ -139,6 +139,19 @@ export const bindRepository = (
     return toDesignText(toDesignDocument(design, workload));
   };
 
+  /** The document a working-tree file holds, or nothing when it does not parse. */
+  const adopt = (text: string) => {
+    try {
+      const parsed = parseDesignText(text);
+      return {
+        design: fromDesignDocument(parsed.document),
+        workload: workloadFrom(parsed.document),
+      };
+    } catch {
+      return undefined;
+    }
+  };
+
   const publish = (over: Partial<typeof at> = {}) => {
     Object.assign(at, over);
     report({
@@ -187,13 +200,42 @@ export const bindRepository = (
     return queue.tail;
   };
 
+  /**
+   * Open the working copy, and let it WIN.
+   *
+   * **This wrote the store over the working tree until 2026-08-25, and the
+   * comment defending it was wrong.** It reasoned that the store might be ahead
+   * of the remote after a rebase, so the first write should be unconditional —
+   * which protected a rare case by destroying the common one. On a reload the
+   * store is seeded from the SERVER's copy of the design, so writing it over
+   * the tree silently discarded every uncommitted edit, and the indicator then
+   * reported "Pushed" over work that no longer existed. Found by editing a real
+   * design and reloading; no test had it, because `fake-indexeddb` cannot model
+   * a reload.
+   *
+   * A working copy that survives a reload IS the phase (`docs/MILESTONE-32.md`,
+   * step 0), and surviving means the tree is what you get back. So the file is
+   * read first and the store adopts it whenever it differs. The remote's bytes
+   * only ever seed a tree that does not exist yet, which is what
+   * `openWorkingCopy` already did and the only thing it was ever for.
+   */
   const ready = enqueue(async () => {
     await openWorkingCopy(workspaceId, repositoryId, branch, [
       { path: designPath, text: home.text },
     ]);
-    // Unconditional rather than skipped as redundant: the store may already
-    // differ from what the remote had, if a refresh rebased before this ran.
-    await writeFile(workspaceId, repositoryId, designPath, textOf());
+
+    const onDisk = await readFile(workspaceId, repositoryId, designPath);
+    if (onDisk === textOf()) {
+      await refresh();
+      return;
+    }
+
+    const adopted = adopt(onDisk);
+    // A tree we cannot parse is not a tree to trust, and refusing to touch it
+    // is the conservative end: the file stays exactly as it is, and the board
+    // shows what the server sent rather than silently rewriting somebody's
+    // bytes with our reading of them.
+    if (adopted) store.getState().load(adopted.design, adopted.workload);
     await refresh();
   });
 

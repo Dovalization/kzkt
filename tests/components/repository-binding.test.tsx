@@ -12,7 +12,8 @@ vi.mock("@/app/repositories/actions", () => ({
   commitDesign: (...args: unknown[]) => commitDesign(...args),
 }));
 
-import { bindRepository } from "@/components/canvas/repository-binding";
+import { bindRepository, repositoryIdFor } from "@/components/canvas/repository-binding";
+import { readFile } from "@/workspace/storage/working-tree";
 
 import type { RepositorySnapshot } from "@/components/canvas/repository-binding";
 
@@ -153,5 +154,41 @@ describe("binding a design to its repository", () => {
       HOME.headSha,
       "raise checkout capacity",
     );
+  });
+});
+
+describe("reopening a design that has uncommitted work", () => {
+  beforeEach(() => {
+    commitDesign.mockReset();
+    commitDesign.mockResolvedValue({ success: true, data: pushed });
+  });
+
+  it("keeps the working tree rather than writing the remote's copy over it", async () => {
+    // A RELOAD, as far as anything here can model one: the working copy
+    // survives, and a second binding arrives with a store seeded from the
+    // server — which is what the provider does on mount, because the scene
+    // comes from the remote.
+    const first = await bound();
+    const { store, nodeId, home } = first;
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scaled it to 9");
+    await vi.waitFor(() => expect(first.seen.at(-1)?.state).toBe("uncommitted"));
+    first.binding.stop();
+
+    const reopened = createDesignStore(
+      createSeedDesign(() => crypto.randomUUID()),
+      createDefaultWorkload(nodeId),
+    );
+    const seen: RepositorySnapshot[] = [];
+    const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }));
+    await binding.ready;
+
+    // The edit is still there and still uncommitted. Writing the store over the
+    // tree here is what silently destroyed uncommitted work, and reported
+    // "Pushed" over it afterwards.
+    expect(await readFile(home.workspaceId, repositoryIdFor(home), home.designPath)).toContain(
+      "replicas: 9",
+    );
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    binding.stop();
   });
 });
