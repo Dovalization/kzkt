@@ -17,7 +17,7 @@ import type { Command, HistoryEntry } from "./history";
 import type { ComponentDef } from "kzkt/registry/component";
 import type { WorkloadSpec } from "kzkt/simulation/workload";
 
-/** Declared rather than imported: `design/storage/history.ts` is `server-only`. */
+/** Declared rather than imported: `src/storage/design/history.ts` is `server-only`. */
 export type PersistedRow = Pick<PersistedCommand, "logPosition" | "createdAt">;
 
 export interface PersistedCommand {
@@ -165,7 +165,7 @@ export interface DesignSeed {
  *
  * `snapshot` holds the design AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. **The persisted log
- * uses the opposite convention** (`design/storage/history.ts`); reading either
+ * uses the opposite convention** (`src/storage/design/history.ts`); reading either
  * the wrong way puts every replayed design one command behind.
  *
  * `basePosition` is the floor — anything earlier is outside the window this

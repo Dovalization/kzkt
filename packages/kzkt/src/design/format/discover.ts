@@ -19,7 +19,7 @@
  * `.design.yaml` reads as what the file is, where a `.kzkt.yaml` would read as
  * branding — and every editor and schema-mapping already keys off `.yaml`, so
  * the part in front is a name rather than a format nobody handles. It replaced
- * a fixed `design.yaml` inside a directory when a design stopped needing
+ * a fixed design.yaml inside a directory when a design stopped needing
  * sidecars to keep together. `docs/MILESTONE-31.5.md`.
  */
 export const DESIGN_EXTENSION = ".design.yaml";

@@ -232,7 +232,12 @@ function walkSourceFiles(repoRoot: string, roots: string[]): SourceFile[] {
 }
 
 function sourceFilesForOptions(repoRoot: string, paths: string[]): SourceFile[] {
-  if (paths.length === 0) return walkSourceFiles(repoRoot, ["src"]);
+  // BOTH trees, and the default was `src` alone until 2026-08-25 — so
+  // `pnpm check` reported "No code-style findings" while fifteen errors sat in
+  // the engine, which is the half that ships publicly under Apache-2.0. A
+  // default that silently covers less than the repo is the "glob that matches
+  // nothing" failure wearing a different hat.
+  if (paths.length === 0) return walkSourceFiles(repoRoot, ["src", "packages/kzkt/src"]);
 
   return paths
     .map((inputPath) => path.resolve(repoRoot, inputPath))
@@ -1170,6 +1175,12 @@ function narrationCommentFindings(file: SourceFile): Finding[] {
     const comment = /^\s*\/\/\s*(.+?)\s*$/.exec(line)?.[1];
     if (comment === undefined) return [];
 
+    // A section BANNER is structural, not explanatory, so "it restates the line
+    // below" is not a claim about it — `// ── SARIF ──` above `SARIF_LEVEL`
+    // labels a region of the file and would collide with whatever declaration
+    // happens to sit first in it.
+    if (/^[─=—-]{2,}/.test(comment) || /[─=—-]{2,}\s*$/.test(comment)) return [];
+
     const commentWords = significantWords(comment);
     if (commentWords.length === 0 || commentWords.length > NARRATION_WORD_BUDGET) return [];
 
@@ -1641,6 +1652,14 @@ function commentPathResolves(
   // Routes (`/designs`) and scoped packages carry characters this does not
   // admit, so they never reach the resolution below.
   if (!PATH_SHAPED.test(aliased)) return undefined;
+
+  // An EXTENSION is not a path. `.design.yaml` names the format's own suffix
+  // (`docs/FORMAT.md` §2) and `.yaml` names what editors key off — neither is a
+  // file anyone could grep for, and the rule's whole premise is that a reader
+  // greps what it points at. A leading dot with no slash is the shape: a real
+  // dotfile reference in this repo is written with its directory
+  // (`.github/workflows/design.yml`).
+  if (aliased.startsWith(".") && !aliased.includes("/")) return undefined;
 
   const path = aliased.replace(/\/$/, "");
   const head = path.split("/")[0] ?? "";

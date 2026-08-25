@@ -41,7 +41,7 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  * not part of the `Design`, and it is not: `fromDesignDocument` produces a
  * design with no workload in it and `workloadFrom` is a separate door.
  * Invariant 5 says deleting the layout leaves a valid design, and it does: no
- * `layout:` key says exactly what no `layout.yaml` said. A file is a container,
+ * `layout:` key says exactly what no layout.yaml said. A file is a container,
  * and using a model invariant to justify a file boundary was a category error.
  * `docs/MILESTONE-31.5.md`.
  */

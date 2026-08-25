@@ -10,8 +10,13 @@ import type { SolveInput } from "kzkt/simulation/output";
  * Here beside `slo.ts` and `findings-gate.ts` rather than with the code that
  * stores it: those three are what a scenario MEANS — what it grades, what it
  * withholds, and what finishing one produces — and none of them cares where the
- * bytes end up. `lib/attempts.ts` is the half that knows about IndexedDB, and
- * it takes a slot string without knowing a scenario exists.
+ * bytes end up. `src/storage/design/designs.ts` is the half that knows where
+ * they go, and it takes a design without knowing a scenario exists.
+ *
+ * That sentence named lib/attempts.ts and IndexedDB until 2026-08-25, which
+ * had been wrong since Phase 9 removed browser storage and Phase 26 made an
+ * attempt an ordinary `Design` row — the split it describes survived both
+ * moves, so only the address was stale.
  *
  * An attempt is a design, never a result.
  *

@@ -9,7 +9,7 @@
  *
  * **It does not name the FILE, and used to.** The format layer never knows a
  * path — it is handed text — so the file it named was the constant
- * `design.yaml`, which every caller then printed a second time in front of a
+ * design.yaml, which every caller then printed a second time in front of a
  * path it actually knew. The one consumer that read the field instead of the
  * message put that constant into a SARIF location, so a stranger's annotation
  * pointed at a file at the repository root rather than at their design.

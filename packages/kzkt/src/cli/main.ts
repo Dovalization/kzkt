@@ -224,17 +224,17 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
   if (outcomes.some((outcome) => outcome.kind === "unsupported")) return UNUSABLE;
 
   const blocking = BLOCKS_AT[failOn];
-  const blocked =
+  const isBlocking =
     report.rejected.length > 0 ||
     // Ignored rules are still REPORTED — a team turns the gate on, sees
     // everything, and blocks only on what they agreed to block on.
     report.annotations.some((each) => blocking.has(each.severity) && !ignored.has(each.ruleId));
 
-  return blocked ? FOUND : OK;
+  return isBlocking ? FOUND : OK;
 };
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
-  const checking = args.flags.get("check") === true || args.flags.get("check") === "true";
+  const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = sourcesFor(root, args.paths);
   const changed: string[] = [];
 
@@ -248,18 +248,18 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
 
     if (formatted === source.designText) return;
     changed.push(source.design.designPath);
-    if (!checking) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
+    if (!isCheckOnly) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
   });
 
   if (changed.length === 0) {
-    write(checking ? "Every design is already in canonical form.\n" : "Nothing to rewrite.\n");
+    write(isCheckOnly ? "Every design is already in canonical form.\n" : "Nothing to rewrite.\n");
     return OK;
   }
 
   write(
-    `${checking ? "Not in canonical form" : "Rewrote"}:\n${changed.map((path) => `  ${path}`).join("\n")}\n`,
+    `${isCheckOnly ? "Not in canonical form" : "Rewrote"}:\n${changed.map((path) => `  ${path}`).join("\n")}\n`,
   );
-  return checking ? FOUND : OK;
+  return isCheckOnly ? FOUND : OK;
 };
 
 export function run(argv: readonly string[], write: (text: string) => void): number {

@@ -11,7 +11,7 @@ import { z } from "zod";
  * once. `WorkloadSpec.profiles` already means exactly this, so `gateProfiles`
  * names profiles rather than inventing a second way to say a number.
  *
- * `.config` in the name is deliberate: a bare `kzkt.yaml` sitting near the
+ * `.config` in the name is deliberate: a bare kzkt.yaml sitting near the
  * `kzkt/` directories the format creates is ambiguity nobody needs.
  */
 
