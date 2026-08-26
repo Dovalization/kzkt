@@ -365,9 +365,9 @@ body {
      refuses to shrink under it, and the canvas would set a floor the column
      could not go below. */
   grid-template-columns: minmax(0, 1fr);
-  /* The traffic bar and the timeline are both `auto`, sized by their own
-     content; the board takes what is left. */
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* The traffic bar, the timeline and the status bar are all `auto`, sized by
+     their own content; the board takes what is left. */
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   height: 100%;
   /* Fill the column under the header. */
   flex: 1;

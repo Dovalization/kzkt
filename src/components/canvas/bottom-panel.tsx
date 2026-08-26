@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import { ChevronDown } from "lucide-react";
 
@@ -31,6 +31,69 @@ import type { ReactNode } from "react";
 /** Which tab is showing. Local to the session — see `BottomPanel`. */
 type TabId = "issues" | "timeline";
 
+interface TabButtonProps {
+  tab: TabDefinition;
+  isActive: boolean;
+  onSelect: () => void;
+}
+
+interface BottomPanelProviderProps {
+  children: ReactNode;
+}
+
+interface BottomPanelState {
+  activeId: TabId;
+  /** Pick a tab, opening the panel if it was collapsed. */
+  select: (id: TabId) => void;
+}
+
+const BottomPanelContext = createContext<BottomPanelState | null>(null);
+
+/**
+ * Which tab the panel is on, and how to change it.
+ *
+ * Lifted out of the panel because the status bar's issue count is the same
+ * control an editor puts in the same place: pressing it opens Problems. Without
+ * this the count would be a number that looks pressable and is not, which is
+ * worse than no count.
+ *
+ * The state stays session-only and unpersisted, exactly as it was — this moves
+ * WHERE it lives, not how long it lasts.
+ */
+export function useBottomPanel(): BottomPanelState {
+  const state = useContext(BottomPanelContext);
+  if (!state) throw new Error("useBottomPanel must be called inside <BottomPanelProvider>");
+  return state;
+}
+
+export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
+  const [activeId, setActiveId] = useState<TabId>("timeline");
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const value = useMemo<BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void }>(
+    () => ({
+      activeId,
+      isCollapsed,
+      // Picking a tab also opens the panel: pressing one while collapsed and
+      // getting nothing back reads as a dead control.
+      select: (id: TabId) => {
+        setActiveId(id);
+        setIsCollapsed(false);
+      },
+      toggleCollapsed: () => {
+        setIsCollapsed((collapsed) => !collapsed);
+      },
+    }),
+    [activeId, isCollapsed],
+  );
+
+  return <BottomPanelContext value={value}>{children}</BottomPanelContext>;
+}
+
+/** The panel's own slice, which is the tab state plus whether it is open. */
+const usePanelShell = () =>
+  useBottomPanel() as BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void };
+
 interface TabDefinition {
   id: TabId;
   label: string;
@@ -52,27 +115,9 @@ interface TabDefinition {
  * Session-only, and not persisted. Which tab you were on is not worth a write,
  * and reloading into the arrival state is the more predictable of the two.
  */
-interface TabButtonProps {
-  tab: TabDefinition;
-  isActive: boolean;
-  onSelect: () => void;
-}
-
 export function BottomPanel() {
   const findings = useFindings();
-  const [activeId, setActiveId] = useState<TabId>("timeline");
-  const [isCollapsed, setIsCollapsed] = useState(false);
-
-  // Picking a tab also opens the panel: pressing one while collapsed and
-  // getting nothing back reads as a dead control.
-  const select = (id: TabId) => {
-    setActiveId(id);
-    setIsCollapsed(false);
-  };
-
-  const toggleCollapsed = () => {
-    setIsCollapsed(!isCollapsed);
-  };
+  const { activeId, select, isCollapsed, toggleCollapsed } = usePanelShell();
 
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },

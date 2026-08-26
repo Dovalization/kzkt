@@ -5,7 +5,6 @@ import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
-import { RepositoryIndicator } from "@/components/canvas/repository-indicator";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 
@@ -94,11 +93,10 @@ export function WorkspaceHeader({ account, share, history, readOnly }: Workspace
       {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
 
       <div className="ml-auto flex items-center gap-2">
-        {/* Renders nothing for a design that lives in Postgres, which is
-            invariant 12's interim clause showing up as an absent component
-            rather than as a rule somebody has to remember. */}
-        <RepositoryIndicator />
-
+        {/* Where the design stands with its repository is NOT here any more.
+            It is a status bar along the bottom, where an editor puts it and
+            where a branch name and a `*` say more than a sentence did.
+            `status-bar.tsx` */}
         <>{history}</>
 
         {/* A viewer sees why they can't edit; an owner/editor sees who else

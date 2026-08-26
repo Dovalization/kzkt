@@ -14,7 +14,6 @@ import type { Repository } from "@/git-provider/repository";
  * serverless function and what makes the CLI — which DOES have a disk — a
  * different program rather than a subset of this one.
  */
-
 /** A repository the caller may read, as the provider describes it. */
 export interface RepositorySnapshot {
   repository: Repository;

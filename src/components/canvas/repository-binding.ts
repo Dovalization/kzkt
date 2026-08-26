@@ -65,8 +65,16 @@ export interface LocalRepositorySnapshot {
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
   droppedOnRebase: number;
-  /** The remote commit the next push builds on. Moves with every push. */
-  basedOn: string;
+  /**
+   * The remote commit the branch HEAD is on was last seen at.
+   *
+   * **The branch HEAD is on, not the one the page was rendered for.** The
+   * status bar names both side by side, so a sha about the default branch
+   * sitting beside `sale-prep-2026` is a contradiction a reader can see. The
+   * `openedAt`-scoped value survives as `basedOn()`, which is a different
+   * question — whether a refresh brought a head this client has not built on.
+   */
+  remoteSha: string;
   /**
    * How many commits are here and nowhere else.
    *
@@ -94,7 +102,7 @@ export const initialSnapshot = (headSha: string, branch: string): LocalRepositor
   changes: [],
   droppedOnRebase: 0,
   unpushed: 0,
-  basedOn: headSha,
+  remoteSha: headSha,
   failure: undefined,
 });
 
@@ -216,6 +224,7 @@ export const bindRepository = (
    */
   const at = {
     ...initialSnapshot(home.headSha, home.branch),
+    basedOn: home.headSha,
     lastPush: undefined as PushStatus | undefined,
     isPushing: false,
     hasUnpushedCommits: false,
@@ -254,7 +263,7 @@ export const bindRepository = (
       branch: at.branch,
       droppedOnRebase: at.droppedOnRebase,
       unpushed: at.unpushed,
-      basedOn: at.basedOn,
+      remoteSha: at.remoteSha,
       failure: at.failure,
     });
   };
@@ -288,6 +297,9 @@ export const bindRepository = (
       branches: allBranches,
       branch: current,
       hasUnpushedCommits,
+      // The commit the branch you are ON was last seen at, which is what the
+      // status bar prints beside its name.
+      remoteSha: (await readRemoteSha(workspaceId, repositoryId, current)) ?? at.remoteSha,
       // Counted only when there is something to count. The comparison above is
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.

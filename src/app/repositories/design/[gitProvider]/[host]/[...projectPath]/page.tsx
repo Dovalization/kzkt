@@ -177,7 +177,10 @@ export default async function RepositoryDesignPage({
               }),
         },
       }}
-      share={<ProvenanceNote provenance={opened.provenance} path={designPath} commit={head} />}
+      // The status bar's right-hand end, not the share slot it used to borrow:
+      // a repo-backed design has no share panel, and putting one node in
+      // another's prop made the header's layout the reason it worked.
+      provenance={<ProvenanceNote provenance={opened.provenance} />}
     />
   );
 }

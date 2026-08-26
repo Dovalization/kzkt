@@ -23,35 +23,26 @@ import type { Provenance } from "@/git-provider/provenance";
 
 interface ProvenanceNoteProps {
   provenance: Provenance;
-  path: string;
-  /** The commit this was read at. Absent when the ref would not resolve. */
-  commit: string | undefined;
 }
 
-export function ProvenanceNote({ provenance, path, commit }: ProvenanceNoteProps) {
+/**
+ * **Neither the file's PATH nor its COMMIT is here any more**, and they left
+ * for different reasons. The path named the one thing on screen that was never
+ * in question — you opened this design, so you know which one it is. The commit
+ * is still shown, by `CommitItem`, because only the client knows which BRANCH
+ * you are on: this component is server-rendered for the default branch, so its
+ * sha sat beside a branch name it was not about.
+ *
+ * What is left is the half the client cannot know, which is why this is still
+ * server-rendered at all.
+ */
+export function ProvenanceNote({ provenance }: ProvenanceNoteProps) {
+  if (!isNoteworthy(provenance)) return null;
+
   const writer = foreignWriter(provenance.writtenBy);
-
-  /*
-   * Seven characters, which is git's own abbreviation and is what a person
-   * recognises from a log. The full forty is unreadable in a header and says
-   * nothing more to a reader who is going to compare it by eye.
-   */
-  const shortCommit = commit?.slice(0, 7);
-
-  const where = (
-    <span className="flex items-center gap-2">
-      <span className="font-mono text-sm text-muted-foreground-subtle">{path}</span>
-      {shortCommit && (
-        <span className="font-mono text-sm text-muted-foreground-subtle">@{shortCommit}</span>
-      )}
-    </span>
-  );
-
-  if (!isNoteworthy(provenance)) return where;
 
   return (
     <span className="flex items-center gap-2">
-      {where}
       {writer && <Badge variant="outline">Written by {writer}</Badge>}
       {provenance.migratedFrom !== undefined && (
         <Badge variant="outline">Migrated from v{provenance.migratedFrom}</Badge>

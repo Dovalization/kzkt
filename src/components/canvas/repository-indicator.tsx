@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
-import { GitCommitVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, GitBranch, TriangleAlert } from "lucide-react";
 
 import { useRepositoryBinding } from "@/components/canvas/design-provider";
+import { StatusItem } from "@/components/canvas/status-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,12 +22,24 @@ import type { LocalRepositoryState } from "@/workspace/local-repository-state";
 import type { ChangeKind } from "@/workspace/status";
 
 /**
- * Where this design stands with its repository, and the button that settles it.
+ * Where this design stands with its repository, and the controls that settle it.
  *
- * **This is what pays for a thirty-second commit window.** At half a second
- * nobody needed telling; at thirty, a person who cannot see the difference
- * between "committed" and "not yet" reloads the page to check, and a tool
- * people reload to check on is a tool they do not trust.
+ * **Three items in an editor's status bar**, and the shape is borrowed on
+ * purpose: the branch with a `*` when the tree is dirty, an arrow with a count
+ * when work has not travelled, and — only when something is actually wrong —
+ * the words to say what. Anyone who has used an editor reads the first two
+ * without being told. `docs/MILESTONE-33.md`
+ *
+ * **It was a sentence in the header, and the sentence said less.** "Only on
+ * this device" is seven states collapsed into one label, so the two axes Phase
+ * 32 split apart — is it committed, has it travelled — arrived back at the
+ * reader fused: a design with uncommitted edits AND an unpushed commit read as
+ * "Uncommitted" and the unpushed commit was invisible behind it. A `*` and an
+ * `↑1` are two marks for two facts, in the space the sentence took.
+ *
+ * The word survives for the two states that need it. `needsAttention` is the
+ * existing answer to which those are, and everything below it stays quiet —
+ * `docs/DESIGN.md`'s "advisory must not nag", applied to the chrome.
  *
  * Absent entirely for a design that lives in Postgres — `useRepositoryBinding`
  * answers `null` there, which is invariant 12's interim clause showing up as a
@@ -104,6 +117,13 @@ const toneClass = (state: LocalRepositoryState): string | undefined => {
   const tone = TONE[state];
   return tone === undefined ? undefined : TEXT_TONE[tone];
 };
+
+interface TravelStateProps {
+  state: LocalRepositoryState;
+  unpushed: number;
+  isPushing: boolean;
+  onPush: () => void;
+}
 
 export function RepositoryIndicator() {
   const repository = useRepositoryBinding();
@@ -205,30 +225,30 @@ export function RepositoryIndicator() {
 
   return (
     <Popover open={draft !== null} onOpenChange={toggle}>
+      {/*
+        The branch, with a `*` for a tree that differs from its last commit.
+
+        Not a word, and not a count: an editor has taught everyone this mark
+        already, and the whole of what it says is "there is something here you
+        have not committed" — which is exactly the state's own meaning. Pressing
+        it opens the thing that resolves it.
+      */}
       <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="sm"
-            // The branch is on the control rather than beside it: it is the
-            // answer to "committed WHERE", which is the question somebody has
-            // the moment they notice this is not Postgres.
-            aria-label={`${LABEL[state]} — ${branch}`}
-          />
-        }
+        render={<StatusItem aria-label={`${LABEL[state]} — ${branch}`} onClick={() => undefined} />}
       >
-        {state === "pushing" ? (
-          <Spinner aria-hidden data-icon="inline-start" />
-        ) : (
-          <GitCommitVertical aria-hidden data-icon="inline-start" className={toneClass(state)} />
-        )}
-        <span className={needsAttention(state) ? toneClass(state) : undefined}>{LABEL[state]}</span>
+        <GitBranch aria-hidden className="size-3.5 text-muted-foreground" />
+        <span>
+          {branch}
+          {changes.length > 0 && "*"}
+        </span>
       </PopoverTrigger>
+
+      <TravelState state={state} unpushed={unpushed} onPush={onPush} isPushing={isPushing} />
 
       {/* Named for the same reason `legend-popover` is: Base UI renders a
           `role="dialog"`, and axe fails one with no accessible name. Caught
           by the story suite rather than by review. */}
-      <PopoverContent aria-label="Commit" align="end" className="flex w-80 flex-col gap-2 p-3">
+      <PopoverContent aria-label="Commit" align="start" className="flex w-80 flex-col gap-2 p-3">
         <p className="text-sm font-medium">Commit</p>
         <p className="text-sm leading-snug text-muted-foreground">
           Commits everything now, under a message you write, on{" "}
@@ -397,4 +417,84 @@ export function RepositoryIndicator() {
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * Whether the work has travelled — the other half of the branch item.
+ *
+ * **Two facts, two marks.** `*` says the tree differs from its last commit;
+ * this says the commits differ from the remote. They were one label before, so
+ * a design with both read as "Uncommitted" and the unpushed commit was
+ * invisible behind it. `docs/MILESTONE-33.md`
+ *
+ * **Silent when there is nothing to say**, which an editor's own sync item is
+ * not — it shows a glyph permanently, and pressing it fetches. There is nothing
+ * to fetch here that a refresh does not already bring, so a permanent control
+ * would be chrome that looks like a control. `docs/DESIGN.md`'s rule about
+ * advisories applies to the frame as much as to findings.
+ *
+ * The words come back for the two states somebody has to act on, and
+ * `needsAttention` is where this codebase already decides which those are.
+ */
+function TravelState({ state, unpushed, isPushing, onPush }: TravelStateProps) {
+  if (needsAttention(state)) {
+    return (
+      <StatusItem className={toneClass(state)} onClick={onPush} aria-label={LABEL[state]}>
+        <TriangleAlert aria-hidden className="size-3.5" />
+        {LABEL[state]}
+      </StatusItem>
+    );
+  }
+
+  if (isPushing || state === "pushing") {
+    return (
+      <StatusItem className="text-muted-foreground">
+        <Spinner aria-hidden className="size-3.5" />
+        Pushing
+      </StatusItem>
+    );
+  }
+
+  if (state === "behind") {
+    return (
+      <StatusItem className={toneClass(state)} aria-label="The branch moved on the remote">
+        <ArrowDown aria-hidden className="size-3.5" />
+      </StatusItem>
+    );
+  }
+
+  if (unpushed === 0) return null;
+
+  return (
+    <StatusItem
+      onClick={onPush}
+      className={toneClass(state)}
+      aria-label={`Push ${unpushed.toString()} ${unpushed === 1 ? "commit" : "commits"}`}
+    >
+      <ArrowUp aria-hidden className="size-3.5" />
+      {unpushed}
+    </StatusItem>
+  );
+}
+
+/**
+ * The commit the current branch was last seen at on the remote.
+ *
+ * **Beside the branch name rather than in it**, which is `branch @ commit` —
+ * the shape a git user reads without being told. It follows HEAD, so a design
+ * on `sale-prep-2026` shows that branch's commit and not the default branch's.
+ * The server-rendered one did the latter, which nobody could see until the bar
+ * printed both.
+ *
+ * Seven characters, git's own abbreviation. The full forty says nothing more to
+ * a reader who is going to compare it by eye.
+ */
+export function CommitItem() {
+  const repository = useRepositoryBinding();
+  if (!repository) return null;
+
+  const { remoteSha } = repository.snapshot;
+  if (remoteSha === "") return null;
+
+  return <StatusItem className="text-muted-foreground-subtle">@{remoteSha.slice(0, 7)}</StatusItem>;
 }

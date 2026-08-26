@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
 
-import { BottomPanel } from "./bottom-panel";
+import { BottomPanel, BottomPanelProvider } from "./bottom-panel";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
 import { InspectorToggle } from "./inspector-toggle";
+import { StatusBar } from "./status-bar";
 import { TrafficBar } from "./traffic-bar";
 import { WorkspaceHeader } from "./workspace-header";
 
@@ -47,6 +48,13 @@ interface WorkspaceProps {
    * gated; authorship is, and the query withholds that.
    */
   history?: ReactNode;
+  /**
+   * What the file says about itself — the commit it was read at, and any mark
+   * on how it was written. Server-rendered and handed through like `account`,
+   * and shown at the right-hand end of the status bar, which is where an editor
+   * puts facts about the thing you are looking at.
+   */
+  provenance?: ReactNode;
   /** Threaded to `CanvasProviders` — see `DesignStoreState.readOnly`. */
   readOnly?: boolean;
 }
@@ -64,7 +72,14 @@ const SIDEBAR_STYLE = {
   "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
 } as CSSProperties;
 
-export function Workspace({ account, scene, share, history, readOnly = false }: WorkspaceProps) {
+export function Workspace({
+  account,
+  scene,
+  share,
+  history,
+  provenance,
+  readOnly = false,
+}: WorkspaceProps) {
   return (
     <CanvasProviders scene={scene} readOnly={readOnly}>
       {/*
@@ -79,11 +94,14 @@ export function Workspace({ account, scene, share, history, readOnly = false }: 
       <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
         <WorkspaceHeader account={account} share={share} history={history} readOnly={readOnly} />
 
-        <div className="workspace">
-          <TrafficBar />
-          <Board />
+        {/* The panel's tab state is shared with the status bar, whose issue
+            count opens it — the same control an editor puts in the same place. */}
+        <BottomPanelProvider>
+          <div className="workspace">
+            <TrafficBar />
+            <Board />
 
-          {/*
+            {/*
             A child of the grid, and placed into the board's own cell by
             `globals.css` — which is what makes it overlay the canvas without
             reaching the traffic bar above it or the timeline below.
@@ -103,29 +121,31 @@ export function Workspace({ account, scene, share, history, readOnly = false }: 
             needed: both are single-value Tailwind groups, so the merge drops
             the defaults outright instead of leaving two rules to fight.
           */}
-          <Sidebar
-            side="right"
-            variant="floating"
-            collapsible="offcanvas"
-            className="absolute h-full"
-          >
-            {/* Outside the scrolling region below, so it stays put rather
+            <Sidebar
+              side="right"
+              variant="floating"
+              collapsible="offcanvas"
+              className="absolute h-full"
+            >
+              {/* Outside the scrolling region below, so it stays put rather
                 than scrolling away with the fields. */}
-            <InspectorToggle />
+              <InspectorToggle />
 
-            {/*
+              {/*
               One scrolling region: the findings left the sidebar for the
               traffic bar and then, in Phase 18, for the panel at the bottom.
               `min-h-0` is still what lets it shrink below its content instead
               of growing the panel.
             */}
-            <SidebarContent className="min-h-0 overflow-y-auto">
-              <Inspector />
-            </SidebarContent>
-          </Sidebar>
+              <SidebarContent className="min-h-0 overflow-y-auto">
+                <Inspector />
+              </SidebarContent>
+            </Sidebar>
 
-          <BottomPanel />
-        </div>
+            <BottomPanel />
+            <StatusBar provenance={provenance} />
+          </div>
+        </BottomPanelProvider>
       </SidebarProvider>
     </CanvasProviders>
   );
