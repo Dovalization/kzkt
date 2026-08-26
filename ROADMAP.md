@@ -1472,8 +1472,20 @@ nothing reading it.
 The rest is a pass: a commit popover that is six controls in a column with a paragraph each and
 the app's only raw `<select>` in it; three doors to "my designs" that require knowing which
 question you are asking before you can ask it; a workspace surface that states "No remote"
-loudly on a page with no control that resolves it. Four steps — the panel, the commit surface,
-one door, and the surfaces themselves.
+loudly on a page with no control that resolves it.
+
+**Scoped in a gate interview, and the answers make one shape rather than seven fixes: the
+bottom panel is where git is read and written, and the status bar is an indicator.** Committing
+moves to a Changes tab beside Issues and Commits; the status bar keeps its marks and loses its
+controls. **The Timeline goes** — git already names exactly two states, committed and not, and a
+session log is a third account of the same thing, which `docs/MILESTONE-32.md` refused by name.
+Undo is untouched; what goes is a view of it. `/designs` becomes the one door and `/workspace`
+redirects to it. A commit's diff is structural AND solved, which reinstates what Phase 19
+deleted — that went because nothing wrote it, and something writes it now.
+
+The persisted `design_history` stays, and goes at Phase 35 with the table it reads: it is not a
+git surface, and deleting it now would take the only history the only designs that have one
+have.
 
 ### Phase 33 — the workspace: several repos, and push
 

@@ -84,59 +84,148 @@ No title in the tab until it resolves, and nothing in the header links back to t
 `ProvenanceNote` renders "Written by X" / "Migrated from vN" badges at the right-hand end of
 the status bar, beside `@sha`, with nothing saying what they are about.
 
+## Decided in the gate interview, 2026-08-26
+
+Seven answers, and together they make one shape rather than seven fixes: **the bottom panel is
+where git is read and written, and the status bar is an indicator.** Everything below follows
+from that.
+
+### Committing moves to a Changes tab
+
+The popover was 320px wide, which is why every control there carries a paragraph instead of
+room. The bottom panel already has tabs and the board's full width.
+
+The status bar stops being a control at all. Every item on it opens the tab — the branch, the
+arrow, the counts — and what it shows is state.
+
+### Everything git-writing lives in that tab
+
+Not split across a branch picker on the status bar and a menu in the panel: one place. A branch
+row at the top, the message and the changed files below it, and a `⋯` menu carrying the
+repository-level actions — publish, bundle.
+
+The branch switcher becomes `ui/select.tsx` and appears whether or not there is a second
+branch, because "which branch am I on" is a question with one answer and it should have one
+place. The app's only raw `<select>` goes with it.
+
+### The Timeline goes, and Commits is the history
+
+**Asked as "do both survive" and answered, then reversed within the same conversation — the
+reversal is the better answer and this is the record of it.** Both-tabs was chosen first; what
+settled it was noticing there are already exactly two states and git names them:
+
+> Work that is committed is in the log. Work that is not is in the working tree.
+
+A Timeline of the session's command log is a third account of the same thing, and
+`docs/MILESTONE-32.md` refused a third account by name — "two accounts of what happened that
+have to agree, which is the sync-bug factory one layer down". Uncommitted edits already have a
+surface, and it is the Changes tab.
+
+**Undo does not go.** The command log stays exactly what Phase 32 made it — the session's undo
+stack, on the keyboard, dying with the tab — and it still drafts commit messages, which is only
+possible because commands are semantic. What goes is a VIEW of it.
+
+**Postgres designs keep their Timeline** until Phase 35 removes them. It reads `design_history`,
+which is Phase 16's persisted, authored log, and deleting a working surface one phase before the
+table under it goes is a phase early. So the panel is `Issues · Changes · Commits` for a
+repository-backed design and `Issues · Timeline` for a Postgres one — which is the same rule
+that already decides whether a status bar renders at all.
+
+### The persisted history stays, and this is where it is written down
+
+Asked immediately after the Timeline went, and it is the right question: if git names the two
+states, what is `design_history` doing? Phase 16's persisted, authored log, its paging, and the
+owner revert that is itself a `Command` — 750 lines across `history-panel.tsx` and
+`history-timeline.tsx`, reached from a header button.
+
+**It is not a git surface, and that is the answer.** It reads a Postgres table, for designs that
+live in Postgres, and the route for a repository-backed design already does not pass it. So
+there is nothing here for this phase to make consistent: it is already absent everywhere git is.
+
+**It goes with the table it reads, at Phase 35.** Deleting it now takes the only history the
+only designs that have one have — Postgres designs still work, and they have no commits to show
+instead. That is a working feature removed a phase early for tidiness.
+
+Worth noting rather than leaving implicit: **the reason Phase 16 gave for persisting it is
+itself slated for removal.** "A shared document with no record of who changed it is a different
+product from a private scratchpad" — and sharing retires at Phase 27. By the time 35 arrives,
+the authored half has already lost its argument, which makes the deletion cheaper to reason
+about than it looks now.
+
+So the deletion list for 35/36 gains three concrete entries: `history-panel.tsx`,
+`history-timeline.tsx`, and `design_history` with `revertToPosition`.
+
+### `/designs` is the one door
+
+Not `/workspace`, which redirects to it: the URL and the name people already have are worth
+keeping, and folding is cheaper than moving. It lists what is in this browser and what is in
+Postgres, in sections, and waits on no provider — the disk answers instantly and Postgres from
+the session.
+
+`/repositories` stays what it is: the provider browser, for connecting and for finding a design
+KZKT has never opened. It stops being a place you go to work.
+
+**This is not the merged index `docs/MILESTONE-30.md` declined.** That was one LIST blending
+provider repositories with local ones, needing an index cache and webhooks to invalidate it.
+
+### A local design lives at `/designs/local/[repositoryId]`
+
+Beside `/designs/[id]`, so the two kinds of design are visibly two kinds under one parent — and
+Phase 35 collapses them when Postgres goes.
+
+### A commit's diff is structural AND solved
+
+Two parses and two solves per selection, which is cheap: `solve()` is pure and memoised, and a
+design is small. It shows what changed and what that DID — `orders replicas 2 → 6`, then
+`p99 172ms → 41ms`.
+
+**This reinstates something Phase 19 deleted, and the reason it was deleted does not apply.**
+`DesignDiff.impact` went because it "typed a solved before/after that nothing ever wrote" — the
+complaint was a field with no writer, not the idea. Something writes it now, and it is the one
+answer to "what did this commit do" that no other tool can give. `ROADMAP.md`, "Not scheduled",
+records the deletion; this records why it comes back.
+
 ## What this phase is
 
 Four steps, and the first is the one that is missing rather than untidy.
 
 ### Step 0 — the panel reads git
 
-A **Commits** tab in the bottom panel for a repository-backed design, reading
-`workspace/storage/history.ts`. Message, author, when, and the short oid. Selecting one shows
-what it changed — the design's own diff, which `design-diff.tsx` already draws.
+A **Commits** tab for a repository-backed design, reading `workspace/storage/history.ts` —
+message, author, when, short oid. Selecting one parses its blob and its parent's, diffs them
+with `design-diff.tsx`, and solves both against the current workload.
 
-**What it does NOT become is a second Timeline.** `docs/MILESTONE-32.md` settled that the
-command log is the session's undo stack and git is the durable record, and this is that split
-made visible: Timeline is what you have done since you arrived, Commits is what the repository
-holds. Both, side by side, saying different things.
+`revertCommit` has existed in `branches.ts` since Phase 32 with no caller. This is where it
+becomes reachable.
 
-**Acceptance.** A repo-backed design shows its commits, including ones made in an earlier
-session. A Postgres design does not grow a tab it cannot fill. The revert already in
-`branches.ts` becomes reachable.
+**Acceptance.** A repo-backed design shows commits made in an earlier session. Selecting one
+says what it changed and what that did to the numbers. A Postgres design grows no tab it cannot
+fill.
 
-### Step 1 — the commit surface, laid out
+### Step 1 — the Changes tab, and the popover goes
 
-One popover with a shape rather than a stack: what is about to be committed, the message, the
-commit. Everything else — branch, publish, bundle — moves behind a repository menu on the same
-status item, because they are things about the REPOSITORY and committing is a thing about the
-document.
+Branch row, message, changed files, commit — plus a `⋯` menu for publish and bundle. The status
+bar keeps its marks and loses its controls: every item opens the tab.
 
-The branch switcher becomes `ui/select.tsx` and appears whether or not there is a second branch,
-because "which branch am I on" is a question with one answer and it should have one place.
+The Timeline tab goes for repository-backed designs, and `history-timeline.tsx` stays exactly as
+it is for Postgres ones.
 
-**Acceptance.** The commit path is field, list, button — nothing else in the way. Every control
-that is not committing is one press away and none of them is on the commit path. No raw
-`<select>` survives.
+**Acceptance.** The commit path is branch, message, files, button, with nothing else on it. No
+raw `<select>` survives. `repository-indicator.tsx` is no longer 578 lines.
 
 ### Step 2 — one door
 
-`/workspace` becomes where designs are, whatever their home: local repositories, repositories
-this browser has a copy of, and Postgres designs while they still exist. `/repositories` stays
-what it is — the provider browser, for connecting and for finding a design KZKT has never
-opened — and stops being a place you go to work.
+`/designs` lists everything: repositories in this browser, and Postgres designs while they
+exist. `/workspace` redirects. `/workspace/[repositoryId]` becomes `/designs/local/…`.
 
-**This is not the merged index `docs/MILESTONE-30.md` declined.** That was one LIST blending
-provider repositories with local ones, needing a cache and webhooks to invalidate it. This is
-one PAGE with what is already known on it: the disk answers instantly, Postgres answers from
-the session, and neither needs a provider call.
-
-**Acceptance.** One link in the account menu leads to every design somebody has. Nothing on it
-waits on a provider.
+**Acceptance.** One link leads to every design somebody has, and nothing on it waits on a
+provider.
 
 ### Step 3 — the surfaces themselves
 
-The workspace rows get hierarchy and the publish control where "No remote" is stated. The local
+The row for a repository gets hierarchy and the actions that resolve what it states. The local
 design route gets a way back and a title. The provenance marks get somewhere they read as
-something. Stories for each, which is how the last two phases found what they found.
+something. Stories for each.
 
 **Acceptance.** Every git surface has a story, and axe passes at `error` across all of them.
 
@@ -151,11 +240,12 @@ bar.
 
 ## Open, to answer at the gate
 
-- **Whether the Timeline survives for a repository-backed design.** It is the session's undo
-  stack and it is genuinely useful, but two history-shaped tabs may read as two records of one
-  thing — which is exactly what `docs/MILESTONE-32.md` refused to have.
-- **What a commit's diff shows.** `design-diff.tsx` compares two `Design`s and a commit is two
-  YAML blobs. Parsing both is the honest version and costs a parse per selection.
-- **Whether Postgres designs belong on `/workspace` at all**, given that Phase 35 removes them.
-  Putting them there is one door now and one deletion later; leaving them out is two doors until
-  then.
+- **What a commit with no parent diffs against.** The first commit of a repository has nothing
+  before it, and a design's whole content is not a change to anything. Showing it as "everything
+  added" is one answer and showing nothing is another.
+- **Whether solving a commit is worth caching across selections.** `solve()` is memoised by
+  input, so scrolling a log re-solves each parent once — cheap, and still N solves for N
+  commits looked at.
+- **What the Changes tab shows for a design with no repository.** A Postgres design has no
+  working tree, so the tab is absent — but it is absent for a reason a reader cannot see, and
+  the same is true of the whole status bar.
