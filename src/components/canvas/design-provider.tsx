@@ -52,6 +52,10 @@ export interface BoundRepository {
   commit: (message: string) => Promise<void>;
   /** This repository as a `git clone`-able file, or nothing before the first commit. */
   bundle: () => Promise<Uint8Array | undefined>;
+  /** Move to an existing branch, rewriting the working tree to match it. */
+  switchTo: (name: string) => Promise<void>;
+  /** Start a branch here and move onto it, carrying uncommitted work along. */
+  startBranch: (name: string) => Promise<void>;
   draftMessage: () => DraftMessage;
   branch: string;
 }
@@ -161,7 +165,9 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * render state — nothing about it changes what is drawn.
    */
   const home = scene.name === "design" ? scene.design.repository : undefined;
-  const [repositoryAt, setRepositoryAt] = useState(() => initialSnapshot(home?.headSha ?? ""));
+  const [repositoryAt, setRepositoryAt] = useState(() =>
+    initialSnapshot(home?.headSha ?? "", home?.branch ?? "main"),
+  );
   const binding = useRef<RepositoryBinding | null>(null);
 
   const [store] = useState(() => {
@@ -424,6 +430,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         snapshot: repositoryAt,
         commit: async (message) => binding.current?.commit(message),
         bundle: async () => await binding.current?.bundle(),
+        switchTo: async (name) => await binding.current?.switchTo(name),
+        startBranch: async (name) => await binding.current?.startBranch(name),
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         branch: home.branch,

@@ -9,6 +9,12 @@ import {
   localRepositoryStateFrom,
   type PushOutcome,
 } from "@/workspace/local-repository-state";
+import {
+  checkoutBranch,
+  createBranch,
+  listBranches,
+  readCurrentBranch,
+} from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
 import { markPushed, openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
@@ -44,6 +50,10 @@ export interface RepositorySnapshot {
   state: LocalRepositoryState;
   /** What the working tree has that the last commit does not. */
   changes: FileChange[];
+  /** Every branch this repository has. */
+  branches: string[];
+  /** The one HEAD is on, which is where a commit lands. */
+  branch: string;
   droppedOnRebase: number;
   /** The remote commit the next push builds on. Moves with every push. */
   basedOn: string;
@@ -58,8 +68,10 @@ export interface RepositorySnapshot {
   failure: string | undefined;
 }
 
-export const initialSnapshot = (headSha: string): RepositorySnapshot => ({
+export const initialSnapshot = (headSha: string, branch: string): RepositorySnapshot => ({
   state: "saved",
+  branches: [branch],
+  branch,
   changes: [],
   droppedOnRebase: 0,
   basedOn: headSha,
@@ -84,6 +96,10 @@ export interface RepositoryBinding {
   rebasedOnto(sha: string): void;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
   basedOn(): string;
+  /** Move to an existing branch, rewriting the working tree to match it. */
+  switchTo(name: string): Promise<void>;
+  /** Start a branch here and move onto it, carrying uncommitted work along. */
+  startBranch(name: string): Promise<void>;
   /** Resolves once the working copy exists and the first write has landed. */
   ready: Promise<void>;
   /**
@@ -138,7 +154,7 @@ export const bindRepository = (
    * the next push is whatever the last one produced.
    */
   const at = {
-    ...initialSnapshot(home.headSha),
+    ...initialSnapshot(home.headSha, home.branch),
     lastPush: undefined as PushOutcome | undefined,
     isPushing: false,
     hasUnpushedCommits: false,
@@ -173,6 +189,8 @@ export const bindRepository = (
         droppedOnRebase: at.droppedOnRebase,
       }),
       changes: at.changes,
+      branches: at.branches,
+      branch: at.branch,
       droppedOnRebase: at.droppedOnRebase,
       basedOn: at.basedOn,
       failure: at.failure,
@@ -181,13 +199,17 @@ export const bindRepository = (
 
   /** Ask the repository where it stands, and say so. */
   const refresh = async () => {
-    const [pending, localHead, mirrored] = await Promise.all([
+    const [pending, localHead, mirrored, allBranches, current] = await Promise.all([
       changes(workspaceId, repositoryId),
       head(workspaceId, repositoryId),
       remoteBaseOf(workspaceId, repositoryId, branch),
+      listBranches(workspaceId, repositoryId),
+      readCurrentBranch(workspaceId, repositoryId),
     ]);
     publish({
       changes: pending,
+      branches: allBranches,
+      ...(current === undefined ? {} : { branch: current }),
       // Undefined on either side means there is nothing to compare — a
       // repository with no commits has nothing unpushed.
       hasUnpushedCommits: localHead !== undefined && localHead !== mirrored,
@@ -317,6 +339,35 @@ export const bindRepository = (
     bundle: async () => {
       await ready;
       return await createBundle(workspaceId, repositoryId);
+    },
+
+    /**
+     * Move to a branch, and put on screen whatever it holds.
+     *
+     * The checkout rewrites the working tree — `git checkout`'s own behaviour,
+     * which `branches.ts` records rather than softens — so the store has to
+     * adopt what landed. Without that the board would keep showing the branch
+     * you left while the disk held the one you moved to, which is the
+     * disagreement this phase exists to not have.
+     */
+    switchTo: async (name: string) => {
+      await ready;
+      await enqueue(async () => {
+        await checkoutBranch(workspaceId, repositoryId, name);
+        const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+        if (adopted) store.getState().load(adopted.design, adopted.workload);
+        await refresh();
+      });
+    },
+
+    startBranch: async (name: string) => {
+      await ready;
+      await enqueue(async () => {
+        // Branching carries the working tree with it, uncommitted work
+        // included — which is what somebody means by "not on main after all".
+        await createBranch(workspaceId, repositoryId, name);
+        await refresh();
+      });
     },
 
     draftMessage: () => draftCommitMessage(pendingOf(store)),

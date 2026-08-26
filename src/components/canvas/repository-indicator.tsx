@@ -69,6 +69,24 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   unreachable: "status-saturated",
 };
 
+/**
+ * A branch name git will take, from whatever somebody typed.
+ *
+ * git refuses spaces, `..`, `~`, `^`, `:` and a trailing `.lock`, and refusing
+ * on its behalf with an error message teaches nobody anything — so the subject
+ * becomes a name the same way a design title becomes a file name
+ * (`git-provider/design-path.ts`), and for the same reason.
+ */
+const branchNameFrom = (subject: string): string => {
+  const slug = subject
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+  return slug === "" ? "work" : slug;
+};
+
 /** `git status`'s own letters, which a reader of a diff already knows. */
 const CHANGE_MARK: Record<ChangeKind, string> = {
   added: "A",
@@ -100,7 +118,7 @@ export function RepositoryIndicator() {
 
   if (!repository) return null;
 
-  const { state, failure, changes } = repository.snapshot;
+  const { state, failure, changes, branches, branch } = repository.snapshot;
 
   /**
    * Hand the bundle over as a file.
@@ -112,6 +130,21 @@ export function RepositoryIndicator() {
    * returns, and an unrevoked blob URL pins its bytes for the life of the
    * document.
    */
+  /**
+   * Named from the commit message, which is the only description that exists.
+   *
+   * A prompt would be the obvious alternative and is the wrong one here: the
+   * subject somebody has already typed says what they are about to do, and
+   * asking again for the same words in a different box is a step that teaches
+   * nothing. An empty subject falls back to a name git will accept.
+   */
+  const onStartBranch = () => {
+    const name = branchNameFrom(draft?.subject ?? "");
+    void repository.startBranch(name).catch(() => {
+      toast.add({ title: `Could not start ${name}` });
+    });
+  };
+
   const onDownloadBundle = () => {
     void repository.bundle().then((bytes) => {
       if (bytes === undefined) {
@@ -179,8 +212,44 @@ export function RepositoryIndicator() {
         <p className="text-sm font-medium">Commit</p>
         <p className="text-sm leading-snug text-muted-foreground">
           Commits everything now, under a message you write, on{" "}
-          <span className="font-mono">{repository.branch}</span>.
+          <span className="font-mono">{branch}</span>.
         </p>
+
+        {/*
+          Switching is offered only with a clean tree, and that is the guard
+          rather than a dialog.
+
+          `checkoutBranch` overwrites uncommitted work exactly as `git checkout`
+          does — `branches.ts` records why it does not soften that — so the
+          honest place to stop somebody is before they ask, with the reason
+          visible. A confirm dialog would put the decision after the surprise.
+        */}
+        {branches.length > 1 && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="branch" className="text-xs text-muted-foreground">
+              Branch
+            </label>
+            <select
+              id="branch"
+              value={branch}
+              disabled={changes.length > 0}
+              onChange={(event) => void repository.switchTo(event.target.value)}
+              className="h-8 rounded-lg border border-input bg-transparent px-2 font-mono text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+            >
+              {branches.map((each) => (
+                <option key={each} value={each}>
+                  {each}
+                </option>
+              ))}
+            </select>
+            {changes.length > 0 && (
+              <p className="text-xs leading-snug text-muted-foreground">
+                Commit first — moving branches rewrites these files, the way{" "}
+                <span className="font-mono">git checkout</span> does.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* What the provider actually said, where somebody can read it. A
             failure that only says "cannot reach the repository" sends people to
@@ -245,11 +314,22 @@ export function RepositoryIndicator() {
         </Button>
 
         {/*
+          A branch carries uncommitted work with it, which is what somebody
+          means by "actually, not on main" — so unlike switching, this is
+          offered whatever the tree looks like.
+        */}
+        <div className="mt-1 flex flex-col gap-1 border-t border-border/60 pt-3">
+          <Button size="sm" variant="outline" onClick={onStartBranch}>
+            Start a branch
+          </Button>
+        </div>
+
+        {/*
           The escape hatch, and it belongs beside the commit rather than in a
           settings page: this is the repository's popover, and "take my work
           somewhere else" is a thing about this repository.
         */}
-        <div className="mt-1 flex flex-col gap-1 border-t border-border/60 pt-3">
+        <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
           <Button size="sm" variant="outline" onClick={onDownloadBundle}>
             Download bundle
           </Button>
