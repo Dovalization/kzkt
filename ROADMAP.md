@@ -1458,9 +1458,10 @@ the guard.
 
 ### Phase 27 — sharing retires, and a design is one person's
 
-**Scoped 2026-08-26; not started.** Full breakdown in `docs/MILESTONE-27.md`. Phase 14 made a
-design a shared document; this takes it back, so the phase that moves designs into git has one
-owner to move rather than a many-to-many grant to translate.
+**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
+`docs/MILESTONE-27.md`. Phase 14 made a design a shared document; this takes it back, so the
+phase that moves designs into git has one owner to move rather than a many-to-many grant to
+translate.
 
 **A strict narrowing — nothing new is built.** Every mutation goes back to owner-only, which is
 what shipped before Phase 14. ~1,870 lines across 15 files, one Prisma model, two enums.
@@ -1476,6 +1477,13 @@ collaborators and public visibility; narrowing it to the owner IS the security c
 rest of the phase removes the surface that made it worth having. `listDesigns` was already
 owner-only, so a shared design never appeared in anybody else's list — reaching one always
 meant holding the URL.
+
+**`withAuthors` goes with it, and that is not a reversal of Phase 16's disclosure decision.**
+It was scoped as a bet on Phase 38 reviving a non-owner reader, and there is no bet: `history.ts`
+is deleted whole at Phase 35, so the parameter lives one phase either way, and Phase 38's reader
+would be reading a git history through a pull request rather than calling `listHistory`. The
+rule is not being reversed — its subject is being removed, and a design after this phase has
+exactly one reader, who is the person who edited it.
 
 Also the last of Phase 36's three outstanding prerequisites, and the last consumer of Resend,
 which the magic link's retirement at Phase 25 left behind.

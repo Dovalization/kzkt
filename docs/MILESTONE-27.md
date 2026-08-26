@@ -5,8 +5,9 @@ designs into git has one owner to move rather than a many-to-many grant to trans
 
 ## Status
 
-**Scoped 2026-08-26. Not started.** Entry gate passed: its one dependency was Demolition I,
-and `src/realtime/` has not existed since Phase 20.
+**Scoped 2026-08-26, and its three gate questions answered the same day. Not started.** Entry
+gate passed: its one dependency was Demolition I, and `src/realtime/` has not existed since
+Phase 20.
 
 **A strict narrowing, and nothing new is built.** Every mutation goes back to owner-only,
 which is what shipped before Phase 14. There is no new capability anywhere in this phase,
@@ -162,7 +163,15 @@ two `RESEND_*` variables.
 **Acceptance.** `grep -rn "collaborator" src` returns nothing but the two incidental prose
 mentions in `git-provider/starter.ts:7` and `board-context-menu.tsx:98`.
 
-### Step 3 — the schema
+### Step 3 — `withAuthors`, now that nobody can be withheld from
+
+`historyWindow` and `listHistory` lose the parameter, `authorSelect` loses its false branch,
+`parseHistoryRow` loses its gate, and `history.db.test.ts:541` goes with them.
+
+**Acceptance.** The history panel still names who made each edit, which is the behaviour that
+was ever visible — the deletion removes a branch nothing could reach, not a feature.
+
+### Step 4 — the schema
 
 `DesignCollaborator`, `DesignVisibility`, `CollaboratorRole`, `designs.visibility`,
 `designs.public_role`, and the relation on `Design`. A `prisma migrate dev` migration, which
@@ -181,19 +190,51 @@ missing — `notFound()` on every path, which is what `[id]/page.tsx` already do
 
 **Not the compressed share link.** See above.
 
-## Open, to answer at the gate
+## Answered before building, 2026-08-26
 
-- **Whether `withAuthors` survives.** With no reader below owner it enforces nothing, and
-  `CLAUDE.md` has a rule for exactly this shape — "when a glob's subject stops existing,
-  delete the rule", because one that matches nothing enforces nothing, silently. Against
-  that: Phase 38's pull requests are the plausible place a non-owner reader comes back, and
-  the withholding is `docs/MILESTONE-16.md` step 0's disclosure decision rather than an
-  implementation detail. Deleting it is the honest reading of the codebase's own rule;
-  keeping it is a bet on Phase 38.
-- **What the `restricted` row becomes.** One live design is `restricted` with a null
-  `public_role`, which under the current model grants nobody anything. Dropping the column
-  loses a distinction that was already inert — worth confirming rather than assuming, since
-  it is the only row in the database that is not `private`.
-- **Whether `DesignAccessOwner` has an afterlife.** The `[id]` page uses it for the owner's
-  name and avatar in the share panel. If any later surface wants "who owns this", it is
-  `design.userId` and a `User` join, which is two lines rather than a resurrected type.
+### `withAuthors` goes, and there was no bet to make
+
+Framed as a wager on Phase 38 when this was scoped. It is not one.
+**`docs/scoping/scope-demolition-2.md` has `history.ts` deleted whole at Phase 35** — "replaced
+by forge reads and writes", along with the `design_history` table and
+`tests/db/history.db.test.ts`. So the parameter has a lifespan of exactly one phase either way,
+and the non-owner reader Phase 38 might bring reads a git history through a pull request rather
+than calling `listHistory(designId, withAuthors)`. Keeping it preserves nothing for that reader,
+because the function it lives on will not exist.
+
+That leaves only the cost: a parameter that can take one value is a signature that lies about
+what its caller may ask. `authorSelect`'s false branch, `parseHistoryRow`'s `withAuthor` gate
+and the test at `history.db.test.ts:541` all go with it.
+
+**The disclosure decision itself is untouched**, and this is worth separating. `docs/MILESTONE-16.md`
+step 0 decided that a design's readers must not learn who edited it — and after this phase a
+design has exactly one reader, who is the person who edited it. The rule is not being reversed;
+its subject is being removed. When Phase 38 gives a design a reader who is not its owner, that
+is a new decision about a git history, not a revival of this one.
+
+### The `restricted` value was already inert, so the column is a plain drop
+
+One live row is `restricted` with a null `public_role`, and `designRole` only ever consults
+`visibility === "public" && publicRole !== null` — so that row grants nothing through the
+visibility branch. What actually grants access to it is a `DesignCollaborator` row, which is a
+different mechanism.
+
+`restricted` appears nowhere outside the surface being deleted: `actions.ts:25`'s Zod enum, and
+`share-panel.tsx` with its story. **No consumer survives the phase**, so the migration is a plain
+drop with no data step and nothing to preserve.
+
+**One accepted cost, named rather than discovered.** `Bob's capacity plan` is owned by the
+seeded Bob Mercer account and shared to the developer as a viewer — the only design in the
+database they do not own. After this phase it is unreachable to them. It is a Phase 14
+verification fixture, Phase 35 drops it with the table, and `listDesigns` never showed it in a
+list anyway.
+
+### `DesignAccessOwner` has no afterlife
+
+Exactly one consumer: `[id]/page.tsx:96` passes `access.owner` to `SharePanel`, which is being
+deleted. It goes with `getDesignAccess`.
+
+If a later surface wants "who owns this", the answer is unlikely to be a `User` join at all.
+After the arc a design lives in a repository, and who owns it is a question for the Git
+provider — which `git-provider/` already asks, and which has nothing to do with the `userId`
+column on a row that no longer exists.
