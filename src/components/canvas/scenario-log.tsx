@@ -189,7 +189,7 @@ export function ScenarioLog() {
                 board right now. What submitting adds is a fixed point to
                 compare against, and the findings that say why. */}
             <div className="flex flex-col gap-2 border-t border-border pt-3">
-              {verdict && <VerdictSummary verdict={verdict} />}
+              {verdict && <VerdictSnapshot verdict={verdict} />}
 
               {isRevealed ? (
                 <>
@@ -292,7 +292,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
  * phase exists to be able to write — "p99 340ms, now 180ms" — and it is absent
  * on a first submission because there is nothing yet to move from.
  */
-function VerdictSummary({ verdict }: { verdict: Verdict }) {
+function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
   const { latest, previous } = verdict;
   const passed = latest.met === latest.gradable;
 

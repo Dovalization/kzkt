@@ -5,13 +5,13 @@ import "server-only";
 import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
 import { applyCommands } from "kzkt/design/commands";
 import { Design } from "kzkt/design/design";
-import { Workload } from "kzkt/simulation/workload";
+import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { getPrisma } from "@/shared/infra/prisma";
 import { appendHistory, type NewHistoryEntry, type PersistedRow } from "@/storage/design/history";
 
-export interface DesignSummary {
+export interface DesignSnapshot {
   id: string;
   title: string;
   updatedAt: Date;
@@ -22,9 +22,9 @@ export interface DesignSummary {
   nodeCount: number;
 }
 
-export interface DesignRecord extends DesignSummary {
+export interface DesignRecord extends DesignSnapshot {
   design: Design;
-  workload: Workload | null;
+  workload: WorkloadInput | null;
 }
 
 export interface SaveDesignInput {
@@ -32,7 +32,7 @@ export interface SaveDesignInput {
   /** Absent creates; present updates, and only if the row is already theirs. */
   id?: string;
   design: Design;
-  workload?: Workload | null;
+  workload?: WorkloadInput | null;
   /**
    * The history entries this save is also responsible for, oldest first
    * (`docs/MILESTONE-16.md`). Omitted by every caller that has no log to keep —
@@ -95,7 +95,7 @@ const parseRow = (row: {
     // validated, so a second opinion could only ever disagree with it.
     nodeCount: design.nodes.length,
     design,
-    workload: row.workload === null ? null : Workload.parse(row.workload),
+    workload: row.workload === null ? null : WorkloadInput.parse(row.workload),
   };
 };
 
@@ -168,7 +168,7 @@ const DesignSummaryRow = z.object({
  * database says and nothing above has checked it — the same rule the rest of
  * this file follows with `Design.parse`.
  */
-export async function listDesigns(userId: string): Promise<DesignSummary[]> {
+export async function listDesigns(userId: string): Promise<DesignSnapshot[]> {
   const rows = await getPrisma().$queryRaw`
     SELECT
       id,
@@ -217,7 +217,7 @@ export async function saveDesign(
   // Re-parsed even though the type says `Design`: a client is not a trust
   // boundary.
   const design = Design.parse(input.design);
-  const workload = input.workload == null ? null : Workload.parse(input.workload);
+  const workload = input.workload == null ? null : WorkloadInput.parse(input.workload);
   const history = input.history ?? [];
 
   const record = {
@@ -298,7 +298,7 @@ export async function saveDesign(
 export async function saveWorkload(
   userId: string,
   id: string,
-  workload: Workload,
+  workload: WorkloadInput,
 ): Promise<boolean> {
   const { count } = await getPrisma().design.updateMany({
     where: { id, ...writableBy(userId) },
@@ -448,7 +448,7 @@ export interface SaveScenarioDesignInput {
   userId: string;
   scenarioId: string;
   design: Design;
-  workload?: Workload | null;
+  workload?: WorkloadInput | null;
 }
 
 /**
@@ -472,7 +472,7 @@ export async function getScenarioDesign(
  */
 export async function saveScenarioDesign(input: SaveScenarioDesignInput): Promise<DesignRecord> {
   const design = Design.parse(input.design);
-  const workload = input.workload == null ? null : Workload.parse(input.workload);
+  const workload = input.workload == null ? null : WorkloadInput.parse(input.workload);
 
   const record = {
     title: design.title,

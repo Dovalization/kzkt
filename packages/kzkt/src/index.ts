@@ -31,4 +31,4 @@ export type { Finding, FindingSubject, SolveInput, SolveResult } from "./simulat
 export { ruleContext } from "./simulation/rules/context";
 export { collectFindings } from "./simulation/rules/findings-pipeline";
 export { solve } from "./simulation/solver";
-export { Workload } from "./simulation/workload";
+export { WorkloadInput } from "./simulation/workload";

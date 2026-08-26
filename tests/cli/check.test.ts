@@ -30,7 +30,7 @@ const sourceFor = (name: string): DesignSource => {
   const directory = `kzkt/${name}`;
 
   return {
-    design: { designPath: `${directory}/${name}.design.yaml`, name: `${directory}/${name}` },
+    design: { designPath: `${directory}/${name}.design.yaml` },
     designText: readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8"),
   };
 };
@@ -126,7 +126,7 @@ describe("a design the gate cannot check", () => {
     // Grading somebody's architecture against a number they did not choose is
     // the exact species of fiction the positioning exists to refuse.
     expect(outcome.kind).toBe("rejected");
-    expect(outcome.kind === "rejected" && outcome.file).toBe(
+    expect(outcome.kind === "rejected" && outcome.design.designPath).toBe(
       "kzkt/checkout.fan-out/checkout.fan-out.design.yaml",
     );
     expect(outcome.kind === "rejected" && outcome.reason).toMatch(/no `workload:` section/);

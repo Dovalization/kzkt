@@ -6,7 +6,7 @@ import { repositoryName, repositoryOwner } from "@/git-provider/repository";
 import { cn } from "@/shared/utils/cn";
 
 import type { GitProviderCapability } from "@/git-provider/identity";
-import type { RepositoryListing, RepositorySummary } from "@/git-provider/port";
+import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port";
 
 /**
  * What one connection can read, and what to do when the answer is nothing.
@@ -23,7 +23,7 @@ import type { RepositoryListing, RepositorySummary } from "@/git-provider/port";
  */
 
 interface RepositoryListProps {
-  repositories: RepositorySummary[];
+  repositories: RepositorySnapshot[];
   capability: GitProviderCapability;
   /**
    * Whether the provider could answer at all.

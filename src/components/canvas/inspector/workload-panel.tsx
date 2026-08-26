@@ -18,7 +18,7 @@ import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
-import type { TrafficSegment, Workload } from "kzkt/simulation/workload";
+import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
 
 /**
@@ -58,8 +58,8 @@ interface SimpleWorkloadFieldsProps {
 }
 
 interface HeadlineRpsFieldProps {
-  workload: Workload;
-  onCommit: (next: Workload) => void;
+  workload: WorkloadInput;
+  onCommit: (next: WorkloadInput) => void;
 }
 
 const RATE_OPTIONS = [
@@ -112,7 +112,7 @@ export function WorkloadPanel() {
     return <ScenarioWorkloadPanel scenario={scenario} sourceOptions={sourceOptions} />;
   }
 
-  const commit = (next: Workload) => {
+  const commit = (next: WorkloadInput) => {
     store.getState().setWorkload(next);
   };
 

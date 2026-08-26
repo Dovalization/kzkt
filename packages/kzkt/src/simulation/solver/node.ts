@@ -7,8 +7,8 @@ import type { DesignIndex, Flow } from "./graph";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type {
   Archetype,
-  CapacitySpec,
   ComponentDefinition,
+  DeclaredCapacity,
   SolverField,
 } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
@@ -32,7 +32,7 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
  * The solver's view of a component: every field present, every default already
  * decided.
  *
- * `CapacitySpec` is what a contributor writes, so almost all of it is optional —
+ * `DeclaredCapacity` is what a contributor writes, so almost all of it is optional —
  * a client states no throughput, a service states no hit rate. The solver then
  * spelled `?? 0` and `?? 1` at every read, which put a MODELLING DECISION at
  * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
@@ -86,7 +86,7 @@ export interface ResolvedCapacity {
 
 /**
  * The registry states a default; a node's sparse `params` can override some of
- * it. `ParamSpec.affects` is the declared bridge between the two — this is
+ * it. `Param.affects` is the declared bridge between the two — this is
  * where it actually gets walked. Before this, nothing in the solver read
  * `node.params` at all, so the bridge was declared and dead.
  *
@@ -102,7 +102,7 @@ export function resolveCapacity(
   return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
 }
 
-const overriddenCapacity = (node: NodeInstance, component: ComponentDefinition): CapacitySpec =>
+const overriddenCapacity = (node: NodeInstance, component: ComponentDefinition): DeclaredCapacity =>
   component.params.reduce((resolved, spec) => {
     const value = node.params?.[spec.key];
 
@@ -158,14 +158,14 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * Slots with no hold derive nothing. Dividing by a zero wait is not a ceiling,
  * and a component that states neither is a traffic source.
  */
-const rateFromConcurrency = (capacity: CapacitySpec): number | undefined => {
+const rateFromConcurrency = (capacity: DeclaredCapacity): number | undefined => {
   const holdMs = capacity.serviceTimeMs?.p50 ?? 0;
   if (!capacity.concurrency || holdMs <= 0) return undefined;
 
   return capacity.concurrency / (holdMs / 1000);
 };
 
-const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
+const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => ({
   rpsPerReplica: clampToSolverFieldDomain(
     "rpsPerReplica",
     capacity.rpsPerReplica ?? rateFromConcurrency(capacity) ?? 0,
@@ -189,7 +189,7 @@ const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
 });
 
 /**
- * One `SolverField` landing on the `CapacitySpec` it actually feeds.
+ * One `SolverField` landing on the `DeclaredCapacity` it actually feeds.
  *
  * Two are not a plain rename:
  *  - `errorRate` maps to `baseErrorRate`, the input a contributor tunes.
@@ -206,11 +206,11 @@ const withSolverDefaults = (capacity: CapacitySpec): ResolvedCapacity => ({
  * would hide it instead of leaving it visibly inert.
  */
 function applyField(
-  capacity: CapacitySpec,
+  capacity: DeclaredCapacity,
   field: SolverField,
   value: number,
-  registryDefault: CapacitySpec,
-): CapacitySpec {
+  registryDefault: DeclaredCapacity,
+): DeclaredCapacity {
   switch (field) {
     case "rpsPerReplica":
       return { ...capacity, rpsPerReplica: value };
@@ -259,7 +259,7 @@ function applyField(
  */
 function scaleServiceTime(
   p50Override: number,
-  registryDefault: CapacitySpec,
+  registryDefault: DeclaredCapacity,
 ): { p50: number; p99: number } {
   const defaultP50 = registryDefault.serviceTimeMs?.p50 ?? 0;
   const defaultP99 = registryDefault.serviceTimeMs?.p99 ?? 0;
@@ -492,7 +492,7 @@ export interface SettledNode {
   servedRps: number;
   utilisation: number;
   /**
-   * Multiplied out across replicas here. `CapacitySpec` states it per replica
+   * Multiplied out across replicas here. `DeclaredCapacity` states it per replica
    * — "All values are per replica. The solver multiplies by `replicas`" — and
    * used unmultiplied, a six-replica service looked six times more crowded
    * than it was.
@@ -658,7 +658,7 @@ const bySegmentStates = (
  * Work waiting rather than being done — in-flight beyond what the node can hold
  * concurrently, capped by the queue the component declares.
  *
- * `CapacitySpec.queueDepth` says "Bounded queue in front of the component.
+ * `DeclaredCapacity.queueDepth` says "Bounded queue in front of the component.
  * Overflow → rejection, not infinite wait", and until now nothing read it: the
  * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
  * bound nothing enforces is a bound that reads as a promise.

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
 
 import type { Design } from "kzkt/design/design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Every design in the corpus, written out and committed.
@@ -45,7 +45,7 @@ const UPDATING = process.env["UPDATE_GOLDEN"] === "1";
 interface GoldenDesign {
   name: string;
   design: Design;
-  workload: Workload;
+  workload: WorkloadInput;
 }
 
 const cases = (): GoldenDesign[] => [

@@ -11,7 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
 
-import type { GitProviderConnectionSummary } from "@/git-provider/identity";
+import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
 
 /**
  * What you have connected, and what each connection can actually do.
@@ -30,7 +30,7 @@ import type { GitProviderConnectionSummary } from "@/git-provider/identity";
  */
 
 interface ConnectionListProps {
-  connections: GitProviderConnectionSummary[];
+  connections: GitProviderConnectionSnapshot[];
   /**
    * Where each connection's SECOND consent lives, by key.
    *
@@ -42,7 +42,7 @@ interface ConnectionListProps {
 }
 
 interface ConnectionRowProps {
-  connection: GitProviderConnectionSummary;
+  connection: GitProviderConnectionSnapshot;
   installUrl: string | undefined;
 }
 
@@ -156,7 +156,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   );
 }
 
-const connectHref = (connection: GitProviderConnectionSummary): string =>
+const connectHref = (connection: GitProviderConnectionSnapshot): string =>
   sceneHref.connect(connection.gitProvider, connection.host);
 
 /**
@@ -164,7 +164,7 @@ const connectHref = (connection: GitProviderConnectionSummary): string =>
  * would mean rather than offering a button that half-works.
  */
 const describe = (
-  connection: GitProviderConnectionSummary,
+  connection: GitProviderConnectionSnapshot,
   isSignInConnection: boolean,
 ): string => {
   if (connection.status === "expired") {

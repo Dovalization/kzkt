@@ -25,7 +25,7 @@ const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 const VERSIONS = { engine: "0.0.0-test", registry: REGISTRY_VERSION, rules: RULES_VERSION };
 
 const sourceFor = (name: string): DesignSource => ({
-  design: { designPath: `kzkt/${name}/${name}.design.yaml`, name: `kzkt/${name}/${name}` },
+  design: { designPath: `kzkt/${name}/${name}.design.yaml` },
   designText: readFileSync(join(GOLDEN, `${name}.design.yaml`), "utf8"),
 });
 

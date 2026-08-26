@@ -51,8 +51,6 @@ export interface DesignCandidate {
 /** One design found in a listing. */
 export interface DiscoveredDesign {
   designPath: string;
-  /** Its identity: the path without the extension. §3. */
-  name: string;
 }
 
 /**
@@ -79,5 +77,4 @@ export const discoverDesigns = (candidates: readonly DesignCandidate[]): Discove
     .filter((candidate) => claimsToBeADesign(candidate.text))
     .map((candidate) => ({
       designPath: candidate.path,
-      name: designNameFrom(candidate.path),
     }));

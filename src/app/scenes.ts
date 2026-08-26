@@ -1,6 +1,6 @@
 import type { Design } from "kzkt/design/design";
 import type { HistoryEntry } from "kzkt/design/history";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * The scenes, and where each one lives.
@@ -27,7 +27,7 @@ import type { Workload } from "kzkt/simulation/workload";
 export interface OpenDesign {
   id: string;
   design: Design;
-  workload?: Workload | undefined;
+  workload?: WorkloadInput | undefined;
   /**
    * A window of the design's persisted history, and the design it starts from
    * (`docs/MILESTONE-16.md`). Absent for a design nobody has edited since the

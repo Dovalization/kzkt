@@ -664,10 +664,20 @@ UI consumes parsed and normalized data, not raw boundary shapes.
 
 Export parsed types from the schema owner with `z.infer` or `z.output`.
 
+**The schema and its type share a name.** One concept, one word — `Param` is `Param`
+wherever you meet it, and TypeScript's separate value and type namespaces are what make that
+legal rather than clever. `import { Param }` fetches the validator, `import type { Param }`
+fetches the type, and the import form already says which.
+
 ```ts
-export const GenerationRecordSchema = z.object({ ... });
-export type GenerationRecord = z.output<typeof GenerationRecordSchema>;
+export const Param = z.discriminatedUnion("kind", [...]);
+export type Param = z.infer<typeof Param>;
 ```
+
+**No `Schema` suffix**, which `CLAUDE.md` states as a rule and 63 sites follow. This example
+showed `GenerationRecordSchema` until 2026-08-25 and was the only thing in the repo
+contradicting it — a canonical example that broke the rule it sat next to, which is worse
+than no example.
 
 Use `z.input` only when code intentionally accepts the raw pre-parse shape.
 

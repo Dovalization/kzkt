@@ -142,7 +142,7 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
   if (effectiveRps <= 0) return 0;
 
   // The operating ceiling, not the physical one. `shedAbove` is described by
-  // `CapacitySpec` as "utilisation at which it begins shedding rather than
+  // `DeclaredCapacity` as "utilisation at which it begins shedding rather than
   // queueing" — a behavioural claim, and until now nothing behaved: a store
   // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
   // every request, so the word on the board meant nothing.
@@ -899,7 +899,6 @@ export const divergenceAt = (
 export interface Settled {
   offered: Map<string, SegmentRates>;
   iterations: number;
-  converged: boolean;
   outcome: SolveOutcome;
   /** Which node to blame, and in what sense. Absent when it settled. */
   divergence?: Divergence;
@@ -933,7 +932,6 @@ const settle = (
     return {
       offered,
       iterations: iteration,
-      converged: false,
       outcome,
       ...(divergence ? { divergence } : {}),
     };
@@ -948,7 +946,7 @@ const settle = (
   // Converged means the RESIDUAL is small — offered against F(offered), not
   // against the damped step. See the note on the epsilon above.
   return hasConverged(offered, undamped, nodeIds)
-    ? { offered: next, iterations: iteration + 1, converged: true, outcome: "settled" }
+    ? { offered: next, iterations: iteration + 1, outcome: "settled" }
     : settle(designIndex, entries, segmentIds, next, iteration + 1, {
         alpha,
         previousDelta: undampedDelta,

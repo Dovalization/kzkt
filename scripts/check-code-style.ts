@@ -1785,6 +1785,7 @@ function declaredNames(file: SourceFile): DeclaredName[] {
       ts.isPropertySignature(node);
 
     if (!isNamed || !node.name || !ts.isIdentifier(node.name)) return [];
+
     return [{ name: node.name.text, line: lineForNode(file, node) }];
   });
 }

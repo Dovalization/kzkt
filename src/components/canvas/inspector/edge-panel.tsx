@@ -31,7 +31,7 @@ interface EdgePanelProps {
  * `valueFor` returning `""` renders the placeholder — which is how "no timeout"
  * stays reachable from the UI rather than only from the initial state.
  */
-interface SegmentFieldSpec {
+interface SegmentField {
   label: string;
   min: number;
   /** Whole numbers everywhere except a field whose own domain is fractional
@@ -46,7 +46,7 @@ interface SegmentFieldSpec {
 }
 
 interface SegmentFieldProps {
-  field: SegmentFieldSpec;
+  field: SegmentField;
   trafficSegment: TrafficSegment;
   /** Names the segment in the label. Pointless, and noisy, with only one. */
   isSegmentNamed: boolean;
@@ -173,7 +173,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: SegmentFieldSpec[] = [
+  const numericFields: SegmentField[] = [
     {
       label: "Fan-out",
       min: 0,

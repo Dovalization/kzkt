@@ -1,4 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
+import { isSettled } from "kzkt/simulation/output";
 import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
@@ -8,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };
@@ -65,7 +66,7 @@ describe("the milestone chain", () => {
   it("is green at 1×", () => {
     const result = solve(at(1), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     expect(result.nodes.api?.status).toBe("healthy");
     expect(result.nodes.db?.status).toBe("healthy");
     expect(result.nodes.client?.status).toBe("healthy");
@@ -480,7 +481,7 @@ describe("backpressure", () => {
   });
 
   it("measures occupancy against replicas, not against one of them", () => {
-    // `concurrency` is per replica — `CapacitySpec` says so — and using it raw
+    // `concurrency` is per replica — `DeclaredCapacity` says so — and using it raw
     // made a six-replica service look six times more crowded than it was.
     // Tightened here too, so the single replica genuinely overflows its slots
     // under the honest occupancy and has a queue to show.
@@ -603,7 +604,7 @@ describe("a cache on the read path", () => {
     // segment would have been absorbed at the read hit rate, and the rule
     // that quotes that line would have fired on a board whose numbers
     // contradicted it.
-    const halfWrites: Workload = {
+    const halfWrites: WorkloadInput = {
       rps: 2000,
       segments: [
         { id: "read", label: "Reads", source: "client", rate: { share: 0.5 } },
@@ -622,7 +623,7 @@ describe("a cache on the read path", () => {
   it("still absorbs a segment that declares no kind", () => {
     // The default that keeps every workload written before `kind` existed
     // meaning exactly what it meant. Absent is read, not unknown.
-    const untyped: Workload = {
+    const untyped: WorkloadInput = {
       rps: 2000,
       segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
@@ -809,7 +810,7 @@ describe("a cycle", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     expect(result.outcome).toBe("settled");
     expect(result.nodes.api?.status).toBe("saturated");
     expect(result.nodes.db?.status).toBe("saturated");
@@ -834,7 +835,7 @@ describe("a cycle", () => {
 
     const result = solve(at(1, uncapped), components);
 
-    expect(result.converged).toBe(false);
+    expect(isSettled(result)).toBe(false);
     expect(result.outcome).toBe("growing");
     expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
     // The divergence-reducer fix: neither node in this loop declares a
@@ -876,7 +877,7 @@ describe("a cycle", () => {
     const result = solve(at(1, runawayIntoCapped), components);
     const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
 
-    expect(result.converged).toBe(false);
+    expect(isSettled(result)).toBe(false);
     expect(result.divergence?.kind).toBe("over-capacity");
     expect(result.divergence?.nodeId).toBe("api");
 
@@ -915,7 +916,7 @@ describe("retries and timeouts", () => {
     );
     const edgeState = withRetry.edges["api-db"];
     expect(edgeState?.attemptedRps ?? 0).toBeGreaterThan(edgeState?.baseRps ?? 0);
-    expect(withRetry.converged).toBe(true);
+    expect(isSettled(withRetry)).toBe(true);
   });
 
   it("produces a nonzero EdgeState.timeoutRate when a timeout is tight enough to bite", () => {
@@ -1000,7 +1001,7 @@ describe("retries and timeouts", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     expect(result.iterations).toBeLessThan(20);
   });
 
@@ -1017,7 +1018,7 @@ describe("retries and timeouts", () => {
       components,
     );
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
   });
 
   it("never engages damping on an ordinary converging design", () => {
@@ -1513,7 +1514,7 @@ describe("writes do not scale with read replicas", () => {
     ],
   });
 
-  const readsAndWrites = (totalRps: number, writeShare: number): Workload => ({
+  const readsAndWrites = (totalRps: number, writeShare: number): WorkloadInput => ({
     rps: totalRps,
     segments: [
       {

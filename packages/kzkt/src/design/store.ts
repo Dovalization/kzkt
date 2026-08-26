@@ -15,7 +15,7 @@ import { persistedPatch, rebasedPatch, type RebaseOutcome, reseededPatch } from 
 import type { Design } from "./design";
 import type { Command, HistoryEntry } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** Declared rather than imported: `src/storage/design/history.ts` is `server-only`. */
 export type PersistedRow = Pick<PersistedCommand, "logPosition" | "createdAt">;
@@ -65,7 +65,7 @@ export interface DesignStoreState {
   /** The position `base` is at — `0` unless seeded with a window of a longer log. */
   basePosition: number;
   design: Design;
-  workload: Workload;
+  workload: WorkloadInput;
   /** Append-only. Nothing here truncates it, and no position is ever reused. */
   history: HistoryEntry[];
   /** What undo and redo would reverse next, most recent last. */
@@ -103,7 +103,7 @@ export interface DesignStoreState {
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
-  setWorkload: (workload: Workload) => void;
+  setWorkload: (workload: WorkloadInput) => void;
   /**
    * Record what a save assigned. Monotonic. Takes the rows rather than a tip
    * because `createdAt` is Postgres's, and a peer filing an entry needs the
@@ -114,16 +114,16 @@ export interface DesignStoreState {
    * Replace the document and its log wholesale, keeping camera and selection.
    * The recovery of last resort — unsaved local work does not survive.
    */
-  reseed: (design: Design, workload: Workload, seed?: DesignSeed) => void;
+  reseed: (design: Design, workload: WorkloadInput, seed?: DesignSeed) => void;
   /**
    * The same adoption, replaying this client's unsaved edits on top instead of
    * discarding them. Returns what survived and what did not, because the caller
    * has to say so — a rebase that drops an edit silently is the destructive
    * recovery it replaces, only harder to notice.
    */
-  rebase: (design: Design, workload: Workload, seed?: DesignSeed) => RebaseOutcome;
+  rebase: (design: Design, workload: WorkloadInput, seed?: DesignSeed) => RebaseOutcome;
   /** Replace the document. History does not survive, because it would not apply. */
-  load: (design: Design, workload?: Workload) => void;
+  load: (design: Design, workload?: WorkloadInput) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
   takeDirty: () => DirtySet;
 }
@@ -193,7 +193,7 @@ export const designAt = (
  * every source still resolves, which is what the autosave subscription tests to
  * decide whether to write.
  */
-const repointedWorkload = (workload: Workload, design: Design): Workload => {
+const repointedWorkload = (workload: WorkloadInput, design: Design): WorkloadInput => {
   const known = new Set(design.nodes.map((node) => node.id));
   if (workload.segments.every((each) => known.has(each.source))) return workload;
 
@@ -210,7 +210,7 @@ const repointedWorkload = (workload: Workload, design: Design): Workload => {
 
 export function createDesignStore(
   initial: Design,
-  initialWorkload: Workload,
+  initialWorkload: WorkloadInput,
   options: DesignStoreOptions = {},
 ): DesignStore {
   const now = options.now ?? (() => new Date().toISOString());

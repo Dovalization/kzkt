@@ -20,7 +20,7 @@ import { startAutosave } from "@/storage/design/autosave";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 
-import type { RepositoryBinding, RepositorySnapshot } from "./repository-binding";
+import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
 import type { CanvasScene } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Scenario } from "kzkt/scenario/scenario";
@@ -47,7 +47,7 @@ const DesignStoreContext = createContext<DesignStore | null>(null);
  * running and this is which.
  */
 export interface BoundRepository {
-  snapshot: RepositorySnapshot;
+  snapshot: LocalRepositorySnapshot;
   /** Commit the working tree and push it, with a message somebody wrote. */
   commit: (message: string) => Promise<void>;
   /** This repository as a `git clone`-able file, or nothing before the first commit. */

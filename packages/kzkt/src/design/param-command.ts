@@ -2,7 +2,7 @@ import { nodeById } from "./lookup";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
-import type { ParamSpec } from "kzkt/registry/component";
+import type { Param } from "kzkt/registry/component";
 
 /**
  * What a param edit should actually record, keeping params sparse (invariant 3).
@@ -21,7 +21,7 @@ import type { ParamSpec } from "kzkt/registry/component";
  */
 export const normaliseParamCommand = (
   command: Extract<Command, { op: "setParam" }>,
-  spec: ParamSpec | undefined,
+  spec: Param | undefined,
   design: Design,
 ): Command | null => {
   // A missing spec is a stale key or an unknown component; free text is written

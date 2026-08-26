@@ -1,5 +1,5 @@
 import type { GitProviderCapability } from "@/git-provider/identity";
-import type { RepositorySummary } from "@/git-provider/port";
+import type { RepositorySnapshot } from "@/git-provider/port";
 
 /**
  * The second consent, and the fact that decides whether it happened.
@@ -66,5 +66,5 @@ export const installUrlFor = (
  * thing.
  */
 export const capabilityFrom = (
-  repositories: readonly RepositorySummary[],
+  repositories: readonly RepositorySnapshot[],
 ): GitProviderCapability => (repositories.length > 0 ? "repos" : "identity");

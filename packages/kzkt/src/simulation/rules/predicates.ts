@@ -2,7 +2,7 @@ import { declaredValues } from "../solver/by-segment";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
-import type { ComponentDefinition, ParamSpec } from "kzkt/registry/component";
+import type { ComponentDefinition, Param } from "kzkt/registry/component";
 import type { EdgePredicate, NodePredicate, NumericPredicate } from "kzkt/registry/rule";
 import type { TrafficSegmentKind } from "kzkt/simulation/workload";
 
@@ -83,7 +83,7 @@ const resolvedParam = (
   component: ComponentDefinition | undefined,
   key: string,
 ): number | string | boolean | undefined => {
-  const spec: ParamSpec | undefined = component?.params.find((each) => each.key === key);
+  const spec: Param | undefined = component?.params.find((each) => each.key === key);
   if (spec === undefined || spec.kind === "text") return undefined;
 
   return node.params?.[key] ?? spec.default;

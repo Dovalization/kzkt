@@ -16,7 +16,7 @@ import type { Repository } from "@/git-provider/repository";
  */
 
 /** A repository the caller may read, as the provider describes it. */
-export interface RepositorySummary {
+export interface RepositorySnapshot {
   repository: Repository;
   /** What `listTree` and `readFile` mean by "no ref given". */
   defaultBranch: string;
@@ -127,7 +127,7 @@ export type CommitOutcome =
  * meant: connected, nothing granted.
  */
 export type RepositoryListing =
-  | { kind: "listed"; repositories: RepositorySummary[] }
+  | { kind: "listed"; repositories: RepositorySnapshot[] }
   /** The credential was rejected. Reconnecting is the only thing that helps. */
   | { kind: "unauthorized" }
   /** The provider could not answer — rate limit, outage, a bad gateway. */

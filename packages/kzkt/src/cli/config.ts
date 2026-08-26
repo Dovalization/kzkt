@@ -8,7 +8,7 @@ import { z } from "zod";
  * for that reason — a finding quoted without its factor is a misleading
  * finding, and the traffic a team blocks merges at should be reviewable like
  * everything else rather than living in a workflow argument somebody edited
- * once. `Workload.profiles` already means exactly this, so `gateProfiles`
+ * once. `WorkloadInput.profiles` already means exactly this, so `gateProfiles`
  * names profiles rather than inventing a second way to say a number.
  *
  * `.config` in the name is deliberate: a bare kzkt.yaml sitting near the

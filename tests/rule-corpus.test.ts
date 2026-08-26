@@ -6,7 +6,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * The shipped rules, against designs built to trip them and the same designs
@@ -46,7 +46,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 });
 
 /** Which rules fire on this design at this traffic level. */
-const firedOn = (subject: Design, trafficFactor = 1, workload?: Workload): string[] => {
+const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): string[] => {
   const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return evaluateRules(
@@ -98,8 +98,8 @@ interface RuleCase {
   ruleId: string;
   /** What the repair actually is, so a reader can check it is a real fix. */
   repair: string;
-  trips: { design: Design; trafficFactor: number; workload?: Workload };
-  repaired: { design: Design; trafficFactor: number; workload?: Workload };
+  trips: { design: Design; trafficFactor: number; workload?: WorkloadInput };
+  repaired: { design: Design; trafficFactor: number; workload?: WorkloadInput };
 }
 
 /**
@@ -126,7 +126,7 @@ const cachedStore = (cacheNode: ReturnType<typeof cache>) =>
   );
 
 /** Reads and writes, both entering at the client. */
-const READ_WRITE: Workload = {
+const READ_WRITE: WorkloadInput = {
   rps: 2000,
   segments: [
     { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
@@ -531,7 +531,7 @@ describe("what the rules deliberately do not say", () => {
     // unrestricted edge into a cache would match a write if one existed. None
     // does here, and "no writes to misroute" is the honest silence.
     const unrestricted = cachedStore(cache(3));
-    const readsOnly: Workload = {
+    const readsOnly: WorkloadInput = {
       rps: 2000,
       segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
     };

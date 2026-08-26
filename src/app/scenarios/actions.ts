@@ -1,7 +1,7 @@
 "use server";
 
 import { Design } from "kzkt/design/design";
-import { Workload } from "kzkt/simulation/workload";
+import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { currentUser } from "@/shared/infra/auth";
@@ -28,7 +28,7 @@ async function requireUserId(): Promise<string | null> {
 
 export interface ScenarioProgress {
   design: Design;
-  workload: Workload | null;
+  workload: WorkloadInput | null;
 }
 
 /**
@@ -70,7 +70,7 @@ export async function saveScenarioProgress(
   const parsedDesign = Design.safeParse(design);
   if (!parsedDesign.success) return fail("That does not look like a design.", 400);
 
-  const parsedWorkload = Workload.safeParse(workload);
+  const parsedWorkload = WorkloadInput.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
   await designs.saveScenarioDesign({

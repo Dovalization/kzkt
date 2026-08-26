@@ -6,7 +6,7 @@ import { Design, Edge, Group, LayoutHint, NodeInstance } from "../design";
 import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
 
 import type { RetryPolicy } from "../design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * `Design` ↔ the shape that goes in a file, and nothing about YAML.
@@ -287,14 +287,14 @@ const segmentValue = (segment: TrafficSegment): SegmentValue => ({
 /**
  * An override has to name what it overrides, and the TYPE says so now.
  *
- * This carried a refusal — `Workload` made `id` optional on a profile's
+ * This carried a refusal — `WorkloadInput` made `id` optional on a profile's
  * segments, so a writer could be handed an override naming no segment, and
  * there is no key to file that under. Phase 19 filed it for its gate rather
  * than editing the schema mid-phase; the gate decided on 2026-08-25 that the
  * schema was the wrong shape, `id` became required, and the throw became
  * unreachable. `docs/MILESTONE-19.md`.
  */
-const profileValue = (profile: NonNullable<Workload["profiles"]>[number]) => ({
+const profileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
   label: profile.label,
   rps: profile.rps,
   ...(profile.segments === undefined
@@ -304,7 +304,7 @@ const profileValue = (profile: NonNullable<Workload["profiles"]>[number]) => ({
       }),
 });
 
-const workloadSection = (workload: Workload): WorkloadSection => ({
+const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
   rps: workload.rps,
   segments: keyedById(workload.segments, segmentValue),
   ...(workload.profiles === undefined
@@ -323,7 +323,7 @@ const workloadSection = (workload: Workload): WorkloadSection => ({
  * invariant 4 — and optional because a design with no workload is complete and
  * merely uncheckable, which is what `kzkt check` reports rather than refuses.
  */
-export function toDesignDocument(design: Design, workload?: Workload): DesignDocument {
+export function toDesignDocument(design: Design, workload?: WorkloadInput): DesignDocument {
   const document: DesignDocument = {
     schema: DESIGN_SCHEMA_LINE,
     ...(design.meta === undefined ? {} : { meta: design.meta }),
@@ -373,7 +373,7 @@ export function fromDesignDocument(document: DesignDocument): Design {
 }
 
 /** The other half. Absent when the file declares no traffic to run. */
-export function workloadFrom(document: DesignDocument): Workload | undefined {
+export function workloadFrom(document: DesignDocument): WorkloadInput | undefined {
   const section = document.workload;
   if (section === undefined) return undefined;
 

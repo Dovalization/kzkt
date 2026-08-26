@@ -11,10 +11,10 @@ import { DesignIcon } from "@/components/ui/icons";
 import { toast } from "@/components/ui/toast";
 import { plural } from "@/shared/lib/format";
 
-import type { DesignSummary } from "@/storage/design/designs";
+import type { DesignSnapshot } from "@/storage/design/designs";
 
 interface DesignListProps {
-  designs: DesignSummary[];
+  designs: DesignSnapshot[];
 }
 
 /**
@@ -24,7 +24,7 @@ interface DesignListProps {
 const editedAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 interface DesignRowProps {
-  design: DesignSummary;
+  design: DesignSnapshot;
 }
 
 export function DesignList({ designs }: DesignListProps) {

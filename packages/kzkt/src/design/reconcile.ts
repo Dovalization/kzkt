@@ -4,7 +4,7 @@ import { pendingHistory } from "./store";
 import type { Design } from "./design";
 import type { HistoryEntry } from "./history";
 import type { DesignSeed, DesignStoreState, PersistedRow, ReversalTarget } from "./store";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Reconciling what this client believes with what the server said: take the
@@ -37,7 +37,7 @@ export const persistedPatch = (
 export const reseededPatch = (
   state: DesignStoreState,
   design: Design,
-  workload: Workload,
+  workload: WorkloadInput,
   seed?: DesignSeed,
 ): Partial<DesignStoreState> => {
   // Absent means a document whose log starts here, which is the same rule
@@ -104,7 +104,7 @@ export interface RebaseOutcome {
 export const rebasedPatch = (
   state: DesignStoreState,
   design: Design,
-  workload: Workload,
+  workload: WorkloadInput,
   seed?: DesignSeed,
 ): RebaseOutcome => {
   const unsaved = pendingHistory(state);

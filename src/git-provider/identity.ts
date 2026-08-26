@@ -426,7 +426,7 @@ export const staleKeys = (connections: GitProviderConnections, now: number): str
  * ordinary Server Component reading an ordinary session rather than a
  * server-only module with a redaction step somebody has to remember.
  */
-export interface GitProviderConnectionSummary {
+export interface GitProviderConnectionSnapshot {
   key: string;
   gitProvider: GitProvider;
   host: string;
@@ -444,7 +444,7 @@ export interface GitProviderConnectionSummary {
  */
 export const summariseConnections = (
   connections: GitProviderConnections,
-): GitProviderConnectionSummary[] =>
+): GitProviderConnectionSnapshot[] =>
   Object.entries(connections)
     .map(([key, connection]) => ({
       key,

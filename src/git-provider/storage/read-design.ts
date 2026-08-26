@@ -1,6 +1,6 @@
 import "server-only";
 
-import { claimsToBeADesign, discoverDesigns } from "kzkt/design/format/discover";
+import { claimsToBeADesign, designNameFrom, discoverDesigns } from "kzkt/design/format/discover";
 import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 
@@ -11,7 +11,7 @@ import type { GitProviderPort } from "@/git-provider/port";
 import type { Provenance } from "@/git-provider/provenance";
 import type { Repository } from "@/git-provider/repository";
 import type { Design } from "kzkt/design/design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * A repository's designs, and one design's contents.
@@ -94,7 +94,7 @@ export async function scanRepository(
 
       return {
         designPath: design.designPath,
-        name: design.name,
+        name: designNameFrom(design.designPath),
         // The path is the fallback rather than "Untitled": a broken file still
         // has a location, and that is what somebody needs to go fix it.
         title: parsed?.document.title ?? design.designPath,
@@ -107,7 +107,7 @@ export async function scanRepository(
 /** A design opened from a repository, with what its file said about itself. */
 export interface OpenedDesign {
   design: Design;
-  workload: Workload | undefined;
+  workload: WorkloadInput | undefined;
   provenance: Provenance;
   /**
    * The file, exactly as the repository holds it.

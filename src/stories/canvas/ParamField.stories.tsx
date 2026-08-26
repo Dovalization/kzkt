@@ -6,12 +6,12 @@ import { components } from "@/components/canvas/registry";
 import { Section } from "../design-system/scaffold";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { ParamSpec } from "kzkt/registry/component";
+import type { Param } from "kzkt/registry/component";
 
 /**
  * One editable property of a node, whatever kind it is.
  *
- * `ParamSpec` is a discriminated union of four, and this is the one place the
+ * `Param` is a discriminated union of four, and this is the one place the
  * frame branches on it — so a contributor adding a param to a YAML file gets a
  * working control without touching React. That is the whole contract:
  * contributors set numbers, they never write behaviour.
@@ -43,7 +43,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const NUMBER: ParamSpec = {
+const NUMBER: Param = {
   key: "serviceTimeMs",
   label: "Service time (p50)",
   kind: "number",
@@ -56,7 +56,7 @@ const NUMBER: ParamSpec = {
   help: "Own work only, excluding time spent waiting on downstream calls.",
 };
 
-const FRACTION: ParamSpec = {
+const FRACTION: Param = {
   key: "hitRate",
   label: "Hit rate",
   kind: "number",
@@ -68,7 +68,7 @@ const FRACTION: ParamSpec = {
   help: "Fraction of reads served from cache. A cache does not help writes.",
 };
 
-const ENUM: ParamSpec = {
+const ENUM: Param = {
   key: "consistency",
   label: "Consistency",
   kind: "enum",
@@ -79,14 +79,14 @@ const ENUM: ParamSpec = {
   default: "eventual",
 };
 
-const BOOLEAN: ParamSpec = {
+const BOOLEAN: Param = {
   key: "multiAz",
   label: "Spread across zones",
   kind: "boolean",
   default: false,
 };
 
-const TEXT: ParamSpec = {
+const TEXT: Param = {
   key: "notes",
   label: "Implementation notes",
   kind: "text",

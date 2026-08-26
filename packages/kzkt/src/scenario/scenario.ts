@@ -1,6 +1,6 @@
 import { Edge, LayoutHint, NodeInstance } from "kzkt/design/design";
 import { SchemaFileBase, Unit } from "kzkt/primitives";
-import { Workload } from "kzkt/simulation/workload";
+import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 /**
@@ -91,7 +91,7 @@ export const Scenario = SchemaFileBase.extend({
   difficulty: z.enum(["easy", "medium", "hard"]),
   brief: z.string(),
   requirements: z.array(z.string()),
-  workload: Workload,
+  workload: WorkloadInput,
   slos: z.array(Slo),
 
   /**

@@ -251,7 +251,7 @@ export const reportFrom = (
         ),
   ),
   rejected: outcomes.flatMap((outcome) =>
-    outcome.kind === "checked" ? [] : [{ file: outcome.file, reason: outcome.reason }],
+    outcome.kind === "checked" ? [] : [{ file: outcome.design.designPath, reason: outcome.reason }],
   ),
   versions,
 });

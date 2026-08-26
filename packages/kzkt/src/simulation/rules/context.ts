@@ -3,7 +3,7 @@ import { segmentKindsFrom } from "../workload";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
-import type { TrafficSegmentKind, Workload } from "kzkt/simulation/workload";
+import type { TrafficSegmentKind, WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Everything a predicate is allowed to read.
@@ -40,7 +40,7 @@ export const ruleContext = (
   design: Design,
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDefinition>,
-  workload: Workload,
+  workload: WorkloadInput,
 ): RuleContext => ({
   design,
   solution,

@@ -7,7 +7,7 @@
  * than stylistic — and they keep exact optionals, which `z.infer` would widen.
  */
 
-import type { Workload } from "./workload";
+import type { WorkloadInput } from "./workload";
 import type { Design } from "kzkt/design/design";
 import type { NodeStatus, Unit } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -25,7 +25,7 @@ import type { Severity } from "kzkt/registry/rule";
  */
 export interface SolveInput {
   design: Design;
-  workload: Workload;
+  workload: WorkloadInput;
   registryVersion: string;
   /** Traffic slider. Multiplies workload.rps. */
   trafficFactor?: number;
@@ -75,8 +75,20 @@ export type Divergence =
       growthPerRound: number;
     };
 
+/**
+ * Whether the fixed point was reached.
+ *
+ * **A predicate rather than a field, since 2026-08-25.** `SolveResult` carried a
+ * `converged: boolean` beside `outcome`, and it was provably the same fact:
+ * `classifyStalledOutcome` returns `Exclude<SolveOutcome, "settled">`, so the
+ * only site that wrote `converged: true` also wrote `outcome: "settled"`. Two
+ * places to read one fact is one place for them to disagree, and this one was on
+ * the package's published surface where the disagreement would have shipped.
+ */
+export const isSettled = (result: { outcome: SolveOutcome }): boolean =>
+  result.outcome === "settled";
+
 export interface SolveResult {
-  converged: boolean;
   outcome: SolveOutcome;
   iterations: number;
   /** Absent when `outcome` is `"settled"`, or when no node carries any load. */

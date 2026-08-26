@@ -3,7 +3,7 @@ import { isK8sWorkload } from "./manifest";
 import type { K8sResource, K8sServiceResource, K8sWorkloadResource } from "./manifest";
 
 /**
- * Workload-to-workload edges, from two facts a manifest set states outright: a
+ * WorkloadInput-to-workload edges, from two facts a manifest set states outright: a
  * `Service`'s selector names which workload it fronts, and a container's env
  * var naming that Service names who calls it. Terraform gives neither.
  */

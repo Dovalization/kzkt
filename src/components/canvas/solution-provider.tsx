@@ -11,7 +11,7 @@ import { components, registryVersion, scenarios } from "./registry";
 import type { Design } from "kzkt/design/design";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
 
 /**
@@ -49,8 +49,8 @@ export const scenarioFor = (
  */
 export const workloadForSolve = (
   scenario: Scenario | undefined,
-  storeWorkload: Workload,
-): Workload => scenario?.workload ?? storeWorkload;
+  storeWorkload: WorkloadInput,
+): WorkloadInput => scenario?.workload ?? storeWorkload;
 
 /**
  * The current answer, computed once and shared.

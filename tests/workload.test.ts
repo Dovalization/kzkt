@@ -9,7 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 
@@ -17,7 +17,7 @@ const REGISTRY = loadComponentRegistry();
  * A share and an absolute rate entering at different nodes — the case the
  * breakdown exists to make legible, and the one a scalar total hides.
  */
-const mixed: Workload = {
+const mixed: WorkloadInput = {
   rps: 2000,
   segments: [
     { id: "user", label: "User traffic", source: "client", rate: { share: 1 } },
@@ -111,7 +111,7 @@ describe("the read/write split", () => {
   });
 
   it("reads a lone write-only segment as 100% writes", () => {
-    const workload: Workload = {
+    const workload: WorkloadInput = {
       rps: 2000,
       segments: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
     };
@@ -121,7 +121,7 @@ describe("the read/write split", () => {
 
   it("round-trips a ratio through the two segments it expands into", () => {
     const segments = readWriteSegmentsFrom("client", 0.3);
-    const workload: Workload = { rps: 2000, segments };
+    const workload: WorkloadInput = { rps: 2000, segments };
 
     expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
@@ -135,7 +135,7 @@ describe("the read/write split", () => {
   });
 
   it("is not simple past two segments", () => {
-    const workload: Workload = {
+    const workload: WorkloadInput = {
       rps: 2000,
       segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
@@ -148,7 +148,7 @@ describe("the read/write split", () => {
   });
 
   it("is not simple when both segments are the same kind", () => {
-    const workload: Workload = {
+    const workload: WorkloadInput = {
       rps: 2000,
       segments: [
         { id: "a", label: "A", source: "client", kind: "read", rate: { share: 0.5 } },
@@ -164,7 +164,7 @@ describe("the read/write split", () => {
     // entering from a scheduler rather than the client — and it has to fall
     // through to the full editor rather than silently collapsing to one
     // entry point.
-    const workload: Workload = {
+    const workload: WorkloadInput = {
       rps: 2000,
       segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
@@ -176,7 +176,7 @@ describe("the read/write split", () => {
   });
 
   it("is not simple when a segment carries a fixed rate instead of a share", () => {
-    const workload: Workload = {
+    const workload: WorkloadInput = {
       rps: 2000,
       segments: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },

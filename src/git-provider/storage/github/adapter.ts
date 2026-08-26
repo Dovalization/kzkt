@@ -13,7 +13,7 @@ import type {
   FileContent,
   GitProviderPort,
   ReadResult,
-  RepositorySummary,
+  RepositorySnapshot,
   TreeListing,
 } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
@@ -88,7 +88,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
     accessToken: connection.credential.accessToken,
   });
 
-  const repositoryOf = (response: z.infer<typeof RepositoryResponse>): RepositorySummary => ({
+  const repositoryOf = (response: z.infer<typeof RepositoryResponse>): RepositorySnapshot => ({
     repository: {
       gitProvider: connection.gitProvider,
       host: connection.host,

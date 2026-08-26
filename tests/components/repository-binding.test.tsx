@@ -15,7 +15,7 @@ vi.mock("@/app/repositories/actions", () => ({
 import { bindRepository, repositoryIdFor } from "@/components/canvas/repository-binding";
 import { readFile } from "@/workspace/storage/working-tree";
 
-import type { RepositorySnapshot } from "@/components/canvas/repository-binding";
+import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
 
 /**
  * What binds a design to its repository, and what it reports while doing it.
@@ -59,7 +59,7 @@ const bound = async () => {
   const nodeId = design.nodes[0]?.id ?? "";
   const workload = createDefaultWorkload(nodeId);
   const store = createDesignStore(design, workload);
-  const seen: RepositorySnapshot[] = [];
+  const seen: LocalRepositorySnapshot[] = [];
 
   const home = {
     ...HOME,
@@ -178,7 +178,7 @@ describe("reopening a design that has uncommitted work", () => {
       createSeedDesign(() => crypto.randomUUID()),
       createDefaultWorkload(nodeId),
     );
-    const seen: RepositorySnapshot[] = [];
+    const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }));
     await binding.ready;
 

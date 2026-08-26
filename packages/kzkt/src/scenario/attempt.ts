@@ -1,5 +1,5 @@
 import { Design } from "kzkt/design/design";
-import { Workload } from "kzkt/simulation/workload";
+import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import type { SolveInput } from "kzkt/simulation/output";
@@ -40,7 +40,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  */
 export const Attempt = z.object({
   design: Design,
-  workload: Workload,
+  workload: WorkloadInput,
   trafficFactor: z.number().nonnegative(),
   registryVersion: z.string(),
   submittedAt: z.number().int().nonnegative(),

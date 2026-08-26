@@ -1,6 +1,7 @@
 import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { gradeSlos } from "kzkt/scenario/slo";
+import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { segmentEntryRatesFrom } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -39,7 +40,7 @@ describe("solving the feed scenario", () => {
     // entry node would read as 0 here rather than as an error anywhere.
     expect(result.system.totalRps).toBe(2000);
     expect(result.system.errorRate).toBe(0);
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
   });
 
   it("splits it 95/5, which is what the panel and the solver both read", () => {

@@ -12,7 +12,7 @@ import type { DiscoveredDesign } from "kzkt/design/format/discover";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Finding } from "kzkt/simulation/output";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * One design, read and judged. No I/O — the caller hands the text in.
@@ -53,9 +53,9 @@ export interface CheckedProfile {
 export type CheckOutcome =
   | { kind: "checked"; design: DiscoveredDesign; migrated: boolean; profiles: CheckedProfile[] }
   /** The file is the problem: it did not parse, or it does not hold together. */
-  | { kind: "rejected"; design: DiscoveredDesign; file: string; reason: string }
+  | { kind: "rejected"; design: DiscoveredDesign; reason: string }
   /** The TOOL is the problem: this build is too old to read the file. */
-  | { kind: "unsupported"; design: DiscoveredDesign; file: string; reason: string };
+  | { kind: "unsupported"; design: DiscoveredDesign; reason: string };
 
 /**
  * A design with no `workload:` section is complete and uncheckable, and the
@@ -65,7 +65,7 @@ export type CheckOutcome =
 const MISSING_WORKLOAD = "no `workload:` section, so there is no traffic to check it against";
 
 /** A profile's overrides applied to the declared workload. */
-const withProfile = (workload: Workload, profileId: string): Workload | undefined => {
+const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput | undefined => {
   const profile = workload.profiles?.find((each) => each.id === profileId);
   if (profile === undefined) return undefined;
 
@@ -95,7 +95,7 @@ const withProfile = (workload: Workload, profileId: string): Workload | undefine
 
 const findingsFor = (
   design: Design,
-  workload: Workload,
+  workload: WorkloadInput,
   { components, rules }: CheckOptions,
 ): readonly Finding[] => {
   const solution = solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
@@ -110,7 +110,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
 
     const workload = workloadFrom(parsed.document);
     if (workload === undefined) {
-      return { kind: "rejected", design, file: design.designPath, reason: MISSING_WORKLOAD };
+      return { kind: "rejected", design, reason: MISSING_WORKLOAD };
     }
 
     const document = fromDesignDocument(parsed.document);
@@ -121,7 +121,6 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
       return {
         kind: "rejected",
         design,
-        file: design.designPath,
         reason: `${firstProblem.subject}: ${firstProblem.detail}${problems.length > 1 ? ` (and ${(problems.length - 1).toString()} more)` : ""}`,
       };
     }
@@ -150,13 +149,12 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
       // `design.designPath`, never anything the format layer said: it is handed
       // text and knows no path, so a `file` from there is a constant that a
       // SARIF location would point somebody at the repository root with.
-      return { kind: "unsupported", design, file: design.designPath, reason: error.message };
+      return { kind: "unsupported", design, reason: error.message };
     }
     if (error instanceof ConfiguredProfileMissing) throw error;
     return {
       kind: "rejected",
       design,
-      file: design.designPath,
       reason: error instanceof Error ? error.message : String(error),
     };
   }

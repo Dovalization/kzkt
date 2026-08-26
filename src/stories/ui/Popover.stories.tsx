@@ -33,7 +33,7 @@ export const Default: Story = {
       <PopoverTrigger render={<Button variant="outline" />}>Traffic</PopoverTrigger>
       <PopoverContent>
         <PopoverHeader>
-          <PopoverTitle>Workload</PopoverTitle>
+          <PopoverTitle>WorkloadInput</PopoverTitle>
           <PopoverDescription>
             Pinned by the scenario — the mix is fixed, the multiplier is not.
           </PopoverDescription>

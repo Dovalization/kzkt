@@ -23,7 +23,7 @@ export const Archetype = z.enum([
 ]);
 export type Archetype = z.infer<typeof Archetype>;
 
-export const PortSpec = z.object({
+export const Port = z.object({
   key: z.string(),
   label: z.string(),
 
@@ -42,7 +42,7 @@ export const PortSpec = z.object({
   /** A component with a required port left unconnected is a lint finding. */
   required: z.boolean().optional(),
 });
-export type PortSpec = z.infer<typeof PortSpec>;
+export type Port = z.infer<typeof Port>;
 
 // ── Params ────────────────────────────────────────────────────
 
@@ -110,7 +110,7 @@ const paramBase = {
   affects: z.array(SolverField).optional(),
 };
 
-export const ParamSpec = z.discriminatedUnion("kind", [
+export const Param = z.discriminatedUnion("kind", [
   z.object({
     ...paramBase,
     kind: z.literal("number"),
@@ -150,7 +150,7 @@ export const ParamSpec = z.discriminatedUnion("kind", [
     multiline: z.boolean().optional(),
   }),
 ]);
-export type ParamSpec = z.infer<typeof ParamSpec>;
+export type Param = z.infer<typeof Param>;
 
 // ── Capacity ──────────────────────────────────────────────────
 
@@ -182,7 +182,7 @@ export const Cited = z.object({
 export type Cited = z.infer<typeof Cited>;
 
 /** All values are per replica. The solver multiplies by `replicas`. */
-export const CapacitySpec = z.object({
+export const DeclaredCapacity = z.object({
   /** Throughput ceiling. Omit for `client`. */
   rpsPerReplica: NumericValue.optional(),
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
@@ -236,7 +236,7 @@ export const CapacitySpec = z.object({
     })
     .optional(),
 });
-export type CapacitySpec = z.infer<typeof CapacitySpec>;
+export type DeclaredCapacity = z.infer<typeof DeclaredCapacity>;
 
 /**
  * Capacity fields that state a number a contributor could have got wrong, and
@@ -246,7 +246,7 @@ export type CapacitySpec = z.infer<typeof CapacitySpec>;
 const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "costUnits"] as const;
 
 /**
- * Where each solver field's value sits on a `CapacitySpec`, for reading.
+ * Where each solver field's value sits on a `DeclaredCapacity`, for reading.
  *
  * Checking a param's range against its field's domain guards one side of the
  * bridge. This guards the other: the capacity value that param overrides is
@@ -267,7 +267,7 @@ const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "cos
  */
 const capacityValuesFor: Record<
   SolverField,
-  (capacity: CapacitySpec) => { path: string[]; value: number | undefined }[]
+  (capacity: DeclaredCapacity) => { path: string[]; value: number | undefined }[]
 > = {
   rpsPerReplica: (capacity) => [{ path: ["rpsPerReplica"], value: capacity.rpsPerReplica }],
   serviceTimeMs: (capacity) => [
@@ -311,7 +311,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * insertion menu. A component without ports degrades that menu to the full
    * catalogue.
    */
-  ports: z.object({ in: z.array(PortSpec).optional(), out: z.array(PortSpec).optional() }),
+  ports: z.object({ in: z.array(Port).optional(), out: z.array(Port).optional() }),
   /**
    * What an edge ARRIVING here starts as, when a person draws one rather than
    * setting it. Absent means `sync`, which is what every edge has always been.
@@ -327,8 +327,8 @@ export const componentDefBase = SchemaFileBase.extend({
    * 7). This only decides which way the first guess falls.
    */
   inboundEdgeMode: z.enum(["sync", "async"]).optional(),
-  params: z.array(ParamSpec),
-  capacity: CapacitySpec,
+  params: z.array(Param),
+  capacity: DeclaredCapacity,
 });
 
 /**

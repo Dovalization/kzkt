@@ -152,7 +152,6 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   const edges = edgeStates(input.design.edges, designIndex, flow);
 
   return {
-    converged: flow.converged,
     outcome: flow.outcome,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
@@ -264,7 +263,7 @@ interface SolveFacts {
   flow: Flow;
 }
 
-interface SolveFindingSpec {
+interface SolveFinding {
   ruleId: string;
   severity: Severity;
   title: string;
@@ -346,7 +345,7 @@ const worstOf = ({ flow }: SolveFacts): string => {
     : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per round.`;
 };
 
-const SOLVE_FINDINGS: readonly SolveFindingSpec[] = [
+const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.did-not-converge",
     severity: "error",

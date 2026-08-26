@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { EdgePredicate, NodePredicate } from "kzkt/registry/rule";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * The leaves, in isolation. Set algebra belongs to the matcher's own suite.
@@ -38,7 +38,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 });
 
 /** Solved for real, so `utilisation` is the number the board would show. */
-const contextFor = (subject: Design, trafficFactor = 1, workload?: Workload) => {
+const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadInput) => {
   const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return ruleContext(
@@ -546,7 +546,7 @@ describe("matchesEdge", () => {
 });
 
 describe("carriesKind", () => {
-  const READ_WRITE: Workload = {
+  const READ_WRITE: WorkloadInput = {
     rps: 1000,
     segments: [
       { id: "r", label: "Reads", source: "client", rate: { share: 0.5 } },
@@ -581,7 +581,7 @@ describe("carriesKind", () => {
   });
 
   it("does not match when the workload declares no write segment", () => {
-    const readsOnly: Workload = {
+    const readsOnly: WorkloadInput = {
       rps: 1000,
       segments: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
     };
@@ -592,7 +592,7 @@ describe("carriesKind", () => {
   it("treats a segment with no kind as a read", () => {
     // The default that keeps every workload written before the field meaning
     // what it meant.
-    const untyped: Workload = {
+    const untyped: WorkloadInput = {
       rps: 1000,
       segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };

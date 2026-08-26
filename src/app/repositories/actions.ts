@@ -2,7 +2,7 @@
 
 import { Design } from "kzkt/design/design";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload, Workload } from "kzkt/simulation/workload";
+import { createDefaultWorkload, WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { connectionKey } from "@/git-provider/identity";
@@ -96,7 +96,7 @@ export async function commitDesign(
    * bytes in somebody's repository.
    */
   const checkedDesign = Design.safeParse(design);
-  const checkedWorkload = Workload.safeParse(workload);
+  const checkedWorkload = WorkloadInput.safeParse(workload);
   if (!checkedDesign.success || !checkedWorkload.success) {
     return fail("That design could not be written.", 400);
   }

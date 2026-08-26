@@ -18,7 +18,7 @@ import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
-import type { GitProviderConnectionSummary } from "@/git-provider/identity";
+import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -187,8 +187,8 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
  * `docs/MILESTONE-30.md` priced it that way at scoping.
  */
 async function derivedCapabilities(
-  summaries: GitProviderConnectionSummary[],
-): Promise<GitProviderConnectionSummary[]> {
+  summaries: GitProviderConnectionSnapshot[],
+): Promise<GitProviderConnectionSnapshot[]> {
   const connections = await currentConnections();
 
   return Promise.all(

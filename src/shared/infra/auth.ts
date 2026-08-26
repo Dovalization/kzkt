@@ -18,7 +18,7 @@ import { env } from "@/shared/infra/env";
 import { getPrisma } from "@/shared/infra/prisma";
 import { isEntitled } from "@/shared/infra/sso";
 
-import type { GitProviderConnection, GitProviderConnectionSummary } from "@/git-provider/identity";
+import type { GitProviderConnection, GitProviderConnectionSnapshot } from "@/git-provider/identity";
 import type { User } from "next-auth";
 
 /**
@@ -41,7 +41,7 @@ import type { User } from "next-auth";
 declare module "next-auth" {
   interface Session {
     /** Output. Redacted, and safe to serialise. */
-    connections?: GitProviderConnectionSummary[];
+    connections?: GitProviderConnectionSnapshot[];
     /** Input to `unstable_update` only. Never on a session a client sees. */
     connect?: GitProviderConnection;
     /** Input to `unstable_update` only. The key of a connection to remove. */

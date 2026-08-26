@@ -46,7 +46,7 @@ import type { DesignStore } from "kzkt/design/store";
  */
 
 /** Everything a caller draws, in one value. */
-export interface RepositorySnapshot {
+export interface LocalRepositorySnapshot {
   state: LocalRepositoryState;
   /** What the working tree has that the last commit does not. */
   changes: FileChange[];
@@ -68,7 +68,7 @@ export interface RepositorySnapshot {
   failure: string | undefined;
 }
 
-export const initialSnapshot = (headSha: string, branch: string): RepositorySnapshot => ({
+export const initialSnapshot = (headSha: string, branch: string): LocalRepositorySnapshot => ({
   state: "saved",
   branches: [branch],
   branch,
@@ -143,7 +143,7 @@ const pushOutcomeOf = (outcome: CommitOutcome): PushOutcome => {
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
-  report: (snapshot: RepositorySnapshot) => void,
+  report: (snapshot: LocalRepositorySnapshot) => void,
 ): RepositoryBinding => {
   const repositoryId = repositoryIdFor(home);
   const { workspaceId, author, branch, designPath } = home;

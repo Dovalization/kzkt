@@ -4,7 +4,7 @@ import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/
 import { FormatError } from "kzkt/design/format/errors";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
-import { Workload } from "kzkt/simulation/workload";
+import { WorkloadInput } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
@@ -223,7 +223,7 @@ describe("the layout section", () => {
 });
 
 describe("the workload section", () => {
-  const documentWith = (workload: Workload) => toDesignDocument(MAXIMAL, workload);
+  const documentWith = (workload: WorkloadInput) => toDesignDocument(MAXIMAL, workload);
 
   it("round-trips, profiles and all", () => {
     // `canonicalJson` for the same reason the design uses `canonicalDesignForm`
@@ -274,7 +274,7 @@ describe("the workload section", () => {
       profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],
     };
 
-    const parsed = Workload.safeParse(nameless);
+    const parsed = WorkloadInput.safeParse(nameless);
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.path.join(".")).toBe("profiles.0.segments.0.id");
   });
@@ -313,7 +313,7 @@ describe("a non-finite number", () => {
   });
 
   it("is refused in the workload section too", () => {
-    const workload: Workload = { ...MAXIMAL_WORKLOAD, rps: Number.POSITIVE_INFINITY };
+    const workload: WorkloadInput = { ...MAXIMAL_WORKLOAD, rps: Number.POSITIVE_INFINITY };
 
     expect(() => toDesignDocument(MAXIMAL, workload)).toThrow("workload.rps");
   });

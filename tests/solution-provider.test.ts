@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
 
 import type { Design } from "kzkt/design/design";
-import type { Workload } from "kzkt/simulation/workload";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const SCENARIOS = loadScenarioRegistry();
@@ -62,7 +62,7 @@ describe("workloadForSolve", () => {
  */
 describe("solving a scenario-seeded design", () => {
   const design = createScenarioSeedDesign(scenario());
-  const decoyWorkload: Workload = {
+  const decoyWorkload: WorkloadInput = {
     rps: 999_999,
     segments: [
       {

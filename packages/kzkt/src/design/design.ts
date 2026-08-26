@@ -105,7 +105,7 @@ export const Edge = z.object({
 
   /**
    * Which traffic segments traverse this edge. Omit for all of them.
-   * Segment ids are declared in Workload.segments — an open set, not an enum.
+   * Segment ids are declared in WorkloadInput.segments — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),
 
@@ -210,7 +210,7 @@ export type Group = z.infer<typeof Group>;
  * directory path once designs are files (`docs/FORMAT.md` §3). It carried one
  * anyway until Phase 19, written by `createSeedDesign` and read essentially
  * nowhere: every route, link, history entry and permission check keys on the
- * row id, and `DesignSummary.id` is the row id too. Keeping it would have meant
+ * row id, and `DesignSnapshot.id` is the row id too. Keeping it would have meant
  * promoting a dead field to load-bearing and inheriting its failure mode —
  * copy a design and two documents claim to be one design, which nothing
  * notices. `SchemaFileBase` still requires `id` for the registry documents,

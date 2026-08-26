@@ -14,7 +14,7 @@ import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
-import type { RepositoryListing, RepositorySummary } from "@/git-provider/port";
+import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -47,7 +47,7 @@ export default async function RepositoriesPage() {
       const listing: RepositoryListing = port
         ? await port.listRepositories()
         : { kind: "unauthorized" };
-      const repositories: RepositorySummary[] =
+      const repositories: RepositorySnapshot[] =
         listing.kind === "listed" ? listing.repositories : [];
 
       return {

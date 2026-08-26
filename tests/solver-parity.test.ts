@@ -1,4 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
+import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -42,14 +43,14 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *  - Little's Law now takes the SERVED rate. A request shed at admission is
  *    refused rather than held, so counting offered had the store at 8× holding
  *    48,000 when it was serving 12,000.
- *  - The depth is capped by the queue the component declares. `CapacitySpec`
+ *  - The depth is capped by the queue the component declares. `DeclaredCapacity`
  *    has said "bounded queue, overflow → rejection" since Phase 0 and nothing
  *    read it, so a store declaring 1,024 reported 57,344 waiting.
  *
  * That `latencyMs`, `utilisation` and every `status` were untouched by those two
  * is the useful part: they reach occupancy and nothing else.
  *
- * `servedRps`, at the same audit. `shedAbove` is described by `CapacitySpec` as
+ * `servedRps`, at the same audit. `shedAbove` is described by `DeclaredCapacity` as
  * the utilisation where a component "begins shedding rather than queueing", and
  * nothing behaved: a store declaring `0.9` reported `shedding` from 90% while
  * serving every request. A shedder refuses work BEFORE saturation on purpose,
@@ -190,7 +191,7 @@ describe("solver parity — the chain", () => {
   it("0.5×", () => {
     const result = solve(at(0.5), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 1000,
       servedRps: 1000,
@@ -222,7 +223,7 @@ describe("solver parity — the chain", () => {
   it("1×", () => {
     const result = solve(at(1), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       servedRps: 2000,
@@ -254,7 +255,7 @@ describe("solver parity — the chain", () => {
   it("1.5×", () => {
     const result = solve(at(1.5), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 3000,
       servedRps: 3000,
@@ -286,7 +287,7 @@ describe("solver parity — the chain", () => {
   it("4×", () => {
     const result = solve(at(4), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 8000,
       servedRps: 8000,
@@ -318,7 +319,7 @@ describe("solver parity — the chain", () => {
   it("8×", () => {
     const result = solve(at(8), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 16000,
       servedRps: 16000,
@@ -384,7 +385,7 @@ describe("solver parity — a cache in front of the store", () => {
       { components: new Map([...REGISTRY, [cache.id, cache]]) },
     );
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       servedRps: 2000,
@@ -442,7 +443,7 @@ describe("solver parity — the capped cycle", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       servedRps: 2000,
@@ -511,7 +512,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
   it("1×", () => {
     const result = solve(at(1, stream()), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 2000,
       servedRps: 2000,
@@ -525,7 +526,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
   it("8× — well inside capacity, where it used to be saturated", () => {
     const result = solve(at(8, stream()), components);
 
-    expect(result.converged).toBe(true);
+    expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 16000,
       servedRps: 16000,

@@ -13,7 +13,7 @@ import {
 } from "@/git-provider/repository";
 import { designCandidatePaths, scanForDesigns } from "@/git-provider/tree";
 
-import type { RepositorySummary } from "@/git-provider/port";
+import type { RepositorySnapshot } from "@/git-provider/port";
 import type { TreeListing } from "@/git-provider/port";
 
 /**
@@ -113,7 +113,7 @@ describe("which paths in a tree are worth reading", () => {
 });
 
 describe("whether a connection can see a repository", () => {
-  const repository = (projectPath: string): RepositorySummary => ({
+  const repository = (projectPath: string): RepositorySnapshot => ({
     repository: { gitProvider: "github", host: "github.com", projectPath },
     defaultBranch: "main",
     isPrivate: false,
