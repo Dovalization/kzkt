@@ -186,21 +186,25 @@ function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
 /**
  * A design, linked back to the canvas it opens on.
  *
- * **A link only where there is somewhere to point.** The design route is keyed
- * by provider, host and project path, and a repository with no remote has none
- * of them — so a `scratch` design has nowhere for this to go until step 3 gives
- * it a route of its own. Named without a link rather than linked somewhere
- * wrong.
+ * **Two routes, because a repository with no remote cannot use the other one.**
+ * `repositoryDesign` is keyed by provider, host and project path, and a scratch
+ * repository has none of them, so it is addressed by its workspace id instead.
+ *
+ * This rendered a scratch design as plain TEXT until 2026-08-26, with a comment
+ * saying it had nowhere to point "until step 3 gives it a route of its own".
+ * Step 3 shipped the route and the three creation flows have pushed to it ever
+ * since — so the only way to a local design was to make one, and navigating away
+ * lost it for good. A dead end no test could see, because the component was
+ * doing exactly what it said.
  */
 function DesignLink({ repository, design }: DesignLinkProps) {
   const { origin } = repository;
-  if (!origin) return <span className="font-mono text-sm text-muted-foreground">{design}</span>;
+  const href = origin
+    ? sceneHref.repositoryDesign(origin.gitProvider, origin.host, origin.projectPath, design)
+    : sceneHref.localDesign(repository.repository.id, design);
 
   return (
-    <Link
-      href={sceneHref.repositoryDesign(origin.gitProvider, origin.host, origin.projectPath, design)}
-      className="font-mono text-sm text-primary underline-offset-4 hover:underline"
-    >
+    <Link href={href} className="font-mono text-sm text-primary underline-offset-4 hover:underline">
       {design}
     </Link>
   );

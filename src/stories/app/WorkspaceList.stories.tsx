@@ -97,8 +97,14 @@ export const SeveralRepositories: Story = {
  *
  * `docs/MILESTONE-32.md`'s risk section asks for this by name: a repository
  * with nowhere to push is the case where clearing this browser's storage loses
- * the work outright, and the design is named without a link because there is
- * nowhere for one to point until `scratch` gets a route of its own.
+ * the work outright.
+ *
+ * **This story asserted the opposite until 2026-08-26, and that is why the bug
+ * survived.** It pinned the design being named WITHOUT a link, which was correct
+ * while `scratch` had no route and became a dead end the moment it got one — the
+ * only way to a local design was to create one, and navigating away lost it. An
+ * assertion that something is absent goes stale silently: it keeps passing after
+ * the reason for the absence is gone.
  */
 export const NoRemote: Story = {
   args: { workspaceId: "story-workspace-scratch" },
@@ -113,7 +119,12 @@ export const NoRemote: Story = {
   ],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("No remote")).toBeVisible();
-    expect(canvas.queryByRole("link", { name: "systems/checkout" })).toBeNull();
+
+    // Addressed by REPOSITORY id rather than by provider and project path,
+    // which a repository with no remote does not have. The workspace id is
+    // the session's and never appears in a URL.
+    const design = await canvas.findByRole("link", { name: "systems/checkout" });
+    await expect(design).toHaveAttribute("href", "/workspace/scratch?design=systems%2Fcheckout");
   },
 };
 
