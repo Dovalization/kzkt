@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
+import { currentUser } from "@/shared/infra/auth";
 
 import type { Metadata } from "next";
 
@@ -30,10 +31,11 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  * step 4) — and Phase 26 reversed that: what is public is the menu describing
  * the product, not the product.
  *
- * Progress persists in Postgres, scoped by `userId` + `scenarioId`
- * (`storage/design/designs.ts`'s `getScenarioDesign`/`saveScenarioDesign`), so
- * leaving and coming back finds the work where it was left. The ATTEMPT does
- * not: it lives for the visit, which is the same phase's other half.
+ * Progress persists in this browser, keyed by account and scenario
+ * (`scenario/storage/attempt.ts`), so leaving and coming back finds the work
+ * where it was left. It was a `Design` row until Phase 35; what changed is the
+ * store, not whether the work survives. The SUBMISSION does not persist: the
+ * gate closes again on reopen, which is Phase 26's other half.
  *
  * Only the id crosses to the client — the registry is bundled there too
  * (invariant 12), so `DesignProvider` looks the scenario up rather than having
@@ -45,5 +47,12 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
-  return <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id }} />;
+  // `proxy.ts` already refused a visitor with no session, so this resolves the
+  // id rather than gating on it — the attempt store needs to know whose.
+  const accountId = (await currentUser())?.id;
+  if (!accountId) redirect("/sign-in");
+
+  return (
+    <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id, accountId }} />
+  );
 }

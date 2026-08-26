@@ -130,10 +130,15 @@ export interface DesignHistorySeed {
  * A scenario arrives as an id rather than the document, because the registry is
  * bundled into the client too (invariant 12) — the provider looks it up rather
  * than having it serialised across the server boundary on every navigation.
+ *
+ * `accountId` is who the attempt belongs to. It travels because the attempt
+ * lives in this browser now rather than in a row the server could scope by
+ * session — `scenario/storage/attempt.ts` has why it is keyed by account and
+ * not merely by browser.
  */
 export type Scene =
   | { name: "menu" }
-  | { name: "scenario"; scenarioId: string }
+  | { name: "scenario"; scenarioId: string; accountId: string }
   | { name: "design"; design: OpenDesign };
 
 /**

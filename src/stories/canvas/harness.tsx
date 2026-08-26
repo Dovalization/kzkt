@@ -140,6 +140,7 @@ export const fixtureTitle = (): string => {
 /** The scenario as a problem — SLOs graded, findings withheld until submit. */
 export const scenarioScene = (): CanvasScene => ({
   name: "scenario",
+  accountId: "story-account",
   scenarioId: FIXTURE_SCENARIO_ID,
 });
 

@@ -1,4 +1,18 @@
 import "@testing-library/jest-dom/vitest";
+/**
+ * jsdom ships no IndexedDB, and the canvas reaches for one now.
+ *
+ * A scenario scene reads its attempt off `scenario/storage/attempt.ts` on
+ * mount, and `LightningFS` opens the database in its CONSTRUCTOR — so without
+ * this every scenario test emitted an unhandled `ReferenceError: indexedDB is
+ * not defined` while still passing, which is the false positive Vitest warns
+ * about rather than a tidiness problem.
+ *
+ * First, and before the module graph, for the same reason `tests/workspace/*`
+ * put it first: the database has to exist before anything that opens one is
+ * evaluated.
+ */
+import "fake-indexeddb/auto";
 
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";

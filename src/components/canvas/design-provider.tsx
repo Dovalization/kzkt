@@ -12,8 +12,8 @@ import {
   saveDesign as saveDesignAction,
   saveWorkload as saveWorkloadAction,
 } from "@/app/designs/actions";
-import { getScenarioProgress, saveScenarioProgress } from "@/app/scenarios/actions";
 import { toast } from "@/components/ui/toast";
+import { readAttempt, writeAttempt } from "@/scenario/storage/attempt";
 import { env } from "@/shared/infra/env";
 import { startAutosave } from "@/storage/design/autosave";
 
@@ -292,23 +292,26 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   }, [store, scene]);
 
   /**
-   * This visitor's progress on this scenario, loaded once on mount.
+   * This account's progress on this scenario, read once on mount.
+   *
+   * **From this browser rather than from a Server Action.** An attempt was a
+   * `Design` row until Phase 35 and is a file in IndexedDB now, so there is no
+   * round trip and nothing to await a network for. `"design"` scenes don't need
+   * this at all — the server already sent the document as `scene.design`.
    *
    * No signed-out branch since Phase 26: a scenario is behind the gate like
-   * everything else the app does, so there is always a `userId` to scope by.
-   * `"design"` scenes don't need this at all — the server already sent the
-   * current row as `scene.design`.
+   * everything else the app does, so there is always an account to scope by.
    */
   useEffect(() => {
     if (scene.name !== "scenario") return;
 
-    const { scenarioId } = scene;
+    const { scenarioId, accountId } = scene;
     const active = { current: true };
 
-    void getScenarioProgress(scenarioId).then((result) => {
-      if (!active.current || !result.success || !result.data) return;
+    void readAttempt(accountId, scenarioId).then((attempt) => {
+      if (!active.current || attempt === undefined) return;
 
-      const { design, workload } = result.data;
+      const { design, workload } = attempt;
       store.getState().load(design, workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""));
     });
 
@@ -423,11 +426,19 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     }
 
     if (scene.name === "scenario") {
-      const { scenarioId } = scene;
-      // No log: a scenario's row is scratch state for an attempt, not a shared
-      // document with a record (`docs/MILESTONE-16.md`).
+      const { scenarioId, accountId } = scene;
+      /*
+       * No log: an attempt is scratch state, not a document with a record
+       * (`docs/MILESTONE-16.md`). The debounce survives the move off Postgres
+       * even though a local write costs nothing — `startAutosave` is also what
+       * coalesces a drag into one write, and a write per pointer frame would be
+       * a write per pointer frame wherever it lands.
+       */
       return startAutosave(store, (document) =>
-        saveScenarioProgress(scenarioId, document.design, document.workload).then(() => []),
+        writeAttempt(accountId, scenarioId, {
+          design: document.design,
+          workload: document.workload,
+        }).then(() => []),
       );
     }
 

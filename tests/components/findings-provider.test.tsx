@@ -52,7 +52,7 @@ const firedFindings = () => screen.getByTestId("findings").textContent ?? "";
 
 describe("findings reaching a consumer", () => {
   it("says nothing while a scenario is unsubmitted", () => {
-    mount({ name: "scenario", scenarioId: SCENARIO_ID });
+    mount({ name: "scenario", scenarioId: SCENARIO_ID, accountId: "test-account" });
 
     expect(firedFindings()).toBe("");
   });
@@ -80,7 +80,7 @@ describe("findings reaching a consumer", () => {
     // Ties the two together. `checkout.fan-out` ships its retry finding IN the
     // starter, so before the gate it handed the reader the answer before they
     // had read the brief — the concrete thing being prevented.
-    mount({ name: "scenario", scenarioId: SCENARIO_ID });
+    mount({ name: "scenario", scenarioId: SCENARIO_ID, accountId: "test-account" });
 
     expect(firedFindings()).not.toContain("retry.without-timeout");
   });

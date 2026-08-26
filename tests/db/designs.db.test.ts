@@ -1,5 +1,5 @@
-import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { createSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry } from "kzkt/registry/loader";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -8,12 +8,10 @@ import {
   deleteDesign,
   type DesignRecord,
   getDesign,
-  getScenarioDesign,
   isSaveFailure,
   listDesigns,
   saveDesign,
   type SaveDesignInput,
-  saveScenarioDesign,
   saveWorkload,
 } from "@/storage/design/designs";
 
@@ -37,12 +35,6 @@ loadComponentRegistry();
 const prisma = getPrisma();
 
 const createUser = async (email: string) => prisma.user.create({ data: { email, name: email } });
-
-const scenarioOrThrow = () => {
-  const scenario = loadScenarioRegistry().get("checkout.fan-out");
-  if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
-  return scenario;
-};
 
 /**
  * Narrows away the null that means "not yours, or not there". The house style
@@ -244,89 +236,6 @@ describe("design listing", () => {
     const [listed] = await listDesigns(alice.id);
 
     expect(listed?.nodeCount).toBe(seed.nodes.length + 1);
-  });
-
-  it("excludes a scenario's in-progress design", async () => {
-    // Scratch state for a scenario a user never chose to save under a name —
-    // `docs/MILESTONE-9.md` is explicit that "Your designs" should not show it.
-    const alice = await createUser("alice@example.test");
-    const scenario = scenarioOrThrow();
-
-    await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "A real design"),
-    });
-    await saveScenarioDesign({
-      userId: alice.id,
-      scenarioId: scenario.id,
-      design: createScenarioSeedDesign(scenario),
-    });
-
-    expect((await listDesigns(alice.id)).map((design) => design.title)).toEqual(["A real design"]);
-  });
-});
-
-describe("scenario continuity", () => {
-  it("finds nothing before a signed-in visitor has saved any progress", async () => {
-    const alice = await createUser("alice@example.test");
-    const scenario = scenarioOrThrow();
-
-    expect(await getScenarioDesign(alice.id, scenario.id)).toBeNull();
-  });
-
-  it("round-trips a design and workload", async () => {
-    const alice = await createUser("alice@example.test");
-    const scenario = scenarioOrThrow();
-    const design = createScenarioSeedDesign(scenario);
-
-    await saveScenarioDesign({
-      userId: alice.id,
-      scenarioId: scenario.id,
-      design,
-      workload: scenario.workload,
-    });
-
-    const restored = await getScenarioDesign(alice.id, scenario.id);
-    expect(restored?.design).toEqual(design);
-    expect(restored?.workload).toEqual(scenario.workload);
-  });
-
-  it("upserts — a second save updates the one row rather than creating another", async () => {
-    // There is no id to pass, unlike a named design: the (user, scenario) pair
-    // IS the identity, which is what `@@unique([userId, scenarioId])` enforces.
-    const alice = await createUser("alice@example.test");
-    const scenario = scenarioOrThrow();
-
-    const first = await saveScenarioDesign({
-      userId: alice.id,
-      scenarioId: scenario.id,
-      design: createScenarioSeedDesign(scenario),
-    });
-    // Retitled so the two saves are distinguishable at all: the seed is a pure
-    // projection of the scenario now, so two calls produce the same document.
-    const second = await saveScenarioDesign({
-      userId: alice.id,
-      scenarioId: scenario.id,
-      design: { ...createScenarioSeedDesign(scenario), title: "Second attempt" },
-    });
-
-    expect(second.id).toBe(first.id);
-    expect((await getScenarioDesign(alice.id, scenario.id))?.design.title).toBe("Second attempt");
-    expect(await prisma.design.count({ where: { userId: alice.id } })).toBe(1);
-  });
-
-  it("keeps one user's scenario progress from another's", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const scenario = scenarioOrThrow();
-
-    await saveScenarioDesign({
-      userId: alice.id,
-      scenarioId: scenario.id,
-      design: createScenarioSeedDesign(scenario),
-    });
-
-    expect(await getScenarioDesign(bob.id, scenario.id)).toBeNull();
   });
 });
 
