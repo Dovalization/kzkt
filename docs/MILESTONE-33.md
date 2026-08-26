@@ -277,8 +277,12 @@ repository has no remote, so eviction is not "you lose the uncommitted tail", it
 the design**. Three things, all in this phase:
 
 - The workspace surface says it in words, per repository, not as a general warning somewhere.
-- `requestDurableStorage`'s refusal is surfaced where a scratch repository is created, not
-  only where the first one was.
+- `requestPersistentStorage`'s denial is surfaced where a scratch repository is created, not
+  only where the first one was. **This one did not actually ship with the phase**, which an
+  audit found on 2026-08-26: the function had no caller anywhere in `src/`, so the denial
+  reached nothing while this line said it did. Landed in `92b64ab`, along with the rename —
+  it is a `persistent-storage` PERMISSION in the Storage Standard's terms, not a property of
+  the data. `docs/scoping/scope-browser-storage.md` §3.
 - **The bundle is one click from the row**, not only from inside a design's popover.
 
 ### "Publish" is the first thing here that creates something in somebody's account
