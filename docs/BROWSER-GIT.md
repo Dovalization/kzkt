@@ -342,3 +342,61 @@ object model being unused, and it is nearly true — but "nearly" is carrying `p
 rewrite that kills `git bundle` to save a lazily-loaded chunk is a bad trade while the thing that
 would settle it, real fetched history, is one phase away and undecided. Retiring the fiction is
 worth doing whichever way that goes.
+
+## Decided, 2026-08-26 — keep it, retire the fiction
+
+**The gate took the third option.** The substrate stays; what goes is the part of it that is
+untrue on screen. Re-trigger at Phase 39, on the same terms: if it fetches real history the
+object model starts earning something no list can do, and if it does not, the swap case is
+stronger than it is today.
+
+### First: this record's own cost figure was wrong
+
+**"4.8 MB" is installed size, and installed size does not ship.** Asked whether a lighter library
+existed, measuring produced numbers that materially weaken the case this record was building.
+
+| Measure                          | Value                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| Installed on disk                | 4.8 MB — source maps, three build formats, 188 KB of `.d.ts`                   |
+| ESM entry (`index.js`)           | 540 KB raw, **123 KB gzip**                                                    |
+| The chunk that actually ships it | 256 KB raw, **74 KB gzip**                                                     |
+| When it loads                    | Lazily. `git()` is a dynamic import and nothing on the board's path touches it |
+
+`sideEffects: false` is declared and tree-shaking is visibly working — 256 KB of chunk against a
+540 KB library, using 17 of roughly 40 operations.
+
+**So the replace case was resting on a number an order of magnitude too large.** The real saving
+is 74 KB gzip of JavaScript that never loads unless somebody opens a design's history, in exchange
+for deleting `git bundle` and rewriting a tested subsystem. That is a bad trade, and it was not
+obviously a bad trade while the figure read 4.8 MB. Recorded here rather than quietly fixed above,
+because a wrong cost figure in a decision record is the kind of thing that gets cited.
+
+### And there is no lighter git
+
+Checked rather than assumed. Nothing is a drop-in:
+
+- **LightningFS, ZenFS, Filer** — filesystems, not git. That is the OTHER half, it is 140 KB, it
+  already has two consumers, and it stays under every answer.
+- **`simple-git`, `nodegit`** — Node only. One shells out to a `git` binary, the other binds
+  libgit2 natively. Neither runs in a browser.
+- **libgit2 compiled to WASM** — heavier, not lighter, and brings an Emscripten filesystem.
+
+**The only genuinely lighter option is needing less git**, which is the "replace it" option
+already on the table rather than a different dependency. There is no third party to buy the
+saving from.
+
+### What retiring the fiction means
+
+Two things, both user-visible, neither touching storage:
+
+1. **The oid column goes.** `fb8ed9a` is not the sha that lands — `push.ts` replays commits and
+   the remote mints new ones. A column of identifiers that are wrong everywhere except locally is
+   the fiction at its sharpest, in front of an audience equipped to notice.
+2. **The synthetic root stops rendering as a commit.** `Snapshot of main` authored by `kzkt` is
+   not something a person did, and `snapshotMessage` already apologises for it in a body nobody
+   reads. What it marks — the state this design was opened at, and the REAL remote sha it was
+   opened from — is worth showing. As a base, not as a commit.
+
+Note the inversion: the synthetic commit is the one place a TRUE remote sha is available, because
+`markPushed` records it. The row that is least honest as a commit is the one that can carry the
+only sha worth printing.
