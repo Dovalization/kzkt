@@ -223,3 +223,122 @@ in the browser, or the id has to stay stable.
 
 That is a Phase 36 question and independent of everything above. Simplifying the substrate would
 not remove it; both stores would still be keyed by account.
+
+---
+
+# The re-ask — 2026-08-26, after Phase 38
+
+**This is the re-ask the recommendation above scheduled**, run at its stated trigger: Phase 38
+has shipped, Phase 36's identity trap is cleared, and the Commits tab that recommendation #1
+named as the evidence now exists and has commits in it from four separate days.
+
+Same day as the original, which reads oddly and is honest: the arc moved three phases in one
+day. What makes this a re-ask rather than a re-read is that two things the original could only
+predict are now observable.
+
+## What the original got wrong about its own cost figure
+
+**`src/workspace/` is 2,177 lines and that was never the object model's price.** The two
+dependencies are separable and one of them already has a consumer that uses no git at all:
+
+| Package                        | Installed | Imported by                                                          |
+| ------------------------------ | --------- | -------------------------------------------------------------------- |
+| `@isomorphic-git/lightning-fs` | 140 KB    | `workspace/storage/filesystem.ts`, **`scenario/storage/attempt.ts`** |
+| `isomorphic-git`               | 4.8 MB    | `working-copy.ts`, `working-tree.ts` — and a lazy re-export          |
+
+`scenario/storage/attempt.ts` arrived at Phase 35 and its own doc comment says it has "no
+commits, no branches, no remote, and no place in the workspace". **A second context reached for
+the filesystem and declined the object model**, which is the cleanest evidence available that the
+two halves are genuinely separable — nobody was arguing about substrates when that was written.
+
+So the price under examination is 4.8 MB installed / a ~256 KB lazy chunk, and **17 distinct git
+operations across six files**: `log`, `readBlob`, `readCommit`, `walk`/`TREE`, `resolveRef`,
+`listBranches`, `branch`, `checkout`, `init`, `add`, `remove`, `commit`, `hashBlob`,
+`currentBranch`, `packObjects`. Not 2,177 lines. The filesystem underneath survives either
+answer, because the four-value model needs somewhere durable to put `base`, `text` and `pending`
+— and that is what LightningFS is.
+
+**The binary was mis-drawn.** "All of it" was described as replacing `src/workspace/` wholesale.
+It is not: it is those 17 operations becoming list operations, with `bundle.ts` (133 lines) as
+the only true casualty. That is a materially smaller move than the original made it sound, and
+the correction's uniformity argument survives intact — one substrate still serves both cases,
+because the substrate that serves both is the FILESYSTEM.
+
+## What the Commits tab actually settled
+
+Recommendation #1: _"if those commits are worth a surface, git earns more of its keep. If the tab
+is mostly 'here is what you did', the session command log already showed that."_
+
+**It is better than that test allowed for, and not for the reason the test assumed.** On
+`checkout-write-path` today:
+
+```
+Update design                    Guilherme Doval   4h ago    fb8ed9a
+Scaled it to 24                  Guilherme Doval  21h ago    a1f789c
+Scaled it to 6                   Guilherme Doval  21h ago    2c62d33   ← selected:
+    Client ×5 → ×6                                                         Client ×5 → ×6
+    p99 0.0ms   errors 0.0%                                                p99 0.0ms  errors 0.0%
+Scale the client to 5 replicas   Guilherme Doval   1d ago    349e1ed
+Snapshot of main                 kzkt              1d ago    37…9
+```
+
+That is **durable, cross-session, person-authored history with messages somebody wrote**, and
+selecting one diffs it against its parent and re-solves. The Timeline cannot do it: on a fresh
+load it reads "Nothing yet. Change something and this fills in." So the tab is worth its surface,
+and the original's dismissal of it would have been wrong.
+
+**But every column on it except one is in the four-value model already.** `pending` is
+`[{ message, text, author, at }]` — message, author, when, and the text needed to diff against
+the previous entry and re-solve. The tab is fully expressible without an object store.
+
+**The exception is the oid column, and the oid is the fiction.** `fb8ed9a` is not the sha that
+lands when this is pushed; `push.ts` replays commits and the remote mints new ones. So the one
+thing the object model contributes to this surface is a set of identifiers that are wrong
+everywhere except locally.
+
+## The audience test, now visible rather than argued
+
+The original predicted: _"a repository whose commits carry different shas than the ones that land
+is a fiction they are equipped to see through. Being almost-git is worse with people who know git
+than being clearly not-git."_
+
+It is on screen. **`Snapshot of main` — author `kzkt` — sits at the root of the user's branch**,
+a bot commit KZKT wrote, in a history presented as theirs. `snapshotMessage` even apologises for
+it in the commit body: "KZKT wrote this commit, not a person". A git-literate engineer reading
+that list sees a synthetic root and a column of shas that will not survive a push.
+
+This is the strongest new argument, and it is not about code volume at all. It is that the
+surface Phase 37 built is where the fiction becomes user-facing for the first time.
+
+## What has not changed
+
+- **No git object crosses the wire.** `ReplayCommit` is still a message, some texts and some
+  paths, and `refs/kzkt/remote/<branch>` still exists to hold an oid the repository does not have.
+- **The bundle is still the only genuine payoff** and still needs `packObjects`.
+- **Phase 39's merge still has no merge base.** `openWorkingCopy` writes ONE synthetic commit as
+  the root — there is no fetched remote history to share an ancestor with. The merge argument
+  still cannot be used to defend the object model.
+- **It still works**, and rewriting tested working code has a cost that no line count captures.
+- **"Stop extending it" roughly held.** 2,128 → 2,177 lines across three phases.
+
+## Where this leaves it
+
+The evidence moved, and it moved toward the object model not having earned its place — but the
+move that follows is smaller and more specific than "swap the substrate".
+
+| Option                          | What it costs                                                                            | What it buys                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Keep, stop extending**        | Nothing now. The fiction stays on screen.                                                | Zero risk to working code. Re-trigger when Phase 39 needs a merge base.                        |
+| **Replace the object model**    | 17 operations become list operations; `bundle.ts` dies; a tested subsystem is rewritten. | 4.8 MB dependency gone, the oid fiction gone, four defects that exist only because of it gone. |
+| **Keep it, retire the fiction** | Small. Drop the oid column, and stop showing a synthetic root as a commit.               | The audience test passes without touching the substrate. Leaves the decision live.             |
+
+**The third was not on the original's menu**, because that record was reasoning about code volume
+and the fiction only became visible when Phase 37 put it on screen. It is not a "cheap middle" of
+the kind the correction rejected — it changes no storage and creates no second substrate. It
+addresses the strongest argument against the current design without betting on the weakest one.
+
+**Recommendation: the third, then re-trigger on Phase 39.** The case for a swap rests on the
+object model being unused, and it is nearly true — but "nearly" is carrying `packObjects`, and a
+rewrite that kills `git bundle` to save a lazily-loaded chunk is a bad trade while the thing that
+would settle it, real fetched history, is one phase away and undecided. Retiring the fiction is
+worth doing whichever way that goes.
