@@ -357,7 +357,7 @@ describe("historyWindow", () => {
   it("hands back the whole log when it is shorter than the window", async () => {
     const { designId, created } = await designWithLog(5);
 
-    const window = await historyWindow(designId, true);
+    const window = await historyWindow(designId);
 
     expect(window?.total).toBe(5);
     expect(window?.entries.map((entry) => entry.logPosition)).toEqual([1, 2, 3, 4, 5]);
@@ -371,7 +371,7 @@ describe("historyWindow", () => {
   it("bounds a long log, with a base that matches where the slice starts", async () => {
     const { designId, nodeId } = await designWithLog(60);
 
-    const window = await historyWindow(designId, true, 10);
+    const window = await historyWindow(designId, 10);
 
     expect(window?.total).toBe(60);
     expect(window?.entries).toHaveLength(10);
@@ -385,7 +385,7 @@ describe("historyWindow", () => {
     const saved = await saveDesign({ userId: user.id, design: seed() });
     if (isSaveFailure(saved)) throw new Error("expected the fixture design to save");
 
-    expect(await historyWindow(saved.record.id, true)).toBeNull();
+    expect(await historyWindow(saved.record.id)).toBeNull();
   });
 });
 
@@ -454,7 +454,6 @@ describe("revertCommand over a real log", () => {
 describe("revertPlan", () => {
   const shared = async () => {
     const owner = await createUser(`owner-${uniqueSuffix()}@example.test`);
-    const editor = await createUser(`editor-${uniqueSuffix()}@example.test`);
     const stranger = await createUser(`stranger-${uniqueSuffix()}@example.test`);
 
     const saved = await saveDesign({ userId: owner.id, design: seed() });
@@ -462,11 +461,8 @@ describe("revertPlan", () => {
 
     const run = runOf(saved.record.design, 3);
     await appendHistory(prisma, saved.record.id, owner.id, run.entries, run.before);
-    await prisma.designCollaborator.create({
-      data: { designId: saved.record.id, userId: editor.id, role: "editor" },
-    });
 
-    return { owner, editor, stranger, designId: saved.record.id, ...run };
+    return { owner, stranger, designId: saved.record.id, ...run };
   };
 
   it("gives the owner a command that lands on the target", async () => {
@@ -482,16 +478,10 @@ describe("revertPlan", () => {
   });
 
   /**
-   * The Done-when criterion, and the reason revert is not gated by
-   * `writableBy`: an editor can change any field of this design, and still
-   * cannot roll the whole thing back over everyone else's work.
+   * There used to be a second refusal here, for an invited editor who could
+   * write to this design and still not roll it back. Phase 27 removed the
+   * grant, so an editor and a stranger are the same caller now.
    */
-  it("refuses an editor, who can otherwise write to this design", async () => {
-    const { editor, designId } = await shared();
-
-    expect(await revertPlan(editor.id, designId, 1)).toBe("not-owner");
-  });
-
   it("refuses a stranger", async () => {
     const { stranger, designId } = await shared();
 
@@ -518,33 +508,23 @@ describe("listHistory", () => {
   it("pages backwards from the tip", async () => {
     const { designId } = await designWithLog(10);
 
-    const newest = await listHistory(designId, true, { take: 4 });
+    const newest = await listHistory(designId, { take: 4 });
     expect(newest.map((entry) => entry.logPosition)).toEqual([10, 9, 8, 7]);
 
-    const older = await listHistory(designId, true, { take: 4, before: 7 });
+    const older = await listHistory(designId, { take: 4, before: 7 });
     expect(older.map((entry) => entry.logPosition)).toEqual([6, 5, 4, 3]);
   });
 
-  it("names the author for a reader entitled to it", async () => {
+  /**
+   * There used to be a second test here, for a reader the names were withheld
+   * from. Phase 27 removed every reader who is not the owner, so it asserted a
+   * rule against somebody who cannot exist. `docs/MILESTONE-27.md`
+   */
+  it("names the author", async () => {
     const { designId } = await designWithLog(2);
 
-    const entries = await listHistory(designId, true);
+    const entries = await listHistory(designId);
 
     expect(entries[0]?.author?.name).toMatch(/^author-/);
-  });
-
-  /**
-   * The disclosure decision, enforced where it cannot be undone by a UI
-   * mistake: the names are not in the payload at all. `docs/MILESTONE-16.md`
-   * step 0 — a public design must not publish the list of everyone who edited
-   * it.
-   */
-  it("omits the author entirely for a reader who is not", async () => {
-    const { designId } = await designWithLog(2);
-
-    const entries = await listHistory(designId, false);
-
-    expect(entries).toHaveLength(2);
-    expect(entries.every((entry) => entry.author === null)).toBe(true);
   });
 });

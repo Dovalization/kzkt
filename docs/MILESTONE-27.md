@@ -136,49 +136,48 @@ narrowed  src/app/designs/actions.ts          four actions, two helpers, two sch
 
 ## Steps
 
-### Step 0 — the access change, and the tests that pin it
+**Built in dependency order rather than the order below, and the order below was wrong.**
+Scoping put the access change first, with the sharing tests failing on purpose. That does not
+compile: `writableBy` is shared by `getDesign` and by the three storage functions the four
+Server Actions call, so narrowing it breaks `actions.ts`, which breaks `share-panel.tsx`. The
+work runs UI → actions → storage → schema, because that is the direction the imports point.
 
-`getDesign`'s `where` narrows to `{ userId }` and `writableBy` loses its two non-owner
-branches. Nothing is deleted yet, so the sharing UI is still mounted and still calls actions
-that now refuse.
+`withAuthors` also moved up. It was Step 3 and landed with the first commit: `[id]/page.tsx`
+calls `historyWindow(id, role !== "viewer")`, so removing the role removes the argument in the
+same edit.
 
-**Acceptance.** `designs.db.test.ts`'s five collaborator tests fail — that is the step
-working. They are rewritten to assert the refusal, or deleted where the case no longer
-exists.
+### The surface
 
-### Step 1 — the surface comes out
+`share-panel.tsx`, its story, its component test, the `share` slot in `Workspace` and
+`WorkspaceHeader`, and the `[id]` page's second query and role computation. `historyWindow`
+and `listHistory` lose `withAuthors` here, because the page is what was passing it.
 
-`share-panel.tsx`, its story, its component test, the `share` slot in `Workspace` and the
-`[id]` page's second query and role computation.
+**The `View only` badge survives and changes meaning.** It was the other arm of a conditional
+whose first arm was the Share button; it now stands alone, and what sets `readOnly` is a
+repository-backed design whose head could not be resolved.
 
-**Acceptance.** `/designs/[id]` opens for its owner with no share control, and 404s for
-anybody else. `pnpm test:stories` passes with one fewer story file and axe still at `error`.
-
-### Step 2 — the server surface, and the email with it
+### The server surface
 
 The four actions, `requireEditorAccess`, `requestOrigin`, `getDesignAccess`, `setVisibility`,
-`addCollaborator`, `removeCollaborator`, `permissions.ts`, `accounts.ts`, `email.ts`, and the
-two `RESEND_*` variables.
+`addCollaborator`, `removeCollaborator`, `permissions.ts`, `accounts.ts`, `email.ts`, the two
+`RESEND_*` variables and their `.env.example` block — which had already predicted this, saying
+"Phase 27 retires the sharing this existed to test anyway."
 
-**Acceptance.** `grep -rn "collaborator" src` returns nothing but the two incidental prose
-mentions in `git-provider/starter.ts:7` and `board-context-menu.tsx:98`.
+`getDesign` narrows to `{ id, userId }` and `writableBy` goes, because "you own it" is a thing
+a `where` says plainly.
 
-### Step 3 — `withAuthors`, now that nobody can be withheld from
+### The tests
 
-`historyWindow` and `listHistory` lose the parameter, `authorSelect` loses its false branch,
-`parseHistoryRow` loses its gate, and `history.db.test.ts:541` goes with them.
+Five ownership tests and the whole `sharing management` block go, replaced by one that says
+the same thing for every non-owner. `revertPlan`'s "refuses an editor, who can otherwise write
+to this design" goes too — an editor and a stranger are one caller now.
 
-**Acceptance.** The history panel still names who made each edit, which is the behaviour that
-was ever visible — the deletion removes a branch nothing could reach, not a feature.
+### The schema
 
-### Step 4 — the schema
-
-`DesignCollaborator`, `DesignVisibility`, `CollaboratorRole`, `designs.visibility`,
-`designs.public_role`, and the relation on `Design`. A `prisma migrate dev` migration, which
-works now that the local backing service is Docker.
-
-**Acceptance.** `pnpm dev:reset` builds the schema from migrations alone. The three live
-grants are dropped by the migration rather than by hand, and `pnpm test:db` passes.
+`DesignCollaborator`, both enums, both columns and the relation. `prisma migrate dev` refuses
+non-interactively when a drop would lose data, so the migration was authored with
+`prisma migrate diff --from-schema` against the committed schema and applied with
+`migrate deploy` — two foreign keys, two columns, one table, two types, and no data step.
 
 ## What this is not
 

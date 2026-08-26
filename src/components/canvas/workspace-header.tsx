@@ -16,16 +16,19 @@ import type { ReactNode } from "react";
 interface WorkspaceHeaderProps {
   /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
   account: ReactNode;
-  /** `SharePanel`, absent for a viewer and for every scene but `"design"`. */
-  share?: ReactNode;
   /**
    * `HistoryPanel`. Absent for every scene but `"design"` — a scenario's row is
-   * scratch state for an attempt, not a document with a record — and present
-   * for a viewer, unlike `share`: reading what happened is not the disclosure
-   * this phase gated, authorship is, and that is withheld in the query.
+   * scratch state for an attempt, not a document with a record.
    */
   history?: ReactNode;
-  /** True when the viewer's role is `"viewer"` — see `designRole`. */
+  /**
+   * True when this document cannot be edited from here.
+   *
+   * **No longer about a role.** It meant "the reader is a viewer" until Phase
+   * 27 took sharing out; what sets it now is a repository-backed design whose
+   * head could not be resolved, so there is nowhere to put a commit.
+   * `repositories/design/…/page.tsx`.
+   */
   readOnly: boolean;
 }
 
@@ -39,20 +42,20 @@ interface WorkspaceHeaderProps {
  * Opening the inspector is NOT here — that control belongs on the thing it
  * opens, so it can stay in reach at the board's edge once the panel is gone.
  * See `InspectorToggle`. With it went the last hook in this file, which is why
- * there is no `"use client"`: it renders `account` and `share`, both already
+ * there is no `"use client"`: it renders `account` and `history`, both already
  * server-rendered nodes.
  *
- * **`history` and `share` are wrapped in fragments, and that is not
- * decoration.** Both are client components handed down as props from a server
- * component, so they cross the RSC boundary as client references and are
- * re-created on the client — arriving without the internal "already checked for
- * a key" mark that `jsx` puts on children written inline here. Dropped straight
- * into this row they are unkeyed elements in a children array, and the
- * reconciler says so: every child in a list should have a unique key. The
- * fragment is what the array holds instead, and it IS written here, so it
- * carries the mark and the node inside it stops being an array element at all.
- * `account` needs no wrapper: it is a server component, so what crosses is its
- * rendered output rather than a reference to be re-created.
+ * **`history` is wrapped in a fragment, and that is not decoration.** It is a
+ * client component handed down as a prop from a server component, so it crosses
+ * the RSC boundary as a client reference and is re-created on the client —
+ * arriving without the internal "already checked for a key" mark that `jsx`
+ * puts on children written inline here. Dropped straight into this row it is an
+ * unkeyed element in a children array, and the reconciler says so: every child
+ * in a list should have a unique key. The fragment is what the array holds
+ * instead, and it IS written here, so it carries the mark and the node inside it
+ * stops being an array element at all. `account` needs no wrapper: it is a
+ * server component, so what crosses is its rendered output rather than a
+ * reference to be re-created.
  */
 /**
  * The document's own name, live.
@@ -63,7 +66,7 @@ interface WorkspaceHeaderProps {
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function WorkspaceHeader({ account, share, history, readOnly }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ account, history, readOnly }: WorkspaceHeaderProps) {
   const title = useDocumentTitle();
 
   return (
@@ -99,21 +102,19 @@ export function WorkspaceHeader({ account, share, history, readOnly }: Workspace
             `status-bar.tsx` */}
         <>{history}</>
 
-        {/* A viewer sees why they can't edit; an owner/editor sees who else
-            can. Never both — the badge states a fact about the whole
-            document, `SharePanel` is a control for changing it.
+        {/* Why you cannot edit this, stated as a fact about the document
+            rather than as a disabled control.
 
-            Filled rather than outlined, because it stands exactly where the
-            Share *button* stands for everyone else: two outlined pills in the
-            same slot read as two controls, and this one does nothing when you
-            press it. */}
-        {readOnly ? (
+            Filled rather than outlined, because it is not a control: two
+            outlined pills in this row read as two things to press, and this one
+            does nothing. It used to be the other arm of a conditional whose
+            first arm was the Share button — Phase 27 removed that, and the
+            badge stands alone. */}
+        {readOnly && (
           <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5">
             <Eye aria-hidden className="size-3.5 text-muted-foreground" />
             View only
           </Badge>
-        ) : (
-          <>{share}</>
         )}
 
         <LegendPopover />

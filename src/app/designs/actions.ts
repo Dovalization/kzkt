@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 
 import { Design } from "kzkt/design/design";
 import { Command } from "kzkt/design/history";
@@ -9,20 +8,15 @@ import { NewDesign, newDesignFrom } from "kzkt/design/new-design";
 import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { findUserByEmail } from "@/shared/infra/accounts";
 import { currentUser } from "@/shared/infra/auth";
-import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import * as designs from "@/storage/design/designs";
 import * as history from "@/storage/design/history";
-import { designRole } from "@/storage/design/permissions";
 
 import type { PersistedRow } from "kzkt/design/store";
 
 /** Design ids are cuids minted by Prisma — never trust the client's claim. */
 const DesignId = z.string().min(1);
-const CollaboratorRole = z.enum(["viewer", "editor"]);
-const Visibility = z.enum(["private", "restricted", "public"]);
 
 /**
  * Design mutations.
@@ -222,11 +216,9 @@ export async function removeDesign(id: unknown): Promise<Result<null>> {
 /**
  * A page of a design's history, newest first, for the panel that reads it.
  *
- * Gated by having any role at all — a viewer reads the record, because "what
- * happened to this document" is not the new disclosure. **Who** did it is, and
- * `withAuthors` is what withholds it below `editor`: the names are dropped in
- * the query, so a viewer's payload does not contain them and no UI mistake can
- * leak them. `docs/MILESTONE-16.md` step 0.
+ * Gated on owning the design, which since Phase 27 is the only way to read one
+ * at all. It used to be gated on holding any role, with the authors withheld
+ * below `editor` — `docs/MILESTONE-27.md` has why neither half survived.
  */
 export async function designHistoryPage(
   designId: unknown,
@@ -241,12 +233,11 @@ export async function designHistoryPage(
   const parsedBefore = z.number().optional().safeParse(before);
   if (!parsedBefore.success) return fail("That does not look like a log position.", 400);
 
-  const access = await designs.getDesignAccess(parsedId.data);
-  const role = access && designRole(userId, access, access.collaborators);
-  if (!role) return notFound();
+  const owned = await designs.getDesign(userId, parsedId.data);
+  if (owned === null) return notFound();
 
   return succeed(
-    await history.listHistory(parsedId.data, role !== "viewer", {
+    await history.listHistory(parsedId.data, {
       ...(parsedBefore.data === undefined ? {} : { before: parsedBefore.data }),
     }),
   );
@@ -256,11 +247,10 @@ export async function designHistoryPage(
  * The command that takes a design back to a point in its log, for the caller
  * to dispatch.
  *
- * **Owner-only**, gated the way `deleteDesign` is rather than through
- * `writableBy` — the same reasoning Phase 14 recorded for delete: an editor
- * changing a field is recoverable, and rolling the whole document back over
- * other people's work is a different kind of act. The action refuses it; the
- * UI merely also hides it.
+ * **Owner-only**, which since Phase 27 is what every read and write here is.
+ * It was owner-only before that too, and deliberately narrower than the rest:
+ * an editor changing a field is recoverable, and rolling the whole document
+ * back over other people's work is a different kind of act.
  *
  * **Computed here rather than in the browser** because a client holds only a
  * window of the log (`docs/MILESTONE-16.md`) and cannot build inverses for
@@ -295,194 +285,4 @@ export async function toRevertCommand(
   if (plan === "already-there") return fail("This design is already at that point.", 400);
 
   return succeed(plan);
-}
-
-/**
- * Access plus role, or `null` for anything that should read as `notFound()`
- * to the caller — no row, or a role of neither `"owner"` nor `"editor"`.
- * Shared by the three sharing-management actions below, all gated the same
- * way per the plan this shipped from.
- */
-async function requireEditorAccess(
-  callerId: string,
-  designId: string,
-): Promise<designs.DesignAccess | null> {
-  const access = await designs.getDesignAccess(designId);
-  if (access === null) return null;
-
-  const role = designRole(callerId, access, access.collaborators);
-  return role === "owner" || role === "editor" ? access : null;
-}
-
-/** The scheme + host of the request that invoked this action. */
-async function requestOrigin(): Promise<string> {
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("host") ?? "localhost:3000";
-  const protocol = host.startsWith("localhost") ? "http" : "https";
-  return `${protocol}://${host}`;
-}
-
-/**
- * Invites an account to a design by email — v1 only ever resolves to an
- * *existing* `User` row (`docs`/the plan this shipped from flag the
- * pending-invite case as deliberately out of scope). Re-inviting an already
- * -invited address updates their role rather than erroring.
- */
-export async function inviteCollaborator(
-  designId: unknown,
-  email: unknown,
-  role: unknown,
-): Promise<Result<{ userId: string; name: string | null; image: string | null }>> {
-  const inviter = await currentUser();
-  if (!inviter?.id) return unauthorized();
-
-  const parsedId = DesignId.safeParse(designId);
-  if (!parsedId.success) return fail("That does not look like a design id.", 400);
-  const parsedEmail = z.string().email().safeParse(email);
-  if (!parsedEmail.success) return fail("That does not look like an email address.", 400);
-  const parsedRole = CollaboratorRole.safeParse(role);
-  if (!parsedRole.success) return fail("That does not look like a role.", 400);
-
-  const access = await requireEditorAccess(inviter.id, parsedId.data);
-  if (access === null) return notFound();
-
-  if (parsedEmail.data === inviter.email) return fail("You already have access.", 400);
-
-  const invitedUser = await findUserByEmail(parsedEmail.data);
-  if (invitedUser === null) {
-    return fail("No account with that email exists yet.", 404);
-  }
-  if (invitedUser.id === access.userId) return fail("They already own this design.", 400);
-
-  const invited = await designs.addCollaborator(
-    inviter.id,
-    parsedId.data,
-    invitedUser.id,
-    parsedRole.data,
-  );
-  if (!invited) return notFound();
-
-  const origin = await requestOrigin();
-  await sendCollaboratorInviteEmail({
-    to: parsedEmail.data,
-    designTitle: access.title,
-    designUrl: `${origin}/designs/${parsedId.data}`,
-    invitedByName: inviter.name ?? inviter.email ?? "Someone",
-    role: parsedRole.data,
-  });
-
-  revalidatePath(`/designs/${parsedId.data}`);
-  return succeed({ userId: invitedUser.id, name: invitedUser.name, image: invitedUser.image });
-}
-
-/**
- * Changes an existing collaborator's role.
- *
- * Separate from `inviteCollaborator` even though both end at the same upsert,
- * because inviting *notifies* and this must not: being moved from viewer to
- * editor is not a second "someone shared a design with you" email. It also
- * takes a `userId` rather than an address — the caller is acting on a row it
- * can already see, so there is nothing to look up and no way to probe which
- * emails have accounts.
- */
-export async function setCollaboratorRole(
-  designId: unknown,
-  collaboratorUserId: unknown,
-  role: unknown,
-): Promise<Result<null>> {
-  const callerId = await requireUserId();
-  if (!callerId) return unauthorized();
-
-  const parsedId = DesignId.safeParse(designId);
-  if (!parsedId.success) return fail("That does not look like a design id.", 400);
-  const parsedCollaboratorId = z.string().min(1).safeParse(collaboratorUserId);
-  if (!parsedCollaboratorId.success) return fail("That does not look like a user id.", 400);
-  const parsedRole = CollaboratorRole.safeParse(role);
-  if (!parsedRole.success) return fail("That does not look like a role.", 400);
-
-  const access = await requireEditorAccess(callerId, parsedId.data);
-  if (access === null) return notFound();
-
-  // The owner holds their role by owning the row, not through a
-  // `DesignCollaborator`. Upserting one would hand them a second, weaker
-  // grant and put a removable "Owner" in the list.
-  if (parsedCollaboratorId.data === access.userId) {
-    return fail("The owner's role cannot be changed.", 400);
-  }
-
-  const updated = await designs.addCollaborator(
-    callerId,
-    parsedId.data,
-    parsedCollaboratorId.data,
-    parsedRole.data,
-  );
-  if (!updated) return notFound();
-
-  revalidatePath(`/designs/${parsedId.data}`);
-  return succeed(null);
-}
-
-export async function removeCollaborator(
-  designId: unknown,
-  collaboratorUserId: unknown,
-): Promise<Result<null>> {
-  const callerId = await requireUserId();
-  if (!callerId) return unauthorized();
-
-  const parsedId = DesignId.safeParse(designId);
-  if (!parsedId.success) return fail("That does not look like a design id.", 400);
-  const parsedCollaboratorId = z.string().min(1).safeParse(collaboratorUserId);
-  if (!parsedCollaboratorId.success) return fail("That does not look like a user id.", 400);
-
-  const access = await requireEditorAccess(callerId, parsedId.data);
-  if (access === null) return notFound();
-
-  const removed = await designs.removeCollaborator(
-    callerId,
-    parsedId.data,
-    parsedCollaboratorId.data,
-  );
-  if (!removed) return notFound();
-
-  revalidatePath(`/designs/${parsedId.data}`);
-  return succeed(null);
-}
-
-export async function setDesignVisibility(
-  designId: unknown,
-  visibility: unknown,
-  publicRole?: unknown,
-): Promise<Result<null>> {
-  const callerId = await requireUserId();
-  if (!callerId) return unauthorized();
-
-  const parsedId = DesignId.safeParse(designId);
-  if (!parsedId.success) return fail("That does not look like a design id.", 400);
-  const parsedVisibility = Visibility.safeParse(visibility);
-  if (!parsedVisibility.success) return fail("That does not look like a visibility setting.", 400);
-
-  // `publicRole` is only meaningful alongside `"public"` — resolved to `null`
-  // for every other visibility regardless of what was passed, rather than
-  // trusting the caller to keep the two consistent (`prisma/schema.prisma`'s
-  // own doc comment on `DesignVisibility`).
-  const parsedPublicRole =
-    parsedVisibility.data === "public" ? CollaboratorRole.safeParse(publicRole) : undefined;
-  if (parsedPublicRole !== undefined && !parsedPublicRole.success) {
-    return fail("A public link needs a role — viewer or editor.", 400);
-  }
-  const resolvedPublicRole = parsedPublicRole?.success ? parsedPublicRole.data : null;
-
-  const access = await requireEditorAccess(callerId, parsedId.data);
-  if (access === null) return notFound();
-
-  const updated = await designs.setVisibility(
-    callerId,
-    parsedId.data,
-    parsedVisibility.data,
-    resolvedPublicRole,
-  );
-  if (!updated) return notFound();
-
-  revalidatePath(`/designs/${parsedId.data}`);
-  return succeed(null);
 }

@@ -47,14 +47,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** Every slot filled, the way an owner opening a shared document sees it. */
+/** Every slot filled. There were two until Phase 27 took sharing out. */
 export const FullyDressed: Story = {
   args: {
-    share: (
-      <Button variant="outline" size="sm">
-        Share
-      </Button>
-    ),
     history: (
       <Button variant="outline" size="sm">
         History
@@ -63,7 +58,14 @@ export const FullyDressed: Story = {
   },
 };
 
-/** A viewer's header — the badge says so, and the title has no pencil. */
+/**
+ * A document that cannot be edited from here — the badge says so, and the title
+ * has no pencil.
+ *
+ * **No longer a viewer's header.** `readOnly` meant "the reader holds a viewer
+ * role" until Phase 27; what sets it now is a repository-backed design whose
+ * head could not be resolved, so there is nowhere to put a commit.
+ */
 export const ReadOnly: Story = {
   args: { readOnly: true },
 };

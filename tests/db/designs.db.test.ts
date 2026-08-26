@@ -5,20 +5,16 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { getPrisma } from "@/shared/infra/prisma";
 import {
-  addCollaborator,
   deleteDesign,
   type DesignRecord,
   getDesign,
-  getDesignAccess,
   getScenarioDesign,
   isSaveFailure,
   listDesigns,
-  removeCollaborator,
   saveDesign,
   type SaveDesignInput,
   saveScenarioDesign,
   saveWorkload,
-  setVisibility,
 } from "@/storage/design/designs";
 
 /**
@@ -120,106 +116,16 @@ describe("design ownership", () => {
     expect(await getDesign(alice.id, hers.id)).toBeNull();
   });
 
-  it("lets an invited collaborator read but not overwrite as a viewer", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await prisma.designCollaborator.create({
-      data: { designId: hers.id, userId: bob.id, role: "viewer" },
-    });
-
-    expect(await getDesign(bob.id, hers.id)).not.toBeNull();
-
-    const attempt = await saveDesign({
-      userId: bob.id,
-      id: hers.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Bob tried"),
-    });
-    expect(attempt).toBe("not-found");
-    expect((await getDesign(alice.id, hers.id))?.title).toBe("Alice's");
-  });
-
-  it("lets an invited editor read and overwrite", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await prisma.designCollaborator.create({
-      data: { designId: hers.id, userId: bob.id, role: "editor" },
-    });
-
-    const updated = await saveDesign({
-      userId: bob.id,
-      id: hers.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Bob edited"),
-    });
-
-    expect(isSaveFailure(updated) ? updated : updated.record.title).toBe("Bob edited");
-    // Ownership does not transfer just because an editor saved it.
-    expect((await prisma.design.findUniqueOrThrow({ where: { id: hers.id } })).userId).toBe(
-      alice.id,
-    );
-  });
-
-  it("does not let an editor collaborator delete the design", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await prisma.designCollaborator.create({
-      data: { designId: hers.id, userId: bob.id, role: "editor" },
-    });
-
-    expect(await deleteDesign(bob.id, hers.id)).toBe(false);
-    expect(await getDesign(alice.id, hers.id)).not.toBeNull();
-  });
-
-  it("respects a public link's role ceiling for an uninvited caller", async () => {
-    const alice = await createUser("alice@example.test");
-    const stranger = await createUser("stranger@example.test");
-    const viewerLink = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Viewer link"),
-    });
-    await prisma.design.update({
-      where: { id: viewerLink.id },
-      data: { visibility: "public", publicRole: "viewer" },
-    });
-
-    expect(await getDesign(stranger.id, viewerLink.id)).not.toBeNull();
-    expect(
-      await saveDesign({
-        userId: stranger.id,
-        id: viewerLink.id,
-        design: createSeedDesign(() => crypto.randomUUID(), "Stranger tried"),
-      }),
-    ).toBe("not-found");
-
-    const editorLink = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Editor link"),
-    });
-    await prisma.design.update({
-      where: { id: editorLink.id },
-      data: { visibility: "public", publicRole: "editor" },
-    });
-
-    const edited = await saveDesign({
-      userId: stranger.id,
-      id: editorLink.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Stranger edited"),
-    });
-    expect(isSaveFailure(edited) ? edited : edited.record.title).toBe("Stranger edited");
-  });
-
-  it("keeps a private design invisible to a stranger", async () => {
+  /**
+   * **Five tests stood here and are gone with the mechanism they covered.** An
+   * invited viewer who could read but not write, an invited editor who could do
+   * both, an editor who still could not delete, and a public link whose
+   * `publicRole` capped what a stranger could do — Phase 27 removed every one of
+   * those grants, so each asserted a rule about a caller who can no longer
+   * exist. What is left is the rule that replaced them, and it is the same
+   * sentence for every non-owner. `docs/MILESTONE-27.md`
+   */
+  it("keeps a design invisible to anybody but its owner, however it is marked", async () => {
     const alice = await createUser("alice@example.test");
     const stranger = await createUser("stranger@example.test");
     const hers = await saveOrFail({
@@ -228,120 +134,18 @@ describe("design ownership", () => {
     });
 
     expect(await getDesign(stranger.id, hers.id)).toBeNull();
+    expect(
+      await saveDesign({
+        userId: stranger.id,
+        id: hers.id,
+        design: createSeedDesign(() => crypto.randomUUID(), "Stranger tried"),
+      }),
+    ).toBe("not-found");
+    expect(await deleteDesign(stranger.id, hers.id)).toBe(false);
+    expect((await getDesign(alice.id, hers.id))?.title).toBe("Alice's");
   });
 });
 
-describe("sharing management", () => {
-  it("lets the owner invite, and the invite is visible to designRole's inputs", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-
-    expect(await addCollaborator(alice.id, hers.id, bob.id, "viewer")).toBe(true);
-
-    const access = await getDesignAccess(hers.id);
-    expect(access?.collaborators).toEqual([
-      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email, image: null },
-    ]);
-  });
-
-  it("re-inviting updates the role instead of duplicating a row", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-
-    await addCollaborator(alice.id, hers.id, bob.id, "viewer");
-    await addCollaborator(alice.id, hers.id, bob.id, "editor");
-
-    const access = await getDesignAccess(hers.id);
-    expect(access?.collaborators).toEqual([
-      { userId: bob.id, role: "editor", name: bob.name, email: bob.email, image: null },
-    ]);
-  });
-
-  it("does not let a viewer invite another collaborator", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const carol = await createUser("carol@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await prisma.designCollaborator.create({
-      data: { designId: hers.id, userId: bob.id, role: "viewer" },
-    });
-
-    expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(false);
-    expect((await getDesignAccess(hers.id))?.collaborators).toEqual([
-      { userId: bob.id, role: "viewer", name: bob.name, email: bob.email, image: null },
-    ]);
-  });
-
-  it("lets an editor collaborator invite, but not remove someone the owner added", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const carol = await createUser("carol@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await prisma.designCollaborator.create({
-      data: { designId: hers.id, userId: bob.id, role: "editor" },
-    });
-
-    expect(await addCollaborator(bob.id, hers.id, carol.id, "viewer")).toBe(true);
-    expect(await removeCollaborator(bob.id, hers.id, carol.id)).toBe(true);
-  });
-
-  it("removes a collaborator's access", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-    await addCollaborator(alice.id, hers.id, bob.id, "editor");
-
-    expect(await removeCollaborator(alice.id, hers.id, bob.id)).toBe(true);
-    expect((await getDesignAccess(hers.id))?.collaborators).toEqual([]);
-    expect(await getDesign(bob.id, hers.id)).toBeNull();
-  });
-
-  it("lets the owner set visibility, and rejects a stranger doing the same", async () => {
-    const alice = await createUser("alice@example.test");
-    const stranger = await createUser("stranger@example.test");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: createSeedDesign(() => crypto.randomUUID(), "Alice's"),
-    });
-
-    expect(await setVisibility(stranger.id, hers.id, "public", "viewer")).toBe(false);
-    expect(await setVisibility(alice.id, hers.id, "public", "viewer")).toBe(true);
-
-    const access = await getDesignAccess(hers.id);
-    expect(access?.visibility).toBe("public");
-    expect(access?.publicRole).toBe("viewer");
-  });
-
-  it("getDesignAccess returns null for a design that does not exist", async () => {
-    expect(await getDesignAccess(crypto.randomUUID())).toBeNull();
-  });
-});
-
-/**
- * The traffic model is not part of the Design (invariant 4) and has no command,
- * so a change to it has nothing pending — which used to mean it went through
- * `saveDesign`'s no-history path and rewrote the whole record, `design` column
- * included. Two tabs are enough to make that lose an edit: the one saving a
- * workload writes back whatever design it last read, over whatever the other
- * has since committed.
- */
 describe("saving the workload on its own", () => {
   it("writes the workload and leaves the design exactly as it was", async () => {
     const alice = await createUser("alice@example.test");
@@ -371,24 +175,6 @@ describe("saving the workload on its own", () => {
 
     expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(false);
     expect((await getDesign(alice.id, hers.id))?.workload?.rps).not.toBe(4321);
-  });
-
-  /** Same ceiling the write path applies everywhere else: a viewer may not. */
-  it("refuses a viewer collaborator", async () => {
-    const alice = await createUser("alice@example.test");
-    const bob = await createUser("bob@example.test");
-    const seed = createSeedDesign(() => crypto.randomUUID(), "Alice's");
-    const hers = await saveOrFail({
-      userId: alice.id,
-      design: seed,
-      workload: createDefaultWorkload(seed.nodes[0]?.id ?? ""),
-    });
-    await addCollaborator(alice.id, hers.id, bob.id, "viewer");
-
-    expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(false);
-
-    await addCollaborator(alice.id, hers.id, bob.id, "editor");
-    expect(await saveWorkload(bob.id, hers.id, { rps: 4321, segments: [] })).toBe(true);
   });
 
   /** No entry, because the workload has no command to log. */

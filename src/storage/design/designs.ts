@@ -2,7 +2,7 @@ import "server-only";
 
 // `Prisma` is both a namespace of types and a runtime value — `Prisma.JsonNull`
 // is the sentinel that distinguishes a JSON `null` from an absent column.
-import { type CollaboratorRole, type DesignVisibility, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { applyCommands } from "kzkt/design/commands";
 import { Design } from "kzkt/design/design";
 import { WorkloadInput } from "kzkt/simulation/workload";
@@ -123,18 +123,6 @@ const designsBefore = (start: Design, entries: NewHistoryEntry[]): Design[] =>
   );
 
 /**
- * The write-access condition every mutation past creation shares: the owner, an
- * editor-role collaborator, or a public link whose ceiling is `"editor"`.
- */
-const writableBy = (userId: string): Prisma.DesignWhereInput => ({
-  OR: [
-    { userId },
-    { collaborators: { some: { userId, role: "editor" } } },
-    { visibility: "public", publicRole: "editor" },
-  ],
-});
-
-/**
  * `scenarioId: null` excludes scenario continuity rows: scratch state for a
  * scenario nobody chose to save under a name is not a design to list.
  */
@@ -186,18 +174,15 @@ export async function listDesigns(userId: string): Promise<DesignSnapshot[]> {
 }
 
 /**
- * Readable by the owner, a collaborator of any role, or anyone once
- * `visibility` is `"public"`. That last branch does not check `publicRole`,
- * because a viewer-capped link still has to read the design to view it;
- * `publicRole` gates the write path only.
+ * Readable by its owner and nobody else.
+ *
+ * **This one `where` is the whole of Phase 27's access change.** It widened to
+ * `OR: [{ userId }, { collaborators: … }, { visibility: "public" }]`, and
+ * everything else that phase deleted was the surface that made the widening
+ * worth having. `docs/MILESTONE-27.md`.
  */
 export async function getDesign(userId: string, id: string): Promise<DesignRecord | null> {
-  const row = await getPrisma().design.findFirst({
-    where: {
-      id,
-      OR: [{ userId }, { collaborators: { some: { userId } } }, { visibility: "public" }],
-    },
-  });
+  const row = await getPrisma().design.findFirst({ where: { id, userId } });
   return row === null ? null : parseRow(row);
 }
 
@@ -238,10 +223,8 @@ export async function saveDesign(
   const id = input.id;
 
   if (history.length === 0) {
-    // A viewer-capped public link matches none of `writableBy`'s three
-    // branches and updates zero rows, same as a stranger would.
     const { count } = await getPrisma().design.updateMany({
-      where: { id, ...writableBy(input.userId) },
+      where: { id, userId: input.userId },
       data: record,
     });
     if (count === 0) return "not-found";
@@ -255,7 +238,7 @@ export async function saveDesign(
     // caller's first pending command was applied to, which is what
     // `appendHistory` needs for its snapshot rows.
     const existing = await tx.design.findFirst({
-      where: { id, ...writableBy(input.userId) },
+      where: { id, userId: input.userId },
       select: { design: true },
     });
     if (existing === null) return "not-found" as const;
@@ -301,147 +284,15 @@ export async function saveWorkload(
   workload: WorkloadInput,
 ): Promise<boolean> {
   const { count } = await getPrisma().design.updateMany({
-    where: { id, ...writableBy(userId) },
+    where: { id, userId },
     data: { workload: toJsonValue(workload) },
   });
   return count > 0;
 }
 
-/**
- * Owner-only, deliberately narrower than `saveDesign`: an invited or public
- * editor can change a design's content but not remove the row.
- */
 export async function deleteDesign(userId: string, id: string): Promise<boolean> {
   const { count } = await getPrisma().design.deleteMany({ where: { id, userId } });
   return count > 0;
-}
-
-export interface DesignAccessCollaborator {
-  userId: string;
-  role: CollaboratorRole;
-  name: string | null;
-  email: string | null;
-  image: string | null;
-}
-
-export interface DesignAccessOwner {
-  userId: string;
-  name: string | null;
-  email: string | null;
-  image: string | null;
-}
-
-export interface DesignAccess {
-  userId: string;
-  title: string;
-  visibility: DesignVisibility;
-  publicRole: CollaboratorRole | null;
-  owner: DesignAccessOwner;
-  collaborators: DesignAccessCollaborator[];
-}
-
-/**
- * The raw ingredients `designRole` needs — deliberately not scoped to a
- * caller, unlike every other query here. Safe because every Server Action that
- * calls this turns a `null` role into the same `notFound()` a missing row gets,
- * so "exists but you have no role" never becomes observable.
- */
-export async function getDesignAccess(id: string): Promise<DesignAccess | null> {
-  const row = await getPrisma().design.findUnique({
-    where: { id },
-    select: {
-      userId: true,
-      title: true,
-      visibility: true,
-      publicRole: true,
-      user: { select: { name: true, email: true, image: true } },
-      collaborators: {
-        select: {
-          userId: true,
-          role: true,
-          user: { select: { name: true, email: true, image: true } },
-        },
-      },
-    },
-  });
-  if (row === null) return null;
-
-  const { user, ...design } = row;
-
-  return {
-    ...design,
-    // Flattened out of Prisma's nesting so a caller never has to know a
-    // `Design`, a `DesignCollaborator` and a `User` are three tables.
-    owner: { userId: row.userId, name: user.name, email: user.email, image: user.image },
-    collaborators: row.collaborators.map((collaborator) => ({
-      userId: collaborator.userId,
-      role: collaborator.role,
-      name: collaborator.user.name,
-      email: collaborator.user.email,
-      image: collaborator.user.image,
-    })),
-  };
-}
-
-/** Re-checks `writableBy` rather than trusting the Server Action's own gate. */
-export async function setVisibility(
-  callerId: string,
-  id: string,
-  visibility: DesignVisibility,
-  publicRole: CollaboratorRole | null,
-): Promise<boolean> {
-  const { count } = await getPrisma().design.updateMany({
-    where: { id, ...writableBy(callerId) },
-    data: { visibility, publicRole },
-  });
-  return count > 0;
-}
-
-/**
- * Invites or re-invites, upserting on `[designId, userId]`.
- *
- * A find-then-write rather than this file's usual one atomic statement:
- * permission is on the *design* row and the write is on the *collaborator* row,
- * and `upsert`'s where clause has to be unique, so the two cannot be combined.
- * The window is a design's sharing settings changing between two calls a
- * fraction of a second apart.
- */
-export async function addCollaborator(
-  callerId: string,
-  designId: string,
-  collaboratorUserId: string,
-  role: CollaboratorRole,
-): Promise<boolean> {
-  const design = await getPrisma().design.findFirst({
-    where: { id: designId, ...writableBy(callerId) },
-    select: { id: true },
-  });
-  if (design === null) return false;
-
-  await getPrisma().designCollaborator.upsert({
-    where: { designId_userId: { designId, userId: collaboratorUserId } },
-    create: { designId, userId: collaboratorUserId, role },
-    update: { role },
-  });
-  return true;
-}
-
-/** Same find-then-write shape as `addCollaborator`, for the same reason. */
-export async function removeCollaborator(
-  callerId: string,
-  designId: string,
-  collaboratorUserId: string,
-): Promise<boolean> {
-  const design = await getPrisma().design.findFirst({
-    where: { id: designId, ...writableBy(callerId) },
-    select: { id: true },
-  });
-  if (design === null) return false;
-
-  await getPrisma().designCollaborator.deleteMany({
-    where: { designId, userId: collaboratorUserId },
-  });
-  return true;
 }
 
 export interface SaveScenarioDesignInput {

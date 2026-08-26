@@ -33,11 +33,7 @@ export const WINDOW_SIZE = 200;
 export interface HistoryAuthor {
   userId: string;
   name: string | null;
-  /**
-   * The fallback when an account has no name, which is every magic-link
-   * sign-in. Shown to the same audience `SharePanel` already shows emails to,
-   * since `withAuthors` is false below `editor`.
-   */
+  /** The fallback when an account has no name. */
   email: string | null;
   image: string | null;
 }
@@ -48,10 +44,7 @@ export interface HistoryEntryRecord {
   command: Command;
   label: string;
   undoesLogPosition: number | null;
-  /**
-   * `null` either because the reader is below `editor` or because the author's
-   * account is gone (`authorId` is `SetNull`) — deliberately not distinguished.
-   */
+  /** `null` when the author's account is gone — `authorId` is `SetNull`. */
   author: HistoryAuthor | null;
 }
 
@@ -74,39 +67,41 @@ interface HistoryRow {
 }
 
 /** Parsed on the way out rather than cast, as `designs.ts` does for `design`. */
-const parseHistoryRow = (row: HistoryRow, withAuthor: boolean): HistoryEntryRecord => ({
+const parseHistoryRow = (row: HistoryRow): HistoryEntryRecord => ({
   logPosition: row.logPosition,
   createdAt: row.createdAt,
   command: Command.parse(row.command),
   label: row.label,
   undoesLogPosition: row.undoesLogPosition,
   author:
-    withAuthor && row.author !== null
-      ? {
+    row.author === null
+      ? null
+      : {
           userId: row.author.id,
           name: row.author.name,
           email: row.author.email,
           image: row.author.image,
-        }
-      : null,
+        },
 });
 
 /**
- * Dropped in the SELECT rather than in the mapper, so a payload a viewer
- * receives never contains a name at all: making a design public must not
- * publish the list of everyone who edited it.
+ * **This used to take a `withAuthors`, and dropping it is not a reversal of
+ * `docs/MILESTONE-16.md` step 0.** That decision — a design's readers must not
+ * learn who edited it — was enforced in the SELECT so a name could not reach a
+ * payload at all. Phase 27 removed every reader who is not the owner, so both
+ * callers passed a constant and the parameter described a caller that cannot
+ * exist. The rule is not reversed; its subject is gone. A future non-owner
+ * reader arrives through a pull request against a git history, which is a
+ * different mechanism and a new decision. `docs/MILESTONE-27.md`
  */
-const authorSelect = (withAuthors: boolean) =>
-  withAuthors ? { select: { id: true, name: true, email: true, image: true } } : false;
-
-const historySelect = (withAuthors: boolean) => ({
+const historySelect = {
   logPosition: true as const,
   createdAt: true as const,
   command: true as const,
   label: true as const,
   undoesLogPosition: true as const,
-  author: authorSelect(withAuthors),
-});
+  author: { select: { id: true, name: true, email: true, image: true } },
+};
 
 /**
  * The design as it stood after the entry at `logPosition`; `0` is the design as
@@ -155,7 +150,6 @@ export async function designAtPosition(designId: string, logPosition: number): P
  */
 export async function historyWindow(
   designId: string,
-  withAuthors: boolean,
   size: number = WINDOW_SIZE,
 ): Promise<HistoryWindow | null> {
   const total = await getPrisma().designHistoryEntry.count({ where: { designId } });
@@ -172,12 +166,12 @@ export async function historyWindow(
   const rows = await getPrisma().designHistoryEntry.findMany({
     where: { designId, logPosition: { gte: from } },
     orderBy: { logPosition: "asc" },
-    select: historySelect(withAuthors),
+    select: historySelect,
   });
 
   return {
     base: await designAtPosition(designId, from - 1),
-    entries: rows.map((row) => parseHistoryRow(row, withAuthors)),
+    entries: rows.map(parseHistoryRow),
     total,
   };
 }
@@ -191,7 +185,6 @@ export interface ListHistoryOptions {
 /** A page of the log, newest first — what the history panel reads. */
 export async function listHistory(
   designId: string,
-  withAuthors: boolean,
   options: ListHistoryOptions = {},
 ): Promise<HistoryEntryRecord[]> {
   const rows = await getPrisma().designHistoryEntry.findMany({
@@ -201,10 +194,10 @@ export async function listHistory(
     },
     orderBy: { logPosition: "desc" },
     take: options.take ?? 50,
-    select: historySelect(withAuthors),
+    select: historySelect,
   });
 
-  return rows.map((row) => parseHistoryRow(row, withAuthors));
+  return rows.map(parseHistoryRow);
 }
 
 /**

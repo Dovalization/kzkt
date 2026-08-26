@@ -83,13 +83,6 @@ const schema = z.object({
    */
   AUTH_GITHUB_APP_SLUG: z.string().min(1).optional(),
   DATABASE_URL: z.string().url("DATABASE_URL must be a connection URL").optional(),
-  // Both optional, and deliberately not validated as a pair: `email.ts` logs
-  // an invite to the console instead of sending when either is absent, so
-  // local dev never needs a real Resend key.
-  RESEND_API_KEY: z.string().optional(),
-  // Accepts the bare-address or "Display Name <email>" form Resend uses as
-  // the From header.
-  RESEND_EMAIL_FROM: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -124,8 +117,6 @@ const parseEnv = (): Env => {
     SSO_CLIENT_SECRET: process.env.SSO_CLIENT_SECRET,
     SSO_NAME: process.env.SSO_NAME,
     SSO_REQUIRED_GROUP: process.env.SSO_REQUIRED_GROUP,
-    RESEND_API_KEY: process.env.RESEND_API_KEY,
-    RESEND_EMAIL_FROM: process.env.RESEND_EMAIL_FROM,
   });
 
   if (!result.success) {

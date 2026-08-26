@@ -33,19 +33,19 @@ import type { HistoryEntryRecord } from "@/storage/design/history";
  * scale: hundreds of entries, scanned rather than swept, with a name and a time
  * on each. Google Docs draws the same split for the same reason.
  *
- * A Dialog rather than a Popover, on `share-panel.tsx`'s reasoning rather than
- * `traffic-control.tsx`'s: a popover is for a control you adjust *while
- * watching the board react*, and reading a record is the opposite — a focused
- * errand that says nothing about the canvas while you are in it. This is not
+ * A Dialog rather than a Popover, and not on `traffic-control.tsx`'s reasoning:
+ * a popover is for a control you adjust *while watching the board react*, and
+ * reading a record is the opposite — a focused errand that says nothing about
+ * the canvas while you are in it. This is not
  * the modal `CLAUDE.md` rules out; that ban is on node properties, for exactly
  * the "watch what it does to everything else" reason that keeps the other two
  * as popovers.
  *
- * **Authorship may be absent, and that is two different facts deliberately not
- * distinguished** — a viewer is not served names at all (they are dropped in
- * the query, not hidden here), and an author whose account is gone leaves a row
- * with nobody on it. Both render the same way, because the panel has no honest
- * way to tell them apart and inventing one would be worse than the ambiguity.
+ * **Authorship may be absent**, because an author whose account is gone leaves
+ * a row with nobody on it — `authorId` is `SetNull`. There used to be a second
+ * cause deliberately not distinguished from it: a reader below `editor` was
+ * served no names at all. Phase 27 removed every reader who is not the owner,
+ * so the ambiguity is gone along with the grant that created it.
  */
 
 /** How many entries a page asks for. The panel loads more on demand. */

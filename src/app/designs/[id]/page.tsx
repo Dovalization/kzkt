@@ -9,12 +9,10 @@ import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HistoryPanel } from "@/components/canvas/history-panel";
-import { SharePanel } from "@/components/canvas/share-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { currentUser } from "@/shared/infra/auth";
-import { getDesign, getDesignAccess } from "@/storage/design/designs";
+import { getDesign } from "@/storage/design/designs";
 import { historyWindow } from "@/storage/design/history";
-import { designRole } from "@/storage/design/permissions";
 
 import type { Metadata } from "next";
 
@@ -56,25 +54,15 @@ export default async function DesignPage({ params }: DesignPageProps) {
   const design = await getDesign(userId, id);
   if (!design) notFound();
 
-  // A second query rather than folding these fields into `getDesign`: most
-  // callers of a design's content have no reason to also fetch its
-  // collaborators, and `getDesignAccess` already exists for exactly this —
-  // computing the caller's role is the one thing `getDesign`'s own widened
-  // `where` cannot tell you, since a viewer and an editor pass it the same
-  // way.
-  const access = await getDesignAccess(id);
-  const role = access && designRole(userId, access, access.collaborators);
-  if (!access || !role) notFound();
-
-  // Authorship is withheld below `editor` in the QUERY, not in the component:
-  // a viewer's payload never contains a name, so making a design public cannot
-  // publish the list of everyone who edited it (`docs/MILESTONE-16.md`).
-  const history = await historyWindow(id, role !== "viewer");
+  // One query, because there is one reader. `getDesign` is scoped to the owner
+  // and `notFound()` above is the whole access answer — the second query that
+  // used to run here computed a role from collaborators and a visibility
+  // setting, and Phase 27 removed both.
+  const history = await historyWindow(id);
 
   return (
     <Workspace
       account={<AccountPanel />}
-      readOnly={role === "viewer"}
       history={
         // Seeded with the same window the store gets, newest first — opening
         // the panel shows the record immediately rather than a spinner over
@@ -82,21 +70,9 @@ export default async function DesignPage({ params }: DesignPageProps) {
         <HistoryPanel
           designId={id}
           initialEntries={[...(history?.entries ?? [])].reverse()}
-          canRevert={role === "owner"}
+          canRevert
           currentUserId={userId}
         />
-      }
-      share={
-        role === "viewer" ? undefined : (
-          <SharePanel
-            designId={id}
-            designTitle={access.title}
-            visibility={access.visibility}
-            publicRole={access.publicRole}
-            owner={access.owner}
-            collaborators={access.collaborators}
-          />
-        )
       }
       scene={{
         name: "design",

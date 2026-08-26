@@ -37,15 +37,9 @@ interface WorkspaceProps {
   /** Which of the three canvases this is — see `CanvasScene`. */
   scene: CanvasScene;
   /**
-   * The `SharePanel`, server-rendered by `[id]/page.tsx` the same way
-   * `account` is — absent for a viewer (nothing there for one to do) and for
-   * every scene but `"design"` (a scenario isn't a shared document).
-   */
-  share?: ReactNode;
-  /**
-   * The `HistoryPanel`, server-rendered alongside `share`. Present for a
-   * viewer too, unlike `share` — reading the record is not what this phase
-   * gated; authorship is, and the query withholds that.
+   * The `HistoryPanel`, server-rendered by `[id]/page.tsx` the same way
+   * `account` is. Absent for every scene but `"design"` — a scenario's row is
+   * scratch state for an attempt, not a document with a record.
    */
   history?: ReactNode;
   /**
@@ -75,7 +69,6 @@ const SIDEBAR_STYLE = {
 export function Workspace({
   account,
   scene,
-  share,
   history,
   provenance,
   readOnly = false,
@@ -92,7 +85,7 @@ export function Workspace({
         viewport would scroll the whole thing.
       */}
       <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
-        <WorkspaceHeader account={account} share={share} history={history} readOnly={readOnly} />
+        <WorkspaceHeader account={account} history={history} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}

@@ -43,7 +43,6 @@ model User {
   accounts      Account[]
   sessions      Session[]
   designs       Design[]
-  collaborating DesignCollaborator[]
   authored      DesignHistoryEntry[]
 
   @@map("users")
@@ -92,35 +91,6 @@ model VerificationToken {
 }
 
 /**
- * Who besides the owner can reach a design at all, and at what ceiling.
- * `private` is the default every design already had before sharing existed —
- * owner only. `restricted` means invited accounts, each with their own
- * `DesignCollaborator` row. `public` means anyone with the link, capped at
- * `publicRole` — `viewer` or `editor`, set alongside it and meaningless
- * otherwise (private/restricted designs leave `publicRole` null).
- */
-enum DesignVisibility {
-  private
-  restricted
-  public
-
-  @@map("design_visibility")
-}
-
-/**
- * What a collaborator — invited or via a public link — is allowed to do.
- * `editor` is a strict superset of `viewer`: nothing an editor can do is
- * withheld from an owner, and nothing a viewer can do is withheld from an
- * editor.
- */
-enum CollaboratorRole {
-  viewer
-  editor
-
-  @@map("collaborator_role")
-}
-
-/**
  * A saved design.
  * `design` and `workload` are separate columns rather than one document because
  * invariant 4 makes "same topology, two workloads" a first-class operation —
@@ -148,13 +118,10 @@ model Design {
   title      String
   design     Json
   workload   Json?
-  visibility DesignVisibility  @default(private)
-  publicRole CollaboratorRole? @map("public_role")
   createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  collaborators DesignCollaborator[]
   revisions     DesignHistoryEntry[]
 
   @@unique([userId, scenarioId])
@@ -203,29 +170,5 @@ model DesignHistoryEntry {
   @@unique([designId, logPosition])
   @@index([authorId])
   @@map("design_history")
-}
-
-/**
- * One invited account's standing access to a design it does not own.
- * A separate table rather than a column on `Design` because the relationship
- * is many-to-many (one design, many invited accounts) — the shape
- * `visibility`/`publicRole` cannot express, since those describe the design's
- * ceiling for everyone, not a specific person's grant. `@@unique` gives one
- * role per person per design; re-inviting someone updates it rather than
- * duplicating a row.
- */
-model DesignCollaborator {
-  id        String           @id @default(uuid())
-  designId  String           @map("design_id")
-  userId    String           @map("user_id")
-  role      CollaboratorRole
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  design Design @relation(fields: [designId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([designId, userId])
-  @@index([userId])
-  @@map("design_collaborators")
 }
 
