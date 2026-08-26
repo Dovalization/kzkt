@@ -436,6 +436,22 @@ that was never the problem. That is the exact conflation this arc already remove
 `listRepositories` (`docs/MILESTONE-32.md`), reintroduced one surface over. `listPublishTargets`
 has three arms now, and the dialog offers the one remedy that helps: sign in again.
 
+**Publishing to a real repository broke its own promise on the first line.** The first commit
+arrived as "Initialize repository" instead of the name the design was given. `parentSha:
+undefined` meant two things at once — "I have no parent" and "this repository is empty" — and
+the second sent every such write down the Contents-API bootstrap, which carries a message of
+its own. The adapter asks the repository now: a branch that exists is a parent to build on,
+and only its absence is a bootstrap. The bootstrap's own message survives for the case it was
+written for — two commits both saying "Add design: X" reads as the same thing happening twice
+— and is used only when a second commit follows.
+
+**Nothing had ever tested the adapter**, which is why an eight-line branch could mean the
+wrong thing for two phases. `tests/git-provider/github-adapter.test.ts` covers how a commit
+finds its parent, with the client mocked at the seam the port already has.
+
+Verified end to end afterwards: a local design published to `Dovalization/test-kzkt-repo`
+arrives as `Add design: Search read path`, authored as the user.
+
 ## Done when
 
 - A commit lands on the branch it was made on, locally and remotely, and never anywhere else.

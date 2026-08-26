@@ -243,13 +243,24 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
        * says `main`, the branch does not exist, and every git-data call answers
        * 409. So there is no head to compare, no tree to build on, and the ref
        * has to be CREATED rather than moved.
+       *
+       * **`undefined` means "I have no parent", not "this repository is
+       * empty".** Those were one thing until publishing a local design sent a
+       * history the remote had nothing of into a repository that was NOT empty
+       * — and every such write took the bootstrap path, which has a message of
+       * its own. The design's first commit arrived as "Initialize repository",
+       * which is the one promise publishing makes broken on its first line.
+       * Asked of the repository now: a branch that exists is a parent to build
+       * on, and only its absence is a bootstrap. `docs/MILESTONE-33.md`
        */
-      const head =
-        request.parentSha === undefined ? undefined : await this.readHead(repository, branch);
+      const head = await this.readHead(repository, branch);
       if (request.parentSha !== undefined) {
         if (head === undefined) return { kind: "failed", reason: "no such branch" };
         if (head !== request.parentSha) return { kind: "stale" };
       }
+
+      /* Nothing to build on only when the branch genuinely is not there. */
+      const hasNoParent = request.parentSha === undefined && head === undefined;
 
       /*
        * An empty repository has to be bootstrapped through a different API
@@ -269,14 +280,13 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
        * because `writeCommit` takes a file set and an empty repository is the
        * one place that set cannot land at once.
        */
-      const bootstrapped =
-        request.parentSha === undefined ? await bootstrap(client, project, branch, request) : null;
+      const bootstrapped = hasNoParent ? await bootstrap(client, project, branch, request) : null;
       if (bootstrapped && bootstrapped.kind !== "committed") return bootstrapped;
 
       // One file was the whole design, so the bootstrap WAS the commit.
       if (bootstrapped && request.files.length === 1) return bootstrapped;
 
-      const parentSha = bootstrapped ? bootstrapped.sha : request.parentSha;
+      const parentSha = bootstrapped ? bootstrapped.sha : (request.parentSha ?? head);
 
       const baseTree = await treeOfParent(client, project, parentSha);
       if (baseTree === null) return { kind: "failed", reason: "parent unreadable" };
@@ -417,11 +427,18 @@ const bootstrap = async (
   if (!first) return { kind: "failed", reason: "a commit with no files" };
 
   const written = await client.send("PUT", `/repos/${project}/contents/${encodePath(first.path)}`, {
-    // NOT the caller's message. Both commits carrying "Add design: X" makes a
-    // log where the same thing appears to have happened twice — which is what
-    // it looked like the first time this ran. This one is what it is: the
-    // commit that gives the repository a first commit.
-    message: "Initialize repository",
+    /*
+     * The caller's message when this IS the commit, and a message of its own
+     * only when another follows.
+     *
+     * Both commits carrying "Add design: X" makes a log where the same thing
+     * appears to have happened twice, which is what it looked like the first
+     * time this ran — so the generic one exists for the two-commit case. It was
+     * used for BOTH, so a design that started a repository was recorded as
+     * "Initialize repository" and the name somebody gave it never reached the
+     * log at all.
+     */
+    message: request.files.length === 1 ? request.message : "Initialize repository",
     content: Buffer.from(first.text, "utf8").toString("base64"),
     branch,
   });
