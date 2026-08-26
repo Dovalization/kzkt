@@ -3,12 +3,14 @@
 import { type KeyboardEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { HardDrive } from "lucide-react";
+import { HardDrive, TriangleAlert } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
+import { TEXT_TONE } from "@/shared/lib/colours";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 
 /**
@@ -26,10 +28,25 @@ import { createScratchDesign } from "@/workspace/storage/scratch";
  * **Not what "New design" does elsewhere.** That still creates a Postgres
  * design, deliberately: making local the default belongs after the migration
  * rather than before it, so there are not two kinds of new design to migrate.
+ *
+ * **It also says what the BROWSER answered, which is the half that was
+ * missing.** Invariant 12 licenses durability in one browser on the condition
+ * that `requestPersistentStorage` returns a denial "rather than swallowing it,
+ * and the UI has to say so rather than let somebody discover it" — and until
+ * now nothing in `src/` called it at all. `docs/MILESTONE-33.md` asks for it
+ * here rather than as a one-time notice, because the risk is about the design
+ * being made, not about the first one ever made.
  */
 
 interface NewLocalDesignProps {
   workspaceId: string;
+  /**
+   * The browser's `StorageManager`, for a story that needs a denial.
+   *
+   * Absent in the app, where the ambient one is the only one that can prompt.
+   * `usePersistentStorage` has the reasoning.
+   */
+  storage?: Pick<StorageManager, "persist" | "persisted">;
   /**
    * Who the first commit says wrote it.
    *
@@ -41,8 +58,9 @@ interface NewLocalDesignProps {
   author: { name: string; email: string };
 }
 
-export function NewLocalDesign({ workspaceId, author }: NewLocalDesignProps) {
+export function NewLocalDesign({ workspaceId, author, storage }: NewLocalDesignProps) {
   const router = useRouter();
+  const persistentStorage = usePersistentStorage(storage);
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -89,6 +107,28 @@ export function NewLocalDesign({ workspaceId, author }: NewLocalDesignProps) {
         Kept in this browser, with no repository behind it. Nothing else has a copy until you
         publish it — and clearing this browser&rsquo;s storage takes it with it.
       </p>
+
+      {/*
+        Only on a denial. `undefined` is the answer still in flight, and
+        `granted` is the browser having agreed not to evict under space
+        pressure — neither is something to warn about. What the grant does NOT
+        cover is said where it is true rather than here: Safari deletes
+        script-writable storage after seven days of disuse whatever the
+        permission says, and a line about that on every browser would be a
+        warning most readers cannot act on.
+      */}
+      {persistentStorage === "denied" && (
+        <p
+          className={`flex items-start gap-2 text-sm leading-relaxed ${TEXT_TONE["status-saturated"]}`}
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>
+            This browser will not promise to keep it. It refused the storage permission, so it may
+            clear this design when it needs the space. Publish it to a repository to have a copy
+            anywhere else.
+          </span>
+        </p>
+      )}
     </section>
   );
 }

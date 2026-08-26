@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestDurableStorage, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { requestPersistentStorage, workspaceFilesystem } from "@/workspace/storage/filesystem";
 
 /**
  * The disk under a workspace, and what the browser promises about keeping it.
@@ -45,14 +45,14 @@ describe("asking the browser to keep it", () => {
     persist.mockReset();
   });
 
-  it("reports `unsupported` where there is no StorageManager", async () => {
-    expect(await requestDurableStorage(undefined)).toBe("unsupported");
+  it("reports `unavailable` where there is no StorageManager", async () => {
+    expect(await requestPersistentStorage(undefined)).toBe("unavailable");
   });
 
   it("does not re-ask when the answer is already yes", async () => {
     persisted.mockResolvedValue(true);
 
-    expect(await requestDurableStorage(storage)).toBe("persisted");
+    expect(await requestPersistentStorage(storage)).toBe("granted");
     // `persist()` can raise a prompt, and there is nothing to prompt about.
     expect(persist).not.toHaveBeenCalled();
   });
@@ -61,22 +61,22 @@ describe("asking the browser to keep it", () => {
     persisted.mockResolvedValue(false);
     persist.mockResolvedValue(true);
 
-    expect(await requestDurableStorage(storage)).toBe("persisted");
+    expect(await requestPersistentStorage(storage)).toBe("granted");
     expect(persist).toHaveBeenCalledOnce();
   });
 
-  it("reports a refusal as a refusal, rather than swallowing it", async () => {
+  it("reports a denial as a denial, rather than swallowing it", async () => {
     persisted.mockResolvedValue(false);
     persist.mockResolvedValue(false);
 
     // The whole point of the three-state return: under best-effort storage a
     // browser may evict IndexedDB, and a workspace with no remote loses work.
-    expect(await requestDurableStorage(storage)).toBe("refused");
+    expect(await requestPersistentStorage(storage)).toBe("denied");
   });
 
-  it("treats a browser that cannot answer as `unsupported`, not as a refusal", async () => {
+  it("treats a browser that cannot answer as `unavailable`, not as a denial", async () => {
     persisted.mockRejectedValue(new DOMException("denied", "SecurityError"));
 
-    expect(await requestDurableStorage(storage)).toBe("unsupported");
+    expect(await requestPersistentStorage(storage)).toBe("unavailable");
   });
 });

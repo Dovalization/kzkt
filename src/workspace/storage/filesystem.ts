@@ -46,41 +46,57 @@ export const workspaceFilesystem = (workspaceId: string): FS => {
 };
 
 /**
- * What the browser says about keeping this data.
+ * Whether this origin has the `persistent-storage` permission.
  *
- * Three answers rather than a boolean, because "no" and "did not ask" are
- * different facts and only one of them is worth telling somebody about.
- * `unsupported` is Safari before 15.2 and every non-secure context.
+ * **A permission, in the Storage Standard's own terms**: `persist()` "requests
+ * permission to use the `persistent-storage` powerful feature", the same
+ * machinery geolocation uses, and granting it moves this origin's storage
+ * bucket from mode `"best-effort"` to `"persistent"`. Naming it after the
+ * permission rather than after durability is what keeps the promise honest —
+ * a granted permission is a commitment not to evict under space pressure, and
+ * it is not a commitment that the data cannot go.
+ *
+ * Three answers rather than a boolean, because "no" and "could not ask" are
+ * different facts. `unavailable` is Safari before 15.2, every non-secure
+ * context, and a sandboxed frame that raises rather than answering.
  */
-export type DurableStorage = "persisted" | "refused" | "unsupported";
+export type PersistentStorage = "granted" | "denied" | "unavailable";
 
 /**
- * Ask the browser not to evict this origin, and return what it said.
+ * Ask for the permission, and return what this origin ended up with.
  *
- * **The refusal is the return value, not a swallowed exception.** Under
- * best-effort storage a browser may clear IndexedDB whenever it is short of
- * space, and a workspace with no remote is the case where that loses work
- * outright — so the answer has to reach somebody rather than be logged.
+ * **The denial is the return value, not a swallowed exception.** Without the
+ * permission the bucket stays `"best-effort"` and a workspace with no remote is
+ * the case where eviction loses work outright — so the answer has to reach
+ * somebody rather than be logged.
+ *
+ * **Eviction is not only about space, and the permission does not cover the
+ * other half.** A bucket is cleared "in its entirety" (Storage Standard), never
+ * in part — but WebKit also deletes all script-writable storage after seven days
+ * of Safari use without interacting with the site, which is a counter rather
+ * than a pressure, and `unavailable` is exactly the browser that runs it. So a
+ * granted permission answers the quota case and not the ITP one, and the copy
+ * above this must not imply otherwise.
  *
  * `persisted()` first, because `persist()` can show a prompt and there is
  * nothing to prompt about when the answer is already yes.
  *
  * The `StorageManager` arrives as an argument so this is testable without a
  * browser: jsdom implements no part of it, and the interesting cases are the two
- * that need a browser to refuse.
+ * that need a browser to say no.
  */
-export const requestDurableStorage = async (
+export const requestPersistentStorage = async (
   storage: Pick<StorageManager, "persist" | "persisted"> | undefined = globalThis.navigator
     ?.storage,
-): Promise<DurableStorage> => {
-  if (storage?.persist === undefined || storage.persisted === undefined) return "unsupported";
+): Promise<PersistentStorage> => {
+  if (storage?.persist === undefined || storage.persisted === undefined) return "unavailable";
 
   try {
-    if (await storage.persisted()) return "persisted";
-    return (await storage.persist()) ? "persisted" : "refused";
+    if (await storage.persisted()) return "granted";
+    return (await storage.persist()) ? "granted" : "denied";
   } catch {
     // A SecurityError in a sandboxed frame is a browser that cannot answer,
-    // which is what `unsupported` means — not a refusal to report as one.
-    return "unsupported";
+    // which is what `unavailable` means — not a denial to report as one.
+    return "unavailable";
   }
 };
