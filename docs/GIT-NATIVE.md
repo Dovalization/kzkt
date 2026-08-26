@@ -210,6 +210,17 @@ one thing.
   git's wire protocol — GitHub sends no CORS headers on its git endpoints, so a browser push
   would need a proxy that sees every design, and the port already writes commits without one.
 
+  **That is settled for `github.com`, and the reason does not generalise.** _(Narrowed
+  2026-08-26.)_ CORS on a git endpoint is the SERVER's policy, and a self-hosted GitLab, Gitea
+  or Gogs is configured by the customer's own admin — so on a self-hosted host the wire
+  protocol is not foreclosed by anything here, it is merely unbuilt. It is worth naming
+  because of where the two open questions meet: `docs/MILESTONE-29.5.md` §"A self-hosted
+  provider needs a host" leaves an enterprise GitLab behind a VPN unreachable from a
+  serverless function, and **the browser is inside that VPN while the server is not**. The one
+  deployment shape where the API path is hardest is the one where the wire protocol is
+  easiest. Not a proposal to build one; a note that this paragraph should not be read as
+  having decided against it.
+
 - **The write primitive is `commit({ branch, changes[] })`, never blobs → trees → refs.**
   _(Added 2026-08-19.)_ GitHub's Git Data API can write git objects individually; **GitLab
   has no object-write API at all.** So plumbing must not leak above the provider port, or the

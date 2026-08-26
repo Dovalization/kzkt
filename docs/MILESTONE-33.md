@@ -299,6 +299,18 @@ indicator says how many commits are still local, and retrying resumes.
 **Not merge.** Diverged means a branch. Phase 39 is the merge, and this phase's job is to
 leave it a real base.
 
+**"A real base" means a local one, and `docs/MILESTONE-32.md` is right that it is not a
+shared ancestor.** _(Reconciled 2026-08-26.)_ That milestone says "a true merge base is
+exactly what a snapshot does not give", and read beside this sentence the two look like a
+contradiction. They are about different things. A working copy's history begins at a
+synthetic snapshot, so it has no ancestry in common with the remote — that is 32's point and
+it stands. What this phase leaves is narrower and is the half a merge can actually use:
+every local commit descends from a commit that is HERE, and a diverged push is refused rather
+than replayed onto a stranger's work, so nothing in the local line is ever built on a commit
+whose content nobody in this browser has seen. Phase 39 still needs real history to merge
+against a remote branch, which needs the smart-HTTP path or a bulk object fetch — deferred by
+32, not delivered here.
+
 **Not a fetch.** No wire protocol, no CORS proxy — unchanged from Phase 32, in both
 directions.
 
