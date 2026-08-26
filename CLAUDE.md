@@ -61,7 +61,7 @@ a number against reality.
 | `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Built, at the gate.                  |
 | `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Closed.                              |
 | `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                           |
-| `docs/MILESTONE-37.md`    | Phase 37 in detail — the git surfaces, and the one that is missing. Scoped.                     |
+| `docs/MILESTONE-37.md`    | Phase 37 in detail — the git surfaces. Scoped; waits for Phase 35.                              |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |

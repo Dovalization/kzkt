@@ -5,7 +5,21 @@ never had.
 
 ## Status
 
-**Scoped 2026-08-26.** Depends on Phase 33.
+**Scoped 2026-08-26. Waits for Phase 35** — see below.
+
+**Sequencing decided at the gate: this runs AFTER the migration, not before it.** Scoping it
+surfaced that a quarter of the phase existed only because a design has two possible homes, and
+Phase 35 removes one of them. Step 2 reconciles `/designs` (Postgres) with `/workspace` (this
+browser); once designs have left the table there is one kind of design, one door, and one
+history, and the reconciling is not work anybody has to do.
+
+The cost is accepted and named: **the git UX stays as it is through two size-L phases.** It
+works — Phase 33 verified every path against a real repository — it is just not designed. That
+is a better thing to carry for two phases than a surface built around a home that is being
+deleted, and a section written to be deleted is the more expensive mistake.
+
+What does NOT change is anything below. The interview settled the shape; only when it gets
+built moved.
 
 **Wider than the arc scoped it, deliberately.** `docs/GIT-NATIVE.md` has this as "the panel
 reads git", size M, and `docs/MILESTONE-32.md` made it smaller still — "the git it reads is

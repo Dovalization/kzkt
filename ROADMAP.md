@@ -1458,8 +1458,16 @@ the guard.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 
-**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-37.md`. **Wider than the arc scoped
-it**, and the widening is the decision: `docs/GIT-NATIVE.md` has this as "the panel reads git",
+**Scoped 2026-08-26; waits for Phase 35.** Full breakdown in `docs/MILESTONE-37.md`.
+
+**It runs after the migration rather than before it**, decided at the gate once scoping showed
+that a quarter of the phase existed only because a design has two possible homes — and Phase 35
+removes one. After it there is one kind of design, one door and one history, and the reconciling
+is not work anybody has to do. The cost is accepted: the git UX stays as it is through two
+size-L phases. It works and is merely undesigned, which is cheaper to carry than a surface built
+around a home that is being deleted.
+
+**Wider than the arc scoped it**, and the widening is the decision: `docs/GIT-NATIVE.md` has this as "the panel reads git",
 size M, and that is still its core and now about a quarter of it. The rest is that the git
 surfaces work and none of them was ever designed — they arrived one phase at a time, each
 appending to whatever was there.
