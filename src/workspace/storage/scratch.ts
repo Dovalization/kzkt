@@ -8,6 +8,9 @@ import { type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
+import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
+
 /**
  * A design that starts with no remote.
  *
@@ -26,6 +29,24 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 /** What a scratch design needs to exist: a name, and somebody to author it. */
 export interface ScratchDesign {
   title: string;
+  author: CommitAuthor;
+  /** Distinct per design, so two of them are two repositories. */
+  id: () => string;
+}
+
+/**
+ * The document a caller already has, and who is committing it.
+ *
+ * **A pair, for the reason `createDesign`/`createDesignFrom` were a pair**: an
+ * entry point that starts from something other than a bare seed — an import, or
+ * a dialog that asks for a traffic rate — has a design in hand already, and
+ * making it hand over a title so this can throw that design away would be a
+ * conversion nobody wants. Seeding is one caller's business; writing the
+ * repository is this module's.
+ */
+export interface ScratchDocument {
+  design: Design;
+  workload: WorkloadInput | undefined;
   author: CommitAuthor;
   /** Distinct per design, so two of them are two repositories. */
   id: () => string;
@@ -56,7 +77,27 @@ export const createScratchDesign = async (
 ): Promise<CreatedDesign> => {
   const title = scratch.title.trim() || "Untitled design";
   const design = createSeedDesign(scratch.id, title);
-  const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
+
+  return await createScratchDesignFrom(workspaceId, {
+    design,
+    workload: createDefaultWorkload(design.nodes[0]?.id ?? "any"),
+    author: scratch.author,
+    id: scratch.id,
+  });
+};
+
+/**
+ * A repository holding a design somebody already has, and no remote.
+ *
+ * The title comes off the document rather than beside it, because a design
+ * carries its own name and two sources for one fact is one that drifts.
+ */
+export const createScratchDesignFrom = async (
+  workspaceId: string,
+  scratch: ScratchDocument,
+): Promise<CreatedDesign> => {
+  const { design, workload } = scratch;
+  const title = design.title.trim() || "Untitled design";
 
   const name = toDesignName(title);
   const designPath = toDesignPath(name);

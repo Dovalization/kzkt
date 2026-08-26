@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { ImportForm } from "@/components/designs/import-form";
 
+/** Whose commit the created repository carries — this form makes one now. */
+const AUTHOR = { name: "Ada", email: "ada@example.test" };
+
 /**
  * The source picker, Phase 10 step 4. `importManifests` and
  * `importTraces` are exhaustively tested on their own — what
@@ -16,7 +19,7 @@ const textbox = () => screen.getByRole("textbox", { name: /manifest set|trace ex
 
 describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
-    render(<ImportForm />);
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     expect(screen.getByRole("radio", { name: "Kubernetes" })).toHaveAttribute(
       "aria-checked",
@@ -26,7 +29,7 @@ describe("ImportForm", () => {
   });
 
   it("switches the label and placeholder when OpenTelemetry is selected", async () => {
-    render(<ImportForm />);
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
 
@@ -42,7 +45,7 @@ describe("ImportForm", () => {
   });
 
   it("clears whatever was typed when the source changes, rather than carrying it over", async () => {
-    render(<ImportForm />);
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     await userEvent.type(textbox(), "kind: Deployment");
     expect(textbox()).toHaveValue("kind: Deployment");
@@ -53,7 +56,7 @@ describe("ImportForm", () => {
   });
 
   it("does nothing when the already-selected source is clicked again", async () => {
-    render(<ImportForm />);
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     await userEvent.type(textbox(), "kind: Deployment");
     await userEvent.click(screen.getByRole("radio", { name: "Kubernetes" }));
@@ -64,7 +67,7 @@ describe("ImportForm", () => {
   });
 
   it("hides the Preview button until there is something to preview", () => {
-    render(<ImportForm />);
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     expect(screen.queryByRole("button", { name: /preview/i })).toBeDisabled();
   });

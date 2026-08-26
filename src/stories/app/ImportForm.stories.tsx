@@ -1,8 +1,7 @@
 import { expect, waitFor } from "storybook/test";
 
 import { ImportForm } from "@/components/designs/import-form";
-
-import { stubControl } from "../stub-control";
+import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -23,6 +22,10 @@ const meta = {
   title: "App/ImportForm",
   component: ImportForm,
   tags: ["autodocs"],
+  args: {
+    workspaceId: "story-import",
+    author: { name: "Ada Lovelace", email: "ada@example.com" },
+  },
   decorators: [
     (Story) => (
       <div className="w-[560px]">
@@ -174,32 +177,17 @@ export const PartiallyMapped: Story = {
 };
 
 /**
- * The save in flight.
+ * Saved, asserted against the DISK.
  *
- * The hold is applied AFTER the preview rather than by `beforeEach`, because
- * parsing is pure and instant — holding the session from the start would stall
- * a step that never reaches a server, and the story would be about the wrong
- * button. Only the save needs one.
+ * **Two stories stood here and covered a Server Action's states** — one holding
+ * it pending to catch "Opening…", one asserting the refusal a missing session
+ * produced. Phase 35 took the action out: an import writes a repository in this
+ * browser, so there is nothing to hold and nothing to refuse. What replaces them
+ * is the thing that was never asserted, which is that the design actually
+ * arrives somewhere.
  */
-export const Opening: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("textbox"));
-    await userEvent.paste(MANIFESTS);
-    await userEvent.click(canvas.getByRole("button", { name: /^preview$/i }));
-
-    const save = await canvas.findByRole("button", { name: /save and open/i }, { timeout: 10000 });
-    stubControl.sessionNeverResolves = true;
-    await userEvent.click(save);
-
-    await expect(await canvas.findByRole("button", { name: "Opening…" })).toBeDisabled();
-
-    // Released here rather than left to the cleanup, so the held action settles
-    // before this story ends rather than during the next one.
-    stubControl.sessionNeverResolves = false;
-  },
-};
-
-export const SaveFailed: Story = {
+export const Opens: Story = {
+  args: { workspaceId: "story-import-opens" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.paste(MANIFESTS);
@@ -208,6 +196,13 @@ export const SaveFailed: Story = {
       await canvas.findByRole("button", { name: /save and open/i }, { timeout: 10000 }),
     );
 
-    await expect(await canvas.findByText(/signed in/i)).toBeVisible();
+    await waitFor(
+      async () => {
+        const [found] = await readRepositories("story-import-opens");
+        expect(found?.designs).toHaveLength(1);
+        expect(found?.repository.remote).toBeUndefined();
+      },
+      { timeout: 10000 },
+    );
   },
 };

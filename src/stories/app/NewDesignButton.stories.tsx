@@ -1,8 +1,7 @@
-import { expect, screen } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { NewDesignButton } from "@/components/designs/new-design-button";
-
-import { holdActionsPending } from "../stub-control";
+import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -16,11 +15,25 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * `Create` stays flat until the name is non-blank AND the rate parses to at
  * least 1. That rule is the reason this is worth a story: it is invisible in
  * the markup and immediately obvious on the page.
+ *
+ * **It makes a repository now rather than a row**, so the two stories that
+ * covered the Server Action's states — one holding it pending, one asserting
+ * the refusal a missing session produced — are gone. There is no action left to
+ * hold or refuse. `Creates` replaces them and asserts the better thing: that a
+ * repository exists on disk with the design in it.
+ *
+ * **Each story that writes gets its own workspace**, because a working copy is
+ * a real git repository in IndexedDB and one story's would otherwise be the
+ * next one's fixture.
  */
 const meta = {
   title: "App/NewDesignButton",
   component: NewDesignButton,
   tags: ["autodocs"],
+  args: {
+    workspaceId: "story-new-design",
+    author: { name: "Ada Lovelace", email: "ada@example.com" },
+  },
 } satisfies Meta<typeof NewDesignButton>;
 
 export default meta;
@@ -52,28 +65,28 @@ export const Ready: Story = {
   },
 };
 
-/** In flight, with the dialog's own footer button holding its width. */
-export const Creating: Story = {
-  beforeEach: holdActionsPending,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
-    await userEvent.type(await screen.findByLabelText(/name/i), "Checkout write path");
-    await userEvent.click(await screen.findByRole("button", { name: /^create$/i }));
-
-    await expect(await screen.findByText("Creating…")).toBeVisible();
-  },
-};
-
 /**
- * Refused, which is what an action answers with no session — a real failure
- * `Result`, so this is the component's own error branch rather than a fixture.
+ * Named and created, asserted against the DISK.
+ *
+ * The navigation is Next's; the repository is the deliverable. It has to exist,
+ * with the design in it and no remote, before the route this pushes to could
+ * show anything.
  */
-export const Rejected: Story = {
+export const Creates: Story = {
+  args: { workspaceId: "story-new-design-creates" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
     await userEvent.type(await screen.findByLabelText(/name/i), "Checkout write path");
     await userEvent.click(await screen.findByRole("button", { name: /^create$/i }));
 
-    await expect(await screen.findByText(/signed in/i)).toBeVisible();
+    await waitFor(
+      async () => {
+        const [found] = await readRepositories("story-new-design-creates");
+        expect(found?.designs).toEqual(["checkout-write-path"]);
+        // Absent is a real state, and this is a surface that produces it.
+        expect(found?.repository.remote).toBeUndefined();
+      },
+      { timeout: 8000 },
+    );
   },
 };

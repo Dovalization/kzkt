@@ -28,7 +28,13 @@ export default async function DesignsPage() {
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-medium">Designs</h1>
-        <NewDesignButton />
+        <NewDesignButton
+          workspaceId={user.id}
+          author={{
+            name: user.name ?? "KZKT user",
+            email: user.email ?? "noreply@kzkt.dev",
+          }}
+        />
       </div>
 
       <DesignList designs={designs} />

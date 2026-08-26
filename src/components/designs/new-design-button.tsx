@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { createDesign } from "@/app/designs/actions";
+import { newDesignFrom } from "kzkt/design/new-design";
+
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
 /**
  * The rate a fresh design starts at, matching `createDefaultWorkload`.
@@ -26,6 +28,16 @@ import { Input } from "@/components/ui/input";
  * thing most people would change.
  */
 const DEFAULT_RPS = 2000;
+
+interface NewDesignButtonProps {
+  workspaceId: string;
+  /**
+   * Who the first commit says wrote it — the same value `NewLocalDesign`
+   * carries, and for the same reason: Phase 29 settled that a commit says the
+   * USER wrote it, and a local commit has no token to act under.
+   */
+  author: { name: string; email: string };
+}
 
 /**
  * Naming a design before it exists.
@@ -42,8 +54,18 @@ const DEFAULT_RPS = 2000;
  * `useTransition` rather than a hand-rolled `isSaving` flag -- the pending
  * state and the work cannot fall out of step, and an error path that forgets to
  * reset it cannot exist.
+ *
+ * **It makes a repository now, not a row.** Phase 35 took designs out of
+ * Postgres, so this writes a design into a local git repository in this browser
+ * — `createScratchDesignFrom`, which Phase 33 already built for the workspace's
+ * own button. There is no Server Action left in this path at all, which is why
+ * the seeding happens here: `newDesignFrom` is pure, and the thing that used to
+ * call it lived on the server only because the write did.
+ *
+ * A design that starts here has no remote and says so; **Publish to a
+ * repository** gives it one.
  */
-export function NewDesignButton() {
+export function NewDesignButton({ workspaceId, author }: NewDesignButtonProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -60,16 +82,28 @@ export function NewDesignButton() {
   const create = () => {
     setError(undefined);
     startTransition(async () => {
-      const result = await createDesign({ title: title.trim(), rps: rate });
-      if (!result.success) {
-        setError(result.message);
-        return;
-      }
+      const mint = () => crypto.randomUUID();
+      const { design, workload } = newDesignFrom({ title: title.trim(), rps: rate }, mint);
 
-      // Straight into it. Creating a thing and being left where you were is
-      // the half of the old flow people actually noticed.
-      setIsOpen(false);
-      router.push(sceneHref.design(result.data.id));
+      try {
+        const created = await createScratchDesignFrom(workspaceId, {
+          design,
+          workload,
+          author,
+          id: mint,
+        });
+
+        // Straight into it. Creating a thing and being left where you were is
+        // the half of the old flow people actually noticed.
+        setIsOpen(false);
+        router.push(sceneHref.localDesign(created.repositoryId, created.design));
+      } catch (cause) {
+        // The reason travels, because "could not create it" is the same
+        // sentence for a quota, a refused database and a bug in this code.
+        setError(
+          `That design could not be created: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
     });
   };
 

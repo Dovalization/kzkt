@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
-import { createDesignFrom } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
+import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
 import type { ImportResult } from "kzkt/design/import-result";
 import type { KeyboardEvent } from "react";
@@ -101,7 +101,13 @@ const ARROW_STEP: Record<string, number> = {
  * session now (`docs/MILESTONE-9.md`), so that branch is gone; the click
  * stayed because the first reason was never about auth.
  */
-export function ImportForm() {
+interface ImportFormProps {
+  workspaceId: string;
+  /** Who the first commit says wrote it — see `NewLocalDesign`. */
+  author: { name: string; email: string };
+}
+
+export function ImportForm({ workspaceId, author }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
   const [manifestText, setManifestText] = useState("");
@@ -170,12 +176,19 @@ export function ImportForm() {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
       const workload = createDefaultWorkload(entryNodeId);
 
-      const created = await createDesignFrom(preview.design, workload);
-      if (!created.success) {
-        setError(created.message);
-        return;
+      try {
+        const created = await createScratchDesignFrom(workspaceId, {
+          design: preview.design,
+          workload,
+          author,
+          id: () => crypto.randomUUID(),
+        });
+        router.push(sceneHref.localDesign(created.repositoryId, created.design));
+      } catch (cause) {
+        setError(
+          `That design could not be created: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
       }
-      router.push(sceneHref.design(created.data.id));
     });
   };
 
