@@ -1533,9 +1533,9 @@ history is legible needs a new surface. `git log` answers the second meanwhile.
 
 ### Phase 35 — designs leave the table
 
-**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
-`docs/MILESTONE-35.md`. Every design lives in a git repository; the `designs` and
-`design_history` tables go, and with them the last storage model that is not git.
+**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-35.md`. Every design lives in a git
+repository; the `designs` and `design_history` tables are gone, and with them the last storage
+model that is not git. About 4,900 lines out across four steps.
 
 **Roughly 3,000 lines, two tables, seven Server Actions, three routes.** Phase 27 already shrank
 it — sharing was about a third of the reads this phase has to answer for, and every answer was

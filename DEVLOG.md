@@ -3267,3 +3267,76 @@ which was not a defect but a stale process, the trap this project already had wr
 `migrate deploy` and `generate` do not reach a running `next dev`. After a restart, the design
 opens for its owner with no share control, the history panel still names who made each edit, and
 the one design this developer held a viewer grant on 404s.
+
+---
+
+## Phase 35 — designs leave the table
+
+The last storage model that is not git. About 4,900 lines out across four steps, two tables, and
+the two migration scripts that read them — including the one written the same morning, which had
+done its job.
+
+### An attempt stops pretending to be a design
+
+Phase 26 made a scenario attempt a `Design` row so reopening a problem gave back what you were
+drawing. That durability stays. What goes is the pretence: it has no commits, no branches, no
+remote and no place in the workspace list, and the query that excluded it from the designs list
+already called it "scratch state for a scenario". The storage agrees with that sentence now
+instead of contradicting it.
+
+**Invariant 12 permits it on the invariant's own test** — _would this storage let someone use the
+tool across a reload without ever having an account?_ `/scenarios/[id]` is behind `proxy.ts`, and
+the exemption it used to have went in Phase 26. Checked rather than assumed, because a new
+browser store is exactly the thing that should have to show its permit.
+
+Keyed by account, which is narrower than the decision required: it only asked that an attempt not
+follow you to another machine. Every other browser store here is per account, and one that was
+not would be the leak.
+
+### Reading before cutting saved two things the scope had condemned
+
+The plan listed `history-timeline.tsx` as dying with the table. It does not read the table —
+`useDesign(state => state.history)` is the session command log, and deleting it would have emptied
+the Timeline tab for repository-backed designs, which nothing has replaced yet. It is Phase 37's
+to retire, when Commits takes over.
+
+`autosave.ts` was listed as "the Postgres write cadence" and is still the scenario attempt's
+debounce. Typecheck caught that after the folder went. It moved rather than died, and lost the
+half that was only ever about a named design in Postgres: the pending log, the tip it followed,
+`markPersisted`, the rate-limit floor, and the flush of work outstanding at subscribe time. 198
+lines became 113, and three of its four test suites went with the half they covered — the
+debounce, the no-op check and flush-on-teardown are what was ever worth pinning, and none of them
+was about where the bytes went.
+
+### The test suite reported eight errors and passed anyway
+
+Adding IndexedDB to the canvas made every scenario component test emit
+`ReferenceError: indexedDB is not defined` — unhandled, while still reporting green. Vitest says
+what that is: "This might cause false positive tests." jsdom ships no IndexedDB and `LightningFS`
+opens the database in its CONSTRUCTOR, so `tests/setup-dom.ts` has to supply one before the module
+graph is evaluated.
+
+### A vitest project whose glob matched nothing
+
+Not in the plan, and not scope creep either. `tests/db/**` emptied when the last suite there was
+deleted, and `vitest run --project db` exits 1 on no files — CI would have gone red. The rule is
+already written down here: a glob that matches nothing enforces nothing, silently, and
+`pnpm test:db` once ran zero tests and reported success for exactly that reason.
+
+### Four rows, and the question asked twice
+
+Dropping the tables destroys anything not migrated, and Phase 34 had recorded that this is where
+"which of these do we keep" stops being reversible — and that it must be asked again here rather
+than inheriting an answer given to a different question. It was: one design was worth a remote and
+is on GitHub; the other four were a rename loop, two traffic clients, a fixture owned by a seeded
+account, and a scenario row Phase 26 already settled is not durable.
+
+### What is left
+
+Postgres still holds `User`, `Account`, `Session` and `VerificationToken` for Auth.js. Phase 36
+removes them, the container, and the Redis beside it — which has had no consumer in `src/` since
+Phase 20 and nobody had noticed.
+
+No design has a history panel between here and Phase 37. Repository-backed designs never did;
+what this adds is that Postgres ones stop having one too. Nothing is lost, because the commits are
+real and `git log` reads them.

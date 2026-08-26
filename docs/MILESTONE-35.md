@@ -5,7 +5,9 @@ them the last storage model that is not git.
 
 ## Status
 
-**Scoped 2026-08-26, gate questions answered. Not started.**
+**Closed 2026-08-26.** All four steps built and verified in the browser: a scenario attempt
+survives a reload with no row anywhere, New design and Import both land in a local repository,
+`/designs` 404s, and the tables are gone.
 
 **Entry gate: one thing outstanding, and it is done.** `docs/MILESTONE-34.md` made the
 migration's own check a prerequisite of THIS phase rather than of Phase 37 — the source cannot
@@ -173,16 +175,38 @@ Auth.js; Phase 36 is what removes them and the container.
 **Not a migration.** Phase 34 already moved what was worth moving, and the rows it did not move
 are dropped rather than converted.
 
-## Open, to answer at the gate
+## Answered at the gate, 2026-08-26
 
-- **What the home page shows instead of a design list.** `listDesigns` was a server read; the
-  workspace is IndexedDB and cannot be server-rendered, so the block cannot simply be
-  repointed. A client island, a link to `/workspace`, or nothing at all — and "nothing" is
-  defensible, since the page already has Scenarios and Repositories on it.
-- **Whether `/designs/[id]` should redirect rather than 404.** Every URL anybody has bookmarked
-  points at a design id that no longer resolves to anything. A 404 is honest; a redirect to
-  `/workspace` is kinder and lies slightly about what happened.
-- **What `DesignRecord` and `DesignSnapshot` become.** Both are Postgres row shapes that leaked
-  into components — `design-list.tsx` takes `DesignSnapshot[]`. The repository surfaces have
-  their own shapes already, so this may be pure deletion, or it may want one shared summary
-  type the workspace and the provider list both use.
+**The home page is Phase 37's question, and this phase does the minimum.** The list goes,
+because it came off a server read a workspace cannot answer, and the card points at
+`/workspace` instead of at a route that no longer exists. A retarget rather than a redesign:
+what the menu should say now that a design lives in a repository is the same question as the
+three doors, and `docs/MILESTONE-37.md` already owns it.
+
+**Old URLs 404, with no stubs.** There is no id-to-location mapping, so a redirect could only
+reach a generic page that does not hold what was asked for and cannot say why — and a stub
+written to be deleted is what this arc calls the more expensive mistake.
+
+**`DesignRecord` and `DesignSnapshot` were pure deletion**, which the code answered rather than
+the gate: `DesignSnapshot` had two consumers, `design-list.tsx` and its story, and both died in
+step 2. `WorkspaceRepository` already carries `designs: string[]`, so nothing wanted a shared
+summary type.
+
+## What the build corrected
+
+**Two things the scope had marked for deletion survived, both found by reading before cutting.**
+
+`history-timeline.tsx` reads the STORE, not `design_history` — `useDesign(state => state.history)`
+is the session command log. Deleting it would have emptied the Timeline tab for repository-backed
+designs, which nothing has replaced yet. It is Phase 37's to retire, when Commits takes over.
+
+`autosave.ts` is still the scenario attempt's debounce. It moved to `scenario/storage/` rather
+than dying, and lost the half that existed for Postgres: the pending log, the tip it followed,
+`markPersisted`, the rate-limit floor, and the flush of work outstanding at subscribe time. 198
+lines became 113, and three of its four test suites went with the half they covered.
+
+**A fourth thing had to go that the scope did not name: the `db` vitest project.** `tests/db/**`
+matched nothing once the last suite there was deleted, and `vitest run --project db` exits 1 on
+no files, so CI would have gone red. It is the rule this repo already writes down — a glob that
+matches nothing enforces nothing, silently — and the repo has been bitten by exactly that
+before.
