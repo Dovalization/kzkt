@@ -33,7 +33,7 @@ import type { NodeState } from "kzkt/simulation/output";
 
 interface Figure {
   label: string;
-  of: (state: NodeState) => string | undefined;
+  read: (state: NodeState) => string | undefined;
 }
 
 /**
@@ -56,7 +56,7 @@ const USAGE: Figure = {
   // instead of a multiple. `1` is exactly at capacity, so this reads past 100%
   // routinely, which is the point: that is what saturated actually looks like.
   label: "usage",
-  of: (state) => (state.utilisation > 0 ? formatUtilisation(state.utilisation) : undefined),
+  read: (state) => (state.utilisation > 0 ? formatUtilisation(state.utilisation) : undefined),
 };
 
 /**
@@ -71,7 +71,7 @@ const USAGE: Figure = {
  */
 const P99: Figure = {
   label: "p99",
-  of: (state) => (state.occupancy ? undefined : formatLatency(state.latencyMs)),
+  read: (state) => (state.occupancy ? undefined : formatLatency(state.latencyMs)),
 };
 
 /**
@@ -89,7 +89,7 @@ const P99: Figure = {
  */
 const HELD: Figure = {
   label: "held",
-  of: (state) =>
+  read: (state) =>
     state.occupancy === undefined
       ? undefined
       : `${formatRps(state.occupancy.inFlight)}/${formatRps(state.occupancy.limit)}`,
@@ -108,7 +108,7 @@ const HELD: Figure = {
  */
 const WAITING: Figure = {
   label: "waiting",
-  of: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
+  read: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
 };
 
 /**
@@ -160,7 +160,7 @@ const errorsDescription = (state: NodeState): string => {
 export const FAULT_MARKS: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
-    of: (state) => formatIfAbove(state.errorRate, ERROR_FLOOR, formatErrorRate),
+    read: (state) => formatIfAbove(state.errorRate, ERROR_FLOOR, formatErrorRate),
     description: errorsDescription,
   },
 ];
@@ -215,7 +215,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   datastore: [
     {
       label: "skew",
-      of: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
+      read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
     USAGE,
     P99,
@@ -226,15 +226,19 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * is keyed on the archetype rather than on being non-zero: a cache missing
    * everything is the most interesting reading it has.
    */
-  cache: [{ label: "hit rate", of: (state) => formatUtilisation(state.hitRate ?? 0) }, USAGE, P99],
+  cache: [
+    { label: "hit rate", read: (state) => formatUtilisation(state.hitRate ?? 0) },
+    USAGE,
+    P99,
+  ],
   queue: [
     USAGE,
-    { label: "backlog", of: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
     P99,
   ],
   stream: [
     USAGE,
-    { label: "backlog", of: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
     P99,
   ],
 };
@@ -291,7 +295,7 @@ export const bodyRows = (
   if (!state) return [replicas];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
-    const value = figure.of(state);
+    const value = figure.read(state);
     return value === undefined ? [] : [{ label: figure.label, value }];
   });
 

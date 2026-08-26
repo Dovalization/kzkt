@@ -120,7 +120,7 @@ const predicateThreshold = (value: unknown, field: string): number => {
  * since `min(replicas, 1)` is `1`. `datastore.hot-partition` cannot exercise
  * that gap, which is how it shipped unnoticed.
  */
-const effectiveRpsFor = (
+const effectiveNodeRps = (
   resolved: ResolvedCapacity,
   replicas: number,
   shardCount: number,
@@ -318,7 +318,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
-    offeredRps / effectiveRpsFor(resolved, replicas, atShardCount) < threshold;
+    offeredRps / effectiveNodeRps(resolved, replicas, atShardCount) < threshold;
 
   return smallestClearingCapacity(
     rule,
@@ -377,7 +377,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
   // (`graph.ts`), replayed for a candidate. `shedAbove` still applies: a
   // shedding node's SERVED rate sets the operating point, as in the real walk.
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
-    const effectiveRps = effectiveRpsFor(resolved, replicas, atShardCount);
+    const effectiveRps = effectiveNodeRps(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
     const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
     const congestion = queueingFactor(servedRps / effectiveRps);
@@ -491,7 +491,7 @@ const resolveMutationTarget = (
 };
 
 /** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */
-const capacityFor = (
+const fixedCapacity = (
   context: FixContext,
   valueFrom: NonNullable<Fix["valueFrom"]>,
 ): CapacityFix => {
@@ -533,7 +533,7 @@ const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonl
     return [{ op: "setReplicas", nodeId, replicas: clearingThreshold(stated, fix.field) }];
   }
 
-  const capacity = capacityFor(context, fix.valueFrom);
+  const capacity = fixedCapacity(context, fix.valueFrom);
   const commands: Command[] = [{ op: "setReplicas", nodeId, replicas: capacity.replicas }];
   if (capacity.shard) {
     commands.push({

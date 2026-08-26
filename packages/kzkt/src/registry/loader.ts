@@ -99,7 +99,7 @@ export const RULES: Rule[] = loadRuleRegistry();
 /**
  * Same reasoning, same lifetime — static for the life of the bundle.
  *
- * `scenarioFor` and `workloadForSolve` used to live here too. Moved to
+ * `scenarioById` and `workloadForSolve` used to live here too. Moved to
  * `solution-provider.tsx` — colocated with the one place either is called
  * from in production — once step 2's later cleanup left that the only
  * caller. This module still owns loading and holding the registry; resolving

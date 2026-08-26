@@ -28,7 +28,7 @@ interface EdgePanelProps {
  * One per-segment number on an edge: what to call it, how to read it off the
  * edge, and what to do when it changes.
  *
- * `valueFor` returning `""` renders the placeholder — which is how "no timeout"
+ * `read` returning `""` renders the placeholder — which is how "no timeout"
  * stays reachable from the UI rather than only from the initial state.
  */
 interface SegmentField {
@@ -41,7 +41,7 @@ interface SegmentField {
   step?: number;
   hint: string;
   placeholder?: string;
-  valueFor: (segmentId: string) => number | "";
+  read: (segmentId: string) => number | "";
   onValueChange: (segmentId: string, raw: string) => void;
 }
 
@@ -178,7 +178,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Fan-out",
       min: 0,
       hint: "Downstream calls per inbound request. 1 is pass-through.",
-      valueFor: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
+      read: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
       onValueChange: (segmentId, raw) => {
         setFanout(segmentId, Number(raw));
       },
@@ -202,8 +202,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
-      valueFor: (segmentId) =>
-        Math.round(forSegmentOr<number>(edge.share, segmentId, 1) * 10000) / 100,
+      read: (segmentId) => Math.round(forSegmentOr<number>(edge.share, segmentId, 1) * 10000) / 100,
       onValueChange: (segmentId, raw) => {
         setShare(segmentId, Number(raw));
       },
@@ -212,7 +211,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       label: "Attempts",
       min: 1,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
-      valueFor: (segmentId) =>
+      read: (segmentId) =>
         forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
       onValueChange: (segmentId, raw) => {
         setAttempts(segmentId, Number(raw));
@@ -223,7 +222,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       placeholder: "none",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      valueFor: (segmentId) => forSegment<number>(edge.timeoutMs, segmentId) ?? "",
+      read: (segmentId) => forSegment<number>(edge.timeoutMs, segmentId) ?? "",
       onValueChange: (segmentId, raw) => {
         setTimeoutMs(segmentId, parseTimeoutMs(raw));
       },
@@ -363,7 +362,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 }
 
 function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldProps) {
-  const { text, setText } = useTextBuffer(String(field.valueFor(trafficSegment.id)));
+  const { text, setText } = useTextBuffer(String(field.read(trafficSegment.id)));
 
   const handleChange = (raw: string): void => {
     setText(raw);

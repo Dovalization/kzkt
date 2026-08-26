@@ -160,7 +160,7 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
   return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
 };
 
-export const servedFrom = (
+export const servedRates = (
   offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
 ): Map<string, SegmentRates> =>
@@ -577,7 +577,7 @@ export function advanceRound(
   entries: ReadonlyMap<string, SegmentRates>,
   segmentIds: readonly string[],
 ): Map<string, SegmentRates> {
-  const served = servedFrom(offered, designIndex);
+  const served = servedRates(offered, designIndex);
   const { latencyByNodeSegment, latencyP50ByNodeSegment, failureByNodeSegment } = resolveRoundFacts(
     designIndex,
     offered,
@@ -961,7 +961,7 @@ export function propagate(
   );
 
   const result = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
-  const served = servedFrom(result.offered, designIndex);
+  const served = servedRates(result.offered, designIndex);
   const {
     latencyByNodeSegment,
     latencySplitByNodeSegment,

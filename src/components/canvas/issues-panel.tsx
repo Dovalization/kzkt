@@ -62,7 +62,7 @@ interface IssueGroup {
 }
 
 /** The board's mark for a node, resolved through the shared decision. */
-const endpointFor = (
+const nodeEndpoint = (
   nodeId: string,
   design: Pick<Design, "nodes">,
   registry: ReadonlyMap<string, ComponentDefinition>,
@@ -82,14 +82,14 @@ const endpoints = (
   design: Pick<Design, "nodes" | "edges">,
   registry: ReadonlyMap<string, ComponentDefinition>,
 ): SubjectEndpoint[] => {
-  if (subject.kind === "node") return [endpointFor(subject.id, design, registry)];
+  if (subject.kind === "node") return [nodeEndpoint(subject.id, design, registry)];
 
   const edge = edgeById(design, subject.id);
   if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
 
   return [
-    endpointFor(edge.from.node, design, registry),
-    endpointFor(edge.to.node, design, registry),
+    nodeEndpoint(edge.from.node, design, registry),
+    nodeEndpoint(edge.to.node, design, registry),
   ];
 };
 

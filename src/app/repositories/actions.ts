@@ -139,7 +139,7 @@ export async function createDesignInRepository(
    * repository for their designs and installs KZKT on it. The write becomes
    * git's own first commit, parentless, creating the branch as it lands.
    */
-  const head = await found.port.headOf(found.repository, parsed.data.branch);
+  const head = await found.port.readHead(found.repository, parsed.data.branch);
 
   /*
    * The Web Crypto global rather than `node:crypto`.

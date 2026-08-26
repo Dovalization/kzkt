@@ -162,7 +162,7 @@ export const flowTracks = (state: EdgeState, writeSegmentIds: ReadonlySet<string
  * one — and the anchor is what keeps it small, since slot 0 sits exactly where a
  * lone mark sits and only the marks after it move.
  */
-export const edgeMarksFor = (edge: Edge, hasFinding: boolean): EdgeMarkKind[] => [
+export const edgeMarkList = (edge: Edge, hasFinding: boolean): EdgeMarkKind[] => [
   ...(hasFinding ? (["finding"] as const) : []),
   ...(edge.mode === "async" ? (["async"] as const) : []),
 ];

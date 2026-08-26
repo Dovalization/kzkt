@@ -269,7 +269,7 @@ export async function designHistoryPage(
  * revertible. Nothing here writes — the client's normal save path does that,
  * which is what keeps revert off a second write path.
  */
-export async function revertCommandFor(
+export async function toRevertCommand(
   designId: unknown,
   toLogPosition: unknown,
 ): Promise<Result<history.RevertPlan>> {

@@ -4,7 +4,7 @@ import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { scenarioFor, workloadForSolve } from "@/components/canvas/solution-provider";
+import { scenarioById, workloadForSolve } from "@/components/canvas/solution-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -13,7 +13,7 @@ const REGISTRY = loadComponentRegistry();
 const SCENARIOS = loadScenarioRegistry();
 
 /**
- * The real corpus scenario rather than a hand-rolled fixture. `scenarioFor`
+ * The real corpus scenario rather than a hand-rolled fixture. `scenarioById`
  * takes the corpus registry every other consumer is handed, so a
  * locally-built `Scenario` with a
  * colliding id would never be what `workloadForSolve` actually returns; it
@@ -21,19 +21,19 @@ const SCENARIOS = loadScenarioRegistry();
  * `feed.read-path` exists, so a missing corpus fails loudly there first.
  */
 const scenario = () => {
-  const found = scenarioFor(SCENARIOS, "feed.read-path");
+  const found = scenarioById(SCENARIOS, "feed.read-path");
   if (!found) throw new Error("registry/scenarios/feed-read-path.yaml missing from the corpus");
   return found;
 };
 
-describe("scenarioFor", () => {
+describe("scenarioById", () => {
   it("resolves nothing for a design naming no scenario", () => {
-    expect(scenarioFor(SCENARIOS, undefined)).toBeUndefined();
+    expect(scenarioById(SCENARIOS, undefined)).toBeUndefined();
   });
 
   it("resolves nothing for an id the registry has never heard of", () => {
     // A stale reference, not a crash — invariant 6.
-    expect(scenarioFor(SCENARIOS, "no-such-scenario")).toBeUndefined();
+    expect(scenarioById(SCENARIOS, "no-such-scenario")).toBeUndefined();
   });
 });
 
@@ -41,7 +41,7 @@ describe("workloadForSolve", () => {
   const storeWorkload = createDefaultWorkload("some-node");
 
   // Whether that `undefined` came from an absent `scenarioId` or one naming
-  // nothing the registry has is `scenarioFor`'s question, covered above —
+  // nothing the registry has is `scenarioById`'s question, covered above —
   // this function only has one fact of its own to get right: absent scenario
   // in, store's own workload out.
   it("falls back to the store's workload when there is no scenario", () => {
@@ -75,7 +75,7 @@ describe("solving a scenario-seeded design", () => {
   };
 
   it("uses the scenario's workload rather than the design's own", () => {
-    const workload = workloadForSolve(scenarioFor(SCENARIOS, design.scenarioId), decoyWorkload);
+    const workload = workloadForSolve(scenarioById(SCENARIOS, design.scenarioId), decoyWorkload);
     expect(workload).toBe(scenario().workload);
 
     const result = solve(
@@ -92,7 +92,7 @@ describe("solving a scenario-seeded design", () => {
       ...design,
       nodes: [...design.nodes, { id: "extra", component: "storage.nosql", replicas: 2 }],
     };
-    const workload = workloadForSolve(scenarioFor(SCENARIOS, grown.scenarioId), decoyWorkload);
+    const workload = workloadForSolve(scenarioById(SCENARIOS, grown.scenarioId), decoyWorkload);
     const result = solve(
       { design: grown, workload, registryVersion: "test", trafficFactor: 1 },
       { components: REGISTRY },

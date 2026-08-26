@@ -126,7 +126,7 @@ const sourcesUnder = (root: string): DesignSource[] => {
  * CI step actually writes, and refusing the second would make the tool awkward
  * in exactly the case somebody is debugging one file.
  */
-const sourcesFor = (root: string, paths: readonly string[]): DesignSource[] => {
+const designSources = (root: string, paths: readonly string[]): DesignSource[] => {
   if (paths.length === 0) return sourcesUnder(root);
 
   return paths.flatMap((each) => {
@@ -197,7 +197,7 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
     );
   }
 
-  const sources = sourcesFor(root, args.paths);
+  const sources = designSources(root, args.paths);
   const positions = new Map<string, PositionMap | undefined>();
 
   const outcomes = sources.map((source) => {
@@ -235,7 +235,7 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
-  const sources = sourcesFor(root, args.paths);
+  const sources = designSources(root, args.paths);
   const changed: string[] = [];
 
   sources.forEach((source) => {

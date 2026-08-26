@@ -175,13 +175,21 @@ is theoretical where the I/O cost is real.
 three settled as either React's own vocabulary or near-universal. Everything else is spelled
 out.
 
-**CS014 enforces the mechanical half.** Trailing `Of`/`For`/`From` and bare `of`/`for` at
-**warn**, because ~130 exist and the sweep is its own phase; banned abbreviations and
+**CS014 enforces the mechanical half, and the backlog is cleared.** Trailing `Of`/`For`/`From`
+and bare `of`/`for` at **warn** — 133 findings when the rule landed, zero now; banned abbreviations and
 mechanism words at **error**, because both are at zero and the rule is a regression guard
 rather than a backlog. `In`, `By`, `To` and `At` are deliberately outside it: they trail
 phrasal verbs (`signIn`, `writableBy`), the universal timestamp convention (`updatedAt`,
 `resetAt`) and spatial queries that read perfectly (`depthAt(point)`). `At` was in for one
-run and produced fifteen findings of pure noise. **A rule that cries wolf is a rule nobody
+run and produced fifteen findings of pure noise.
+
+**Three more exemptions, each measured rather than assumed.** A DATA field is exempt and a
+field holding a FUNCTION is not — `migratedFrom: number` shows its type where it is
+declared, while `Figure.of` was a call in a field's clothing and the worst name the rule
+found. A VERB-led head makes a sentence rather than a promise, which is why
+`createDesignFrom(manifests)` survives and `capacityFrom(spec)` did not. An earlier version
+keyed the first on "-ed" and let `servedFrom` through, which is what keying on grammar
+instead of on the thing itself buys you. **A rule that cries wolf is a rule nobody
 keeps**, which is why the omissions were measured rather than guessed.
 
 The rest is a review question, and the reason this section exists is that asking it late

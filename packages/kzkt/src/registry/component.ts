@@ -265,7 +265,7 @@ const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "cos
  * `simulation/solver/node.ts`; both are exhaustive over `SolverField`, so a
  * ninth field fails to compile in both places.
  */
-const capacityValuesFor: Record<
+const capacityValuesByArchetype: Record<
   SolverField,
   (capacity: DeclaredCapacity) => { path: string[]; value: number | undefined }[]
 > = {
@@ -396,7 +396,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   SolverField.options.forEach((field) => {
     const { min, max } = SOLVER_FIELD_DOMAIN[field];
 
-    capacityValuesFor[field](component.capacity).forEach(({ path, value }) => {
+    capacityValuesByArchetype[field](component.capacity).forEach(({ path, value }) => {
       if (value === undefined || (value >= min && value <= max)) return;
 
       ctx.addIssue({

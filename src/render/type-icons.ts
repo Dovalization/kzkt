@@ -118,7 +118,7 @@ const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
 /** Cached so a node that leaves and returns does not reparse its markup. */
 const svgCache = new Map<string, string>();
 
-const svgFor = (name: string, node: IconNode, colour: number, strokeWidth: number): string => {
+const iconSvg = (name: string, node: IconNode, colour: number, strokeWidth: number): string => {
   const key = `${name}:${colour.toString(16)}:${strokeWidth.toString()}`;
   const cached = svgCache.get(key);
   if (cached !== undefined) return cached;
@@ -317,7 +317,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 
     const built =
       pool.get(id)?.graphics ??
-      buildIcon(key, svgFor(icon.name, icon.node, themeColour(icon.colour), strokeWidth));
+      buildIcon(key, iconSvg(icon.name, icon.node, themeColour(icon.colour), strokeWidth));
     if (!built) return;
 
     const entry = pool.get(id) ?? { key, graphics: built };
@@ -381,7 +381,7 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
  * `colour` is closed over rather than taken per renderable: what a node IS does
  * not change with how it is doing, so the whole board draws these in one tint.
  */
-export const typeIconFor =
+export const typeIconResolver =
   (colour: string) =>
   (renderable: RenderableLike): ResolvedIcon | undefined => {
     const { component } = renderable;

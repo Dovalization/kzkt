@@ -5,7 +5,7 @@ import type { OtelSpan } from "./trace";
  * parent in a different service is a call across the boundary. Kubernetes
  * manifests can say two workloads call each other; only a trace says how often.
  *
- * `invocationCountsFor` is exported because `dependencies.ts` divides by the
+ * `spanInvocationCounts` is exported because `dependencies.ts` divides by the
  * identical count — the same number asked for twice, not an early extraction.
  */
 
@@ -40,7 +40,7 @@ const hasSameServiceParent = (span: OtelSpan, spanById: ReadonlyMap<string, Otel
  * naming a span outside the batch is a call this pipeline did not capture both
  * ends of, not one to invent an edge for.
  */
-const crossServiceParentOf = (
+const toCrossServiceParent = (
   span: OtelSpan,
   spanById: ReadonlyMap<string, OtelSpan>,
 ): OtelSpan | undefined => {
@@ -55,7 +55,7 @@ const crossServiceParentOf = (
  * the call arrived from outside. An internal span is a sub-operation rather
  * than a fresh call, and counts for neither an edge nor an invocation.
  */
-export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
+export function spanInvocationCounts(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
   const spanById = toSpanById(spans);
   const counts = new Map<string, number>();
 
@@ -72,11 +72,11 @@ export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<str
  * positive analogue of `kubernetes-import`'s `entryPointWorkloads`, which
  * infers by absence instead. `undefined` for an empty batch.
  *
- * Narrower than `invocationCountsFor` on purpose: a CROSS-SERVICE parent means
+ * Narrower than `spanInvocationCounts` on purpose: a CROSS-SERVICE parent means
  * the call came from a service this batch captured, which is a real edge rather
  * than evidence of being the entry point.
  */
-export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined {
+export function entryServiceName(spans: readonly OtelSpan[]): string | undefined {
   const spanById = toSpanById(spans);
   const rootSpanCounts = new Map<string, number>();
 
@@ -102,9 +102,9 @@ export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined 
  *
  * The denominator is never zero for a pair this function actually returns,
  * and not by a guard: `callCounts` only gains a `from->to` entry when some
- * span's `crossServiceParentOf` resolves to a real span belonging to `from`.
+ * span's `toCrossServiceParent` resolves to a real span belonging to `from`.
  * That parent span is itself one of `spans`, so it was itself walked by
- * `invocationCountsFor` — and any chain of same-service parents is finite and
+ * `spanInvocationCounts` — and any chain of same-service parents is finite and
  * can only end at a span with no parent, an unresolvable one, or a
  * cross-service one, every one of which counts as an invocation of `from`.
  * So `from` always has at least one counted invocation by the time a pair
@@ -112,11 +112,11 @@ export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined 
  */
 export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
   const spanById = toSpanById(spans);
-  const invocationCounts = invocationCountsFor(spans);
+  const invocationCounts = spanInvocationCounts(spans);
   const callCounts = new Map<string, number>();
 
   spans.forEach((span) => {
-    const parent = crossServiceParentOf(span, spanById);
+    const parent = toCrossServiceParent(span, spanById);
     if (!parent) return;
 
     const key = `${parent.serviceName}->${span.serviceName}`;

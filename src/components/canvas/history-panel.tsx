@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import { History, RotateCcw, Undo2 } from "lucide-react";
 
-import { designHistoryPage, revertCommandFor } from "@/app/designs/actions";
+import { designHistoryPage, toRevertCommand } from "@/app/designs/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,7 +60,7 @@ interface HistoryPanelProps {
    */
   initialEntries: HistoryEntryRecord[];
   /**
-   * The owner, and only the owner. `revertCommandFor` refuses everyone else
+   * The owner, and only the owner. `toRevertCommand` refuses everyone else
    * regardless — this is what stops an editor being shown a control that would
    * only tell them no.
    */
@@ -166,7 +166,7 @@ export function HistoryPanel({
 
   const revert = (target: HistoryEntryRecord) => {
     startTransition(async () => {
-      const result = await revertCommandFor(designId, target.logPosition);
+      const result = await toRevertCommand(designId, target.logPosition);
       if (!result.success) {
         toast.add({ title: "Could not revert", description: result.message, type: "error" });
         return;

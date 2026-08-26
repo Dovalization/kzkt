@@ -168,7 +168,7 @@ export interface GitProviderPort {
    * `undefined` when the ref could not be resolved, for the same reason
    * `listTree` distinguishes it: an empty string would be a sha nobody has.
    */
-  headOf(repository: Repository, ref: string): Promise<string | undefined>;
+  readHead(repository: Repository, ref: string): Promise<string | undefined>;
 
   /**
    * One commit, containing every file given, or no commit at all.

@@ -244,7 +244,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
        * has to be CREATED rather than moved.
        */
       const head =
-        request.parentSha === undefined ? undefined : await this.headOf(repository, branch);
+        request.parentSha === undefined ? undefined : await this.readHead(repository, branch);
       if (request.parentSha !== undefined) {
         if (head === undefined) return { kind: "failed", reason: "no such branch" };
         if (head !== request.parentSha) return { kind: "stale" };
@@ -346,7 +346,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       return { kind: "committed", sha: commitSha.data.sha };
     },
 
-    async headOf(repository: Repository, ref: string): Promise<string | undefined> {
+    async readHead(repository: Repository, ref: string): Promise<string | undefined> {
       const answer = await client.get(
         `/repos/${repository.projectPath}/git/ref/heads/${encodeURIComponent(ref)}`,
       );

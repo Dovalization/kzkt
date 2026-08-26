@@ -84,7 +84,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   const tracks = flowTracks(state, toWriteSegmentIds(workload));
 
   const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
-    (level, track) => worseOf(level, trackLevel(track)),
+    (level, track) => worseTrack(level, trackLevel(track)),
     "healthy",
   );
 
@@ -111,7 +111,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
 }
 
 /** Failing beats degraded beats healthy — the same ranking `trackColour` draws with. */
-const worseOf = (
+const worseTrack = (
   left: ReturnType<typeof trackLevel>,
   right: ReturnType<typeof trackLevel>,
 ): ReturnType<typeof trackLevel> => {

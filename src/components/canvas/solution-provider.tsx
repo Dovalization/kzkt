@@ -23,7 +23,7 @@ import type { ReactNode } from "react";
  * one of the registry's documents against a specific design is this file's
  * question, not the registry-loading module's.
  */
-export const scenarioFor = (
+export const scenarioById = (
   scenarios: ReadonlyMap<string, Scenario>,
   scenarioId: string | undefined,
 ): Scenario | undefined => (scenarioId === undefined ? undefined : scenarios.get(scenarioId));
@@ -34,7 +34,7 @@ export const scenarioFor = (
  *
  * Takes `scenario` rather than a `Design`, so `SolutionProvider` — which
  * needs one resolved for `useScenario()` anyway — is not paying for a
- * second `scenarioFor` lookup just to ask this question too. Live, not
+ * second `scenarioById` lookup just to ask this question too. Live, not
  * baked in — the same reference-by-id `ComponentDefinition` and `Rule` already
  * get, resolved fresh every time rather than copied once into the design. A
  * scenario that gets a number corrected reaches every design that ever
@@ -103,14 +103,14 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   // pins the SHAPE of the load, not the slider.
   //
   // Resolved once, here, rather than by every reader that wants to know
-  // whether a scenario is active — `scenarioFor` is a single `Map.get`, but
+  // whether a scenario is active — `scenarioById` is a single `Map.get`, but
   // "ask the provider" (`useScenario`, below) is the one path, not one of
   // several a reader has to choose correctly between. Even `history-timeline.tsx`,
   // which solves N *historical* designs rather than this one: `scenarioId` is
   // invariant across a document's history (no command touches it), so this
   // design's resolved workload is already correct for every one of them — see
   // the comment there.
-  const scenario = scenarioFor(scenarios, design.scenarioId);
+  const scenario = scenarioById(scenarios, design.scenarioId);
   const workload = workloadForSolve(scenario, storeWorkload);
 
   const solved = useMemo(() => {
@@ -140,7 +140,7 @@ export const useSolvedDesign = (): Design => useSolved().input.design;
 /**
  * The scenario the current design answers, if it answers one.
  *
- * The one path to this fact, rather than each reader calling `scenarioFor`
+ * The one path to this fact, rather than each reader calling `scenarioById`
  * on `design.scenarioId` itself — that read is cheap enough that duplicating
  * it costs nothing at runtime, but it is a second place that has to agree
  * with `useSolveInput().workload` about whether a scenario is active, and

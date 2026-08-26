@@ -1,6 +1,6 @@
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
-import { entryServiceFor, inferEdges } from "./edges";
+import { entryServiceName, inferEdges } from "./edges";
 import { parseTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
@@ -100,7 +100,7 @@ export function importTraces(idFactory: () => string, traceJsonText: string): Im
   ];
 
   const clientNodeId = idFactory();
-  const entryService = entryServiceFor(spans);
+  const entryService = entryServiceName(spans);
   const entryNodeId = entryService ? nodeIdByName.get(entryService) : undefined;
   const entryEdges: Edge[] = entryNodeId
     ? [passThroughEdge(idFactory, clientNodeId, entryNodeId)]

@@ -109,7 +109,7 @@ export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRec
   }, labelledBounds(first.position));
 }
 
-const unionOf = (bounds: readonly WorldRect[]): WorldRect | null => {
+const boundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
   const [first, ...rest] = bounds;
   if (!first) return null;
 
@@ -173,7 +173,7 @@ export function groupBounds(
     return nested ? [nested] : [];
   });
 
-  const bounds = unionOf(childBounds);
+  const bounds = boundsUnion(childBounds);
   if (!bounds) return null;
 
   return {
@@ -202,7 +202,7 @@ const SELECTION_PADDING = GRID_STEP;
  *
  * **Two or more**, because a box around one node is a second outline on a card
  * that already has one. That threshold is the whole reason this is not just
- * `unionOf` at the call site.
+ * `boundsUnion` at the call site.
  *
  * Labels are excluded, unlike `designBounds` — that one frames a design nobody
  * has seen and clipping a name reads as a bug, where this is drawn live around
@@ -220,7 +220,7 @@ export function selectionBounds(
   const selected = placedNodes(design).filter(({ node }) => nodeIds.has(node.id));
   if (selected.length < 2) return null;
 
-  const bounds = unionOf(selected.map(({ position }) => nodeBounds(position)));
+  const bounds = boundsUnion(selected.map(({ position }) => nodeBounds(position)));
   if (!bounds) return null;
 
   return {

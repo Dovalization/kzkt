@@ -8,7 +8,7 @@ import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
-import { edgeMarksFor } from "@/board/edge-marks";
+import { edgeMarkList } from "@/board/edge-marks";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import {
   attachViewportControls,
@@ -63,7 +63,7 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
 
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
-const pendingFor = (
+const pendingConnection = (
   gesture: Gesture,
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -139,7 +139,7 @@ export function Board() {
   const edgeMarks = useMemo(
     () =>
       new Map(
-        solvedDesign.edges.map((edge) => [edge.id, edgeMarksFor(edge, edgeFindings.has(edge.id))]),
+        solvedDesign.edges.map((edge) => [edge.id, edgeMarkList(edge, edgeFindings.has(edge.id))]),
       ),
     [solvedDesign, edgeFindings],
   );
@@ -278,7 +278,7 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        pending: pendingFor(gesture, designStore, components),
+        pending: pendingConnection(gesture, designStore, components),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -314,7 +314,7 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        pending: pendingFor(state.gesture, designStore, components),
+        pending: pendingConnection(state.gesture, designStore, components),
       });
     });
 

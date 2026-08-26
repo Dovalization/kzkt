@@ -36,7 +36,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
-const spanOf = (
+const edgeSpan = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
@@ -104,7 +104,7 @@ const resolve = (
   showing: BoardShowing,
 ): Hovered => {
   if (hit.kind === "edge") {
-    const span = spanOf(design, components, hit.edgeId);
+    const span = edgeSpan(design, components, hit.edgeId);
     // The apex, projected — a POINT rather than a box, matching the fallback
     // `projectedRect` takes for a vanished subject. There is no drawn box to
     // measure here the way a badge or a disc has one; the apex is the point on
@@ -116,7 +116,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const span = spanOf(design, components, hit.edgeId);
+    const span = edgeSpan(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot = (showing.edgeMarks?.get(hit.edgeId) ?? []).indexOf(hit.mark);

@@ -30,7 +30,7 @@ function writeRepoFile(repoRoot: string, filePath: string, content: string): voi
   writeFileSync(absolutePath, content, "utf-8");
 }
 
-const findingsFor = (repoRoot: string, ruleId: string) =>
+const findingsAt = (repoRoot: string, ruleId: string) =>
   runChecks({ repoRoot }).filter((finding) => finding.ruleId === ruleId);
 
 describe("CS013 — comment path references", () => {
@@ -54,7 +54,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS013")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS013")).toEqual([]);
   });
 
   it("keeps the English word `any`, which is not an assertion", () => {
@@ -73,7 +73,7 @@ export function Notice() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS001")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS001")).toEqual([]);
   });
 
   it("still catches an assertion that resembles it", () => {
@@ -88,7 +88,7 @@ export const inList: any[] = [];
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS001")).toHaveLength(3);
+    expect(findingsAt(repoRoot, "CS001")).toHaveLength(3);
   });
 
   it("keeps a reference that resolves, however the writer spelled the root", () => {
@@ -109,7 +109,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS013")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS013")).toEqual([]);
   });
 
   /**
@@ -128,7 +128,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
+    expect(findingsAt(repoRoot, "CS013")).toHaveLength(1);
   });
 
   it("flags the path that resembles those and is not there", () => {
@@ -142,7 +142,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
+    expect(findingsAt(repoRoot, "CS013")).toHaveLength(1);
   });
 
   it("flags a bare filename nothing in the repo carries", () => {
@@ -156,7 +156,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS013")).toHaveLength(1);
+    expect(findingsAt(repoRoot, "CS013")).toHaveLength(1);
   });
 });
 
@@ -173,7 +173,7 @@ export const NOTE = 1;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS005")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS005")).toEqual([]);
   });
 
   it("still flags a comment that restates the line below it", () => {
@@ -187,7 +187,7 @@ loadRegistry();
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS005")).toEqual([
+    expect(findingsAt(repoRoot, "CS005")).toEqual([
       expect.objectContaining({ ruleId: "CS005", line: 1 }),
     ]);
   });
@@ -206,7 +206,7 @@ export function deferToNextTask(run: () => void): void {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS009")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS009")).toEqual([]);
   });
 
   it("still flags a real unexplained duration", () => {
@@ -221,7 +221,7 @@ export function poll(run: () => void): void {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "CS009")).toEqual([expect.objectContaining({ ruleId: "CS009" })]);
+    expect(findingsAt(repoRoot, "CS009")).toEqual([expect.objectContaining({ ruleId: "CS009" })]);
   });
 });
 
@@ -242,7 +242,7 @@ export async function readPayload(response: Response): Promise<{ id: string }> {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ZD001")).toEqual([]);
+    expect(findingsAt(repoRoot, "ZD001")).toEqual([]);
   });
 
   it("still flags JSON that reaches product code unparsed", () => {
@@ -258,7 +258,7 @@ export async function readThing(response: Response) {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ZD001")).toEqual([expect.objectContaining({ ruleId: "ZD001" })]);
+    expect(findingsAt(repoRoot, "ZD001")).toEqual([expect.objectContaining({ ruleId: "ZD001" })]);
   });
 });
 
@@ -282,7 +282,7 @@ export function Save() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST001")).toEqual([]);
+    expect(findingsAt(repoRoot, "ST001")).toEqual([]);
   });
 
   it("leaves a narrow selector alone", () => {
@@ -300,7 +300,7 @@ export function Count() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST001")).toEqual([]);
+    expect(findingsAt(repoRoot, "ST001")).toEqual([]);
   });
 
   it("still flags a subscription to the whole document", () => {
@@ -318,7 +318,7 @@ export function Whole() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST001")).toEqual([
+    expect(findingsAt(repoRoot, "ST001")).toEqual([
       expect.objectContaining({ ruleId: "ST001", path: "src/components/whole.tsx" }),
     ]);
   });
@@ -338,7 +338,7 @@ export function All() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST001")).toEqual([
+    expect(findingsAt(repoRoot, "ST001")).toEqual([
       expect.objectContaining({ ruleId: "ST001", path: "src/components/all.tsx" }),
     ]);
   });
@@ -373,7 +373,7 @@ export function Loader() {
     const repoRoot = createRepo();
     writeRepoFile(repoRoot, "src/components/two-components.tsx", twoComponents);
 
-    expect(findingsFor(repoRoot, "ST003")).toEqual([
+    expect(findingsAt(repoRoot, "ST003")).toEqual([
       expect.objectContaining({ ruleId: "ST003", path: "src/components/two-components.tsx" }),
     ]);
   });
@@ -401,7 +401,7 @@ export function Saver() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST003")).toEqual([]);
+    expect(findingsAt(repoRoot, "ST003")).toEqual([]);
   });
 
   it("flags a lone component that hand-rolls pending state", () => {
@@ -423,7 +423,7 @@ export function Loader() {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "ST003")).toEqual([expect.objectContaining({ ruleId: "ST003" })]);
+    expect(findingsAt(repoRoot, "ST003")).toEqual([expect.objectContaining({ ruleId: "ST003" })]);
   });
 });
 
@@ -440,7 +440,7 @@ export async function hashOf(bytes: Uint8Array): Promise<ArrayBuffer> {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+    expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 
   it("leaves a comment that mentions the forbidden calls in prose", () => {
@@ -454,7 +454,7 @@ export const PURE = true;
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+    expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 
   it("leaves crypto.randomUUID() alone outside engine/, where purity is not the rule", () => {
@@ -469,7 +469,7 @@ export function newId(): string {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PU001")).toEqual([]);
+    expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 
   it("still flags crypto.randomUUID() inside engine/", () => {
@@ -484,7 +484,7 @@ export function createThing(): { id: string } {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PU001")).toEqual([expect.objectContaining({ ruleId: "PU001" })]);
+    expect(findingsAt(repoRoot, "PU001")).toEqual([expect.objectContaining({ ruleId: "PU001" })]);
   });
 
   it("still flags Date.now() and Math.random() inside engine/", () => {
@@ -503,7 +503,7 @@ export function jitter(): number {
 `.trim(),
     );
 
-    const findings = findingsFor(repoRoot, "PU001");
+    const findings = findingsAt(repoRoot, "PU001");
     expect(findings).toHaveLength(2);
   });
 });
@@ -522,7 +522,7 @@ export function rateOf(share: number): number {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PR003")).toEqual([]);
+    expect(findingsAt(repoRoot, "PR003")).toEqual([]);
   });
 
   it("still flags a bare noun, which does not", () => {
@@ -538,7 +538,7 @@ export function check(count: number): boolean {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PR003")).toEqual([expect.objectContaining({ ruleId: "PR003" })]);
+    expect(findingsAt(repoRoot, "PR003")).toEqual([expect.objectContaining({ ruleId: "PR003" })]);
   });
 
   /**
@@ -561,7 +561,7 @@ export function portsFor(nodeId: string): string[] {
 `.trim(),
     );
 
-    expect(findingsFor(repoRoot, "PR003")).toEqual([]);
+    expect(findingsAt(repoRoot, "PR003")).toEqual([]);
   });
 });
 
@@ -581,7 +581,7 @@ export function fromDesignDocument(document: string): string {
 `,
     );
 
-    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS014")).toEqual([]);
   });
 
   it("keeps the timestamp convention and the words that name endpoints", () => {
@@ -605,7 +605,7 @@ export function depthAt(point: number): number {
 
     // `At` left the list after one run flagged fifteen of these. `from`/`to`
     // name an edge's endpoints and an email's recipient.
-    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS014")).toEqual([]);
   });
 
   it("keeps a data field, and still catches a field holding a function", () => {
@@ -626,7 +626,7 @@ export interface Figure {
     // A data field shows its type where it is declared, so there is no
     // signature to open — "migrated from version one" is a provenance phrase.
     // A field whose type is a function is a call in a field's clothing.
-    const flagged = findingsFor(repoRoot, "CS014").map((each) => each.context?.name);
+    const flagged = findingsAt(repoRoot, "CS014").map((each) => each.context?.name);
     expect(flagged).not.toContain("migratedFrom");
     expect(flagged).toContain("of");
   });
@@ -651,7 +651,7 @@ export function repositories(): string[] {
 
     // `Props`, `Ref` and `Config` are settled as universal. `repositories`
     // contains no `Repo` segment — the boundary is what stops that firing.
-    expect(findingsFor(repoRoot, "CS014")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS014")).toEqual([]);
   });
 
   it("still catches the constructs those resemble", () => {
@@ -676,7 +676,7 @@ export function materialiseDesign(): void {}
 `,
     );
 
-    const ids = findingsFor(repoRoot, "CS014").map((each) => each.context?.name);
+    const ids = findingsAt(repoRoot, "CS014").map((each) => each.context?.name);
     expect(ids).toEqual(
       expect.arrayContaining(["capacityFrom", "of", "RepoSummary", "materialiseDesign"]),
     );

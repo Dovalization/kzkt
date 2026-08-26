@@ -1,4 +1,4 @@
-import { componentIdFor } from "./component-mapping";
+import { workloadComponentId } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, parseManifests } from "./manifest";
 
@@ -72,7 +72,7 @@ export function importManifests(idFactory: () => string, manifestText: string): 
   const nodes: NodeInstance[] = [];
 
   workloads.forEach((workload) => {
-    const componentId = componentIdFor(workload);
+    const componentId = workloadComponentId(workload);
     if (!componentId) {
       skipped.push(`${workload.kind}/${workload.metadata.name}`);
       return;

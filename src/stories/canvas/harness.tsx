@@ -109,7 +109,7 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
  * matcher would never select, or a severity the rule does not declare, and the
  * panel showing it would prove nothing about what ships.
  */
-export const findingsFor = (trafficFactor: number): Finding[] => {
+export const findingsAt = (trafficFactor: number): Finding[] => {
   const scene = designScene();
   if (scene.name !== "design") throw new Error("designScene should return a design scene");
 

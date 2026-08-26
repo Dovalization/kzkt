@@ -1,4 +1,4 @@
-import { entryServiceFor, inferEdges, invocationCountsFor } from "kzkt/design/otel-import/edges";
+import { entryServiceName, inferEdges, spanInvocationCounts } from "kzkt/design/otel-import/edges";
 import { describe, expect, it } from "vitest";
 
 import type { OtelSpan } from "kzkt/design/otel-import/trace";
@@ -102,7 +102,7 @@ describe("inferEdges", () => {
   });
 });
 
-describe("invocationCountsFor", () => {
+describe("spanInvocationCounts", () => {
   it("counts a root span and a cross-service-parented span identically", () => {
     const spans = [
       span("root", "checkout"),
@@ -110,7 +110,7 @@ describe("invocationCountsFor", () => {
       span("b", "inventory", "root"),
     ];
 
-    const counts = invocationCountsFor(spans);
+    const counts = spanInvocationCounts(spans);
     expect(counts.get("checkout")).toBe(1);
     expect(counts.get("inventory")).toBe(2);
   });
@@ -118,11 +118,11 @@ describe("invocationCountsFor", () => {
   it("does not count an internal, same-service span", () => {
     const spans = [span("root", "checkout"), span("internal", "checkout", "root")];
 
-    expect(invocationCountsFor(spans).get("checkout")).toBe(1);
+    expect(spanInvocationCounts(spans).get("checkout")).toBe(1);
   });
 });
 
-describe("entryServiceFor", () => {
+describe("entryServiceName", () => {
   it("picks the service with the most spans entered from outside the batch", () => {
     const spans = [
       span("root-1", "checkout"),
@@ -130,7 +130,7 @@ describe("entryServiceFor", () => {
       span("call", "inventory", "root-1"),
     ];
 
-    expect(entryServiceFor(spans)).toBe("checkout");
+    expect(entryServiceName(spans)).toBe("checkout");
   });
 
   it("does not count a cross-service call as evidence of being the entry point", () => {
@@ -138,10 +138,10 @@ describe("entryServiceFor", () => {
     // batch already captured, not a sign inventory is where traffic starts.
     const spans = [span("root", "checkout"), span("call", "inventory", "root")];
 
-    expect(entryServiceFor(spans)).toBe("checkout");
+    expect(entryServiceName(spans)).toBe("checkout");
   });
 
   it("is undefined for an empty batch", () => {
-    expect(entryServiceFor([])).toBeUndefined();
+    expect(entryServiceName([])).toBeUndefined();
   });
 });

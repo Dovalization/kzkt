@@ -93,7 +93,7 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   };
 };
 
-const findingsFor = (
+const findingsAt = (
   design: Design,
   workload: WorkloadInput,
   { components, rules }: CheckOptions,
@@ -131,7 +131,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
         kind: "checked",
         design,
         migrated: parsed.migratedFrom !== undefined,
-        profiles: [{ profile: undefined, findings: findingsFor(document, workload, options) }],
+        profiles: [{ profile: undefined, findings: findingsAt(document, workload, options) }],
       };
     }
 
@@ -140,7 +140,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
       if (scoped === undefined) {
         throw new ConfiguredProfileMissing(profileId, design.designPath);
       }
-      return { profile: profileId, findings: findingsFor(document, scoped, options) };
+      return { profile: profileId, findings: findingsAt(document, scoped, options) };
     });
 
     return { kind: "checked", design, migrated: parsed.migratedFrom !== undefined, profiles };

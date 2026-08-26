@@ -91,7 +91,7 @@ export function HistoryTimeline() {
   // it, and `designAt` always starts from `base` or a snapshot, both designs
   // carrying the same one `base` does. If a future command ever changes
   // `scenarioId`, this stops being true and each point needs its own
-  // resolution again — `workloadForSolve(scenarioFor(design.scenarioId),
+  // resolution again — `workloadForSolve(scenarioById(design.scenarioId),
   // storeWorkload)` per point, the way this used to work.
   const { workload } = useSolveInput();
 

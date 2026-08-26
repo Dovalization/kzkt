@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { designPathFor } from "@/git-provider/design-path";
+import { designPathForTitle } from "@/git-provider/design-path";
 
 import type { Repository } from "@/git-provider/repository";
 
@@ -42,7 +42,7 @@ export function NewDesignInRepository({ repository, branch }: NewDesignInReposit
   const [failure, setFailure] = useState<string | null>(null);
   const [isCreating, startCreating] = useTransition();
 
-  const designPath = designPathFor(title);
+  const designPath = designPathForTitle(title);
 
   const create = () => {
     startCreating(async () => {

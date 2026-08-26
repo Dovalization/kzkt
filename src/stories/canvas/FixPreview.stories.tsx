@@ -1,7 +1,7 @@
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { rules } from "@/components/canvas/registry";
 
-import { canvasHarness, designScene, findingsFor } from "./harness";
+import { canvasHarness, designScene, findingsAt } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Rule } from "kzkt/registry/rule";
@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 
 /** The first finding the corpus raises that actually carries a fix. */
 const fixable = (trafficFactor: number): { finding: Finding; rule: Rule } => {
-  for (const finding of findingsFor(trafficFactor)) {
+  for (const finding of findingsAt(trafficFactor)) {
     const rule = rules.find((candidate) => candidate.id === finding.ruleId);
     if (rule?.fix) return { finding, rule };
   }

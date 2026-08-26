@@ -75,7 +75,7 @@ const solveDesign = (
 };
 
 /** Findings for one rule against one design, at one traffic factor. */
-const findingsFor = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
+const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
   return evaluateRules([rule], ruleContext(design, solution, COMPONENTS, input.workload));
 };
@@ -94,7 +94,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -111,7 +111,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("cache.single-instance: bumps the cache node's replicas via from.replicas", () => {
@@ -128,7 +128,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -146,7 +146,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("fanout.into-loaded-dependency: sets fanout to 1, the boundary past gt:1", () => {
@@ -163,7 +163,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsFor(rule, design, 8);
+    const [finding] = findingsAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -180,7 +180,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 8)).toEqual([]);
+    expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("network.cross-zone-sync-call: flips mode to async, the other enum value", () => {
@@ -201,7 +201,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -218,7 +218,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("realtime.held-connection-sync: flips mode to async, taking the session off the budget", () => {
@@ -234,7 +234,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -257,7 +257,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
     expect(solveDesign(repaired).solution.system.p99).toBeLessThan(1_000);
   });
 
@@ -277,7 +277,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -294,7 +294,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("sync.no-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
@@ -314,7 +314,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsFor(rule, design, 8);
+    const [finding] = findingsAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -331,7 +331,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 8)).toEqual([]);
+    expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("datastore.hot-partition: bumps replicas alone, below the leader bound", () => {
@@ -351,7 +351,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -365,7 +365,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 4)).toEqual([]);
+    expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
   it("datastore.hot-partition: raises shardCount too, past the leader bound", () => {
@@ -385,7 +385,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 15);
 
-    const [finding] = findingsFor(rule, design, 15);
+    const [finding] = findingsAt(rule, design, 15);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -399,7 +399,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 15)).toEqual([]);
+    expect(findingsAt(rule, repaired, 15)).toEqual([]);
   });
 
   const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
@@ -417,7 +417,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -431,7 +431,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 4)).toEqual([]);
+    expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
   it("breaker.would-be-tripping: raises shardCount too, past the leader bound", () => {
@@ -451,7 +451,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsFor(rule, design, 8);
+    const [finding] = findingsAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -466,7 +466,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 8)).toEqual([]);
+    expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("breaker.would-be-tripping: throws rather than returning a fix that would not clear it", () => {
@@ -484,7 +484,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -511,7 +511,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -540,7 +540,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -568,7 +568,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -595,7 +595,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 30);
 
-    const [finding] = findingsFor(rule, design, 30);
+    const [finding] = findingsAt(rule, design, 30);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -716,7 +716,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsFor(rule, design, 4);
+    const [finding] = findingsAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -730,7 +730,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 4)).toEqual([]);
+    expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
   it("solve.retry-storm: raises shardCount too, past the leader bound", () => {
@@ -750,7 +750,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsFor(rule, design, 8);
+    const [finding] = findingsAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -765,7 +765,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsFor(rule, repaired, 8)).toEqual([]);
+    expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("solve.retry-storm: amplification decreases monotonically as capacity rises", () => {
@@ -822,7 +822,7 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
@@ -847,7 +847,7 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsFor(rule, design);
+    const [finding] = findingsAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
@@ -862,7 +862,7 @@ describe("resolveFixForFinding", () => {
     });
 
     const { design: repaired } = applyCommand(design, command);
-    expect(findingsFor(rule, repaired)).toEqual([]);
+    expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
   it("flattens a subject's own multi-command fix into the same list a batch would produce", () => {
@@ -882,7 +882,7 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design, 15);
 
-    const [finding] = findingsFor(rule, design, 15);
+    const [finding] = findingsAt(rule, design, 15);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(1);
 
@@ -897,7 +897,7 @@ describe("resolveFixForFinding", () => {
     });
 
     const { design: repaired } = applyCommand(design, command);
-    expect(findingsFor(rule, repaired, 15)).toEqual([]);
+    expect(findingsAt(rule, repaired, 15)).toEqual([]);
   });
 });
 

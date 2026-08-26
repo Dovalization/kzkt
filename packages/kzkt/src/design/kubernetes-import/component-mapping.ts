@@ -60,7 +60,7 @@ const matchByImage = (workload: K8sWorkloadResource): string | undefined => {
  * the workload is stateful without saying WHICH kind of stateful thing it is,
  * and `storage.nosql` for every unrecognised one is exactly that invention.
  */
-export const componentIdFor = (workload: K8sWorkloadResource): string | undefined => {
+export const workloadComponentId = (workload: K8sWorkloadResource): string | undefined => {
   const byImage = matchByImage(workload);
   if (byImage) return byImage;
 

@@ -114,7 +114,7 @@ export interface RepositoryBinding {
 }
 
 /** The id a design's working copy lives under, stable across reloads. */
-export const repositoryIdFor = (home: RepositoryHome): string =>
+export const workingCopyId = (home: RepositoryHome): string =>
   `${home.gitProvider}-${home.host}-${home.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");
 
 /**
@@ -145,7 +145,7 @@ export const bindRepository = (
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
 ): RepositoryBinding => {
-  const repositoryId = repositoryIdFor(home);
+  const repositoryId = workingCopyId(home);
   const { workspaceId, author, branch, designPath } = home;
 
   /*
@@ -370,7 +370,7 @@ export const bindRepository = (
       });
     },
 
-    draftMessage: () => draftCommitMessage(pendingOf(store)),
+    draftMessage: () => draftCommitMessage(pendingEntries(store)),
 
     basedOn: () => at.basedOn,
 
@@ -383,7 +383,7 @@ export const bindRepository = (
 };
 
 /** The entries no push has carried yet, which is what drafts a message. */
-const pendingOf = (store: DesignStore) => {
+const pendingEntries = (store: DesignStore) => {
   const state = store.getState();
   return state.history.filter((entry) => entry.logPosition > state.persistedThrough);
 };

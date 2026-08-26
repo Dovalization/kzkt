@@ -56,7 +56,10 @@ export interface Report {
  * was migrated — the positions described a file that no longer exists in that
  * form, and §8.4 drops them rather than carrying them approximately.
  */
-const lineFor = (subject: FindingSubject, positions: PositionMap | undefined): number | undefined =>
+const lineNumber = (
+  subject: FindingSubject,
+  positions: PositionMap | undefined,
+): number | undefined =>
   positions?.get(`${subject.kind === "node" ? "nodes" : "edges"}.${subject.id}`)?.line;
 
 /**
@@ -80,7 +83,7 @@ export const annotations = (
 
   if (finding.subjects.length === 0) return [{ ...shared, line: undefined }];
 
-  return finding.subjects.map((subject) => ({ ...shared, line: lineFor(subject, positions) }));
+  return finding.subjects.map((subject) => ({ ...shared, line: lineNumber(subject, positions) }));
 };
 
 // ── human ──
@@ -161,7 +164,7 @@ const SARIF_LEVEL: Record<Severity, string> = {
  */
 export const sarifReport = (report: Report): string => {
   const ruleIds = [...new Set(report.annotations.map((each) => each.ruleId))].sort();
-  const titleFor = new Map(report.annotations.map((each) => [each.ruleId, each.title]));
+  const titleById = new Map(report.annotations.map((each) => [each.ruleId, each.title]));
 
   const document = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
@@ -175,7 +178,7 @@ export const sarifReport = (report: Report): string => {
             informationUri: "https://github.com/kzkt/kzkt",
             rules: ruleIds.map((id) => ({
               id,
-              shortDescription: { text: titleFor.get(id) ?? id },
+              shortDescription: { text: titleById.get(id) ?? id },
             })),
           },
         },

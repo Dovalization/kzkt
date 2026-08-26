@@ -44,7 +44,7 @@ export class CommandError extends Error {
   }
 }
 
-type CommandOf<Op extends Command["op"]> = Extract<Command, { op: Op }>;
+type CommandWithOp<Op extends Command["op"]> = Extract<Command, { op: Op }>;
 
 const dirtySet = (parts: Partial<DirtySet>): DirtySet => ({
   nodes: parts.nodes ?? new Set(),
@@ -136,7 +136,7 @@ const eraseLayout = (design: Design, nodeId: string): Design =>
     Object.fromEntries(Object.entries(design.layout ?? {}).filter(([key]) => key !== nodeId)),
   );
 
-const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult => {
+const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResult => {
   if (design.nodes.some((node) => node.id === command.node.id)) {
     throw new CommandError("addNode", `node \`${command.node.id}\` is already in this design`);
   }
@@ -164,7 +164,7 @@ const addNode = (design: Design, command: CommandOf<"addNode">): CommandResult =
  * deep-equal. The order inside the batch is load-bearing, since `addEdge` and
  * `setGroup` both refuse to name a node that is not there yet.
  */
-const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandResult => {
+const removeNode = (design: Design, command: CommandWithOp<"removeNode">): CommandResult => {
   const node = requireNode(design, "removeNode", command.nodeId);
 
   const orphaned = design.edges.filter(
@@ -223,7 +223,7 @@ const removeNode = (design: Design, command: CommandOf<"removeNode">): CommandRe
  * key: `params` holds what the user touched, and this reducer could not tell
  * the difference regardless — deciding it needs the registry it may not load.
  */
-const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult => {
+const setParam = (design: Design, command: CommandWithOp<"setParam">): CommandResult => {
   const previous = requireNode(design, "setParam", command.nodeId).params?.[command.key];
 
   return {
@@ -250,7 +250,7 @@ const setParam = (design: Design, command: CommandOf<"setParam">): CommandResult
  * honestly: replaying a log whose registry defaults have shifted underneath it
  * can ask to clear a key already absent.
  */
-const unsetParam = (design: Design, command: CommandOf<"unsetParam">): CommandResult => {
+const unsetParam = (design: Design, command: CommandWithOp<"unsetParam">): CommandResult => {
   const previous = requireNode(design, "unsetParam", command.nodeId).params?.[command.key];
 
   return {
@@ -270,7 +270,7 @@ const unsetParam = (design: Design, command: CommandOf<"unsetParam">): CommandRe
   };
 };
 
-const setReplicas = (design: Design, command: CommandOf<"setReplicas">): CommandResult => {
+const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): CommandResult => {
   const previous = requireNode(design, "setReplicas", command.nodeId).replicas;
 
   // Zero is allowed and one-and-a-half is not: scaled-to-zero is something you
@@ -298,7 +298,7 @@ const edgeDirty = (...edges: Edge[]): DirtySet =>
     nodes: new Set(edges.flatMap((edge) => [edge.from.node, edge.to.node])),
   });
 
-const addEdge = (design: Design, command: CommandOf<"addEdge">): CommandResult => {
+const addEdge = (design: Design, command: CommandWithOp<"addEdge">): CommandResult => {
   if (design.edges.some((edge) => edge.id === command.edge.id)) {
     throw new CommandError("addEdge", `edge \`${command.edge.id}\` is already in this design`);
   }
@@ -313,7 +313,7 @@ const addEdge = (design: Design, command: CommandOf<"addEdge">): CommandResult =
   };
 };
 
-const removeEdge = (design: Design, command: CommandOf<"removeEdge">): CommandResult => {
+const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">): CommandResult => {
   const edge = requireEdge(design, "removeEdge", command.edgeId);
 
   return {
@@ -368,7 +368,7 @@ const patched = (edge: Edge, patch: EdgePatch): Edge => {
   return result.data;
 };
 
-const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResult => {
+const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): CommandResult => {
   const edge = requireEdge(design, "patchEdge", command.edgeId);
 
   // An id is the edge's identity in the history log. Rewriting it here would
@@ -401,7 +401,7 @@ const patchEdge = (design: Design, command: CommandOf<"patchEdge">): CommandResu
   };
 };
 
-const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult => {
+const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandResult => {
   const { group } = command;
   const groups = design.groups ?? [];
   const isNode = (id: string) => design.nodes.some((node) => node.id === id);
@@ -468,7 +468,7 @@ const setGroup = (design: Design, command: CommandOf<"setGroup">): CommandResult
  * The dirty set is empty on purpose: no node, edge or group draws the title, so
  * a rename repaints the chrome and not one thing on the board.
  */
-const setTitle = (design: Design, command: CommandOf<"setTitle">): CommandResult => {
+const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandResult => {
   const title = command.title.trim();
   if (title === "") throw new CommandError("setTitle", "a title cannot be blank");
 
@@ -479,7 +479,7 @@ const setTitle = (design: Design, command: CommandOf<"setTitle">): CommandResult
   };
 };
 
-const removeGroup = (design: Design, command: CommandOf<"removeGroup">): CommandResult => {
+const removeGroup = (design: Design, command: CommandWithOp<"removeGroup">): CommandResult => {
   const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];
 
@@ -530,7 +530,7 @@ const removeGroup = (design: Design, command: CommandOf<"removeGroup">): Command
  * dirty set: nudging a node four pixels changes what is on screen without
  * changing what was designed.
  */
-const move = (design: Design, command: CommandOf<"move">): CommandResult => {
+const move = (design: Design, command: CommandWithOp<"move">): CommandResult => {
   requireNode(design, "move", command.nodeId);
 
   const previous = design.layout?.[command.nodeId];
@@ -547,7 +547,7 @@ const move = (design: Design, command: CommandOf<"move">): CommandResult => {
 };
 
 /** `move`'s inverse for a node that had no hint. Nothing dispatches it forward. */
-const unsetLayout = (design: Design, command: CommandOf<"unsetLayout">): CommandResult => {
+const unsetLayout = (design: Design, command: CommandWithOp<"unsetLayout">): CommandResult => {
   requireNode(design, "unsetLayout", command.nodeId);
   const previous = design.layout?.[command.nodeId];
 

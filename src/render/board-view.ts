@@ -35,7 +35,7 @@ import {
   renderIcons,
   rowIcon,
   statusBadgeIcon,
-  typeIconFor,
+  typeIconResolver,
 } from "./type-icons";
 
 import type { EdgeMarkKind } from "@/board/edge-marks";
@@ -248,7 +248,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * Undefined only for a node with no stage yet, which `renderNodes` running
    * first rules out; the pools guard on it rather than assume it.
    */
-  const stageFor = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
+  const nodeStage = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
 
   const loop: LoopState = {
     frame: 0,
@@ -337,8 +337,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.pending !== undefined,
       loop.nodeFindings,
     );
-    const typeIcon = typeIconFor("canvas-label-dim");
-    renderIcons(stageFor, iconPool, renderables, (renderable) => {
+    const typeIcon = typeIconResolver("canvas-label-dim");
+    renderIcons(nodeStage, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon
         ? [
@@ -359,7 +359,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * slots stopped being wanted. `statusBadges` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
-    renderIcons(stageFor, badgePool, renderables, (renderable) => {
+    renderIcons(nodeStage, badgePool, renderables, (renderable) => {
       const radius = Math.max(
         2.5,
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
@@ -425,7 +425,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the same node changed. The rows come from `bodyRows`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
-    renderIcons(stageFor, rowIconPool, renderables, (renderable) => {
+    renderIcons(nodeStage, rowIconPool, renderables, (renderable) => {
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
@@ -439,7 +439,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ];
       });
     });
-    renderLabels(stageFor, labelPool, projector, renderables);
+    renderLabels(nodeStage, labelPool, projector, renderables);
     renderOverlay(
       overlay,
       projector,

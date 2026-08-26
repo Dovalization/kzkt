@@ -115,7 +115,7 @@ export const statusBadges = (
   }));
 
   const faults = FAULT_MARKS.flatMap<StatusBadge>((fault) => {
-    const value = fault.of(state);
+    const value = fault.read(state);
     return value === undefined
       ? []
       : [{ label: fault.label, value, description: fault.description(state) }];

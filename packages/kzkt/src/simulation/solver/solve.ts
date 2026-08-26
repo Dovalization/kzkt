@@ -128,7 +128,8 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 
     return worst ? splits.get(worst.segmentId) : undefined;
   };
-  const latencyP50Of = (nodeId: string) => worstSegmentValue(flow.latencyP50ByNodeSegment, nodeId);
+  const nodeLatencyP50 = (nodeId: string) =>
+    worstSegmentValue(flow.latencyP50ByNodeSegment, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
@@ -153,7 +154,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries, latencyP50Of, flow.failureByNodeSegment),
+    system: systemMetrics(nodes, entries, nodeLatencyP50, flow.failureByNodeSegment),
     findings: solveFindings(flow),
   };
 }

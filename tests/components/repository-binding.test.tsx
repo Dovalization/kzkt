@@ -12,7 +12,7 @@ vi.mock("@/app/repositories/actions", () => ({
   commitDesign: (...args: unknown[]) => commitDesign(...args),
 }));
 
-import { bindRepository, repositoryIdFor } from "@/components/canvas/repository-binding";
+import { bindRepository, workingCopyId } from "@/components/canvas/repository-binding";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -185,7 +185,7 @@ describe("reopening a design that has uncommitted work", () => {
     // The edit is still there and still uncommitted. Writing the store over the
     // tree here is what silently destroyed uncommitted work, and reported
     // "Pushed" over it afterwards.
-    expect(await readFile(home.workspaceId, repositoryIdFor(home), home.designPath)).toContain(
+    expect(await readFile(home.workspaceId, workingCopyId(home), home.designPath)).toContain(
       "replicas: 9",
     );
     expect(seen.at(-1)?.state).toBe("uncommitted");

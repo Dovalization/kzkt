@@ -126,7 +126,7 @@ export default async function RepositoryDesignPage({
   /*
    * The design and the commit it was read at, together.
    *
-   * `headOf` earns its place here rather than being a member with no caller:
+   * `readHead` earns its place here rather than being a member with no caller:
    * "HEAD" is a moving target, and a git-native tool that cannot say WHICH
    * version is on screen has given up the one thing it claims. It is also the
    * parent Phase 31 will commit against, so the value is the same one the write
@@ -136,7 +136,7 @@ export default async function RepositoryDesignPage({
   const designPath = toDesignPath(parsedSearch.data.design);
   const [opened, head] = await Promise.all([
     openDesign(port, repository.data, branch, designPath),
-    port.headOf(repository.data, branch),
+    port.readHead(repository.data, branch),
   ]);
   if (!opened) notFound();
 

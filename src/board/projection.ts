@@ -122,10 +122,10 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
   const centerY = screen.height / 2;
 
   /** Every point on a plane at `height` shares one depth. That IS square-on. */
-  const depthOf = (height: number) => distance - height;
+  const depthAtHeight = (height: number) => distance - height;
 
   const project = (world: Point, height = 0): Point => {
-    const depth = depthOf(height);
+    const depth = depthAtHeight(height);
 
     return {
       x: centerX + (focal * (world.x - camera.focusX)) / depth,
@@ -134,7 +134,7 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
   };
 
   const unprojectAt = (screenPoint: Point, height: number): Point | null => {
-    const depth = depthOf(height);
+    const depth = depthAtHeight(height);
     if (depth <= EPSILON) return null;
 
     return {
@@ -145,8 +145,8 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
 
   return {
     project,
-    depthAt: (_world, height = 0) => depthOf(height),
-    scaleAt: (_world, height = 0) => focal / depthOf(height),
+    depthAt: (_world, height = 0) => depthAtHeight(height),
+    scaleAt: (_world, height = 0) => focal / depthAtHeight(height),
     unprojectAt,
     unprojectGround: (screenPoint) => unprojectAt(screenPoint, 0),
   };

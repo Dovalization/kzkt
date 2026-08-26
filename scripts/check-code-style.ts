@@ -1371,7 +1371,7 @@ function staticJsonBoundaryFindings(file: SourceFile): Finding[] {
             ruleId: "ZD002",
             severity: "error" as const,
             path: file.path,
-            ...lineFor(lineForText(file, binding)),
+            ...lineNumber(lineForText(file, binding)),
             message: `Static JSON import \`${binding}\` must be parsed with a Zod schema.`,
           }),
         ],
@@ -1382,7 +1382,7 @@ function staticJsonBoundaryFindings(file: SourceFile): Finding[] {
  * `exactOptionalPropertyTypes` distinguishes "absent" from "present and
  * undefined", so an optional field cannot be assigned `undefined` directly.
  */
-function lineFor(line: number | undefined): { line?: number } {
+function lineNumber(line: number | undefined): { line?: number } {
   return line === undefined ? {} : { line };
 }
 
@@ -1736,6 +1736,9 @@ const TRAILING_PREPOSITIONS = ["Of", "For", "From"] as const;
  */
 const BARE_PREPOSITIONS = new Set(["of", "for"]);
 
+/** Heads that make a trailing preposition part of a sentence rather than a promise. */
+const LEADING_VERBS = ["create", "new", "make", "build", "read", "write", "add", "remove"];
+
 /**
  * Abbreviations this codebase does not use, and a regression guard rather than a
  * backlog: every one is at zero occurrences today. `Props`, `Ref` and `Config`
@@ -1797,7 +1800,7 @@ function declaredNames(file: SourceFile): DeclaredName[] {
      * `Figure.of` — the worst name this rule found.
      *
      * Keyed on the TYPE rather than on grammar. An earlier version exempted
-     * anything ending `-ed`, which let `servedFrom` through: a real function
+     * anything ending `-ed`, which let `servedRates` through: a real function
      * whose head happens to be a participle.
      */
     const isDataField =
@@ -1853,6 +1856,18 @@ function namingFindings(file: SourceFile): Finding[] {
         }),
       ];
     }
+
+    /*
+     * A VERB-led name is a sentence, not a dangle.
+     *
+     * `createDesignFrom(manifests)` reads "create a design from these" — the
+     * preposition trails a verb phrase and the phrase is complete. Same reason
+     * `In`, `By` and `To` are outside the list entirely: they trail phrasal
+     * verbs far more often than they dangle. A NOUN head is what makes a
+     * trailing preposition promise something, which is why `capacityFrom` was
+     * caught and this is not.
+     */
+    if (LEADING_VERBS.some((verb) => name.startsWith(verb))) return [];
 
     const trailing = TRAILING_PREPOSITIONS.find((each) =>
       new RegExp(`[a-z0-9]${each}$`).test(name),

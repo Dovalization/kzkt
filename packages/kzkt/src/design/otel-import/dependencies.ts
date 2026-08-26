@@ -1,5 +1,5 @@
 import { dependencyMapping } from "./component-mapping";
-import { invocationCountsFor } from "./edges";
+import { spanInvocationCounts } from "./edges";
 
 import type { OtelSpan } from "./trace";
 
@@ -42,7 +42,7 @@ const MESSAGING_TARGET_NAME_ATTRIBUTE = "messaging.destination.name";
  * messaging. Absent is common rather than a parse failure: the dependency
  * still gets a node, keyed on `system` alone.
  */
-const targetNameFor = (attributes: Readonly<Record<string, string>>): string | undefined =>
+const spanTargetName = (attributes: Readonly<Record<string, string>>): string | undefined =>
   DB_TARGET_NAME_ATTRIBUTES.map((key) => attributes[key]).find((value) => value !== undefined) ??
   attributes[MESSAGING_TARGET_NAME_ATTRIBUTE];
 
@@ -52,16 +52,16 @@ const dependencyKey = (system: string, targetName: string | undefined): string =
 /**
  * Every datastore and queue dependency this batch names, the edges into each,
  * and what could not be placed. The fanout denominator is the same
- * `invocationCountsFor` count `inferEdges` divides by.
+ * `spanInvocationCounts` count `inferEdges` divides by.
  *
  * That denominator is never missing: a span naming a dependency belongs to some
- * service, and `invocationCountsFor` counts either that span or whichever one
+ * service, and `spanInvocationCounts` counts either that span or whichever one
  * its same-service parent chain grounds out at — a finite chain ending at a
  * root, unresolvable, or cross-service parent, each of which counts as an
  * invocation. So the calling service always has one before the edge can exist.
  */
 export function inferDependencies(spans: readonly OtelSpan[]): InferDependenciesResult {
-  const invocationCounts = invocationCountsFor(spans);
+  const invocationCounts = spanInvocationCounts(spans);
 
   const dependenciesByKey = new Map<string, InferredDependency>();
   const callCounts = new Map<string, number>();
@@ -76,7 +76,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
       return;
     }
 
-    const targetName = targetNameFor(span.attributes);
+    const targetName = spanTargetName(span.attributes);
     const key = dependencyKey(mapping.system, targetName);
 
     if (!dependenciesByKey.has(key)) {
