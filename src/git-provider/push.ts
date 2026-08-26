@@ -67,7 +67,7 @@ export const replayCommits = async (
   repository: Repository,
   branch: string,
   commits: readonly ReplayCommit[],
-  parentSha: string,
+  parentSha: string | undefined,
 ): Promise<PushResult> => {
   const landed: LandedCommit[] = [];
 
@@ -83,7 +83,13 @@ export const replayCommits = async (
     };
   }
 
-  if ((await port.readHead(repository, branch)) === undefined) {
+  /*
+   * A branch the remote does not have is created at the commit this line forks
+   * from — unless there is no such commit, which is a repository being
+   * published for the first time. Then the first `writeCommit` is git's own
+   * initial commit, parentless, and it creates the ref as it lands.
+   */
+  if (parentSha !== undefined && (await port.readHead(repository, branch)) === undefined) {
     const started = await port.createBranch(repository, parentSha, branch);
     if (started.kind === "failed") {
       return { kind: "refused", landed, reason: { kind: "failed", reason: started.reason } };

@@ -415,9 +415,26 @@ repository somebody already has is a place their designs go together; one create
 such shape to fit, and giving each its own is what lets any of them be published to a
 different repository later. Merging two afterwards is a thing git does; splitting one is not.
 
-**Publishing is not built.** It needs a picker over the user's repositories, which is a Server
-Action and a surface of its own — and it is the step that proves push-replay, since every
-local commit has to arrive under its own message.
+**Publishing is built (2026-08-26), and it is a push.** There is no upload path of its own:
+the repository gets an origin, and every commit in it replays through the same loop step 0
+built. `readUnpushed` grew one arm to say so — a line the remote has NOTHING of answers with
+its whole history and no parent, which is what git does for a branch the remote does not have.
+Half a pair recorded is deliberately not that: it is the pre-tracking copy, and pairing those
+two is `reconcile`'s content test rather than a licence to replay.
+
+**The directory moves last.** A repository created here has an id nobody chose, and the design
+route looks for a working copy under `toRepositoryId` of the address — so publishing renames
+the directory, and the copy is findable there with its history rather than orphaned beside a
+fresh clone. It refuses rather than merging when a copy of that repository is already present,
+and the refusal is not fatal: the commits are on the provider by then, and saying so beats
+undoing a push to tidy a name.
+
+**A defect was written on purpose and found by using it.** The picker's first version dropped
+per-connection failures — "a picker only needs things to pick from" — so a REJECTED credential
+rendered as "KZKT is not installed on any repository yet", sending somebody to re-grant access
+that was never the problem. That is the exact conflation this arc already removed from
+`listRepositories` (`docs/MILESTONE-32.md`), reintroduced one surface over. `listPublishTargets`
+has three arms now, and the dialog offers the one remedy that helps: sign in again.
 
 ## Done when
 

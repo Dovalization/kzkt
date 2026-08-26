@@ -22,6 +22,7 @@ import { bindRepository, initialSnapshot } from "./repository-binding";
 
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
 import type { CanvasScene } from "@/app/scenes";
+import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
@@ -64,6 +65,11 @@ export interface BoundRepository {
   /** Start a branch here and move onto it, carrying uncommitted work along. */
   startBranch: (name: string) => Promise<void>;
   draftMessage: () => DraftMessage;
+  /**
+   * Where this design's working copy is, for the things that act on the
+   * REPOSITORY rather than on the document — publishing one that has no remote.
+   */
+  home: RepositoryHome;
 }
 
 const BoundRepositoryContext = createContext<BoundRepository | null>(null);
@@ -483,6 +489,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         startBranch: async (name) => await binding.current?.startBranch(name),
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
+        home,
         // No `branch` beside the snapshot's. It was `home.branch` — the one the
         // design was OPENED at — so a component reading it after a checkout
         // named the wrong branch, which is defect 1 wearing a second hat.

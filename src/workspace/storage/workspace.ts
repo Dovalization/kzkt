@@ -108,3 +108,33 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
     }),
   );
 };
+
+/**
+ * Move a repository to the directory its address maps to.
+ *
+ * **What publishing does last.** A repository created here has an id nobody
+ * chose — it had no address to derive one from — and the moment it gets one,
+ * the design route will look for its working copy under `toRepositoryId` of
+ * that address. Renaming the directory is what makes the copy findable there,
+ * with its history, rather than leaving it orphaned beside a fresh clone.
+ *
+ * **It refuses rather than merging**, and that is the conservative end: a
+ * directory already at the destination is a working copy of that repository
+ * with its own commits, and moving another one on top of it would either lose
+ * one history or interleave two. Somebody with both wants to be told.
+ */
+export type RenameResult = "renamed" | "already-there" | "occupied";
+
+export const renameRepository = async (
+  workspaceId: string,
+  from: RepositoryId,
+  to: RepositoryId,
+): Promise<RenameResult> => {
+  if (from === to) return "already-there";
+
+  const fs = workspaceFilesystem(workspaceId).promises;
+  if (await isRepository(workspaceId, to)) return "occupied";
+
+  await fs.rename(repositoryRoot(from), repositoryRoot(to));
+  return "renamed";
+};

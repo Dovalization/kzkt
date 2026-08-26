@@ -143,13 +143,31 @@ describe("what a branch owes the remote", () => {
 });
 
 describe("a branch with nothing to measure against", () => {
-  it("says so rather than offering the whole history", async () => {
+  it("offers the whole history when nothing of it has ever been anywhere", async () => {
     const workspace = (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
     await initRepository(workspace, "designs");
     await writeFile(workspace, "designs", DESIGN, "replicas: 1\n");
     await commit(workspace, "designs", "first", AUTHOR);
 
-    expect(await readUnpushed(workspace, "designs", BRANCH)).toEqual({ kind: "no-base" });
+    const work = await readUnpushed(workspace, "designs", BRANCH);
+
+    // Neither half of the pair recorded is a repository being published for the
+    // first time, which is what git does for a branch the remote does not have:
+    // send everything reachable, with no parent for the first one.
+    expect(pending(work).map((each) => each.message)).toEqual(["first"]);
+    expect(work.kind === "pending" && work.parentSha).toBeUndefined();
+  });
+
+  it("refuses a boundary that is no longer in the history", async () => {
+    const { workspace, repo } = await opened();
+    await editAndCommit(workspace, repo, 2, "scale to 2");
+
+    // HALF a pair is a different thing, and not a licence to replay: a working
+    // copy from before the sha was kept has a base and no partner, and pairing
+    // those is `reconcile`'s content test.
+    await markPushed(workspace, repo, BRANCH, "b".repeat(40), "c".repeat(40));
+
+    expect(await readUnpushed(workspace, repo, BRANCH)).toEqual({ kind: "no-base" });
   });
 
   it("gives a new branch its source's boundary, so its first push is small", async () => {

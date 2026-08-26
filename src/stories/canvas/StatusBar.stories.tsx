@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { StatusBar } from "@/components/canvas/status-bar";
 
-import { canvasHarness, designScene, repositoryDesignScene } from "./harness";
+import { canvasHarness, designScene, localDesignScene, repositoryDesignScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ReactNode } from "react";
@@ -136,6 +136,37 @@ export const Unpushed: Story = {
       // word too, so an unanchored match finds both.
       expect(canvas.getByRole("button", { name: /^cannot reach the repository$/i })).toBeVisible();
     });
+  },
+};
+
+/**
+ * A repository with nowhere to push says so, and offers somewhere.
+ *
+ * **Not `unpushed`**, which reads "committed here, and nowhere else" — a step
+ * on the way somewhere. With no remote there is no somewhere, so it takes the
+ * loud tone and the mark the workspace surface uses, and the panel offers
+ * publishing instead of a push that would do nothing.
+ */
+export const NoRemote: Story = {
+  decorators: [
+    canvasHarness({
+      scene: localDesignScene("story-status-local"),
+      className: "w-full border border-border",
+    }),
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    const branch = await canvas.findByRole("button", { name: /— main$/i });
+    expect(canvas.getByText("No remote")).toBeVisible();
+
+    await userEvent.click(branch);
+    const owner = within(canvasElement.ownerDocument.body);
+
+    // The control that would do nothing is not offered; the one that gives the
+    // commits somewhere to go is.
+    await expect(
+      await owner.findByRole("button", { name: /publish to a repository/i }),
+    ).toBeVisible();
+    expect(owner.queryByRole("button", { name: /^push /i })).toBeNull();
   },
 };
 

@@ -366,3 +366,29 @@ export const markAt = (x: number, y: number, size = 16) => ({
   minY: y,
   maxY: y + size,
 });
+
+/**
+ * The same design, in a repository with no remote.
+ *
+ * `git init` with no remote is a repository with zero destinations, which is
+ * what `scratch` is — and the difference on screen is one item and one control.
+ * Nothing else about the scene changes, which is the decision being shown:
+ * every operation takes a repository id and never asks whether it has a remote.
+ */
+export const localDesignScene = (workspaceId = "story-local"): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should be a design");
+
+  return {
+    ...scene,
+    design: {
+      ...scene.design,
+      repository: {
+        repositoryId: `local-${workspaceId}`,
+        workspaceId,
+        designPath: "checkout.design.yaml",
+        author: { name: "Ada Lovelace", email: "ada@example.com" },
+      },
+    },
+  };
+};

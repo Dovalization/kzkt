@@ -118,7 +118,12 @@ const ReplayRequest = z.object({
 export async function pushCommits(
   target: unknown,
   commits: unknown,
-  parentSha: string,
+  /**
+   * The remote commit to build on, or `undefined` for a line the remote has
+   * nothing of — a repository being published for the first time. The client
+   * knows which because it is the one holding the tracking refs.
+   */
+  parentSha: string | undefined,
 ): Promise<Result<PushResult>> {
   const parsed = RepositoryTarget.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);

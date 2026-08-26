@@ -80,7 +80,7 @@ describe("a design with no remote", () => {
     expect(found?.branch).toBe("main");
   });
 
-  it("has no boundary to push against, which is the ONE thing that differs", async () => {
+  it("offers its whole history to publish, with no parent to build on", async () => {
     const workspace = freshWorkspace();
     const { repositoryId } = await createScratchDesign(workspace, {
       title: "Scratch",
@@ -88,7 +88,15 @@ describe("a design with no remote", () => {
       id: counted(),
     });
 
-    expect(await readUnpushed(workspace, repositoryId, "main")).toEqual({ kind: "no-base" });
+    const work = await readUnpushed(workspace, repositoryId, "main");
+
+    // Nothing of this line has ever been anywhere else, so all of it is
+    // unpushed and the first commit has no parent — which is what makes
+    // publishing a push rather than an operation of its own.
+    expect(work.kind === "pending" && work.commits.map((each) => each.message)).toEqual([
+      "Add design: Scratch",
+    ]);
+    expect(work.kind === "pending" && work.parentSha).toBeUndefined();
   });
 
   it("bundles, because that is the way out when there is no remote", async () => {

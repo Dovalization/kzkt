@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { toDesignName } from "kzkt/design/format/discover";
 import { ArrowDown, ArrowUp, GitBranch, HardDrive, TriangleAlert } from "lucide-react";
 
 import { useRepositoryBinding } from "@/components/canvas/design-provider";
@@ -12,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { commitMessage } from "@/git-provider/commit-message";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -383,7 +385,14 @@ export function RepositoryIndicator() {
           nobody pushed is work that lives in one browser. This is the other
           half of that: work that is already committed and did not get there.
         */}
-        {unpushed > 0 && (
+        {/*
+          Gated on there being anywhere to push, not only on there being
+          something. A repository with no remote counts its commits as unpushed
+          — they are here and nowhere else, which is exactly true — and offering
+          to send them would be a control that does nothing. Publishing is the
+          one below, and it is what gives them somewhere to go.
+        */}
+        {hasRemote && unpushed > 0 && (
           <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
             <Button
               size="sm"
@@ -411,6 +420,27 @@ export function RepositoryIndicator() {
             Start a branch
           </Button>
         </div>
+
+        {/*
+          Somewhere to go, offered exactly where its absence is stated.
+
+          Publishing is a push — the repository gets an origin and every commit
+          replays under the message it was written with — so it belongs in the
+          repository's own popover rather than on a settings page.
+          `docs/MILESTONE-33.md`
+        */}
+        {!hasRemote && (
+          <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
+            <PublishDialog
+              workspaceId={repository.home.workspaceId}
+              repositoryId={repository.home.repositoryId}
+              design={toDesignName(repository.home.designPath)}
+            />
+            <p className="text-xs leading-snug text-muted-foreground">
+              Sends every commit here to a repository KZKT is installed on, in order.
+            </p>
+          </div>
+        )}
 
         {/*
           The escape hatch, and it belongs beside the commit rather than in a

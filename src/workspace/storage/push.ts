@@ -61,11 +61,19 @@ export interface PendingCommit {
 export type UnpushedWork =
   /** The remote has this branch's tip. */
   | { kind: "none" }
-  /** These commits, oldest first, onto that remote commit. */
-  | { kind: "pending"; commits: PendingCommit[]; parentSha: string }
   /**
-   * No usable boundary: this branch was never tracked, or the commit that was
-   * tracked is no longer in its history. Either way nobody can say what is new.
+   * These commits, oldest first, onto that remote commit.
+   *
+   * `parentSha` is `undefined` when the remote has nothing of this line at all
+   * — a repository being published for the first time — which is a different
+   * thing from not knowing where it begins. Git sends everything reachable for
+   * a branch the remote does not have, and so does this.
+   */
+  | { kind: "pending"; commits: PendingCommit[]; parentSha: string | undefined }
+  /**
+   * A boundary that cannot be used: a commit WAS tracked and is no longer in
+   * this branch's history, so nobody can say what is new. Distinct from having
+   * never been tracked, which is `pending` with everything in it.
    */
   | { kind: "no-base" };
 
@@ -86,7 +94,7 @@ export const readUnpushed = async (
   branch: string,
 ): Promise<UnpushedWork> => {
   const [newest, parentSha] = await unpushedEntries(workspaceId, id, branch);
-  if (newest === undefined || parentSha === undefined) return { kind: "no-base" };
+  if (newest === undefined) return { kind: "no-base" };
   if (newest.length === 0) return { kind: "none" };
 
   const commits = await Promise.all(
@@ -133,7 +141,6 @@ const unpushedEntries = async (
     readRemoteBase(workspaceId, id, branch),
     readRemoteSha(workspaceId, id, branch),
   ]);
-  if (base === undefined || parentSha === undefined) return [undefined, undefined];
 
   const { log } = await git();
   const entries = await log({
@@ -141,6 +148,19 @@ const unpushedEntries = async (
     dir: repositoryRoot(id),
     ref: branch,
   }).catch(() => []);
+
+  /*
+   * Neither half recorded means nothing of this line has ever been anywhere
+   * else, which is a repository being published for the first time. Everything
+   * is unpushed, and there is no parent to build the first one on — which is
+   * exactly what git does for a branch the remote does not have.
+   *
+   * Half recorded is a different thing and is NOT this: a working copy from
+   * before the sha was kept has a base and no partner, and pairing those two is
+   * `reconcile`'s content test rather than a licence to replay the history.
+   */
+  if (base === undefined && parentSha === undefined) return [entries.slice().reverse(), undefined];
+  if (base === undefined || parentSha === undefined) return [undefined, undefined];
 
   const since = entries.findIndex((entry) => entry.oid === base);
   // Not an ancestor: the branch was reset, or its base belongs to another line.
