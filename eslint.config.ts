@@ -250,7 +250,6 @@ export default defineConfig([
           "pixi.js",
           "zustand",
           "zustand/*",
-          "@prisma/client",
           "server-only",
           // Invariant 12: the registry is bundled at build time, not served, and
           // the engine runs client-side. A `node:fs` in here would break the

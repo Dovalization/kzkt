@@ -17,8 +17,10 @@ import { releaseHeldCalls, stubControl } from "../src/stories/stub-control";
  * branch then PASSED — the tree was dirty because the repository was half
  * created, not because anything had been edited.
  *
- * The same shape `stubs/prisma.ts` exists for: a module that is fine in Next
- * and absent under another bundler. Assigned unconditionally rather than with
+ * The same shape `stubs/server-only.ts` exists for: something that is fine in
+ * Next and absent under another bundler. `stubs/prisma.ts` was the third case
+ * and the one that named the pattern; Phase 36 deleted the module it stood in
+ * for, so this is what carries it. Assigned unconditionally rather than with
  * `??=`, so a partial global from some other polyfill cannot win.
  */
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;

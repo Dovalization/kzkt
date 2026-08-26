@@ -9,29 +9,31 @@ import type { NextAuthConfig } from "next-auth";
 /**
  * The edge-safe half of the auth config.
  *
- * This file must never import the Prisma adapter, or anything that reaches it.
- * `proxy.ts` runs on the edge runtime and Prisma does not, and the failure mode
- * is nasty: everything builds and runs locally, then the deploy fails — or
- * worse, only the proxy fails, so the app half-works.
- *
- * The adapter lives in `auth.ts`, which is Node-only, and this config is spread
- * into it. Nothing here touches a database — the check below reads
- * `DATABASE_URL` as a string, it never connects to one.
+ * **The rule that shaped this file has outlived the thing it was about.** It
+ * existed because `proxy.ts` runs on the edge runtime and Prisma does not, so a
+ * config reaching the adapter built and ran locally and then failed on deploy —
+ * or worse, only the proxy failed and the app half-worked. Phase 36 removed
+ * Prisma, so nothing here can reach it any more. What keeps `auth.ts` separate
+ * is written there; this file is still the one `proxy.ts` builds from, and
+ * still the one that must stay edge-safe.
  *
  * **This is where "an account is required" (invariant 12, reversed
  * 2026-08-07, `docs/MILESTONE-9.md`) is actually enforced.** `env.ts` keeps
- * these four fields optional in its own parsed type because that module is
+ * these three fields optional in its own parsed type because that module is
  * also imported from Client Components, where they always read as `undefined`
  * regardless of what is configured — this file is never bundled to the
  * client, and both `proxy.ts` and `auth.ts` import it, so the throw below
  * fires on every request and every server action rather than being deferred
  * to whichever one runs first.
+ *
+ * `DATABASE_URL` was a fourth, and it went with the database at Phase 36.
+ * Requiring it now would refuse to start over a variable nothing reads.
  */
-const { AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, DATABASE_URL } = env;
+const { AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET } = env;
 
-if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
+if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET) {
   throw new Error(
-    "Auth is required: set AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET, and DATABASE_URL. See .env.example.",
+    "Auth is required: set AUTH_SECRET, AUTH_GITHUB_ID, and AUTH_GITHUB_SECRET. See .env.example.",
   );
 }
 

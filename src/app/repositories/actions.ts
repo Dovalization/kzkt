@@ -184,7 +184,7 @@ export async function createDesignInRepository(
    * are stripped from the client build by Next, but Storybook's Vite is not
    * Next — and every canvas story reaches this module through the commit sink,
    * so a `node:*` import at module scope broke twenty-three of them at once.
-   * The same shape `.storybook/stubs/prisma.ts` exists for, one import away.
+   * The same shape `.storybook/preview.tsx`'s `Buffer` global exists for.
    */
   const design = createSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");

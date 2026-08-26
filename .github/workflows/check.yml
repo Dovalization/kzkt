@@ -44,30 +44,6 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.62.1-noble
 
-    services:
-      # Matches `compose.yaml`, including the major version: a CI server ahead
-      # of production is how you find out in a deploy that you used something
-      # production does not have.
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: kzkt
-          POSTGRES_PASSWORD: kzkt
-          POSTGRES_DB: kzkt_dev
-        options: >-
-          --health-cmd "pg_isready -U kzkt -d kzkt_dev"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-
-      redis:
-        image: redis:8-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-
     env:
       # None of these authenticate anything here — they exist because
       # `auth.config.ts` throws without them, which is what makes a missing
@@ -76,11 +52,6 @@ jobs:
       AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
       AUTH_GITHUB_ID: ci
       AUTH_GITHUB_SECRET: ci
-      # `postgres` and `redis`, not `localhost`: the job runs INSIDE a
-      # container now, so a service is addressed by its label on the shared
-      # network rather than through a port mapped onto the runner's host.
-      DATABASE_URL: postgres://kzkt:kzkt@postgres:5432/kzkt_dev
-      REDIS_URL: redis://redis:6379
       # Where a failing story can be opened. The app serves Storybook at
       # `/storybook`, so this is that deployment's URL plus that path — set as
       # a repository variable rather than hardcoded, because it does not exist

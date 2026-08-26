@@ -45,7 +45,7 @@ export interface DevSignInEnvironment {
  * purpose, in a file they can see, rather than something that happened to them.
  *
  * **And it is `=== "development"`, not `!== "production"`,** which departs from
- * the idiom `prisma.ts` and `design-provider.tsx` use. For a bypass an
+ * the idiom `design-provider.tsx` uses. For a bypass an
  * allow-list beats a deny-list: a fourth value of `NODE_ENV` — a `staging`
  * somebody adds — arms a deny-list silently and leaves an allow-list alone. It
  * also means this is off under `test`, where nothing needs it and an armed

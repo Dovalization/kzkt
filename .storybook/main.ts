@@ -56,25 +56,24 @@ const config: StorybookConfig = {
   managerHead: (head) => `${basePath}${head}`,
   previewHead: (head) => `${basePath}${head}`,
   /**
-   * Three modules that cannot exist in a browser, replaced by stand-ins.
+   * Two modules that cannot exist in a browser, replaced by stand-ins.
    *
    * A canvas component reads its stores from `CanvasProviders`, and that nest
    * imports the Server Actions it persists through — so the whole server half
    * of the app arrives in the bundle behind an import a story never calls.
-   * Two of these are the same aliases `vitest.config.ts` installs for the same
-   * reason; the third is the one that actually unblocks it.
+   * These are the same aliases `vitest.config.ts` installs, for the same
+   * reason.
    *
-   * **`@/shared/infra/prisma` is the load-bearing one, and the diagnosis was
-   * not obvious.** `@prisma/adapter-pg` reads `Buffer` at module scope, which
-   * is a `ReferenceError` in a browser thrown before React mounts anything —
-   * the story showed a spinner forever with the failure only in the console.
-   * `server-only` never threw here at all, because the framework resolves it
-   * quietly; aliasing it alone would have looked like a fix and changed
-   * nothing.
+   * **There were three, and the third was the load-bearing one.**
+   * `@/shared/infra/prisma` was stubbed because `@prisma/adapter-pg` read
+   * `Buffer` at module scope — a `ReferenceError` thrown before React mounted
+   * anything, so the story showed a spinner forever with the failure only in
+   * the console. Phase 36 deleted the module, and the stub went with it. The
+   * shape it taught is still live: `preview.tsx` assigns a `Buffer` global for
+   * `isomorphic-git`, which needs one and does not say so.
    *
-   * Stubbing these three leaves rather than the Server Action modules above
-   * them is deliberate — seventeen actions across three files, against one
-   * database and one session. See `stubs/prisma.ts`.
+   * Stubbing the leaves rather than the Server Action modules above them is
+   * deliberate — seventeen actions across three files, against one session.
    */
   viteFinal: (viteConfig) => ({
     ...viteConfig,
@@ -83,7 +82,6 @@ const config: StorybookConfig = {
       alias: {
         ...viteConfig.resolve?.alias,
         "server-only": stub("server-only"),
-        "@/shared/infra/prisma": stub("prisma"),
         "@/shared/infra/auth": stub("auth"),
       },
     },

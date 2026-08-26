@@ -130,9 +130,14 @@ terms, and which upstream edges brought the load. Nodes snap to the grid they
 are drawn over, at a step you choose.
 
 **An account is required.** There is no signed-out mode and no local draft —
-every design lives in Postgres or in a git repository, and `proxy.ts` gates
-every route rather than degrading gracefully. That reverses an earlier decision;
-`CLAUDE.md` invariant 12 records both.
+`proxy.ts` gates every route rather than degrading gracefully. That reverses an
+earlier decision; `CLAUDE.md` invariant 12 records both.
+
+**And a design lives in a git repository.** Not a row in a database this project
+runs: a real repository, with objects, refs and an index. One in your browser,
+one at a Git provider, or the same one in both places, which is a clone and its
+origin rather than two copies anything has to keep in step. Postgres held every
+design until Phase 36 and holds none now.
 
 ## Licence
 
@@ -161,31 +166,30 @@ a question a lawyer asks about a repository, not about a bundle.
 
 ```bash
 pnpm install
-pnpm dev:up              # Postgres in Docker, waits until it is healthy
-pnpm exec prisma migrate dev
 pnpm dev                 # next dev; compiles the registry first
 ```
+
+**There is no service to start.** A Postgres in Docker and a migration step
+stood between those two lines until Phase 36; a design is a file in a git
+repository now, and the one in your browser is IndexedDB, which needs nothing
+installed. `pnpm dev:up` and `compose.yaml` are gone rather than kept as a
+convenience — a container nothing reads is a thing a new contributor starts,
+waits for, and learns nothing from.
 
 Auth needs a GitHub App — copy `.env.example` to `.env.local` and fill it in
 **completely or not at all**; setting some of it is the one thing that fails,
 loudly, at boot.
 
-`compose.yaml` serves three databases on one Postgres — `kzkt_dev`, `kzkt_test`
-for `pnpm test:db`, and a shadow database for `prisma migrate dev`.
-`.env.example` already carries the URLs it serves, so there is nothing to copy
-out of the terminal. `pnpm dev:down` stops it; `pnpm dev:reset` throws the data
-away and re-migrates from empty.
-
 ```bash
 pnpm check               # format, lint, typecheck, test, style rules, build
 pnpm test                # pure; needs nothing
-pnpm test:db             # proves one user cannot read another's designs
 pnpm test:stories        # every story rendered in Chromium, with axe
 ```
 
-`test:db` and `test:stories` are deliberately outside `pnpm check` — one needs a
-database and the other a browser on disk, and a test that silently skips is
-worse than one that is honestly absent. CI runs all three.
+`test:stories` is deliberately outside `pnpm check` — it needs a Playwright
+browser on disk, and a test that silently skips is worse than one that is
+honestly absent. CI runs both. `test:db` was the other one and went with the
+database it named.
 
 ## Architecture
 
@@ -207,8 +211,9 @@ src/                                               ← AGPL-3.0
   board/         projection, camera, picking, geometry, interaction
   git-provider/  the port: identity, repositories, trees, commits
   render/        Pixi — draws a resolved BoardViewState and nothing else
-  storage/       Prisma
-  shared/        lib/ (vocabulary)  utils/ (liftable)  infra/ (env, db, auth)
+  scenario/      a scenario, its SLOs, and an attempt at one
+  workspace/     git in the browser — repository, working tree, history
+  shared/        lib/ (vocabulary)  utils/ (liftable)  infra/ (env, auth)
   stories/       Storybook — and every story also runs as a test
 ```
 
@@ -217,9 +222,8 @@ src/                                               ← AGPL-3.0
 `BoardViewState` and reaches for nothing: no store, no solve, no registry load.
 
 Enforced by `no-restricted-imports` in `eslint.config.ts`, over **packages as
-well as folders**. A context may not import `react`, `pixi.js`, `zustand`,
-`@prisma/client` or `node:*`; `zod` is the one exception, because the schema is
-Zod. The impure side is what gets marked, so the rule fails closed — a new file
+well as folders**. A context may not import `react`, `pixi.js`, `zustand` or
+`node:*`; `zod` is the one exception, because the schema is Zod. The impure side is what gets marked, so the rule fails closed — a new file
 is fenced by default and has to earn its exemption.
 
 This is not style. `solve()` being pure is what makes run history, design diff

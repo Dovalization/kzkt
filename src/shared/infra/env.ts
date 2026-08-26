@@ -82,7 +82,6 @@ const schema = z.object({
    * install. `git-provider/install.ts` has the rest.
    */
   AUTH_GITHUB_APP_SLUG: z.string().min(1).optional(),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a connection URL").optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -110,7 +109,6 @@ const parseEnv = (): Env => {
     AUTH_GITLAB_ID: process.env.AUTH_GITLAB_ID,
     AUTH_GITLAB_SECRET: process.env.AUTH_GITLAB_SECRET,
     AUTH_GITHUB_APP_SLUG: process.env.AUTH_GITHUB_APP_SLUG,
-    DATABASE_URL: process.env.DATABASE_URL,
     DEV_SIGN_IN: process.env.DEV_SIGN_IN,
     SSO_ISSUER: process.env.SSO_ISSUER,
     SSO_CLIENT_ID: process.env.SSO_CLIENT_ID,
