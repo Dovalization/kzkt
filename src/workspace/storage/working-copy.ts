@@ -54,6 +54,33 @@ const SNAPSHOT_AUTHOR = { name: "kzkt", email: "kzkt@localhost" };
 /** Where the remote-tracking ref for a branch lives. */
 const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
 
+/**
+ * Where the remote's OWN sha for that same point is kept.
+ *
+ * Git config rather than a second ref, because a ref holds an oid this
+ * repository has and this is an oid it does not — a replayed history gets new
+ * shas, so the remote's name for a commit is a fact about the remote and not
+ * an object here. Config is where git already keeps repository-local
+ * bookkeeping, it survives a reload, and `getConfig`/`setConfig` are the same
+ * API `remote.origin.url` uses one key over.
+ */
+const remoteShaKey = (branch: string): string => `kzkt.remote.${branch}`;
+
+/**
+ * The remote's branch, as the server last read it.
+ *
+ * Whole rather than a sha and a file list as two arguments, because they are
+ * one observation taken at one moment: the files are what that commit holds. A
+ * caller that could pass one without the other could record a sha for content
+ * it never saw.
+ */
+export interface RemoteState {
+  /** The commit the branch is at. Parent for the next push. */
+  sha: string;
+  /** What that commit holds, byte for byte. Seeds a working copy that has none. */
+  files: readonly RemoteFile[];
+}
+
 export interface OpenedWorkingCopy {
   /** Whether this call created the repository, or found one already there. */
   created: boolean;
@@ -68,43 +95,40 @@ export interface OpenedWorkingCopy {
  *
  * **Idempotent, and that is what protects uncommitted work.** Opening a design
  * a second time must not overwrite a working tree somebody has edited since,
- * so a repository that already has a commit is left exactly as it is. What that
- * cannot yet notice is the remote having MOVED — the local copy simply stays
- * the one you have been working in, and reconciling the two is push and pull,
- * which is Phase 33.
+ * so a repository that already has a commit is left exactly as it is.
  *
- * The snapshot is also written to `refs/remotes/origin/<branch>`, because that
- * is what it means: this is what we believe the remote had. Recording it as a
- * remote-tracking ref rather than in a file keeps it out of the working tree
- * and puts it where a later push already looks.
+ * **`remote.sha` is recorded on creation ONLY, and that is what keeps a push
+ * safe.** The freshest reading of the branch is the one the server took while
+ * rendering the page, so overwriting the record with it on every open looks
+ * like an improvement — and it is the bug. This copy's unpushed commits were
+ * built on the OLD commit; telling the repository the remote is somewhere else
+ * would let a replay build them on a stranger's work and silently undo it.
+ * Left alone, the record says where this line actually forked, the provider
+ * answers `stale`, and the branch having moved is discovered by the write
+ * being refused — which `docs/scoping/scope-repo-editing.md` §2.6 argued for as
+ * the mechanism rather than the fallback.
+ *
+ * The snapshot is written to `refs/remotes/origin/<branch>` beside it, because
+ * the two are one fact: this commit's content is what the remote had, and that
+ * is what the remote called it.
  */
 export const openWorkingCopy = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
-  files: readonly RemoteFile[],
+  remote: RemoteState,
 ): Promise<OpenedWorkingCopy> => {
   await initRepository(workspaceId, id);
 
   if ((await commits(workspaceId, id, 1)).length > 0) return { created: false };
 
-  await files.reduce(async (written, file) => {
+  await remote.files.reduce(async (written, file) => {
     await written;
     return await writeFile(workspaceId, id, file.path, file.text);
   }, Promise.resolve());
 
   const oid = await commit(workspaceId, id, snapshotMessage(branch), SNAPSHOT_AUTHOR);
-
-  if (oid !== undefined) {
-    const { writeRef } = await import("isomorphic-git");
-    await writeRef({
-      fs: workspaceFilesystem(workspaceId),
-      dir: repositoryRoot(id),
-      ref: remoteRef(branch),
-      value: oid,
-      force: true,
-    });
-  }
+  if (oid !== undefined) await markPushed(workspaceId, id, branch, oid, remote.sha);
 
   return { created: true };
 };
@@ -126,19 +150,87 @@ const snapshotMessage = (branch: string): string =>
   ].join("\n");
 
 /**
- * Record that the remote now holds this local commit's content.
+ * Record that the remote now holds this local commit's content, and what it
+ * calls it.
  *
- * **It stores a LOCAL oid, and that is not a mistake.** Pushing replays commits
- * through the provider's REST API rather than git's wire protocol — no CORS
- * proxy, `docs/MILESTONE-32.md` — so the commit the remote ends up with has a
- * different sha than the one here. Nothing in this product compares shas across
- * that boundary, and what a caller actually needs to know is which local commit
- * has been mirrored. That is the question this answers.
+ * **Two facts, one call, on purpose.** They are halves of one event — a commit
+ * landed — and a function that could set either alone is a pair that drifts.
+ * Which local commit has been mirrored is what tells a later push where to
+ * start; the remote's sha is what that push has to build on. Neither answers
+ * the other's question.
  *
- * Same ref the snapshot writes, because it is the same fact: the local commit
- * whose content the remote has.
+ * **The ref stores a LOCAL oid, and that is not a mistake.** Pushing replays
+ * commits through the provider's REST API rather than git's wire protocol — no
+ * CORS proxy, `docs/MILESTONE-32.md` — so the commit the remote ends up with
+ * has a different sha than the one here. Nothing in this product compares shas
+ * across that boundary; it keeps both names for one commit, in the two places
+ * each name belongs.
+ *
+ * Same ref the snapshot writes, because it is the same fact.
  */
 export const markPushed = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+  localOid: string,
+  remoteSha: string,
+): Promise<void> => {
+  await writeRemoteBase(workspaceId, id, branch, localOid);
+  await writeRemoteSha(workspaceId, id, branch, remoteSha);
+};
+
+/**
+ * The commit this working copy believes the remote is at.
+ *
+ * Read off `refs/remotes/origin/<branch>`, which is where `openWorkingCopy`
+ * put it — so this is git's own answer to the question rather than a second
+ * record beside it. `undefined` for a branch no working copy was opened on.
+ *
+ * It is the boundary of what has not been pushed: everything after it on this
+ * branch is work the remote has never seen.
+ */
+export const readRemoteBase = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: remoteRef(branch),
+  }).catch(() => undefined);
+};
+
+/**
+ * What the remote calls the commit `readRemoteBase` names.
+ *
+ * The parent for the next push, and `undefined` for a branch the remote has
+ * never been asked about — which is exactly the case where the branch has to be
+ * created there before anything can land on it.
+ */
+export const readRemoteSha = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { getConfig } = await import("isomorphic-git");
+  const value = await getConfig({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    path: remoteShaKey(branch),
+  }).catch(() => undefined);
+
+  return typeof value === "string" && value !== "" ? value : undefined;
+};
+
+/**
+ * Point a branch's remote-tracking ref at a local commit.
+ *
+ * Not exported: every caller means one of the two things above, and a bare
+ * "move this ref" would let one half of a push be recorded without the other.
+ */
+const writeRemoteBase = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
@@ -154,27 +246,44 @@ export const markPushed = async (
   });
 };
 
-/**
- * The commit this working copy believes the remote is at.
- *
- * Read off `refs/remotes/origin/<branch>`, which is where `openWorkingCopy`
- * put it — so this is git's own answer to the question rather than a second
- * record beside it. `undefined` for a branch no working copy was opened on.
- *
- * It is what a push will build on, and what tells a later fetch whether the
- * remote has moved since. Today the only writer is the snapshot commit, which
- * is why that commit is the answer; a real fetch would move this ref and
- * nothing reading it would need to change.
- */
-export const readRemoteBase = async (
+const writeRemoteSha = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
-): Promise<string | undefined> => {
-  const { resolveRef } = await import("isomorphic-git");
-  return await resolveRef({
+  sha: string,
+): Promise<void> => {
+  const { setConfig } = await import("isomorphic-git");
+  await setConfig({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
-    ref: remoteRef(branch),
-  }).catch(() => undefined);
+    path: remoteShaKey(branch),
+    value: sha,
+  });
+};
+
+/**
+ * Copy a branch's remote-tracking pair onto a branch just started from it.
+ *
+ * **A new branch inherits the fork point, and that is what makes its first push
+ * small.** Without it the push has no boundary and would replay the whole
+ * history, snapshot commit and all; with it, the remote already has everything
+ * up to the fork and only the work done since has to travel.
+ *
+ * Both halves or neither. A branch whose source was never pushed has nothing to
+ * inherit, and inheriting one half would leave a push with a boundary and no
+ * parent to build on.
+ */
+export const inheritRemoteTracking = async (
+  workspaceId: string,
+  id: RepositoryId,
+  from: string,
+  to: string,
+): Promise<void> => {
+  const [base, sha] = await Promise.all([
+    readRemoteBase(workspaceId, id, from),
+    readRemoteSha(workspaceId, id, from),
+  ]);
+  if (base === undefined || sha === undefined) return;
+
+  await markPushed(workspaceId, id, to, base, sha);
 };

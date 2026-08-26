@@ -1,7 +1,7 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
-import { commitDesign } from "@/app/repositories/actions";
+import { pushCommits } from "@/app/repositories/actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
 import {
@@ -17,12 +17,19 @@ import {
 } from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
-import { markPushed, openWorkingCopy, readRemoteBase } from "@/workspace/storage/working-copy";
+import { countUnpushed, readUnpushed } from "@/workspace/storage/push";
+import {
+  markPushed,
+  openWorkingCopy,
+  readRemoteBase,
+  readRemoteSha,
+} from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { CommitResult } from "@/git-provider/port";
+import type { PushResult } from "@/git-provider/push";
 import type { FileChange } from "@/workspace/status";
 import type { DesignStore } from "kzkt/design/store";
 
@@ -58,6 +65,15 @@ export interface LocalRepositorySnapshot {
   /** The remote commit the next push builds on. Moves with every push. */
   basedOn: string;
   /**
+   * How many commits are here and nowhere else.
+   *
+   * A number rather than the boolean `unpushed` already implies, because a
+   * partial push is a real state: replay stops at the first refusal and the
+   * remote keeps the prefix, so "three of five are still here" is a different
+   * thing to know from "some of it is". `docs/MILESTONE-33.md`
+   */
+  unpushed: number;
+  /**
    * Why the last push could not be made, in words somebody can read.
    *
    * Translated here rather than carried as a `CommitResult`, for the same
@@ -74,6 +90,7 @@ export const initialSnapshot = (headSha: string, branch: string): LocalRepositor
   branch,
   changes: [],
   droppedOnRebase: 0,
+  unpushed: 0,
   basedOn: headSha,
   failure: undefined,
 });
@@ -83,13 +100,22 @@ export interface RepositoryBinding {
   /**
    * Commit the working tree and push it, with a message somebody wrote.
    *
-   * One gesture rather than two, because a local commit nobody pushed is work
-   * that lives in one browser — the milestone's own risk section — and offering
-   * "commit" without "push" would make that the default outcome of the most
-   * common action. Pushing separately becomes possible in Phase 33, when a
-   * workspace holds several repositories and a push has more than one meaning.
+   * **Still one gesture, and Phase 33 did not split it.** A local commit nobody
+   * pushed is work that lives in one browser — the milestone's own risk section
+   * — and offering "commit" without "push" would make that the default outcome
+   * of the most common action. What changed is that push exists on its OWN as
+   * well, which costs that argument nothing: the risk was push being optional,
+   * not push being nameable. `docs/MILESTONE-33.md`
    */
   commit(message: string): Promise<void>;
+  /**
+   * Send every commit the remote has not seen, and stop at the first refusal.
+   *
+   * The action `unpushed` had no way to reach before: `commit` was the only
+   * caller of the write path and it returns early when there is nothing to
+   * commit, so a push that failed could only be retried by inventing an edit.
+   */
+  push(): Promise<void>;
   /** The message a commit dialog opens with, drafted from what was done. */
   draftMessage(): DraftMessage;
   /** Adopt a head this client did not write — a refresh brought a newer one. */
@@ -128,7 +154,7 @@ export const workingCopyId = (home: RepositoryHome): string =>
  * Exhaustive by construction — a fifth arm on `CommitResult` stops this
  * compiling, which is the point of translating at all rather than importing.
  */
-const toPushStatus = (outcome: CommitResult): PushStatus => {
+const toCommitStatus = (outcome: CommitResult): PushStatus => {
   switch (outcome.kind) {
     case "committed":
       return "pushed";
@@ -140,13 +166,36 @@ const toPushStatus = (outcome: CommitResult): PushStatus => {
   }
 };
 
+/**
+ * What a whole replay answered, in the workspace's words.
+ *
+ * A push that landed nothing and one that landed three of five are the same
+ * `PushStatus` and different situations, which is why the count travels
+ * separately — the status says whether to worry, the count says how much is
+ * still here.
+ */
+const toPushStatus = (result: PushResult): PushStatus =>
+  result.kind === "pushed" ? "pushed" : toCommitStatus(result.reason);
+
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
 ): RepositoryBinding => {
   const repositoryId = workingCopyId(home);
-  const { workspaceId, author, branch, designPath } = home;
+  /*
+   * `openedAt` rather than `branch`, and the rename is the fix for a defect
+   * rather than taste.
+   *
+   * This was `branch`, destructured once and passed to every write — so a
+   * commit made on a local branch was pushed to the branch the design had been
+   * OPENED at, silently and successfully, because the parent sha had not moved.
+   * Work somebody deliberately kept off `main` landed on `main`. Where HEAD is
+   * lives in `at.branch` and is what every write reads now; this one is only
+   * what the server told us about, which is a different and much smaller fact.
+   * `docs/MILESTONE-33.md`
+   */
+  const { workspaceId, author, designPath, branch: openedAt } = home;
 
   /*
    * The mutable state, in a const-owned object rather than bindings that
@@ -192,27 +241,45 @@ export const bindRepository = (
       branches: at.branches,
       branch: at.branch,
       droppedOnRebase: at.droppedOnRebase,
+      unpushed: at.unpushed,
       basedOn: at.basedOn,
       failure: at.failure,
     });
   };
 
-  /** Ask the repository where it stands, and say so. */
+  /**
+   * Ask the repository where it stands, and say so.
+   *
+   * The branch is read FIRST because everything after it is a question about a
+   * branch: what the remote has of this one, and whether the tip is past it.
+   * Asking them concurrently would answer about wherever HEAD used to be.
+   *
+   * Deliberately cheap — this runs on every edit. It compares two oids to know
+   * whether anything is unpushed; WHAT is unpushed costs a log walk and a blob
+   * diff per commit, and only a push needs that.
+   */
   const refresh = async () => {
-    const [pending, localHead, mirrored, allBranches, current] = await Promise.all([
+    const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
+    const [pending, localHead, mirrored, allBranches] = await Promise.all([
       changes(workspaceId, repositoryId),
       head(workspaceId, repositoryId),
-      readRemoteBase(workspaceId, repositoryId, branch),
+      readRemoteBase(workspaceId, repositoryId, current),
       listBranches(workspaceId, repositoryId),
-      readCurrentBranch(workspaceId, repositoryId),
     ]);
+
+    // Undefined on either side means there is nothing to compare — a
+    // repository with no commits has nothing unpushed.
+    const hasUnpushedCommits = localHead !== undefined && localHead !== mirrored;
+
     publish({
       changes: pending,
       branches: allBranches,
-      ...(current === undefined ? {} : { branch: current }),
-      // Undefined on either side means there is nothing to compare — a
-      // repository with no commits has nothing unpushed.
-      hasUnpushedCommits: localHead !== undefined && localHead !== mirrored,
+      branch: current,
+      hasUnpushedCommits,
+      // Counted only when there is something to count. The comparison above is
+      // two oids; the count is a log walk, and paying for it on every edit to
+      // learn "zero" would be the expensive way to say nothing.
+      unpushed: hasUnpushedCommits ? await countUnpushed(workspaceId, repositoryId, current) : 0,
     });
   };
 
@@ -252,9 +319,21 @@ export const bindRepository = (
    * `openWorkingCopy` already did and the only thing it was ever for.
    */
   const ready = enqueue(async () => {
-    await openWorkingCopy(workspaceId, repositoryId, branch, [
-      { path: designPath, text: home.text },
-    ]);
+    await openWorkingCopy(workspaceId, repositoryId, openedAt, {
+      sha: home.headSha,
+      files: [{ path: designPath, text: home.text }],
+    });
+
+    /*
+     * The parent for the next push comes off the REPOSITORY, not off the page.
+     *
+     * `home.headSha` is what the branch is at right now; the record here is
+     * what this copy last built on. When they differ the branch moved while
+     * these commits were being made, and a push must be refused rather than
+     * built on a commit whose content nobody here has seen. Reading the page's
+     * value instead is how a replay would quietly overwrite somebody's work.
+     */
+    at.basedOn = (await readRemoteSha(workspaceId, repositoryId, openedAt)) ?? home.headSha;
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
     if (onDisk === designText()) {
@@ -279,6 +358,80 @@ export const bindRepository = (
     });
   });
 
+  /**
+   * Replay every commit the remote has not seen, onto the commit it is at.
+   *
+   * **The whole list, not the tip.** Sending the current document as one commit
+   * was indistinguishable from replay only while every push succeeded: the
+   * moment one failed, two local commits shared one push and the first one's
+   * message was gone. `docs/MILESTONE-33.md`
+   *
+   * The branch is `at.branch` — where HEAD is — rather than the one the design
+   * was opened at, which is the defect this phase exists to fix.
+   *
+   * **The last commit that LANDED is what gets marked**, not the last one sent.
+   * A partial push is a real state here: replay stops at the first refusal and
+   * the remote keeps the prefix, so the next attempt resumes from what arrived
+   * rather than sending it all again.
+   */
+  const sendUnpushed = async () => {
+    const target = at.branch;
+    const work = await readUnpushed(workspaceId, repositoryId, target);
+
+    if (work.kind === "none") {
+      await refresh();
+      return;
+    }
+
+    if (work.kind === "no-base") {
+      publish({
+        lastPush: "unreachable",
+        failure: `This branch has no record of where ${target} begins on the remote.`,
+      });
+      return;
+    }
+
+    publish({ isPushing: true });
+
+    const answer = await pushCommits(
+      {
+        gitProvider: home.gitProvider,
+        host: home.host,
+        projectPath: home.projectPath,
+        branch: target,
+      },
+      work.commits.map((each) => ({
+        localOid: each.oid,
+        message: each.message,
+        files: each.files,
+        deletions: each.deletions,
+      })),
+      work.parentSha,
+    );
+
+    if (!answer.success) {
+      publish({ isPushing: false, lastPush: "unreachable", failure: answer.message });
+      return;
+    }
+
+    const result = answer.data;
+    const arrived = result.landed.at(-1);
+    if (arrived) {
+      await markPushed(workspaceId, repositoryId, target, arrived.localOid, arrived.sha);
+    }
+
+    publish({
+      isPushing: false,
+      lastPush: toPushStatus(result),
+      failure: result.kind === "pushed" ? undefined : describeCommitFailure(result.reason),
+      // Only the branch the design was opened at answers the question
+      // `basedOn` is asked: whether the head a refresh brought is newer than
+      // what this client has. A push to a side branch says nothing about it.
+      ...(arrived && target === openedAt ? { basedOn: arrived.sha } : {}),
+    });
+    await refresh();
+  };
+
   return {
     ready,
 
@@ -295,45 +448,12 @@ export const bindRepository = (
       if (oid === undefined) return;
 
       await refresh();
-      publish({ isPushing: true });
+      await sendUnpushed();
+    },
 
-      const state = store.getState();
-      const answer = await commitDesign(
-        {
-          gitProvider: home.gitProvider,
-          host: home.host,
-          projectPath: home.projectPath,
-          designPath,
-          branch,
-        },
-        state.design,
-        state.workload,
-        at.basedOn,
-        message,
-      );
-
-      if (!answer.success) {
-        publish({ isPushing: false, lastPush: "unreachable", failure: answer.message });
-        return;
-      }
-
-      const outcome = answer.data;
-      if (outcome.kind === "committed") {
-        // The remote holds this local commit's CONTENT under a different sha —
-        // a push replays through the REST API rather than git's wire protocol,
-        // so the shas cannot match and nothing compares them.
-        await markPushed(workspaceId, repositoryId, branch, oid);
-      }
-
-      publish({
-        isPushing: false,
-        lastPush: toPushStatus(outcome),
-        failure: describeCommitFailure(outcome),
-        // The union already says whether there is a new head; a separate
-        // `sha` field beside it was a second place to read the same fact.
-        ...(outcome.kind === "committed" ? { basedOn: outcome.sha } : {}),
-      });
-      await refresh();
+    async push() {
+      await ready;
+      await sendUnpushed();
     },
 
     bundle: async () => {

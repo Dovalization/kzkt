@@ -7,9 +7,9 @@ import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const commitDesign = vi.fn();
+const pushCommits = vi.fn();
 vi.mock("@/app/repositories/actions", () => ({
-  commitDesign: (...args: unknown[]) => commitDesign(...args),
+  pushCommits: (...args: unknown[]) => pushCommits(...args),
 }));
 
 import { bindRepository, workingCopyId } from "@/components/canvas/repository-binding";
@@ -43,7 +43,22 @@ const HOME = {
   author: { name: "Ada", email: "ada@example.com" },
 };
 
-const pushed = { kind: "committed" as const, sha: "bbbbbbb" };
+/** Every commit landed, under a sha the remote chose. */
+const allLanded = (commits: unknown) => ({
+  success: true,
+  data: {
+    kind: "pushed",
+    landed: (commits as { localOid: string }[]).map((each, index) => ({
+      localOid: each.localOid,
+      sha: `bbbbbb${(index + 1).toString()}`,
+    })),
+  },
+});
+
+/** What `pushCommits` was told to send, on its last call. */
+const sent = () =>
+  (pushCommits.mock.calls.at(-1)?.[1] ?? []) as { localOid: string; message: string }[];
+const targetBranch = () => (pushCommits.mock.calls.at(-1)?.[0] as { branch: string }).branch;
 
 /**
  * A design, and the file a repository would hold for it.
@@ -76,8 +91,8 @@ const bound = async () => {
 
 describe("binding a design to its repository", () => {
   beforeEach(() => {
-    commitDesign.mockReset();
-    commitDesign.mockResolvedValue({ success: true, data: pushed });
+    pushCommits.mockReset();
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
   });
 
   it("writes the working tree without committing anything", async () => {
@@ -88,7 +103,7 @@ describe("binding a design to its repository", () => {
 
     // The whole phase, in one assertion: an edit reached the disk and no commit
     // was made, and nothing was scheduled to make one.
-    expect(commitDesign).not.toHaveBeenCalled();
+    expect(pushCommits).not.toHaveBeenCalled();
     expect(seen.at(-1)?.changes).toEqual([{ path: HOME.designPath, kind: "modified" }]);
   });
 
@@ -102,15 +117,15 @@ describe("binding a design to its repository", () => {
     // The predecessor's shipped bug was the mirror of this: a commit that
     // LANDED reported as dirty, because the snapshot was computed one step
     // before the fact it described.
-    expect(commitDesign).toHaveBeenCalledOnce();
+    expect(pushCommits).toHaveBeenCalledOnce();
     expect(seen.at(-1)?.state).toBe("saved");
     expect(seen.at(-1)?.changes).toEqual([]);
   });
 
   it("says the work is only on this device when the push fails", async () => {
-    commitDesign.mockResolvedValue({
+    pushCommits.mockResolvedValue({
       success: true,
-      data: { kind: "failed", reason: "network" },
+      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
     });
 
     const { store, binding, seen, nodeId } = await bound();
@@ -132,7 +147,7 @@ describe("binding a design to its repository", () => {
 
     // An empty commit is not a thing a person meant to make, and pushing one
     // would spend a request saying so.
-    expect(commitDesign).not.toHaveBeenCalled();
+    expect(pushCommits).not.toHaveBeenCalled();
   });
 
   it("carries the message somebody wrote, rather than drafting one", async () => {
@@ -144,23 +159,110 @@ describe("binding a design to its repository", () => {
 
     // `wip: 2 changes` was the fallback when commits happened on a timer and
     // nobody was there to name them. Nothing generates a message any more — and
-    // the command log went with it: `commitDesign` took the history ONLY to
+    // the command log went with it: the write path took the history ONLY to
     // draft that fallback, so deleting the fallback made the parameter
     // unreachable and the compiler said so.
-    expect(commitDesign).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.anything(),
-      HOME.headSha,
+    expect(sent().map((each) => each.message)).toEqual(["raise checkout capacity"]);
+  });
+});
+
+/**
+ * The four defects Phase 32 left behind, each asserted where it lived.
+ *
+ * Written against the SYMPTOM rather than the mechanism — the branch a push
+ * targets, the number of times it can be attempted, the messages that arrive —
+ * because every one of these passed a green suite while being wrong.
+ */
+describe("pushing", () => {
+  beforeEach(() => {
+    pushCommits.mockReset();
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+  });
+
+  it("goes to the branch HEAD is on, never the one the design was opened at", async () => {
+    const { store, binding, seen, nodeId } = await bound();
+    await binding.startBranch("sale-prep");
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 6 }, "scaled it to 6");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await binding.commit("raise capacity for the sale");
+
+    /*
+     * Defect 1, and the reason it is asserted directly: this used to succeed
+     * against `main` with no error at all, because the parent sha had not
+     * moved. Work somebody deliberately kept off the default branch landed on
+     * it. A test that only checked the happy path would pass over that.
+     */
+    expect(targetBranch()).toBe("sale-prep");
+    expect(seen.at(-1)?.branch).toBe("sale-prep");
+  });
+
+  it("can be retried after a failure, without inventing an edit", async () => {
+    pushCommits.mockResolvedValue({
+      success: true,
+      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
+    });
+
+    const { store, binding, seen, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 7 }, "scaled it to 7");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+    expect(seen.at(-1)?.state).toBe("unreachable");
+
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    await binding.push();
+
+    // Defect 2: `commit` was the only caller of the write path and returns
+    // early when there is nothing to commit, so the one state the risk section
+    // is about had no action attached to it.
+    expect(seen.at(-1)?.state).toBe("saved");
+  });
+
+  it("sends every commit the remote has not seen, under its own message", async () => {
+    pushCommits.mockResolvedValue({
+      success: true,
+      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
+    });
+
+    const { store, binding, seen, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 2 }, "scaled it to 2");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("raise checkout capacity");
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 3 }, "scaled it to 3");
+    await vi.waitFor(() => expect(seen.at(-1)?.changes).toHaveLength(1));
+
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    await binding.commit("and again for the sale");
+
+    // Defect 3: the predecessor sent the current document as ONE commit, so
+    // the first of these would have arrived labelled with the second's words.
+    expect(sent().map((each) => each.message)).toEqual([
       "raise checkout capacity",
-    );
+      "and again for the sale",
+    ]);
+  });
+
+  it("resumes from what landed rather than sending it all again", async () => {
+    const { store, binding, seen, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 2 }, "scaled it to 2");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("first");
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 3 }, "scaled it to 3");
+    await vi.waitFor(() => expect(seen.at(-1)?.changes).toHaveLength(1));
+    await binding.commit("second");
+
+    // A partial push is a real state, so what already arrived must not be
+    // offered again — the remote would take it twice.
+    expect(sent().map((each) => each.message)).toEqual(["second"]);
   });
 });
 
 describe("reopening a design that has uncommitted work", () => {
   beforeEach(() => {
-    commitDesign.mockReset();
-    commitDesign.mockResolvedValue({ success: true, data: pushed });
+    pushCommits.mockReset();
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
   });
 
   it("keeps the working tree rather than writing the remote's copy over it", async () => {

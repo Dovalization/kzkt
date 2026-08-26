@@ -1,20 +1,20 @@
 "use server";
 
-import { Design } from "kzkt/design/design";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload, WorkloadInput } from "kzkt/simulation/workload";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { connectionKey } from "@/git-provider/identity";
 import { describeCommitFailure } from "@/git-provider/port";
+import { replayCommits } from "@/git-provider/push";
 import { Repository } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
-import { designFile } from "@/git-provider/storage/write-design";
+import { canonicalDesignFile, designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { CommitResult } from "@/git-provider/port";
+import type { PushResult, ReplayCommit } from "@/git-provider/push";
 import type { Result } from "@/shared/utils/result";
 
 /**
@@ -69,50 +69,63 @@ async function openRepository(target: Target) {
 }
 
 /**
- * One commit carrying the whole design.
+ * One commit, as a client may describe it.
  *
- * **Not a diff.** The file is rewritten from the in-memory document every time,
- * because the format is deterministic — `canonicalDesignForm` plus
- * `format/text.ts`'s pinned emission — so an unchanged design produces a
- * byte-identical file and git stores no change. Computing a minimal edit would
- * be work to produce the same commit.
+ * **Parsed rather than trusted, and the design is parsed rather than the
+ * bytes.** A Server Action is a public endpoint and this one turns its argument
+ * into content in somebody's repository, so the text is read as a design and
+ * written back out canonically — which is what stops anything that is not a
+ * design reaching a repository through here, and costs nothing, because the
+ * client produced those bytes with the same emitter.
  */
-export async function commitDesign(
+const ReplayRequest = z.object({
+  localOid: z.string().min(1),
+  message: z.string().min(1),
+  files: z.array(z.object({ path: z.string().min(1), text: z.string() })).min(1),
+  deletions: z.array(z.string().min(1)),
+});
+
+/**
+ * Every local commit the remote has not seen, in order.
+ *
+ * **Replaces `commitDesign`, which pushed the current document as one commit.**
+ * That was indistinguishable from replay only while every push succeeded: the
+ * moment one failed, two local commits shared one push and the first one's
+ * message was gone. `docs/MILESTONE-33.md`.
+ *
+ * The whole replay runs here rather than one round trip per commit. The loop is
+ * the same either way; doing it on the server keeps N network hops off the
+ * client and puts the rate-limit answer next to the thing that provoked it.
+ */
+export async function pushCommits(
   target: unknown,
-  design: unknown,
-  workload: unknown,
+  commits: unknown,
   parentSha: string,
-  message: string,
-): Promise<Result<CommitResult>> {
+): Promise<Result<PushResult>> {
   const parsed = Target.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 
   const found = await openRepository(parsed.data);
   if (!found) return unauthorized();
 
-  /*
-   * Parsed rather than trusted, even though the client that sent it is ours: a
-   * Server Action is a public endpoint, and this one turns its argument into
-   * bytes in somebody's repository.
-   */
-  const checkedDesign = Design.safeParse(design);
-  const checkedWorkload = WorkloadInput.safeParse(workload);
-  if (!checkedDesign.success || !checkedWorkload.success) {
-    return fail("That design could not be written.", 400);
-  }
+  const replay = z.array(ReplayRequest).min(1).safeParse(commits);
+  if (!replay.success) return fail("Those commits could not be read.", 400);
 
   /*
-   * The provider's answer, unwrapped. It used to be `{ result, sha }` — and the
-   * `sha` was `result.kind === "committed" ? result.sha : undefined`, which the
-   * union already says. A field derived from the value beside it is a second
-   * place for the same fact to be read from, and one of them eventually drifts.
+   * Every file re-emitted from what it parses as, and the whole push refused if
+   * any of them is not a design. Partly refusing would push a history with a
+   * hole in it.
    */
+  const canonical = replay.data.map((each): ReplayCommit | undefined => {
+    const files = each.files.map((file) => canonicalDesignFile(file.path, file.text));
+    const written = files.filter((file) => file !== undefined);
+    return written.length === files.length ? { ...each, files: written } : undefined;
+  });
+  const sendable = canonical.filter((each) => each !== undefined);
+  if (sendable.length !== canonical.length) return fail("That design could not be written.", 400);
+
   return succeed(
-    await found.port.writeCommit(found.repository, parsed.data.branch, {
-      parentSha,
-      files: [designFile(parsed.data.designPath, checkedDesign.data, checkedWorkload.data)],
-      message,
-    }),
+    await replayCommits(found.port, found.repository, parsed.data.branch, sendable, parentSha),
   );
 }
 

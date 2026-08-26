@@ -50,6 +50,13 @@ export interface BoundRepository {
   snapshot: LocalRepositorySnapshot;
   /** Commit the working tree and push it, with a message somebody wrote. */
   commit: (message: string) => Promise<void>;
+  /**
+   * Send every commit the remote has not seen.
+   *
+   * Separate from `commit` so that work already committed has an action of its
+   * own: a push that failed used to be retriable only by making another edit.
+   */
+  push: () => Promise<void>;
   /** This repository as a `git clone`-able file, or nothing before the first commit. */
   bundle: () => Promise<Uint8Array | undefined>;
   /** Move to an existing branch, rewriting the working tree to match it. */
@@ -57,7 +64,6 @@ export interface BoundRepository {
   /** Start a branch here and move onto it, carrying uncommitted work along. */
   startBranch: (name: string) => Promise<void>;
   draftMessage: () => DraftMessage;
-  branch: string;
 }
 
 const BoundRepositoryContext = createContext<BoundRepository | null>(null);
@@ -429,12 +435,15 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     ? {
         snapshot: repositoryAt,
         commit: async (message) => binding.current?.commit(message),
+        push: async () => await binding.current?.push(),
         bundle: async () => await binding.current?.bundle(),
         switchTo: async (name) => await binding.current?.switchTo(name),
         startBranch: async (name) => await binding.current?.startBranch(name),
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
-        branch: home.branch,
+        // No `branch` beside the snapshot's. It was `home.branch` — the one the
+        // design was OPENED at — so a component reading it after a checkout
+        // named the wrong branch, which is defect 1 wearing a second hat.
       }
     : null;
 

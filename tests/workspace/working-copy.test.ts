@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
-import { openWorkingCopy, readRemoteBase } from "@/workspace/storage/working-copy";
+import { openWorkingCopy, readRemoteBase, readRemoteSha } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -17,6 +17,10 @@ import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 const BRANCH = "main";
 const DESIGN = "systems/checkout.design.yaml";
 const REMOTE_TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
+const REMOTE_SHA = "ffffff1";
+
+/** The remote's branch as the server read it: a commit, and what it holds. */
+const REMOTE = { sha: REMOTE_SHA, files: [{ path: DESIGN, text: REMOTE_TEXT }] };
 
 const freshWorkspace = (): string =>
   (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
@@ -25,9 +29,7 @@ describe("opening a working copy of a remote design", () => {
   it("writes the remote's files and one commit that says so", async () => {
     const workspace = freshWorkspace();
 
-    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
-      { path: DESIGN, text: REMOTE_TEXT },
-    ]);
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     expect(created).toBe(true);
     expect(await readFile(workspace, "designs", DESIGN)).toBe(REMOTE_TEXT);
@@ -37,7 +39,7 @@ describe("opening a working copy of a remote design", () => {
   it("leaves a clean tree, so opening a design shows no phantom diff", async () => {
     const workspace = freshWorkspace();
 
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     // The blob has to hash to what the remote holds. Re-serialising the model
     // instead would surface every formatting difference as a change nobody made.
@@ -46,7 +48,7 @@ describe("opening a working copy of a remote design", () => {
 
   it("does not attribute the snapshot to a person", async () => {
     const workspace = freshWorkspace();
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     const [snapshot] = await commits(workspace, "designs");
 
@@ -57,16 +59,28 @@ describe("opening a working copy of a remote design", () => {
 
   it("records what the remote was believed to hold", async () => {
     const workspace = freshWorkspace();
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     const [snapshot] = await commits(workspace, "designs");
 
     expect(await readRemoteBase(workspace, "designs", BRANCH)).toBe(snapshot?.oid);
   });
 
+  it("records what the remote calls that commit, beside what we call it", async () => {
+    const workspace = freshWorkspace();
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
+
+    const [snapshot] = await commits(workspace, "designs");
+
+    // Two names for one commit, and neither answers the other's question: the
+    // oid is the boundary of what is unpushed, the sha is what a push builds on.
+    expect(await readRemoteBase(workspace, "designs", BRANCH)).toBe(snapshot?.oid);
+    expect(await readRemoteSha(workspace, "designs", BRANCH)).toBe(REMOTE_SHA);
+  });
+
   it("has no remote-tracking ref for a branch it never snapshotted", async () => {
     const workspace = freshWorkspace();
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     expect(await readRemoteBase(workspace, "designs", "other")).toBeUndefined();
   });
@@ -75,12 +89,10 @@ describe("opening a working copy of a remote design", () => {
 describe("opening a design that already has a working tree", () => {
   it("keeps uncommitted work rather than overwriting it", async () => {
     const workspace = freshWorkspace();
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
     await writeFile(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Edited\n");
 
-    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
-      { path: DESIGN, text: REMOTE_TEXT },
-    ]);
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     // The whole reason this is idempotent: a second open must not throw away
     // an edit somebody made and has not committed.
@@ -93,20 +105,40 @@ describe("opening a design that already has a working tree", () => {
 
   it("does not overwrite the working tree when the remote has moved on", async () => {
     const workspace = freshWorkspace();
-    await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
     await writeFile(workspace, "designs", DESIGN, "schema: sdc/design@2\ntitle: Mine\n");
 
     // Somebody else committed to the remote in the meantime, so `openWorkingCopy`
     // is handed different bytes than last time. The local copy is the one being
     // worked in and stays — reconciling the two is push and pull, Phase 33.
-    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, [
-      { path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" },
-    ]);
+    const { created } = await openWorkingCopy(workspace, "designs", BRANCH, {
+      sha: "ffffff2",
+      files: [{ path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" }],
+    });
 
     expect(created).toBe(false);
     expect(await readFile(workspace, "designs", DESIGN)).toBe(
       "schema: sdc/design@2\ntitle: Mine\n",
     );
     expect(await commits(workspace, "designs")).toHaveLength(1);
+  });
+
+  it("keeps the sha this copy forked from, rather than adopting the newer one", async () => {
+    const workspace = freshWorkspace();
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
+
+    await openWorkingCopy(workspace, "designs", BRANCH, {
+      sha: "ffffff2",
+      files: [{ path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" }],
+    });
+
+    /*
+     * The safety property behind the whole push path. This copy's commits were
+     * built on `ffffff1`; recording `ffffff2` because the page happened to see
+     * it would let a replay build them on a stranger's work and undo it. Left
+     * alone, the provider answers `stale` and the branch having moved is
+     * discovered by the write being refused.
+     */
+    expect(await readRemoteSha(workspace, "designs", BRANCH)).toBe(REMOTE_SHA);
   });
 });

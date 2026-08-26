@@ -115,10 +115,11 @@ export function RepositoryIndicator() {
    */
   const [draft, setDraft] = useState<DraftMessage | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
+  const [isPushing, setIsPushing] = useState(false);
 
   if (!repository) return null;
 
-  const { state, failure, changes, branches, branch } = repository.snapshot;
+  const { state, failure, changes, branches, branch, unpushed } = repository.snapshot;
 
   /**
    * Hand the bundle over as a file.
@@ -155,7 +156,7 @@ export function RepositoryIndicator() {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${repository.branch}.bundle`;
+      link.download = `${branch}.bundle`;
       link.click();
       URL.revokeObjectURL(url);
     });
@@ -183,6 +184,25 @@ export function RepositoryIndicator() {
     }
   };
 
+  /**
+   * Send what is already committed, without asking for a message.
+   *
+   * The action that had nowhere to be until now: committing was the only caller
+   * of the write path, and it returns early when there is nothing to commit —
+   * so a push that failed could be retried only by inventing an edit.
+   */
+  const onPush = () => {
+    setIsPushing(true);
+    void repository
+      .push()
+      .catch(() => {
+        toast.add({ title: "That push could not be made" });
+      })
+      .finally(() => {
+        setIsPushing(false);
+      });
+  };
+
   return (
     <Popover open={draft !== null} onOpenChange={toggle}>
       <PopoverTrigger
@@ -193,7 +213,7 @@ export function RepositoryIndicator() {
             // The branch is on the control rather than beside it: it is the
             // answer to "committed WHERE", which is the question somebody has
             // the moment they notice this is not Postgres.
-            aria-label={`${LABEL[state]} — ${repository.branch}`}
+            aria-label={`${LABEL[state]} — ${branch}`}
           />
         }
       >
@@ -312,6 +332,32 @@ export function RepositoryIndicator() {
         <Button size="sm" onClick={onCommit} isPending={isCommitting} pendingLabel="Committing…">
           Commit
         </Button>
+
+        {/*
+          Offered only when there is something committed that has not travelled.
+
+          It is not a second way to do what the button above already does —
+          `Commit` commits AND pushes, deliberately, because a local commit
+          nobody pushed is work that lives in one browser. This is the other
+          half of that: work that is already committed and did not get there.
+        */}
+        {unpushed > 0 && (
+          <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onPush}
+              isPending={isPushing}
+              pendingLabel="Pushing…"
+            >
+              Push {unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`}
+            </Button>
+            <p className="text-xs leading-snug text-muted-foreground">
+              {unpushed === 1 ? "One commit is" : `${unpushed.toString()} commits are`} here and
+              nowhere else. A browser can clear its storage.
+            </p>
+          </div>
+        )}
 
         {/*
           A branch carries uncommitted work with it, which is what somebody

@@ -90,25 +90,31 @@ export const readFile = async (
 };
 
 /**
- * What the last commit holds: path to blob oid.
+ * What a commit holds: path to blob oid.
  *
  * Walked with `TREE` alone rather than alongside `WORKDIR`. A union walk over
  * both descends into `.git` — which `statusMatrix` filters out and raw `walk`
  * does not — and the TREE walker then rejects it as an unsafe path. A committed
  * tree cannot contain `.git`, so walking this side by itself has no such case.
  *
- * Empty for a repository with no commits, which is not an error.
+ * Empty for a ref that resolves to nothing, which is not an error: a repository
+ * with no commits holds no files, and so does a commit that is not there.
+ *
+ * Exported because `push.ts` asks the same question of two commits at once —
+ * what a commit changed is its blobs against its parent's, which is this map
+ * twice and `toChanges` between them.
  */
-const committedBlobs = async (
+export const blobsAt = async (
   workspaceId: string,
   id: RepositoryId,
+  ref: string,
 ): Promise<Map<string, string>> => {
   const { TREE, walk } = await git();
 
   const entries = (await walk({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
-    trees: [TREE({ ref: "HEAD" })],
+    trees: [TREE({ ref })],
     map: async (path, nodes) => {
       const [entry = null] = nodes ?? [];
       if (path === "." || entry === null || (await entry.type()) !== "blob") return undefined;
@@ -178,7 +184,7 @@ const workingBlobs = async (
  */
 export const changes = async (workspaceId: string, id: RepositoryId): Promise<FileChange[]> => {
   const [committed, working] = await Promise.all([
-    committedBlobs(workspaceId, id),
+    blobsAt(workspaceId, id, "HEAD"),
     workingBlobs(workspaceId, id),
   ]);
 

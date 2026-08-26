@@ -71,6 +71,20 @@ export const commit = async (
 };
 
 /**
+ * A commit message as somebody wrote it, from the way git stores one.
+ *
+ * Git normalises a message on the way in — trailing whitespace stripped, then
+ * exactly one newline — so the newline at the end is storage rather than
+ * content. Exported because it is a fact about git's format and two readers
+ * need it: the log, and the replay that has to send each commit's own message
+ * to a provider. One of them getting it wrong would put a stray blank line at
+ * the end of somebody's commit on GitHub.
+ *
+ * Exactly one, rather than `trimEnd`, because that is exactly what git added.
+ */
+export const toAuthoredMessage = (stored: string): string => stored.replace(/\n$/, "");
+
+/**
  * The log, newest first.
  *
  * `commits` rather than `log`, which was the first name because `const log =
@@ -100,7 +114,7 @@ export const commits = async (
 
   return entries.map((entry) => ({
     oid: entry.oid,
-    message: entry.commit.message,
+    message: toAuthoredMessage(entry.commit.message),
     author: { name: entry.commit.author.name, email: entry.commit.author.email },
     timestamp: entry.commit.author.timestamp,
   }));

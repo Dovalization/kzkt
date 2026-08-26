@@ -1,6 +1,7 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit as makeCommit } from "@/workspace/storage/history";
+import { inheritRemoteTracking } from "@/workspace/storage/working-copy";
 import { git, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -52,12 +53,22 @@ export const listBranches = async (workspaceId: string, id: RepositoryId): Promi
  * `checkout: true` rather than a separate call: branching without moving is a
  * thing git can do and nothing in this product wants — you branch because you
  * are about to work somewhere else.
+ *
+ * **It inherits the source branch's remote-tracking pair, and that is what
+ * makes its first push small.** A new branch with no boundary would have every
+ * commit in its history counted as unpushed — the snapshot commit included —
+ * so pushing it would replay the whole thing onto a remote that already has all
+ * but the last few. Inheriting says what is true: the remote holds everything
+ * up to the fork, under the name the source branch was last pushed at, and only
+ * the work done since has to travel.
  */
 export const createBranch = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,
 ): Promise<void> => {
+  const from = await readCurrentBranch(workspaceId, id);
+
   const { branch } = await git();
   await branch({
     fs: workspaceFilesystem(workspaceId),
@@ -65,6 +76,8 @@ export const createBranch = async (
     ref: name,
     checkout: true,
   });
+
+  if (from !== undefined) await inheritRemoteTracking(workspaceId, id, from, name);
 };
 
 /**
