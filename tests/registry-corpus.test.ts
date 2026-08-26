@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 /**
  * The registry files are the test corpus, so they have to stay valid.
  *
- * Shape is no longer asserted here — `ComponentDef` is a Zod schema, so a file
+ * Shape is no longer asserted here — `ComponentDefinition` is a Zod schema, so a file
  * that does not match cannot be loaded at all and this suite fails at the call.
  * What is left is what a schema cannot say: that the corpus exists, that ids are
  * unique across files, and that the failure paths produce a message a
@@ -38,7 +38,7 @@ describe("registry/components", () => {
   });
 
   it("keeps every affecting param inside the domain of the field it feeds", () => {
-    // `ComponentDef` already rejects this at load, so the corpus cannot
+    // `ComponentDefinition` already rejects this at load, so the corpus cannot
     // currently violate it — the value here is that the assertion is stated
     // over the real corpus rather than only over a broken fixture, and it
     // fails loudly if the check is ever weakened or removed. `keySkew` was

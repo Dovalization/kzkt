@@ -7,7 +7,7 @@
  * than stylistic — and they keep exact optionals, which `z.infer` would widen.
  */
 
-import type { WorkloadSpec } from "./workload";
+import type { Workload } from "./workload";
 import type { Design } from "kzkt/design/design";
 import type { NodeStatus, Unit } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -25,7 +25,7 @@ import type { Severity } from "kzkt/registry/rule";
  */
 export interface SolveInput {
   design: Design;
-  workload: WorkloadSpec;
+  workload: Workload;
   registryVersion: string;
   /** Traffic slider. Multiplies workload.rps. */
   trafficFactor?: number;

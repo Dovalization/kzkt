@@ -18,12 +18,12 @@ import { Readout } from "./readout";
 import { STATUS_LABEL } from "./status";
 
 import type { NodeInstance } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
 
 interface NodePanelProps {
   node: NodeInstance;
-  component: ComponentDef;
+  component: ComponentDefinition;
   state: NodeState | undefined;
 }
 

@@ -2,7 +2,7 @@ import { portAnchors } from "./port-geometry";
 
 import type { Point, WorldRect } from "./projection";
 import type { Edge } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Where an edge runs, on the ground.
@@ -23,7 +23,7 @@ import type { ComponentDef } from "kzkt/registry/component";
  */
 export function edgeAnchorPoint(
   position: Point,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   side: "in" | "out",
   portKey: string | undefined,
 ): Point {
@@ -38,7 +38,7 @@ export function edgeAnchorPoint(
 /** One end of an edge: where its node sits, and what kind of node it is. */
 export interface EdgeEndpoint {
   position: Point;
-  component: ComponentDef | undefined;
+  component: ComponentDefinition | undefined;
 }
 
 /**

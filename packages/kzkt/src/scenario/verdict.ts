@@ -4,7 +4,7 @@ import { type Attempt, solveInputOf } from "./attempt";
 import { gradeSlos, type SloReading } from "./slo";
 
 import type { Scenario } from "./scenario";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * What a submitted attempt scored, and what the one before it scored.
@@ -41,7 +41,7 @@ const gradeAttempt = (
   attempt: Attempt,
   ordinal: number,
   scenario: Scenario,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   costRate: number | undefined,
 ): AttemptVerdict => {
   const solution = solve(solveInputOf(attempt), { components });
@@ -71,7 +71,7 @@ const gradeAttempt = (
 export function verdictFor(
   attempts: readonly Attempt[],
   scenario: Scenario,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   costRate?: number,
 ): Verdict | undefined {
   const latest = attempts.at(-1);

@@ -85,7 +85,7 @@ derivation      the equation behind a number, emitted per node
 scenario        a problem statement with a workload and SLOs
 ```
 
-`component` means a `ComponentDef`, never a React component — say "React component" when that is what is meant, because this file is full of both.
+`component` means a `ComponentDefinition`, never a React component — say "React component" when that is what is meant, because this file is full of both.
 
 Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known.
 

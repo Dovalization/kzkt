@@ -18,7 +18,7 @@ export { fromDesignDocument, toDesignDocument, workloadFrom } from "./design/for
 export { FormatError, UnsupportedVersionError } from "./design/format/errors";
 export { parseDesignText, toDesignText } from "./design/format/text";
 export { findIntegrityProblems } from "./design/integrity";
-export type { ComponentDef } from "./registry/component";
+export type { ComponentDefinition } from "./registry/component";
 export {
   COMPONENT_REGISTRY,
   REGISTRY_VERSION,
@@ -31,4 +31,4 @@ export type { Finding, FindingSubject, SolveInput, SolveResult } from "./simulat
 export { ruleContext } from "./simulation/rules/context";
 export { collectFindings } from "./simulation/rules/findings-pipeline";
 export { solve } from "./simulation/solver";
-export { WorkloadSpec } from "./simulation/workload";
+export { Workload } from "./simulation/workload";

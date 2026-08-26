@@ -6,9 +6,9 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 const REGISTRY = loadComponentRegistry();
 const components = { components: REGISTRY };
@@ -211,7 +211,7 @@ describe("saturation", () => {
     // congestion they see runs on the SERVED rate — which cannot exceed the
     // shed threshold. A shedder with no declared queue plateaus at
     // 1/(1 − shedAbove), not at the display clamp: 0.8 → 5×, exactly.
-    const shedder: ComponentDef = {
+    const shedder: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.shedder",
       name: "Shedder",
@@ -257,7 +257,7 @@ describe("saturation", () => {
     // BURST; against a persistent excess it fills and the reject rate settles
     // at λ − μ, which is exactly what this computes. There are no bursts here
     // by construction — `solve()` is a fixed point, not a trace.
-    const buffered: ComponentDef = {
+    const buffered: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.buffered",
       name: "Buffered",
@@ -603,7 +603,7 @@ describe("a cache on the read path", () => {
     // segment would have been absorbed at the read hit rate, and the rule
     // that quotes that line would have fired on a board whose numbers
     // contradicted it.
-    const halfWrites: WorkloadSpec = {
+    const halfWrites: Workload = {
       rps: 2000,
       segments: [
         { id: "read", label: "Reads", source: "client", rate: { share: 0.5 } },
@@ -622,7 +622,7 @@ describe("a cache on the read path", () => {
   it("still absorbs a segment that declares no kind", () => {
     // The default that keeps every workload written before `kind` existed
     // meaning exactly what it meant. Absent is read, not unknown.
-    const untyped: WorkloadSpec = {
+    const untyped: Workload = {
       rps: 2000,
       segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
@@ -749,7 +749,7 @@ describe("derivations", () => {
 });
 
 describe("a cache in front of the store", () => {
-  const cache: ComponentDef = {
+  const cache: ComponentDefinition = {
     schema: "sdc/component@1",
     id: "cache.test",
     name: "Cache",
@@ -1231,7 +1231,7 @@ describe("param overrides", () => {
     const dbDefault = REGISTRY.get("storage.nosql");
     if (!dbDefault) throw new Error("storage.nosql should be in the registry");
 
-    const registryEdited: ComponentDef = {
+    const registryEdited: ComponentDefinition = {
       ...dbDefault,
       capacity: {
         ...dbDefault.capacity,
@@ -1513,7 +1513,7 @@ describe("writes do not scale with read replicas", () => {
     ],
   });
 
-  const readsAndWrites = (totalRps: number, writeShare: number): WorkloadSpec => ({
+  const readsAndWrites = (totalRps: number, writeShare: number): Workload => ({
     rps: totalRps,
     segments: [
       {

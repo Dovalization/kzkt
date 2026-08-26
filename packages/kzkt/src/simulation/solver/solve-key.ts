@@ -1,7 +1,7 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
-import type { ComponentDef, RegistrySnapshot } from "kzkt/registry/component";
+import type { ComponentDefinition, RegistrySnapshot } from "kzkt/registry/component";
 import type { SolveInput } from "kzkt/simulation/output";
 
 /**
@@ -40,7 +40,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  */
 const withoutTextParams = (
   node: NodeInstance,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeInstance => {
   if (!node.params) return node;
 
@@ -57,7 +57,7 @@ const withoutTextParams = (
 
 const solverVisibleDesign = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): Design => {
   const nodes = design.nodes.map((node) => withoutTextParams(node, components));
   return nodes.every((node, index) => node === design.nodes[index]) ? design : { ...design, nodes };
@@ -66,7 +66,7 @@ const solverVisibleDesign = (
 export function solveKey(
   input: SolveInput,
   registrySnapshot: RegistrySnapshot,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string {
   return JSON.stringify({
     design: canonicalDesignForm(solverVisibleDesign(input.design, components)),

@@ -15,7 +15,7 @@
  * instead of a second, SQL-side reimplementation of the same transform.
  *
  * `workload.classes`→`segments` never changes a design's content hash —
- * `WorkloadSpec` is a sibling of `Design`, excluded from the canonical form
+ * `Workload` is a sibling of `Design`, excluded from the canonical form
  * entirely (invariant 4). The `byClass`→`bySegment` rename genuinely does,
  * for any edge that ever had a real per-segment override (a plain scalar
  * edge is unaffected) — so this script recomputes and rewrites
@@ -41,7 +41,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@prisma/client";
 
 import { Design } from "../packages/kzkt/src/design/design";
-import { WorkloadSpec } from "../packages/kzkt/src/simulation/workload";
+import { Workload } from "../packages/kzkt/src/simulation/workload";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,7 +111,7 @@ export interface MigrationPlan {
   designChanged: boolean;
   workloadChanged: boolean;
   design: Design;
-  workload: WorkloadSpec | null;
+  workload: Workload | null;
 }
 
 /**
@@ -124,7 +124,7 @@ export async function planMigration(row: DesignRow): Promise<MigrationPlan> {
   const migratedWorkloadJson = row.workload === null ? null : migrateWorkloadJson(row.workload);
 
   const design = Design.parse(migratedDesignJson);
-  const workload = migratedWorkloadJson === null ? null : WorkloadSpec.parse(migratedWorkloadJson);
+  const workload = migratedWorkloadJson === null ? null : Workload.parse(migratedWorkloadJson);
 
   const designChanged = JSON.stringify(migratedDesignJson) !== JSON.stringify(row.design);
   const workloadChanged = JSON.stringify(migratedWorkloadJson) !== JSON.stringify(row.workload);

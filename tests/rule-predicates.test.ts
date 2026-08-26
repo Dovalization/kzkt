@@ -7,12 +7,12 @@ import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { EdgePredicate, NodePredicate } from "kzkt/registry/rule";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 /**
  * The leaves, in isolation. Set algebra belongs to the matcher's own suite.
  *
- * Built on the real registry rather than a hand-rolled `ComponentDef`, because
+ * Built on the real registry rather than a hand-rolled `ComponentDefinition`, because
  * two of the decisions under test are about what the registry says: that an
  * untouched param resolves to its declared default, and that a text param
  * resolves to nothing. A stub component would let both pass while proving
@@ -38,7 +38,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 });
 
 /** Solved for real, so `utilisation` is the number the board would show. */
-const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadSpec) => {
+const contextFor = (subject: Design, trafficFactor = 1, workload?: Workload) => {
   const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return ruleContext(
@@ -107,7 +107,7 @@ describe("matchesNode", () => {
 
   it("reads the archetype through the registry, not off the node", () => {
     // A node stores a component id; only the registry knows what it is. This is
-    // why rules cannot run inside solve(), which never sees a ComponentDef.
+    // why rules cannot run inside solve(), which never sees a ComponentDefinition.
     expect(match("db", { node: { archetype: "datastore" } })).toBe(true);
     expect(match("db", { node: { archetype: "cache" } })).toBe(false);
   });
@@ -546,7 +546,7 @@ describe("matchesEdge", () => {
 });
 
 describe("carriesKind", () => {
-  const READ_WRITE: WorkloadSpec = {
+  const READ_WRITE: Workload = {
     rps: 1000,
     segments: [
       { id: "r", label: "Reads", source: "client", rate: { share: 0.5 } },
@@ -581,7 +581,7 @@ describe("carriesKind", () => {
   });
 
   it("does not match when the workload declares no write segment", () => {
-    const readsOnly: WorkloadSpec = {
+    const readsOnly: Workload = {
       rps: 1000,
       segments: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
     };
@@ -592,7 +592,7 @@ describe("carriesKind", () => {
   it("treats a segment with no kind as a read", () => {
     // The default that keeps every workload written before the field meaning
     // what it meant.
-    const untyped: WorkloadSpec = {
+    const untyped: Workload = {
       rps: 1000,
       segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };

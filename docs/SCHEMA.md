@@ -1,6 +1,6 @@
 # System Design Canvas — schema v0.1 (draft)
 
-Four schema files — one header, two very different lives. `ComponentDef`, `Rule` and
+Four schema files — one header, two very different lives. `ComponentDefinition`, `Rule` and
 `Scenario` are **registry entries**: contributors write them, the build validates them,
 and nothing mutates them at runtime. `Design` is **what the user drew**: authored in the
 app, mutated by commands, and the only one of the four with undo, a canonical form and a
@@ -14,12 +14,12 @@ thing the user authors could not keep it.
 
 All plain data, all diffable, none containing renderer state.
 
-| Kind           | What it is                  | Who writes it        |
-| -------------- | --------------------------- | -------------------- |
-| `ComponentDef` | what a block _is_           | contributors         |
-| `Rule`         | a static check              | contributors         |
-| `Scenario`     | a problem + workload + SLOs | contributors         |
-| `Design`       | the system being designed   | the user, in the app |
+| Kind                  | What it is                  | Who writes it        |
+| --------------------- | --------------------------- | -------------------- |
+| `ComponentDefinition` | what a block _is_           | contributors         |
+| `Rule`                | a static check              | contributors         |
+| `Scenario`            | a problem + workload + SLOs | contributors         |
+| `Design`              | the system being designed   | the user, in the app |
 
 The engine hardcodes none of them. Adding Elasticsearch, or "Design Dropbox", or a
 check for unbounded queues, is a pull request against a folder.
@@ -273,7 +273,7 @@ share/content-addressing: resolved — see above.)_
   a no-op on a `sync` edge rather than a rejected one. `docs/MILESTONE-7.md`.
 - **Stream fan-out semantics.** One message to N consumers multiplies load in a way
   `fanout` on a single edge doesn't cleanly express. May need consumer groups.
-- ~~**Registry validator.**~~ Resolved. `ComponentDef` is a Zod schema, and the rules
+- ~~**Registry validator.**~~ Resolved. `ComponentDefinition` is a Zod schema, and the rules
   the shape cannot express — confidence coverage in both directions, and a component
   declaring no ports — are checks on it. They fail at build rather than in CI, so a
   contributor sees them before opening a PR rather than after.

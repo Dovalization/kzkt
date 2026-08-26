@@ -11,7 +11,7 @@ import { components, registryVersion, scenarios } from "./registry";
 import type { Design } from "kzkt/design/design";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 import type { ReactNode } from "react";
 
 /**
@@ -35,7 +35,7 @@ export const scenarioFor = (
  * Takes `scenario` rather than a `Design`, so `SolutionProvider` — which
  * needs one resolved for `useScenario()` anyway — is not paying for a
  * second `scenarioFor` lookup just to ask this question too. Live, not
- * baked in — the same reference-by-id `ComponentDef` and `Rule` already
+ * baked in — the same reference-by-id `ComponentDefinition` and `Rule` already
  * get, resolved fresh every time rather than copied once into the design. A
  * scenario that gets a number corrected reaches every design that ever
  * answered it, the same way fixing a component's `rpsPerReplica` does.
@@ -49,8 +49,8 @@ export const scenarioFor = (
  */
 export const workloadForSolve = (
   scenario: Scenario | undefined,
-  storeWorkload: WorkloadSpec,
-): WorkloadSpec => scenario?.workload ?? storeWorkload;
+  storeWorkload: Workload,
+): Workload => scenario?.workload ?? storeWorkload;
 
 /**
  * The current answer, computed once and shared.

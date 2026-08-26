@@ -19,7 +19,7 @@ import { nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 import type { LucideIcon } from "lucide-react";
@@ -65,7 +65,7 @@ interface IssueGroup {
 const endpointFor = (
   nodeId: string,
   design: Pick<Design, "nodes">,
-  registry: ReadonlyMap<string, ComponentDef>,
+  registry: ReadonlyMap<string, ComponentDefinition>,
 ): SubjectEndpoint => {
   const component = registry.get(nodeById(design, nodeId)?.component ?? "");
 
@@ -80,7 +80,7 @@ const endpointFor = (
 const endpointsFor = (
   subject: FindingSubject,
   design: Pick<Design, "nodes" | "edges">,
-  registry: ReadonlyMap<string, ComponentDef>,
+  registry: ReadonlyMap<string, ComponentDefinition>,
 ): SubjectEndpoint[] => {
   if (subject.kind === "node") return [endpointFor(subject.id, design, registry)];
 

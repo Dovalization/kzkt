@@ -21,7 +21,7 @@ import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -52,7 +52,7 @@ export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
   design: DesignStore;
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
   /**
    * The latest solve result, read lazily.
    *
@@ -143,7 +143,7 @@ export function attachViewportControls({
     toNode: string,
     toPort: string | undefined,
   ) => {
-    // The thing being connected TO decides, per `ComponentDef.inboundEdgeMode`.
+    // The thing being connected TO decides, per `ComponentDefinition.inboundEdgeMode`.
     const target = nodeById(design.getState().design, toNode);
     const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
 

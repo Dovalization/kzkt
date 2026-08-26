@@ -3,7 +3,7 @@
 //
 // Parsed YAML documents, keyed by filename, typed as `unknown` on purpose:
 // these went through the schema at build time, and they go through it again at
-// load time. Typing them as `ComponentDef` here would assert what the runtime
+// load time. Typing them as `ComponentDefinition` here would assert what the runtime
 // gate exists to check.
 
 export const COMPONENT_DOCUMENTS: Record<string, unknown> = {

@@ -1,7 +1,7 @@
 import { nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Where a node's ports are, and how big a target each one is.
@@ -33,7 +33,7 @@ export interface PortAnchor {
  * Left to right because that is how a request path reads, and because
  * drag-from-output is the primary way nodes get added.
  */
-export function portAnchors(position: Point, component: ComponentDef): PortAnchor[] {
+export function portAnchors(position: Point, component: ComponentDefinition): PortAnchor[] {
   const bounds = nodeBounds(position);
   const spread = (index: number, count: number) =>
     bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);

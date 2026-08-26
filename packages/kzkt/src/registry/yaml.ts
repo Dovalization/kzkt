@@ -2,7 +2,7 @@ import { parse as parseYaml } from "yaml";
 
 import { RegistryError, validateComponent, validateRule, validateScenario } from "./validate";
 
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Scenario } from "kzkt/scenario/scenario";
 
@@ -35,7 +35,7 @@ export const parseYamlDocument = (text: string, filename: string): unknown => {
  * paths are testable without putting a deliberately broken file inside
  * `registry/`, which is also the corpus and has to stay valid.
  */
-export const parseComponentFile = (text: string, filename: string): ComponentDef =>
+export const parseComponentFile = (text: string, filename: string): ComponentDefinition =>
   validateComponent(parseYamlDocument(text, filename), filename);
 
 export const parseRuleFile = (text: string, filename: string): Rule =>

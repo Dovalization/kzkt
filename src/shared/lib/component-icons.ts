@@ -1,4 +1,4 @@
-import type { Archetype, ComponentDef } from "kzkt/registry/component";
+import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Which mark a component type wears, as a NAME rather than a drawing.
@@ -70,5 +70,5 @@ const ICON_ALIAS: Record<string, TypeIconName> = {
 
 /** The registry's `icon` if it names one, and the archetype's mark otherwise. */
 export const typeIconNameFor = (
-  component: Pick<ComponentDef, "icon" | "archetype">,
+  component: Pick<ComponentDefinition, "icon" | "archetype">,
 ): TypeIconName => ICON_ALIAS[component.icon ?? ""] ?? ARCHETYPE_ICON[component.archetype];

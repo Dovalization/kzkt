@@ -5,7 +5,7 @@ import { toDesignText } from "kzkt/design/format/text";
 
 import type { CommitFile } from "@/git-provider/port";
 import type { Design } from "kzkt/design/design";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 /**
  * A design, as the file a commit carries.
@@ -24,11 +24,7 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
  * set, because a commit carries a tree — a rename, a delete, or a design beside
  * a `.gitattributes` are all one commit touching several paths.
  */
-export const designFile = (
-  designPath: string,
-  design: Design,
-  workload: WorkloadSpec,
-): CommitFile => ({
+export const designFile = (designPath: string, design: Design, workload: Workload): CommitFile => ({
   path: designPath,
   text: toDesignText(toDesignDocument(design, workload)),
 });

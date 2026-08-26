@@ -1,5 +1,5 @@
 import { RegistrySnapshot } from "kzkt/registry/component";
-import { WorkloadSpec } from "kzkt/simulation/workload";
+import { Workload } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { Design } from "./design";
@@ -17,7 +17,7 @@ import { Design } from "./design";
 export const ShareBundle = z.object({
   schema: z.literal("sdc/share@1"),
   design: Design,
-  workload: WorkloadSpec,
+  workload: Workload,
   registrySnapshot: RegistrySnapshot,
   createdAt: z.string(),
 });

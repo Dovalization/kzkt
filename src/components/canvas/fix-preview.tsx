@@ -30,7 +30,7 @@ import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
@@ -94,7 +94,7 @@ const paramLabel = (
   nodeId: string,
   key: string,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const node = nodeById(design, nodeId);
   const component = node ? components.get(node.component) : undefined;
@@ -138,7 +138,7 @@ const describeEdgePatch = (patch: EdgePatch, target: string): string => {
 const describeMutation = (
   command: Command,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   switch (command.op) {
     case "setReplicas": {
@@ -165,7 +165,7 @@ const describeMutation = (
 const describeCommand = (
   command: Command,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const clauses =
     command.op === "batch"
@@ -178,7 +178,7 @@ const describeCommand = (
 const subjectLabel = (
   subject: FindingSubject,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string =>
   subject.kind === "node"
     ? nodeLabel(subject.id, design, components)
@@ -196,7 +196,7 @@ const subjectLabel = (
 const describeUnreachable = (
   finding: Pick<Finding, "subjects">,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const labels = finding.subjects.map((subject) => subjectLabel(subject, design, components));
   return `No amount of capacity on ${labels.join(", ")} clears this — the offered load exceeds what any amount of capacity here can serve.`;

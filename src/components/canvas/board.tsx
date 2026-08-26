@@ -40,7 +40,7 @@ import type { Camera } from "@/board/projection";
 import type { Gesture } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`
@@ -66,7 +66,7 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
 const pendingFor = (
   gesture: Gesture,
   design: DesignStore,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): PendingConnection | undefined => {
   if (gesture.kind !== "connect") return undefined;
 
@@ -353,7 +353,7 @@ export function Board() {
     };
   }, [designStore, interaction, onInsertRequested]);
 
-  const insertComponent = (component: ComponentDef, request: InsertionRequest) => {
+  const insertComponent = (component: ComponentDefinition, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();
     const inbound = component.ports.in?.[0]?.key;
 

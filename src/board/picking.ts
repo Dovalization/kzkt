@@ -10,7 +10,7 @@ import { portAnchors, portBounds } from "./port-geometry";
 
 import type { Point, Projector } from "./projection";
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
@@ -189,7 +189,7 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
 const hitWithin = (
   nodeId: string,
   position: Point,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   world: Point,
   /** The group sizes this node's band is drawing, so only drawn runs are hittable. */
   groupSizes: readonly number[],
@@ -251,7 +251,7 @@ const hitWithin = (
  */
 export function pickAt(
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   screenPoint: Point,
   showing: BoardShowing = {},
@@ -319,7 +319,7 @@ const groupAt = (design: Design, world: Point): Hit | undefined => {
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
 const edgeSpan = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   positions: ReadonlyMap<string, Point>,
   edge: Design["edges"][number],
 ): [Point, Point] | undefined =>
@@ -346,7 +346,7 @@ const edgeSpan = (
  */
 const edgeMarkAt = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   positions: ReadonlyMap<string, Point>,
   world: Point,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]> | undefined,
@@ -378,7 +378,7 @@ const edgeMarkAt = (
  */
 const nearestEdge = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   positions: ReadonlyMap<string, Point>,
   world: Point,
 ): Hit | undefined => {

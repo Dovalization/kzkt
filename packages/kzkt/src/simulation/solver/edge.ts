@@ -3,7 +3,7 @@ import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment"
 import type { DesignIndex, Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
 import type { Edge, RetryPolicy } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { EdgeState } from "kzkt/simulation/output";
 
 /**
@@ -335,7 +335,7 @@ export function maxOfN(p50: number, p99: number, q: number, n: number): number {
  * decision the compiler makes you state.
  */
 export const forwardedFraction = (
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   resolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
 ): number =>
@@ -365,7 +365,7 @@ export const forwardedFraction = (
 export function edgeReach(
   edge: Edge,
   segmentId: string,
-  sourceComponent: ComponentDef | undefined,
+  sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
 ): number {
@@ -395,7 +395,7 @@ export function edgeContribution(
   edge: Edge,
   segmentId: string,
   servedFromSource: number,
-  sourceComponent: ComponentDef | undefined,
+  sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
 ): number {

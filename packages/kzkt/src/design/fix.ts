@@ -7,7 +7,7 @@ import { edgeById, nodeById } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
-import type { ComponentDef, SolverField } from "kzkt/registry/component";
+import type { ComponentDefinition, SolverField } from "kzkt/registry/component";
 import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
@@ -187,7 +187,7 @@ interface CapacityFix {
  * reports success and changes nothing.
  */
 const paramKeyAffecting = (
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   field: SolverField,
 ): string | undefined =>
   component?.params.find((spec) => spec.kind === "number" && (spec.affects ?? []).includes(field))
@@ -246,7 +246,7 @@ interface FixContext {
   rule: Rule;
   subject: FindingSubject;
   design: Design;
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
   solution: SolveResult;
   input: SolveInput;
 }
@@ -596,7 +596,7 @@ export const resolveFix = (
   rule: Rule,
   subject: FindingSubject,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
 ): readonly Command[] => {
@@ -625,7 +625,7 @@ export const resolveFixForFinding = (
   rule: Rule,
   finding: Pick<Finding, "subjects">,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
 ): Command => {

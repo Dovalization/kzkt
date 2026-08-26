@@ -33,7 +33,7 @@ AGPL-3.0 everywhere else). The contexts did not change; their home did.
 is canvas geometry, and a CLI has no camera.
 
 Each context owns its model **and its schema**. There is no shared schema folder and no
-barrel: `Design` comes from `kzkt/design/design`, `ComponentDef` from
+barrel: `Design` comes from `kzkt/design/design`, `ComponentDefinition` from
 `kzkt/registry/component`, `SolveResult` from `kzkt/simulation/output`. An import naming
 three of them is three lines, and that is the point — it shows a reach across three
 contexts that a single barrel import concealed.
@@ -106,13 +106,13 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
 ## Context map
 
 ```
-  Registry ══ published language (ComponentDef, Rule) ══► Simulation
+  Registry ══ published language (ComponentDefinition, Rule) ══► Simulation
      │            dependency inversion: defs arrive as        │
      │            arguments; the solver never loads them      │ SolveResult
      ▼                                                        ▼
   generated.ts        Design ──── SolveInput ────────────► Simulation
                          │                                    │
-                         │        Scenario ── pins WorkloadSpec
+                         │        Scenario ── pins Workload
                          │           ▲ SLO readings            │
                          ▼           │                         ▼
                        Board (spatial model: projection, picking)
@@ -125,7 +125,7 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
   components/  ─── reads every context, is read by none ───►
 ```
 
-- **Published language ×2.** `ComponentDef` and `Rule` are the contributor contract — a
+- **Published language ×2.** `ComponentDefinition` and `Rule` are the contributor contract — a
   malformed file fails at build naming the file and the field. `BoardViewState` is the
   renderer's.
 - **Dependency inversion, already present before this was named.** `solve(input, { components })`.
@@ -149,7 +149,7 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
 
 `DesignDiff` was declared in the solver's output file and is a statement about two
 documents. Moving it to `design/diff.ts` did not create a dependency — its `impact` field
-has always carried `SolveResult["system"]` and a `WorkloadSpec` — it made the existing one
+has always carried `SolveResult["system"]` and a `Workload` — it made the existing one
 an import instead of a shared file. Design depends on Simulation, deliberately and visibly.
 
 ---
@@ -168,7 +168,7 @@ so the old word is not reintroduced by someone reading older code.
 | **Starter**         | The system a scenario hands you, already running and already misbehaving. `ScenarioDesignStarter`. Absent means the board opens on the entry node alone. |
 | **Attempt**         | One submission of a scenario: a design, its workload, its traffic factor, a timestamp. **Never a result** — `solve()` is pure, so it re-derives.         |
 | **Archetype**       | One of seven behaviours the solver implements. Contributors set numbers; they never write behaviour (invariant 9).                                       |
-| **Component**       | A contributed `ComponentDef` — what a block _is_. Not a React component, which is why React lives in `components/` and this does not.                    |
+| **Component**       | A contributed `ComponentDefinition` — what a block _is_. Not a React component, which is why React lives in `components/` and this does not.             |
 | **Rule**            | A contributed static check over a design and its solve. Produces a **Finding**.                                                                          |
 | **Finding**         | What a rule says about a design. Ranked, and withheld inside an unsubmitted scenario.                                                                    |
 | **Derivation**      | The solver's working for one node — equation, named terms, contributing edges. Not just the answer.                                                      |
@@ -192,11 +192,13 @@ so the old word is not reintroduced by someone reading older code.
 
 Where a concept drifted into two names, the canonical form is:
 
-| Concept                        | Canonical       | Avoid                                                              |
-| ------------------------------ | --------------- | ------------------------------------------------------------------ |
-| The document the user authors  | `Design`        | `Scene` (means a screen), `Document` (means nothing in particular) |
-| A scenario's starting topology | `starter`       | `seed` (already means "a fresh empty design")                      |
-| The compressed-URL export      | `share-link.ts` | `share.ts` (reads as a verb, and sits next to `shared/`)           |
-| A repository, in Workspace     | `Repository`    | `Repo` (an abbreviation this codebase does not use anywhere else)  |
-| A repository's files on disk   | `working tree`  | `tree` (a git object type), `workdir` (isomorphic-git's spelling)  |
-| Shared, non-context code       | `shared/`       | `lib/` (was a grab-bag; the name invites another)                  |
+| Concept                        | Canonical             | Avoid                                                              |
+| ------------------------------ | --------------------- | ------------------------------------------------------------------ |
+| The document the user authors  | `Design`              | `Scene` (means a screen), `Document` (means nothing in particular) |
+| A scenario's starting topology | `starter`             | `seed` (already means "a fresh empty design")                      |
+| The compressed-URL export      | `share-link.ts`       | `share.ts` (reads as a verb, and sits next to `shared/`)           |
+| A repository, in Workspace     | `Repository`          | `Repo` (an abbreviation this codebase does not use anywhere else)  |
+| The load pinned to a solve     | `Workload`            | `WorkloadSpec` (the suffix said nothing the glossary did not)      |
+| A contributed block definition | `ComponentDefinition` | `ComponentDef` (spelled out, like every other word here)           |
+| A repository's files on disk   | `working tree`        | `tree` (a git object type), `workdir` (isomorphic-git's spelling)  |
+| Shared, non-context code       | `shared/`             | `lib/` (was a grab-bag; the name invites another)                  |

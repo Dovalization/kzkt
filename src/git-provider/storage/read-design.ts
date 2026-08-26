@@ -11,7 +11,7 @@ import type { GitProviderPort } from "@/git-provider/port";
 import type { Provenance } from "@/git-provider/provenance";
 import type { Repository } from "@/git-provider/repository";
 import type { Design } from "kzkt/design/design";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 /**
  * A repository's designs, and one design's contents.
@@ -107,7 +107,7 @@ export async function scanRepository(
 /** A design opened from a repository, with what its file said about itself. */
 export interface OpenedDesign {
   design: Design;
-  workload: WorkloadSpec | undefined;
+  workload: Workload | undefined;
   provenance: Provenance;
   /**
    * The file, exactly as the repository holds it.

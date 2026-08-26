@@ -199,7 +199,7 @@ packages/kzkt/                                     ← Apache-2.0, imported as `
     simulation/  solver, rules, workload, output — the core
     design/      the document: commands, diff, history, format
     scenario/    scenarios, SLOs, attempts, the gate
-    registry/    ComponentDef, Rule, loader
+    registry/    ComponentDefinition, Rule, loader
     cli/         check, fmt, version — the ONE place allowed to touch a disk
 src/                                               ← AGPL-3.0
   app/           routes, layouts, server actions

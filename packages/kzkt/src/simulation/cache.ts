@@ -1,6 +1,6 @@
 import { solve, solveKey } from "kzkt/simulation/solver";
 
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -55,7 +55,7 @@ export interface SolveCacheOptions {
 }
 
 export function createSolveCache(
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   options: SolveCacheOptions = {},
 ): SolveCache {
   const capacity = options.capacity ?? DEFAULT_CAPACITY;

@@ -3,7 +3,7 @@ import { pendingHistory } from "kzkt/design/store";
 import type { Design } from "kzkt/design/design";
 import type { HistoryEntry } from "kzkt/design/history";
 import type { DesignStore, DesignStoreState, PersistedRow } from "kzkt/design/store";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 export interface AutosaveOptions {
   debounceMs?: number;
@@ -41,7 +41,7 @@ const DEBOUNCE_MS = 500;
 /** Everything one flush is responsible for. */
 export interface AutosaveDocument {
   design: Design;
-  workload: WorkloadSpec;
+  workload: Workload;
   /**
    * History entries the server does not have yet, oldest first — empty for a
    * sink that keeps no log, which is every caller but a named design.

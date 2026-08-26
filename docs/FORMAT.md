@@ -343,7 +343,7 @@ Keyed by node id. Each value:
 
 | Key          | Type                                   | Req | Since |
 | ------------ | -------------------------------------- | --- | ----- |
-| `component`  | string — a `ComponentDef` id           | ✓   | @1    |
+| `component`  | string — a `ComponentDefinition` id    | ✓   | @1    |
 | `label`      | string                                 |     | @1    |
 | `replicas`   | number                                 | ✓   | @1    |
 | `params`     | mapping, string → number\|string\|bool |     | @1    |

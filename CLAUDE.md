@@ -321,7 +321,7 @@ packages/kzkt/                                     ← Apache-2.0, imported as `
     design/      the document — commands, diff, integrity, canonical form, history, format
                  store.ts                          ← impure: zustand
     scenario/    scenario slo attempt findings-gate
-    registry/    ComponentDef, Rule + loader yaml validate generated
+    registry/    ComponentDefinition, Rule + loader yaml validate generated
     cli/         check fmt version — the ONE place allowed to touch a disk
     primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
 
@@ -436,8 +436,8 @@ matches nothing enforces nothing, silently.
   IndexedDB, share links, **Server Action inputs and database rows**. Below
   `simulation/output.ts` nothing is ever parsed, so those stay
   plain interfaces: they erase at build time, keeping the solver free of a runtime
-  import. Schema and inferred type share a name (`const ComponentDef` /
-  `type ComponentDef`); no `Schema` suffix
+  import. Schema and inferred type share a name (`const ComponentDefinition` /
+  `type ComponentDefinition`); no `Schema` suffix
 - **A client is not a trust boundary.** Every Server Action re-parses what it was handed
   before it writes, and scopes the query by `session.user.id`. Single-row writes use
   `updateMany`/`deleteMany` so the ownership filter and the write are one statement —
@@ -511,7 +511,7 @@ Don't resolve these silently — flag them.
   real: the CLI and the app become the two implementations, with the file format
   defined as the canonical form rendered with id-keyed maps. `docs/GIT-NATIVE.md`. Treat that file as a format decision — changing
   it changes what every stored design compares as
-- ~~Registry validator~~ — resolved. `ComponentDef` is a Zod schema and the rules its
+- ~~Registry validator~~ — resolved. `ComponentDefinition` is a Zod schema and the rules its
   shape cannot express are checks on it, so a malformed file fails at build, naming the
   file and field, rather than in review
 - ~~Async latency semantics~~ — **resolved (2026-08-06): `Edge.awaited`.** An async edge

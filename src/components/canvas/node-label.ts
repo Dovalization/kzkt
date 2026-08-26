@@ -1,7 +1,7 @@
 import { edgeById, nodeById } from "kzkt/design/lookup";
 
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * What to call a node on screen: its own label, then what the registry calls
@@ -22,7 +22,7 @@ export const nodeLabel = (
   // one node — a re-render of the frame on every drag, for a string that
   // changes only when a node is added, removed or renamed.
   design: Pick<Design, "nodes">,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const node = nodeById(design, nodeId);
   if (node?.label) return node.label;
@@ -39,7 +39,7 @@ export const nodeLabel = (
 export const edgeLabel = (
   edgeId: string,
   design: Pick<Design, "nodes" | "edges">,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const edge = edgeById(design, edgeId);
   if (!edge) return edgeId.slice(0, 8);

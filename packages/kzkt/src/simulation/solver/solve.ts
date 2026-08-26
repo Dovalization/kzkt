@@ -10,7 +10,7 @@ import {
   writeCostMultiplier,
 } from "./node";
 
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type {
   Finding,
@@ -41,7 +41,7 @@ import type {
 
 export interface SolveOptions {
   /** The registry, as an argument — the solver never loads it. */
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {

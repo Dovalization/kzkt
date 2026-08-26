@@ -5,7 +5,12 @@ import { edgeContribution, meanFrom } from "./edge";
 
 import type { DesignIndex, Flow } from "./graph";
 import type { Design, NodeInstance } from "kzkt/design/design";
-import type { Archetype, CapacitySpec, ComponentDef, SolverField } from "kzkt/registry/component";
+import type {
+  Archetype,
+  CapacitySpec,
+  ComponentDefinition,
+  SolverField,
+} from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
 
 /**
@@ -92,12 +97,12 @@ export interface ResolvedCapacity {
  */
 export function resolveCapacity(
   node: NodeInstance,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
 ): ResolvedCapacity {
   return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
 }
 
-const overriddenCapacity = (node: NodeInstance, component: ComponentDef): CapacitySpec =>
+const overriddenCapacity = (node: NodeInstance, component: ComponentDefinition): CapacitySpec =>
   component.params.reduce((resolved, spec) => {
     const value = node.params?.[spec.key];
 

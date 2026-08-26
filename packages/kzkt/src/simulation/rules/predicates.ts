@@ -2,7 +2,7 @@ import { declaredValues } from "../solver/by-segment";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
-import type { ComponentDef, ParamSpec } from "kzkt/registry/component";
+import type { ComponentDefinition, ParamSpec } from "kzkt/registry/component";
 import type { EdgePredicate, NodePredicate, NumericPredicate } from "kzkt/registry/rule";
 import type { TrafficSegmentKind } from "kzkt/simulation/workload";
 
@@ -80,7 +80,7 @@ const matchesAny = <T>(actual: T | undefined, expected: T | T[]): boolean =>
  */
 const resolvedParam = (
   node: NodeInstance,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   key: string,
 ): number | string | boolean | undefined => {
   const spec: ParamSpec | undefined = component?.params.find((each) => each.key === key);
@@ -91,7 +91,7 @@ const resolvedParam = (
 
 const matchesParams = (
   node: NodeInstance,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   expected: NonNullable<NodePredicate["node"]["params"]>,
 ): boolean =>
   Object.entries(expected).every(([key, want]) => {

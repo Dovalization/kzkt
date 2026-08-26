@@ -1,9 +1,9 @@
 import { segmentKindsFrom } from "../workload";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
-import type { TrafficSegmentKind, WorkloadSpec } from "kzkt/simulation/workload";
+import type { TrafficSegmentKind, Workload } from "kzkt/simulation/workload";
 
 /**
  * Everything a predicate is allowed to read.
@@ -21,7 +21,7 @@ import type { TrafficSegmentKind, WorkloadSpec } from "kzkt/simulation/workload"
 export interface RuleContext {
   design: Design;
   solution: SolveResult;
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
   nodesById: ReadonlyMap<string, NodeInstance>;
   /**
@@ -39,8 +39,8 @@ export interface RuleContext {
 export const ruleContext = (
   design: Design,
   solution: SolveResult,
-  components: ReadonlyMap<string, ComponentDef>,
-  workload: WorkloadSpec,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  workload: Workload,
 ): RuleContext => ({
   design,
   solution,

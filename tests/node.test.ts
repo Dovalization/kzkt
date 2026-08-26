@@ -2,7 +2,12 @@ import { capacityFrom, resolveCapacity, writeCostMultiplier } from "kzkt/simulat
 import { describe, expect, it } from "vitest";
 
 import type { NodeInstance } from "kzkt/design/design";
-import type { Archetype, ComponentDef, ParamSpec, SolverField } from "kzkt/registry/component";
+import type {
+  Archetype,
+  ComponentDefinition,
+  ParamSpec,
+  SolverField,
+} from "kzkt/registry/component";
 
 const numberParam = (key: string, affects: SolverField[]): ParamSpec => ({
   key,
@@ -15,7 +20,7 @@ const numberParam = (key: string, affects: SolverField[]): ParamSpec => ({
 });
 
 /** One number param per `SolverField`, so every mapping in the table is exercised. */
-const allFields: ComponentDef = {
+const allFields: ComponentDefinition = {
   schema: "sdc/component@1",
   id: "test.all-fields",
   name: "All Fields",
@@ -46,7 +51,7 @@ const allFields: ComponentDef = {
 };
 
 /** Same shape, no `sharding` block — the case a shard param should no-op against. */
-const unsharded: ComponentDef = {
+const unsharded: ComponentDefinition = {
   ...allFields,
   id: "test.unsharded",
   capacity: {
@@ -68,7 +73,7 @@ const nodeWith = (component: string, params?: NodeInstance["params"]): NodeInsta
  * sustain is not a fact anyone measures directly — it falls out of how many it
  * holds and for how long.
  */
-const connectionBound: ComponentDef = {
+const connectionBound: ComponentDefinition = {
   ...allFields,
   id: "test.connection-bound",
   params: [numberParam("concurrency", ["concurrency"])],
@@ -80,7 +85,7 @@ const connectionBound: ComponentDef = {
 };
 
 describe("a ceiling stated in slots", () => {
-  const rateOf = (component: ComponentDef, params?: NodeInstance["params"]) =>
+  const rateOf = (component: ComponentDefinition, params?: NodeInstance["params"]) =>
     resolveCapacity(nodeWith(component.id, params), component).rpsPerReplica;
 
   /** Little's Law: 1000 slots each held 1800s sustain 1000/1800 arrivals. */
@@ -99,7 +104,7 @@ describe("a ceiling stated in slots", () => {
   });
 
   it("halves when the hold doubles", () => {
-    const longer: ComponentDef = {
+    const longer: ComponentDefinition = {
       ...connectionBound,
       capacity: { ...connectionBound.capacity, serviceTimeMs: { p50: 3_600_000, p99: 3_600_000 } },
     };
@@ -122,7 +127,7 @@ describe("a ceiling stated in slots", () => {
    * derivation cannot reach it.
    */
   it("leaves a source with no ceiling of any kind a source", () => {
-    const client: ComponentDef = {
+    const client: ComponentDefinition = {
       ...allFields,
       id: "test.source",
       params: [],
@@ -134,7 +139,7 @@ describe("a ceiling stated in slots", () => {
 
   /** Slots with no hold state no rate: dividing by zero is not a ceiling. */
   it("declines to derive from slots alone", () => {
-    const noHold: ComponentDef = {
+    const noHold: ComponentDefinition = {
       ...connectionBound,
       capacity: { concurrency: 1000 },
     };

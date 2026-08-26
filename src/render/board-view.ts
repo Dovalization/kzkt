@@ -40,7 +40,7 @@ import {
 
 import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -81,7 +81,7 @@ export interface BoardViewState {
    */
   solution: SolveResult | undefined;
   /** The registry, for labels and port positions. Handed in, never loaded here. */
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
   selection: ReadonlySet<string>;
   /** Kept apart from `selection` because the inspector treats edges differently. */
   selectedEdges: ReadonlySet<string>;
@@ -128,7 +128,7 @@ export interface BoardViewState {
    * Which traffic segments are writes, for the colour of an edge's flow.
    *
    * The resolved set rather than the workload, so `render/` stays ignorant of
-   * what a `WorkloadSpec` is — and so the mapping from `TrafficSegment.kind` to
+   * what a `Workload` is — and so the mapping from `TrafficSegment.kind` to
    * a set of ids is made once, in the layer that owns the document.
    */
   writeSegmentIds: ReadonlySet<string>;

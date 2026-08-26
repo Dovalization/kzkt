@@ -1,5 +1,5 @@
 import type { Design } from "kzkt/design/design";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 /**
  * One design and one workload that state every optional field, because the
@@ -65,7 +65,7 @@ export const MAXIMAL: Design = {
   },
 };
 
-export const MAXIMAL_WORKLOAD: WorkloadSpec = {
+export const MAXIMAL_WORKLOAD: Workload = {
   rps: 2000,
   segments: [
     { id: "write", label: "Writes", source: "alpha", rate: { share: 0.2 }, kind: "write" },

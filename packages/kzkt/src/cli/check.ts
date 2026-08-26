@@ -9,10 +9,10 @@ import { solve } from "kzkt/simulation/solver";
 
 import type { Design } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Finding } from "kzkt/simulation/output";
-import type { WorkloadSpec } from "kzkt/simulation/workload";
+import type { Workload } from "kzkt/simulation/workload";
 
 /**
  * One design, read and judged. No I/O — the caller hands the text in.
@@ -32,7 +32,7 @@ import type { WorkloadSpec } from "kzkt/simulation/workload";
 
 /** Everything a checker needs that is not on disk. */
 export interface CheckOptions {
-  components: ReadonlyMap<string, ComponentDef>;
+  components: ReadonlyMap<string, ComponentDefinition>;
   rules: readonly Rule[];
   /** Named profiles to run. Empty runs the workload exactly as declared. */
   gateProfiles?: readonly string[] | undefined;
@@ -65,7 +65,7 @@ export type CheckOutcome =
 const MISSING_WORKLOAD = "no `workload:` section, so there is no traffic to check it against";
 
 /** A profile's overrides applied to the declared workload. */
-const withProfile = (workload: WorkloadSpec, profileId: string): WorkloadSpec | undefined => {
+const withProfile = (workload: Workload, profileId: string): Workload | undefined => {
   const profile = workload.profiles?.find((each) => each.id === profileId);
   if (profile === undefined) return undefined;
 
@@ -95,7 +95,7 @@ const withProfile = (workload: WorkloadSpec, profileId: string): WorkloadSpec | 
 
 const findingsFor = (
   design: Design,
-  workload: WorkloadSpec,
+  workload: Workload,
   { components, rules }: CheckOptions,
 ): readonly Finding[] => {
   const solution = solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });

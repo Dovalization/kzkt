@@ -26,7 +26,7 @@ import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Two points in the log, one pinned workload, side by side.
@@ -108,7 +108,7 @@ const describeChanges = (
   diff: DesignDiff,
   before: Design,
   after: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): string[] => {
   const labelBefore = (id: string) => nodeLabel(id, before, components);
   const labelAfter = (id: string) => nodeLabel(id, after, components);

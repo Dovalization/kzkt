@@ -48,14 +48,14 @@ const Provenance = z.record(
 
 export const NodeInstance = z.object({
   id: z.string(),
-  /** ComponentDef.id */
+  /** ComponentDefinition.id */
   component: z.string(),
   label: z.string().optional(),
   replicas: z.number(),
 
   /**
    * SPARSE — only what the user actually touched (invariant 3). Absent keys
-   * resolve to the ComponentDef default at solve time rather than being written
+   * resolve to the ComponentDefinition default at solve time rather than being written
    * in, so defaults improve retroactively and a diff stays readable.
    *
    * The cost is that a design needs the registry to be interpretable, which is
@@ -105,7 +105,7 @@ export const Edge = z.object({
 
   /**
    * Which traffic segments traverse this edge. Omit for all of them.
-   * Segment ids are declared in WorkloadSpec.segments — an open set, not an enum.
+   * Segment ids are declared in Workload.segments — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),
 

@@ -1,5 +1,5 @@
 import { SCENARIO_ENTRY_NODE_ID } from "kzkt/scenario/scenario";
-import { createDefaultWorkload, type WorkloadSpec } from "kzkt/simulation/workload";
+import { createDefaultWorkload, type Workload } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import type { Design } from "./design";
@@ -111,7 +111,7 @@ export type NewDesign = z.infer<typeof NewDesign>;
 export const newDesignFrom = (
   request: NewDesign,
   idFactory: () => string,
-): { design: Design; workload: WorkloadSpec } => {
+): { design: Design; workload: Workload } => {
   const design = createSeedDesign(idFactory, request.title.trim());
 
   return {

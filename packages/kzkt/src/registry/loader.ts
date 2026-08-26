@@ -7,7 +7,7 @@ import {
   validateScenario,
 } from "./validate";
 
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
 import type { Scenario } from "kzkt/scenario/scenario";
 
@@ -17,10 +17,10 @@ import type { Scenario } from "kzkt/scenario/scenario";
  *
  * Re-validating is not redundant work. It is what makes the generated module
  * untrusted input rather than a second source of truth — nothing downstream has
- * to care whether a `ComponentDef` came from a file, a fixture or a bundle,
+ * to care whether a `ComponentDefinition` came from a file, a fixture or a bundle,
  * because they all pass through the same Zod gate.
  */
-export const loadComponentRegistry = (): Map<string, ComponentDef> =>
+export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
   indexById(
     Object.entries(COMPONENT_DOCUMENTS).map(([name, document]) =>
       validateComponent(document, `registry/components/${name}`),
@@ -91,7 +91,7 @@ export const loadScenarioRegistry = (): Map<string, Scenario> =>
  * evaluates them too. That is also how `app/page.tsx` ended up calling
  * `loadComponentRegistry()` for its own copy rather than sharing this one.
  */
-export const COMPONENT_REGISTRY: Map<string, ComponentDef> = loadComponentRegistry();
+export const COMPONENT_REGISTRY: Map<string, ComponentDefinition> = loadComponentRegistry();
 
 /** Same reasoning, same lifetime — static for the life of the bundle. */
 export const RULES: Rule[] = loadRuleRegistry();

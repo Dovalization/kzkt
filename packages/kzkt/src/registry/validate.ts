@@ -1,4 +1,4 @@
-import { ComponentDef } from "kzkt/registry/component";
+import { ComponentDefinition } from "kzkt/registry/component";
 import { Rule } from "kzkt/registry/rule";
 import { Scenario } from "kzkt/scenario/scenario";
 import { type z } from "zod";
@@ -8,7 +8,7 @@ import { type z } from "zod";
  *
  * Components and rules are data, not code — the engine hardcodes neither, so
  * this is the only place either one enters the process. Everything downstream
- * may assume a parsed `ComponentDef` or `Rule` is valid, because nothing else
+ * may assume a parsed `ComponentDefinition` or `Rule` is valid, because nothing else
  * can produce one.
  *
  * A malformed file fails here, loudly, naming the file and the field. It does
@@ -47,8 +47,8 @@ const validateAgainst = <T>(schema: z.ZodType<T>, input: unknown, filename: stri
   return result.data;
 };
 
-export const validateComponent = (input: unknown, filename: string): ComponentDef =>
-  validateAgainst(ComponentDef, input, filename);
+export const validateComponent = (input: unknown, filename: string): ComponentDefinition =>
+  validateAgainst(ComponentDefinition, input, filename);
 
 /**
  * Same gate, same failure shape. A rule is data too, and the reason it matters

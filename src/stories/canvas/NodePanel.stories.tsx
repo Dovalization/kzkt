@@ -5,7 +5,7 @@ import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Design, NodeInstance } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Everything about one node, in the sidebar rather than a modal.
@@ -37,7 +37,7 @@ const nodeOrThrow = (design: Design, id: string): NodeInstance => {
   return node;
 };
 
-const componentOrThrow = (id: string): ComponentDef => {
+const componentOrThrow = (id: string): ComponentDefinition => {
   const component = components.get(id);
   if (!component) throw new Error(`the registry should carry \`${id}\``);
   return component;

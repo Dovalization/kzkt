@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { Command, HistoryEntry } from "kzkt/design/history";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * The store drives headlessly — no React, no canvas. That is the point of
@@ -150,7 +150,7 @@ describe("param normalisation at dispatch", () => {
  * The same corpus with one number moved, standing in for a contributor tuning a
  * default months after somebody's log was written.
  */
-const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDef> => {
+const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDefinition> => {
   const original = COMPONENTS.get("compute.app_server");
   if (!original) throw new Error("the corpus no longer has compute.app_server");
 

@@ -5,7 +5,7 @@ import { z } from "zod";
  * The load a design is asked to carry, and the questions asked about it.
  *
  * The shape and its operations in one module. They were two files, which put
- * `WorkloadSpec` next to `Scenario` purely because both were parsed from YAML.
+ * `Workload` next to `Scenario` purely because both were parsed from YAML.
  * That is a filing system, not a boundary: a scenario DECLARES a workload, and
  * the workload is what `solve()` consumes. Invariant 4 already says the
  * workload is not part of the design; it is not part of the scenario either.
@@ -54,7 +54,7 @@ export type TrafficSegment = z.infer<typeof TrafficSegment>;
 /** Resolved — `kind` is optional on the segment and absent means read. */
 export type TrafficSegmentKind = NonNullable<TrafficSegment["kind"]>;
 
-export const WorkloadSpec = z.object({
+export const Workload = z.object({
   /**
    * Headline user-facing traffic figure. The traffic slider multiplies this,
    * so share-based segments scale with it and absolute ones don't — which is
@@ -95,7 +95,7 @@ export const WorkloadSpec = z.object({
     )
     .optional(),
 });
-export type WorkloadSpec = z.infer<typeof WorkloadSpec>;
+export type Workload = z.infer<typeof Workload>;
 
 /**
  * The workload a new design starts with.
@@ -135,7 +135,7 @@ export interface SegmentEntryRate {
  * the symptom would be a breakdown that does not add up to the total beside it.
  */
 export function segmentEntryRatesFrom(
-  workload: WorkloadSpec,
+  workload: Workload,
   trafficFactor = 1,
 ): readonly SegmentEntryRate[] {
   return workload.segments.map((trafficSegment: TrafficSegment) => {
@@ -162,14 +162,14 @@ export function segmentEntryRatesFrom(
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
  */
-export const segmentKindsFrom = (workload: WorkloadSpec): ReadonlyMap<string, TrafficSegmentKind> =>
+export const segmentKindsFrom = (workload: Workload): ReadonlyMap<string, TrafficSegmentKind> =>
   new Map(workload.segments.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
  * The segments a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */
-export const writeSegmentIdsFrom = (workload: WorkloadSpec): ReadonlySet<string> =>
+export const writeSegmentIdsFrom = (workload: Workload): ReadonlySet<string> =>
   new Set(
     [...segmentKindsFrom(workload)]
       .filter(([, kind]) => kind === "write")
@@ -184,10 +184,10 @@ export const writeSegmentIdsFrom = (workload: WorkloadSpec): ReadonlySet<string>
  * inbound edge" is a different question with a different answer on a graph that
  * has cycles.
  */
-export const sourceNodeIdsFrom = (workload: WorkloadSpec): ReadonlySet<string> =>
+export const sourceNodeIdsFrom = (workload: Workload): ReadonlySet<string> =>
   new Set(workload.segments.map((each) => each.source));
 
-export function createDefaultWorkload(sourceNodeId: string): WorkloadSpec {
+export function createDefaultWorkload(sourceNodeId: string): Workload {
   return {
     rps: 2000,
     segments: [
@@ -220,7 +220,7 @@ const shareFrom = (trafficSegment: TrafficSegment): number | undefined =>
   "share" in trafficSegment.rate ? trafficSegment.rate.share : undefined;
 
 /**
- * Detected from shape rather than carried as its own field on `WorkloadSpec` —
+ * Detected from shape rather than carried as its own field on `Workload` —
  * `segments` stays the one source of truth, so a workload authored by hand as
  * two segments is exactly as "simple" as one the ratio control itself wrote.
  *
@@ -230,7 +230,7 @@ const shareFrom = (trafficSegment: TrafficSegment): number | undefined =>
  * segment, an absolute rate, two sources, two segments of the same kind — falls
  * through to the full editor, same as it always has.
  */
-export const simpleWorkloadFrom = (workload: WorkloadSpec): SimpleWorkload | undefined => {
+export const simpleWorkloadFrom = (workload: Workload): SimpleWorkload | undefined => {
   const { segments } = workload;
   if (segments.length < 1 || segments.length > 2) return undefined;
 

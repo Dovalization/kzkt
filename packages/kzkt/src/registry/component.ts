@@ -74,7 +74,7 @@ export type SolverField = z.infer<typeof SolverField>;
  * comparing a param to its capacity counterpart would have caught it — the
  * component shipped serving 8% of its declared throughput.
  *
- * Two readers, and they are the two that used to disagree: `ComponentDef`'s
+ * Two readers, and they are the two that used to disagree: `ComponentDefinition`'s
  * `superRefine` rejects a param whose range leaves the domain, and
  * `withSolverDefaults` clamps to it so the arithmetic downstream can just be
  * arithmetic. Sharing a source is the point — the clamp knew `keySkew` was a
@@ -214,7 +214,7 @@ export const CapacitySpec = z.object({
    * Scoped to capacity only — confidence is meaningless for an eviction policy.
    *
    * Coverage cannot be expressed in the shape, so it is enforced as a check on
-   * `ComponentDef` below. The key is left open here so that check can report a
+   * `ComponentDefinition` below. The key is left open here so that check can report a
    * misspelled field itself, with a message better than "unrecognised key".
    */
   confidence: z.record(z.string(), Cited).optional(),
@@ -343,7 +343,7 @@ export const componentDefBase = SchemaFileBase.extend({
  * and only the fields the solver reads off them.
  *
  * Lives here rather than with the share bundle that first needed it. It is a
- * projection of `ComponentDef`, and the solve cache key already keys on one —
+ * projection of `ComponentDefinition`, and the solve cache key already keys on one —
  * a type the engine reads should not come from an export format that is still
  * unbuilt.
  */
@@ -353,7 +353,7 @@ export const RegistrySnapshot = z.record(
 );
 export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 
-export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
+export const ComponentDefinition = componentDefBase.superRefine((component, ctx) => {
   // Ports are load-bearing UI, not validation: drag-from-port is the primary
   // insertion affordance. A component with none degrades the insertion menu to
   // the full catalogue, so an empty `ports` object is a defect, not a choice.
@@ -436,4 +436,4 @@ export const ComponentDef = componentDefBase.superRefine((component, ctx) => {
     });
   });
 });
-export type ComponentDef = z.infer<typeof ComponentDef>;
+export type ComponentDefinition = z.infer<typeof ComponentDefinition>;

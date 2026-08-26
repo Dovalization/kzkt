@@ -30,14 +30,14 @@ import { themeColour } from "./theme";
 
 import type { Point } from "@/board/projection";
 import type { NodeStatus } from "kzkt/primitives";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type { NodeState } from "kzkt/simulation/output";
 
 /**
  * What a node IS, as an icon rather than a word.
  *
- * `ComponentDef.icon` has been set on every component in the registry since
+ * `ComponentDefinition.icon` has been set on every component in the registry since
  * Phase 0 — `server`, `cache`, `client`, `database` — and rendered nowhere. The
  * board named a component only in its caption, so a glance told you how loaded
  * something was and not what it was.
@@ -339,7 +339,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 export interface RenderableLike {
   id: string;
   position: Point;
-  component: ComponentDef | undefined;
+  component: ComponentDefinition | undefined;
   state: NodeState | undefined;
 }
 

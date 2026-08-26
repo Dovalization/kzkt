@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ChevronDown } from "lucide-react";
 
-import type { Archetype, ComponentDef } from "kzkt/registry/component";
+import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * What to add, after an edge is dragged onto empty board.
@@ -33,12 +33,12 @@ interface Placement {
 }
 
 interface InsertionMenuProps {
-  components: ComponentDef[];
+  components: ComponentDefinition[];
   /** The dragged port's `accepts`, if it declared any. */
   accepts: readonly Archetype[] | undefined;
   /** Board-relative, where the drag was released. */
   at: { x: number; y: number };
-  onChoose: (component: ComponentDef) => void;
+  onChoose: (component: ComponentDefinition) => void;
   onDismiss: () => void;
 }
 
@@ -114,7 +114,8 @@ export function InsertionMenu({
     };
   }, [onDismiss]);
 
-  const isSuggested = (component: ComponentDef) => accepts?.includes(component.archetype) ?? false;
+  const isSuggested = (component: ComponentDefinition) =>
+    accepts?.includes(component.archetype) ?? false;
   const suggested = components.filter(isSuggested);
   const rest = components.filter((component) => !isSuggested(component));
   // A port with no `accepts`, or one whose suggestions matched nothing, has no

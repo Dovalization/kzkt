@@ -8,7 +8,7 @@ import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import type { Hovered } from "@/board/hovered";
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * A hit, turned into hover state — which means resolving where the thing IS.
@@ -38,7 +38,7 @@ import type { ComponentDef } from "kzkt/registry/component";
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
 const spanOf = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
 ): [Point, Point] | undefined => {
   const edge = edgeById(design, edgeId);
@@ -81,7 +81,7 @@ const projectedRect = (projector: Projector, world: WorldRect | undefined, point
  */
 export const hoveredAt = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   point: Point,
   showing: BoardShowing,
@@ -98,7 +98,7 @@ const resolve = (
   // Never a group — `hoveredAt` filters that arm out before calling this.
   hit: Exclude<Hit, { kind: "group" }>,
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   point: Point,
   showing: BoardShowing,

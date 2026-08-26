@@ -22,7 +22,7 @@ import { isFailing } from "@/shared/lib/format";
 import { PALETTE, themeColour } from "./theme";
 
 import type { Design } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -60,7 +60,7 @@ const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): b
 export interface RenderableNode {
   id: string;
   position: Point;
-  component: ComponentDef | undefined;
+  component: ComponentDefinition | undefined;
   replicas: number;
   depth: number;
   /**
@@ -84,7 +84,7 @@ export interface RenderableNode {
  */
 export const renderableNodes = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   solution?: SolveResult,
 ): RenderableNode[] => {
@@ -470,7 +470,7 @@ const renderUtilisationBar = (
   projector: Projector,
   position: Point,
   state: NodeState,
-  component: ComponentDef | undefined,
+  component: ComponentDefinition | undefined,
   scale: number,
 ): void => {
   const shedAbove = component?.capacity.shedAbove;

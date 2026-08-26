@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { Design } from "kzkt/design/design";
 import { Command } from "kzkt/design/history";
 import { NewDesign, newDesignFrom } from "kzkt/design/new-design";
-import { WorkloadSpec } from "kzkt/simulation/workload";
+import { Workload } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { findUserByEmail } from "@/shared/infra/accounts";
@@ -84,7 +84,7 @@ export async function createDesignFrom(
   const parsedDesign = Design.safeParse(design);
   if (!parsedDesign.success) return fail("That does not look like a design.", 400);
 
-  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  const parsedWorkload = Workload.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
   const created = await designs.saveDesign({
@@ -143,7 +143,7 @@ export async function saveDesign(
   const parsed = Design.safeParse(design);
   if (!parsed.success) return fail("That does not look like a design.", 400);
 
-  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  const parsedWorkload = Workload.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
   const parsedHistory = NewHistoryEntries.safeParse(historyEntries);
@@ -195,7 +195,7 @@ export async function saveWorkload(id: unknown, workload: unknown): Promise<Resu
   const parsedId = DesignId.safeParse(id);
   if (!parsedId.success) return fail("That does not look like a design id.", 400);
 
-  const parsedWorkload = WorkloadSpec.safeParse(workload);
+  const parsedWorkload = Workload.safeParse(workload);
   if (!parsedWorkload.success) return fail("That does not look like a workload.", 400);
 
   const saved = await designs.saveWorkload(userId, parsedId.data, parsedWorkload.data);

@@ -1,7 +1,7 @@
 import { nodeById } from "./lookup";
 
 import type { Design } from "./design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * The invariants `applyCommand` maintains, checked rather than assumed.
@@ -48,7 +48,7 @@ const duplicateProblems = (design: Design): IntegrityProblem[] =>
 
 const nodeProblems = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] =>
   design.nodes.flatMap((node) =>
     components.has(node.component)
@@ -67,7 +67,7 @@ const nodeProblems = (
  */
 const portProblems = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] => {
   const portsOf = (nodeId: string, side: "in" | "out"): string[] | undefined => {
     const node = nodeById(design, nodeId);
@@ -140,7 +140,7 @@ const groupProblems = (design: Design): IntegrityProblem[] => {
  */
 export function findIntegrityProblems(
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] {
   return [
     ...duplicateProblems(design),
@@ -154,7 +154,7 @@ export function findIntegrityProblems(
 /** The same check where the caller has nothing useful to do but refuse. */
 export function assertDesignIntegrity(
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): void {
   const problems = findIntegrityProblems(design, components);
   if (problems.length === 0) return;

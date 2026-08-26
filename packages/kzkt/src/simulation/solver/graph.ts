@@ -30,7 +30,7 @@ import {
 } from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type {
   Divergence,
   ErrorBreakdown,
@@ -63,7 +63,7 @@ import type {
  */
 export interface DesignIndexEntry {
   node: NodeInstance;
-  component: ComponentDef | undefined;
+  component: ComponentDefinition | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
 }
@@ -93,7 +93,7 @@ export interface DesignIndex {
 
 export function buildDesignIndex(
   design: Design,
-  components: ReadonlyMap<string, ComponentDef>,
+  components: ReadonlyMap<string, ComponentDefinition>,
   writeSegmentIds: ReadonlySet<string>,
 ): DesignIndex {
   const nodes = new Map<string, DesignIndexEntry>(

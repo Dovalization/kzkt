@@ -4,7 +4,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
-import type { ComponentDef } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
 
 /**
@@ -349,7 +349,7 @@ describe("solver parity — the chain", () => {
 });
 
 describe("solver parity — a cache in front of the store", () => {
-  const cache: ComponentDef = {
+  const cache: ComponentDefinition = {
     schema: "sdc/component@1",
     id: "cache.test",
     name: "Cache",
