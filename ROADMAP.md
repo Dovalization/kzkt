@@ -1650,6 +1650,33 @@ The persisted `design_history` stays, and goes at Phase 35 with the table it rea
 git surface, and deleting it now would take the only history the only designs that have one
 have.
 
+### Phase 38 — one address for a design
+
+**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-38.md`. Every design moves under
+`/designs`, the word "workspace" leaves the URLs, and a design's address stops being a query
+string.
+
+**Three route families answered one question and none of them said so.** `/workspace/<id>?design=`
+is named after the mechanism rather than the thing, and collides with `canvas/workspace.tsx`,
+which is the board frame. `/repositories/design/github/github.com/<path>?design=` spells `design`
+twice and writes one fact as two segments. Both put the design's identity in a query while the
+repository's is in the path.
+
+**A design in a repository is addressed the way GitLab addresses one** —
+`/designs/repositories/github.com/Dovalization/test-kzkt-repo/-/systems/checkout`. The separator
+is not a preference: Next requires a catch-all to be a route's last segment, and a project path
+and a design name both nest, so two variable-length paths cannot both be route segments. That is
+the same constraint that put `?design=` there at Phase 30. `/-/` is the convention this audience
+has already read.
+
+**The provider comes off the host**, so the route is the repository's own URL minus the scheme —
+which `repositoryUrl` already computes. The cost: a host with no connection 404s rather than
+being parseable from the URL alone.
+
+**Not a merge of the two lists.** `/designs` and `/designs/repositories` still answer different
+questions, and `docs/MILESTONE-30.md`'s reason for keeping them apart — a merged list needs an
+index cache and webhooks — is untouched. One prefix, two pages.
+
 ### Phase 33 — the workspace: several repos, and push
 
 **Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
