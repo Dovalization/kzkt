@@ -1,0 +1,126 @@
+import "fake-indexeddb/auto";
+
+import { toDesignPath } from "kzkt/design/format/discover";
+import { fromDesignDocument } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
+import { describe, expect, it } from "vitest";
+
+import { createBundle } from "@/workspace/storage/bundle";
+import { commits } from "@/workspace/storage/history";
+import { readUnpushed } from "@/workspace/storage/push";
+import { createScratchDesign } from "@/workspace/storage/scratch";
+import { readFile } from "@/workspace/storage/working-tree";
+import { readRepositories } from "@/workspace/storage/workspace";
+
+/**
+ * A design that starts with no remote.
+ *
+ * **The claim under test is that nothing special happens.**
+ * `docs/MILESTONE-32.md` decided `scratch` is a repository rather than an
+ * absence on the grounds that every operation takes a repository id and never
+ * asks whether it has a remote — only push does. So these assert the ordinary
+ * operations work on one, and that push is the single thing that says no.
+ */
+
+const AUTHOR = { name: "Ada", email: "ada@example.com" };
+
+const freshWorkspace = (): string =>
+  (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
+
+/** Ids that differ per call, the way `crypto.randomUUID` does in a browser. */
+const counted = () => {
+  const at = { n: 0 };
+  return () => {
+    at.n += 1;
+    return `id-${at.n.toString()}`;
+  };
+};
+
+describe("a design with no remote", () => {
+  it("is a repository with one commit in it", async () => {
+    const workspace = freshWorkspace();
+
+    const { repositoryId, design } = await createScratchDesign(workspace, {
+      title: "Checkout write path",
+      author: AUTHOR,
+      id: counted(),
+    });
+
+    expect(design).toBe("checkout-write-path");
+    const log = await commits(workspace, repositoryId);
+    expect(log).toHaveLength(1);
+    expect(log[0]?.message).toBe("Add design: Checkout write path");
+    expect(log[0]?.author.name).toBe("Ada");
+  });
+
+  it("writes a design that parses back to what it was", async () => {
+    const workspace = freshWorkspace();
+    const { repositoryId, design } = await createScratchDesign(workspace, {
+      title: "Checkout write path",
+      author: AUTHOR,
+      id: counted(),
+    });
+
+    const text = await readFile(workspace, repositoryId, toDesignPath(design));
+
+    expect(fromDesignDocument(parseDesignText(text).document).title).toBe("Checkout write path");
+  });
+
+  it("appears in the workspace with no remote and its design listed", async () => {
+    const workspace = freshWorkspace();
+    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, id: counted() });
+
+    const [found] = await readRepositories(workspace);
+
+    // Absent is a real state, and the surface that shows it says so loudly:
+    // clearing this browser's storage takes the work with it.
+    expect(found?.repository.remote).toBeUndefined();
+    expect(found?.origin).toBeUndefined();
+    expect(found?.designs).toEqual(["scratch"]);
+    expect(found?.branch).toBe("main");
+  });
+
+  it("has no boundary to push against, which is the ONE thing that differs", async () => {
+    const workspace = freshWorkspace();
+    const { repositoryId } = await createScratchDesign(workspace, {
+      title: "Scratch",
+      author: AUTHOR,
+      id: counted(),
+    });
+
+    expect(await readUnpushed(workspace, repositoryId, "main")).toEqual({ kind: "no-base" });
+  });
+
+  it("bundles, because that is the way out when there is no remote", async () => {
+    const workspace = freshWorkspace();
+    const { repositoryId } = await createScratchDesign(workspace, {
+      title: "Scratch",
+      author: AUTHOR,
+      id: counted(),
+    });
+
+    const bundle = await createBundle(workspace, repositoryId);
+
+    // `tests/workspace/bundle.test.ts` proves a bundle clones with real `git`;
+    // this proves the escape hatch is reachable for the repository that needs
+    // it most, since it is the only way out one of these has.
+    expect(bundle).toBeDefined();
+    // The v2 signature, which is what `git bundle verify` looks for first.
+    expect(new TextDecoder().decode(bundle?.slice(0, 16))).toBe("# v2 git bundle\n");
+  });
+
+  it("gives each design its own repository", async () => {
+    const workspace = freshWorkspace();
+    const id = counted();
+    await createScratchDesign(workspace, { title: "One", author: AUTHOR, id });
+    await createScratchDesign(workspace, { title: "Two", author: AUTHOR, id });
+
+    // One repository per design: a repository somebody already has is a place
+    // their designs go together, and one created here has no such shape to fit.
+    // Merging two later is a thing git does; splitting one is not.
+    expect((await readRepositories(workspace)).map((each) => each.designs)).toEqual([
+      ["one"],
+      ["two"],
+    ]);
+  });
+});

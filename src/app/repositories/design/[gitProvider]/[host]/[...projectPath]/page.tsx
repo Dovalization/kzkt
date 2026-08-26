@@ -17,6 +17,7 @@ import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { openDesign } from "@/git-provider/storage/read-design";
 import { auth } from "@/shared/infra/auth";
+import { toRepositoryId } from "@/workspace/repository";
 
 import type { Metadata } from "next";
 
@@ -158,20 +159,23 @@ export default async function RepositoryDesignPage({
             ? {}
             : {
                 repository: {
-                  gitProvider: repository.data.gitProvider,
-                  host: repository.data.host,
-                  projectPath: repository.data.projectPath,
-                  designPath,
-                  branch,
-                  headSha: head,
-                  text: opened.text,
+                  // Computed here, because only a design WITH a remote has an
+                  // address to compute one from — a repository with no remote
+                  // was given its id when it was created.
+                  repositoryId: toRepositoryId(repository.data),
                   workspaceId: session.user.id,
+                  designPath,
                   author: {
-                    name: session.user.name ?? session.user.email ?? "KZKT user",
-                    // Git requires an email on every commit. A provider that
-                    // withholds one still has to produce a valid commit, so the
-                    // `noreply` form is the fallback GitHub itself uses.
-                    email: session.user.email ?? `${session.user.id}@users.noreply.kzkt`,
+                    name: session.user.name ?? "KZKT user",
+                    email: session.user.email ?? "noreply@kzkt.dev",
+                  },
+                  remote: {
+                    gitProvider: repository.data.gitProvider,
+                    host: repository.data.host,
+                    projectPath: repository.data.projectPath,
+                    branch,
+                    headSha: head,
+                    text: opened.text,
                   },
                 },
               }),

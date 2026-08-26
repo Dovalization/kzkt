@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AccountPanel } from "@/components/auth/account-panel";
+import { NewLocalDesign } from "@/components/workspace/new-local-design";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { auth } from "@/shared/infra/auth";
 
@@ -43,6 +44,14 @@ export default async function WorkspacePage() {
         never share a disk. `session.user.id` is the same value the canvas
         threads through as `RepositoryHome.workspaceId`.
       */}
+      <NewLocalDesign
+        workspaceId={session.user.id}
+        author={{
+          name: session.user.name ?? "KZKT user",
+          email: session.user.email ?? "noreply@kzkt.dev",
+        }}
+      />
+
       <WorkspaceList workspaceId={session.user.id} />
 
       <div className="mt-auto border-t border-border pt-5">

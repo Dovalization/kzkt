@@ -27,7 +27,13 @@ import {
   recordOrigin,
   type RemoteState,
 } from "@/workspace/storage/working-copy";
-import { changes, readFile, readFileAt, writeFile } from "@/workspace/storage/working-tree";
+import {
+  changes,
+  initRepository,
+  readFile,
+  readFileAt,
+  writeFile,
+} from "@/workspace/storage/working-tree";
 
 import type { PushTarget } from "@/app/repositories/actions";
 import type { RepositoryHome } from "@/app/scenes";
@@ -77,6 +83,16 @@ export interface LocalRepositorySnapshot {
    */
   remoteSha: string;
   /**
+   * Whether this repository has anywhere to push at all.
+   *
+   * **A repository with no remote is not a broken one**, and the difference
+   * matters on screen: `unpushed` reads "committed here, and nowhere else",
+   * which is a step on the way somewhere. With no remote there is no
+   * somewhere, and clearing this browser's storage takes the work with it. The
+   * workspace surface says it loudly for the same reason.
+   */
+  hasRemote: boolean;
+  /**
    * How many commits are here and nowhere else.
    *
    * A number rather than the boolean `unpushed` already implies, because a
@@ -96,13 +112,18 @@ export interface LocalRepositorySnapshot {
   failure: string | undefined;
 }
 
-export const initialSnapshot = (headSha: string, branch: string): LocalRepositorySnapshot => ({
+export const initialSnapshot = (
+  headSha: string,
+  branch: string,
+  hasRemote = true,
+): LocalRepositorySnapshot => ({
   state: "saved",
   branches: [branch],
   branch,
   changes: [],
   droppedOnRebase: 0,
   unpushed: 0,
+  hasRemote,
   remoteSha: headSha,
   failure: undefined,
 });
@@ -160,10 +181,6 @@ export interface RepositoryBinding {
   bundle(): Promise<Uint8Array | undefined>;
 }
 
-/** The id a design's working copy lives under, stable across reloads. */
-export const workingCopyId = (home: RepositoryHome): string =>
-  `${home.gitProvider}-${home.host}-${home.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");
-
 /**
  * Git provider's answer, in the workspace's words.
  *
@@ -203,7 +220,7 @@ export const bindRepository = (
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
 ): RepositoryBinding => {
-  const repositoryId = workingCopyId(home);
+  const { workspaceId, author, designPath, repositoryId, remote } = home;
   /*
    * `openedAt` rather than `branch`, and the rename is the fix for a defect
    * rather than taste.
@@ -215,8 +232,11 @@ export const bindRepository = (
    * lives in `at.branch` and is what every write reads now; this one is only
    * what the server told us about, which is a different and much smaller fact.
    * `docs/MILESTONE-33.md`
+   *
+   * `main` for a repository with no remote — nothing told us, and `refresh`
+   * replaces it with whatever HEAD is actually on within the first tick.
    */
-  const { workspaceId, author, designPath, branch: openedAt } = home;
+  const openedAt = remote?.branch ?? "main";
 
   /*
    * The mutable state, in a const-owned object rather than bindings that
@@ -224,8 +244,8 @@ export const bindRepository = (
    * the next push is whatever the last one produced.
    */
   const at = {
-    ...initialSnapshot(home.headSha, home.branch),
-    basedOn: home.headSha,
+    ...initialSnapshot(remote?.headSha ?? "", openedAt, remote !== undefined),
+    basedOn: remote?.headSha ?? "",
     lastPush: undefined as PushStatus | undefined,
     isPushing: false,
     hasUnpushedCommits: false,
@@ -264,6 +284,7 @@ export const bindRepository = (
       branch: at.branch,
       droppedOnRebase: at.droppedOnRebase,
       unpushed: at.unpushed,
+      hasRemote: at.hasRemote,
       remoteSha: at.remoteSha,
       failure: at.failure,
     });
@@ -370,45 +391,66 @@ export const bindRepository = (
     return held.every(Boolean);
   };
 
-  /** The remote's branch as the page found it: the sha, and the bytes at it. */
-  const asRendered = (): RemoteState => ({
-    sha: home.headSha,
-    files: [{ path: designPath, text: home.text }],
-  });
+  /**
+   * The remote's branch as the page found it: the sha, and the bytes at it.
+   *
+   * `undefined` for a repository with no remote, which is not a missing value
+   * — there was no page render that could have resolved a branch, because
+   * there is no branch anywhere but here.
+   */
+  const asRendered = (): RemoteState | undefined =>
+    remote === undefined
+      ? undefined
+      : { sha: remote.headSha, files: [{ path: designPath, text: remote.text }] };
 
   const ready = enqueue(async () => {
-    const { created } = await openWorkingCopy(workspaceId, repositoryId, openedAt, asRendered());
+    const seed = asRendered();
 
     /*
-     * Where this copy came from, written where git keeps it. On every open
-     * rather than only on creation: an address does not move, and a copy made
-     * before this was recorded gets it now rather than staying nameless on the
-     * workspace surface.
+     * A repository with no remote has nothing to seed from and nothing to
+     * reconcile against — it already exists, because something created it
+     * here. `init` is idempotent, so this is the whole of what opening one
+     * means. Everything below the remote's own concerns is unchanged, which is
+     * `docs/MILESTONE-32.md`'s point about `scratch`: only push asks.
      */
-    await recordOrigin(workspaceId, repositoryId, {
-      gitProvider: home.gitProvider,
-      host: home.host,
-      projectPath: home.projectPath,
-    });
+    if (seed === undefined) {
+      await initRepository(workspaceId, repositoryId);
+    } else {
+      const { created } = await openWorkingCopy(workspaceId, repositoryId, openedAt, seed);
 
-    /*
-     * A copy that already existed may be behind. The page just resolved the
-     * branch and carries its bytes, so the ordinary case — reopening a design
-     * somebody changed elsewhere, with nothing local to lose — is answered
-     * here with no extra request at all.
-     */
-    if (!created) await reconcile(asRendered());
+      /*
+       * Where this copy came from, written where git keeps it. On every open
+       * rather than only on creation: an address does not move, and a copy made
+       * before this was recorded gets it now rather than staying nameless on
+       * the workspace surface.
+       */
+      if (remote) {
+        await recordOrigin(workspaceId, repositoryId, {
+          gitProvider: remote.gitProvider,
+          host: remote.host,
+          projectPath: remote.projectPath,
+        });
+      }
 
-    /*
-     * The parent for the next push comes off the REPOSITORY, not off the page.
-     *
-     * `home.headSha` is what the branch is at right now; the record here is
-     * what this copy last built on. When they differ the branch moved while
-     * these commits were being made, and a push must be refused rather than
-     * built on a commit whose content nobody here has seen. Reading the page's
-     * value instead is how a replay would quietly overwrite somebody's work.
-     */
-    at.basedOn = (await readRemoteSha(workspaceId, repositoryId, openedAt)) ?? home.headSha;
+      /*
+       * A copy that already existed may be behind. The page just resolved the
+       * branch and carries its bytes, so the ordinary case — reopening a design
+       * somebody changed elsewhere, with nothing local to lose — is answered
+       * here with no extra request at all.
+       */
+      if (!created) await reconcile(seed);
+
+      /*
+       * The parent for the next push comes off the REPOSITORY, not off the page.
+       *
+       * `headSha` is what the branch is at right now; the record here is what
+       * this copy last built on. When they differ the branch moved while these
+       * commits were being made, and a push must be refused rather than built
+       * on a commit whose content nobody here has seen. Reading the page's
+       * value instead is how a replay would quietly overwrite somebody's work.
+       */
+      at.basedOn = (await readRemoteSha(workspaceId, repositoryId, openedAt)) ?? seed.sha;
+    }
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
     if (onDisk === designText()) {
@@ -450,6 +492,13 @@ export const bindRepository = (
    * rather than sending it all again.
    */
   const sendUnpushed = async () => {
+    /*
+     * Nothing to do, and nothing to report. A repository with no remote has no
+     * push that failed — it has nowhere to push, which the bar says in its own
+     * item rather than as a failed operation.
+     */
+    if (remote === undefined) return;
+
     const target = at.branch;
     const work = await readUnpushed(workspaceId, repositoryId, target);
 
@@ -482,9 +531,9 @@ export const bindRepository = (
     // error. It was neither, and a push was refused with a message about a
     // field nothing reads.
     const where: PushTarget = {
-      gitProvider: home.gitProvider,
-      host: home.host,
-      projectPath: home.projectPath,
+      gitProvider: remote.gitProvider,
+      host: remote.host,
+      projectPath: remote.projectPath,
       branch: target,
     };
 
@@ -546,9 +595,9 @@ export const bindRepository = (
    * design that had been left on a branch; no test had it, because every test
    * starts on the branch the page names. `docs/MILESTONE-33.md`
    */
-  const reconcile = async (remote: RemoteState) => {
+  const reconcile = async (seen: RemoteState) => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
-    if (remote.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;
+    if (seen.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;
 
     const [pending, mirrored, localHead] = await Promise.all([
       changes(workspaceId, repositoryId),
@@ -562,7 +611,7 @@ export const bindRepository = (
      *
      * The base commit's content is what the remote held when it was taken. If
      * that still matches what the remote holds now, the remote has not moved
-     * since, and `remote.sha` is a correct partner for that base — correct by
+     * since, and `seen.sha` is a correct partner for that base — correct by
      * the pair's own definition, since `markPushed` records "the local commit
      * whose content the remote has" and nothing compares shas across the
      * boundary. Content equality IS the relationship being asserted.
@@ -571,9 +620,9 @@ export const bindRepository = (
      * is the diverged case below and needs no special pleading.
      * `docs/MILESTONE-33.md`
      */
-    if (mirrored !== undefined && (await matchesRemote(mirrored, remote))) {
-      await markPushed(workspaceId, repositoryId, openedAt, mirrored, remote.sha);
-      publish({ remoteSha: remote.sha, lastPush: undefined, failure: undefined });
+    if (mirrored !== undefined && (await matchesRemote(mirrored, seen))) {
+      await markPushed(workspaceId, repositoryId, openedAt, mirrored, seen.sha);
+      publish({ remoteSha: seen.sha, lastPush: undefined, failure: undefined });
       await refresh();
       return;
     }
@@ -584,18 +633,18 @@ export const bindRepository = (
       // claim nobody checked.
       publish({
         lastPush: "rejected",
-        basedOn: remote.sha,
-        failure: `${openedAt} is at ${remote.sha.slice(0, 7)} on the remote and this copy has work of its own. Start a branch to keep it.`,
+        basedOn: seen.sha,
+        failure: `${openedAt} is at ${seen.sha.slice(0, 7)} on the remote and this copy has work of its own. Start a branch to keep it.`,
       });
       return;
     }
 
-    await fastForward(workspaceId, repositoryId, openedAt, remote);
+    await fastForward(workspaceId, repositoryId, openedAt, seen);
 
     const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
     if (adopted) store.getState().load(adopted.design, adopted.workload);
 
-    publish({ basedOn: remote.sha, lastPush: undefined, failure: undefined });
+    publish({ basedOn: seen.sha, lastPush: undefined, failure: undefined });
     await refresh();
   };
 

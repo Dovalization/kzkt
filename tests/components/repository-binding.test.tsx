@@ -12,7 +12,8 @@ vi.mock("@/app/repositories/actions", () => ({
   pushCommits: (...args: unknown[]) => pushCommits(...args),
 }));
 
-import { bindRepository, workingCopyId } from "@/components/canvas/repository-binding";
+import { bindRepository } from "@/components/canvas/repository-binding";
+import { toRepositoryId } from "@/workspace/repository";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -32,15 +33,19 @@ import type { LocalRepositorySnapshot } from "@/components/canvas/repository-bin
  * and a commit happens because somebody asked.
  */
 
+const ADDRESS = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
+
 const HOME = {
-  gitProvider: "github",
-  host: "github.com",
-  projectPath: "acme/platform",
-  designPath: "checkout.design.yaml",
-  branch: "main",
-  headSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  repositoryId: toRepositoryId(ADDRESS),
   workspaceId: "test-user",
+  designPath: "checkout.design.yaml",
   author: { name: "Ada", email: "ada@example.com" },
+  remote: {
+    ...ADDRESS,
+    branch: "main",
+    headSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    text: "",
+  },
 };
 
 /** Every commit landed, under a sha the remote chose. */
@@ -64,7 +69,7 @@ const targetBranch = () => (pushCommits.mock.calls.at(-1)?.[0] as { branch: stri
  * A design, and the file a repository would hold for it.
  *
  * **Derived rather than written by hand**, and that is load-bearing: the
- * working copy seeds from `home.text` and then the first write serialises the
+ * working copy seeds from `home.remote.text` and then the first write serialises the
  * store, so a hand-typed literal opens the design already modified — a diff
  * nobody made, against a file nobody touched. Deriving it is also what proves
  * the byte-identical claim rather than asserting it.
@@ -80,7 +85,7 @@ const bound = async () => {
     ...HOME,
     // A fresh workspace per test, so IndexedDB state cannot leak between them.
     workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
-    text: toDesignText(toDesignDocument(design, workload)),
+    remote: { ...HOME.remote, text: toDesignText(toDesignDocument(design, workload)) },
   };
 
   const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }));
@@ -251,7 +256,7 @@ describe("pushing", () => {
     // record of where the remote's copy of that line begins.
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
     await workspaceFilesystem(home.workspaceId).promises.unlink(
-      `/${workingCopyId(home)}/.git/refs/remotes/origin/legacy`,
+      `/${home.repositoryId}/.git/refs/remotes/origin/legacy`,
     );
 
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 5 }, "scaled it to 5");
@@ -312,7 +317,7 @@ describe("reopening a design that has uncommitted work", () => {
     // The edit is still there and still uncommitted. Writing the store over the
     // tree here is what silently destroyed uncommitted work, and reported
     // "Pushed" over it afterwards.
-    expect(await readFile(home.workspaceId, workingCopyId(home), home.designPath)).toContain(
+    expect(await readFile(home.workspaceId, home.repositoryId, home.designPath)).toContain(
       "replicas: 9",
     );
     expect(seen.at(-1)?.state).toBe("uncommitted");
@@ -350,7 +355,7 @@ describe("when the remote has moved", () => {
     });
 
     expect(store.getState().design.title).toBe("Theirs");
-    expect(await readFile(home.workspaceId, workingCopyId(home), home.designPath)).toContain(
+    expect(await readFile(home.workspaceId, home.repositoryId, home.designPath)).toContain(
       "Theirs",
     );
   });
@@ -429,7 +434,14 @@ describe("when the remote has moved", () => {
     const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(
       reopened,
-      { ...first.home, headSha: "ccccccccccccccccccccccccccccccccccccccc1", text: remote },
+      {
+        ...first.home,
+        remote: {
+          ...first.home.remote,
+          headSha: "ccccccccccccccccccccccccccccccccccccccc1",
+          text: remote,
+        },
+      },
       (snapshot) => seen.push({ ...snapshot }),
     );
     await binding.ready;
@@ -437,7 +449,7 @@ describe("when the remote has moved", () => {
     expect(seen.at(-1)?.branch).toBe("sale-prep");
     expect(reopened.getState().design.title).not.toBe("Theirs");
     expect(
-      await readFile(first.home.workspaceId, workingCopyId(first.home), first.home.designPath),
+      await readFile(first.home.workspaceId, first.home.repositoryId, first.home.designPath),
     ).not.toContain("Theirs");
     binding.stop();
   });
@@ -468,7 +480,7 @@ describe("when the remote has moved", () => {
     });
 
     const first = await bound();
-    const remote = first.home.text;
+    const remote = first.home.remote.text;
     first.store
       .getState()
       .dispatch({ op: "setReplicas", nodeId: first.nodeId, replicas: 8 }, "scaled it to 8");
@@ -487,7 +499,7 @@ describe("when the remote has moved", () => {
      */
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
     await workspaceFilesystem(first.home.workspaceId).promises.unlink(
-      `/${workingCopyId(first.home)}/.git/refs/kzkt/remote/main`,
+      `/${first.home.repositoryId}/.git/refs/kzkt/remote/main`,
     );
 
     pushCommits.mockReset();
@@ -500,7 +512,7 @@ describe("when the remote has moved", () => {
     const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(
       reopened,
-      { ...first.home, headSha: "e".repeat(40), text: remote },
+      { ...first.home, remote: { ...first.home.remote, headSha: "e".repeat(40), text: remote } },
       (snapshot) => seen.push({ ...snapshot }),
     );
     await binding.ready;
@@ -522,7 +534,7 @@ describe("when the remote has moved", () => {
 
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
     await workspaceFilesystem(first.home.workspaceId).promises.unlink(
-      `/${workingCopyId(first.home)}/.git/refs/kzkt/remote/main`,
+      `/${first.home.repositoryId}/.git/refs/kzkt/remote/main`,
     );
 
     const reopened = createDesignStore(
@@ -532,7 +544,7 @@ describe("when the remote has moved", () => {
     const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(
       reopened,
-      { ...first.home, headSha: "e".repeat(40), text: theirText },
+      { ...first.home, remote: { ...first.home.remote, headSha: "e".repeat(40), text: theirText } },
       (snapshot) => seen.push({ ...snapshot }),
     );
     await binding.ready;
@@ -557,7 +569,14 @@ describe("when the remote has moved", () => {
     );
     const binding = bindRepository(
       reopened,
-      { ...first.home, headSha: "ccccccccccccccccccccccccccccccccccccccc1", text: remote },
+      {
+        ...first.home,
+        remote: {
+          ...first.home.remote,
+          headSha: "ccccccccccccccccccccccccccccccccccccccc1",
+          text: remote,
+        },
+      },
       () => undefined,
     );
     await binding.ready;

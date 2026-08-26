@@ -1,0 +1,95 @@
+import { toDesignPath } from "kzkt/design/format/discover";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
+import { createSeedDesign } from "kzkt/design/new-design";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+
+import { type RepositoryId } from "@/workspace/repository";
+import { commit, type CommitAuthor } from "@/workspace/storage/history";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+
+/**
+ * A design that starts with no remote.
+ *
+ * **`git init`, and nothing else is special.** `docs/MILESTONE-32.md` settled
+ * that `scratch` is a repository rather than an absence, on the grounds that
+ * every operation in this folder takes a repository id and never asks whether
+ * it has a remote — only push does. This is what that decision predicted:
+ * creating one is init, write, commit, and the rest of the app cannot tell.
+ *
+ * **It is durable in ONE browser and nowhere else**, which is the risk
+ * `docs/MILESTONE-32.md` names and the reason the surfaces that show one say so
+ * loudly. Giving it a remote is what makes the work travel; the bundle is what
+ * makes it portable without one.
+ */
+
+/** What a scratch design needs to exist: a name, and somebody to author it. */
+export interface ScratchDesign {
+  title: string;
+  author: CommitAuthor;
+  /** Distinct per design, so two of them are two repositories. */
+  id: () => string;
+}
+
+export interface CreatedDesign {
+  repositoryId: RepositoryId;
+  /** The design's identity — its path without the extension. §3 */
+  design: string;
+}
+
+/**
+ * Create a repository with one design in it, and no remote.
+ *
+ * **One repository per design, which is not what a remote-backed design does.**
+ * A repository somebody already has is a place their designs go together; one
+ * created here has no such shape to fit, and giving each design its own is what
+ * lets any of them be published to a different repository later. Merging them
+ * afterwards is a thing git does; splitting one is not.
+ *
+ * The file name comes from the title the way `design-path.ts` derives one for a
+ * remote design — the same rules, so a design published later lands where a
+ * reader would expect.
+ */
+export const createScratchDesign = async (
+  workspaceId: string,
+  scratch: ScratchDesign,
+): Promise<CreatedDesign> => {
+  const title = scratch.title.trim() || "Untitled design";
+  const design = createSeedDesign(scratch.id, title);
+  const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
+
+  const name = toDesignName(title);
+  const designPath = toDesignPath(name);
+  const repositoryId = `local-${scratch.id()}`;
+
+  await initRepository(workspaceId, repositoryId);
+  await writeFile(
+    workspaceId,
+    repositoryId,
+    designPath,
+    toDesignText(toDesignDocument(design, workload)),
+  );
+  // An authored message rather than a generated one, because this IS an event
+  // somebody will meet in a log: the design started here.
+  await commit(workspaceId, repositoryId, `Add design: ${title}`, scratch.author);
+
+  return { repositoryId, design: name };
+};
+
+/**
+ * A design's name from its title.
+ *
+ * Kept here rather than imported from `git-provider/design-path.ts`, and that
+ * is the fence rather than a preference: this context may not reach that one.
+ * The rules are the same and deliberately simple — anything a path and a URL
+ * both take, which is what makes the two agree without sharing code.
+ */
+const toDesignName = (title: string): string => {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+  return slug === "" ? "design" : slug;
+};

@@ -65,3 +65,16 @@ export interface RepositoryOrigin {
 /** The address as git spells one, so `git remote -v` in a clone reads normally. */
 export const originUrl = (origin: RepositoryOrigin): string =>
   `https://${origin.host}/${origin.projectPath}.git`;
+
+/**
+ * The directory a repository's working copy lives in, from where it came from.
+ *
+ * A slug rather than the address itself, because this is a path segment and an
+ * address has slashes and dots in it. It is one-way on purpose: nothing reads
+ * an address back OUT of an id — `readOrigin` answers that from git config,
+ * where the address is stored unmangled.
+ *
+ * Stable across reloads, which is what makes a working copy findable again.
+ */
+export const toRepositoryId = (origin: RepositoryOrigin): RepositoryId =>
+  `${origin.gitProvider}-${origin.host}-${origin.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");

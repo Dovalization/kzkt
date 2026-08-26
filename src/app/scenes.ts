@@ -52,17 +52,34 @@ export interface OpenDesign {
 /**
  * A design's repository home, as much of it as the client needs.
  *
- * `headSha` is the parent for the next commit and moves with every write, so
- * this is a STARTING point rather than live state — the provider carries it
- * forward from there.
+ * **The remote is optional, and absent is a real state.** `git init` with no
+ * remote is a repository with zero destinations, which `ROADMAP.md` records as
+ * the case that makes a first run good and `docs/MILESTONE-32.md` settled as a
+ * repository rather than an absence. Every local operation — writing a file,
+ * committing, branching, bundling — takes a repository id and never asks
+ * whether it has one. Only push does, which is exactly what that decision
+ * predicted. `docs/MILESTONE-33.md`
+ *
+ * It mirrors `Repository.remote?` one context over, deliberately: the same
+ * shape means the same thing on both sides of the boundary.
  */
 export interface RepositoryHome {
-  gitProvider: string;
-  host: string;
-  projectPath: string;
+  /**
+   * The directory this design's working copy lives in.
+   *
+   * Carried rather than derived, because only a design WITH a remote has an
+   * address to derive one from. `toRepositoryId` computes it on the server for
+   * those; a repository with no remote was given its id when it was created.
+   */
+  repositoryId: string;
+  /**
+   * The workspace this repository's working copy lives in.
+   *
+   * One per signed-in person, so two accounts on one browser never share a
+   * disk.
+   */
+  workspaceId: string;
   designPath: string;
-  branch: string;
-  headSha: string;
   /**
    * Who local commits are authored as.
    *
@@ -73,13 +90,24 @@ export interface RepositoryHome {
    * the server, the way `AccountPanel` already hands the menu plain strings.
    */
   author: { name: string; email: string };
-  /**
-   * The workspace this repository's working copy lives in.
-   *
-   * One per signed-in person, so two accounts on one browser never share a
-   * disk.
-   */
-  workspaceId: string;
+  /** Where it pushes, when it has somewhere. */
+  remote?: RemoteHome | undefined;
+}
+
+/**
+ * The remote half of a home: where it goes, and what it held when this page was
+ * rendered.
+ *
+ * `headSha` is the parent for the next commit and moves with every write, so
+ * this is a STARTING point rather than live state — the working copy carries it
+ * forward from there, in its own refs.
+ */
+export interface RemoteHome {
+  gitProvider: string;
+  host: string;
+  projectPath: string;
+  branch: string;
+  headSha: string;
   /**
    * The design file as the repository holds it, byte for byte.
    *
@@ -131,6 +159,16 @@ export const sceneHref = {
   repositories: () => "/repositories",
   /** What this browser holds, as opposed to what a provider has. */
   workspace: () => "/workspace",
+  /**
+   * A design in a repository with no remote.
+   *
+   * Its own route rather than the repository one with blanks in it: that route
+   * is keyed by provider, host and project path, and a design with no remote
+   * has none of the three. The design still travels as a query for the reason
+   * `repositoryDesign` records — a catch-all must be a route's last segment.
+   */
+  localDesign: (repositoryId: string, name: string) =>
+    `/workspace/${repositoryId}?design=${encodeURIComponent(name)}`,
   repository: (gitProvider: string, host: string, projectPath: string) =>
     `/repositories/${gitProvider}/${host}/${projectPath}`,
   /**

@@ -172,7 +172,11 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    */
   const home = scene.name === "design" ? scene.design.repository : undefined;
   const [repositoryAt, setRepositoryAt] = useState(() =>
-    initialSnapshot(home?.headSha ?? "", home?.branch ?? "main"),
+    initialSnapshot(
+      home?.remote?.headSha ?? "",
+      home?.remote?.branch ?? "main",
+      Boolean(home?.remote),
+    ),
   );
   const binding = useRef<RepositoryBinding | null>(null);
   /** Whether the last report said the branch had moved. See the bind below. */
@@ -236,10 +240,16 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
      * lose and refused with a reason when there is.
      */
     if (repository) {
-      void binding.current?.pull({
-        sha: repository.headSha,
-        files: [{ path: repository.designPath, text: repository.text }],
-      });
+      // Nothing to pull for a repository with no remote: there is no branch
+      // anywhere but here, so a refresh brings nothing this client did not
+      // already write.
+      const remote = repository.remote;
+      if (remote) {
+        void binding.current?.pull({
+          sha: remote.headSha,
+          files: [{ path: repository.designPath, text: remote.text }],
+        });
+      }
       return;
     }
 

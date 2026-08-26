@@ -398,6 +398,27 @@ because for a scratch repository the bundle is the only way out. Publishing it t
 puts every local commit there, in order, with its own message. Nothing on the local side
 special-cases the absence of a remote except push.
 
+**The first half is built (2026-08-26)**: created, edited, committed, reloaded, bundled, and
+honest about having nowhere to push. Verified in a browser — a design named in the workspace
+lands on `/workspace/local-<id>?design=<name>`, commits, and comes back after a reload with
+its commit.
+
+**`RepositoryHome`'s remote became optional**, mirroring `Repository.remote?` one context over.
+That is the whole of the type change, and everything the decision predicted held: `ready` skips
+`openWorkingCopy` and `reconcile` for a repository with nothing to reconcile against, `push`
+returns early, and no other operation asks. The status bar grew one item — `No remote`, in the
+loud tone, because `unpushed` reads "committed here, and nowhere else" and with no remote there
+is no somewhere.
+
+**One repository per local design**, which is not what a remote-backed design does. A
+repository somebody already has is a place their designs go together; one created here has no
+such shape to fit, and giving each its own is what lets any of them be published to a
+different repository later. Merging two afterwards is a thing git does; splitting one is not.
+
+**Publishing is not built.** It needs a picker over the user's repositories, which is a Server
+Action and a surface of its own — and it is the step that proves push-replay, since every
+local commit has to arrive under its own message.
+
 ## Done when
 
 - A commit lands on the branch it was made on, locally and remotely, and never anywhere else.

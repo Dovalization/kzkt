@@ -1,0 +1,61 @@
+// Imported for its side effect: evaluating the module validates every registry
+// document, so a malformed one fails during prerender rather than lazily at the
+// first solve.
+import "kzkt/registry/loader";
+
+import { notFound, redirect } from "next/navigation";
+
+import { z } from "zod";
+
+import { AccountPanel } from "@/components/auth/account-panel";
+import { LocalDesign } from "@/components/workspace/local-design";
+import { auth } from "@/shared/infra/auth";
+
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Design",
+};
+
+const Params = z.object({ repositoryId: z.string().min(1) });
+const Search = z.object({ design: z.string().min(1) });
+
+interface LocalDesignPageProps {
+  params: Promise<z.input<typeof Params>>;
+  searchParams: Promise<z.input<typeof Search>>;
+}
+
+/**
+ * A design in a repository with no remote.
+ *
+ * **The server knows nothing about it, and cannot.** The design is a file in
+ * this browser's IndexedDB, so all this page contributes is who you are — the
+ * author local commits are written as, and the workspace the repository lives
+ * in. Everything else arrives after mount.
+ *
+ * It is still behind the gate. Invariant 12's test is whether the tool works
+ * across a reload with NO ACCOUNT, and `proxy.ts` gates every route: reaching a
+ * workspace at all means signing in first. What Phase 9 removed was the
+ * signed-out canvas, and this is not one.
+ */
+export default async function LocalDesignPage({ params, searchParams }: LocalDesignPageProps) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/sign-in");
+
+  const parsedParams = Params.safeParse(await params);
+  const parsedSearch = Search.safeParse(await searchParams);
+  if (!parsedParams.success || !parsedSearch.success) notFound();
+
+  return (
+    <LocalDesign
+      workspaceId={session.user.id}
+      repositoryId={parsedParams.data.repositoryId}
+      design={parsedSearch.data.design}
+      author={{
+        name: session.user.name ?? "KZKT user",
+        email: session.user.email ?? "noreply@kzkt.dev",
+      }}
+      account={<AccountPanel />}
+    />
+  );
+}

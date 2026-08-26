@@ -12,6 +12,7 @@ import { selectEdge, selectGroup, selectNodes } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { components, registryVersion, rules } from "@/components/canvas/registry";
+import { toRepositoryId } from "@/workspace/repository";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Hovered } from "@/board/hovered";
@@ -178,6 +179,8 @@ export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
  * reads; the moment one writes, it needs its own. Naming it after the story is
  * what keeps `Clean` clean when `Unpushed` has just committed.
  */
+const ADDRESS = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
+
 export const repositoryDesignScene = (workspaceId = "story"): CanvasScene => {
   const scene = designScene();
   if (scene.name !== "design") throw new Error("designScene should be a design");
@@ -187,18 +190,19 @@ export const repositoryDesignScene = (workspaceId = "story"): CanvasScene => {
     design: {
       ...scene.design,
       repository: {
-        gitProvider: "github",
-        host: "github.com",
-        projectPath: "acme/platform",
-        designPath: "checkout.design.yaml",
-        branch: "main",
-        headSha: "8f3c1de0000000000000000000000000000000aa",
-        // Derived rather than pasted, so the working copy this seeds opens
-        // clean — a hand-written literal would drift from the fixture and show
-        // a diff the story never made.
-        text: toDesignText(toDesignDocument(scene.design.design, scene.design.workload)),
+        repositoryId: toRepositoryId(ADDRESS),
         workspaceId,
+        designPath: "checkout.design.yaml",
         author: { name: "Ada Lovelace", email: "ada@example.com" },
+        remote: {
+          ...ADDRESS,
+          branch: "main",
+          headSha: "8f3c1de0000000000000000000000000000000aa",
+          // Derived rather than pasted, so the working copy this seeds opens
+          // clean — a hand-written literal would drift from the fixture and
+          // show a diff the story never made.
+          text: toDesignText(toDesignDocument(scene.design.design, scene.design.workload)),
+        },
       },
     },
   };

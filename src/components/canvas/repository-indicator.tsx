@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ArrowDown, ArrowUp, GitBranch, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, GitBranch, HardDrive, TriangleAlert } from "lucide-react";
 
 import { useRepositoryBinding } from "@/components/canvas/design-provider";
 import { StatusItem } from "@/components/canvas/status-bar";
@@ -125,6 +125,8 @@ interface TravelStateProps {
   onPush: () => void;
   /** What went wrong, in the provider's own words. Shown on hover. */
   failure: string | undefined;
+  /** Whether there is anywhere to push at all. */
+  hasRemote: boolean;
 }
 
 export function RepositoryIndicator() {
@@ -141,7 +143,7 @@ export function RepositoryIndicator() {
 
   if (!repository) return null;
 
-  const { state, failure, changes, branches, branch, unpushed } = repository.snapshot;
+  const { state, failure, changes, branches, branch, unpushed, hasRemote } = repository.snapshot;
 
   /**
    * Hand the bundle over as a file.
@@ -251,6 +253,7 @@ export function RepositoryIndicator() {
         onPush={onPush}
         isPushing={isPushing}
         failure={failure}
+        hasRemote={hasRemote}
       />
 
       {/* Named for the same reason `legend-popover` is: Base UI renders a
@@ -260,7 +263,8 @@ export function RepositoryIndicator() {
         <p className="text-sm font-medium">Commit</p>
         <p className="text-sm leading-snug text-muted-foreground">
           Commits everything now, under a message you write, on{" "}
-          <span className="font-mono">{branch}</span>.
+          <span className="font-mono">{branch}</span>
+          {hasRemote ? " and pushes it." : " — this repository has no remote, so it stays here."}
         </p>
 
         {/*
@@ -444,7 +448,28 @@ export function RepositoryIndicator() {
  * The words come back for the two states somebody has to act on, and
  * `needsAttention` is where this codebase already decides which those are.
  */
-function TravelState({ state, unpushed, isPushing, onPush, failure }: TravelStateProps) {
+function TravelState({ state, unpushed, isPushing, onPush, failure, hasRemote }: TravelStateProps) {
+  /*
+   * No remote is not a failed push, and it is not `unpushed` either.
+   *
+   * `unpushed` reads "committed here, and nowhere else", which is a step on the
+   * way somewhere. With no remote there is no somewhere — clearing this
+   * browser's storage takes the work with it — so it takes the loud tone and
+   * the same mark the workspace surface uses, rather than an arrow pointing at
+   * nothing.
+   */
+  if (!hasRemote) {
+    return (
+      <StatusItem
+        className={TEXT_TONE["status-saturated"]}
+        title="Nothing outside this browser has a copy of this."
+      >
+        <HardDrive aria-hidden className="size-3.5" />
+        No remote
+      </StatusItem>
+    );
+  }
+
   if (isPushing || state === "pushing") {
     return (
       <StatusItem className="text-muted-foreground">
