@@ -1,0 +1,370 @@
+# Milestone 33 — the workspace, and push
+
+Several repositories in one browser, and work that reaches the remote on purpose rather than
+as a side effect of committing.
+
+## Status
+
+**Scoped 2026-08-25.** Depends on Phase 32, which put a real repository in the browser and
+left four things half-connected — listed below, all four found by reading the code rather
+than by using it, and all four reachable by a person.
+
+**Steps 0 and 1 ship independently of steps 2 and 3.** Push and pull fix defects in something
+that is already live; the workspace surface and `scratch` add a surface that is not. If the
+phase runs long, that is the seam to cut on, and the table in `docs/GIT-NATIVE.md` keeps one
+number either way.
+
+## Why this exists — four things Phase 32 left half-connected
+
+Phase 32 shipped local branches, and shipped push as the tail of `commit()`. The two were
+never joined, and the joins are all missing in the same direction: **git's account of where
+work is and the app's account of it are two accounts.**
+
+### 1. A commit on a local branch is pushed to the wrong branch, silently
+
+`repository-binding.ts:149` destructures `branch` from the design's `RepositoryHome` once,
+at bind time, and `commit()` passes that same value to `commitDesign` at `:307`. The branch
+HEAD is actually on is tracked separately, in `at.branch`, and nothing reads it on the push
+path.
+
+So: start a branch, edit, commit. The local commit lands on the branch. The push writes the
+branch's content **to the branch the design was opened at** — normally the default branch —
+under a parent sha that has not moved, so the provider accepts it. There is no error. The
+work somebody deliberately kept off `main` is on `main`.
+
+Two smaller symptoms share the cause. `markPushed` (`:325`) and `readRemoteBase` (`:205`)
+both use the same stale `branch`, so `refs/remotes/origin/<opened-branch>` is what a commit
+on any branch is compared against — which means a design on a local branch reports `unpushed`
+permanently, whatever it does.
+
+### 2. A push that fails can never be retried
+
+`commit()` is the only caller of `commitDesign`, and it returns at `:295` when there is
+nothing to commit. So after an unreachable push the local commit exists, the state reads
+`unpushed`, and **the only way to try again is to make another edit.** The state that
+`local-repository-state.ts` calls "committed here, and nowhere else — the state the
+milestone's own risk section is about" is the one state with no action attached to it.
+
+### 3. A second local commit never reaches the remote under its own message
+
+Push sends `store.getState()` — the current document — as one commit with the current
+message. That is indistinguishable from replay while every push succeeds, because there is
+never more than one commit outstanding. The moment one fails, two local commits share one
+push, and the first one's message is gone: the remote gets the tip content labelled with the
+last thing somebody typed.
+
+`docs/MILESTONE-32.md` already decided the right answer — push "replays local commits through
+the provider port" — and the code has never had more than one commit to replay.
+
+### 4. The remote moving rebases the store, and not the repository
+
+`design-provider.tsx:228` replays the session's commands onto the newer document when a
+refresh brings a head this client has not committed against. That works, and the store
+subscription writes the result to the working tree, so the FILE ends up right.
+
+What is untouched is git. `refs/remotes/origin/<branch>` still points at the local commit the
+old remote had, the local commits are still counted as unpushed, and the repository's history
+has no record that the remote moved at all. The store learned; the repository did not.
+`working-copy.ts` says this in its own words already — "what that cannot yet notice is the
+remote having MOVED … reconciling the two is push and pull, which is Phase 33."
+
+## Decided in scoping, 2026-08-25
+
+### Commit and push stay one gesture, and push becomes an operation as well
+
+Phase 32 fused them deliberately: "a local commit nobody pushed is work that lives in one
+browser … offering 'commit' without 'push' would make that the default outcome of the most
+common action." That reasoning is unchanged and the default button stays **Commit and push**.
+
+What changes is that push exists on its own, reachable whenever there is something unpushed.
+That is what defect 2 needs, and it costs the argument nothing: the risk was push being
+_optional_, not push being _nameable_.
+
+### Push replays commits, one remote commit per local commit
+
+Recorded in Phase 32, built here. For each local commit not yet mirrored, in order: read its
+version of the files, `writeCommit` with the previous replayed sha as parent, move the
+remote-tracking ref.
+
+**The cost is named rather than discovered.** Every `writeCommit` is three GitHub requests
+against a secondary limit of 80 a minute and 500 an hour, so a long offline stretch is a slow
+push. The port already reports `rate-limited` with a delay, and replay **stops on the first
+non-`committed` answer** rather than pressing on.
+
+**A partial push is therefore a real state, and it is allowed.** Git pushes a ref atomically
+and this cannot, because it is N commits through an API that moves the ref each time. The
+honest consequence: the remote may hold a prefix of your local commits. That is better than
+the alternatives — squashing loses the messages this phase exists to preserve, and buffering
+until every commit lands means a rate limit throws away work that had already arrived.
+Because the remote-tracking ref moves per commit, a retry **resumes** rather than restarting.
+
+Squash-beyond-N was considered and declined. It needs a rule for what the squashed message
+says, and there is no honest answer: the whole point of a replayed commit is that somebody
+wrote its message.
+
+### Push goes to the branch HEAD is on, and creates it on the remote if it is not there
+
+Defect 1's fix is one line; the interesting half is the branch that does not exist yet.
+`writeCommit` answers `{ kind: "failed", reason: "no such branch" }` for one it cannot find,
+which is correct for a typo and wrong for a branch somebody just started.
+
+So the port grows the member it already predicted:
+
+```ts
+createBranch(repository: Repository, fromSha: string, name: string): Promise<BranchResult>
+```
+
+It was already written down under "Where this grows" in `port.ts`, attributed to Phase 32,
+and Phase 32 turned out not to need it — local branching needs no provider. **Both providers
+can do it**: GitHub `POST /git/refs`, GitLab `POST /projects/:id/repository/branches`. That
+matters, because the port's rule is that it is the intersection, and a member GitLab cannot
+implement is a bill the second adapter pays.
+
+Widening `writeCommit` to create a missing branch was the alternative and was declined: it
+makes one method mean two things, and it would turn a typo into a new branch.
+
+### Pull is a read at the remote head, and there is no merge in this phase
+
+There is no fetch, because there is no wire protocol — `docs/MILESTONE-32.md` settled that
+push goes through the provider API rather than through a CORS proxy that would see every
+design, and the same holds in the other direction. What a provider gives is `readHead` and
+`readFile`, which is the design at the remote's current commit. That is enough for three of
+the four cases and honestly short of the fourth:
+
+- **Unchanged** — the head is what we based on. Nothing to do.
+- **Fast-forward** — the remote moved and there is nothing local to lose: no unpushed
+  commits, no uncommitted changes. Take the remote's bytes, commit them as the new base on
+  the remote-tracking line, adopt them on the board. This is the ordinary case for somebody
+  who edits the same design from two browsers.
+- **Diverged** — the remote moved and there are unpushed commits. **The push is refused and
+  the remedy is a branch.** That is git's own answer, spelled in git's own words, and the
+  local branch machinery already exists; step 0 gives it a remote to land on. Opening the
+  pull request is Phase 38's; getting the work off the collision and somewhere it survives is
+  this phase's.
+- **The semantic replay survives**, as the convenience path it already is. When a refresh
+  brings a newer document and the local work is uncommitted session edits, replaying commands
+  onto it is strictly better than a text merge — the commands are semantic, which is the
+  whole reason Phase 15 exists. Its limit is now written down rather than implied: **it can
+  only replay what the session's command log holds**, so an unpushed commit from yesterday is
+  not something it can carry, and that case goes to the branch.
+
+**Not a merge, and not a rebase.** `isomorphic-git` has a merge and a design wants the
+structural three-way merge Phase 39 scopes. What this phase owes Phase 39 is unchanged: a
+real base commit to merge from.
+
+### The repositories on disk ARE the workspace — no manifest
+
+`workspace.ts` has been a `Map<RepositoryId, Repository>` since Phase 32 and **has no
+consumer**: nothing constructs one, nothing reads one. This is where it gets one.
+
+The tempting shape is a manifest — one JSON file at the filesystem root listing each
+repository's id, name and remote. It is declined, because git already stores all of it:
+
+| What a workspace row needs | Where it already is                         |
+| -------------------------- | ------------------------------------------- |
+| the repository             | a directory under `/`                       |
+| its remote                 | `git config remote.origin.url`              |
+| its designs                | `*.design.yaml` in the working tree         |
+| what is uncommitted        | `changes()`                                 |
+| what is unpushed           | HEAD against `refs/remotes/origin/<branch>` |
+
+A manifest would be a second record of every one of those, and a second record is a thing
+that drifts. `isomorphic-git` has `addRemote`, `listRemotes` and `getConfig`, so the remote is
+readable and writable where git keeps it. **`workspace.ts` stays pure and gains
+`storage/workspace.ts`, which builds the Map by reading the disk.**
+
+The consequence, accepted: listing a workspace costs a small read per repository rather than
+one file read. At the number of repositories a person has open, that is not a number worth
+optimising, and the version that needs optimising is the one with a cache and an invalidation
+rule.
+
+### `scratch` is `git init` with no remote, and publishing is `addRemote` plus a push
+
+Phase 32 decided `scratch` is a repository rather than an absence, and recorded that nothing
+creates one "because every design still arrives from a provider". This is where that stops
+being true.
+
+Creating one is `initRepository`, `writeFile`, `commit` — every operation in
+`src/workspace/storage/` already takes a repository id and never asks whether it has a remote.
+Only push does, which is exactly what that decision predicted.
+
+**Publishing is the phase's own proof.** Pick a provider repository, `addRemote`, push — and
+push is replay, so every local commit arrives with the message it was given. A scratch
+repository with eleven commits becomes eleven commits on GitHub. Nothing special-cases it.
+
+**`RepositoryHome` becomes a home with an optional remote**, mirroring `Repository.remote?`
+one context over:
+
+```ts
+interface WorkspaceHome {
+  workspaceId: string;
+  repositoryId: string;
+  designPath: string;
+  author: { name: string; email: string };
+  /** Absent is a real state: a repository with zero destinations. */
+  remote?: { gitProvider; host; projectPath; branch; headSha; text };
+}
+```
+
+`workingCopyId(home)` — which today slugs a provider address — becomes `home.repositoryId`,
+computed on the server for a remote home and stored for a scratch one.
+
+**The scratch canvas has no server render, and that is the point rather than the cost.** A
+design in IndexedDB cannot be seeded by a Server Component, so `/workspace/[repositoryId]`
+reads the file on the client and mounts the canvas after. Every canvas in this app is
+server-seeded today; this is the first that is not — and Phase 35 makes it the only kind
+there is. Building it here for one case is the cheap version of building it there for all of
+them.
+
+## Risks, named rather than discovered
+
+### A scratch design is one browser and nothing else
+
+Phase 32 named eviction as a risk for a working copy whose commits reach a remote. A scratch
+repository has no remote, so eviction is not "you lose the uncommitted tail", it is **you lose
+the design**. Three things, all in this phase:
+
+- The workspace surface says it in words, per repository, not as a general warning somewhere.
+- `requestDurableStorage`'s refusal is surfaced where a scratch repository is created, not
+  only where the first one was.
+- **The bundle is one click from the row**, not only from inside a design's popover.
+
+### "Publish" is the first thing here that creates something in somebody's account
+
+Everything Phases 29–32 write goes to a repository the user already chose, on an installation
+they consented to. Publishing a scratch repository picks a target from the same list and
+writes to it the same way — so the permission story is unchanged — but it is the first action
+whose subject did not previously exist on the provider. It states the target repository, the
+branch and the number of commits before it runs.
+
+### A partial push is a state somebody can be in
+
+Written above as an accepted cost. It needs to be legible rather than merely permitted: the
+indicator says how many commits are still local, and retrying resumes.
+
+## What this is not
+
+**Not merge.** Diverged means a branch. Phase 39 is the merge, and this phase's job is to
+leave it a real base.
+
+**Not a fetch.** No wire protocol, no CORS proxy — unchanged from Phase 32, in both
+directions.
+
+**Not multi-device sync.** Push and bundle, and nothing pretending otherwise.
+
+**Not a merged design list.** `docs/MILESTONE-30.md` declined a list that blends provider
+repositories with local ones, because it needs an index cache and the webhooks to invalidate
+it. The workspace surface lists **what is in this browser** and reads no provider API at all,
+which is a different question and needs no cache.
+
+**Not a change to what "New design" does.** It still creates a Postgres design. Making scratch
+the default for new designs is Phase 34/35's, after migration, so that there are not two kinds
+of new design to migrate.
+
+## The shape
+
+```
+src/workspace/
+  workspace.ts              gains its first consumer. Still pure.
+  storage/
+    workspace.ts            the Map, read off the disk. browser-only
+    remote.ts               addRemote / listRemotes / the url. browser-only
+    push.ts                 which commits are unpushed, in order.  browser-only
+src/git-provider/
+  port.ts                   + createBranch
+  storage/github/adapter.ts + POST /git/refs
+src/components/workspace/
+  workspace-list.tsx        the repositories in this browser, and their state
+  publish-dialog.tsx        give a scratch repository a remote
+src/app/workspace/
+  page.tsx                  the list
+  [repositoryId]/page.tsx   a design with no server render
+```
+
+## Steps
+
+### Step 0 — push is an operation, and it goes where HEAD is
+
+The four fixes above that are about push: the branch HEAD is on, replay in order, resume after
+a failure, and `createBranch` on the port for a branch the remote has never seen.
+
+**Acceptance.** Start a branch, commit twice, push once — the remote has that branch, with two
+commits, carrying both messages. Make the provider fail on the second: the remote holds the
+first, the indicator says one commit is still local, and pushing again sends exactly that one.
+Committing on a branch never writes to the branch the design was opened at — asserted
+directly, because that is defect 1 and a test that only checks the happy path would pass over
+it.
+
+### Step 1 — pull, and the three cases it has
+
+`readHead` before a push; fast-forward when there is nothing to lose; refuse and offer a
+branch when there is. The semantic replay keeps its job and gains the missing half: when it
+runs, `refs/remotes/origin/<branch>` moves too, so git's account and the store's agree.
+
+**Acceptance.** A design edited in a second browser is picked up by the first with no
+uncommitted work, and the local log shows the remote's commit rather than a rewritten one.
+With unpushed work, the push is refused, the reason is git's, and the offered branch carries
+the work. After a semantic replay, `basedOn` and the remote-tracking ref say the same thing —
+which is defect 4, and asserting it on the ref rather than on the store is what makes the test
+about the defect.
+
+### Step 2 — the workspace, read off the disk
+
+`storage/workspace.ts` builds the Map from the directories under `/`, their remotes and their
+designs. `/workspace` lists them: name, remote or "No remote", what is uncommitted, what is
+unpushed, a bundle, and the designs inside.
+
+**Acceptance.** Two designs in two different repositories, both open at some point, both
+listed with their own state — and a repository with unpushed commits says so on a page where
+nobody has the design open. `workspace.ts` has a consumer.
+
+### Step 3 — `scratch`, and publishing it
+
+A repository with no remote: created, edited, committed, bundled. Then given a remote, and
+pushed.
+
+**Acceptance.** A design created with no provider survives a reload, commits, and produces a
+bundle `git clone` reads — the same assertion Phase 32's step 3 makes, against real `git`,
+because for a scratch repository the bundle is the only way out. Publishing it to a repository
+puts every local commit there, in order, with its own message. Nothing on the local side
+special-cases the absence of a remote except push.
+
+## Done when
+
+- A commit lands on the branch it was made on, locally and remotely, and never anywhere else.
+- A push that failed can be retried without inventing an edit, and resumes rather than
+  restarts.
+- Every local commit reaches the remote under its own message.
+- The repository learns that the remote moved, not only the store.
+- A workspace holds several repositories and there is somewhere to see them.
+- A design can exist with no remote, and can be given one afterwards.
+- No invariant text changes. Invariant 12's amendment already covers a working copy and its
+  remote as one home, and a repository with no remote is still a git repository — the test it
+  has to pass, whether the tool works across a reload with **no account**, is untouched
+  because `proxy.ts` still gates every route.
+
+## What it does to the phases after it
+
+| Phase | Effect                                                                                    |
+| ----- | ----------------------------------------------------------------------------------------- |
+| 34    | migration gains a destination that is not a provider — a design can move to `scratch`     |
+| 35    | the client-loaded canvas built here for scratch is what every design uses                 |
+| 37    | smaller again: the panel reads a local log that push no longer rewrites                   |
+| 38    | a PR needs a source branch on the remote; `createBranch` and replay are what put it there |
+| 39    | unchanged — this phase deliberately leaves merge alone, with a real base to merge from    |
+
+## Open, to answer at the gate
+
+- **Whether a partial push should be undoable.** The remote ends up holding a prefix, and
+  nothing offers to take it back. Git has no such affordance either, so the default answer is
+  no — but git also cannot get there, and a state only this tool can produce deserves the
+  question asked once.
+- **What the workspace does with a repository whose designs it cannot parse.** Listing it
+  needs to read its working tree; a file that does not parse is a repository row with an
+  unknown number of designs. Reporting the count as unknown is honest and ugly.
+- **Whether `/workspace` and `/repositories` should be one page.** They answer different
+  questions — what this browser holds, and what the provider has — and merging them is the
+  cached index `docs/MILESTONE-30.md` declined. Two pages is the safe answer and possibly the
+  wrong one for somebody who just wants their designs.
+- **Whether OPFS should replace LightningFS.** Carried forward from Phase 32, unchanged:
+  measure first. Several repositories is the first workload that would show it.

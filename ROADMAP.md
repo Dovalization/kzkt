@@ -1456,6 +1456,41 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 33 — the workspace: several repos, and push
+
+**Scoped 2026-08-25.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
+branches and shipped push as the tail of `commit()`, and never joined the two. Scoping found
+four defects, all in one direction — **git's account of where work is and the app's account of
+it are two accounts**:
+
+1. **A commit on a local branch is pushed to the branch the design was opened at**, silently
+   and successfully, because `repository-binding.ts` reads `branch` off the home once at bind
+   time and never off HEAD. Work deliberately kept off `main` lands on `main`.
+2. **A failed push can never be retried.** `commit()` is the only caller of `commitDesign` and
+   returns early when there is nothing to commit, so the one state the risk section is about —
+   committed here and nowhere else — is the one with no action attached.
+3. **A second local commit never reaches the remote under its own message.** Push sends the
+   current document as one commit, which is indistinguishable from replay only while every
+   push succeeds.
+4. **The remote moving rebases the store and not the repository.** The file ends up right and
+   `refs/remotes/origin/<branch>` still points where the old remote was.
+
+The phase is those four, plus the two things Phase 32 recorded as deferred to it: **the
+workspace gets several repositories** — `workspace.ts` has had a `Map` and no consumer since
+Phase 32 — and **`scratch` becomes reachable**, a repository with no remote that can be given
+one afterwards, where publishing is `addRemote` plus a push and every local commit arrives
+with the message it was written with.
+
+Two decisions worth naming here. **No manifest**: git already stores the remote, the designs
+are the files, and the workspace is built by reading the disk rather than by keeping a second
+record that drifts. And **a partial push is a real state and is allowed** — push is N commits
+through an API that moves the ref each time, so the remote can hold a prefix; a retry resumes
+rather than restarts, which is better than squashing (loses the messages) or buffering (a rate
+limit throws away work that had already arrived).
+
+Steps 0 and 1 — push and pull — fix something already live and ship independently of steps 2
+and 3.
+
 ### Phase 32 — the working tree: git in the browser
 
 **Closed 2026-08-25.** Full breakdown in `docs/MILESTONE-32.md`. A real repository in the
