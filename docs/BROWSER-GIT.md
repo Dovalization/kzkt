@@ -134,11 +134,11 @@ should not be read as evidence for git; it is a consequence of having chosen git
 
 ## Where this leaves the three cases
 
-| Case                  | Verdict                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Local designs         | **Over-engineered.** No remote, no push, no branch anyone makes, and a history no surface shows. It is the attempt store with a name. |
-| Remote-backed designs | **Narrow but real.** A durable working tree and an ordered list of unpushed commits, both expressible in a fraction of the code.      |
-| The object model      | **Unused across the wire**, and the ref namespace exists to paper over that.                                                          |
+| Case                  | Verdict                                                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local designs         | **Over-engineered on its own terms** — no remote, no push, no branch anyone makes, and a history no surface shows. But not separable; see the correction below. |
+| Remote-backed designs | **Narrow but real.** A durable working tree and an ordered list of unpushed commits, both expressible in a fraction of the code.                                |
+| The object model      | **Unused across the wire**, and the ref namespace exists to paper over that.                                                                                    |
 
 ## The audience test
 
@@ -152,17 +152,47 @@ whose commits carry different shas than the ones that land, tracked by a paralle
 is a fiction they are equipped to see through. Being almost-git is worse with people who know git
 than being clearly not-git.
 
+## Correction, made while trying to scope it — 2026-08-26, same day
+
+**The recommendation below originally had a second move: "take git out of local designs, the
+half with no defender." Attempting to scope it showed the move costs more than it saves, and
+this is the record of why.**
+
+`repository-binding.ts` is ONE binding and both cases use it. Its imports are `branches`,
+`bundle`, `history`, `push`, `working-copy` and `working-tree` — every one of them required by
+the remote path, which is not going anywhere. So cutting git from local designs deletes
+`scratch.ts` (136 lines), keeps all 2,128 lines of `src/workspace/`, and **adds** a second store
+plus a substrate branch at every point the two would now differ. `repository-binding.ts` today
+branches on `remote === undefined` in about six places; it would have to branch on which
+STORAGE it is talking to, everywhere.
+
+Net: more code, two substrates, wider surface. The trim is worse than either extreme.
+
+**What that reveals is a value this record undersold.** The case for git here is not the object
+model — that finding stands, no object crosses the wire. It is that **one substrate serves both
+cases**, which is why a design with no remote and a design with a remote are the same code path
+and the same UI. Uniformity is the payoff, and it is only collectable if both cases share it.
+
+So the real choice is binary:
+
+- **All of it** — both cases move to the four-value model, `src/workspace/` is replaced rather
+  than supplemented, and the bundle is the casualty.
+- **None of it** — keep the substrate, stop extending it, and re-ask when a phase would make the
+  object model earn something.
+
+There is no cheap middle, and the middle is what the original recommendation reached for.
+
 ## Recommendation
 
-**Not a rewrite.** Three narrower moves, in this order:
+**Not a rewrite, and not a trim either** — see the correction above. Two moves:
 
 1. **Stop extending it.** Phase 37 builds a Commits tab on the local repository, and that is the
    decision point rather than a detail: if those commits are worth a surface, git earns more of
    its keep. If the tab is mostly "here is what you did", the session command log already showed
    that — and Phase 37 planned to retire the Timeline in its favour.
-2. **Take git out of local designs**, the half with no defender. Scoped separately.
-3. **Re-ask before Phase 38/39**, when pull requests and merge either justify the object model or
-   confirm it is never used.
+2. **Re-ask before Phase 38/39**, when pull requests and merge either justify the object model or
+   confirm it is never used. That is also when "all of it" is cheapest to decide, because a
+   substrate swap and a merge design want to be reasoned about together rather than in sequence.
 
 **Do not touch the working copy for remote-backed designs while Phase 36 is pending.** That phase
 has a live identity trap keyed on the same stores — see below — and doing both at once means
