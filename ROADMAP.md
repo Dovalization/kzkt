@@ -1456,6 +1456,32 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 34 — out of Postgres
+
+**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-34.md`. The designs in the table become
+designs in git repositories, with their history intact.
+
+**It is a script, not a feature**, and the constraint that decided it is the plainest kind:
+there is one user, and building a product surface for an audience of one is building the wrong
+thing. `scripts/migrate-traffic-segments.ts` is the precedent.
+
+**Smaller than the arc's L.** The table said "migration, and retarget-on-push", and Phase 33's
+publish IS retarget-on-push — so half of it already shipped.
+
+**Real git, on a real disk.** A Node script cannot write to IndexedDB, which rules out a
+browser repository and then turns out to reveal that the browser was never the right
+destination: `git init`, write, commit, and `git push` sends it wherever. Strictly better than a
+copy that is durable in one profile and needs publishing to become durable at all.
+
+**146 history entries become 146 commits.** The labels are already human sentences, because
+Phase 15 made every mutation a `Command` with a hand-authored one and Phase 16 persisted them;
+discarding that at the moment it finally becomes a git history would throw away the thing that
+makes this better than an export. `created_at` becomes the commit date, and an undo becomes a
+commit that says it undid something, because that is what happened.
+
+It reads and never deletes. Phase 35 drops the tables, after somebody has looked at the
+repositories and agreed they are right.
+
 ### Phase 37 — the git surfaces, and the one that is missing
 
 **Scoped 2026-08-26; waits for Phase 35.** Full breakdown in `docs/MILESTONE-37.md`.
