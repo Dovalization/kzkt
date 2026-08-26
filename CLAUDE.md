@@ -59,7 +59,7 @@ a number against reality.
 | `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                        |
 | `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                  |
 | `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Built, at the gate.                  |
-| `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Scoped, not started.                 |
+| `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Closed.                              |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |

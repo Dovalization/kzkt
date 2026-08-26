@@ -28,8 +28,8 @@ the header's commit sha is server-rendered, so it does not move after a commit; 
 documented as "a STARTING point rather than live state" and that was harmless when every
 save was a commit.
 
-**Steps 2 and 3 are in (2026-08-25), as the engine.** Branch, checkout, revert and the
-bundle; the panels that expose them are not built yet.
+**Closed 2026-08-25.** Every "Done when" below is met, and all four steps are reachable by
+a person rather than only by a test.
 
 Step 2 was as thin as the scoping promised — `branches.ts` is four operations over
 `isomorphic-git` and the acceptance is one test. Only `revert` needed writing out, because
@@ -302,9 +302,24 @@ everything else has not.
 
 ## Open, to answer at the gate
 
-- **Whether `scratch` is a repository or an absence.** A workspace with no remote-backed
-  repository still needs somewhere to put a first design. A repository called `scratch` with no
-  remote is the git-shaped answer; "designs not in a repository yet" is the smaller one.
+- ~~**Whether `scratch` is a repository or an absence.**~~ — **answered 2026-08-25: a
+  repository.** `Repository.remote` is already optional and already documented as a real
+  state rather than a missing value — "`git init` with no remote is a repository with zero
+  destinations" — so the git-shaped answer costs nothing that has not been paid. An absence
+  would need a second kind of home, a second place a design can be, and a conversion when it
+  gains a remote; a repository with no remote gains one by getting one.
+
+  It also falls out of what building the phase showed. Every operation here —
+  `writeFile`, `commit`, `changes`, `createBranch`, `createBundle` — takes a repository id
+  and never asks whether it has a remote. Only push does. A `scratch` that was an absence
+  would have to re-implement all of them against nothing, which is the definition of the
+  wrong answer.
+
+  **Not built, and that is the honest state**: nothing creates a remote-less repository yet,
+  because every design still arrives from a provider. Phase 33 is where a workspace holds
+  several repositories and this becomes reachable. The decision is recorded so it is not
+  re-asked from scratch there.
+
 - ~~**What happens to the repository-backed designs Phase 31 can already edit.**~~ —
   **answered 2026-08-25: they gain a local repository.** On open, the tree is fetched over
   REST, `init` runs, and one synthetic commit records what the remote said. Every design

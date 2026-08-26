@@ -2934,3 +2934,87 @@ churn out of review by default. Quantisation is what makes that a smaller loss t
 and it is still a real one on a design somebody rearranges a lot.
 
 1511 tests and 211 stories. Phase 31.5 is at the gate.
+
+---
+
+## Phase 32 — the working tree: git in the browser
+
+A real repository, on a real filesystem, in the browser. `isomorphic-git` over `LightningFS`
+over IndexedDB — objects, refs, branches and a log that `git` itself reads.
+
+The phase's argument is a deletion. Phase 31 conflated two operations that are separate in
+every editor ever written, and it had to, because there was no disk: the only way to make
+work durable was to commit it. So commits became automatic, automatic commits became noise,
+and noise needed WIP-versus-checkpoint, squashing, a thirty-second debounce, a floor, and an
+arithmetic of content-generating requests per hour. All of it was scaffolding around a
+missing filesystem, and all of it is gone. There is no timer anywhere in the replacement,
+and a test asserts the absence rather than a comment claiming it.
+
+### `statusMatrix` cannot be used, and finding out why was most of step 1
+
+It reads a file's oid out of the index whenever the file's stats match the index's —
+`compareStats`, following git's own `racy-git.txt` — but compares mtime at SECOND granularity
+while implementing none of the "racily clean" re-check that makes that safe in real git. Two
+writes inside one second whose contents are the same LENGTH are therefore invisible: the disk
+says one thing and status reports nothing changed.
+
+Not an edge case here. `replicas: 2` becoming `replicas: 3` is the same length, saving writes
+on every edit, and the result is a design somebody cannot commit because the tool insists
+there is nothing to commit. It reproduced on the second commit of the first test that made
+two same-size writes. `walk` with `WORKDIR()` is no escape — `GitWalkerFs.oid()` ends in the
+same `oid = stage.oid` — so `changes` hashes the working tree itself and consults no index at
+all, which is what `status.ts` already claimed the model was.
+
+`add` re-hashes correctly, verified separately. Committing was always going to write the right
+bytes; the lie was only ever in the gate deciding whether there was anything to write.
+
+### Verification found what the tests could not, which is the argument for doing it
+
+Everything was green — 1556 tests — and a reload silently destroyed uncommitted work.
+`openWorkingCopy` preserved the tree, and the next line wrote the store over it; on a reload
+that store is seeded from the SERVER's copy, so every uncommitted edit was replaced by
+whatever the remote last had, after which the header reported "Pushed" over work that no
+longer existed.
+
+The comment defending it reasoned the store might be ahead after a rebase, so the first write
+should be unconditional. It protected a rare case by destroying the common one. A working
+copy that survives a reload IS step 0, and surviving means the tree is what you get back.
+
+`fake-indexeddb` cannot model a reload, which is why nothing caught it — but it can model the
+SITUATION, which is a second binding arriving over a surviving working copy with a store
+seeded from the server. That test exists now and fails against the old behaviour.
+
+### Step 3's acceptance earned its wording
+
+"Asserted against real `git` rather than against our own reader, because this is the escape
+hatch and it has to work when everything else has not." That caught a bug the easy version of
+the test would have missed completely: the bundle carried `refs/heads/*` and no `HEAD`, so
+`git clone` landed on git's own default branch name with no commits on it. `isomorphic-git`
+would have read that bundle back perfectly.
+
+### Step 2 was as thin as the scoping promised
+
+"Free once there is a repository, which is the point" — four operations over
+`isomorphic-git`, and the acceptance is one test: branch, edit, check out back, and the design
+is what it was. Only `revert` needed writing out, because `isomorphic-git` has none, and it is
+git's revert rather than Phase 15's: `revertCommand` undoes "scaled DB to 9" semantically and
+dies with the session; this reverses a text diff and lives in the history forever.
+
+Switching branches is offered only with a clean tree, and the guard is a disabled control
+rather than a dialog. `checkout` overwrites uncommitted work exactly as git's does, so the
+honest place to stop somebody is before they ask.
+
+### Two things it broke that were not its own
+
+A revoked credential read as an ungranted installation — `listRepositories` turned every
+failure into `[]`, and the page renders that as "you have not chosen repositories yet". A dead
+token therefore sent somebody to GitHub to redo a consent step that was already correct, and
+redoing it could not help. Found because it blocked this phase's verification for an hour.
+
+And the naming standard that four sessions had been rediscovering by hand is written down and
+enforced: a preposition may lead, never trail. `CS014` holds the line at warn over 132
+existing findings, at error over the abbreviations and mechanism words that are all at zero.
+The checker also stopped scanning `src` alone — `packages/kzkt/` had fifteen errors it had
+never been shown.
+
+1567 tests, 214 stories. Phase 32 is closed.
