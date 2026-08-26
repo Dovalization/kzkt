@@ -47,16 +47,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** Every slot filled. There were two until Phase 27 took sharing out. */
-export const FullyDressed: Story = {
-  args: {
-    history: (
-      <Button variant="outline" size="sm">
-        History
-      </Button>
-    ),
-  },
-};
+/*
+ * `FullyDressed` stood here and had nothing left to fill. The header carried
+ * three slots at Phase 26 — share, history, account — and now carries one:
+ * sharing went with Phase 27, and the history slot with Phase 35, since the
+ * panel it held read a table that no longer exists. `Default` IS fully dressed.
+ */
 
 /**
  * A document that cannot be edited from here — the badge says so, and the title

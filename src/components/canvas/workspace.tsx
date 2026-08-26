@@ -37,12 +37,6 @@ interface WorkspaceProps {
   /** Which of the three canvases this is — see `CanvasScene`. */
   scene: CanvasScene;
   /**
-   * The `HistoryPanel`, server-rendered by `[id]/page.tsx` the same way
-   * `account` is. Absent for every scene but `"design"` — a scenario's row is
-   * scratch state for an attempt, not a document with a record.
-   */
-  history?: ReactNode;
-  /**
    * What the file says about itself — the commit it was read at, and any mark
    * on how it was written. Server-rendered and handed through like `account`,
    * and shown at the right-hand end of the status bar, which is where an editor
@@ -66,13 +60,7 @@ const SIDEBAR_STYLE = {
   "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
 } as CSSProperties;
 
-export function Workspace({
-  account,
-  scene,
-  history,
-  provenance,
-  readOnly = false,
-}: WorkspaceProps) {
+export function Workspace({ account, scene, provenance, readOnly = false }: WorkspaceProps) {
   return (
     <CanvasProviders scene={scene} readOnly={readOnly}>
       {/*
@@ -85,7 +73,7 @@ export function Workspace({
         viewport would scroll the whole thing.
       */}
       <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
-        <WorkspaceHeader account={account} history={history} readOnly={readOnly} />
+        <WorkspaceHeader account={account} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}

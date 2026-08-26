@@ -8,14 +8,10 @@ import { createDesignStore, type DesignStore, type DesignStoreState } from "kzkt
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
-import {
-  saveDesign as saveDesignAction,
-  saveWorkload as saveWorkloadAction,
-} from "@/app/designs/actions";
 import { toast } from "@/components/ui/toast";
 import { readAttempt, writeAttempt } from "@/scenario/storage/attempt";
+import { startAutosave } from "@/scenario/storage/autosave";
 import { env } from "@/shared/infra/env";
-import { startAutosave } from "@/storage/design/autosave";
 
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
@@ -133,33 +129,6 @@ const namedBriefly = (labels: readonly string[]): string => {
         ...labels.slice(0, 2).map((label) => `"${label}"`),
         `${labels.length - 2} more edits`,
       ]);
-};
-
-/**
- * Autosave failing was a `console.warn`, which is to say it was silent: the
- * board went on accepting edits that were not reaching Postgres, and the reader
- * had no way to know until a reload lost them.
- *
- * Told once per episode rather than per attempt — autosave retries on every
- * subsequent edit, and a toast per keystroke would bury the one that matters.
- * The flag clears on the first success, so a connection that comes back and
- * goes again says so again.
- */
-const autosaveWarning = { hasFired: false };
-
-const warnAutosaveFailed = (message: string) => {
-  if (autosaveWarning.hasFired) return;
-  autosaveWarning.hasFired = true;
-
-  toast.add({
-    title: "Your changes are not being saved",
-    description: `${message} Editing still works, but reloading will lose what is not saved.`,
-    type: "error",
-  });
-};
-
-const noteAutosaveRecovered = () => {
-  autosaveWarning.hasFired = false;
 };
 
 export function DesignProvider({ children, scene, readOnly = false }: DesignProviderProps) {
@@ -321,15 +290,16 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   }, [store, scene]);
 
   /**
-   * Cloud autosave — for a `"design"` scene, a debounced call to the same
-   * Server Action `SaveButton` used to trigger manually. There is no manual
-   * button anymore (`docs/MILESTONE-9.md`): once autosave writes to Postgres
-   * automatically, a button whose only job is triggering what already
-   * happens on its own has nothing left to add.
+   * Where a document goes as it changes — and there are two answers, not three.
    *
-   * For a signed-in `"scenario"` visit, the sink is `saveScenarioProgress`
-   * instead — same `startAutosave`, a different `save` function, which
-   * is the whole reason it takes one as a parameter.
+   * A `"design"` scene binds to its repository: edits land in a working tree and
+   * a commit happens when somebody asks, with no timer anywhere. A `"scenario"`
+   * scene writes an attempt to this browser, debounced.
+   *
+   * **There used to be a third**, and it was the reason `startAutosave` existed:
+   * a named design in Postgres, saved on a debounce through a Server Action.
+   * Phase 35 deleted it along with the table, which is what left the cadence
+   * module small enough to live beside the one sink that still uses it.
    */
   useEffect(() => {
     // Nothing to flush: `dispatch`/`setWorkload` are no-ops on a read-only
@@ -362,69 +332,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       };
     }
 
-    if (scene.name === "design") {
-      const { id } = scene.design;
-      return startAutosave(
-        store,
-        async (document) => {
-          /*
-           * Nothing pending, on a sink that keeps a log, means the flush was
-           * the traffic model's — it is the one change with no command behind
-           * it (invariant 4), so it is the only one that can reach here alone.
-           * Written on its own, because the `design` in hand may carry a peer's
-           * previewed command that is not this client's to make durable.
-           */
-          if (document.history.length === 0) {
-            const written = await saveWorkloadAction(id, document.workload);
-            if (written.success) noteAutosaveRecovered();
-            else warnAutosaveFailed(written.message);
-            return [];
-          }
-
-          const result = await saveDesignAction(
-            id,
-            document.design,
-            document.workload,
-            document.history.map((entry) => ({
-              command: entry.command,
-              label: entry.label,
-              ...(entry.undoesLogPosition === undefined
-                ? {}
-                : { undoesLogPosition: entry.undoesLogPosition }),
-            })),
-            document.expectedTip,
-          );
-
-          if (result.success) {
-            noteAutosaveRecovered();
-            return result.data;
-          }
-
-          /*
-           * A 409 means the log moved somewhere else, so every further edit in
-           * this tab would be refused until this store catches up. The refresh
-           * is the whole recovery: the effect above adopts what it brings back
-           * and replays the unsaved work onto it.
-           *
-           * Nothing is said here on purpose. This is the only place that knows a
-           * save was refused, and the only place that CANNOT know what that cost
-           * — whether anything was pending, whether it survived the replay. The
-           * message belongs where the answer is.
-           */
-          if (result.statusCode === 409) {
-            router.refresh();
-          } else {
-            warnAutosaveFailed(result.message);
-          }
-          return null;
-        },
-        // A named design keeps a log, so nothing pending means the change was
-        // a rebase adopting the server's document or the save that just landed
-        // clearing it — neither of which is work to write.
-        { onlyWhenLogPending: true },
-      );
-    }
-
     if (scene.name === "scenario") {
       const { scenarioId, accountId } = scene;
       /*
@@ -438,7 +345,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         writeAttempt(accountId, scenarioId, {
           design: document.design,
           workload: document.workload,
-        }).then(() => []),
+        }),
       );
     }
 

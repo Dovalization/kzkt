@@ -17,11 +17,6 @@ interface WorkspaceHeaderProps {
   /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
   account: ReactNode;
   /**
-   * `HistoryPanel`. Absent for every scene but `"design"` — a scenario's row is
-   * scratch state for an attempt, not a document with a record.
-   */
-  history?: ReactNode;
-  /**
    * True when this document cannot be edited from here.
    *
    * **No longer about a role.** It meant "the reader is a viewer" until Phase
@@ -66,7 +61,7 @@ interface WorkspaceHeaderProps {
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function WorkspaceHeader({ account, history, readOnly }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ account, readOnly }: WorkspaceHeaderProps) {
   const title = useDocumentTitle();
 
   return (
@@ -99,8 +94,12 @@ export function WorkspaceHeader({ account, history, readOnly }: WorkspaceHeaderP
         {/* Where the design stands with its repository is NOT here any more.
             It is a status bar along the bottom, where an editor puts it and
             where a branch name and a `*` say more than a sentence did.
-            `status-bar.tsx` */}
-        <>{history}</>
+            `status-bar.tsx`
+
+            A `history` slot stood here too, holding the `HistoryPanel` that
+            read `design_history`. Phase 35 deleted the table; Phase 37 puts a
+            Commits tab in the bottom panel, which is where a history belongs
+            once the panel is what reads git. `docs/MILESTONE-37.md` */}
 
         {/* Why you cannot edit this, stated as a fact about the document
             rather than as a disabled control.

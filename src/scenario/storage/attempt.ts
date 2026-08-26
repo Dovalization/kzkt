@@ -16,9 +16,10 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * reopening a problem gave you back what you were drawing, and that is still
  * right. What went with the row is the pretence that an attempt is a document:
  * it has no commits, no branches, no remote, and no place in the workspace
- * list. `designs.ts` already called a continuity row "scratch state for a
- * scenario"; this is the storage agreeing with that sentence instead of
- * contradicting it. `docs/MILESTONE-35.md`
+ * list. The row it replaced was already described as "scratch state for a
+ * scenario" by the query that excluded it from the designs list; this is the
+ * storage agreeing with that sentence instead of contradicting it.
+ * `docs/MILESTONE-35.md`
  *
  * **Invariant 12 permits it, on the invariant's own test** — *would this
  * storage let someone use the tool across a reload WITHOUT EVER HAVING AN

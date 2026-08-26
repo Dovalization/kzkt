@@ -17,7 +17,15 @@ import type { Command, HistoryEntry } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-/** Declared rather than imported: `src/storage/design/history.ts` is `server-only`. */
+/**
+ * The shape a persisted log answered with, kept as a type after the log went.
+ *
+ * Declared here rather than imported because the module that produced it was
+ * `server-only`; Phase 35 deleted that module along with `design_history`, and
+ * `markPersisted` is now what a store does with rows nothing sends it. Kept
+ * because the store's own replay convention is written against it — see
+ * `designAt` below.
+ */
 export type PersistedRow = Pick<PersistedCommand, "logPosition" | "createdAt">;
 
 export interface PersistedCommand {
@@ -165,8 +173,10 @@ export interface DesignSeed {
  *
  * `snapshot` holds the design AFTER its own entry's command, so replay starts at
  * the snapshot and applies everything strictly after it. **The persisted log
- * uses the opposite convention** (`src/storage/design/history.ts`); reading either
- * the wrong way puts every replayed design one command behind.
+ * used the opposite convention**, and reading either the wrong way put every
+ * replayed design one command behind. That log was `design_history` and went
+ * with Phase 35; the warning stays because the convention here is the one a
+ * future reader has to get right, and it is the unusual one.
  *
  * `basePosition` is the floor — anything earlier is outside the window this
  * store holds and comes back as `base` rather than as a wrong answer.

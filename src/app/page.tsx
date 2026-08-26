@@ -5,9 +5,6 @@ import { FolderOpen, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { DesignList } from "@/components/designs/design-list";
-import { currentUser } from "@/shared/infra/auth";
-import { listDesigns } from "@/storage/design/designs";
 
 interface StatProps {
   label: string;
@@ -26,15 +23,19 @@ interface StartCardProps {
  *
  * There used to be a "Draft" card here — a blank canvas needing no account,
  * back when one was optional (invariant 12, reversed 2026-08-07,
- * `docs/MILESTONE-9.md`). `/designs` is what replaced it: everyone reaching
- * this page already has a session, by way of `proxy.ts`, so starting blank is
- * `NewDesignButton` there rather than a route of its own here.
+ * `docs/MILESTONE-9.md`). `/designs` replaced it, and Phase 35 deleted that in
+ * turn: a design lives in a repository now, so the card leads to the workspace
+ * and starting blank is `NewDesignButton` there.
+ *
+ * **"Your designs" used to be listed below.** It came off a server read, and a
+ * workspace is IndexedDB — so the section could only come back as a client
+ * island on the one page that is public and server-rendered whole. What this
+ * page should be once designs live in repositories is `docs/MILESTONE-37.md`'s
+ * question, and it is the one that already owns the three-doors problem.
  */
 export default async function MenuPage() {
   const scenarios = [...loadScenarioRegistry().values()];
   const components = loadComponentRegistry();
-  const userId = (await currentUser())?.id;
-  const designs = userId ? await listDesigns(userId) : [];
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-8 px-6 py-12">
@@ -52,8 +53,16 @@ export default async function MenuPage() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
+        {/*
+          Points at the workspace rather than at `/designs`, which Phase 35
+          deleted along with the table behind it. A RETARGET rather than a
+          redesign: what this page should say now that a design lives in a
+          repository is `docs/MILESTONE-37.md`'s question, and it has the
+          three-doors problem scoped already. This is the minimum that keeps
+          the card from leading to a 404.
+        */}
         <StartCard
-          href={sceneHref.designs()}
+          href={sceneHref.workspace()}
           title="Designs"
           blurb="Start a new one, or open something you saved."
           icon={FolderOpen}
@@ -71,15 +80,6 @@ export default async function MenuPage() {
           icon={Upload}
         />
       </div>
-
-      {/* Only when there is something to list — an empty panel on a brand
-          new account is noise the "Designs" card above already covers. */}
-      {designs.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm tracking-wide text-muted-foreground uppercase">Your designs</h2>
-          <DesignList designs={designs} />
-        </section>
-      )}
 
       <div className="mt-auto border-t border-border pt-5">
         <AccountPanel />

@@ -69,15 +69,12 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem render={<Link href={sceneHref.designs()} />}>
-          <FolderOpen aria-hidden />
-          Designs
-        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href={sceneHref.scenarios()} />}>
           <Target aria-hidden />
           Scenarios
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href={sceneHref.workspace()} />}>
+          <FolderOpen aria-hidden />
           Workspace
         </DropdownMenuItem>
 

@@ -158,8 +158,6 @@ export const sceneHref = {
   menu: () => "/",
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
-  designs: () => "/designs",
-  design: (designId: string) => `/designs/${designId}`,
   connections: () => "/connections",
   repositories: () => "/repositories",
   /** What this browser holds, as opposed to what a provider has. */
