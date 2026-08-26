@@ -1563,6 +1563,34 @@ real, and `git log` reads them.
 this phase rather than of 37, and `KZKT realtime path` is on its provider repository with its 52
 commits, opened and read on the board.
 
+### Phase 36 — Postgres goes, and the container with it
+
+**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
+`docs/MILESTONE-36.md`. The last database leaves: identity becomes the Git provider account,
+sessions stay JWT, and `pnpm dev:up` stops existing.
+
+**Every dependency is done** — 35, 25, 26 and 27 all closed on 2026-08-26 — and the phase is much
+smaller than its 2026-08-19 scope, because 27 and 35 ate the design half. `getPrisma` has three
+importers left in the whole repo.
+
+**The trap is live, and the warning on record was about the wrong thing.** The old note says
+dropping the adapter makes every design invisible because `designs.user_id` is the Prisma uuid;
+Phase 35 deleted that table. What replaced it is that `kzkt-workspace-<uuid>` and
+`kzkt-attempts-<uuid>` are keyed on the same value, so the adapter's removal would make **every
+workspace unreachable** — and a workspace holds designs with no remote by definition. The old
+trap had a script as its remedy; **a Node script cannot write to IndexedDB**, which is why the
+fix is Step 0 rather than an afterthought.
+
+**The fix is to re-key first.** `token.sub` becomes the Git provider account id on its own once
+the adapter goes, and that id is readable today from `accounts.provider_account_id` while the
+adapter still writes it. Re-keying while Postgres is alive turns the removal into a no-op for
+storage. Existing stores are copied across once, in the browser, rather than abandoned — the
+Phase 35 precedent does not apply, because those rows were judged one at a time and the keeper was
+pushed first, where a workspace holds designs that by definition have nowhere else to be.
+
+**Redis goes with the container** — it has had no consumer in `src/` since Phase 20 and nobody
+noticed until this was scoped.
+
 ### Phase 37 — the git surfaces, and the one that is missing
 
 **Both steps closed 2026-08-26; the rest deferred.** Full breakdown in `docs/MILESTONE-37.md`.

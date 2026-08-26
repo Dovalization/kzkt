@@ -65,6 +65,7 @@ a number against reality.
 | `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                           |
 | `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Built, at the gate.                          |
 | `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                           |
+| `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Scoped, not started.             |
 | `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Two steps closed; the rest deferred.                  |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
