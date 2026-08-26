@@ -65,7 +65,7 @@ a number against reality.
 | `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                           |
 | `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Built, at the gate.                          |
 | `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                           |
-| `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Scoped, not started.             |
+| `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                          |
 | `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Two steps closed; the rest deferred.                  |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
@@ -131,71 +131,66 @@ disagreement, it's rework.
     compares as. Arrays of id-bearing elements are sorted there too, added when
     Phase 15's `removeNode` inverse began re-adding nodes by appending.
 
-12. **An account is required; there is no signed-out mode.** Every design lives in
-    Postgres from the start — there is no local draft, no anonymous canvas, and
-    IndexedDB is gone from the codebase. `proxy.ts` gates every route rather than
-    merely enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
+12. **An account is required; there is no signed-out mode.** There is no local draft
+    and no anonymous canvas — `proxy.ts` gates every route rather than merely
+    enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
     once, on the record".)_
 
-    **Interim clause, added with Phase 31 (2026-08-20), AMENDED for Phase 32
-    (2026-08-21): a given design has exactly one home at a time.** Postgres until it
-    is migrated, a git repository afterwards, **never both**. A design's home is a
-    property of the DESIGN rather than of the deployment, which is why the two kinds
-    coexist in one app with neither being a copy of the other. Mirroring across the
-    two during a transition was the alternative and was declined: it is the hybrid
-    `docs/GIT-NATIVE.md` rejected, where "the mirror keeps two sources of truth,
-    which is the sync-bug factory the substrate avoids."
+    **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
+    design data outside the browser", v2 "no Design data outside Postgres", and this
+    is the text `docs/GIT-NATIVE.md` reserved for the phase that removed the last
+    database:
 
-    **A working copy and its remote are ONE home, not two**, and the amendment
-    exists to say so. Phase 32 puts a real git repository in the browser, so a
-    design normally exists both there and at a remote it was pushed to — which
-    looks like the thing the clause forbids and is not. Two STORES with a sync
-    process between them is the rejected hybrid; a clone and its origin are one
-    repository in two places, and reconciling them is not a sync process somebody
-    has to write, it is what git is. The test is whether anything other than git
-    has to keep them in step. `docs/MILESTONE-32.md`.
+    > **No Design data on a KZKT server.** A design's durable home is its repository.
+    > A design with NO remote is durable in the browser and nowhere else, for a
+    > signed-in user — and the account requirement is untouched, which is the half of
+    > invariant 12 that never moved.
 
-    **IndexedDB is back, and the opening sentence's last clause is retired
-    (2026-08-25, with Phase 32).** "IndexedDB is gone from the codebase" was true
-    from Phase 9 until now, and stops being true the moment a repository lives in
-    the browser: `src/workspace/storage/fs.ts` is a POSIX filesystem over IndexedDB,
-    and a design in a workspace is durable there with no Postgres row anywhere.
+    It is a statement rather than the first draft's "no Design data in any KZKT
+    store", which was about our servers and accidentally silent about the browser —
+    a silence that would have permitted durable local designs by omission, which is
+    the wrong way to decide something v2 removed on purpose.
 
-    **This does not reverse the invariant, because the invariant was never about
-    IndexedDB.** Its own test is the one at the bottom of this entry — would this
-    storage let someone use the tool across a reload WITHOUT EVER HAVING AN ACCOUNT?
-    — and a workspace fails that test in the direction that keeps it legal, because
-    `proxy.ts` still gates every route and reaching a workspace at all means signing
-    in first. What Phase 9 removed was the signed-out canvas; banning browser storage
-    was the mechanism, not the point. The mechanism has stopped fitting and the point
-    is untouched. `docs/GIT-NATIVE.md` reached the same conclusion when it recorded
-    "durable in the browser", and this is where it gets written down.
+    **What the interim clause said, and what survives it.** Between Phases 31 and 36
+    a design had exactly one home at a time — Postgres until it was migrated, a git
+    repository afterwards, never both — because mirroring across the two is the
+    hybrid `docs/GIT-NATIVE.md` rejected, "the mirror keeps two sources of truth,
+    which is the sync-bug factory the substrate avoids." Postgres is gone, so the
+    choice is gone with it. **The half that outlives it is that a working copy and
+    its remote are ONE home, not two.** A design normally exists both in this
+    browser and at a remote it was pushed to, which looks like two stores and is
+    not: a clone and its origin are one repository in two places, and reconciling
+    them is not a sync process somebody has to write, it is what git is. The test is
+    whether anything other than git has to keep them in step.
 
-    Two things it does NOT license. Storage that survives with no account is still
+    **IndexedDB is back, and it does not reverse anything**, because the invariant
+    was never about IndexedDB. `src/workspace/storage/filesystem.ts` is a POSIX
+    filesystem over it, and a design in a workspace is durable there with no row
+    anywhere — but its own test is the one at the bottom of this entry, and a
+    workspace fails that test in the direction that keeps it legal: reaching one at
+    all means signing in first. What Phase 9 removed was the signed-out canvas;
+    banning browser storage was the mechanism, not the point.
+
+    Two things that does NOT license. Storage that survives with no account is still
     gone, which is the test doing its job rather than a second rule. And a workspace
     is durable in ONE browser — no sync, no sharing, no recovery from a cleared
-    profile — so `requestDurableStorage` returns a refusal rather than swallowing
+    profile — so `requestPersistentStorage` returns a refusal rather than swallowing
     it, and the UI has to say so rather than let somebody discover it.
 
-    The v3 text ("no Design data in any KZKT store") still waits for the
-    demolition; this is what the invariant means meanwhile.
-
     The rule is narrower than "no browser storage" — it's **no Design data is durable
-    outside the home the design declares.** _(Said "anywhere outside Postgres" until
-    2026-08-25, which was the pre-arc spelling of the same rule: a design's home is
-    Postgres, or a git repository, wherever that repository happens to sit.)_
-    Ephemeral, single-flow storage that never outlives one action is not what this
-    bans either.
+    outside the home the design declares.** Ephemeral, single-flow storage that never
+    outlives one action is not what this bans either.
 
     **Nothing claims that exception any more, and both claimants went the same way.**
-    The import flow's sessionStorage handoff was read this way and then turned out not
-    to need it at all: with both ends behind a session, `/import` hands its design
-    straight to `createDesignFrom` and the relay was deleted. This text then named
-    `storage/scenario/pending-attempt.ts` as "the shape that survives", bridging an
-    attempt across the OAuth round trip — and Phase 26 had already deleted it, in the
-    commit called _an attempt dies with the tab_. A scenario attempt is a `Design` row
-    now (`storage/design/designs.ts`), so `sessionStorage` appears nowhere in `src/`.
+    The import flow's sessionStorage handoff was read this way and then turned out
+    not to need it at all: with both ends behind a session, `/import` hands its
+    design straight to the repository and the relay was deleted. This text then named
+    a pending-attempt module as "the shape that survives", bridging an attempt across
+    the OAuth round trip — and Phase 26 had already deleted it, in the commit called
+    _an attempt dies with the tab_. A scenario attempt is a file in a scratch
+    repository now (`src/scenario/storage/attempt.ts`), so `sessionStorage` appears
+    nowhere in `src/`.
 
     The carve-out stays written down because the TEST is what matters, not its
     examples — and non-Design UI state still uses it freely: which panel is open, the
@@ -207,16 +202,20 @@ disagreement, it's rework.
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
 - **PixiJS v8** for the canvas, **React 19** for the frame (inspector, panels, findings)
-- **Auth.js v5** with one provider — GitHub — and **Prisma 7** over Postgres. Every design
-  lives here for now; see invariant 12. A magic link over Resend was the second way in and
-  retired with Phase 25, because every phase after it assumes a Git provider identity. Two
-  consequences survive it. `allowDangerousEmailAccountLinking` is ON, deliberately: it is
-  the migration path for accounts that arrived by link, and its name is about the
-  pre-registration attack rather than about two verified claims to one address
-  (`docs/MILESTONE-25.md`). And **`VerificationToken` stays in the schema** even though
-  nothing writes it — `PrismaAdapter` references `prisma.verificationToken`, so dropping the
-  model is a compile error rather than a saving. Signing in as a second account now needs a
-  second GitHub account; the printed console link used to be how
+- **Auth.js v5 with GitHub, and no database at all.** Sessions are JWT, so the session is
+  built from the token rather than from a row, and the token is seeded from the provider's
+  profile — which is why removing Prisma at Phase 36 cost nothing on the identity side.
+  `session.user.id` is the **Git provider's account id**, not a uuid this app minted, and
+  both browser stores are named after it.
+
+  Three things that were true here until Phase 36 and are worth knowing went deliberately.
+  `allowDangerousEmailAccountLinking` configured linking between an account table's rows and
+  there is no table, so it went with the adapter. `VerificationToken` stayed in the schema
+  purely because `PrismaAdapter` referenced it, and went with the schema. And the magic link
+  over Resend was the second way in, retired at Phase 25 because every phase after it
+  assumes a Git provider identity — `DEV_SIGN_IN` replaced its one useful side effect, two
+  sessions without two GitHub accounts, and needs no database either.
+
 - **Git in the browser is `isomorphic-git` over `@isomorphic-git/lightning-fs`**, both MIT.
   LightningFS is a POSIX-shaped filesystem over IndexedDB, which is what makes the
   repository real rather than a metaphor — objects, refs and an index, written the way they
@@ -242,18 +241,16 @@ disagreement, it's rework.
   the app has always worked; Storybook's Vite does not, and the failure is silent — the
   working copy throws on its first write and the binding reports it the way it reports a full
   disk. `buffer` is a devDependency and `.storybook/preview.tsx` assigns the global, the same
-  shape `stubs/prisma.ts` exists for.
+  shape `stubs/server-only.ts` exists for.
 
-- **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
-  serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
-  A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced
-  `prisma exec dev`, whose two
-  quirks had both leaked into the codebase: it would not host a shadow database, so every
-  migration through Phase 16 was hand-written from `prisma migrate diff`, and it did not
-  isolate databases by name, so `tests/setup-db.ts` had to compare ports rather than
-  database names to know the test suite was not about to truncate the dev data. **Both are
-  gone** — `migrate dev` works, and the guard checks the thing it always meant to
-- Compressed URL for sharing
+- **There is no backing service.** `pnpm install && pnpm dev` is the whole of setup —
+  Phase 36 removed the Postgres in Docker, its three databases, the migration step and the
+  four Prisma packages, and nothing replaced them. A design is a file in a git repository,
+  and the one in this browser is IndexedDB, which needs nothing installed. `compose.yaml`
+  and `pnpm dev:up` are **deleted rather than kept as a convenience**: a container nothing
+  reads is a thing a new contributor starts, waits for, and learns nothing from. A Redis sat
+  beside the Postgres for Phase 17's room state, outlived its reader by sixteen phases, and
+  went at the same time
 - **Tailwind v4** (CSS-first, no config file) and shadcn `base-nova` for the frame — the
   inspector, the panels, the findings list, the header. `globals.css` is the whole
   palette and **a token that is another token's value is written as one**: there is one
@@ -363,13 +360,12 @@ src/                                               ← AGPL-3.0
                  storage/     filesystem working-tree history working-copy
                                                      ← impure: IndexedDB. client-only
   render/        Pixi — draws a resolved BoardViewState and nothing else
-  storage/       design/                           ← impure whole: Prisma
+  scenario/      storage/     attempt autosave      ← impure: IndexedDB. client-only
   shared/  lib/    the frame's vocabulary — colours, format, initials, icons
            utils/  liftable anywhere — result, cn
-           infra/  talks to the outside — env, prisma, auth
+           infra/  talks to the outside — env, auth
   stories/       Storybook — design-system/ ui/ canvas/ app/, plus two helpers
   proxy.ts       Next 16 middleware
-prisma/          schema.prisma + migrations
 .storybook/      main.ts preview.tsx stubs/ — see below
 ```
 
@@ -383,20 +379,29 @@ a fixture — the same argument `canvas-providers.tsx` makes for the tests. The
 scene is always `checkout.fan-out`: it retries a call with no timeout, which
 makes it the one starter that fires a rule with nothing broken by hand.
 
-`.storybook/stubs/` holds three modules that cannot exist in a browser —
-`server-only`, `@/shared/infra/prisma`, `@/shared/infra/auth`. The middle one is
-the load-bearing one: a canvas component reaches `CanvasProviders`, that nest
-imports the Server Actions it persists through, and `@prisma/adapter-pg` reads
-`Buffer` at module scope. The leaves are stubbed rather than the seventeen
-Server Actions above them, so a new action needs no new stub.
+`.storybook/stubs/` holds the two modules that cannot exist in a browser —
+`server-only` and `@/shared/infra/auth`. A canvas component reaches
+`CanvasProviders`, that nest imports the Server Actions it persists through, and
+the whole server half of the app arrives behind an import no story calls. The
+LEAVES are stubbed rather than the seventeen Server Actions above them, so a new
+action needs no new stub.
+
+There were three, and the third taught the shape: `@/shared/infra/prisma` was
+stubbed because `@prisma/adapter-pg` read `Buffer` at module scope — a
+`ReferenceError` before React mounted, so the story showed a spinner forever with
+the failure only in the console. Phase 36 deleted the module and the stub went
+with it, but the same trap is live one layer down: `isomorphic-git` needs a
+`Buffer` too, which is what `preview.tsx` assigns.
 
 **Every story also runs as a test.** `vitest --project stories` renders all of
 them in headless Chromium and turns each `play` function into assertions. It is
-allow-listed out of `pnpm test` for the same reason `db` is — that script runs
-with nothing but Node, and this one needs a Playwright browser on disk. Axe runs
-with it at `test: "error"`, so a violation fails the suite — it started at `"todo"`
-and was tightened once the backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs `pnpm check` plus both
-allow-listed suites.
+allow-listed out of `pnpm test` because that script runs with nothing but Node
+and this one needs a Playwright browser on disk — a test that silently skips is
+worse than one that is honestly absent. It is the only one left; `db` was the
+other and went with the database at Phase 36. Axe runs with it at `test: "error"`,
+so a violation fails the suite — it started at `"todo"` and was tightened once the
+backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs
+`pnpm check` plus the story suite.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.
@@ -407,15 +412,19 @@ becomes guaranteed-invalid, and the system tail never gets its turn either.
 
 **Every context is pure except at four named seams.** `storage/`, `interaction/`,
 `store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole.
-`storage/` is app-side whole since Phase 22: it speaks Prisma, and an engine that depends
-on the app's database singleton is a subdirectory rather than a package. The
-fence in `eslint.config.ts` marks the impure side by exclusion rather than marking the pure
+There is no top-level `src/storage/` any more: a `storage/` is a folder INSIDE the context
+that owns it, which `src/*/storage/**` is the glob for. It was app-side whole from Phase 22
+because it spoke Prisma and an engine depending on the app's database singleton is a
+subdirectory rather than a package; the database is gone and the argument transferred
+intact — `git-provider/storage/` speaks `fetch` and `next/headers`, `workspace/storage/`
+and `scenario/storage/` speak IndexedDB, and none of those belongs in something a CLI
+imports. The fence in `eslint.config.ts` marks the impure side by exclusion rather than marking the pure
 side, for two reasons: the pure side is the overwhelming majority, and this way it **fails
 closed** — a new file dropped in a context is fenced by default and has to earn its way
 out, where a `domain/` folder would leave anything outside it silently unguarded.
 
 It forbids **packages as well as folders**. A context may not reach `react`, `pixi.js`,
-`zustand`, `@prisma/client` or `node:*`; `zod` is the one exception, because the schema is
+`zustand` or `node:*`; `zod` is the one exception, because the schema is
 Zod. That half was missing for three phases and nothing had tested it — see `DEVLOG.md`.
 `idb-keyval` was on the list until Phase 9 took IndexedDB out; a fence naming a package
 nothing can install is a rule that reads as enforced and is not.
@@ -493,8 +502,12 @@ matches nothing enforces nothing, silently.
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12
-- Do not build `proxy.ts` from `@/auth` — it carries the Prisma adapter and the edge
-  runtime cannot run it. Use `@/auth.config`. This builds clean and fails on deploy
+- Do not build `proxy.ts` from `@/auth`. Use `@/auth.config`. The reason changed at
+  Phase 36 and the rule did not: it was the Prisma adapter, which the edge runtime cannot
+  run, and it is now the Git provider refresh and the developer sign-in — the first reaches
+  the network on a schedule the edge instance must not, the second is an authentication
+  bypass that has to be absent from a production build. The failure mode is what makes this
+  worth a rule: it builds clean and fails on deploy
 
 ## Open, deliberately
 

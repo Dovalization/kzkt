@@ -1565,13 +1565,13 @@ commits, opened and read on the board.
 
 ### Phase 36 — Postgres goes, and the container with it
 
-**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
-`docs/MILESTONE-36.md`. The last database leaves: identity becomes the Git provider account,
-sessions stay JWT, and `pnpm dev:up` stops existing.
+**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-36.md`. The last database left:
+identity is the Git provider account, sessions stay JWT, and `pnpm dev:up` no longer exists.
+Setup is `pnpm install && pnpm dev`, with no service to start first.
 
-**Every dependency is done** — 35, 25, 26 and 27 all closed on 2026-08-26 — and the phase is much
-smaller than its 2026-08-19 scope, because 27 and 35 ate the design half. `getPrisma` has three
-importers left in the whole repo.
+**Invariant 12 reached v3 here**, which is what made this the end of something rather than one
+more deletion. `docs/GIT-NATIVE.md` had reserved the text for "when the demolition phases ship,
+not before", and this was the last of them: _no Design data on a KZKT server._
 
 **The trap is live, and the warning on record was about the wrong thing.** The old note says
 dropping the adapter makes every design invisible because `designs.user_id` is the Prisma uuid;
@@ -1581,15 +1581,22 @@ workspace unreachable** — and a workspace holds designs with no remote by defi
 trap had a script as its remedy; **a Node script cannot write to IndexedDB**, which is why the
 fix is Step 0 rather than an afterthought.
 
-**The fix is to re-key first.** `token.sub` becomes the Git provider account id on its own once
-the adapter goes, and that id is readable today from `accounts.provider_account_id` while the
-adapter still writes it. Re-keying while Postgres is alive turns the removal into a no-op for
-storage. Existing stores are copied across once, in the browser, rather than abandoned — the
-Phase 35 precedent does not apply, because those rows were judged one at a time and the keeper was
-pushed first, where a workspace holds designs that by definition have nowhere else to be.
+**The fix was to re-key first.** `token.sub` becomes the Git provider account id on its own once
+the adapter goes, and that id was readable from `accounts.provider_account_id` while the adapter
+still wrote it. Re-keying while Postgres was alive turned the removal into a no-op for storage.
+Existing stores were copied across once, in the browser, rather than abandoned — the Phase 35
+precedent did not apply, because those rows were judged one at a time and the keeper was pushed
+first, where a workspace holds designs that by definition have nowhere else to be.
 
-**Redis goes with the container** — it has had no consumer in `src/` since Phase 20 and nobody
-noticed until this was scoped.
+**And then the copier deleted itself, which was not in the scope.** It fired on a session field
+`auth.ts` set only when `user.id` and `providerAccountId` differed — true exactly while the
+adapter was minting uuids. With no adapter both are `profile.id.toString()`, so the window closed
+with Step 2 and the gate question "when is it deleted" had a commit for an answer rather than a
+date. Kept, it would have read as live migration and been a no-op forever.
+
+**Redis went with the container** — no consumer in `src/` since Phase 20, and the scope's claim
+that `compose.yaml` declared it was wrong: it was a CI service container and an orphan on one
+machine, read off `docker compose ps` rather than the file.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 

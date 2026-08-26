@@ -5,7 +5,11 @@ The last database leaves. Identity becomes the Git provider account, sessions st
 
 ## Status
 
-**Scoped 2026-08-26, gate questions answered. Not started.**
+**Closed 2026-08-26.** All four steps landed, `pnpm check` passes on a clone with no Docker
+running, and `grep -rn "prisma" src` returns nothing. Invariant 12's v3 text is in `CLAUDE.md`
+and the arc `docs/GIT-NATIVE.md` opened is complete.
+
+A fifth commit was not in the scope: **the copier deleted itself.** See the gate answers.
 
 **Every dependency is done.** The arc puts this behind 35, 25, 26 and 27, and all four closed
 today. What is left in Postgres is four Auth.js tables and nothing else.
@@ -138,14 +142,30 @@ table to link in.
 **Acceptance.** Signing in works with `DATABASE_URL` unset. `token.sub` is the provider account
 id, and the workspace opened before the change is still there.
 
-### Step 3 — Postgres, the container, and the dependencies
+### Step 3 — Postgres, the container, and the dependencies — **done**
 
-`prisma/`, the config, the client, the stub, `compose.yaml`, the init script, the scripts, the CI
-services, `DATABASE_URL`, and four dependencies. `auth.ts` collapses into `auth.config.ts` if
-nothing else keeps it apart.
+`prisma/` and eleven migrations, `prisma.config.ts`, `src/shared/infra/prisma.ts`, the Storybook
+stub, `compose.yaml`, `docker/postgres-init.sql`, the `dev:up`/`dev:down`/`dev:reset` scripts, the
+`prisma generate && prisma migrate deploy` prelude on four more, the CI services block,
+`DATABASE_URL`, and four dependencies.
 
-**Acceptance.** `pnpm install && pnpm check` passes on a clone with no Docker running and no
+**`auth.ts` did NOT collapse into `auth.config.ts`, and the scope was right to leave it
+conditional.** Two things still keep them apart, and neither is Prisma: `auth.ts` carries the Git
+provider refresh, which reaches the network on a schedule the edge instance must not, and the
+developer sign-in, which is an authentication bypass that has to be absent from a production
+build. The "Do not" in `CLAUDE.md` was rewritten around the live reason rather than deleted.
+
+**Redis went with it, and had been dead far longer.** Phase 20 removed the room state it held,
+`compose.yaml` had already stopped declaring it, and what survived was a service container in CI
+and an orphan container on a developer's machine. The Phase 36 scope claimed `compose.yaml`
+declared both, which was wrong — read off `docker compose ps` rather than the file.
+
+**Acceptance, met.** `pnpm install && pnpm check` passes on a clone with no Docker running and no
 `.env` beyond the auth variables. `grep -rn "prisma" src` returns nothing.
+
+### Step 4 — the copier goes — **not in the scope, and unavoidable**
+
+Answering the first gate question turned out to be a commit rather than a date. See below.
 
 ## What this is not
 
@@ -156,15 +176,50 @@ sign-in is still required. What changes is where the identity is kept, not wheth
 (`git-provider/storage/connections.ts` reads `getToken`), so they are the one thing this phase
 does not touch.
 
-## Open, to answer at the gate
+## Answered at the gate, 2026-08-26
 
-- **When the copier is deleted.** It is a one-shot that reads a store keyed by an id that will
-  not exist after Step 2 — so it needs the old uuid from somewhere, and it becomes dead the
-  moment every browser has run it. With one user that is one load; with more it is never provably
-  finished.
-- **Whether invariant 12's v3 text lands here.** `docs/GIT-NATIVE.md` says it lands "when the
-  demolition phases ship, not before", and this is the last of them. The current wording is an
-  interim clause about a design having two possible homes, and after this there is one.
-- **What `dev:up` becomes.** Nothing needs a container after this, so the script and
-  `compose.yaml` go — but `DEV_SIGN_IN` still needs `.env`, and a contributor who has always run
-  `pnpm dev:up` first will need the README to say what replaced it.
+### When the copier is deleted — **now, because its window closed with Step 2**
+
+The question assumed the copier stayed live until every browser had run it, which is the thing
+that "with more it is never provably finished" was worrying about. It is not what happens.
+
+`RekeyStores` mounted on `session.legacyUserId`, and `auth.ts` set that only when `user.id` and
+`account.providerAccountId` **differed** — which was true exactly while the Prisma adapter was
+minting uuids. With no adapter, Auth.js derives both from the same value: `@auth/core`'s GitHub
+profile returns `id: profile.id.toString()`, and that is also `providerAccountId`. So a sign-in
+after Step 2 cannot produce a legacy id, and the only cookies still carrying one are cookies
+whose copy has already run.
+
+Keeping it would have been code that reads as live migration and is a no-op — `copyStore` finding
+a non-empty destination and refusing, forever.
+
+**The residual, stated rather than papered over.** A browser holding a store under the old uuid
+that never signed in during the window between Steps 0 and 2 has no route back to it. Nothing
+could have given it one: the id was a `User` row's primary key, and the table is deleted. This
+was verified in the one browser that had a workspace, which is the whole population.
+
+### Whether invariant 12's v3 text lands here — **yes, and it has**
+
+This was the last demolition phase, so the condition `docs/GIT-NATIVE.md` set is met. The
+statement form landed verbatim: _"No Design data on a KZKT server. A design's durable home is its
+repository. A design with NO remote is durable in the browser and nowhere else, for a signed-in
+user."_
+
+The interim clause is gone with the choice it described — a design had one home at a time,
+Postgres until migrated and a repository afterwards, and there is no Postgres. **What outlived it
+is the half about a working copy and its remote being ONE home**, which is what stops a pushed
+design looking like the rejected hybrid.
+
+Three references inside the old text had rotted and were corrected while rewriting it:
+`workspace/storage/fs.ts` is `filesystem.ts`, `requestDurableStorage` is
+`requestPersistentStorage`, and the scenario attempt is no longer a `Design` row.
+
+### What `dev:up` becomes — **nothing, and the README says so**
+
+Setup is `pnpm install && pnpm dev`. The README said otherwise in three places — the setup block,
+a paragraph explaining the three databases on one Postgres, and the note on why `test:db` sat
+outside `pnpm check` — and `.env.example` opened by naming a Postgres every design lived in.
+
+`compose.yaml` is **deleted rather than kept as a convenience**, which is the part worth writing
+down: a container nothing reads is a thing a new contributor starts, waits for, and learns nothing
+from.
