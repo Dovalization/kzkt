@@ -108,7 +108,7 @@ this document's.
 **The order is not a preference.** Step 0 must land while Postgres is alive, for the same reason
 Phase 34 did: it reads a table this phase deletes.
 
-### Step 0 — the stores are re-keyed, and the old ones copied across
+### Step 0 — the stores are re-keyed, and the old ones copied across — **done**
 
 The provider account id goes into the JWT at sign-in and into `session.user.id`; the two stores
 are keyed on it; a one-shot copier moves what is already there. Postgres is untouched.
@@ -117,16 +117,19 @@ are keyed on it; a one-shot copier moves what is already there. Postgres is unto
 repositories, the same local designs, the same scenario attempt. `kzkt-workspace-<uuid>` is gone
 from IndexedDB rather than orphaned beside its replacement.
 
-### Step 1 — name, email and image come off the profile
+### Step 1 — name, email and image come off the profile — **no code needed**
 
-Without an adapter they are not on the token at all, and the commit author is built from them
-(`workspace/page.tsx` and two other routes). `read:user user:email` is already requested, so the
-profile carries both.
+**The premise was wrong, and the file already said so.** `auth.ts` records that
+`session: { strategy: "jwt" }` means the adapter "stops owning session lookup" — so the session
+was already built from the token rather than from a row, and Auth.js seeds that token from the
+provider's profile whether or not an adapter exists. `read:user user:email` is requested, so
+name, email and image arrive exactly as before.
 
-**Acceptance.** A commit made after signing in says the user's own name and email, not
-`KZKT user <noreply@kzkt.dev>`.
+**Verified rather than assumed**: signed out and in with the adapter removed, and the account
+menu reads `Guilherme Doval / email` with the avatar rendered. The commit
+author never went through Postgres at all.
 
-### Step 2 — the adapter goes, and dev sign-in stops needing a database
+### Step 2 — the adapter goes, and dev sign-in stops needing a database — **done**
 
 `PrismaAdapter` comes off, `authorize` returns a synthetic identity, and
 `allowDangerousEmailAccountLinking` goes with the linking it configured — there is no account

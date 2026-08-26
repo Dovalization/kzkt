@@ -86,28 +86,6 @@ export default {
      */
     GitHub({
       authorization: { params: { scope: CONNECT_SCOPES.github } },
-      /**
-       * The migration path for accounts that arrived by magic link, and it had
-       * to ship in the same change that retired it (`docs/MILESTONE-25.md`).
-       *
-       * Auth.js links by `provider` + `providerAccountId`, never by email, so
-       * without this a magic-link user signing in with GitHub gets
-       * `OAuthAccountNotLinked` and a second, empty account — while their
-       * designs stay on the first one. And once the link is gone they cannot
-       * sign in to be rescued later, so enabling it afterwards rescues nobody.
-       *
-       * **Its name is about a situation this is not.** What the flag guards is
-       * the pre-registration attack: somebody registers your address at a
-       * provider that never verifies it, you later sign in elsewhere, and the
-       * accounts merge. Both sides here are verified — our magic link was
-       * verified by the click that IS the mechanism, and GitHub returns a
-       * verified primary address with `user:email`. Linking two verified claims
-       * to one address is not the dangerous case.
-       *
-       * What it does not rescue: a user whose GitHub PRIMARY address differs
-       * from the one they signed up with. Auth.js compares the primary only.
-       */
-      allowDangerousEmailAccountLinking: true,
     }),
     ...ssoProviders,
   ],

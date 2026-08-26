@@ -1,8 +1,6 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
-import { PrismaAdapter } from "@auth/prisma-adapter";
-
 import {
   applyConnectionUpdate,
   readConnections,
@@ -15,7 +13,6 @@ import { refreshConnections } from "@/git-provider/storage/session";
 import authConfig from "@/shared/infra/auth.config";
 import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
-import { getPrisma } from "@/shared/infra/prisma";
 import { isEntitled } from "@/shared/infra/sso";
 
 import type { GitProviderConnection, GitProviderConnectionSnapshot } from "@/git-provider/identity";
@@ -70,13 +67,24 @@ declare module "next-auth" {
  * PLUS a magic link declared here rather than there — an email provider needs
  * an adapter for its `VerificationToken`, Auth.js throws `MissingAdapter`
  * without one, and the edge config `proxy.ts` builds from has none by design.
- * Phase 25 retired the link, so the split no longer carries that weight; it
- * carries the adapter and the Node-only imports above, which is enough.
+ * Phase 25 retired the link and Phase 36 the adapter, so **what keeps this file
+ * apart now is the git-provider refresh and the developer sign-in** — the first
+ * reaches the network on a schedule the edge instance must not, and the second
+ * is an authentication bypass that has to be absent from a production build.
+ * Whether that is still worth a second module is a fair question and not this
+ * phase's; `proxy.ts` builds from `auth.config.ts` either way.
  *
- * `session: { strategy: "jwt" }` is not a detail. With the default database
- * strategy every request that reads the session costs a query. The adapter
- * still persists users and linked accounts; it just stops owning session
- * lookup.
+ * `session: { strategy: "jwt" }` is not a detail, and since Phase 36 it is the
+ * whole of it. With the default database strategy every request that reads the
+ * session costs a query; the adapter used to persist users and linked accounts
+ * beside that, and there is no adapter now.
+ *
+ * **Nothing was needed to keep a name on the session, which the scope expected
+ * to be a step of its own.** Under `jwt` the session was already built from the
+ * token rather than from a row — the sentence above said so — and the token is
+ * seeded from the provider's profile. `read:user user:email` is requested, so
+ * `name`, `email` and `image` arrive the same way they always did. The commit
+ * author never went through Postgres at all.
  *
  * The consequence to remember downstream: `session.user.id` comes from the JWT,
  * so it is only as fresh as the token. That is fine for an owner check and
@@ -85,10 +93,12 @@ declare module "next-auth" {
 /**
  * Signing in as anybody, in local development only.
  *
- * Declared here rather than in `auth.config.ts` for the reason the magic link
- * was: it reaches Prisma, and the edge config `proxy.ts` builds from cannot.
- * The magic link's structural slot, taken by the thing that replaced its one
- * genuinely useful side effect — two sessions without two GitHub accounts.
+ * Declared here rather than in `auth.config.ts` because it must not exist in a
+ * production build at all, and this is the module `proxy.ts` does not import.
+ * It used to belong here for a second reason — it reached Prisma — and Phase 36
+ * removed that one. The magic link's structural slot, taken by the thing that
+ * replaced its one genuinely useful side effect: two sessions without two
+ * GitHub accounts.
  *
  * **The guard is `devSignInEnabled`, and it is the whole of it.** When that is
  * false the provider is not in the list at all, so there is nothing to reach
@@ -96,10 +106,11 @@ declare module "next-auth" {
  * what no test here can reach is this one line of wiring, which is why the
  * decision lives in a module that is not stubbed.
  *
- * `authorize` upserts because the adapter does not run for this provider — a
- * credentials sign-in never creates a `User` row on its own, and without one
- * `token.sub` would name nothing and every ownership check would compare
- * against a stranger.
+ * `authorize` returns an identity rather than writing one. It used to upsert a
+ * `User` row, because a credentials sign-in creates none on its own and
+ * `token.sub` would otherwise name nothing — and Phase 36 removed the table it
+ * wrote to. The email is the id now: stable, per account, and already the only
+ * thing this form asks for.
  */
 const developerProviders = devSignInEnabled(env)
   ? [
@@ -129,7 +140,6 @@ const developerProviders = devSignInEnabled(env)
 export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
   ...authConfig,
   providers: [...authConfig.providers, ...developerProviders],
-  adapter: PrismaAdapter(getPrisma()),
   session: { strategy: "jwt" },
   callbacks: {
     /**
@@ -148,11 +158,6 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       if (account?.provider !== "sso") return true;
       return isEntitled(profile, env.SSO_REQUIRED_GROUP);
     },
-    /**
-     * The adapter writes the user row, but a JWT session never reads it back —
-     * so without this the id never reaches `session.user.id`, and every
-     * ownership check in Phase C would be comparing against undefined.
-     */
     /**
      * The one place a provider credential enters and stays fresh.
      *
