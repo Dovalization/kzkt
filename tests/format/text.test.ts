@@ -1,5 +1,5 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
-import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
@@ -39,7 +39,7 @@ describe("a document becomes text and comes back", () => {
       expect(canonicalDesignForm(fromDesignDocument(read.document))).toBe(
         canonicalDesignForm(design),
       );
-      expect(workloadFrom(read.document)).toEqual(workloadFrom(document));
+      expect(toWorkload(read.document)).toEqual(toWorkload(document));
     });
 
     it(`writes ${name} byte-identically twice`, () => {

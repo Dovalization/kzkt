@@ -1713,7 +1713,7 @@ function commentPathFindings(
  *
  * Leading, a preposition announces a conversion and reads as an idiom every
  * TypeScript codebase knows: `toDesignDocument`, `fromDesignDocument`. Trailing,
- * it promises a noun that never arrives — `capacityFrom` what, `reasonFor` what
+ * it promises a noun that never arrives — `toCapacity` what, `reasonFor` what
  * — so the reader has to open the signature to finish the sentence, which is
  * the thing a name is supposed to save them. `code-style.md`, "Finish The Name".
  *
@@ -1785,6 +1785,24 @@ function declaredNames(file: SourceFile): DeclaredName[] {
       ts.isPropertySignature(node);
 
     if (!isNamed || !node.name || !ts.isIdentifier(node.name)) return [];
+
+    /*
+     * A DATA field is exempt; a field holding a FUNCTION is not.
+     *
+     * The rule's premise is that a reader meets a name with no signature in
+     * front of them. A data field has no signature to open — `migratedFrom:
+     * number` shows its type where it is declared, and "migrated from version
+     * one" is a provenance phrase rather than a dangling query. A field whose
+     * type is a function is a call in a field's clothing, which is exactly
+     * `Figure.of` — the worst name this rule found.
+     *
+     * Keyed on the TYPE rather than on grammar. An earlier version exempted
+     * anything ending `-ed`, which let `servedFrom` through: a real function
+     * whose head happens to be a participle.
+     */
+    const isDataField =
+      ts.isPropertySignature(node) && node.type !== undefined && !ts.isFunctionTypeNode(node.type);
+    if (isDataField) return [];
 
     return [{ name: node.name.text, line: lineForNode(file, node) }];
   });

@@ -3,7 +3,7 @@ import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loade
 import { gradeSlos } from "kzkt/scenario/slo";
 import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
-import { segmentEntryRatesFrom } from "kzkt/simulation/workload";
+import { toSegmentEntryRates } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -46,7 +46,7 @@ describe("solving the feed scenario", () => {
   it("splits it 95/5, which is what the panel and the solver both read", () => {
     // The shares the YAML declares, resolved through the same helper the bar
     // uses. 0.95 x 2000 and 0.05 x 2000 — the arithmetic is the point.
-    const entries = segmentEntryRatesFrom(scenario.workload, 1);
+    const entries = toSegmentEntryRates(scenario.workload, 1);
 
     expect(entries.map((entry) => [entry.kind, entry.rps])).toEqual([
       ["read", 1900],
@@ -62,7 +62,7 @@ describe("solving the feed scenario", () => {
     );
 
     expect(result.system.totalRps).toBe(8000);
-    expect(segmentEntryRatesFrom(scenario.workload, 4).map((entry) => entry.rps)).toEqual([
+    expect(toSegmentEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual([
       7600, 400,
     ]);
   });
@@ -124,7 +124,7 @@ describe.each([
 
   it("enters at the node its starter actually contains", () => {
     const design = createScenarioSeedDesign(scenario);
-    const entries = segmentEntryRatesFrom(scenario.workload, 1);
+    const entries = toSegmentEntryRates(scenario.workload, 1);
 
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
     // The half a starter makes checkable: the id has to name a node that is
@@ -134,12 +134,12 @@ describe.each([
   });
 
   it("splits its headline rate the way it declares", () => {
-    expect(segmentEntryRatesFrom(scenario.workload, 1).map((entry) => entry.rps)).toEqual(split);
+    expect(toSegmentEntryRates(scenario.workload, 1).map((entry) => entry.rps)).toEqual(split);
     expect(split.reduce((total, each) => total + each, 0)).toBe(rps);
   });
 
   it("scales with the slider and keeps the split", () => {
-    expect(segmentEntryRatesFrom(scenario.workload, 4).map((entry) => entry.rps)).toEqual(
+    expect(toSegmentEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual(
       split.map((each) => each * 4),
     );
   });

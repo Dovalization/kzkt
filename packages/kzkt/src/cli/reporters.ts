@@ -229,7 +229,7 @@ export const formatReport = (report: Report, format: ReportFormat): string => {
 };
 
 /** What the outcome of a whole run is, before a threshold is applied. */
-export const reportFrom = (
+export const toReport = (
   outcomes: readonly CheckOutcome[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,

@@ -4,8 +4,8 @@ import {
   CONNECT_SCOPES,
   connectableGitProviders,
   endpointsFor,
-  gitProviderClientFrom,
   GRANTED_CAPABILITY,
+  toGitProviderClient,
 } from "@/git-provider/config";
 
 /**
@@ -100,19 +100,19 @@ describe("which providers a deployment can offer", () => {
   it("counts a half-configured provider as absent", () => {
     // Not one that mostly works — one that fails at the token exchange, after
     // the user has already granted access on the provider's own screen.
-    expect(gitProviderClientFrom({ AUTH_GITLAB_ID: "id" }, "gitlab")).toBeUndefined();
-    expect(gitProviderClientFrom({ AUTH_GITLAB_SECRET: "secret" }, "gitlab")).toBeUndefined();
+    expect(toGitProviderClient({ AUTH_GITLAB_ID: "id" }, "gitlab")).toBeUndefined();
+    expect(toGitProviderClient({ AUTH_GITLAB_SECRET: "secret" }, "gitlab")).toBeUndefined();
     expect(connectableGitProviders({ ...GITHUB, AUTH_GITLAB_ID: "id" })).toEqual(["github"]);
   });
 
   it("reads each provider's own pair, never the other's", () => {
     // The mistake this would hide: GitLab connecting with GitHub's client id,
     // which fails at the provider with a message nobody here can improve.
-    expect(gitProviderClientFrom({ ...GITHUB, ...GITLAB }, "github")).toEqual({
+    expect(toGitProviderClient({ ...GITHUB, ...GITLAB }, "github")).toEqual({
       clientId: "id",
       clientSecret: "secret",
     });
-    expect(gitProviderClientFrom(GITHUB, "gitlab")).toBeUndefined();
-    expect(gitProviderClientFrom(GITLAB, "github")).toBeUndefined();
+    expect(toGitProviderClient(GITHUB, "gitlab")).toBeUndefined();
+    expect(toGitProviderClient(GITLAB, "github")).toBeUndefined();
   });
 });

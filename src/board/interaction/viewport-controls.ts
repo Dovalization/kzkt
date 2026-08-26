@@ -3,13 +3,7 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
-import {
-  boardShowing,
-  hitNodeId,
-  nodesInScreenRect,
-  pickAt,
-  screenRectFrom,
-} from "@/board/picking";
+import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
 import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
 
@@ -421,7 +415,7 @@ export function attachViewportControls({
         ? nodesInScreenRect(
             design.getState().design,
             projector(),
-            screenRectFrom(gesture.fromScreen, gesture.toScreen),
+            toScreenRect(gesture.fromScreen, gesture.toScreen),
           )
         : [];
 

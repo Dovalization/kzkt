@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { nodeById } from "kzkt/design/lookup";
 import { criticalPathEdges } from "kzkt/simulation/critical-path";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
-import { sourceNodeIdsFrom, writeSegmentIdsFrom } from "kzkt/simulation/workload";
+import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
 import { edgeMarksFor } from "@/board/edge-marks";
@@ -15,7 +15,7 @@ import {
   type InsertionRequest,
 } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
-import { type ScreenRect, screenRectFrom } from "@/board/picking";
+import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { portAnchors } from "@/board/port-geometry";
 import {
   type BoardView,
@@ -60,7 +60,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 const componentList = [...components.values()];
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
-  gesture.kind === "marquee" ? screenRectFrom(gesture.fromScreen, gesture.toScreen) : undefined;
+  gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
 
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
 const pendingFor = (
@@ -155,7 +155,7 @@ export function Board() {
    */
   const { workload } = useSolveInput();
   const criticalEdges = useMemo(
-    () => criticalPathEdges(solvedDesign, solution.edges, sourceNodeIdsFrom(workload)),
+    () => criticalPathEdges(solvedDesign, solution.edges, toSourceNodeIds(workload)),
     [solvedDesign, solution, workload],
   );
 
@@ -167,7 +167,7 @@ export function Board() {
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
-  const writeSegmentIds = useMemo(() => writeSegmentIdsFrom(workload), [workload]);
+  const writeSegmentIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
 
   /**
    * The live design handle, and the latest solution for the creation path to

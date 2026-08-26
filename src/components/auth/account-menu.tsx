@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { initialsFrom } from "@/shared/lib/initials";
+import { toInitials } from "@/shared/lib/initials";
 
 interface AccountMenuProps {
   name: string | null;
@@ -39,7 +39,7 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
   const [isSigningOut, startSignOut] = useTransition();
 
   const displayName = name ?? email ?? "Account";
-  const initials = initialsFrom(name, email);
+  const initials = toInitials(name, email);
 
   const handleSignOut = () => {
     startSignOut(async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { simpleWorkloadFrom } from "kzkt/simulation/workload";
+import { toSimpleWorkload } from "kzkt/simulation/workload";
 
 import { WeaveSwatch } from "../weave-swatch";
 
@@ -21,7 +21,7 @@ interface ScenarioWorkloadPanelProps {
  */
 export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkloadPanelProps) {
   const { workload } = scenario;
-  const simple = simpleWorkloadFrom(workload);
+  const simple = toSimpleWorkload(workload);
   const sourceLabel = (id: string) => sourceOptions.find((option) => option.id === id)?.label ?? id;
 
   return (

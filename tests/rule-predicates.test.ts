@@ -310,7 +310,7 @@ describe("matchesNode", () => {
   });
 
   describe("inGroup", () => {
-    // Direct-membership only, per `groupFrom`'s own doc comment — none of
+    // Direct-membership only, per `toGroup`'s own doc comment — none of
     // these fixtures nest a group inside another, so that boundary is not
     // what is under test here.
     const grouped: Design = {

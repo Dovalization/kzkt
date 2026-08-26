@@ -1,6 +1,6 @@
 import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
 import { Edge, NodeInstance } from "kzkt/design/design";
-import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
@@ -230,7 +230,7 @@ describe("the workload section", () => {
     // above: `segments` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.
-    expect(canonicalJson(workloadFrom(documentWith(MAXIMAL_WORKLOAD)))).toBe(
+    expect(canonicalJson(toWorkload(documentWith(MAXIMAL_WORKLOAD)))).toBe(
       canonicalJson(MAXIMAL_WORKLOAD),
     );
   });
@@ -239,13 +239,13 @@ describe("the workload section", () => {
     // `fromDesignDocument` must not be able to smuggle traffic into a `Design`,
     // and the way it cannot is that the workload comes out through another door.
     expect(toDesignDocument(MAXIMAL)).not.toHaveProperty("workload");
-    expect(workloadFrom(toDesignDocument(MAXIMAL))).toBeUndefined();
+    expect(toWorkload(toDesignDocument(MAXIMAL))).toBeUndefined();
     expect(fromDesignDocument(documentWith(MAXIMAL_WORKLOAD))).not.toHaveProperty("workload");
   });
 
   it("makes the document a fixed point with the workload carried back through", () => {
     const document = documentWith(MAXIMAL_WORKLOAD);
-    const again = toDesignDocument(fromDesignDocument(document), workloadFrom(document));
+    const again = toDesignDocument(fromDesignDocument(document), toWorkload(document));
     expect(again).toEqual(document);
   });
 

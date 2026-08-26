@@ -1,6 +1,6 @@
 import "server-only";
 
-import { endpointsFor, gitProviderClientFrom } from "@/git-provider/config";
+import { endpointsFor, toGitProviderClient } from "@/git-provider/config";
 import {
   needsRefresh,
   refreshed,
@@ -43,7 +43,7 @@ export async function refreshCredential(
   if (!needsRefresh(credential, now)) return credential;
   if (credential.refreshToken === undefined) return { status: "expired" };
 
-  const client = gitProviderClientFrom(env, connection.gitProvider);
+  const client = toGitProviderClient(env, connection.gitProvider);
   // A connection whose provider is no longer configured cannot be renewed and
   // cannot be told that from a revoked one. Expired is the reading that
   // prompts, which is the right end to fail towards.
@@ -105,7 +105,7 @@ export async function exchangeCode(
   redirectUri: string,
   now: number,
 ): Promise<GitProviderCredential | undefined> {
-  const client = gitProviderClientFrom(env, intent.gitProvider);
+  const client = toGitProviderClient(env, intent.gitProvider);
   if (!client) return undefined;
 
   const parsed = await postForToken(endpointsFor(intent.gitProvider, intent.host).tokenUrl, {

@@ -25,7 +25,7 @@ export interface RateBudget {
   resetAt: number;
 }
 
-const numberFrom = (headers: HeaderLike, name: string): number | undefined => {
+const toNumber = (headers: HeaderLike, name: string): number | undefined => {
   const raw = headers.get(name);
   if (raw === null) return undefined;
 
@@ -38,10 +38,10 @@ const numberFrom = (headers: HeaderLike, name: string): number | undefined => {
  *
  * All three or none: a partial budget is one somebody would do arithmetic on.
  */
-export const budgetFrom = (headers: HeaderLike): RateBudget | undefined => {
-  const limit = numberFrom(headers, "x-ratelimit-limit");
-  const remaining = numberFrom(headers, "x-ratelimit-remaining");
-  const reset = numberFrom(headers, "x-ratelimit-reset");
+export const toBudget = (headers: HeaderLike): RateBudget | undefined => {
+  const limit = toNumber(headers, "x-ratelimit-limit");
+  const remaining = toNumber(headers, "x-ratelimit-remaining");
+  const reset = toNumber(headers, "x-ratelimit-reset");
 
   if (limit === undefined || remaining === undefined || reset === undefined) return undefined;
   return { limit, remaining, resetAt: reset * 1000 };
@@ -60,10 +60,10 @@ export const budgetFrom = (headers: HeaderLike): RateBudget | undefined => {
  * wait rather than a negative one that a caller might pass to `setTimeout`.
  */
 export const retryAfterMs = (headers: HeaderLike, now: number): number | undefined => {
-  const retryAfter = numberFrom(headers, "retry-after");
+  const retryAfter = toNumber(headers, "retry-after");
   if (retryAfter !== undefined) return Math.max(0, retryAfter * 1000);
 
-  const budget = budgetFrom(headers);
+  const budget = toBudget(headers);
   if (!budget || budget.remaining > 0) return undefined;
 
   return Math.max(0, budget.resetAt - now);

@@ -1,7 +1,7 @@
 import "server-only";
 
-import { claimsToBeADesign, designNameFrom, discoverDesigns } from "kzkt/design/format/discover";
-import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { claimsToBeADesign, discoverDesigns, toDesignName } from "kzkt/design/format/discover";
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 
 import { NOT_MODIFIED } from "@/git-provider/port";
@@ -94,7 +94,7 @@ export async function scanRepository(
 
       return {
         designPath: design.designPath,
-        name: designNameFrom(design.designPath),
+        name: toDesignName(design.designPath),
         // The path is the fallback rather than "Untitled": a broken file still
         // has a location, and that is what somebody needs to go fix it.
         title: parsed?.document.title ?? design.designPath,
@@ -148,7 +148,7 @@ export async function openDesign(
 
   return {
     design: fromDesignDocument(parsed.document),
-    workload: workloadFrom(parsed.document),
+    workload: toWorkload(parsed.document),
     text: designFile.text,
     // Read off the DOCUMENT, because `fromDesignDocument` drops both fields on
     // the way into the model — `provenance.ts` has the reasoning.

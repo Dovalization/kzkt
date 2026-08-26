@@ -213,7 +213,7 @@ export interface GitProviderPort {
  * Why a commit did not land, in the provider's own words.
  *
  * **One function where there were two.** `actions.ts` had `reasonFor` and
- * `repository-binding.ts` had `failureFrom`, both turning this union into a
+ * `repository-binding.ts` had `toFailure`, both turning this union into a
  * sentence, differing only in what they said when nothing was wrong. The
  * decision table is the provider's and belongs beside the provider's answer;
  * the fallback is the caller's, because "that design could not be created" and

@@ -36,10 +36,10 @@ export const isDesignPath = (path: string): boolean =>
   path.length > DESIGN_EXTENSION.length && path.endsWith(DESIGN_EXTENSION);
 
 /** The design a path names — the path without its extension. §3. */
-export const designNameFrom = (path: string): string => path.slice(0, -DESIGN_EXTENSION.length);
+export const toDesignName = (path: string): string => path.slice(0, -DESIGN_EXTENSION.length);
 
 /** And back. The two are exact inverses, which is what lets a name be a URL. */
-export const designPathFrom = (name: string): string => `${name}${DESIGN_EXTENSION}`;
+export const toDesignPath = (name: string): string => `${name}${DESIGN_EXTENSION}`;
 
 /** A candidate the caller found: a path that ends in the extension, and its text. */
 export interface DesignCandidate {

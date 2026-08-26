@@ -14,7 +14,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * cache's hit rate); what happens to ONE call that takes it — does it time
  * out, does it fail, how long does the caller wait, what a fallback
  * attenuates; how that shapes into the public `EdgeState`; and what none of
- * this claims to model (`modelLimitsFrom`).
+ * this claims to model (`toModelLimits`).
  *
  * All of it closed-form — no sampling, no clock, no RNG, because `solve()`
  * is pure (invariant 1) and a retry model that needed a random draw would
@@ -25,7 +25,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * Whether this edge is eligible to set the caller's wait — `sync`, or
  * `async` with `awaited` set. The single predicate
  * `DesignIndex.waitEligibleEdges` builds from, and the one
- * `criticalEdges`/`edgeStateFrom` below reconstruct against, so all three
+ * `criticalEdges`/`toEdgeState` below reconstruct against, so all three
  * can never drift out of agreement about which edges are on a caller's
  * budget.
  */
@@ -107,7 +107,7 @@ export const fanoutAmplifiedFailure = (residual: number, fanout: number): number
  * `stale_cache` and `default_value` both remove it entirely, and the same
  * amount: from the caller's side a fallback response IS a response, so what
  * is not modelled is not whether it fires but whether it is any good —
- * staleness for one, correctness for the other (`modelLimitsFrom`, below, is
+ * staleness for one, correctness for the other (`toModelLimits`, below, is
  * where that distinction actually gets said). `shed` and no fallback at all
  * leave this untouched — `shed`'s effect is on the WAIT (`edgeWaitMs`,
  * below), because "the error becomes a fast rejection" is still an error.
@@ -236,7 +236,7 @@ const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
 
 const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
 
-const sigmaFrom = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
+const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
 
 /**
  * A third quantile, from the two the walk actually produced.
@@ -256,12 +256,12 @@ export const interpolateP95 = (p50: number, p99: number): number =>
  * exactly as much tail as the pair declares. A pair with no p50 falls back to
  * the exponential's `p99/ln(100)`; a zero-width pair IS its own mean.
  */
-export function meanFrom(p50: number, p99: number): number {
+export function toMean(p50: number, p99: number): number {
   if (p99 <= 0) return Math.max(0, p50);
   if (p50 <= 0) return p99 / P99_OVER_MEAN_EXPONENTIAL;
   if (p99 <= p50) return p50;
 
-  const sigma = sigmaFrom(p50, p99);
+  const sigma = toSigma(p50, p99);
   return p50 * Math.exp((sigma * sigma) / 2);
 }
 
@@ -287,7 +287,7 @@ export function exceedance(p50: number, p99: number, thresholdMs: number): numbe
     return Math.exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
   }
 
-  return normalCdf(-Math.log(thresholdMs / p50) / sigmaFrom(p50, p99));
+  return normalCdf(-Math.log(thresholdMs / p50) / toSigma(p50, p99));
 }
 
 /**
@@ -312,7 +312,7 @@ export function maxOfN(p50: number, p99: number, q: number, n: number): number {
 
   if (p50 <= 0) return single * (Math.log(1 - q ** (1 / n)) / Math.log(1 - q));
 
-  return p50 * Math.exp(sigmaFrom(p50, p99) * normalQuantile(q ** (1 / n)));
+  return p50 * Math.exp(toSigma(p50, p99) * normalQuantile(q ** (1 / n)));
 }
 
 // ── What fraction of a source's load takes this edge ──────────────
@@ -676,7 +676,7 @@ const criticalEdges = (
   return marked;
 };
 
-const edgeStateFrom = (
+const toEdgeState = (
   edge: Edge,
   loads: readonly EdgeSegmentLoad[],
   critical: ReadonlySet<string>,
@@ -736,7 +736,7 @@ export const edgeStates = (
   const critical = criticalEdges(edges, loadsByEdge);
 
   return Object.fromEntries(
-    edges.map((edge) => [edge.id, edgeStateFrom(edge, loadsByEdge.get(edge.id) ?? [], critical)]),
+    edges.map((edge) => [edge.id, toEdgeState(edge, loadsByEdge.get(edge.id) ?? [], critical)]),
   );
 };
 
@@ -769,7 +769,7 @@ const declaresUnmodelledBackoff = (edge: Edge): boolean =>
     (policy) => !MODELLED_BACKOFF.includes(policy.backoff) || policy.jitter === true,
   );
 
-export const modelLimitsFrom = (edge: Edge): ModelLimit[] => [
+export const toModelLimits = (edge: Edge): ModelLimit[] => [
   ...(edge.circuitBreaker
     ? [
         {

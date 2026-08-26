@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { readWriteSegmentsFrom, simpleWorkloadFrom } from "kzkt/simulation/workload";
+import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -116,7 +116,7 @@ export function WorkloadPanel() {
     store.getState().setWorkload(next);
   };
 
-  const simple = simpleWorkloadFrom(workload);
+  const simple = toSimpleWorkload(workload);
   // The full editor whenever the shape can't be a ratio, or the reader asked
   // for it — never the reverse: a shape that stops being simple mid-edit (a
   // third segment added) does not snap back on its own.

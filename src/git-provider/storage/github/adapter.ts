@@ -107,7 +107,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
      * on. Listing repositories the app cannot read would put rows in front of
      * somebody that fail when clicked.
      *
-     * This is also the call `capabilityFrom` derives from, which is why the
+     * This is also the call `toCapability` derives from, which is why the
      * derivation costs nothing extra — the surface was already making it.
      */
     async listRepositories() {

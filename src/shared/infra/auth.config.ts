@@ -2,7 +2,7 @@ import GitHub from "next-auth/providers/github";
 
 import { CONNECT_SCOPES } from "@/git-provider/config";
 import { env } from "@/shared/infra/env";
-import { ssoConfigFrom } from "@/shared/infra/sso";
+import { toSsoConfig } from "@/shared/infra/sso";
 
 import type { NextAuthConfig } from "next-auth";
 
@@ -56,7 +56,7 @@ if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET || !DATABASE_URL) {
  * the deployment this is for has one identity provider and never meets it.
  */
 const ssoProviders = (() => {
-  const sso = ssoConfigFrom(env);
+  const sso = toSsoConfig(env);
   if (!sso) return [];
 
   return [

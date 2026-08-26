@@ -1,5 +1,5 @@
 import { pathIn, type RepositoryId, repositoryRoot } from "@/workspace/repository";
-import { changesFrom, type FileChange, type FileVersions } from "@/workspace/status";
+import { type FileChange, type FileVersions, toChanges } from "@/workspace/status";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 
 /**
@@ -189,5 +189,5 @@ export const changes = async (workspaceId: string, id: RepositoryId): Promise<Fi
     working: working.get(path),
   }));
 
-  return changesFrom(versions);
+  return toChanges(versions);
 };

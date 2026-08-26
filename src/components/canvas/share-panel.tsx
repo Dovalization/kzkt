@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { initialsFrom } from "@/shared/lib/initials";
+import { toInitials } from "@/shared/lib/initials";
 
 import { FieldSelect } from "./inspector/field-select";
 
@@ -585,7 +585,7 @@ function PersonIdentity({ name, email, image, displayName }: PersonIdentityProps
           announcing the picture too would just read the person twice. */}
       <Avatar size="sm">
         {image && <AvatarImage src={image} alt="" />}
-        <AvatarFallback>{initialsFrom(name, email)}</AvatarFallback>
+        <AvatarFallback>{toInitials(name, email)}</AvatarFallback>
       </Avatar>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-foreground">{displayName}</span>

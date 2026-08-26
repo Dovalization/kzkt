@@ -456,7 +456,7 @@ export function nodesInScreenRect(
     .map(({ node }) => node.id);
 }
 
-export const screenRectFrom = (from: Point, to: Point): ScreenRect => ({
+export const toScreenRect = (from: Point, to: Point): ScreenRect => ({
   minX: Math.min(from.x, to.x),
   maxX: Math.max(from.x, to.x),
   minY: Math.min(from.y, to.y),

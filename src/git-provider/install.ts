@@ -65,6 +65,5 @@ export const installUrlFor = (
  * nothing, and telling them they are done would be telling them the wrong
  * thing.
  */
-export const capabilityFrom = (
-  repositories: readonly RepositorySnapshot[],
-): GitProviderCapability => (repositories.length > 0 ? "repos" : "identity");
+export const toCapability = (repositories: readonly RepositorySnapshot[]): GitProviderCapability =>
+  repositories.length > 0 ? "repos" : "identity";

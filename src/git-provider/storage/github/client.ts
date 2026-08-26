@@ -1,6 +1,6 @@
 import "server-only";
 
-import { budgetFrom, isRateLimited, retryAfterMs } from "@/git-provider/rate-limit";
+import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
 
 import type { RateBudget } from "@/git-provider/rate-limit";
 
@@ -80,7 +80,7 @@ const API_VERSION = "2022-11-28";
 /** GitHub asks for one and rate-limits harder without it. */
 const USER_AGENT = "kzkt";
 
-const nextPageFrom = (link: string | null): string | undefined => {
+const toNextPage = (link: string | null): string | undefined => {
   if (!link) return undefined;
 
   // `Link: <url>; rel="next", <url>; rel="last"`. Parsed rather than regexed
@@ -119,7 +119,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       return { outcome: "rate-limited", retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0 };
     }
 
-    const budget = budgetFrom(answer.headers);
+    const budget = toBudget(answer.headers);
 
     // The whole point of sending an etag. This response body is empty and this
     // request did not count against the limit.
@@ -182,7 +182,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         outcome: "ok",
         data: await answer.json(),
         etag: undefined,
-        budget: budgetFrom(answer.headers),
+        budget: toBudget(answer.headers),
       };
     },
 
@@ -222,14 +222,14 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
         collected.push(...itemsOf(await answer.json()));
 
-        const next = nextPageFrom(answer.headers.get("link"));
+        const next = toNextPage(answer.headers.get("link"));
         if (next) return walk(next);
 
         return {
           outcome: "ok",
           data: collected,
           etag: undefined,
-          budget: budgetFrom(answer.headers),
+          budget: toBudget(answer.headers),
         };
       };
 

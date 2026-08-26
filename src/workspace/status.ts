@@ -58,7 +58,7 @@ const kindOf = (versions: FileVersions): ChangeKind | undefined => {
  * Order is by path, so a panel listing changes does not reshuffle between two
  * reads of an unchanged working tree.
  */
-export const changesFrom = (files: readonly FileVersions[]): FileChange[] =>
+export const toChanges = (files: readonly FileVersions[]): FileChange[] =>
   files
     .flatMap((versions): FileChange[] => {
       const kind = kindOf(versions);

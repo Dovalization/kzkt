@@ -4,7 +4,6 @@ import {
   applyConnectionUpdate,
   canDisconnect,
   connectionKey,
-  credentialFrom,
   GitProviderCredential,
   needsRefresh,
   readConnections,
@@ -13,6 +12,7 @@ import {
   signInConnection,
   staleKeys,
   summariseConnections,
+  toCredential,
   withConnection,
   withCredential,
   withoutConnection,
@@ -124,7 +124,7 @@ describe("the credential a sign-in establishes", () => {
   it("converts the expiry from seconds, which is the one place the unit changes", () => {
     // Auth.js hands `expires_at` in SECONDS, matching the OAuth response it
     // came from, and every other number here is milliseconds.
-    const credential = credentialFrom({
+    const credential = toCredential({
       access_token: "gho_first",
       expires_at: NOW / 1000 + 28_800,
       refresh_token: "ghr_first",
@@ -141,11 +141,11 @@ describe("the credential a sign-in establishes", () => {
   it("is nothing at all when the gitProvider issued no token", () => {
     // The magic link issues none, and its user has an account with no provider
     // identity — which is absence rather than expiry, and reads differently.
-    expect(credentialFrom({})).toBeUndefined();
+    expect(toCredential({})).toBeUndefined();
   });
 
   it("round-trips through the schema, because it lives in a cookie", () => {
-    const credential = credentialFrom({ access_token: "gho_first", expires_at: 1_700_000_000 });
+    const credential = toCredential({ access_token: "gho_first", expires_at: 1_700_000_000 });
     expect(GitProviderCredential.parse(JSON.parse(JSON.stringify(credential)))).toEqual(credential);
   });
 

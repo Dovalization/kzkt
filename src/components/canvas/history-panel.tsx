@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { initialsFrom } from "@/shared/lib/initials";
+import { toInitials } from "@/shared/lib/initials";
 
 import { useDesignStore } from "./design-provider";
 
@@ -335,7 +335,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
         {entry.undoesLogPosition !== null ? (
           <RotateCcw aria-hidden className="size-3.5 text-muted-foreground" />
         ) : (
-          /* Nothing at all when there is no author, rather than `initialsFrom`'s
+          /* Nothing at all when there is no author, rather than `toInitials`'s
              "?" placeholder. A viewer is served no authorship, so every row
              would carry the same "?" — a column of identical marks that says
              "unknown person" where the truth is "not shown to you". The empty
@@ -344,7 +344,7 @@ function EntryRow({ entry, onRevert }: EntryRowProps) {
             <Avatar className="size-6">
               {entry.author.image !== null && <AvatarImage src={entry.author.image} alt="" />}
               <AvatarFallback className="text-2xs">
-                {initialsFrom(entry.author.name, entry.author.email)}
+                {toInitials(entry.author.name, entry.author.email)}
               </AvatarFallback>
             </Avatar>
           )

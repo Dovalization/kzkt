@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
-import { hitNodeId, nodesInScreenRect, pickAt, screenRectFrom } from "@/board/picking";
+import { hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
@@ -209,7 +209,7 @@ describe("nodesInScreenRect", () => {
 
   it("selects nothing from an empty patch of board", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    const empty = screenRectFrom({ x: 10, y: 700 }, { x: 60, y: 760 });
+    const empty = toScreenRect({ x: 10, y: 700 }, { x: 60, y: 760 });
 
     expect(nodesInScreenRect(board(), projector, empty)).toEqual([]);
   });
@@ -225,9 +225,9 @@ describe("nodesInScreenRect", () => {
   });
 });
 
-describe("screenRectFrom", () => {
+describe("toScreenRect", () => {
   it("normalises a drag made in any direction", () => {
-    expect(screenRectFrom({ x: 90, y: 80 }, { x: 10, y: 20 })).toEqual({
+    expect(toScreenRect({ x: 90, y: 80 }, { x: 10, y: 20 })).toEqual({
       minX: 10,
       maxX: 90,
       minY: 20,

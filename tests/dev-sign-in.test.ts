@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
+import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
 
 import type { DevSignInEnvironment } from "@/shared/infra/dev-sign-in";
 
@@ -81,6 +81,6 @@ describe("the address signed in as", () => {
   });
 
   it("names the account after the local part, because nobody is testing names", () => {
-    expect(developerNameFrom("alice@example.test")).toBe("alice");
+    expect(toDeveloperName("alice@example.test")).toBe("alice");
   });
 });

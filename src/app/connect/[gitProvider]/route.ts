@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
 import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
-import { CONNECT_SCOPES, endpointsFor, gitProviderClientFrom } from "@/git-provider/config";
+import { CONNECT_SCOPES, endpointsFor, toGitProviderClient } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST, GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
   CONNECT_COOKIE,
@@ -44,7 +44,7 @@ export async function GET(
   );
   if (!host.success) return connectionsWith(request, "bad-host");
 
-  const client = gitProviderClientFrom(env, gitProvider.data);
+  const client = toGitProviderClient(env, gitProvider.data);
   // Not configured on this deployment. The surface offers no button for it, so
   // arriving here means a hand-typed URL rather than a user going wrong.
   if (!client) return connectionsWith(request, "unknown-provider");

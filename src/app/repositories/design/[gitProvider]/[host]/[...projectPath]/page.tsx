@@ -5,7 +5,7 @@ import "kzkt/registry/loader";
 
 import { notFound, redirect } from "next/navigation";
 
-import { designPathFrom } from "kzkt/design/format/discover";
+import { toDesignPath } from "kzkt/design/format/discover";
 import { z } from "zod";
 
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -39,7 +39,7 @@ const Params = z.object({
  * a design path nests at any depth, so one of them leaves the path — and it is
  * the design, because the repository is what identifies the route.
  *
- * The NAME rather than the file path, which `designPathFrom` turns back into
+ * The NAME rather than the file path, which `toDesignPath` turns back into
  * one. `docs/FORMAT.md` §3 makes the path-without-extension a design's
  * identity, so this is the identity travelling rather than a shortening of
  * something else.
@@ -133,7 +133,7 @@ export default async function RepositoryDesignPage({
    * path needs.
    */
   const branch = summary.defaultBranch;
-  const designPath = designPathFrom(parsedSearch.data.design);
+  const designPath = toDesignPath(parsedSearch.data.design);
   const [opened, head] = await Promise.all([
     openDesign(port, repository.data, branch, designPath),
     port.headOf(repository.data, branch),

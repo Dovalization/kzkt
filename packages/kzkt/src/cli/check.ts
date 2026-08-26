@@ -1,4 +1,4 @@
-import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { UnsupportedVersionError } from "kzkt/design/format/errors";
 import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
@@ -73,7 +73,7 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   // there — `id` is required on a profile's segment override, so the skip this
   // carried for an id-less one is unreachable. A parsed file could never
   // produce one anyway: the id is the KEY under `workload.profiles`, and
-  // `workloadFrom` reads it back off that key.
+  // `toWorkload` reads it back off that key.
   const overrides = new Map((profile.segments ?? []).map((each) => [each.id, each] as const));
 
   return {
@@ -108,7 +108,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckO
   try {
     const parsed = parseDesignText(source.designText);
 
-    const workload = workloadFrom(parsed.document);
+    const workload = toWorkload(parsed.document);
     if (workload === undefined) {
       return { kind: "rejected", design, reason: MISSING_WORKLOAD };
     }

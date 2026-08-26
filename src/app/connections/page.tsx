@@ -10,7 +10,7 @@ import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { Input } from "@/components/ui/input";
 import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { capabilityFrom, installUrlFor } from "@/git-provider/install";
+import { installUrlFor, toCapability } from "@/git-provider/install";
 import { currentConnections } from "@/git-provider/storage/connections";
 import { gitProviderFor } from "@/git-provider/storage/port-for";
 import { auth } from "@/shared/infra/auth";
@@ -84,7 +84,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   ) as Record<string, string>;
 
   const parsedParams = ConnectionsSearchParams.safeParse(await searchParams);
-  const failure = parsedParams.success ? failureFrom(parsedParams.data.error) : undefined;
+  const failure = parsedParams.success ? toFailure(parsedParams.data.error) : undefined;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -203,7 +203,7 @@ async function derivedCapabilities(
       return {
         ...summary,
         capability:
-          listing.kind === "listed" ? capabilityFrom(listing.repositories) : summary.capability,
+          listing.kind === "listed" ? toCapability(listing.repositories) : summary.capability,
       };
     }),
   );
@@ -240,5 +240,5 @@ const FAILURES: Record<ConnectFailure, string> = {
 };
 
 /** Anything else in `?error=` is somebody editing the URL, and says nothing. */
-const failureFrom = (reason: string | undefined): string | undefined =>
+const toFailure = (reason: string | undefined): string | undefined =>
   reason !== undefined && reason in FAILURES ? FAILURES[reason as ConnectFailure] : undefined;

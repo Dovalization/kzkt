@@ -57,7 +57,7 @@ interface ImpactRowProps {
  *
  * `replicas: 0` is the whole mechanism and needs no schema support: the
  * solver already reports `down` for a node with capacity and no replicas
- * (`statusFrom`), already gives it `effectiveRps: 0`, and already sheds
+ * (`toStatus`), already gives it `effectiveRps: 0`, and already sheds
  * everything offered to it. A client is unaffected, correctly: it declares no
  * `rpsPerReplica`, so `hasCapacity` is already false and this component
  * returns before ever calling it — see the guard below.

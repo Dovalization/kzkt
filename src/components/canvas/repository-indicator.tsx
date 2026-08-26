@@ -77,7 +77,7 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
  * becomes a name the same way a design title becomes a file name
  * (`git-provider/design-path.ts`), and for the same reason.
  */
-const branchNameFrom = (subject: string): string => {
+const toBranchName = (subject: string): string => {
   const slug = subject
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -139,7 +139,7 @@ export function RepositoryIndicator() {
    * nothing. An empty subject falls back to a name git will accept.
    */
   const onStartBranch = () => {
-    const name = branchNameFrom(draft?.subject ?? "");
+    const name = toBranchName(draft?.subject ?? "");
     void repository.startBranch(name).catch(() => {
       toast.add({ title: `Could not start ${name}` });
     });

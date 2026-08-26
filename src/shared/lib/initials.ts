@@ -11,7 +11,7 @@
  * that happen to look alike, and "how this app renders a person" is exactly
  * the app vocabulary this folder holds.
  */
-export function initialsFrom(name: string | null, email: string | null): string {
+export function toInitials(name: string | null, email: string | null): string {
   const source = name?.trim() ?? email?.split("@")[0] ?? "";
   const words = source.split(/[\s._-]+/).filter(Boolean);
   const initials = words.slice(0, 2).map((word) => word[0] ?? "");

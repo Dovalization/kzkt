@@ -55,7 +55,7 @@ export interface SsoConfig {
  * `devSignInEnabled` could get away without, because it gates nothing that
  * needs values.
  */
-export const ssoConfigFrom = (environment: SsoEnvironment): SsoConfig | undefined => {
+export const toSsoConfig = (environment: SsoEnvironment): SsoConfig | undefined => {
   const { SSO_ISSUER, SSO_CLIENT_ID, SSO_CLIENT_SECRET } = environment;
   if (!SSO_ISSUER || !SSO_CLIENT_ID || !SSO_CLIENT_SECRET) return undefined;
 

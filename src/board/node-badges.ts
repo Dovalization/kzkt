@@ -36,9 +36,9 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * word that already said it; putting it ON that word rather than beside it keeps the
  * number without the second badge.
  *
- * A source never reaches either status — `statusFrom` returns `healthy` for any node
+ * A source never reaches either status — `toStatus` returns `healthy` for any node
  * with no capacity before it can check `queueing` or `shedding` — so this needs no
- * archetype guard against `queueDepthFrom`'s in-flight-count wart; the status it would
+ * archetype guard against `toQueueDepth`'s in-flight-count wart; the status it would
  * attach to cannot occur.
  */
 const statusValueFor = (state: NodeState): string | undefined => {

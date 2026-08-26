@@ -608,6 +608,29 @@ export function depthAt(point: number): number {
     expect(findingsFor(repoRoot, "CS014")).toEqual([]);
   });
 
+  it("keeps a data field, and still catches a field holding a function", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/provenance.ts",
+      `
+export interface Parsed {
+  migratedFrom: number | undefined;
+}
+export interface Figure {
+  of: (state: string) => string;
+}
+`,
+    );
+
+    // A data field shows its type where it is declared, so there is no
+    // signature to open — "migrated from version one" is a provenance phrase.
+    // A field whose type is a function is a call in a field's clothing.
+    const flagged = findingsFor(repoRoot, "CS014").map((each) => each.context?.name);
+    expect(flagged).not.toContain("migratedFrom");
+    expect(flagged).toContain("of");
+  });
+
   it("keeps the blessed abbreviations, and words that merely contain a banned one", () => {
     const repoRoot = createRepo();
     writeRepoFile(
@@ -637,11 +660,14 @@ export function repositories(): string[] {
       repoRoot,
       "src/design/bad.ts",
       `
+// Deliberately a bad name. A repo-wide rename swept this fixture once, which
+// is its own small lesson: the file that proves a rule catches something has
+// to contain the thing being caught.
 export function capacityFrom(spec: string): string {
   return spec;
 }
 export interface Holder {
-  of: string;
+  of: (state: string) => string;
 }
 export interface RepoSummary {
   name: string;

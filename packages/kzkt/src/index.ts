@@ -14,7 +14,7 @@
  */
 export { Design } from "./design/design";
 export { claimsToBeADesign, discoverDesigns } from "./design/format/discover";
-export { fromDesignDocument, toDesignDocument, workloadFrom } from "./design/format/document";
+export { fromDesignDocument, toDesignDocument, toWorkload } from "./design/format/document";
 export { FormatError, UnsupportedVersionError } from "./design/format/errors";
 export { parseDesignText, toDesignText } from "./design/format/text";
 export { findIntegrityProblems } from "./design/integrity";

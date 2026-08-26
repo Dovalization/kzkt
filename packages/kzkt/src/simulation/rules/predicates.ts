@@ -112,7 +112,7 @@ const matchesParams = (
  * unwritten until a rule actually needs to ask that question, rather than
  * being untested machinery answering one nobody has asked yet.
  */
-const groupFrom = (nodeId: string, tag: string, groups: Group[]): string | undefined =>
+const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined =>
   groups.find((group) => group.tags.includes(tag) && group.children.includes(nodeId))?.id;
 
 export const matchesNode = (
@@ -144,7 +144,7 @@ export const matchesNode = (
     ifStated(where.params, (want) => matchesParams(node, component, want)) &&
     ifStated(
       where.inGroup,
-      (want) => groupFrom(node.id, want.tag, context.design.groups ?? []) !== undefined,
+      (want) => toGroup(node.id, want.tag, context.design.groups ?? []) !== undefined,
     )
   );
 };
@@ -234,7 +234,7 @@ export const matchesEdge = (
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
     ifStated(
       where.crossesGroup,
-      (tag) => groupFrom(edge.from.node, tag, groups) !== groupFrom(edge.to.node, tag, groups),
+      (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),
     ) &&
     matchesEndpoint(edge.from.node, where.from, context) &&
     matchesEndpoint(edge.to.node, where.to, context)

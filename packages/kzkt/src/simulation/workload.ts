@@ -122,7 +122,7 @@ export interface SegmentEntryRate {
    * number hold still while the others climb will read it as a bug.
    */
   scalesWithTraffic: boolean;
-  /** Absent means read, the same default `segmentKindsFrom` applies. */
+  /** Absent means read, the same default `toSegmentKinds` applies. */
   kind: TrafficSegmentKind;
 }
 
@@ -134,7 +134,7 @@ export interface SegmentEntryRate {
  * injects. Two copies of this would drift the moment either grew a case, and
  * the symptom would be a breakdown that does not add up to the total beside it.
  */
-export function segmentEntryRatesFrom(
+export function toSegmentEntryRates(
   workload: WorkloadInput,
   trafficFactor = 1,
 ): readonly SegmentEntryRate[] {
@@ -162,18 +162,16 @@ export function segmentEntryRatesFrom(
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
  */
-export const segmentKindsFrom = (
-  workload: WorkloadInput,
-): ReadonlyMap<string, TrafficSegmentKind> =>
+export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, TrafficSegmentKind> =>
   new Map(workload.segments.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
  * The segments a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */
-export const writeSegmentIdsFrom = (workload: WorkloadInput): ReadonlySet<string> =>
+export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> =>
   new Set(
-    [...segmentKindsFrom(workload)]
+    [...toSegmentKinds(workload)]
       .filter(([, kind]) => kind === "write")
       .map(([segmentId]) => segmentId),
   );
@@ -186,7 +184,7 @@ export const writeSegmentIdsFrom = (workload: WorkloadInput): ReadonlySet<string
  * inbound edge" is a different question with a different answer on a graph that
  * has cycles.
  */
-export const sourceNodeIdsFrom = (workload: WorkloadInput): ReadonlySet<string> =>
+export const toSourceNodeIds = (workload: WorkloadInput): ReadonlySet<string> =>
   new Set(workload.segments.map((each) => each.source));
 
 export function createDefaultWorkload(sourceNodeId: string): WorkloadInput {
@@ -218,7 +216,7 @@ const WRITE_SEGMENT_ID = "write";
 const FLOAT_TOLERANCE = 1e-6;
 
 /** Narrows a segment to its share, ruling out the absolute-rate arm of `rate`. */
-const shareFrom = (trafficSegment: TrafficSegment): number | undefined =>
+const toShare = (trafficSegment: TrafficSegment): number | undefined =>
   "share" in trafficSegment.rate ? trafficSegment.rate.share : undefined;
 
 /**
@@ -232,7 +230,7 @@ const shareFrom = (trafficSegment: TrafficSegment): number | undefined =>
  * segment, an absolute rate, two sources, two segments of the same kind — falls
  * through to the full editor, same as it always has.
  */
-export const simpleWorkloadFrom = (workload: WorkloadInput): SimpleWorkload | undefined => {
+export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | undefined => {
   const { segments } = workload;
   if (segments.length < 1 || segments.length > 2) return undefined;
 
@@ -242,7 +240,7 @@ export const simpleWorkloadFrom = (workload: WorkloadInput): SimpleWorkload | un
   if (segments.length === 1) {
     const [only] = segments;
     if (!only) return undefined;
-    const share = shareFrom(only);
+    const share = toShare(only);
     if (share === undefined || Math.abs(share - 1) > FLOAT_TOLERANCE) return undefined;
     return { source, writeShare: (only.kind ?? "read") === "write" ? 1 : 0 };
   }
@@ -253,8 +251,8 @@ export const simpleWorkloadFrom = (workload: WorkloadInput): SimpleWorkload | un
   const secondKind = second.kind ?? "read";
   if (firstKind === secondKind) return undefined;
 
-  const firstShare = shareFrom(first);
-  const secondShare = shareFrom(second);
+  const firstShare = toShare(first);
+  const secondShare = toShare(second);
   if (firstShare === undefined || secondShare === undefined) return undefined;
   if (Math.abs(firstShare + secondShare - 1) > FLOAT_TOLERANCE) return undefined;
 
@@ -265,7 +263,7 @@ export const simpleWorkloadFrom = (workload: WorkloadInput): SimpleWorkload | un
  * The two segments a read/write ratio expands into.
  *
  * Fixed ids rather than minted ones, so moving the slider back and forth is
- * idempotent — `simpleWorkloadFrom` reads the same pair back out — instead of
+ * idempotent — `toSimpleWorkload` reads the same pair back out — instead of
  * accumulating a fresh id on every edit the way `mintSegmentId` does for the
  * full editor.
  */

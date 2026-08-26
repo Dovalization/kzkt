@@ -13,7 +13,7 @@ import {
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/session";
 import authConfig from "@/shared/infra/auth.config";
-import { DeveloperEmail, developerNameFrom, devSignInEnabled } from "@/shared/infra/dev-sign-in";
+import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { getPrisma } from "@/shared/infra/prisma";
 import { isEntitled } from "@/shared/infra/sso";
@@ -105,7 +105,7 @@ const developerProviders = devSignInEnabled(env)
           return getPrisma().user.upsert({
             where: { email },
             update: {},
-            create: { email, name: developerNameFrom(email) },
+            create: { email, name: toDeveloperName(email) },
           });
         },
       }),

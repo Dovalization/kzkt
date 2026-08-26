@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { GitHubIcon } from "@/components/ui/git-provider-icons";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
-import { ssoConfigFrom } from "@/shared/infra/sso";
+import { toSsoConfig } from "@/shared/infra/sso";
 
 import type { Metadata } from "next";
 
@@ -47,7 +47,7 @@ interface SignInPageProps {
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
   const callbackUrl = parsed.success ? parsed.data.callbackUrl : undefined;
-  const sso = ssoConfigFrom(env);
+  const sso = toSsoConfig(env);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">

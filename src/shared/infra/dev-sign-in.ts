@@ -63,4 +63,4 @@ export const DeveloperEmail = z
   .pipe(z.email("That does not look like an email address."));
 
 /** A name to show, derived rather than asked for — nobody is testing names. */
-export const developerNameFrom = (email: string): string => email.split("@")[0] ?? email;
+export const toDeveloperName = (email: string): string => email.split("@")[0] ?? email;

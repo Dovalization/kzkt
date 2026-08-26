@@ -123,7 +123,7 @@ export interface LocalRepositoryInputs {
  * 6. **`unpushed`** — committed here and nowhere else.
  * 7. **`saved`** — everything is everywhere.
  */
-export const localRepositoryStateFrom = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
+export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
   if (inputs.droppedOnRebase > 0) return "conflicted";
   if (inputs.lastPush === "unreachable") return "unreachable";
 

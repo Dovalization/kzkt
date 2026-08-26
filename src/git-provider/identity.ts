@@ -251,7 +251,7 @@ export type SignedInAccount = z.infer<typeof SignedInAccount>;
  * boundary where the unit changes is what stops the mistake from being made
  * again at the next reader.
  */
-export const credentialFrom = (account: SignedInAccount): GitProviderCredential | undefined => {
+export const toCredential = (account: SignedInAccount): GitProviderCredential | undefined => {
   if (account.access_token === undefined) return undefined;
 
   return {
@@ -288,7 +288,7 @@ export const signInConnection = (
   const gitProvider = GitProvider.safeParse(authProviderId);
   if (!gitProvider.success) return undefined;
 
-  const credential = credentialFrom(account);
+  const credential = toCredential(account);
   if (credential === undefined) return undefined;
 
   return {

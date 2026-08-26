@@ -1,6 +1,6 @@
 "use client";
 
-import { forSegment, forSegmentOr, mergeBySegment, modelLimitsFrom } from "kzkt/simulation/solver";
+import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -163,7 +163,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     );
   };
 
-  const modelLimits = modelLimitsFrom(edge);
+  const modelLimits = toModelLimits(edge);
 
   /**
    * The three per-segment numbers, as data.

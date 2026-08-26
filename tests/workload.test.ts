@@ -3,8 +3,8 @@ import { solve } from "kzkt/simulation/solver";
 import {
   createDefaultWorkload,
   readWriteSegmentsFrom,
-  segmentEntryRatesFrom,
-  simpleWorkloadFrom,
+  toSegmentEntryRates,
+  toSimpleWorkload,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -41,7 +41,7 @@ const design: Design = {
 
 describe("segment entry rates", () => {
   it("scales a share with the traffic slider", () => {
-    const [user] = segmentEntryRatesFrom(mixed, 4);
+    const [user] = toSegmentEntryRates(mixed, 4);
 
     expect(user?.rps).toBe(8000);
     expect(user?.scalesWithTraffic).toBe(true);
@@ -52,7 +52,7 @@ describe("segment entry rates", () => {
     // readout has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
-      segmentEntryRatesFrom(mixed, factor).find((each) => each.segmentId === "batch");
+      toSegmentEntryRates(mixed, factor).find((each) => each.segmentId === "batch");
 
     expect(rateAt(1)?.rps).toBe(500);
     expect(rateAt(8)?.rps).toBe(500);
@@ -60,7 +60,7 @@ describe("segment entry rates", () => {
   });
 
   it("defaults to 1×, so an unset slider is the workload as written", () => {
-    expect(segmentEntryRatesFrom(mixed).find((each) => each.segmentId === "user")?.rps).toBe(2000);
+    expect(toSegmentEntryRates(mixed).find((each) => each.segmentId === "user")?.rps).toBe(2000);
   });
 
   /**
@@ -74,7 +74,7 @@ describe("segment entry rates", () => {
       { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
     );
-    const entries = segmentEntryRatesFrom(mixed, 3);
+    const entries = toSegmentEntryRates(mixed, 3);
 
     entries.forEach((entry) => {
       expect(result.nodes[entry.source]?.bySegment?.[entry.segmentId]?.offeredRps).toBeCloseTo(
@@ -91,7 +91,7 @@ describe("segment entry rates", () => {
 describe("the default workload", () => {
   it("points its only segment at the node it was given", () => {
     const workload = createDefaultWorkload("seed-node");
-    const [only] = segmentEntryRatesFrom(workload);
+    const [only] = toSegmentEntryRates(workload);
 
     expect(workload.segments).toHaveLength(1);
     expect(only?.source).toBe("seed-node");
@@ -106,7 +106,7 @@ describe("the read/write split", () => {
     // still show it as a ratio.
     const workload = createDefaultWorkload("client");
 
-    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0 });
+    expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0 });
     expect(workload.segments).toHaveLength(1);
   });
 
@@ -116,14 +116,14 @@ describe("the read/write split", () => {
       segments: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
     };
 
-    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 1 });
+    expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 1 });
   });
 
   it("round-trips a ratio through the two segments it expands into", () => {
     const segments = readWriteSegmentsFrom("client", 0.3);
     const workload: WorkloadInput = { rps: 2000, segments };
 
-    expect(simpleWorkloadFrom(workload)).toEqual({ source: "client", writeShare: 0.3 });
+    expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
 
   it("mints the same two ids however the ratio moves, so re-splitting is idempotent", () => {
@@ -144,7 +144,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadFrom(workload)).toBeUndefined();
+    expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
   it("is not simple when both segments are the same kind", () => {
@@ -156,7 +156,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadFrom(workload)).toBeUndefined();
+    expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
   it("is not simple when the two segments enter at different nodes", () => {
@@ -172,7 +172,7 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadFrom(workload)).toBeUndefined();
+    expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
   it("is not simple when a segment carries a fixed rate instead of a share", () => {
@@ -184,6 +184,6 @@ describe("the read/write split", () => {
       ],
     };
 
-    expect(simpleWorkloadFrom(workload)).toBeUndefined();
+    expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 });

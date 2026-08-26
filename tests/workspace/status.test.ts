@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changesFrom, type FileVersions, hasChanges } from "@/workspace/status";
+import { type FileVersions, hasChanges, toChanges } from "@/workspace/status";
 
 /**
  * Reading a repository's two sides against each other.
@@ -22,33 +22,33 @@ const B = "b".repeat(40);
 
 describe("what changed against the last commit", () => {
   it("calls a file the last commit never had `added`", () => {
-    expect(changesFrom([versions("a.design.yaml", undefined, A)])).toEqual([
+    expect(toChanges([versions("a.design.yaml", undefined, A)])).toEqual([
       { path: "a.design.yaml", kind: "added" },
     ]);
   });
 
   it("calls a file gone from the working tree `deleted`", () => {
-    expect(changesFrom([versions("a.design.yaml", A, undefined)])).toEqual([
+    expect(toChanges([versions("a.design.yaml", A, undefined)])).toEqual([
       { path: "a.design.yaml", kind: "deleted" },
     ]);
   });
 
   it("calls a file whose contents hash differently `modified`", () => {
-    expect(changesFrom([versions("a.design.yaml", A, B)])).toEqual([
+    expect(toChanges([versions("a.design.yaml", A, B)])).toEqual([
       { path: "a.design.yaml", kind: "modified" },
     ]);
   });
 
   it("says nothing about a file identical on both sides", () => {
-    expect(changesFrom([versions("a.design.yaml", A, A)])).toEqual([]);
+    expect(toChanges([versions("a.design.yaml", A, A)])).toEqual([]);
   });
 
   it("says nothing about a path present on neither side", () => {
-    expect(changesFrom([versions("gone.design.yaml", undefined, undefined)])).toEqual([]);
+    expect(toChanges([versions("gone.design.yaml", undefined, undefined)])).toEqual([]);
   });
 
   it("sorts by path, so an unchanged tree lists the same way twice", () => {
-    const changes = changesFrom([
+    const changes = toChanges([
       versions("z.design.yaml", A, B),
       versions("a.design.yaml", undefined, A),
     ]);
@@ -57,7 +57,7 @@ describe("what changed against the last commit", () => {
   });
 
   it("knows an empty list is a clean tree", () => {
-    expect(hasChanges(changesFrom([versions("a.design.yaml", A, A)]))).toBe(false);
-    expect(hasChanges(changesFrom([versions("a.design.yaml", A, B)]))).toBe(true);
+    expect(hasChanges(toChanges([versions("a.design.yaml", A, A)]))).toBe(false);
+    expect(hasChanges(toChanges([versions("a.design.yaml", A, B)]))).toBe(true);
   });
 });

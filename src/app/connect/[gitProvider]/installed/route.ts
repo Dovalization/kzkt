@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { connectionsWith } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
 import { connectionKey, GitProvider } from "@/git-provider/identity";
-import { capabilityFrom } from "@/git-provider/install";
+import { toCapability } from "@/git-provider/install";
 import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderFor } from "@/git-provider/storage/port-for";
 import { auth, unstable_update } from "@/shared/infra/auth";
@@ -54,7 +54,7 @@ export async function GET(
   // Landing here from GitHub's install screen and being unable to list is not
   // evidence the install failed — it is evidence the credential cannot ask.
   const capability =
-    listing.kind === "listed" ? capabilityFrom(listing.repositories) : connection.capability;
+    listing.kind === "listed" ? toCapability(listing.repositories) : connection.capability;
 
   // Through the same channel a connect goes through, so there is one way a
   // connection changes rather than two that can drift. `withConnection` keeps

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { capabilityFrom, installUrlFor } from "@/git-provider/install";
+import { installUrlFor, toCapability } from "@/git-provider/install";
 import { foreignWriter, isNoteworthy } from "@/git-provider/provenance";
-import { budgetFrom, isRateLimited, retryAfterMs } from "@/git-provider/rate-limit";
+import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
 import {
   ProjectPath,
   Repository,
@@ -120,14 +120,14 @@ describe("whether a connection can see a repository", () => {
   });
 
   it("is `repos` exactly when it can see one", () => {
-    expect(capabilityFrom([repository("octocat/hello")])).toBe("repos");
+    expect(toCapability([repository("octocat/hello")])).toBe("repos");
   });
 
   it("is `identity` when an installation granted access to nothing", () => {
     // The case a recorded flag would get wrong. Somebody who completes the
     // install and picks no repositories has authorised an app that can read
     // nothing, and telling them they are done is telling them the wrong thing.
-    expect(capabilityFrom([])).toBe("identity");
+    expect(toCapability([])).toBe("identity");
   });
 });
 
@@ -150,7 +150,7 @@ describe("where to send somebody to grant repository access", () => {
 describe("what is left of the rate-limit budget", () => {
   it("reads all three or none, so nobody does arithmetic on half of one", () => {
     expect(
-      budgetFrom(
+      toBudget(
         headers({
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "4999",
@@ -159,7 +159,7 @@ describe("what is left of the rate-limit budget", () => {
       ),
     ).toEqual({ limit: 5000, remaining: 4999, resetAt: 1_700_000_060_000 });
 
-    expect(budgetFrom(headers({ "x-ratelimit-remaining": "4999" }))).toBeUndefined();
+    expect(toBudget(headers({ "x-ratelimit-remaining": "4999" }))).toBeUndefined();
   });
 
   it("prefers `retry-after`, which is the SECONDARY limit and a duration", () => {

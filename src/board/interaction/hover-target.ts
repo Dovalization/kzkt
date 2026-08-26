@@ -3,7 +3,7 @@ import { edgeById, nodeById } from "kzkt/design/lookup";
 import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
-import { type BoardShowing, type Hit, pickAt, screenRectFrom } from "@/board/picking";
+import { type BoardShowing, type Hit, pickAt, toScreenRect } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import type { Hovered } from "@/board/hovered";
@@ -64,11 +64,11 @@ const spanOf = (
  */
 const projectedRect = (projector: Projector, world: WorldRect | undefined, point: Point) =>
   world
-    ? screenRectFrom(
+    ? toScreenRect(
         projector.project({ x: world.minX, y: world.maxY }),
         projector.project({ x: world.maxX, y: world.minY }),
       )
-    : screenRectFrom(point, point);
+    : toScreenRect(point, point);
 
 /**
  * What the pointer is over, or nothing.
@@ -112,7 +112,7 @@ const resolve = (
     // row there too), and it is what keeps the tooltip still while the pointer
     // moves along the line.
     const anchor = span ? projector.project(edgeApexPoint(...span)) : point;
-    return { kind: "edge", id: hit.edgeId, screen: screenRectFrom(anchor, anchor) };
+    return { kind: "edge", id: hit.edgeId, screen: toScreenRect(anchor, anchor) };
   }
 
   if (hit.kind === "edgeBadge") {

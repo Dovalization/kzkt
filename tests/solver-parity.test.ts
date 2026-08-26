@@ -86,7 +86,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * Every `queueDepth`, and the api's status at 4×, at the same audit. Little's
  * Law is a statement about the MEAN, and occupancy was `served × p99` — an
  * overstatement by the width of the tail, ~4.6× under the model's own fit.
- * The mean now comes from the two walked tracks through `meanFrom`, so
+ * The mean now comes from the two walked tracks through `toMean`, so
  * `queueing` fires when the workers are actually occupied: the api at 4×
  * held ~494 requests against 768 slots and was never blocked — it read
  * `queueing` only through the inflation, and is `healthy` now. At 8× it

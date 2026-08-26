@@ -1,7 +1,7 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { ratesAt, type SegmentRates } from "./by-segment";
-import { edgeContribution, meanFrom } from "./edge";
+import { edgeContribution, toMean } from "./edge";
 
 import type { DesignIndex, Flow } from "./graph";
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -20,8 +20,8 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
  * Two questions, in the order the solver actually needs them. First,
  * capacity — resolving the registry's declared numbers against a node's own
  * sparse `params` (`resolveCapacity`), then multiplying that out across
- * `replicas` into what the fleet can actually reach (`capacityFrom`), shard
- * skew included. Second, the settled `NodeState` — `nodeStateFrom` shapes
+ * `replicas` into what the fleet can actually reach (`toCapacity`), shard
+ * skew included. Second, the settled `NodeState` — `toNodeState` shapes
  * whatever `graph.ts`'s walk left at this node (offered, served, latency,
  * failure) into the public figure a board reads.
  */
@@ -45,7 +45,7 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
 export interface ResolvedCapacity {
   /**
    * `0` means no throughput ceiling AT ALL — a traffic source rather than a
-   * server. Both `servedFraction` and `statusFrom` discriminate on exactly this,
+   * server. Both `servedFraction` and `toStatus` discriminate on exactly this,
    * and it is why a client with zero replicas is not "down": it was never
    * serving.
    */
@@ -67,7 +67,7 @@ export interface ResolvedCapacity {
    * `0` costs nothing — a `client` has no capacity ceiling either. No
    * `SolverField` maps to it, the same way none maps to `shedAbove`: a
    * dimensionless weight is not a physics input a design-level param tunes,
-   * it is a registry fact multiplied by `replicas` in `capacityFrom`.
+   * it is a registry fact multiplied by `replicas` in `toCapacity`.
    */
   costUnits: number;
   /** One shard, evenly keyed — the shape every unsharded component has. */
@@ -280,7 +280,7 @@ export interface Capacity {
   nominalRps: number;
   /**
    * What a perfectly even key could actually reach. Below `nominalRps` once
-   * `replicas` exceeds `shardCount` — see the leader bound in `capacityFrom`.
+   * `replicas` exceeds `shardCount` — see the leader bound in `toCapacity`.
    * Equal to it everywhere else, including every unsharded component.
    */
   evenKeyRps: number;
@@ -316,7 +316,7 @@ export interface Capacity {
  * unsharded, horizontally-scaled service is, and those scale with replicas by
  * definition.
  */
-export function capacityFrom(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
+export function toCapacity(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
   const nominalRps = resolved.rpsPerReplica * node.replicas;
 
   // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
@@ -355,7 +355,7 @@ export function capacityFrom(node: NodeInstance, resolved: ResolvedCapacity): Ca
  *
  * UNSHARDED datastores only, and that restriction is load-bearing rather than
  * cautious. A sharded store already pays for this through the leader bound in
- * `capacityFrom` — past one machine per shard, extra replicas add no capacity
+ * `toCapacity` — past one machine per shard, extra replicas add no capacity
  * for anything, writes included. Charging writes again on top double-counts one
  * constraint, and the symptom is not subtle: a four-shard store taken from four
  * replicas to eight went from 83% to 100% utilisation under identical load,
@@ -500,7 +500,7 @@ export interface SettledNode {
   concurrencyLimit: number;
 }
 
-export const statusFrom = (
+export const toStatus = (
   offeredRps: number,
   utilisation: number,
   inFlightRatio: number,
@@ -578,7 +578,7 @@ export const contributorsTo = (
  * capacity no key could reach would let a hot-partition rule fire on a store
  * that is merely leader-bound.
  */
-const evenlyDistributedUtilisationFrom = (capacity: Capacity, offeredRps: number): number =>
+const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number): number =>
   capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
 
 /**
@@ -679,7 +679,7 @@ const bySegmentStates = (
  * persistent excess a finite buffer fills and the reject rate settles at
  * λ − μ, which is the number above.
  */
-const queueDepthFrom = (inFlight: number, settled: SettledNode): number => {
+const toQueueDepth = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
   // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
   // branch — see `ResolvedCapacity`.
@@ -735,12 +735,12 @@ const inFlightAcrossSegments = (
     (sum, [segmentId, servedRps]) =>
       sum +
       (servedRps *
-        meanFrom(latencyP50BySegment.get(segmentId) ?? 0, latencyBySegment.get(segmentId) ?? 0)) /
+        toMean(latencyP50BySegment.get(segmentId) ?? 0, latencyBySegment.get(segmentId) ?? 0)) /
         1000,
     0,
   );
 
-export const nodeStateFrom = (
+export const toNodeState = (
   settled: SettledNode,
   {
     latencyMs,
@@ -764,7 +764,7 @@ export const nodeStateFrom = (
   // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
   // under the model's own assumptions — so `queueing` fired while most
   // workers were demonstrably idle. The mean comes from the same fit
-  // everything else uses: the two walked tracks through `meanFrom`.
+  // everything else uses: the two walked tracks through `toMean`.
   //
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
@@ -781,7 +781,7 @@ export const nodeStateFrom = (
     servedRps: settled.servedRps,
     bySegment: bySegmentStates(settled, failureBySegment),
     utilisation: settled.utilisation,
-    queueDepth: queueDepthFrom(inFlight, settled),
+    queueDepth: toQueueDepth(inFlight, settled),
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`
     // below: `service` covers both an app server and a socket server, and only
     // one of them measures its capacity in slots.
@@ -795,7 +795,7 @@ export const nodeStateFrom = (
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureBySegment),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
-    status: statusFrom(
+    status: toStatus(
       settled.offeredRps,
       settled.utilisation,
       inFlightRatio,
@@ -809,7 +809,7 @@ export const nodeStateFrom = (
     costUnits: settled.capacity.costUnits,
     ...(settled.capacity.shardCount > 1
       ? {
-          evenlyDistributedUtilisation: evenlyDistributedUtilisationFrom(
+          evenlyDistributedUtilisation: toEvenlyDistributedUtilisation(
             settled.capacity,
             settled.offeredRps,
           ),

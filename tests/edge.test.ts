@@ -10,10 +10,10 @@ import {
   interpolateP95,
   isWaitEligible,
   maxOfN,
-  meanFrom,
   normalCdf,
   normalQuantile,
   residualFailure,
+  toMean,
 } from "kzkt/simulation/solver/edge";
 import { describe, expect, it } from "vitest";
 
@@ -27,7 +27,7 @@ import type { Edge } from "kzkt/design/design";
  * `fanoutAmplifiedFailure`) is where a retry storm either is or is not a real
  * number — wrong here, and the graph still draws something plausible. The
  * fitted latency distribution (`normalCdf`/`normalQuantile`/`interpolateP95`/
- * `meanFrom`/`exceedance`/`maxOfN`) is pinned at the properties the model
+ * `toMean`/`exceedance`/`maxOfN`) is pinned at the properties the model
  * rests on: the pair passes through its own quantiles, the tails agree with
  * the exponential fallback at the one point the registry states, and N = 1
  * is the identity everywhere.
@@ -289,19 +289,19 @@ describe("mean of a pair", () => {
       [3, 18],
       [1, 4],
     ].forEach(([p50 = 0, p99 = 0]) => {
-      const mean = meanFrom(p50, p99);
+      const mean = toMean(p50, p99);
       expect(mean).toBeGreaterThan(p50);
       expect(mean).toBeLessThan(p99);
     });
   });
 
   it("is the exponential's mean when only the tail is stated", () => {
-    expect(meanFrom(0, 460.5)).toBeCloseTo(100, 1);
+    expect(toMean(0, 460.5)).toBeCloseTo(100, 1);
   });
 
   it("is the value itself for a point mass", () => {
-    expect(meanFrom(45, 45)).toBe(45);
-    expect(meanFrom(0, 0)).toBe(0);
+    expect(toMean(45, 45)).toBe(45);
+    expect(toMean(0, 0)).toBe(0);
   });
 });
 

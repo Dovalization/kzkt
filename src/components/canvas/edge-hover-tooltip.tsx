@@ -3,7 +3,7 @@
 import { type RefObject } from "react";
 
 import { edgeById } from "kzkt/design/lookup";
-import { writeSegmentIdsFrom } from "kzkt/simulation/workload";
+import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { Eye, Pencil } from "lucide-react";
 
 import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
@@ -81,7 +81,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
   // every segment is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = flowTracksOf(state, writeSegmentIdsFrom(workload));
+  const tracks = flowTracksOf(state, toWriteSegmentIds(workload));
 
   const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
     (level, track) => worseOf(level, trackLevel(track)),

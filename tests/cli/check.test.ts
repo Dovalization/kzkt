@@ -1,5 +1,5 @@
 import { checkDesign } from "kzkt/cli/check";
-import { fromDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
@@ -45,7 +45,7 @@ const withoutWorkload = (text: string): string => text.replace(/^workload:\n(?: 
 const asTheAppWould = (name: string) => {
   const parsed = parseDesignText(sourceFor(name).designText).document;
   const design = fromDesignDocument(parsed);
-  const workload = workloadFrom(parsed);
+  const workload = toWorkload(parsed);
   if (workload === undefined) throw new Error(`${name} declares no workload`);
   const solution = solve(
     { design, workload, registryVersion: REGISTRY_VERSION },

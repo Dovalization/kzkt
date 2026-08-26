@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isEntitled, ssoConfigFrom } from "@/shared/infra/sso";
+import { isEntitled, toSsoConfig } from "@/shared/infra/sso";
 
 /**
  * Single sign-on: whether it exists, and who it lets in.
@@ -21,25 +21,25 @@ describe("whether single sign-on exists at all", () => {
   it("is absent until a deployment configures it", () => {
     // The whole of how this stays out of an individual's way: no issuer, no
     // provider, no button, nothing to read past.
-    expect(ssoConfigFrom({})).toBeUndefined();
+    expect(toSsoConfig({})).toBeUndefined();
   });
 
   it("is absent when configured half-way", () => {
     // A provider missing a secret is not a provider that mostly works — it is
     // one that fails at the redirect, after somebody has clicked it.
-    expect(ssoConfigFrom({ ...CONFIGURED, SSO_CLIENT_SECRET: undefined })).toBeUndefined();
-    expect(ssoConfigFrom({ ...CONFIGURED, SSO_ISSUER: undefined })).toBeUndefined();
-    expect(ssoConfigFrom({ ...CONFIGURED, SSO_CLIENT_ID: undefined })).toBeUndefined();
+    expect(toSsoConfig({ ...CONFIGURED, SSO_CLIENT_SECRET: undefined })).toBeUndefined();
+    expect(toSsoConfig({ ...CONFIGURED, SSO_ISSUER: undefined })).toBeUndefined();
+    expect(toSsoConfig({ ...CONFIGURED, SSO_CLIENT_ID: undefined })).toBeUndefined();
   });
 
   it("takes the deployment's own name for it", () => {
-    expect(ssoConfigFrom({ ...CONFIGURED, SSO_NAME: "Acme SSO" })?.name).toBe("Acme SSO");
+    expect(toSsoConfig({ ...CONFIGURED, SSO_NAME: "Acme SSO" })?.name).toBe("Acme SSO");
   });
 
   it("falls back to a phrase people recognise, not to a protocol", () => {
     // "OIDC" names a specification; nobody reads it on a button and knows what
     // will happen when they press it.
-    expect(ssoConfigFrom(CONFIGURED)?.name).toBe("Single sign-on");
+    expect(toSsoConfig(CONFIGURED)?.name).toBe("Single sign-on");
   });
 });
 

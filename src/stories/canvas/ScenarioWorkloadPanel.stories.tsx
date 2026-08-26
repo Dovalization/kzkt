@@ -13,7 +13,7 @@ import type { Scenario } from "kzkt/scenario/scenario";
  * Disabled controls were the alternative and read as something to try.
  *
  * The scenario is the real one from the corpus — a workload invented here could
- * describe a shape `simpleWorkloadFrom` never produces.
+ * describe a shape `toSimpleWorkload` never produces.
  */
 const meta = {
   title: "Canvas/Inspector/ScenarioWorkloadPanel",
@@ -46,7 +46,7 @@ const SOURCES = [
 ];
 
 /**
- * A read/write pair summing to one, which `simpleWorkloadFrom` collapses into
+ * A read/write pair summing to one, which `toSimpleWorkload` collapses into
  * a single "enters at" row plus a split. Every shipped scenario is this shape.
  */
 export const Simple: Story = {

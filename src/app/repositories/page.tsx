@@ -6,7 +6,7 @@ import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { capabilityFrom, installUrlFor } from "@/git-provider/install";
+import { installUrlFor, toCapability } from "@/git-provider/install";
 import { newRepositoryUrl } from "@/git-provider/starter";
 import { currentConnections } from "@/git-provider/storage/connections";
 import { gitProviderFor } from "@/git-provider/storage/port-for";
@@ -57,7 +57,7 @@ export default async function RepositoriesPage() {
         // Derived, never believed: a connection can read repositories exactly
         // when it can see one. `install.ts` has why the query string GitHub
         // redirects with is not the answer.
-        capability: port ? capabilityFrom(repositories) : connection.capability,
+        capability: port ? toCapability(repositories) : connection.capability,
         // Absent for GitLab, whose OAuth grant is account-wide and needs no
         // second consent, and on a deployment that registered an OAuth App.
         installUrl:

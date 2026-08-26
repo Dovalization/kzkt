@@ -238,11 +238,11 @@ const drawCard = (
 
   // The rule under the count, separating the one editable value from the readings.
   const { divider } = cardBodyLayout(position);
-  const ruleFrom = projector.project({ x: divider.minX, y: divider.y });
+  const toRule = projector.project({ x: divider.minX, y: divider.y });
   const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
 
   graphics
-    .moveTo(ruleFrom.x, ruleFrom.y)
+    .moveTo(toRule.x, toRule.y)
     .lineTo(ruleTo.x, ruleTo.y)
     .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
 

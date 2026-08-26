@@ -1,5 +1,5 @@
 import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
-import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
@@ -9,7 +9,7 @@ import { parse as parseYaml } from "yaml";
 
 import { checkDesign, ConfiguredProfileMissing } from "./check";
 import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
-import { formatReport, type ReportFormat, reportFrom } from "./reporters";
+import { formatReport, type ReportFormat, toReport } from "./reporters";
 
 import type { DesignSource } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
@@ -163,7 +163,7 @@ const BLOCKS_AT: Record<FailOn, ReadonlySet<Severity>> = {
   never: new Set<Severity>(),
 };
 
-const formatFrom = (flags: Args["flags"]): ReportFormat => {
+const toFormat = (flags: Args["flags"]): ReportFormat => {
   const asked = flags.get("format");
   if (asked === "sarif" || asked === "github" || asked === "human") return asked;
   if (asked !== undefined) throw new UsageError(`unknown --format \`${String(asked)}\``);
@@ -174,7 +174,7 @@ class UsageError extends Error {}
 
 const runCheck = (root: string, args: Args, write: (text: string) => void): number => {
   const config = loadConfig(root);
-  const format = formatFrom(args.flags);
+  const format = toFormat(args.flags);
 
   const askedFailOn = args.flags.get("fail-on");
   if (
@@ -213,7 +213,7 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
     });
   });
 
-  const report = reportFrom(outcomes, (path) => positions.get(path), {
+  const report = toReport(outcomes, (path) => positions.get(path), {
     engine: VERSION,
     registry: REGISTRY_VERSION,
     rules: RULES_VERSION,
@@ -244,7 +244,7 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
     // leaves it behind by design — invariant 4 — so a rewrite that forgot to
     // pass it would silently delete somebody's traffic and call it formatting.
     const design = fromDesignDocument(parsed.document);
-    const formatted = toDesignText(toDesignDocument(design, workloadFrom(parsed.document)));
+    const formatted = toDesignText(toDesignDocument(design, toWorkload(parsed.document)));
 
     if (formatted === source.designText) return;
     changed.push(source.design.designPath);

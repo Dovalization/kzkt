@@ -1,12 +1,12 @@
-import { writeSegmentIdsFrom } from "../workload";
+import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import { edgeStates, interpolateP95 } from "./edge";
-import { buildDesignIndex, entryRates, type Flow, propagate, segmentIdsFrom } from "./graph";
+import { buildDesignIndex, entryRates, type Flow, propagate, toSegmentIds } from "./graph";
 import {
   chargedForUtilisation,
   contributorsTo,
-  nodeStateFrom,
   type SettledNode,
+  toNodeState,
   writeCostMultiplier,
 } from "./node";
 
@@ -24,7 +24,7 @@ import type {
 /**
  * The assembly point: builds the `DesignIndex` once, calls `propagate` to get
  * a settled `Flow`, and shapes that into `SolveResult` — the per-node figures
- * via `node.ts`'s `nodeStateFrom`, the headline via `systemMetrics` below, and
+ * via `node.ts`'s `toNodeState`, the headline via `systemMetrics` below, and
  * `solveFindings` for what only the solve itself (not a rule against the
  * design) can say.
  *
@@ -45,13 +45,9 @@ export interface SolveOptions {
 }
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
-  const designIndex = buildDesignIndex(
-    input.design,
-    components,
-    writeSegmentIdsFrom(input.workload),
-  );
+  const designIndex = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
   const entries = entryRates(input);
-  const segmentIds = segmentIdsFrom(input);
+  const segmentIds = toSegmentIds(input);
   const flow = propagate(designIndex, entries, segmentIds);
 
   // Latency has to resolve across the whole graph before any node's status can
@@ -137,7 +133,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
-      nodeStateFrom(settled, {
+      toNodeState(settled, {
         latencyMs: latencyOf(nodeId),
         latencySplit: latencySplitOf(nodeId),
         failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
@@ -251,7 +247,7 @@ const systemMetrics = (
  *   - disclosures about what the model does not cover — async latency, retry
  *     backoff. Those never go away and no edit clears them, which is the shape
  *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
- *     now, in the inspector: see `modelLimitsFrom`.
+ *     now, in the inspector: see `toModelLimits`.
  *
  * What is left is what only the solver can say. Every entry names a node when
  * `divergenceAt` found one and fires regardless — `when` is the firing test,

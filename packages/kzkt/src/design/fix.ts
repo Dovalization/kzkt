@@ -110,7 +110,7 @@ const thresholdFor = (value: unknown, field: string): number => {
 };
 
 /**
- * `capacityFrom`'s own effectiveRps formula (`simulation/solver/node.ts`),
+ * `toCapacity`'s own effectiveRps formula (`simulation/solver/node.ts`),
  * replayed for a hypothetical `replicas`/`shardCount` rather than a node's
  * declared ones.
  *

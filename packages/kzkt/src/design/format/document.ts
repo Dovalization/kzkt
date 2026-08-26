@@ -39,7 +39,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * beside it, and the invariants they used to be justified by are untouched,
  * because both were always about the MODEL. Invariant 4 says the workload is
  * not part of the `Design`, and it is not: `fromDesignDocument` produces a
- * design with no workload in it and `workloadFrom` is a separate door.
+ * design with no workload in it and `toWorkload` is a separate door.
  * Invariant 5 says deleting the layout leaves a valid design, and it does: no
  * `layout:` key says exactly what no layout.yaml said. A file is a container,
  * and using a model invariant to justify a file boundary was a category error.
@@ -373,7 +373,7 @@ export function fromDesignDocument(document: DesignDocument): Design {
 }
 
 /** The other half. Absent when the file declares no traffic to run. */
-export function workloadFrom(document: DesignDocument): WorkloadInput | undefined {
+export function toWorkload(document: DesignDocument): WorkloadInput | undefined {
   const section = document.workload;
   if (section === undefined) return undefined;
 

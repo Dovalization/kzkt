@@ -1,4 +1,4 @@
-import { fromDesignDocument, toDesignDocument, workloadFrom } from "kzkt/design/format/document";
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
 import { commitDesign } from "@/app/repositories/actions";
@@ -6,8 +6,8 @@ import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
 import {
   type LocalRepositoryState,
-  localRepositoryStateFrom,
   type PushOutcome,
+  toLocalRepositoryState,
 } from "@/workspace/local-repository-state";
 import {
   checkoutBranch,
@@ -171,7 +171,7 @@ export const bindRepository = (
       const parsed = parseDesignText(text);
       return {
         design: fromDesignDocument(parsed.document),
-        workload: workloadFrom(parsed.document),
+        workload: toWorkload(parsed.document),
       };
     } catch {
       return undefined;
@@ -181,7 +181,7 @@ export const bindRepository = (
   const publish = (over: Partial<typeof at> = {}) => {
     Object.assign(at, over);
     report({
-      state: localRepositoryStateFrom({
+      state: toLocalRepositoryState({
         hasUncommittedChanges: at.changes.length > 0,
         hasUnpushedCommits: at.hasUnpushedCommits,
         isPushing: at.isPushing,

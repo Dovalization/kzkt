@@ -1,4 +1,4 @@
-import { capacityFrom, resolveCapacity, writeCostMultiplier } from "kzkt/simulation/solver/node";
+import { resolveCapacity, toCapacity, writeCostMultiplier } from "kzkt/simulation/solver/node";
 import { describe, expect, it } from "vitest";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -117,7 +117,7 @@ describe("a ceiling stated in slots", () => {
 
   /**
    * `rpsPerReplica: 0` means "traffic source, not a server" — `servedFraction`
-   * and `statusFrom` both discriminate on it, and it is why a client with no
+   * and `toStatus` both discriminate on it, and it is why a client with no
    * replicas is not `down`. A client states no concurrency either, so the
    * derivation cannot reach it.
    */
@@ -160,7 +160,7 @@ describe("what a write costs once replication is counted", () => {
     shardCount: number,
   ): number => {
     const node: NodeInstance = { id: "n", component: "c", replicas };
-    const capacity = capacityFrom(node, {
+    const capacity = toCapacity(node, {
       ...resolveCapacity(node, undefined),
       rpsPerReplica: 1000,
       sharding: { shardCount, keySkew: 0 },
@@ -178,7 +178,7 @@ describe("what a write costs once replication is counted", () => {
   });
 
   /**
-   * Not caution — the leader bound in `capacityFrom` already stops replicas
+   * Not caution — the leader bound in `toCapacity` already stops replicas
    * past one-per-shard adding capacity for ANYTHING, writes included. Charging
    * again on top double-counts one constraint, and the symptom was a four-shard
    * store going from 83% to 100% utilisation when replicas went 4 -> 8, under
@@ -259,7 +259,7 @@ describe("resolveCapacity", () => {
   });
 
   it("clamps a nonsensical shard count and skew rather than passing them on", () => {
-    // The clamps used to live in `capacityFrom`, which meant every other reader
+    // The clamps used to live in `toCapacity`, which meant every other reader
     // was trusting a number nobody had checked.
     const wild = resolveCapacity(nodeWith("test.all-fields", { shardCount: 0 }), allFields);
     expect(wild.sharding.shardCount).toBe(1);

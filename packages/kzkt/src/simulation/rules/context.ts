@@ -1,4 +1,4 @@
-import { segmentKindsFrom } from "../workload";
+import { toSegmentKinds } from "../workload";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -46,5 +46,5 @@ export const ruleContext = (
   solution,
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-  segmentKinds: segmentKindsFrom(workload),
+  segmentKinds: toSegmentKinds(workload),
 });

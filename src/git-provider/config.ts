@@ -102,7 +102,7 @@ export interface GitProviderEnvironment {
  * The client credentials for a provider, or nothing when this deployment has not
  * registered one.
  *
- * All-or-nothing, the same shape `ssoConfigFrom` uses and for the same reason:
+ * All-or-nothing, the same shape `toSsoConfig` uses and for the same reason:
  * a half-configured provider is not one that mostly works, it is one that fails at
  * the token exchange after somebody has already granted access. Returning the
  * pair rather than a boolean is what stops the caller reading the same two
@@ -113,7 +113,7 @@ export interface GitProviderEnvironment {
  * button, which is how a second provider stays invisible to anybody who does not
  * have one.
  */
-export const gitProviderClientFrom = (
+export const toGitProviderClient = (
   environment: GitProviderEnvironment,
   gitProvider: GitProvider,
 ): GitProviderClient | undefined => {
@@ -129,5 +129,5 @@ export const gitProviderClientFrom = (
 /** Which providers this deployment can offer at all. */
 export const connectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
   (["github", "gitlab"] as const).filter((gitProvider) =>
-    gitProviderClientFrom(environment, gitProvider),
+    toGitProviderClient(environment, gitProvider),
   );

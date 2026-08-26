@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import {
   readWriteSegmentsFrom,
-  segmentEntryRatesFrom,
-  simpleWorkloadFrom,
+  toSegmentEntryRates,
+  toSimpleWorkload,
 } from "kzkt/simulation/workload";
 import { Activity, Eye, Pencil } from "lucide-react";
 
@@ -52,8 +52,8 @@ export function TrafficControl() {
   const { workload } = useSolveInput();
   const [isOpen, setIsOpen] = useState(false);
 
-  const entries = segmentEntryRatesFrom(workload, trafficFactor);
-  const simple = simpleWorkloadFrom(workload);
+  const entries = toSegmentEntryRates(workload, trafficFactor);
+  const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`

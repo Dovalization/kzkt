@@ -1,6 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { isSettled } from "kzkt/simulation/output";
-import { modelLimitsFrom, QUEUEING_UTILISATION, solve } from "kzkt/simulation/solver";
+import { QUEUEING_UTILISATION, solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -248,7 +248,7 @@ describe("saturation", () => {
   });
 
   it("gives a bounded queue no throughput of its own", () => {
-    // The claim `queueDepthFrom` used to defer to a future "second admission
+    // The claim `toQueueDepth` used to defer to a future "second admission
     // stage": that overflow rejection was unmodelled. It is not — `shedAbove`
     // defaults to 1, so `servedFraction` caps served at capacity for every node
     // with a ceiling, whether or not it declares a queue.
@@ -361,7 +361,7 @@ describe("latency", () => {
     // And says so on the edge itself. This was a ranked `info` finding until it
     // became a caveat in the inspector — a disclosure that fires forever and
     // that no edit can clear does not belong in a list of things to fix.
-    expect(modelLimitsFrom(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
+    expect(toModelLimits(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
       "async-latency",
     );
   });
@@ -424,10 +424,10 @@ describe("async, awaited", () => {
   });
 
   it("narrows the async-latency model limit's caption once awaited", () => {
-    const unawaitedCaption = modelLimitsFrom(unawaitedDesign.edges[1] as Edge).find(
+    const unawaitedCaption = toModelLimits(unawaitedDesign.edges[1] as Edge).find(
       (limit) => limit.id === "async-latency",
     )?.caption;
-    const awaitedCaption = modelLimitsFrom(awaitedDesign.edges[1] as Edge).find(
+    const awaitedCaption = toModelLimits(awaitedDesign.edges[1] as Edge).find(
       (limit) => limit.id === "async-latency",
     )?.caption;
 
@@ -1050,7 +1050,7 @@ describe("retries and timeouts", () => {
 
   it("discloses unmodelled backoff and jitter on the edge that declares them", () => {
     const limitsFor = (retry: Edge["retry"]): string[] =>
-      modelLimitsFrom({ ...edge("api-db", "api", "db", 3), retry }).map((limit) => limit.id);
+      toModelLimits({ ...edge("api-db", "api", "db", 3), retry }).map((limit) => limit.id);
 
     expect(limitsFor({ attempts: 2, backoff: "exponential" })).toContain("retry-backoff");
     expect(limitsFor({ attempts: 2, jitter: true })).toContain("retry-backoff");
@@ -1193,11 +1193,11 @@ describe("circuit breakers", () => {
   });
 
   it("narrows the circuit-breaker model limit's caption once a fraction is asserted", () => {
-    const declared = modelLimitsFrom({
+    const declared = toModelLimits({
       ...edge("api-db", "api", "db", 3),
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000 },
     }).find((limit) => limit.id === "circuit-breaker");
-    const asserted = modelLimitsFrom({
+    const asserted = toModelLimits({
       ...edge("api-db", "api", "db", 3),
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.4 },
     }).find((limit) => limit.id === "circuit-breaker");
@@ -1220,7 +1220,7 @@ describe("param overrides", () => {
   });
 
   it("resolves shardCount and keySkew identically to editing the registry", () => {
-    // keySkew must be nonzero: capacityFrom's formula makes shardCount alone a
+    // keySkew must be nonzero: toCapacity's formula makes shardCount alone a
     // no-op at keySkew 0 (nominalRps is not shard-scaled), so a
     // shardCount-only override would correctly assert nothing changed and
     // prove nothing about the wiring.
@@ -1280,7 +1280,7 @@ describe("param overrides", () => {
 
     const baselineDb = baseline.nodes.db?.latencyMs ?? 0;
     const doubledDb = doubled.nodes.db?.latencyMs ?? 0;
-    // The override doesn't touch capacityFrom, so db's own numbers — and
+    // The override doesn't touch toCapacity, so db's own numbers — and
     // therefore its contribution to api's latency — are untouched.
     expect(doubledDb).toBeCloseTo(baselineDb, 6);
 

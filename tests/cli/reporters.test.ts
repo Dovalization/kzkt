@@ -1,5 +1,5 @@
 import { checkDesign } from "kzkt/cli/check";
-import { annotationsFor, formatReport, reportFrom } from "kzkt/cli/reporters";
+import { annotationsFor, formatReport, toReport } from "kzkt/cli/reporters";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { readFileSync } from "node:fs";
@@ -34,7 +34,7 @@ const reportFor = (name: string): Report => {
   const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
   const positions = parseDesignText(source.designText).positions;
 
-  return reportFrom([outcome], () => positions, VERSIONS);
+  return toReport([outcome], () => positions, VERSIONS);
 };
 
 describe("where an annotation points", () => {
@@ -96,7 +96,7 @@ describe("where an annotation points", () => {
     const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
     if (outcome.kind !== "checked") throw new Error("expected a checked design");
 
-    const asMigrated = reportFrom(
+    const asMigrated = toReport(
       [{ ...outcome, migrated: true }],
       () => parseDesignText(source.designText).positions,
       VERSIONS,

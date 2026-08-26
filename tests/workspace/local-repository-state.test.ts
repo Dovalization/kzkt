@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   type LocalRepositoryInputs,
-  localRepositoryStateFrom,
   needsAttention,
+  toLocalRepositoryState,
 } from "@/workspace/local-repository-state";
 
 /**
@@ -31,28 +31,28 @@ const inputs = (over: Partial<LocalRepositoryInputs> = {}): LocalRepositoryInput
 
 describe("where a design's local repository stands", () => {
   it("is saved when the tree, the last commit and the remote all agree", () => {
-    expect(localRepositoryStateFrom(inputs())).toBe("saved");
+    expect(toLocalRepositoryState(inputs())).toBe("saved");
   });
 
   it("is uncommitted when the working tree has edits no commit contains", () => {
     // Not a warning: this work is on a disk. What it lacks is a message and a
     // place in the history.
-    expect(localRepositoryStateFrom(inputs({ hasUncommittedChanges: true }))).toBe("uncommitted");
+    expect(toLocalRepositoryState(inputs({ hasUncommittedChanges: true }))).toBe("uncommitted");
   });
 
   it("is unpushed when a commit exists here and nowhere else", () => {
-    expect(localRepositoryStateFrom(inputs({ hasUnpushedCommits: true }))).toBe("unpushed");
+    expect(toLocalRepositoryState(inputs({ hasUnpushedCommits: true }))).toBe("unpushed");
   });
 
   it("says uncommitted before unpushed, because committing is the nearer action", () => {
     expect(
-      localRepositoryStateFrom(inputs({ hasUncommittedChanges: true, hasUnpushedCommits: true })),
+      toLocalRepositoryState(inputs({ hasUncommittedChanges: true, hasUnpushedCommits: true })),
     ).toBe("uncommitted");
   });
 
   it("says pushing rather than either, while one is in flight", () => {
     // Something is being done about it, which is what a person needs to know.
-    expect(localRepositoryStateFrom(inputs({ hasUnpushedCommits: true, isPushing: true }))).toBe(
+    expect(toLocalRepositoryState(inputs({ hasUnpushedCommits: true, isPushing: true }))).toBe(
       "pushing",
     );
   });
@@ -65,25 +65,25 @@ describe("where a design's local repository stands", () => {
     // a remote and the same fact about a working copy, and the boundary
     // collapses them before this ever sees them.
     expect(
-      localRepositoryStateFrom(inputs({ hasUncommittedChanges: true, lastPush: "unreachable" })),
+      toLocalRepositoryState(inputs({ hasUncommittedChanges: true, lastPush: "unreachable" })),
     ).toBe("unreachable");
   });
 
   it("says behind when the remote rejected the push", () => {
     // Git's own account of it: updates were rejected because the remote holds
     // work this copy does not.
-    expect(localRepositoryStateFrom(inputs({ lastPush: "rejected" }))).toBe("behind");
+    expect(toLocalRepositoryState(inputs({ lastPush: "rejected" }))).toBe("behind");
   });
 
   it("says conflicted above everything, including a push that then succeeded", () => {
     // Work was lost. Nothing competes with that — least of all a later push
     // landing, which would otherwise paint the indicator clean over the top of
     // commands that never made it.
-    expect(localRepositoryStateFrom(inputs({ droppedOnRebase: 2, lastPush: "pushed" }))).toBe(
+    expect(toLocalRepositoryState(inputs({ droppedOnRebase: 2, lastPush: "pushed" }))).toBe(
       "conflicted",
     );
 
-    expect(localRepositoryStateFrom(inputs({ droppedOnRebase: 1, isPushing: true }))).toBe(
+    expect(toLocalRepositoryState(inputs({ droppedOnRebase: 1, isPushing: true }))).toBe(
       "conflicted",
     );
   });

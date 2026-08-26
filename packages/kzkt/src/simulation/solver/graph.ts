@@ -1,4 +1,4 @@
-import { segmentEntryRatesFrom } from "../workload";
+import { toSegmentEntryRates } from "../workload";
 import {
   addSegmentRate,
   forSegmentOr,
@@ -23,10 +23,10 @@ import {
 } from "./edge";
 import {
   type Capacity,
-  capacityFrom,
   queueingFactor,
   resolveCapacity,
   type ResolvedCapacity,
+  toCapacity,
 } from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -100,7 +100,7 @@ export function buildDesignIndex(
     design.nodes.map((node) => {
       const component = components.get(node.component);
       const resolved = resolveCapacity(node, component);
-      const capacity = capacityFrom(node, resolved);
+      const capacity = toCapacity(node, resolved);
       return [node.id, { node, component, resolved, capacity }];
     }),
   );
@@ -126,13 +126,13 @@ export function buildDesignIndex(
  * everything, so a node the solver reported as `down` passed 100% of its load
  * with no errors.
  *
- * Nothing caught it because nothing produced a dead node: `statusFrom` has
+ * Nothing caught it because nothing produced a dead node: `toStatus` has
  * returned `down` since Milestone 1 and had no caller until the `withNodeDown`
  * counterfactual (`blast-radius.tsx`) gave it one. A declared-and-never-driven
  * branch agreeing with the rest of the model turns out to be a coincidence.
  *
  * `resolved.rpsPerReplica` is the discriminator, exactly as it is in
- * `statusFrom` — whether this thing has a throughput limit at all is a property
+ * `toStatus` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
 const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
@@ -184,7 +184,7 @@ export const servedFrom = (
 export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {
   const entries = new Map<string, SegmentRates>();
 
-  segmentEntryRatesFrom(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+  toSegmentEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
     const atSource = entries.get(entry.source) ?? new Map<string, number>();
     addSegmentRate(atSource, entry.segmentId, entry.rps);
     entries.set(entry.source, atSource);
@@ -194,7 +194,7 @@ export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {
 };
 
 /** Every traffic segment id the workload declares, in declaration order. */
-export const segmentIdsFrom = (input: SolveInput): readonly string[] =>
+export const toSegmentIds = (input: SolveInput): readonly string[] =>
   input.workload.segments.map((each) => each.id);
 
 /**
@@ -733,7 +733,7 @@ export const isOscillating = (
 const nextAlpha = (current: number, oscillating: boolean): number =>
   oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
 
-const undampedDeltaFrom = (
+const toUndampedDelta = (
   offered: ReadonlyMap<string, SegmentRates>,
   undamped: ReadonlyMap<string, SegmentRates>,
   nodeIds: readonly string[],
@@ -938,7 +938,7 @@ const settle = (
   }
 
   const undamped = advanceRound(offered, designIndex, entries, segmentIds);
-  const undampedDelta = undampedDeltaFrom(offered, undamped, nodeIds);
+  const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
   const wasOscillating = isOscillating(state.previousDelta, undampedDelta);
   const alpha = nextAlpha(state.alpha, wasOscillating);
   const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
