@@ -3,7 +3,7 @@ import { nodeById } from "kzkt/design/lookup";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
-import { statusBadgeGroupsFor } from "./node-badges";
+import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { portAnchors, portBounds } from "./port-geometry";
@@ -64,7 +64,7 @@ export interface BoardShowing {
 /**
  * What the board is drawing, assembled from the pieces the caller holds.
  *
- * `statusBadgeGroupsFor` is the same function the badges are drawn from, so the
+ * `statusBadgeGroups` is the same function the badges are drawn from, so the
  * shape of a row cannot drift from what is on screen — and it is the SHAPE, not
  * a count, because a grouped row is not evenly spaced.
  *
@@ -87,7 +87,7 @@ export const boardShowing = (
     marks: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
-        statusBadgeGroupsFor(state, nodeFindings.get(id)).map((group) => group.badges.length),
+        statusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
       ]),
     ),
     addressed,
@@ -127,7 +127,7 @@ export type Hit =
    * and hovering each in turn to read it is the cost grouping removes. An INDEX
    * rather than a level, because the row is packed — which levels a node has depends
    * on what is currently wrong with it. Whoever resolves this asks
-   * `statusBadgeGroupsFor` for the same list the discs were drawn from, which is the
+   * `statusBadgeGroups` for the same list the discs were drawn from, which is the
    * only way the two cannot disagree.
    */
   | { kind: "badge"; nodeId: string; index: number }

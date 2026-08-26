@@ -41,7 +41,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * archetype guard against `toQueueDepth`'s in-flight-count wart; the status it would
  * attach to cannot occur.
  */
-const statusValueFor = (state: NodeState): string | undefined => {
+const statusFigure = (state: NodeState): string | undefined => {
   if (state.status === "shedding")
     return formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate);
   if (state.status === "queueing") return formatIfAbove(state.queueDepth, 1, formatRps);
@@ -59,7 +59,7 @@ const statusValueFor = (state: NodeState): string | undefined => {
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
+const statusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
   if (state.status === "healthy" && !isNodeFailing) return [];
 
   /*
@@ -70,15 +70,15 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
    * violet `down` is deliberately given — and violet is off the severity ramp precisely
    * because "not there at all" is a different kind of thing from "past capacity".
    *
-   * The condition matches `statusWordFor`'s for the same reason: both exist to stop a
+   * The condition matches `statusWord`'s for the same reason: both exist to stop a
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
-  const value = statusValueFor(state);
+  const value = statusFigure(state);
 
   return [
     {
-      label: statusWordFor(state),
+      label: statusWord(state),
       status: state.status,
       ...(value !== undefined ? { value } : {}),
       ...(isNodeFailing && isStatusMisleading ? { isFailing: true } : {}),
@@ -91,14 +91,14 @@ const statusRowFor = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
  *
  * The status leads because it says WHY, where a rate only says how much.
  */
-export const statusBadgesFor = (
+export const statusBadges = (
   state: NodeState | undefined,
   /** The worst finding naming this node, if a rule fired on it. */
   finding?: Finding,
 ): StatusBadge[] => {
   if (!state) return [];
 
-  const status: StatusBadge[] = statusRowFor(state, isFailing(state)).map((row) => ({
+  const status: StatusBadge[] = statusRows(state, isFailing(state)).map((row) => ({
     ...row,
     /*
      * Keyed on `row.isFailing`, not on `isFailing(state)`.
@@ -106,7 +106,7 @@ export const statusBadgesFor = (
      * The same slip as the colour, one line further on: a node with no replicas is `down`
      * AND failing, so keying on the raw predicate gave it the failure's description —
      * "its own capacity may be fine" — for a node whose capacity is exactly the problem.
-     * `statusRowFor` already resolved when the status would mislead; this reads its answer
+     * `statusRows` already resolved when the status would mislead; this reads its answer
      * rather than recomputing a different one.
      */
     description: row.isFailing
@@ -214,11 +214,11 @@ export interface StatusBadgeGroup {
  *
  * Order within a group is emission order, so the finding still leads its own.
  */
-export const statusBadgeGroupsFor = (
+export const statusBadgeGroups = (
   state: NodeState | undefined,
   finding?: Finding,
 ): StatusBadgeGroup[] => {
-  const badges = statusBadgesFor(state, finding);
+  const badges = statusBadges(state, finding);
 
   return LEVEL_ORDER.flatMap((level) => {
     const inLevel = badges.filter((badge) => badgeLevel(badge) === level);
@@ -245,7 +245,7 @@ export interface StatusBadge extends CardRow {
  * One sentence per status, in the reader's own terms — a component's
  * `shedAbove`, its concurrency, its replica count — rather than a paraphrase.
  *
- * Exported for `LegendPopover`, which needs the same answer `statusWordFor`
+ * Exported for `LegendPopover`, which needs the same answer `statusWord`
  * already has for the card: writing a second, looser explanation for the
  * legend would drift from this one the first time either changed, and this
  * one is the authoritative reading of `NodeStatus` — the ramp it is drawn
@@ -271,7 +271,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
  * and because the card must not contradict itself. The capacity status is still
  * recoverable from the meter and from `usage`.
  */
-const statusWordFor = (state: NodeState): string =>
+const statusWord = (state: NodeState): string =>
   (state.status === "idle" || state.status === "healthy") && isFailing(state)
     ? "failing"
     : STATUS_WORD[state.status];

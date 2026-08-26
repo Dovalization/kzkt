@@ -153,7 +153,7 @@ export const flowTracks = (state: EdgeState, writeSegmentIds: ReadonlySet<string
  * Each is the NOTABLE half of a question whose ordinary answer is drawn as
  * nothing at all: a rule fired, the call is asynchronous, the traffic includes
  * writes. Sync and read-only get no mark, because a mark on every edge marks
- * none of them — the argument `statusBadgesFor` already makes for a healthy
+ * none of them — the argument `statusBadges` already makes for a healthy
  * node's empty badge row. Absence is half the encoding.
  *
  * PACKED rather than slotted, matching the node badge row: an absent mark must

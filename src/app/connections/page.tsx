@@ -10,9 +10,9 @@ import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { Input } from "@/components/ui/input";
 import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { installUrlFor, toCapability } from "@/git-provider/install";
+import { installUrl, toCapability } from "@/git-provider/install";
 import { currentConnections } from "@/git-provider/storage/connections";
-import { gitProviderFor } from "@/git-provider/storage/port-for";
+import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
@@ -79,7 +79,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   const installUrls = Object.fromEntries(
     connections
       .filter((connection) => connection.gitProvider === "github")
-      .map((connection) => [connection.key, installUrlFor(env, connection.host)])
+      .map((connection) => [connection.key, installUrl(env, connection.host)])
       .filter(([, url]) => url !== undefined),
   ) as Record<string, string>;
 
@@ -193,7 +193,7 @@ async function derivedCapabilities(
 
   return Promise.all(
     summaries.map(async (summary) => {
-      const port = gitProviderFor(connections[summary.key] ?? EMPTY_CONNECTION);
+      const port = gitProviderPort(connections[summary.key] ?? EMPTY_CONNECTION);
       if (!port) return summary;
 
       const listing = await port.listRepositories();

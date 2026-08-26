@@ -56,7 +56,7 @@ export function nodeDragCommands(
 }
 
 /** Every node's position for a design, in the shape a drag needs. */
-export const dragTargetFor = (design: Design): DragTarget => ({
+export const dragTarget = (design: Design): DragTarget => ({
   design,
   positions: resolvePositions(design),
 });

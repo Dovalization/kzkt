@@ -28,10 +28,7 @@ const removedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<str
  * registry's default is in force — a real value, and moving to or from it is a
  * real edit. Reading only `after`'s keys would stay silent on clearing one.
  */
-const paramChangesFor = (
-  before: NodeInstance,
-  after: NodeInstance,
-): DesignDiff["paramsChanged"] => {
+const toParamChanges = (before: NodeInstance, after: NodeInstance): DesignDiff["paramsChanged"] => {
   const keys = new Set([...Object.keys(before.params ?? {}), ...Object.keys(after.params ?? {})]);
 
   return [...keys]
@@ -50,7 +47,7 @@ const paramChangesFor = (
  * new edge. Dropping cleared keys would describe an edit that cannot be
  * replayed: removing a timeout would read as changing nothing.
  */
-const edgePatchFor = (before: Edge, after: Edge): EdgePatch => {
+const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Edge>;
 
   return [...keys]
@@ -132,7 +129,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
     nodesRemoved: removedIds(beforeNodes, afterNodes),
 
     paramsChanged: commonNodes.flatMap(({ previous, current }) =>
-      paramChangesFor(previous, current),
+      toParamChanges(previous, current),
     ),
     replicasChanged: commonNodes
       .filter(({ previous, current }) => previous.replicas !== current.replicas)
@@ -146,7 +143,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
     edgesRemoved: removedIds(beforeEdges, afterEdges),
     edgesChanged: changedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
       edgeId: current.id,
-      patch: edgePatchFor(previous, current),
+      patch: toEdgePatch(previous, current),
     })),
 
     groupsAdded: addedIds(beforeGroups, afterGroups),

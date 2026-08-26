@@ -232,7 +232,7 @@ describe("design ownership", () => {
 });
 
 describe("sharing management", () => {
-  it("lets the owner invite, and the invite is visible to designRoleFor's inputs", async () => {
+  it("lets the owner invite, and the invite is visible to designRole's inputs", async () => {
     const alice = await createUser("alice@example.test");
     const bob = await createUser("bob@example.test");
     const hers = await saveOrFail({

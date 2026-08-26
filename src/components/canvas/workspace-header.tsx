@@ -26,7 +26,7 @@ interface WorkspaceHeaderProps {
    * this phase gated, authorship is, and that is withheld in the query.
    */
   history?: ReactNode;
-  /** True when the viewer's role is `"viewer"` — see `designRoleFor`. */
+  /** True when the viewer's role is `"viewer"` — see `designRole`. */
   readOnly: boolean;
 }
 

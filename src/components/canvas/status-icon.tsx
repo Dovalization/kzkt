@@ -34,7 +34,7 @@ export interface StatusIconProps extends SVGProps<SVGSVGElement> {
 
 /**
  * The one place the frame resolves "which icon does this badge or finding wear" — mirrors
- * `statusBadgeIconFor` and `findingIcon` in `type-icons.ts` branch for branch, so a panel
+ * `statusBadgeIcon` and `findingIcon` in `type-icons.ts` branch for branch, so a panel
  * can never show a different shape from the disc that raised it. Three call sites had
  * their own copy of this branching before — a `BADGE_ICON` map, a severity ternary, a
  * bare-icon fallback, each drifting slightly — which is what this replaced.

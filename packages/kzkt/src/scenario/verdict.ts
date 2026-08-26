@@ -68,7 +68,7 @@ const gradeAttempt = (
  * `Attempt` never stores a solve output for. Comparing "attempt 1 at $8/unit"
  * against "attempt 2 at $6/unit" would be two questions wearing one delta.
  */
-export function verdictFor(
+export function toVerdict(
   attempts: readonly Attempt[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -94,7 +94,7 @@ export function verdictFor(
  * not report has no delta, and rendering one as `0` would read as "no change"
  * rather than "no answer".
  */
-export const deltaFor = (
+export const sloDelta = (
   metric: SloReading["slo"]["metric"],
   verdict: Verdict,
 ): number | undefined => {

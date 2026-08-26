@@ -3,7 +3,7 @@ import { applyCommands } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
-import { dragTargetFor, nodeDragCommands } from "@/board/interaction/drag-nodes";
+import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { moveTo } from "@/board/interaction/move-command";
 import { placedNodes } from "@/board/layout";
@@ -361,7 +361,7 @@ describe("what a move does to a coordinate", () => {
  * not, and that was previously only reachable through a real pointer gesture.
  */
 describe("what one frame of a drag produces", () => {
-  const dragging = dragTargetFor(design({ ...FLAT, second: { x: 0, y: 0 } }));
+  const dragging = dragTarget(design({ ...FLAT, second: { x: 0, y: 0 } }));
 
   /** Under and over the half-cell boundary, in steps rather than in pixels. */
   const inside = GRID_STEP / 2 - 1;
@@ -384,7 +384,7 @@ describe("what one frame of a drag produces", () => {
   it("moves the whole selection together, or none of it", () => {
     // Every node takes the same delta and every node is on the same ladder, so
     // they cross their boundaries on the same frame and keep their offsets.
-    const both = dragTargetFor(
+    const both = dragTarget(
       design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),
     );
 

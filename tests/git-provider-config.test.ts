@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONNECT_SCOPES,
   connectableGitProviders,
-  endpointsFor,
+  endpoints,
   GRANTED_CAPABILITY,
   toGitProviderClient,
 } from "@/git-provider/config";
@@ -51,7 +51,7 @@ describe("what the app asks a user for", () => {
 
 describe("where a provider answers", () => {
   it("puts GitHub's hosted API on its own host", () => {
-    expect(endpointsFor("github", "github.com")).toEqual({
+    expect(endpoints("github", "github.com")).toEqual({
       authorizeUrl: "https://github.com/login/oauth/authorize",
       tokenUrl: "https://github.com/login/oauth/access_token",
       apiBaseUrl: "https://api.github.com",
@@ -62,7 +62,7 @@ describe("where a provider answers", () => {
     // The arc had reachability filed as a GitLab problem. It is not: GitHub
     // Enterprise Server is self-hosted too and answers at `/api/v3`, so no
     // provider host is a constant and `api.github.com` is a default.
-    expect(endpointsFor("github", "ghe.acme.test")).toEqual({
+    expect(endpoints("github", "ghe.acme.test")).toEqual({
       authorizeUrl: "https://ghe.acme.test/login/oauth/authorize",
       tokenUrl: "https://ghe.acme.test/login/oauth/access_token",
       apiBaseUrl: "https://ghe.acme.test/api/v3",
@@ -72,8 +72,8 @@ describe("where a provider answers", () => {
   it("treats self-managed GitLab exactly like gitlab.com", () => {
     // No asymmetry to remember here: GitLab puts everything on the host it is
     // installed on, hosted or not.
-    expect(endpointsFor("gitlab", "gitlab.com").apiBaseUrl).toBe("https://gitlab.com/api/v4");
-    expect(endpointsFor("gitlab", "git.acme.test")).toEqual({
+    expect(endpoints("gitlab", "gitlab.com").apiBaseUrl).toBe("https://gitlab.com/api/v4");
+    expect(endpoints("gitlab", "git.acme.test")).toEqual({
       authorizeUrl: "https://git.acme.test/oauth/authorize",
       tokenUrl: "https://git.acme.test/oauth/token",
       apiBaseUrl: "https://git.acme.test/api/v4",
@@ -81,8 +81,8 @@ describe("where a provider answers", () => {
   });
 
   it("leaves no trailing slash, so a caller joining with one gets one", () => {
-    expect(endpointsFor("gitlab", "git.acme.test").apiBaseUrl).not.toMatch(/\/$/);
-    expect(endpointsFor("github", "ghe.acme.test").apiBaseUrl).not.toMatch(/\/$/);
+    expect(endpoints("gitlab", "git.acme.test").apiBaseUrl).not.toMatch(/\/$/);
+    expect(endpoints("github", "ghe.acme.test").apiBaseUrl).not.toMatch(/\/$/);
   });
 });
 

@@ -15,7 +15,7 @@ import { sendCollaboratorInviteEmail } from "@/shared/infra/email";
 import { fail, notFound, type Result, succeed, unauthorized } from "@/shared/utils/result";
 import * as designs from "@/storage/design/designs";
 import * as history from "@/storage/design/history";
-import { designRoleFor } from "@/storage/design/permissions";
+import { designRole } from "@/storage/design/permissions";
 
 import type { PersistedRow } from "kzkt/design/store";
 
@@ -242,7 +242,7 @@ export async function designHistoryPage(
   if (!parsedBefore.success) return fail("That does not look like a log position.", 400);
 
   const access = await designs.getDesignAccess(parsedId.data);
-  const role = access && designRoleFor(userId, access, access.collaborators);
+  const role = access && designRole(userId, access, access.collaborators);
   if (!role) return notFound();
 
   return succeed(
@@ -310,7 +310,7 @@ async function requireEditorAccess(
   const access = await designs.getDesignAccess(designId);
   if (access === null) return null;
 
-  const role = designRoleFor(callerId, access, access.collaborators);
+  const role = designRole(callerId, access, access.collaborators);
   return role === "owner" || role === "editor" ? access : null;
 }
 

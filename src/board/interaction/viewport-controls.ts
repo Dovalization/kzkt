@@ -9,7 +9,7 @@ import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/stor
 
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
-import { dragTargetFor, nodeDragCommands } from "./drag-nodes";
+import { dragTarget, nodeDragCommands } from "./drag-nodes";
 import { hoveredAt } from "./hover-target";
 import { cameraAfterWheel } from "./wheel-camera";
 
@@ -301,7 +301,7 @@ export function attachViewportControls({
     // cursor, so a node grabbed by its corner keeps that grip — and every
     // dragged node keeps its own offset from the others.
     const moves = nodeDragCommands(
-      dragTargetFor(design.getState().design),
+      dragTarget(design.getState().design),
       gesture.nodeIds,
       { x: world.x - gesture.lastWorld.x, y: world.y - gesture.lastWorld.y },
       interaction.getState().snapStep,

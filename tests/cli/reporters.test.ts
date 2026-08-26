@@ -1,5 +1,5 @@
 import { checkDesign } from "kzkt/cli/check";
-import { annotationsFor, formatReport, toReport } from "kzkt/cli/reporters";
+import { annotations, formatReport, toReport } from "kzkt/cli/reporters";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { readFileSync } from "node:fs";
@@ -60,7 +60,7 @@ describe("where an annotation points", () => {
       explain: "",
     };
 
-    expect(annotationsFor(wholeDesign, "kzkt/design.yaml", new Map(), undefined)).toEqual([
+    expect(annotations(wholeDesign, "kzkt/design.yaml", new Map(), undefined)).toEqual([
       expect.objectContaining({ file: "kzkt/design.yaml", line: undefined }),
     ]);
   });
@@ -83,9 +83,7 @@ describe("where an annotation points", () => {
     ]);
 
     expect(
-      annotationsFor(twoSubjects, "kzkt/design.yaml", positions, undefined).map(
-        (each) => each.line,
-      ),
+      annotations(twoSubjects, "kzkt/design.yaml", positions, undefined).map((each) => each.line),
     ).toEqual([11, 14]);
   });
 

@@ -280,7 +280,7 @@ export const ROWS = 4;
  * a second opinion about which rows a node has would put a mark beside the wrong word.
  * The text and the badges are two renderings of this list.
  */
-export const bodyRowsFor = (
+export const bodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
 ): CardRow[] => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { installUrlFor, toCapability } from "@/git-provider/install";
+import { installUrl, toCapability } from "@/git-provider/install";
 import { foreignWriter, isNoteworthy } from "@/git-provider/provenance";
 import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
 import {
@@ -134,8 +134,8 @@ describe("whether a connection can see a repository", () => {
 describe("where to send somebody to grant repository access", () => {
   it("is built from the connection's host, not from github.com", () => {
     // A self-hosted Enterprise Server serves this path on its own domain, the
-    // same reason `endpointsFor` takes a host.
-    expect(installUrlFor({ AUTH_GITHUB_APP_SLUG: "kzkt" }, "ghe.acme.test")).toBe(
+    // same reason `endpoints` takes a host.
+    expect(installUrl({ AUTH_GITHUB_APP_SLUG: "kzkt" }, "ghe.acme.test")).toBe(
       "https://ghe.acme.test/apps/kzkt/installations/new",
     );
   });
@@ -143,7 +143,7 @@ describe("where to send somebody to grant repository access", () => {
   it("is nothing when no App is registered, so nothing is offered", () => {
     // A deployment that registered an OAuth App has nothing to install, and a
     // button that goes to a 404 is worse than no button.
-    expect(installUrlFor({}, "github.com")).toBeUndefined();
+    expect(installUrl({}, "github.com")).toBeUndefined();
   });
 });
 

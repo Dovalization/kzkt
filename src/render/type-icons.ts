@@ -24,7 +24,7 @@ import {
 } from "lucide";
 import { type Container, Graphics } from "pixi.js";
 
-import { type TypeIconName, typeIconNameFor } from "@/shared/lib/component-icons";
+import { type TypeIconName, typeIconName } from "@/shared/lib/component-icons";
 
 import { themeColour } from "./theme";
 
@@ -74,7 +74,7 @@ const DEFAULT_STROKE_WIDTH = 2;
 
 // A disc leaves far less room than a card face, and a single-weight stroke there read as
 // faint rather than as a shape — measured on `saturated`'s own triangle before it was
-// replaced, the real reason that kept happening. Badge resolvers (`statusBadgeIconFor`,
+// replaced, the real reason that kept happening. Badge resolvers (`statusBadgeIcon`,
 // `findingIcon`, `asyncIcon`) set this; card-face ones leave it at the default.
 const BADGE_STROKE_WIDTH = 2.5;
 
@@ -218,7 +218,7 @@ export interface ResolvedIcon {
   name: string;
   node: IconNode;
   /**
-   * A theme token, not a resolved colour. `rowIconFor` answers a question about
+   * A theme token, not a resolved colour. `rowIcon` answers a question about
    * a figure -- which glyph, how big -- and that answer is the same with or
    * without a document; resolving here would make it need one, and a card's
    * figure list is decided in `board/`, tested headlessly, long before a
@@ -331,7 +331,7 @@ export const renderIcons = <TSubject extends { id: string }>(
     }
 
     entry.graphics.position.set(centre.x, centre.y);
-    entry.graphics.scale.set(iconScaleFor(radius, icon));
+    entry.graphics.scale.set(iconScale(radius, icon));
   });
 };
 
@@ -347,13 +347,13 @@ export interface RenderableLike {
  * The icon for each status that has one.
  *
  * `healthy` deliberately has none: an icon on every node in a working design marks none of
- * them, and `statusBadgesFor` does not emit a status badge for a healthy node at all.
+ * them, and `statusBadges` does not emit a status badge for a healthy node at all.
  *
  * This used to feed a single corner badge through `badgeIconFor`/`badgeColourFor`, which
  * chose ONE icon for a node by priority — a notable status outranking a bare failure rate.
  * The band is a row now, so nothing has to be chosen: every badge is drawn, and
- * `statusBadgeIconFor` resolves one at a time. The priority those two encoded survives as
- * the ORDER `statusBadgesFor` returns, status first because it says why. Exported, see
+ * `statusBadgeIcon` resolves one at a time. The priority those two encoded survives as
+ * the ORDER `statusBadges` returns, status first because it says why. Exported, see
  * `TYPE_ICON_GEOMETRY`.
  */
 export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
@@ -387,7 +387,7 @@ export const typeIconFor =
     const { component } = renderable;
     if (!component) return undefined;
 
-    const name = typeIconNameFor(component);
+    const name = typeIconName(component);
     return { name, node: TYPE_ICON_GEOMETRY[name], colour };
   };
 
@@ -429,7 +429,7 @@ export const FIGURE_ICON: Record<string, IconNode> = {
  *
  * Figures only. It used to resolve a status too, for the status ROW — and that row left for
  * the badge row under the card, so the branch was resolving something no caller could pass.
- * `statusBadgeIconFor` is where a status becomes a shape now.
+ * `statusBadgeIcon` is where a status becomes a shape now.
  */
 /**
  * Size corrections, per figure.
@@ -453,10 +453,10 @@ const FIGURE_ICON_SCALE: Record<string, number> = { held: 1.15 };
  * the loop needs a live Pixi context to run at all — so inline it was the one
  * step of this that no test could reach.
  */
-export const iconScaleFor = (radius: number, icon: ResolvedIcon): number =>
+export const iconScale = (radius: number, icon: ResolvedIcon): number =>
   ((radius * 2) / LUCIDE_VIEWBOX) * (icon.scale ?? 1);
 
-export const rowIconFor = (row: { label: string }): ResolvedIcon | undefined => {
+export const rowIcon = (row: { label: string }): ResolvedIcon | undefined => {
   const node = FIGURE_ICON[row.label];
   if (!node) return undefined;
 
@@ -486,7 +486,7 @@ const badgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
  * `FIGURE_ICON`, which is the same shape the figure had while it was still a body row —
  * so moving the faults out here changed where they are drawn and not what they look like.
  */
-export const statusBadgeIconFor = (badge: {
+export const statusBadgeIcon = (badge: {
   label: string;
   status?: NodeStatus;
   isFailing?: boolean;
@@ -529,7 +529,7 @@ export const findingIcon = (severity: Severity): ResolvedIcon => {
  *
  * Sync gets nothing. It is the schema's default and the ordinary case, and an
  * icon on every edge of a design marks none of them — the same argument
- * `statusBadgesFor` makes for drawing no badge on a healthy node. Absence means
+ * `statusBadges` makes for drawing no badge on a healthy node. Absence means
  * synchronous, which is one thing to learn instead of two.
  *
  * `RotateCwFadingClock`: a clock spinning ahead and fading out reads as time passing

@@ -104,7 +104,7 @@ const firstPresentAttribute = (
  * `undefined` is the reportable one: the span named a system, and this table
  * has nothing for it.
  */
-export function dependencyMappingFor(
+export function dependencyMapping(
   attributes: Readonly<Record<string, string>>,
 ): DependencyMapping | undefined {
   const dbSystem = firstPresentAttribute(attributes, DB_SYSTEM_ATTRIBUTES);

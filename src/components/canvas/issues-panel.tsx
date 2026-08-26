@@ -8,7 +8,7 @@ import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 import { TYPE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SEVERITY_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { typeIconNameFor } from "@/shared/lib/component-icons";
+import { typeIconName } from "@/shared/lib/component-icons";
 import { cn } from "@/shared/utils/cn";
 
 import { useDesign } from "./design-provider";
@@ -72,12 +72,12 @@ const endpointFor = (
   return {
     nodeId,
     label: nodeLabel(nodeId, design, registry),
-    icon: component && TYPE_ICON[typeIconNameFor(component)],
+    icon: component && TYPE_ICON[typeIconName(component)],
   };
 };
 
 /** One part for a node, two for an edge, and a truncated id for neither. */
-const endpointsFor = (
+const endpoints = (
   subject: FindingSubject,
   design: Pick<Design, "nodes" | "edges">,
   registry: ReadonlyMap<string, ComponentDefinition>,
@@ -144,7 +144,7 @@ export function IssuesPanel() {
   const interaction = useInteractionStore();
 
   const groups = groupBySubject(findings, (subject) =>
-    endpointsFor(subject, { nodes, edges }, components),
+    endpoints(subject, { nodes, edges }, components),
   );
 
   const show = (finding: Finding) => {

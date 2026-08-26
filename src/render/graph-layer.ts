@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 
 import { placedNodes } from "@/board/layout";
-import { statusBadgeGroupsFor } from "@/board/node-badges";
+import { statusBadgeGroups } from "@/board/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
 import {
   cardBodyLayout,
@@ -411,7 +411,7 @@ const renderStatusBadges = (
   scale: number,
   finding: Finding | undefined,
 ): void => {
-  const groups = statusBadgeGroupsFor(state, finding);
+  const groups = statusBadgeGroups(state, finding);
   const sizes = groups.map((group) => group.badges.length);
 
   groups.forEach((group, groupIndex) => {

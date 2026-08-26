@@ -24,7 +24,7 @@ export interface GitProviderEndpoints {
   apiBaseUrl: string;
 }
 
-export const endpointsFor = (gitProvider: GitProvider, host: string): GitProviderEndpoints =>
+export const endpoints = (gitProvider: GitProvider, host: string): GitProviderEndpoints =>
   gitProvider === "github"
     ? {
         authorizeUrl: `https://${host}/login/oauth/authorize`,

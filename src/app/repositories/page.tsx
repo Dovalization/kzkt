@@ -6,10 +6,10 @@ import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { installUrlFor, toCapability } from "@/git-provider/install";
+import { installUrl, toCapability } from "@/git-provider/install";
 import { newRepositoryUrl } from "@/git-provider/starter";
 import { currentConnections } from "@/git-provider/storage/connections";
-import { gitProviderFor } from "@/git-provider/storage/port-for";
+import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
@@ -43,7 +43,7 @@ export default async function RepositoriesPage() {
 
   const perConnection = await Promise.all(
     connections.map(async (connection) => {
-      const port = gitProviderFor(connection);
+      const port = gitProviderPort(connection);
       const listing: RepositoryListing = port
         ? await port.listRepositories()
         : { kind: "unauthorized" };
@@ -61,7 +61,7 @@ export default async function RepositoriesPage() {
         // Absent for GitLab, whose OAuth grant is account-wide and needs no
         // second consent, and on a deployment that registered an OAuth App.
         installUrl:
-          connection.gitProvider === "github" ? installUrlFor(env, connection.host) : undefined,
+          connection.gitProvider === "github" ? installUrl(env, connection.host) : undefined,
         // A connection this app cannot yet read, which is not a broken one.
         // Phase 43 is GitLab's adapter.
         isReadable: port !== undefined,

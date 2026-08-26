@@ -333,7 +333,7 @@ src/                                               ← AGPL-3.0
   git-provider/  the port — identity config port repository tree rate-limit
                  install provenance starter design-path commit-message
                  storage/     github/ session connect-state connections
-                              read-design write-design port-for
+                              read-design write-design provider-port
                                                      ← impure: fetch, next/headers
   workspace/     git in the browser — repository workspace status
                  storage/     filesystem working-tree history working-copy

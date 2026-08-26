@@ -20,7 +20,7 @@ export interface CollaboratorGrant {
  *
  * Pure and DB-free on purpose: every branch is a unit test.
  */
-export function designRoleFor(
+export function designRole(
   userId: string | null,
   design: DesignAccessRecord,
   collaborators: CollaboratorGrant[],

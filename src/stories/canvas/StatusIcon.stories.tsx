@@ -11,7 +11,7 @@ import type { Severity } from "kzkt/registry/rule";
 /**
  * Which glyph a badge or a finding wears, resolved in one place.
  *
- * This mirrors `statusBadgeIconFor` and `findingIcon` in `type-icons.ts` branch
+ * This mirrors `statusBadgeIcon` and `findingIcon` in `type-icons.ts` branch
  * for branch, so a panel can never show a different shape from the disc that
  * raised it. Three call sites had their own copy of the branching before, each
  * drifting slightly.

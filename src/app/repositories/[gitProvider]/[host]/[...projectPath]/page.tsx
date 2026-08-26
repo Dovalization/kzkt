@@ -9,7 +9,7 @@ import { NewDesignInRepository } from "@/components/git-provider/new-design-in-r
 import { connectionKey } from "@/git-provider/identity";
 import { Repository, repositoryUrl } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
-import { gitProviderFor } from "@/git-provider/storage/port-for";
+import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { scanRepository } from "@/git-provider/storage/read-design";
 import { auth } from "@/shared/infra/auth";
 
@@ -70,7 +70,7 @@ export default async function RepositoryPage({ params }: RepositoryPageProps) {
   );
   if (!connection) notFound();
 
-  const port = gitProviderFor(connection);
+  const port = gitProviderPort(connection);
   if (!port) notFound();
 
   /*

@@ -73,7 +73,7 @@ const resolvedEdge = (
  * `skipped` names every unrecognised `db.system`/`messaging.system` value the
  * batch carried, as the bare value (`"some-future-database"`) rather than the
  * `kind/name` the Kubernetes importer reports: a span has no such identity,
- * and `dependencyMappingFor` does not say which attribute matched.
+ * and `dependencyMapping` does not say which attribute matched.
  */
 export function importTraces(idFactory: () => string, traceJsonText: string): ImportResult {
   const spans = parseTraces(traceJsonText);

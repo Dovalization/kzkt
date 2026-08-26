@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { type Attempt } from "kzkt/scenario/attempt";
-import { type Verdict, verdictFor } from "kzkt/scenario/verdict";
+import { toVerdict, type Verdict } from "kzkt/scenario/verdict";
 
 import { useInteraction } from "./interaction-provider";
 import { components } from "./registry";
@@ -104,7 +104,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
 
     return {
       attempts,
-      verdict: verdictFor(attempts, scenario, components, costRate),
+      verdict: toVerdict(attempts, scenario, components, costRate),
       isRevealed,
       submit,
       startFresh,

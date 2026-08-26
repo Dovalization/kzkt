@@ -36,7 +36,7 @@ const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: s
  * `Record<string, unknown>` rather than a typed lookup because `field` is an
  * author-supplied string, not a literal known ahead of time.
  */
-const predicateValueFor = (rule: Rule, field: string): unknown => {
+const predicateAt = (rule: Rule, field: string): unknown => {
   const { match } = rule;
   const { endpoint, bareField } = parseFieldPath(field);
 
@@ -72,7 +72,7 @@ const predicateValueFor = (rule: Rule, field: string): unknown => {
  * invented beyond what the rule committed to. For a DISCRETE field only:
  * `eq: 3` is cleared by 4, `gt: 3` by 3 itself.
  */
-const clearingValueFor = (value: unknown, field: string): number => {
+const clearingThreshold = (value: unknown, field: string): number => {
   const bounds: NumericPredicate =
     typeof value === "number" || (typeof value === "object" && value !== null)
       ? (value as NumericPredicate)
@@ -96,7 +96,7 @@ const clearingValueFor = (value: unknown, field: string): number => {
  * there is no next value to step to — `utilisation` is a ratio, so the
  * threshold itself is all a search can aim under.
  */
-const thresholdFor = (value: unknown, field: string): number => {
+const predicateThreshold = (value: unknown, field: string): number => {
   if (typeof value !== "object" || value === null) {
     throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
   }
@@ -267,7 +267,7 @@ const edgeNamedBy = (design: Design, edgeId: string): Edge => {
  * `valueSource` only shapes the message, so a rule that pairs one of the three
  * with a node subject is told which one it was.
  */
-const edgeSubjectFor = (
+const edgeSubject = (
   context: FixContext,
   valueSource: string,
 ): { edge: Edge; toNode: NodeInstance } => {
@@ -314,7 +314,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
     throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
   }
 
-  const threshold = thresholdFor(predicateValueFor(rule, "utilisation"), "utilisation");
+  const threshold = predicateThreshold(predicateAt(rule, "utilisation"), "utilisation");
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
@@ -342,7 +342,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
 const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
 
-  const { edge, toNode } = edgeSubjectFor(context, "capacityForTimeoutRate");
+  const { edge, toNode } = edgeSubject(context, "capacityForTimeoutRate");
 
   if (edge.retry !== undefined) {
     throw new Error(
@@ -370,7 +370,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
     throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);
   }
 
-  const threshold = thresholdFor(predicateValueFor(rule, "timeoutRate"), "timeoutRate");
+  const threshold = predicateThreshold(predicateAt(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
 
   // `walkNode`'s own congestion multiplier and bounded-queue drain cap
@@ -416,9 +416,9 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
 const capacitySearch = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, input } = context;
 
-  const { toNode } = edgeSubjectFor(context, "capacitySearch");
+  const { toNode } = edgeSubject(context, "capacitySearch");
 
-  const threshold = thresholdFor(predicateValueFor(rule, "amplification"), "amplification");
+  const threshold = predicateThreshold(predicateAt(rule, "amplification"), "amplification");
   const component = components.get(toNode.component);
   const resolved = resolveCapacity(toNode, component);
   const shardParamKey = paramKeyAffecting(component, "shardCount");
@@ -460,7 +460,7 @@ const downstreamServiceTime = (
   valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
 ): number => {
   const { components } = context;
-  const { toNode } = edgeSubjectFor(context, "downstreamServiceTime");
+  const { toNode } = edgeSubject(context, "downstreamServiceTime");
 
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
@@ -529,8 +529,8 @@ const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonl
   // No `valueFrom` is Tier 1a: the clearing value comes straight off this
   // rule's own `match` threshold.
   if (fix.valueFrom === undefined) {
-    const stated = predicateValueFor(rule, fix.field);
-    return [{ op: "setReplicas", nodeId, replicas: clearingValueFor(stated, fix.field) }];
+    const stated = predicateAt(rule, fix.field);
+    return [{ op: "setReplicas", nodeId, replicas: clearingThreshold(stated, fix.field) }];
   }
 
   const capacity = capacityFor(context, fix.valueFrom);
@@ -553,7 +553,7 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
 
   switch (bareField) {
     case "mode": {
-      const stated = predicateValueFor(rule, fix.field);
+      const stated = predicateAt(rule, fix.field);
       if (stated !== "sync" && stated !== "async") {
         throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
       }
@@ -561,8 +561,8 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
     }
 
     case "fanout": {
-      const stated = predicateValueFor(rule, fix.field);
-      return [{ op: "patchEdge", edgeId, patch: { fanout: clearingValueFor(stated, fix.field) } }];
+      const stated = predicateAt(rule, fix.field);
+      return [{ op: "patchEdge", edgeId, patch: { fanout: clearingThreshold(stated, fix.field) } }];
     }
 
     case "timeoutMs": {

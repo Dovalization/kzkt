@@ -5,7 +5,7 @@ import {
   BY_STATUS,
   FIGURE_ICON,
   findingIcon,
-  statusBadgeIconFor,
+  statusBadgeIcon,
   TYPE_ICON_GEOMETRY,
 } from "@/render/type-icons";
 import {
@@ -39,7 +39,7 @@ import type { ComponentType, JSX } from "react";
  *
  * Pulled from the SAME exports the board itself resolves icons from
  * (`BY_ARCHETYPE`, `BY_STATUS`, `FIGURE_ICON`, `findingIcon`, `asyncIcon`,
- * `statusBadgeIconFor`) rather than a hand-copied second list, so this page
+ * `statusBadgeIcon`) rather than a hand-copied second list, so this page
  * cannot drift from what actually ships.
  *
  * Badge tiles reproduce the real two-layer look — a coloured disc with the
@@ -161,7 +161,7 @@ function FrameIconTile({
 
 export const AllIcons: Story = {
   render: () => {
-    const failingFallback = statusBadgeIconFor({
+    const failingFallback = statusBadgeIcon({
       label: "failing",
       status: "healthy",
       isFailing: true,
@@ -194,7 +194,7 @@ export const AllIcons: Story = {
 
         <Section title="Status badges" hint="Knocked out of a disc coloured by STATUS_COLOUR.">
           {Object.keys(BY_STATUS).map((status) => {
-            const icon = statusBadgeIconFor({ label: status, status: status as NodeStatus });
+            const icon = statusBadgeIcon({ label: status, status: status as NodeStatus });
             if (!icon) return null;
 
             return (

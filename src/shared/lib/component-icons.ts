@@ -69,6 +69,6 @@ const ICON_ALIAS: Record<string, TypeIconName> = {
 };
 
 /** The registry's `icon` if it names one, and the archetype's mark otherwise. */
-export const typeIconNameFor = (
+export const typeIconName = (
   component: Pick<ComponentDefinition, "icon" | "archetype">,
 ): TypeIconName => ICON_ALIAS[component.icon ?? ""] ?? ARCHETYPE_ICON[component.archetype];

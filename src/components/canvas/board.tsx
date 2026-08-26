@@ -389,7 +389,7 @@ export function Board() {
     setInsertion(undefined);
   };
 
-  const acceptsFor = (request: InsertionRequest) => {
+  const accepts = (request: InsertionRequest) => {
     const node = nodeById(designStore.getState().design, request.fromNode);
     const component = node ? components.get(node.component) : undefined;
     return component?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
@@ -408,7 +408,7 @@ export function Board() {
       {insertion && (
         <InsertionMenu
           components={componentList}
-          accepts={acceptsFor(insertion)}
+          accepts={accepts(insertion)}
           at={insertion.atScreen}
           onChoose={(component) => {
             insertComponent(component, insertion);

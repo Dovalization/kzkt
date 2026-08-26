@@ -63,7 +63,7 @@ const lineFor = (subject: FindingSubject, positions: PositionMap | undefined): n
  * One annotation per SUBJECT, matching how the Issues panel already files them.
  * A finding naming three nodes is three places a reader has to look.
  */
-export const annotationsFor = (
+export const annotations = (
   finding: Finding,
   file: string,
   positions: PositionMap | undefined,
@@ -239,7 +239,7 @@ export const toReport = (
       ? []
       : outcome.profiles.flatMap((each) =>
           each.findings.flatMap((finding) =>
-            annotationsFor(
+            annotations(
               finding,
               outcome.design.designPath,
               // A migrated file has no positions to point at, and says so at

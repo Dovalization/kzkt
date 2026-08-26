@@ -32,13 +32,10 @@ export interface InstallEnvironment {
  *
  * Built from the CONNECTION's host rather than a constant, because a
  * self-hosted Enterprise Server serves this path on its own domain — the same
- * reason `endpointsFor` takes a host. `github.com/apps/<slug>/installations/new`
+ * reason `endpoints` takes a host. `github.com/apps/<slug>/installations/new`
  * is a default, not a fact about GitHub Apps.
  */
-export const installUrlFor = (
-  environment: InstallEnvironment,
-  host: string,
-): string | undefined => {
+export const installUrl = (environment: InstallEnvironment, host: string): string | undefined => {
   const slug = environment.AUTH_GITHUB_APP_SLUG;
   if (!slug) return undefined;
 

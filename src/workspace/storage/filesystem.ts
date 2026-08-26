@@ -34,13 +34,13 @@ import FS from "@isomorphic-git/lightning-fs";
 const filesystems = new Map<string, FS>();
 
 /** Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. */
-const storeNameFor = (workspaceId: string): string => `kzkt-workspace-${workspaceId}`;
+const storeName = (workspaceId: string): string => `kzkt-workspace-${workspaceId}`;
 
 export const workspaceFilesystem = (workspaceId: string): FS => {
   const existing = filesystems.get(workspaceId);
   if (existing !== undefined) return existing;
 
-  const filesystem = new FS(storeNameFor(workspaceId));
+  const filesystem = new FS(storeName(workspaceId));
   filesystems.set(workspaceId, filesystem);
   return filesystem;
 };

@@ -341,7 +341,7 @@ export interface DesignAccess {
 }
 
 /**
- * The raw ingredients `designRoleFor` needs — deliberately not scoped to a
+ * The raw ingredients `designRole` needs — deliberately not scoped to a
  * caller, unlike every other query here. Safe because every Server Action that
  * calls this turns a `null` role into the same `notFound()` a missing row gets,
  * so "exists but you have no role" never becomes observable.

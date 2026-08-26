@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
 import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
-import { CONNECT_SCOPES, endpointsFor, toGitProviderClient } from "@/git-provider/config";
+import { CONNECT_SCOPES, endpoints, toGitProviderClient } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST, GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
   CONNECT_COOKIE,
@@ -57,7 +57,7 @@ export async function GET(
     env.AUTH_SECRET ?? "",
   );
 
-  const authorize = new URL(endpointsFor(gitProvider.data, host.data).authorizeUrl);
+  const authorize = new URL(endpoints(gitProvider.data, host.data).authorizeUrl);
   authorize.searchParams.set("client_id", client.clientId);
   authorize.searchParams.set("redirect_uri", callbackUrl(request, gitProvider.data));
   authorize.searchParams.set("scope", CONNECT_SCOPES[gitProvider.data]);

@@ -1,4 +1,4 @@
-import { dependencyMappingFor } from "./component-mapping";
+import { dependencyMapping } from "./component-mapping";
 import { invocationCountsFor } from "./edges";
 
 import type { OtelSpan } from "./trace";
@@ -68,7 +68,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
   const skipped = new Set<string>();
 
   spans.forEach((span) => {
-    const mapping = dependencyMappingFor(span.attributes);
+    const mapping = dependencyMapping(span.attributes);
     if (!mapping) return;
 
     if (mapping.componentId === undefined) {

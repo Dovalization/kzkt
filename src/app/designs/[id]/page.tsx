@@ -14,7 +14,7 @@ import { Workspace } from "@/components/canvas/workspace";
 import { currentUser } from "@/shared/infra/auth";
 import { getDesign, getDesignAccess } from "@/storage/design/designs";
 import { historyWindow } from "@/storage/design/history";
-import { designRoleFor } from "@/storage/design/permissions";
+import { designRole } from "@/storage/design/permissions";
 
 import type { Metadata } from "next";
 
@@ -63,7 +63,7 @@ export default async function DesignPage({ params }: DesignPageProps) {
   // `where` cannot tell you, since a viewer and an editor pass it the same
   // way.
   const access = await getDesignAccess(id);
-  const role = access && designRoleFor(userId, access, access.collaborators);
+  const role = access && designRole(userId, access, access.collaborators);
   if (!access || !role) notFound();
 
   // Authorship is withheld below `editor` in the QUERY, not in the component:

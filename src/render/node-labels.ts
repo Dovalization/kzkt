@@ -1,6 +1,6 @@
 import { Text } from "pixi.js";
 
-import { bodyRowsFor, ROWS } from "@/board/node-figures";
+import { bodyRows, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-frame";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
@@ -68,7 +68,7 @@ const buildLabels = (): NodeLabels => {
      *
      * Set at BUILD time rather than per frame, which is only possible because row zero is
      * always `replicas` — the same fixed-slot guarantee `stepperLayout` depends on for
-     * stable picking. If `bodyRowsFor` ever packs something else into slot zero, this
+     * stable picking. If `bodyRows` ever packs something else into slot zero, this
      * bolds the wrong word and nothing will complain.
      */
     rows: Array.from({ length: ROWS }, (_, index) => ({
@@ -208,7 +208,7 @@ export const renderLabels = (
      * index and both left holes — a client's suppressed `usage` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
-    const rows = bodyRowsFor(state, renderable.component?.archetype);
+    const rows = bodyRows(state, renderable.component?.archetype);
 
     labels.rows.forEach(({ label, value }, index) => {
       const slot = layout.rows[index];

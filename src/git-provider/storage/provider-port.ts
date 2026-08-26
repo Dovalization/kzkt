@@ -20,7 +20,7 @@ import type { GitProviderPort } from "@/git-provider/port";
  * a port built on it would fail on its first call with a 401 nobody could
  * explain.
  */
-export const gitProviderFor = (connection: GitProviderConnection): GitProviderPort | undefined => {
+export const gitProviderPort = (connection: GitProviderConnection): GitProviderPort | undefined => {
   if (connection.credential.status !== "active") return undefined;
   if (connection.gitProvider !== "github") return undefined;
 

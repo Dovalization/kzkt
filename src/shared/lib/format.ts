@@ -231,7 +231,7 @@ export const formatRps = (rps: number): string => {
  * A label as it is shown, which is sentence case.
  *
  * Applied at DISPLAY rather than stored capitalised, because these strings are also keys:
- * `FIGURE_GLYPH` and `BADGE_ICON` are looked up by label, and `statusBadgesFor` compares
+ * `FIGURE_GLYPH` and `BADGE_ICON` are looked up by label, and `statusBadges` compares
  * one against `"queued"` to keep a source from claiming a queue. Capitalising the source
  * would have to change all three in step, and the first one missed fails silently — a
  * figure that simply has no glyph.

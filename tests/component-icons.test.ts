@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { TYPE_ICON } from "@/components/ui/icons";
 import { TYPE_ICON_GEOMETRY } from "@/render/type-icons";
-import { ARCHETYPE_ICON, typeIconNameFor } from "@/shared/lib/component-icons";
+import { ARCHETYPE_ICON, typeIconName } from "@/shared/lib/component-icons";
 
 /**
  * The board and the frame draw the same marks.
@@ -40,13 +40,13 @@ describe("the component icon bindings", () => {
       // The registry's `icon` is a free string, so this is the check that a
       // component naming one nobody recognises still falls back to its
       // archetype rather than to nothing.
-      const name = typeIconNameFor(component);
+      const name = typeIconName(component);
       expect(TYPE_ICON[name], `${component.id} has no mark`).toBeDefined();
     });
   });
 
   it("falls back to the archetype when the icon field names nothing", () => {
-    const name = typeIconNameFor({ icon: "elasticsearch", archetype: "datastore" });
+    const name = typeIconName({ icon: "elasticsearch", archetype: "datastore" });
 
     expect(name).toBe(ARCHETYPE_ICON.datastore);
   });

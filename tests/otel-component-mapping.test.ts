@@ -1,4 +1,4 @@
-import { dependencyMappingFor } from "kzkt/design/otel-import/component-mapping";
+import { dependencyMapping } from "kzkt/design/otel-import/component-mapping";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -10,57 +10,57 @@ import { describe, expect, it } from "vitest";
  * recognize."
  */
 
-describe("dependencyMappingFor", () => {
+describe("dependencyMapping", () => {
   it("maps a recognized relational db.system to storage.sql", () => {
-    expect(dependencyMappingFor({ "db.system": "postgresql" })).toEqual({
+    expect(dependencyMapping({ "db.system": "postgresql" })).toEqual({
       system: "postgresql",
       componentId: "storage.sql",
     });
-    expect(dependencyMappingFor({ "db.system": "mysql" })).toMatchObject({
+    expect(dependencyMapping({ "db.system": "mysql" })).toMatchObject({
       componentId: "storage.sql",
     });
   });
 
   it("maps a recognized document/wide-column db.system to storage.nosql", () => {
-    expect(dependencyMappingFor({ "db.system": "mongodb" })).toMatchObject({
+    expect(dependencyMapping({ "db.system": "mongodb" })).toMatchObject({
       componentId: "storage.nosql",
     });
   });
 
   it("maps a recognized search-index db.system to storage.search, not storage.nosql", () => {
-    expect(dependencyMappingFor({ "db.system": "elasticsearch" })).toMatchObject({
+    expect(dependencyMapping({ "db.system": "elasticsearch" })).toMatchObject({
       componentId: "storage.search",
     });
-    expect(dependencyMappingFor({ "db.system.name": "opensearch" })).toMatchObject({
+    expect(dependencyMapping({ "db.system.name": "opensearch" })).toMatchObject({
       componentId: "storage.search",
     });
   });
 
   it("maps redis as a db.system, not a messaging.system", () => {
-    expect(dependencyMappingFor({ "db.system": "redis" })).toEqual({
+    expect(dependencyMapping({ "db.system": "redis" })).toEqual({
       system: "redis",
       componentId: "cache.redis",
     });
   });
 
   it("maps a recognized messaging.system to a queue or a stream", () => {
-    expect(dependencyMappingFor({ "messaging.system": "kafka" })).toMatchObject({
+    expect(dependencyMapping({ "messaging.system": "kafka" })).toMatchObject({
       componentId: "stream.log",
     });
-    expect(dependencyMappingFor({ "messaging.system": "rabbitmq" })).toMatchObject({
+    expect(dependencyMapping({ "messaging.system": "rabbitmq" })).toMatchObject({
       componentId: "queue.broker",
     });
   });
 
   it("reports an unrecognized db.system rather than guessing", () => {
-    expect(dependencyMappingFor({ "db.system": "some-future-database" })).toEqual({
+    expect(dependencyMapping({ "db.system": "some-future-database" })).toEqual({
       system: "some-future-database",
       componentId: undefined,
     });
   });
 
   it("reports an unrecognized messaging.system rather than guessing", () => {
-    expect(dependencyMappingFor({ "messaging.system": "some-future-broker" })).toEqual({
+    expect(dependencyMapping({ "messaging.system": "some-future-broker" })).toEqual({
       system: "some-future-broker",
       componentId: undefined,
     });
@@ -69,15 +69,15 @@ describe("dependencyMappingFor", () => {
   it("is undefined for a span that names no dependency at all", () => {
     // Not reportable — nothing here ever claimed to place a node for a plain
     // service-to-service span.
-    expect(dependencyMappingFor({})).toBeUndefined();
-    expect(dependencyMappingFor({ "http.method": "GET" })).toBeUndefined();
+    expect(dependencyMapping({})).toBeUndefined();
+    expect(dependencyMapping({ "http.method": "GET" })).toBeUndefined();
   });
 
   it("prefers db.system when a span somehow carries both a database and a messaging system", () => {
     // Not a real span shape in practice, but the precedence should still be
     // deterministic rather than accidental.
     expect(
-      dependencyMappingFor({ "db.system": "postgresql", "messaging.system": "kafka" }),
+      dependencyMapping({ "db.system": "postgresql", "messaging.system": "kafka" }),
     ).toMatchObject({ system: "postgresql" });
   });
 
@@ -90,7 +90,7 @@ describe("dependencyMappingFor", () => {
     // read rather than assuming every export already speaks the new name.
 
     it("reads the current db.system.name attribute directly", () => {
-      expect(dependencyMappingFor({ "db.system.name": "postgresql" })).toEqual({
+      expect(dependencyMapping({ "db.system.name": "postgresql" })).toEqual({
         system: "postgresql",
         componentId: "storage.sql",
       });
@@ -98,22 +98,22 @@ describe("dependencyMappingFor", () => {
 
     it("prefers db.system.name over the deprecated db.system when both are present", () => {
       expect(
-        dependencyMappingFor({ "db.system.name": "postgresql", "db.system": "some-legacy-value" }),
+        dependencyMapping({ "db.system.name": "postgresql", "db.system": "some-legacy-value" }),
       ).toMatchObject({ system: "postgresql" });
     });
 
     it("recognizes both the old and current spelling for a renamed vendor", () => {
-      expect(dependencyMappingFor({ "db.system": "oracle" })).toMatchObject({
+      expect(dependencyMapping({ "db.system": "oracle" })).toMatchObject({
         componentId: "storage.sql",
       });
-      expect(dependencyMappingFor({ "db.system.name": "oracle.db" })).toMatchObject({
+      expect(dependencyMapping({ "db.system.name": "oracle.db" })).toMatchObject({
         componentId: "storage.sql",
       });
 
-      expect(dependencyMappingFor({ "db.system": "dynamodb" })).toMatchObject({
+      expect(dependencyMapping({ "db.system": "dynamodb" })).toMatchObject({
         componentId: "storage.nosql",
       });
-      expect(dependencyMappingFor({ "db.system.name": "aws.dynamodb" })).toMatchObject({
+      expect(dependencyMapping({ "db.system.name": "aws.dynamodb" })).toMatchObject({
         componentId: "storage.nosql",
       });
     });
@@ -122,19 +122,19 @@ describe("dependencyMappingFor", () => {
       // `mssql` was never the value renamed FROM by the migration guide, but
       // it's the name most existing dashboards and older instrumentation
       // still use — both are recognized as storage.sql.
-      expect(dependencyMappingFor({ "db.system": "mssql" })).toMatchObject({
+      expect(dependencyMapping({ "db.system": "mssql" })).toMatchObject({
         componentId: "storage.sql",
       });
-      expect(dependencyMappingFor({ "db.system.name": "microsoft.sql_server" })).toMatchObject({
+      expect(dependencyMapping({ "db.system.name": "microsoft.sql_server" })).toMatchObject({
         componentId: "storage.sql",
       });
     });
 
     it("recognizes CosmosDB under both its old and current name", () => {
-      expect(dependencyMappingFor({ "db.system": "cosmosdb" })).toMatchObject({
+      expect(dependencyMapping({ "db.system": "cosmosdb" })).toMatchObject({
         componentId: "storage.nosql",
       });
-      expect(dependencyMappingFor({ "db.system.name": "azure.cosmosdb" })).toMatchObject({
+      expect(dependencyMapping({ "db.system.name": "azure.cosmosdb" })).toMatchObject({
         componentId: "storage.nosql",
       });
     });

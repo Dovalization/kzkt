@@ -3,8 +3,8 @@ import { Application, Container, Graphics } from "pixi.js";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
-import { statusBadgeGroupsFor } from "@/board/node-badges";
-import { bodyRowsFor } from "@/board/node-figures";
+import { statusBadgeGroups } from "@/board/node-badges";
+import { bodyRows } from "@/board/node-figures";
 import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
@@ -33,8 +33,8 @@ import {
   findingIcon,
   type PooledIcon,
   renderIcons,
-  rowIconFor,
-  statusBadgeIconFor,
+  rowIcon,
+  statusBadgeIcon,
   typeIconFor,
 } from "./type-icons";
 
@@ -110,7 +110,7 @@ export interface BoardViewState {
    * The worst finding naming each NODE, for its badge row.
    *
    * The finding itself rather than a flag, because the badge carries its title
-   * and its message into the hover — `statusBadgesFor` folds it into the same
+   * and its message into the hover — `statusBadges` folds it into the same
    * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
    */
   nodeFindings: ReadonlyMap<string, Finding>;
@@ -356,7 +356,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * One pool for the whole row rather than one per badge, keyed by index — a node with
      * four badges and one with one share the pool and the eviction pass drops whichever
-     * slots stopped being wanted. `statusBadgesFor` is the same function the discs
+     * slots stopped being wanted. `statusBadges` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
     renderIcons(stageFor, badgePool, renderables, (renderable) => {
@@ -365,14 +365,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
       );
 
-      const groups = statusBadgeGroupsFor(renderable.state, loop.nodeFindings.get(renderable.id));
+      const groups = statusBadgeGroups(renderable.state, loop.nodeFindings.get(renderable.id));
       const sizes = groups.map((group) => group.badges.length);
 
       // The icon stays PER BADGE even though the colour is per group: the run
       // says how bad, and the shapes inside it say which three things.
       return groups.flatMap((group, groupIndex) =>
         group.badges.flatMap((badge, indexInGroup) => {
-          const icon = statusBadgeIconFor(badge);
+          const icon = statusBadgeIcon(badge);
           if (!icon) return [];
 
           return [
@@ -394,7 +394,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * `edgeBadges` is the same function `renderEdges` placed the discs from, so an
      * icon cannot land beside a disc instead of inside it — the same guarantee
-     * `statusBadgesFor` gives the badge row above. `badge.severity ?? "info"` is a
+     * `statusBadges` gives the badge row above. `badge.severity ?? "info"` is a
      * defensive fallback, not a real case: `edgeBadges` only ever sets it
      * alongside `kind === "finding"`, and this branch never runs otherwise.
      *
@@ -422,24 +422,22 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * Its own pool, because a node draws up to five of these and the two pools above
      * draw one each — a shared pool would evict a body icon whenever the type icon for
-     * the same node changed. The rows come from `bodyRowsFor`, the same function the
+     * the same node changed. The rows come from `bodyRows`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
     renderIcons(stageFor, rowIconPool, renderables, (renderable) => {
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
-      return bodyRowsFor(renderable.state, renderable.component?.archetype).flatMap(
-        (row, index) => {
-          const slot = layout.rows[index];
-          const icon = rowIconFor(row);
-          if (!slot || !icon) return [];
+      return bodyRows(renderable.state, renderable.component?.archetype).flatMap((row, index) => {
+        const slot = layout.rows[index];
+        const icon = rowIcon(row);
+        if (!slot || !icon) return [];
 
-          return [
-            { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
-          ];
-        },
-      );
+        return [
+          { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
+        ];
+      });
     });
     renderLabels(stageFor, labelPool, projector, renderables);
     renderOverlay(
