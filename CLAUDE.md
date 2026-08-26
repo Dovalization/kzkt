@@ -232,6 +232,12 @@ disagreement, it's rework.
   ref rather than in config — ref names take the characters branch names do, and `writeRef`
   will hold an oid the repository does not have. `docs/MILESTONE-33.md`
 
+  **It also needs a `Buffer`, which only Next supplies.** The client build polyfills one, so
+  the app has always worked; Storybook's Vite does not, and the failure is silent — the
+  working copy throws on its first write and the binding reports it the way it reports a full
+  disk. `buffer` is a devDependency and `.storybook/preview.tsx` assigns the global, the same
+  shape `stubs/prisma.ts` exists for.
+
 - **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
   serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
   A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced

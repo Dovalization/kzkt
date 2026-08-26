@@ -131,17 +131,27 @@ export function BottomPanel() {
       className="bottom-panel flex flex-col border-t border-border bg-card"
       aria-label="Issues and timeline"
     >
-      <div className="flex items-stretch border-b border-border" role="tablist">
-        {tabs.map((tab) => (
-          <TabButton
-            key={tab.id}
-            tab={tab}
-            isActive={tab.id === activeId}
-            onSelect={() => {
-              select(tab.id);
-            }}
-          />
-        ))}
+      {/*
+        The tab strip and the tablist are not the same element.
+
+        `role="tablist"` may contain nothing but tabs, and the collapse control
+        sat inside it — a violation nothing had caught, because no story mounted
+        this panel until the status bar's did. The strip is the row; the tablist
+        is the tabs within it. `docs/MILESTONE-33.md`
+      */}
+      <div className="flex items-stretch border-b border-border">
+        <div className="flex items-stretch" role="tablist">
+          {tabs.map((tab) => (
+            <TabButton
+              key={tab.id}
+              tab={tab}
+              isActive={tab.id === activeId}
+              onSelect={() => {
+                select(tab.id);
+              }}
+            />
+          ))}
+        </div>
 
         {/*
           Chrome for the container rather than content, which is the one thing

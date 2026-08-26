@@ -37,6 +37,35 @@ Verified end to end: a commit retried after a failed push lands; a commit on `sa
 creates that branch on GitHub, one ahead of `main`, under the message that was written; `main`
 stays where it was.
 
+**The repository state moved to a status bar along the bottom (2026-08-26)**, which is an
+editor's, borrowed because the things it carries are the same things one carries. It replaced
+a sentence in the header, and the sentence said less: "Only on this device" is seven states
+under one label, so the two axes Phase 32 split apart arrived back at the reader fused — a
+design with uncommitted edits AND an unpushed commit read as "Uncommitted", with the unpushed
+commit invisible behind it. `main*` and `↑1` are two marks for two facts, in less space, and
+the words come back only for the states `needsAttention` already names. The design's file name
+is gone with it: it named the one thing on screen that was never in question.
+
+**Covering it with stories found three more things**, which is the argument for the convention:
+
+- **The bottom panel's collapse control sat inside `role="tablist"`**, which may contain
+  nothing but tabs. Axe had never seen it, because no story had ever mounted the panel.
+- **`isomorphic-git` needs a `Buffer` and Storybook's Vite does not supply one.** Next's client
+  build does, so the app has always worked; under Vite the working copy threw on its first
+  write, the binding caught it the way it catches a full disk, and the bar said "cannot reach
+  the repository". A story asserting a `*` on the branch then PASSED — the tree was dirty
+  because the repository was half created, not because anything had been edited. That is a
+  story passing for the wrong reason, and it is what the assertion added beside it now
+  forbids. `buffer` is a devDependency and `preview.tsx` assigns the global.
+- **A failed push showed the reason and not the amount.** The count and the words were one
+  item, so "Cannot reach the repository" appeared with nothing saying how much work it was
+  about. Two items now, because they answer two questions — and the reason is on the item's
+  `title`, the way an editor carries the detail.
+
+The generic "could not write to this browser's storage" now carries what actually went wrong.
+It was the same sentence for a quota, a revoked database and a bug in this code, and the one
+time it fired that sentence was all there was to go on.
+
 ## Why this exists — four things Phase 32 left half-connected
 
 Phase 32 shipped local branches, and shipped push as the tail of `commit()`. The two were
@@ -391,8 +420,28 @@ special-cases the absence of a remote except push.
   wrong one for somebody who just wants their designs.
 - **Whether OPFS should replace LightningFS.** Carried forward from Phase 32, unchanged:
   measure first. Several repositories is the first workload that would show it.
-- **What a working copy made before push tracking should do.** Answered by accident and worth
-  ratifying: one with a clean tree self-heals, because reconciling on open finds no recorded
-  sha, treats the branch as moved, and fast-forwards. One with local work cannot push and says
-  so, offering the bundle. No migration was written, and the question is whether that is the
-  right answer or merely the one that fell out.
+- ~~**What a working copy made before push tracking should do.**~~ — **answered 2026-08-26:
+  pair it when the content still matches, and only then.** What fell out was: a clean tree
+  self-heals, because reconciling on open finds no recorded sha, treats the branch as moved and
+  fast-forwards; one with local work cannot push, and the bundle is the way out. The first half
+  is right. The second is righter than it looks and still not right enough.
+
+  **There is a real test available, and it is not a guess.** The old code wrote
+  `refs/remotes/origin/<branch>` at the moment it snapshotted the remote's files, so that
+  commit's CONTENT is what the remote held then. Compare it against what the remote holds now —
+  the page already carries those bytes. If they match, the remote has not moved since, and
+  `home.headSha` is a correct partner for that base.
+
+  **Correct by the pair's own definition**, which is what makes this sound rather than
+  convenient: `markPushed` records "the local commit whose content the remote has", and nothing
+  in this product compares shas across that boundary. Content equality is exactly the
+  relationship the pair asserts, so establishing it by content is not a weaker version of the
+  test — it is the test.
+
+  When the content does NOT match, the remote moved while this copy had work, which is the
+  diverged case the phase already answers: start a branch, and the bundle behind that. So the
+  stuck state stops being "your copy predates a feature" and becomes "your branch and the
+  remote have both moved", which is a thing that is actually true and that Phase 39 is for.
+
+  **Not built.** It is a dozen lines in `reconcile` and belongs with step 2's work rather than
+  as a patch on top of a verified step 1. Recorded so it is not re-asked from scratch.

@@ -169,9 +169,16 @@ export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
  * Its presence is what switches the save path and what makes `useRepositoryBinding`
  * answer at all — invariant 12's interim clause says a design has exactly one
  * home, so this is the OTHER one. A story mounted with it gets the commit path,
- * including the indicator that only exists there.
+ * including the status bar that only exists there.
+ *
+ * **`workspaceId` is a parameter because a working copy is REAL and durable.**
+ * It is a git repository in IndexedDB, so a story that edits or commits leaves
+ * that state behind for whatever mounts next — and stories in this suite run in
+ * one browser, in file order. Sharing one name is fine while every story only
+ * reads; the moment one writes, it needs its own. Naming it after the story is
+ * what keeps `Clean` clean when `Unpushed` has just committed.
  */
-export const repositoryDesignScene = (): CanvasScene => {
+export const repositoryDesignScene = (workspaceId = "story"): CanvasScene => {
   const scene = designScene();
   if (scene.name !== "design") throw new Error("designScene should be a design");
 
@@ -190,7 +197,7 @@ export const repositoryDesignScene = (): CanvasScene => {
         // clean — a hand-written literal would drift from the fixture and show
         // a diff the story never made.
         text: toDesignText(toDesignDocument(scene.design.design, scene.design.workload)),
-        workspaceId: "story",
+        workspaceId,
         author: { name: "Ada Lovelace", email: "ada@example.com" },
       },
     },

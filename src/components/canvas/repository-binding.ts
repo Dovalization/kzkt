@@ -315,10 +315,21 @@ export const bindRepository = (
    */
   const queue = { tail: Promise.resolve() };
   const enqueue = (work: () => Promise<void>): Promise<void> => {
-    queue.tail = queue.tail.then(work).catch(() => {
-      // Swallowed on purpose: throwing here breaks the chain for every LATER
-      // write, and the previous file is still intact either way.
-      publish({ lastPush: "unreachable", failure: "Could not write to this browser's storage." });
+    queue.tail = queue.tail.then(work).catch((error: unknown) => {
+      /*
+       * Swallowed on purpose: throwing here breaks the chain for every LATER
+       * write, and the previous file is still intact either way.
+       *
+       * **The reason travels with it.** It said only "could not write to this
+       * browser's storage", which is the same sentence for a quota, a revoked
+       * database and a bug in this code — and the one time it fired, that
+       * sentence was all anybody had to go on.
+       */
+      const said = error instanceof Error ? error.message : String(error);
+      publish({
+        lastPush: "unreachable",
+        failure: `Could not write to this browser's storage: ${said}`,
+      });
     });
     return queue.tail;
   };

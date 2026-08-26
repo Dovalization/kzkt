@@ -7,18 +7,23 @@ import { canvasHarness, designScene, repositoryDesignScene } from "./harness";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * Where a design stands with its repository, and the button that settles it.
+ * Where a design stands with its repository, and the controls that settle it.
  *
- * **This is what pays for a thirty-second commit window.** `docs/MILESTONE-31.md`
- * sets the auto-commit debounce there, which means up to half a minute of work
- * exists only in the tab — a sixty-fold increase on the Postgres path's half a
- * second. At that window an indicator is not decoration: without one, the way
- * to find out whether your work is safe is to reload and see.
+ * **The thirty-second commit window this used to justify is gone.** Phase 31
+ * committed on a debounce because there was no disk, so the indicator existed to
+ * answer "is my work safe yet" — Phase 32 gave it a working tree and deleted the
+ * timer, and Phase 33 moved what is left into a status bar along the bottom.
+ * `docs/MILESTONE-33.md`
  *
- * The states themselves are decided by `toLocalRepositoryState`, which is pure and
- * exhausted in `tests/git-provider-write.test.ts`. What these stories cover is
- * the half a unit test cannot: that the control renders, that it opens, and
- * that it is **absent entirely** for a design living in Postgres.
+ * What it answers now is two questions rather than one: whether the tree matches
+ * its last commit (`main*`), and whether the commits have travelled (`↑1`). The
+ * states behind them are decided by `toLocalRepositoryState`, which is pure and
+ * exhausted in `tests/workspace/local-repository-state.test.ts`.
+ *
+ * These stories cover the popover — the thing this component still owns that
+ * `StatusBar.stories.tsx` does not: that it opens, that it names the branch a
+ * commit will land on, and that it is **absent entirely** for a design living in
+ * Postgres.
  */
 const meta = {
   title: "Canvas/RepositoryIndicator",
@@ -39,9 +44,9 @@ type Story = StoryObj<typeof meta>;
 /**
  * Nothing pending: the working tree is the last commit, and the remote has it.
  *
- * `uncommitted` is the state that does NOT take a colour — it is the ordinary
- * condition of editing and the work is on a disk, and an indicator lit through
- * most of a session is one nobody reads when it finally means something.
+ * The branch alone, with no `*` and no arrow — everything here is silent until
+ * it has something to say, which is `docs/DESIGN.md`'s rule about advisories
+ * applied to the frame.
  */
 export const Saved: Story = {
   play: async ({ canvas }) => {
@@ -50,7 +55,7 @@ export const Saved: Story = {
 };
 
 /**
- * Committing, which is now the only way a commit happens.
+ * Committing, which is the only way a commit happens.
  *
  * Phase 31 called this a checkpoint because it was the escape hatch from a
  * thirty-second debounce — a way to say "make this durable" without waiting.

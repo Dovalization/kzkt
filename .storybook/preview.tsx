@@ -1,7 +1,27 @@
 import "../src/app/globals.css";
 
+import { Buffer } from "buffer";
+
 import { fontVariables } from "../src/app/fonts";
 import { releaseHeldCalls, stubControl } from "../src/stories/stub-control";
+
+/**
+ * `Buffer`, because `isomorphic-git` reaches for it and Vite does not put one
+ * there.
+ *
+ * Next's client build supplies the polyfill, so the app has always worked and
+ * nothing noticed. Storybook's Vite does not, and the failure was not a build
+ * error: the working copy simply threw `Buffer is not defined` on its first
+ * write, the binding caught it the way it catches a full disk, and the status
+ * bar said "cannot reach the repository". A story asserting a `*` on the
+ * branch then PASSED — the tree was dirty because the repository was half
+ * created, not because anything had been edited.
+ *
+ * The same shape `stubs/prisma.ts` exists for: a module that is fine in Next
+ * and absent under another bundler. Assigned unconditionally rather than with
+ * `??=`, so a partial global from some other polyfill cannot win.
+ */
+(globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
 
 import type { Preview } from "@storybook/nextjs-vite";
 

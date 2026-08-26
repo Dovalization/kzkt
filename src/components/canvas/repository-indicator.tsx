@@ -123,6 +123,8 @@ interface TravelStateProps {
   unpushed: number;
   isPushing: boolean;
   onPush: () => void;
+  /** What went wrong, in the provider's own words. Shown on hover. */
+  failure: string | undefined;
 }
 
 export function RepositoryIndicator() {
@@ -243,7 +245,13 @@ export function RepositoryIndicator() {
         </span>
       </PopoverTrigger>
 
-      <TravelState state={state} unpushed={unpushed} onPush={onPush} isPushing={isPushing} />
+      <TravelState
+        state={state}
+        unpushed={unpushed}
+        onPush={onPush}
+        isPushing={isPushing}
+        failure={failure}
+      />
 
       {/* Named for the same reason `legend-popover` is: Base UI renders a
           `role="dialog"`, and axe fails one with no accessible name. Caught
@@ -436,16 +444,7 @@ export function RepositoryIndicator() {
  * The words come back for the two states somebody has to act on, and
  * `needsAttention` is where this codebase already decides which those are.
  */
-function TravelState({ state, unpushed, isPushing, onPush }: TravelStateProps) {
-  if (needsAttention(state)) {
-    return (
-      <StatusItem className={toneClass(state)} onClick={onPush} aria-label={LABEL[state]}>
-        <TriangleAlert aria-hidden className="size-3.5" />
-        {LABEL[state]}
-      </StatusItem>
-    );
-  }
-
+function TravelState({ state, unpushed, isPushing, onPush, failure }: TravelStateProps) {
   if (isPushing || state === "pushing") {
     return (
       <StatusItem className="text-muted-foreground">
@@ -455,25 +454,49 @@ function TravelState({ state, unpushed, isPushing, onPush }: TravelStateProps) {
     );
   }
 
-  if (state === "behind") {
-    return (
-      <StatusItem className={toneClass(state)} aria-label="The branch moved on the remote">
-        <ArrowDown aria-hidden className="size-3.5" />
-      </StatusItem>
-    );
-  }
-
-  if (unpushed === 0) return null;
-
   return (
-    <StatusItem
-      onClick={onPush}
-      className={toneClass(state)}
-      aria-label={`Push ${unpushed.toString()} ${unpushed === 1 ? "commit" : "commits"}`}
-    >
-      <ArrowUp aria-hidden className="size-3.5" />
-      {unpushed}
-    </StatusItem>
+    <>
+      {/*
+        How much is here, and — separately — why it has not left.
+
+        **Both, when both are true.** A push that fails leaves commits stranded
+        AND a reason, and showing only the reason answers "what went wrong"
+        while hiding "how much of my work is this about". They were one item
+        until a story made the difference visible: after a failed push the bar
+        said "Cannot reach the repository" and nothing said `1`.
+      */}
+      {unpushed > 0 && (
+        <StatusItem
+          onClick={onPush}
+          className={toneClass(state)}
+          aria-label={`Push ${unpushed.toString()} ${unpushed === 1 ? "commit" : "commits"}`}
+        >
+          <ArrowUp aria-hidden className="size-3.5" />
+          {unpushed}
+        </StatusItem>
+      )}
+
+      {state === "behind" && (
+        <StatusItem className={toneClass(state)} aria-label="The branch moved on the remote">
+          <ArrowDown aria-hidden className="size-3.5" />
+        </StatusItem>
+      )}
+
+      {needsAttention(state) && (
+        <StatusItem
+          className={toneClass(state)}
+          onClick={onPush}
+          aria-label={LABEL[state]}
+          // The detail on hover, the way an editor's status item carries it.
+          // The panel has it too, and this is the version you get without
+          // opening anything.
+          {...(failure === undefined ? {} : { title: failure })}
+        >
+          <TriangleAlert aria-hidden className="size-3.5" />
+          {LABEL[state]}
+        </StatusItem>
+      )}
+    </>
   );
 }
 
