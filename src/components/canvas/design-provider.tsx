@@ -175,6 +175,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     initialSnapshot(home?.headSha ?? "", home?.branch ?? "main"),
   );
   const binding = useRef<RepositoryBinding | null>(null);
+  /** Whether the last report said the branch had moved. See the bind below. */
+  const wasBehind = useRef(false);
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
@@ -222,12 +224,30 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
      * whether the head this refresh brought is one this client has not
      * committed against, which is exactly the `stale` it just recovered from.
      */
-    const movedElsewhere = repository
-      ? repository.headSha !== binding.current?.basedOn()
-      : (history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0) >
-        store.getState().persistedThrough;
+    /*
+     * A repository-backed design reconciles in GIT's terms, not the store's.
+     *
+     * The replay below is the Postgres recovery: the command log applied to a
+     * newer document. It worked for a repository too, and left git out of it —
+     * the tracking refs still pointed where the old remote had been, and the
+     * local commits were still counted as unpushed, so the store learned and
+     * the repository did not. `pull` is the same recovery expressed as what it
+     * is: a fetch this page already paid for, taken when there is nothing to
+     * lose and refused with a reason when there is.
+     */
+    if (repository) {
+      void binding.current?.pull({
+        sha: repository.headSha,
+        files: [{ path: repository.designPath, text: repository.text }],
+      });
+      return;
+    }
 
-    if (!movedElsewhere) return;
+    const hasMovedElsewhere =
+      (history?.entries.at(-1)?.logPosition ?? history?.basePosition ?? 0) >
+      store.getState().persistedThrough;
+
+    if (!hasMovedElsewhere) return;
 
     const { replayed, dropped } = store
       .getState()
@@ -240,10 +260,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // Silent when this client had nothing pending: a peer's edit arriving is
     // ordinary, and the relay delivers those without announcement all day. The
     // interruption is owed only when work of YOURS was at stake.
-    // The committer builds its next write on what arrived, and drops whatever
-    // refused before — the refusal was about a parent that is no longer ours.
-    if (repository) binding.current?.rebasedOnto(repository.headSha);
-
     if (dropped.length > 0) {
       toast.add({
         title: `${dropped.length === 1 ? "An edit" : `${dropped.length} edits`} could not be reapplied`,
@@ -303,7 +319,23 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     if (readOnly) return undefined;
 
     if (scene.name === "design" && scene.design.repository) {
-      const running = bindRepository(store, scene.design.repository, setRepositoryAt);
+      const running = bindRepository(store, scene.design.repository, (snapshot) => {
+        setRepositoryAt(snapshot);
+
+        /*
+         * `behind` means a write was refused because the branch moved, and a
+         * refresh is the fetch: the page resolves the branch again and hands
+         * the newer bytes down, where the effect above gives them to `pull`.
+         * It is the mechanism `docs/scoping/scope-repo-editing.md` §2.6 argued
+         * for — the failed write, not a poll and not a webhook.
+         *
+         * On the TRANSITION only. A pull that finds the copy diverged reports
+         * `behind` again, and refreshing on every report would refresh forever.
+         */
+        const isBehind = snapshot.state === "behind";
+        if (isBehind && !wasBehind.current) router.refresh();
+        wasBehind.current = isBehind;
+      });
       binding.current = running;
       return () => {
         binding.current = null;

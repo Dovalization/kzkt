@@ -127,10 +127,47 @@ export const openWorkingCopy = async (
     return await writeFile(workspaceId, id, file.path, file.text);
   }, Promise.resolve());
 
-  const oid = await commit(workspaceId, id, snapshotMessage(branch), SNAPSHOT_AUTHOR);
+  const oid = await commit(workspaceId, id, snapshotMessage(branch, remote.sha), SNAPSHOT_AUTHOR);
   if (oid !== undefined) await markPushed(workspaceId, id, branch, oid, remote.sha);
 
   return { created: true };
+};
+
+/**
+ * Take the remote's newer state, as a commit on this branch.
+ *
+ * **A fast-forward, and the caller has to have established that it is one.**
+ * This writes the remote's files straight over the working tree, so it is only
+ * correct where there is nothing to lose — a clean tree and no unpushed
+ * commits. `repository-binding.ts` is what asks; making the check here would
+ * put the policy in the storage layer and leave the caller unable to say WHY it
+ * refused, which is the useful half.
+ *
+ * The same snapshot shape as opening a working copy, because it is the same
+ * fact arriving later: this is what the remote holds, and it is not somebody's
+ * work. `undefined` when the remote's bytes are what the tree already had —
+ * there is no commit to make, which is git's own answer to a fetch that brings
+ * nothing new.
+ */
+export const fastForward = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+  remote: RemoteState,
+): Promise<string | undefined> => {
+  await remote.files.reduce(async (written, file) => {
+    await written;
+    return await writeFile(workspaceId, id, file.path, file.text);
+  }, Promise.resolve());
+
+  const oid = await commit(workspaceId, id, snapshotMessage(branch, remote.sha), SNAPSHOT_AUTHOR);
+  // The sha is recorded even with no commit to point at: the remote moved to a
+  // commit whose content we already had, and a push still has to build on it.
+  await (oid === undefined
+    ? writeRemoteSha(workspaceId, id, branch, remote.sha)
+    : markPushed(workspaceId, id, branch, oid, remote.sha));
+
+  return oid;
 };
 
 /**
@@ -140,9 +177,9 @@ export const openWorkingCopy = async (
  * did not make at the bottom of it. It has to explain itself there, because
  * that is the only place it will ever be read.
  */
-const snapshotMessage = (branch: string): string =>
+const snapshotMessage = (branch: string, sha: string): string =>
   [
-    `Snapshot of ${branch}`,
+    `Snapshot of ${branch} at ${sha.slice(0, 7)}`,
     "",
     "The state this design was opened at. KZKT wrote this commit, not a person —",
     "it is the base local edits are made against, rather than the repository's",

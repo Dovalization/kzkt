@@ -294,3 +294,115 @@ describe("reopening a design that has uncommitted work", () => {
     binding.stop();
   });
 });
+
+/**
+ * Taking the remote's newer state, in git's terms rather than the store's.
+ *
+ * The recovery this replaces did the same job for the DOCUMENT and left the
+ * repository out of it — the tracking refs still pointed where the old remote
+ * had been, and the local commits were still counted as unpushed. So these
+ * assert on what the working tree and the refs say, not only on what the board
+ * shows: the store learning was never the half that was missing.
+ */
+describe("when the remote has moved", () => {
+  beforeEach(() => {
+    pushCommits.mockReset();
+    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+  });
+
+  /** The same design under a different title, as the remote would hold it. */
+  const theirs = (store: ReturnType<typeof createDesignStore>): string => {
+    const { design, workload } = store.getState();
+    return toDesignText(toDesignDocument({ ...design, title: "Theirs" }, workload));
+  };
+
+  it("takes the remote's version when there is nothing here to lose", async () => {
+    const { store, binding, home } = await bound();
+
+    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(await readFile(home.workspaceId, workingCopyId(home), home.designPath)).toContain(
+      "Theirs",
+    );
+  });
+
+  it("leaves the tree alone when there are uncommitted edits, and says why", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: remote }] });
+
+    // A design is one file, so both sides changed the same thing. Overwriting
+    // is the one answer that loses work silently; the merge is Phase 39.
+    expect(store.getState().design.title).not.toBe("Theirs");
+    expect(seen.at(-1)?.state).toBe("behind");
+    expect(seen.at(-1)?.failure).toContain("Start a branch");
+  });
+
+  it("leaves the tree alone when a commit has not been pushed", async () => {
+    pushCommits.mockResolvedValue({
+      success: true,
+      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
+    });
+
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+
+    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: remote }] });
+
+    expect(store.getState().design.title).not.toBe("Theirs");
+    expect(seen.at(-1)?.state).toBe("behind");
+  });
+
+  it("does nothing while HEAD is on a branch the page is not about", async () => {
+    const { store, binding, home } = await bound();
+    await binding.startBranch("sale-prep");
+
+    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+
+    // A refresh resolves the DEFAULT branch. Rewriting these files to say what
+    // it holds would be the checkout nobody asked for.
+    expect(store.getState().design.title).not.toBe("Theirs");
+  });
+
+  it("records the remote's sha, so the next push builds on it", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled it to 4");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale after taking theirs");
+
+    // Defect 4: the store used to learn and the repository did not, so a push
+    // after a rebase still built on the commit the OLD remote had.
+    expect(pushCommits.mock.calls.at(-1)?.[2]).toBe("cccccc1");
+  });
+
+  it("takes it on reopen, without asking the provider for anything", async () => {
+    const first = await bound();
+    const remote = theirs(first.store);
+    first.binding.stop();
+
+    // A reload: the working copy survives, and the page carries the branch it
+    // just resolved — so the ordinary reopen-somewhere-else case costs nothing.
+    const reopened = createDesignStore(
+      createSeedDesign(() => crypto.randomUUID()),
+      createDefaultWorkload(first.nodeId),
+    );
+    const binding = bindRepository(
+      reopened,
+      { ...first.home, headSha: "cccccc1", text: remote },
+      () => undefined,
+    );
+    await binding.ready;
+
+    expect(reopened.getState().design.title).toBe("Theirs");
+    binding.stop();
+  });
+});

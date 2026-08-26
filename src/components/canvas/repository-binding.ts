@@ -19,10 +19,12 @@ import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
 import { countUnpushed, readUnpushed } from "@/workspace/storage/push";
 import {
+  fastForward,
   markPushed,
   openWorkingCopy,
   readRemoteBase,
   readRemoteSha,
+  type RemoteState,
 } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -116,10 +118,19 @@ export interface RepositoryBinding {
    * commit, so a push that failed could only be retried by inventing an edit.
    */
   push(): Promise<void>;
+  /**
+   * Take the remote's newer state, or say why it cannot be taken.
+   *
+   * **Replaces `rebasedOnto` for a repository-backed design.** That name
+   * described the Postgres recovery — the store replaying its command log onto
+   * a newer document — which worked and left git out of it entirely: the
+   * tracking refs still pointed where the old remote had been, and the local
+   * commits were still counted as unpushed. The store learned and the
+   * repository did not. `docs/MILESTONE-33.md`, defect 4.
+   */
+  pull(remote: RemoteState): Promise<void>;
   /** The message a commit dialog opens with, drafted from what was done. */
   draftMessage(): DraftMessage;
-  /** Adopt a head this client did not write — a refresh brought a newer one. */
-  rebasedOnto(sha: string): void;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
   basedOn(): string;
   /** Move to an existing branch, rewriting the working tree to match it. */
@@ -318,11 +329,22 @@ export const bindRepository = (
    * only ever seed a tree that does not exist yet, which is what
    * `openWorkingCopy` already did and the only thing it was ever for.
    */
+  /** The remote's branch as the page found it: the sha, and the bytes at it. */
+  const asRendered = (): RemoteState => ({
+    sha: home.headSha,
+    files: [{ path: designPath, text: home.text }],
+  });
+
   const ready = enqueue(async () => {
-    await openWorkingCopy(workspaceId, repositoryId, openedAt, {
-      sha: home.headSha,
-      files: [{ path: designPath, text: home.text }],
-    });
+    const { created } = await openWorkingCopy(workspaceId, repositoryId, openedAt, asRendered());
+
+    /*
+     * A copy that already existed may be behind. The page just resolved the
+     * branch and carries its bytes, so the ordinary case — reopening a design
+     * somebody changed elsewhere, with nothing local to lose — is answered
+     * here with no extra request at all.
+     */
+    if (!created) await reconcile(asRendered());
 
     /*
      * The parent for the next push comes off the REPOSITORY, not off the page.
@@ -432,6 +454,50 @@ export const bindRepository = (
     await refresh();
   };
 
+  /**
+   * Take the remote's newer state when there is nothing here to lose.
+   *
+   * **Three cases, and only one of them touches anything.** Up to date is the
+   * common one and is free. A fast-forward is the reopen-somewhere-else case:
+   * the tree is clean, nothing is unpushed, and the remote's bytes simply
+   * become the new base. Diverged is the one this phase deliberately does not
+   * try to solve — a design is one file, so both sides changed the same thing,
+   * and the honest answer is git's own: the push is refused, and the work
+   * belongs on a branch. Phase 39 is the merge. `docs/MILESTONE-33.md`
+   *
+   * **Only while HEAD is on the branch the page is about.** A refresh resolves
+   * the default branch; if somebody has moved to a local branch, what the
+   * default branch is doing is not this working tree's business, and rewriting
+   * their files to say so would be the checkout nobody asked for.
+   */
+  const reconcile = async (remote: RemoteState) => {
+    if (at.branch !== openedAt) return;
+    if (remote.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;
+
+    const [pending, mirrored, localHead] = await Promise.all([
+      changes(workspaceId, repositoryId),
+      readRemoteBase(workspaceId, repositoryId, openedAt),
+      head(workspaceId, repositoryId),
+    ]);
+
+    if (pending.length > 0 || (localHead !== undefined && localHead !== mirrored)) {
+      publish({
+        lastPush: "rejected",
+        basedOn: remote.sha,
+        failure: `${openedAt} moved on the remote and this copy has work of its own. Start a branch to keep it.`,
+      });
+      return;
+    }
+
+    await fastForward(workspaceId, repositoryId, openedAt, remote);
+
+    const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+    if (adopted) store.getState().load(adopted.design, adopted.workload);
+
+    publish({ basedOn: remote.sha, lastPush: undefined, failure: undefined });
+    await refresh();
+  };
+
   return {
     ready,
 
@@ -494,10 +560,9 @@ export const bindRepository = (
 
     basedOn: () => at.basedOn,
 
-    rebasedOnto(sha: string) {
-      // A refresh brought a document this client did not write. The next push
-      // is built on THAT, and whatever refused before is no longer the story.
-      publish({ basedOn: sha, lastPush: undefined, failure: undefined });
+    pull: async (remote) => {
+      await ready;
+      await enqueue(async () => await reconcile(remote));
     },
   };
 };

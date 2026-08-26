@@ -274,10 +274,19 @@ export function RepositoryIndicator() {
         {/* What the provider actually said, where somebody can read it. A
             failure that only says "cannot reach the repository" sends people to
             the server log; "Resource not accessible by integration" sends them
-            to the App's permissions, which is where the answer is. */}
-        {failure && (
-          <p className="text-sm leading-snug text-destructive">The last commit failed: {failure}</p>
-        )}
+            to the App's permissions, which is where the answer is.
+
+            `behind` is not a failure and does not read as one: the branch moved
+            and this copy has work of its own, which is an ordinary thing that
+            happens and has a remedy one button down. */}
+        {failure &&
+          (state === "behind" ? (
+            <p className="text-sm leading-snug text-muted-foreground">{failure}</p>
+          ) : (
+            <p className="text-sm leading-snug text-destructive">
+              The last commit failed: {failure}
+            </p>
+          ))}
 
         {/*
           Two fields, not one.
