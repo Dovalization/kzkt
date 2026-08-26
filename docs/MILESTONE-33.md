@@ -14,6 +14,29 @@ that is already live; the workspace surface and `scratch` add a surface that is 
 phase runs long, that is the seam to cut on, and the table in `docs/GIT-NATIVE.md` keeps one
 number either way.
 
+**Steps 0 and 1 built and verified 2026-08-26**, against a real GitHub repository rather than
+only against tests — the practice Phase 32 adopted, for the same reason. It found three more,
+each of them invisible to a green suite:
+
+- **Reconciling on open read the branch off the published snapshot.** On mount that still
+  holds the PAGE's value, because the first refresh has not run — so a working copy left on a
+  local branch would have had the default branch's files written over it and committed there.
+  Every test starts on the branch the page names, so none of them could see it.
+- **`isomorphic-git` silently drops a config write whose variable name contains a digit.** It
+  validates with `/^[A-Za-z][A-Za-z-]*$/` where real git allows `[A-Za-z][A-Za-z0-9-]*`. The
+  remote sha was keyed `kzkt.remote.<branch>`, so `main` was stored and `phase-33-branch-push`
+  was not, with no error at all: a branch with a number in its name could be committed to and
+  never pushed. It is a ref now, `refs/kzkt/remote/<branch>` — ref names take exactly the
+  characters branch names do, and `writeRef` will hold an oid this repository does not have.
+- **A push sent a target the Server Action refused.** One schema served both actions and
+  required `designPath`, which `pushCommits` never reads, so every push answered "that is not
+  a repository path" — about a field nothing looks at. The client test mocks the action and so
+  never meets its parser. The caller's target is typed now, making it a compile error.
+
+Verified end to end: a commit retried after a failed push lands; a commit on `sale-prep-2026`
+creates that branch on GitHub, one ahead of `main`, under the message that was written; `main`
+stays where it was.
+
 ## Why this exists — four things Phase 32 left half-connected
 
 Phase 32 shipped local branches, and shipped push as the tail of `commit()`. The two were
@@ -368,3 +391,8 @@ special-cases the absence of a remote except push.
   wrong one for somebody who just wants their designs.
 - **Whether OPFS should replace LightningFS.** Carried forward from Phase 32, unchanged:
   measure first. Several repositories is the first workload that would show it.
+- **What a working copy made before push tracking should do.** Answered by accident and worth
+  ratifying: one with a clean tree self-heals, because reconciling on open finds no recorded
+  sha, treats the branch as moved, and fast-forwards. One with local work cannot push and says
+  so, offering the bundle. No migration was written, and the question is whether that is the
+  right answer or merely the one that fell out.

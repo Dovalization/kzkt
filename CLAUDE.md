@@ -221,6 +221,17 @@ disagreement, it's rework.
   **`client-only` marks the browser side** the way `server-only` marks the other, and for
   the same reason — importing IndexedDB from a Server Component should be a build error
   rather than a crash at request time. `docs/MILESTONE-32.md`
+
+  **Two of its traps have cost real time here and are in no documentation.**
+  `statusMatrix` reads a file's oid out of the index whenever stats match, comparing mtime at
+  SECOND granularity with none of git's "racily clean" re-check — so two writes in one second
+  with same-LENGTH contents are invisible, which `replicas: 2` becoming `3` is exactly.
+  Nothing asks git what changed; `changes` hashes both sides. And **`setConfig` silently
+  discards a write whose variable name contains a digit** (`/^[A-Za-z][A-Za-z-]*$/`, where
+  real git allows `[A-Za-z][A-Za-z0-9-]*`), so anything keyed by a branch name belongs in a
+  ref rather than in config — ref names take the characters branch names do, and `writeRef`
+  will hold an oid the repository does not have. `docs/MILESTONE-33.md`
+
 - **The local backing service is Docker** — `compose.yaml`, `pnpm dev:up`. One Postgres
   serving three databases (`kzkt_dev`, `kzkt_test`, and a shadow for `prisma migrate dev`).
   A Redis sat beside it for Phase 17's room state and went with Phase 20. This replaced
