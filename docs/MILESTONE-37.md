@@ -5,7 +5,8 @@ never had.
 
 ## Status
 
-**Scoped 2026-08-26, narrowed the same day. Phase 35 is done, so this can start.**
+**Both steps closed 2026-08-26.** The Commits tab exists and a design that is not on this
+branch says so. The deferred half below is untouched and still scoped.
 
 **Narrowed to two steps, and the rest is deferred rather than dropped.** This was widened at
 its own gate from the arc's "the panel reads git" into a pass over every git surface — and that
@@ -240,7 +241,7 @@ records the deletion; this records why it comes back.
 **Two steps.** The first is the thing that is missing rather than untidy; the second is a defect
 found while verifying Phase 34.
 
-### Step 0 — the panel reads git
+### Step 0 — the panel reads git — **done**
 
 A **Commits** tab for a repository-backed design, reading `workspace/storage/history.ts` —
 message, author, when, short oid. Selecting one parses its blob and its parent's, diffs them
@@ -253,7 +254,7 @@ becomes reachable.
 says what it changed and what that did to the numbers. A Postgres design grows no tab it cannot
 fill.
 
-### Step 1 — the defect below
+### Step 1 — the defect below — **done**
 
 `readFile` returns `undefined` for an absent path, the way `readFileAt` already does, so "not on
 this branch" stops travelling as an exception through a catch that calls every throw a storage
@@ -342,6 +343,29 @@ bar.
 
 **Not the popover, the doors, or the surfaces pass.** All three are scoped above and deferred,
 with what would bring each back written beside it.
+
+## Answered while building, 2026-08-26
+
+**A commit with nothing before it shows its numbers and no delta.** A repository's first commit
+is not a change to anything, and rendering a whole design as additions buries the one useful
+reading — where the numbers started. It says so instead, and still solves.
+
+**No cache of its own is wanted.** `solve()` is memoised by input, so selecting a commit twice
+costs nothing and a second cache would be a second answer to a question already settled.
+
+## Two defects the build found
+
+**A panel keyed on `state` never re-read.** A repository opens `saved` and stays `saved` while
+its working copy is created, so the log was read once, empty, and never again. The binding
+publishes `head` now — `refresh` was already resolving it to decide what is unpushed. A story
+caught it.
+
+**A commit that predates the design left the panel on "Reading it…" for ever.** A repository
+holds many designs, so a blob can simply be absent, and the first version returned silently into
+a permanent loading state. `Reading` is three arms now — read, absent, unreadable — and the
+absent one says what is true. Found in a browser, on the repository Phase 34's migration merged.
+
+Both are the same family as Step 1's own defect: absence travelling as a non-answer.
 
 ## Open, to answer at the gate
 

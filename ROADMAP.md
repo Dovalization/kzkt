@@ -1565,8 +1565,11 @@ commits, opened and read on the board.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 
-**Scoped 2026-08-26, narrowed the same day; Phase 35 is done, so it can start.** Full breakdown
-in `docs/MILESTONE-37.md`.
+**Both steps closed 2026-08-26; the rest deferred.** Full breakdown in `docs/MILESTONE-37.md`.
+A repository-backed design has a Commits tab — message, author, when, short oid, and selecting
+one says what it changed and what that did to the numbers. And a design that is not on the branch
+HEAD is on says so, and offers the branches that hold it, instead of reporting a storage failure
+for a file that was read and was not there.
 
 **Two steps, and the rest deferred rather than dropped.** The Commits tab a repository-backed
 design has never had, and the defect that reports "could not write to this browser's storage"
