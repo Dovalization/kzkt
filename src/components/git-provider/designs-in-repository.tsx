@@ -58,7 +58,6 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
             ) : (
               <Link
                 href={sceneHref.repositoryDesign(
-                  repository.gitProvider,
                   repository.host,
                   repository.projectPath,
                   design.name,

@@ -116,11 +116,7 @@ export function RepositoryList({
       {repositories.map((summary) => (
         <li key={`${summary.repository.host}/${summary.repository.projectPath}`}>
           <Link
-            href={sceneHref.repository(
-              summary.repository.gitProvider,
-              summary.repository.host,
-              summary.repository.projectPath,
-            )}
+            href={sceneHref.repository(summary.repository.host, summary.repository.projectPath)}
             className="flex items-baseline gap-2 px-3 py-3 transition-colors hover:bg-accent/40"
           >
             <span className="text-sm text-muted-foreground">

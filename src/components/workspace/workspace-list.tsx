@@ -200,7 +200,7 @@ function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
 function DesignLink({ repository, design }: DesignLinkProps) {
   const { origin } = repository;
   const href = origin
-    ? sceneHref.repositoryDesign(origin.gitProvider, origin.host, origin.projectPath, design)
+    ? sceneHref.repositoryDesign(origin.host, origin.projectPath, design)
     : sceneHref.localDesign(repository.repository.id, design);
 
   return (

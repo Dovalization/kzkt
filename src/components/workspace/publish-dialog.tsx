@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 
 import { Upload } from "lucide-react";
 
-import { pushCommits } from "@/app/repositories/actions";
+import { listPublishTargets } from "@/app/designs/actions";
+import { pushCommits } from "@/app/designs/repository-actions";
 import { sceneHref } from "@/app/scenes";
-import { listPublishTargets } from "@/app/workspace/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +23,7 @@ import { describeCommitFailure } from "@/git-provider/port";
 import { cn } from "@/shared/utils/cn";
 import { readPublication, recordPublication } from "@/workspace/storage/publish";
 
-import type { PublishTarget, PublishTargets } from "@/app/workspace/actions";
+import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 
 /**
  * Giving a design that lives here somewhere to go.
@@ -167,9 +167,7 @@ export function PublishDialog({ workspaceId, repositoryId, design }: PublishDial
 
     // The design is an ordinary design in an ordinary repository now, and its
     // working copy is built the way every other one is — from the remote.
-    router.push(
-      sceneHref.repositoryDesign(target.gitProvider, target.host, target.projectPath, design),
-    );
+    router.push(sceneHref.repositoryDesign(target.host, target.projectPath, design));
   };
 
   return (

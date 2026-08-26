@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 
-import { FolderOpen, GitBranch, LogOut, Plug, Target } from "lucide-react";
+import { FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
@@ -73,14 +73,12 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
           <Target aria-hidden />
           Scenarios
         </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href={sceneHref.workspace()} />}>
+        {/* One entry, because since Phase 38 there is one place designs are:
+            what this browser holds and every host you can reach, at `/designs`.
+            "Repositories" was a second door to a page that has been folded in. */}
+        <DropdownMenuItem render={<Link href={sceneHref.designs()} />}>
           <FolderOpen aria-hidden />
-          Workspace
-        </DropdownMenuItem>
-
-        <DropdownMenuItem render={<Link href={sceneHref.repositories()} />}>
-          <GitBranch aria-hidden />
-          Repositories
+          Designs
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href={sceneHref.connections()} />}>
           <Plug aria-hidden />

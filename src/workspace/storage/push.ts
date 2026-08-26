@@ -12,7 +12,7 @@ type Git = Awaited<ReturnType<typeof git>>;
  *
  * **Reading only.** Nothing here talks to a provider — it cannot, because a
  * provider needs a credential and a credential lives on the server. This
- * answers what would be sent; `app/repositories/actions.ts` sends it.
+ * answers what would be sent; `app/designs/repository-actions.ts` sends it.
  *
  * **Push is replay, one remote commit per local commit.** `docs/MILESTONE-32.md`
  * settled that push goes through the provider's REST API rather than git's wire

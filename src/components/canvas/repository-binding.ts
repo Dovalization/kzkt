@@ -1,7 +1,7 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
-import { pushCommits } from "@/app/repositories/actions";
+import { pushCommits } from "@/app/designs/repository-actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
 import {
@@ -36,7 +36,7 @@ import {
   writeFile,
 } from "@/workspace/storage/working-tree";
 
-import type { PushTarget } from "@/app/repositories/actions";
+import type { PushTarget } from "@/app/designs/repository-actions";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { CommitResult } from "@/git-provider/port";

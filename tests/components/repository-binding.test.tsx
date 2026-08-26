@@ -8,7 +8,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const pushCommits = vi.fn();
-vi.mock("@/app/repositories/actions", () => ({
+vi.mock("@/app/designs/repository-actions", () => ({
   pushCommits: (...args: unknown[]) => pushCommits(...args),
 }));
 

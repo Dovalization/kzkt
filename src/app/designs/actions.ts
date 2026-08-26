@@ -12,7 +12,7 @@ import type { Result } from "@/shared/utils/result";
  *
  * **Everything the installation already grants, and nothing more.** A GitHub App
  * is installed on repositories the user chose, with `contents: write`, on a
- * consent screen that said so — which `app/repositories/actions.ts` records as
+ * consent screen that said so — which `app/designs/repository-actions.ts` records as
  * being a stronger designation than anything this app could ask for again. So
  * the list of places a design may go IS the list of repositories KZKT can read,
  * and there is no second permission step.

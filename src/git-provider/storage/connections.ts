@@ -57,3 +57,24 @@ export async function currentConnections(): Promise<GitProviderConnections> {
 export async function connectionByKey(key: string): Promise<GitProviderConnection | undefined> {
   return (await currentConnections())[key];
 }
+
+/**
+ * One connection by HOST, which is what a route carries since Phase 38.
+ *
+ * `/designs/repositories/github.com/owner/repo` names the server rather than
+ * the provider, because `github/github.com` is one fact written as two
+ * segments — and the address that results is the repository's own URL minus
+ * the scheme. The provider comes back from the connection.
+ *
+ * **A host serves one provider**, so this is a lookup rather than a choice.
+ * `connectionKey` keys on both because two connections can be the same provider
+ * on different servers; nothing makes two providers answer at one hostname.
+ *
+ * The host arrives from a URL, so it is data: `GitProviderHost` has already
+ * normalised it in `parseRepositoryAddress`, and comparing normalised to
+ * normalised is what stops `GitHub.com` missing a connection that exists.
+ */
+export async function connectionByHost(host: string): Promise<GitProviderConnection | undefined> {
+  const connections = await currentConnections();
+  return Object.values(connections).find((connection) => connection.host === host);
+}

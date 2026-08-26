@@ -17,12 +17,22 @@ export const metadata: Metadata = {
   title: "Design",
 };
 
-const Params = z.object({ repositoryId: z.string().min(1) });
-const Search = z.object({ design: z.string().min(1) });
+/**
+ * The design is path segments now, and needs no separator.
+ *
+ * The asymmetry with `/designs/repositories/<host>/<path>/-/<design>` is the
+ * point rather than an inconsistency: a repository id is exactly ONE segment,
+ * so nothing is ambiguous about where it stops and the design begins. The
+ * separator exists over there because a project path nests and this one cannot.
+ * `docs/MILESTONE-38.md`
+ */
+const Params = z.object({
+  repositoryId: z.string().min(1),
+  design: z.array(z.string().min(1)).min(1),
+});
 
 interface LocalDesignPageProps {
   params: Promise<z.input<typeof Params>>;
-  searchParams: Promise<z.input<typeof Search>>;
 }
 
 /**
@@ -38,19 +48,18 @@ interface LocalDesignPageProps {
  * workspace at all means signing in first. What Phase 9 removed was the
  * signed-out canvas, and this is not one.
  */
-export default async function LocalDesignPage({ params, searchParams }: LocalDesignPageProps) {
+export default async function LocalDesignPage({ params }: LocalDesignPageProps) {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
 
-  const parsedParams = Params.safeParse(await params);
-  const parsedSearch = Search.safeParse(await searchParams);
-  if (!parsedParams.success || !parsedSearch.success) notFound();
+  const parsed = Params.safeParse(await params);
+  if (!parsed.success) notFound();
 
   return (
     <LocalDesign
       workspaceId={session.user.id}
-      repositoryId={parsedParams.data.repositoryId}
-      design={parsedSearch.data.design}
+      repositoryId={parsed.data.repositoryId}
+      design={parsed.data.design.join("/")}
       author={{
         name: session.user.name ?? "KZKT user",
         email: session.user.email ?? "noreply@kzkt.dev",

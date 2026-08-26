@@ -62,7 +62,7 @@ export default async function MenuPage() {
           the card from leading to a 404.
         */}
         <StartCard
-          href={sceneHref.workspace()}
+          href={sceneHref.designs()}
           title="Designs"
           blurb="Start a new one, or open something you saved."
           icon={FolderOpen}
@@ -74,7 +74,7 @@ export default async function MenuPage() {
           icon={Target}
         />
         <StartCard
-          href="/import"
+          href={sceneHref.designImport()}
           title="Import"
           blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
           icon={Upload}

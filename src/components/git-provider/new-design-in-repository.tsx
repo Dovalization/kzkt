@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { toDesignName } from "kzkt/design/format/discover";
 
-import { createDesignInRepository } from "@/app/repositories/actions";
+import { createDesignInRepository } from "@/app/designs/repository-actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,7 +65,6 @@ export function NewDesignInRepository({ repository, branch }: NewDesignInReposit
       setIsOpen(false);
       router.push(
         sceneHref.repositoryDesign(
-          repository.gitProvider,
           repository.host,
           repository.projectPath,
           toDesignName(result.data.designPath),

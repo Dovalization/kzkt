@@ -47,8 +47,8 @@ export type Repository = z.infer<typeof Repository>;
  * One string for a set key or a cache key, and never for a URL.
  *
  * A colon is safe here and would need escaping in a path segment, which is why
- * the routes spell the three parts out instead — see
- * `src/app/repositories/`. Same shape as `connectionKey`, deliberately: two
+ * a URL spells the parts out instead — `designAddressSegments` below, and the
+ * route that consumes it. Same shape as `connectionKey`, deliberately: two
  * identifiers in one system that read differently are two things to learn.
  */
 export const repositoryKey = (repository: Repository): string =>
@@ -72,3 +72,101 @@ export const repositoryName = (repository: Repository): string =>
 /** The path with the last segment removed — the owner, or the group chain. */
 export const repositoryOwner = (repository: Repository): string =>
   repository.projectPath.split("/").slice(0, -1).join("/");
+
+/**
+ * The segment that separates a repository's path from what is inside it.
+ *
+ * **GitLab's, rather than one invented here.** `gitlab.com/group/project/-/blob/main/file`
+ * puts `/-/` at exactly this boundary and for exactly this reason: a project
+ * path nests arbitrarily, so a reader — human or router — needs a mark saying
+ * where it stopped. Borrowing the convention means the audience has read it
+ * before.
+ *
+ * The cost is GitLab's too: a repository whose last segment is literally `-`
+ * cannot be addressed, because the FIRST `-` wins. GitLab reserves the name for
+ * that reason and this does the same by consequence.
+ */
+export const ADDRESS_SEPARATOR = "-";
+
+/**
+ * Where a design lives, at one of three depths, as a union.
+ *
+ * ```
+ * github.com                                  a host
+ * github.com/Dovalization/test-kzkt-repo      a repository
+ * github.com/Dovalization/repo/-/systems/checkout   a design
+ * ```
+ *
+ * **A union rather than optional fields**, because two of the four
+ * combinations are nonsense — a design with no repository, a project path with
+ * no host — and a shape that cannot express them needs no test proving it
+ * rejects them.
+ *
+ * The provider is absent at every depth: it is derivable from the host, and
+ * `github/github.com` was one fact written as two segments. Resolving it is
+ * `connectionByHost`'s job, which is also where an unknown host becomes a 404.
+ */
+export type DesignAddress =
+  | { kind: "host"; host: string }
+  | { kind: "repository"; host: string; projectPath: string }
+  | { kind: "design"; host: string; projectPath: string; design: string };
+
+/**
+ * The inverse of `parseDesignAddress`, in segments rather than a string.
+ *
+ * Segments rather than a joined path so the two are EXACT inverses and a test
+ * can say so. Percent-encoding belongs to whoever builds the URL — `sceneHref`
+ * — because a parser is handed segments Next has already decoded, and a pair
+ * that encodes on one side and not the other cannot be round-tripped.
+ */
+export const designAddressSegments = (address: DesignAddress): string[] => {
+  if (address.kind === "host") return [address.host];
+  const repository = [address.host, ...address.projectPath.split("/")];
+  if (address.kind === "repository") return repository;
+  return [...repository, ADDRESS_SEPARATOR, ...address.design.split("/")];
+};
+
+/**
+ * Path segments back into an address, or nothing.
+ *
+ * **Nothing rather than a guess**, which is the whole point of it being a
+ * function with a test. A mis-split produces a plausible repository that is not
+ * the one asked for, and the reader has no way to tell — where a refusal
+ * becomes the 404 every unreachable repository already gets.
+ *
+ * `ProjectPath` and `GitProviderHost` do the validating, so this agrees with
+ * the rest of the codebase about what those are rather than holding a second
+ * opinion.
+ */
+export const parseDesignAddress = (segments: readonly string[]): DesignAddress | undefined => {
+  const [rawHost, ...rest] = segments;
+  const host = GitProviderHost.safeParse(rawHost);
+  if (!host.success) return undefined;
+
+  if (rest.length === 0) return { kind: "host", host: host.data };
+
+  const separator = rest.indexOf(ADDRESS_SEPARATOR);
+  const pathSegments = separator === -1 ? rest : rest.slice(0, separator);
+  const designSegments = separator === -1 ? [] : rest.slice(separator + 1);
+
+  const projectPath = ProjectPath.safeParse(pathSegments.join("/"));
+  if (!projectPath.success) return undefined;
+
+  if (separator === -1) {
+    return { kind: "repository", host: host.data, projectPath: projectPath.data };
+  }
+
+  // A separator with nothing after it addresses no design, and is a truncated
+  // URL rather than the repository — answering with the repository would open
+  // a different page from the one that was asked for.
+  if (designSegments.length === 0 || designSegments.some((segment) => segment.length === 0)) {
+    return undefined;
+  }
+
+  return {
+    kind: "design",
+    host: host.data,
+    projectPath: projectPath.data,
+    design: designSegments.join("/"),
+  };
+};

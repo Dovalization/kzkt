@@ -62,5 +62,8 @@ export async function GET(
   // disconnectable.
   await unstable_update({ connect: { ...connection, capability } });
 
-  return NextResponse.redirect(new URL(sceneHref.repositories(), request.nextUrl.origin));
+  // The host that was just installed on, rather than a cross-host list: the
+  // repositories the user picked on GitHub's consent screen are the ones this
+  // page is about, and since Phase 38 there is a page that is exactly them.
+  return NextResponse.redirect(new URL(sceneHref.host(connection.host), request.nextUrl.origin));
 }

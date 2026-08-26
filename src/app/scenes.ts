@@ -1,3 +1,5 @@
+import { designAddressSegments } from "@/git-provider/repository";
+
 import type { Design } from "kzkt/design/design";
 import type { HistoryEntry } from "kzkt/design/history";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -148,6 +150,17 @@ export type Scene =
 export type CanvasScene = Exclude<Scene, { name: "menu" }>;
 
 /**
+ * Percent-encode segments, and only here.
+ *
+ * `repositoryAddressSegments` returns segments precisely so it and its parser
+ * are exact inverses — encoding is the URL layer's job, because Next hands a
+ * route its params already decoded and a pair that encoded on one side only
+ * could not round-trip.
+ */
+const encode = (segments: string | readonly string[]): string =>
+  (typeof segments === "string" ? segments.split("/") : segments).map(encodeURIComponent).join("/");
+
+/**
  * Every route in the app, in one place.
  *
  * Ids rather than a whole `Scene`, because linking somewhere needs less than
@@ -159,36 +172,57 @@ export const sceneHref = {
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   connections: () => "/connections",
-  repositories: () => "/repositories",
-  /** What this browser holds, as opposed to what a provider has. */
-  workspace: () => "/workspace",
+  /**
+   * Everything a design can be reached through sits under one prefix.
+   *
+   * `/designs` is what this browser holds and `/designs/repositories` is what a
+   * provider has — one prefix, still two pages. `docs/MILESTONE-30.md` declined
+   * merging the LISTS because a merged one needs an index cache and the
+   * webhooks to invalidate it, and Phase 38 did not revisit that.
+   */
+  designs: () => "/designs",
+  designImport: () => "/designs/import",
+  /**
+   * Repositories on one server.
+   *
+   * **What makes every prefix of a design's URL a page.** Drop the design and
+   * you have the repository; drop the project path and you have this; drop the
+   * host and you have what this browser holds. A truncated URL walks up rather
+   * than 404ing, which is the property that decided against a `repositories/`
+   * segment sitting in the middle of all of them. `docs/MILESTONE-38.md`
+   */
+  host: (host: string) =>
+    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "host", host }))}`,
+  /** A repository with no remote, and the designs in it. */
+  localRepository: (repositoryId: string) => `/designs/local/${encode(repositoryId)}`,
   /**
    * A design in a repository with no remote.
    *
-   * Its own route rather than the repository one with blanks in it: that route
-   * is keyed by provider, host and project path, and a design with no remote
-   * has none of the three. The design still travels as a query for the reason
-   * `repositoryDesign` records — a catch-all must be a route's last segment.
+   * No separator, and the asymmetry with `repositoryDesign` is the reason: a
+   * repository id is exactly ONE segment, so nothing is ambiguous about where
+   * it stops and the design begins.
    */
   localDesign: (repositoryId: string, name: string) =>
-    `/workspace/${repositoryId}?design=${encodeURIComponent(name)}`,
-  repository: (gitProvider: string, host: string, projectPath: string) =>
-    `/repositories/${gitProvider}/${host}/${projectPath}`,
+    `/designs/local/${encode(repositoryId)}/${encode(name)}`,
+  repository: (host: string, projectPath: string) =>
+    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "repository", host, projectPath }))}`,
   /**
-   * The design travels as a QUERY, and that is Next's constraint rather than a
-   * preference. A catch-all must be the last segment of a route, so a URL
-   * cannot hold two variable-length paths — and a repository path nests
-   * (GitLab) while a design path nests (any depth in the tree). One of them has
-   * to leave the path, and the repository is the one that identifies the route.
+   * A design in somebody's repository, at the repository's own address.
    *
-   * What it carries is the design's NAME rather than its file path — the path
-   * without the `*.design.yaml` extension, which §3 says is its identity
-   * anyway. The two are
-   * exact inverses, so nothing is lost, and `?design=systems/checkout` is a URL
-   * somebody can read where `?path=systems%2Fcheckout%2Fdesign.yaml` was not.
+   * **The separator is a framework constraint before it is a convention.** Next
+   * requires a catch-all to be a route's last segment, and a project path nests
+   * on GitLab while a design name nests anywhere — so two variable-length paths
+   * cannot both be route segments. `docs/MILESTONE-30.md` recorded this as the
+   * reason the design travelled as a query; Phase 38 keeps the constraint and
+   * changes the answer, borrowing the `/-/` GitLab puts at exactly this
+   * boundary.
+   *
+   * What travels is the design's NAME rather than its file path — the path
+   * without the `*.design.yaml` extension, which `docs/FORMAT.md` §3 makes its
+   * identity anyway.
    */
-  repositoryDesign: (gitProvider: string, host: string, projectPath: string, name: string) =>
-    `/repositories/design/${gitProvider}/${host}/${projectPath}?design=${encodeURIComponent(name)}`,
+  repositoryDesign: (host: string, projectPath: string, name: string) =>
+    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "design", host, projectPath, design: name }))}`,
   connect: (gitProvider: string, host?: string) =>
     host === undefined
       ? `/connect/${gitProvider}`
