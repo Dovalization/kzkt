@@ -1,4 +1,4 @@
-import { type Repository, type RepositoryId } from "@/workspace/repository";
+import { type Repository, type RepositoryId, type RepositoryOrigin } from "@/workspace/repository";
 
 /**
  * The set of repositories somebody is working across.
@@ -33,3 +33,38 @@ export const withoutRepository = (workspace: Workspace, id: RepositoryId): Works
 export const repositoriesIn = (workspace: Workspace): Repository[] => [
   ...workspace.repositories.values(),
 ];
+
+/**
+ * A repository as the workspace surface shows it: the value, plus what is in it
+ * and how it stands.
+ *
+ * **Separate from `Repository` on purpose.** That one is deliberately thin
+ * because everything durable about a repository is IN the repository; this is a
+ * READING of one, taken at a moment, and putting a file count on the value
+ * would make it a thing that goes stale. `repository.ts` has the argument.
+ *
+ * Two raw counts rather than a `LocalRepositoryState`, and for the reason the
+ * status bar carries two marks: whether the tree is dirty and whether the
+ * commits have travelled are separate questions, and a single state word has to
+ * pick one to show. A row that says `main*` and `↑2` says both.
+ */
+export interface WorkspaceRepository {
+  repository: Repository;
+  /**
+   * Where it came from, parsed once by the thing that read it.
+   *
+   * `Repository.remote` is the URL git stores; this is the same fact in the
+   * three parts a route is built from. Re-deriving them from the URL at the
+   * call site would need the provider guessed, and only the connection that
+   * opened the repository ever knew it.
+   */
+  origin?: RepositoryOrigin | undefined;
+  /** Design names — paths without the extension, which §3 makes the identity. */
+  designs: string[];
+  /** The branch HEAD is on, or `undefined` for a repository with no commits. */
+  branch: string | undefined;
+  /** Files the working tree has that the last commit does not. */
+  uncommitted: number;
+  /** Commits the remote has not seen. */
+  unpushed: number;
+}

@@ -77,6 +77,10 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
           <Target aria-hidden />
           Scenarios
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href={sceneHref.workspace()} />}>
+          Workspace
+        </DropdownMenuItem>
+
         <DropdownMenuItem render={<Link href={sceneHref.repositories()} />}>
           <GitBranch aria-hidden />
           Repositories

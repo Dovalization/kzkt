@@ -1,0 +1,118 @@
+import { expect, waitFor } from "storybook/test";
+
+import { WorkspaceList } from "@/components/workspace/workspace-list";
+import { commit } from "@/workspace/storage/history";
+import { openWorkingCopy, recordOrigin } from "@/workspace/storage/working-copy";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+/**
+ * What this browser is holding, and how much of it is only here.
+ *
+ * **The surface that answers a question nothing else can.** A design's status
+ * bar says where THAT design stands; this says it for every repository at once,
+ * including the ones nobody has open — which is where the risk actually lives.
+ * `docs/MILESTONE-33.md`
+ *
+ * Every story seeds a real repository in IndexedDB rather than a fixture,
+ * because there is nothing else to seed: the component reads the disk, and a
+ * stub of `readRepositories` would test the row and not the reading. Each gets
+ * its own workspace so one story's commit is not the next one's state.
+ */
+const meta = {
+  title: "App/WorkspaceList",
+  component: WorkspaceList,
+  tags: ["autodocs"],
+} satisfies Meta<typeof WorkspaceList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const DESIGN = "systems/checkout.design.yaml";
+const TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
+const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
+
+/** A repository as opening a design leaves one: a snapshot, and an origin. */
+const seedRemote = async (workspaceId: string, id: string, projectPath: string) => {
+  await openWorkingCopy(workspaceId, id, "main", {
+    sha: "a".repeat(40),
+    files: [{ path: DESIGN, text: TEXT }],
+  });
+  await recordOrigin(workspaceId, id, { gitProvider: "github", host: "github.com", projectPath });
+};
+
+/**
+ * Nothing yet, which is what a browser that has never opened a design holds.
+ *
+ * It says WHEN one would appear rather than only that there is nothing, because
+ * "no repositories" on a page called Workspace is a fact somebody has to
+ * translate into an action.
+ */
+export const Empty: Story = {
+  args: { workspaceId: "story-workspace-empty" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/Nothing yet/)).toBeVisible();
+  },
+};
+
+/**
+ * Two repositories, each with its own state — the acceptance in one screen.
+ *
+ * The second has a commit that has not travelled and an edit that has not been
+ * committed, and it says both: `main*` for the tree, `↑1` for the commit. A
+ * single state word would have to pick one, which is the reason the status bar
+ * carries two marks and this carries the same two.
+ */
+export const SeveralRepositories: Story = {
+  args: { workspaceId: "story-workspace-several" },
+  loaders: [
+    async () => {
+      const workspaceId = "story-workspace-several";
+      await seedRemote(workspaceId, "acme-platform", "acme/platform");
+      await seedRemote(workspaceId, "acme-checkout", "acme/checkout");
+
+      await writeFile(workspaceId, "acme-checkout", DESIGN, `${TEXT}# a change\n`);
+      await commit(workspaceId, "acme-checkout", "raise capacity", AUTHOR);
+      await writeFile(workspaceId, "acme-checkout", DESIGN, `${TEXT}# and another\n`);
+      return {};
+    },
+  ],
+  play: async ({ canvas }) => {
+    await waitFor(async () => {
+      await expect(canvas.getByText("acme/platform")).toBeVisible();
+      await expect(canvas.getByText("acme/checkout")).toBeVisible();
+    });
+
+    // Both facts, on the repository nobody has open. This is the whole point of
+    // the page: unpushed work is visible without opening the design it is in.
+    await expect(canvas.getByText("main*")).toBeVisible();
+    await expect(canvas.getByText("1")).toBeVisible();
+  },
+};
+
+/**
+ * A repository with no remote, which is a LOUD state rather than a quiet one.
+ *
+ * `docs/MILESTONE-32.md`'s risk section asks for this by name: a repository
+ * with nowhere to push is the case where clearing this browser's storage loses
+ * the work outright, and the design is named without a link because there is
+ * nowhere for one to point until `scratch` gets a route of its own.
+ */
+export const NoRemote: Story = {
+  args: { workspaceId: "story-workspace-scratch" },
+  loaders: [
+    async () => {
+      const workspaceId = "story-workspace-scratch";
+      await initRepository(workspaceId, "scratch");
+      await writeFile(workspaceId, "scratch", DESIGN, TEXT);
+      await commit(workspaceId, "scratch", "start something", AUTHOR);
+      return {};
+    },
+  ],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("No remote")).toBeVisible();
+    expect(canvas.queryByRole("link", { name: "systems/checkout" })).toBeNull();
+  },
+};

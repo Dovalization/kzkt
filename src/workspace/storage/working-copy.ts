@@ -1,4 +1,9 @@
-import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import {
+  originUrl,
+  type RepositoryId,
+  type RepositoryOrigin,
+  repositoryRoot,
+} from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, commits } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -336,4 +341,70 @@ export const inheritRemoteTracking = async (
   if (base === undefined || sha === undefined) return;
 
   await markPushed(workspaceId, id, to, base, sha);
+};
+
+/**
+ * Where a repository lives, as git records it.
+ *
+ * **`remote.origin.url` and nothing beside it, plus the one fact a URL cannot
+ * carry.** Git already stores a remote's address, so a second record of it is a
+ * second thing to drift — which is the argument `docs/MILESTONE-33.md` makes
+ * for having no workspace manifest at all. What a URL does not say is WHICH
+ * provider is on the other end: `https://git.example.com/team/app.git` could be
+ * either, and the design route needs to know. That goes in config under a fixed
+ * name, which is what config is for, and is not the branch-keyed shape the
+ * library's variable-name regex breaks on.
+ */
+const GIT_PROVIDER_KEY = "kzkt.gitProvider";
+
+/**
+ * Record where this working copy came from.
+ *
+ * Idempotent, and written on every open rather than only on creation: unlike
+ * the remote's SHA — where adopting a fresher reading would let a replay build
+ * on a stranger's work — an address is not a moving target, and a copy made
+ * before this was recorded gets it the next time it is opened.
+ */
+export const recordOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: RepositoryOrigin,
+): Promise<void> => {
+  const { setConfig } = await import("isomorphic-git");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  await setConfig({ ...at, path: "remote.origin.url", value: originUrl(origin) });
+  await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
+};
+
+/**
+ * Where this repository came from, or nothing for one with no remote.
+ *
+ * **`undefined` is a real state**, not a missing value: `git init` with no
+ * remote is a repository with zero destinations, which is what `scratch` is.
+ * A copy made before this was recorded also answers `undefined` and gains an
+ * origin the next time its design is opened.
+ */
+export const readOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<RepositoryOrigin | undefined> => {
+  const { getConfig } = await import("isomorphic-git");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  const [url, gitProvider] = await Promise.all([
+    getConfig({ ...at, path: "remote.origin.url" }).catch(() => undefined),
+    getConfig({ ...at, path: GIT_PROVIDER_KEY }).catch(() => undefined),
+  ]);
+  if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
+
+  // The inverse of `originUrl`, and deliberately narrow: anything this did not
+  // write is not something this can read back, and guessing at a shape it does
+  // not recognise would put a wrong link on the workspace page.
+  const parsed = /^https:\/\/([^/]+)\/(.+)\.git$/.exec(url);
+  const host = parsed?.[1];
+  const projectPath = parsed?.[2];
+  if (host === undefined || projectPath === undefined) return undefined;
+
+  return { gitProvider, host, projectPath };
 };

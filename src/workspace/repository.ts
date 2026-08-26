@@ -45,3 +45,23 @@ export const repositoryRoot = (id: RepositoryId): string => `/${id}`;
 /** A path inside a repository, from a path relative to its root. */
 export const pathIn = (id: RepositoryId, path: string): string =>
   `${repositoryRoot(id)}/${path.replace(/^\/+/, "")}`;
+
+/**
+ * Where a repository lives, in the three parts the app addresses it by.
+ *
+ * Here rather than beside the code that writes it, because it is what a
+ * repository IS rather than how it is stored — and the workspace surface needs
+ * it to link a design back to its canvas without re-deriving it from a URL.
+ *
+ * `gitProvider` is the part a URL cannot carry: `https://git.example.com/t/a.git`
+ * could be either provider, and only the connection that opened it knows.
+ */
+export interface RepositoryOrigin {
+  gitProvider: string;
+  host: string;
+  projectPath: string;
+}
+
+/** The address as git spells one, so `git remote -v` in a clone reads normally. */
+export const originUrl = (origin: RepositoryOrigin): string =>
+  `https://${origin.host}/${origin.projectPath}.git`;

@@ -24,9 +24,10 @@ import {
   openWorkingCopy,
   readRemoteBase,
   readRemoteSha,
+  recordOrigin,
   type RemoteState,
 } from "@/workspace/storage/working-copy";
-import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
+import { changes, readFile, readFileAt, writeFile } from "@/workspace/storage/working-tree";
 
 import type { PushTarget } from "@/app/repositories/actions";
 import type { RepositoryHome } from "@/app/scenes";
@@ -353,6 +354,22 @@ export const bindRepository = (
    * only ever seed a tree that does not exist yet, which is what
    * `openWorkingCopy` already did and the only thing it was ever for.
    */
+  /**
+   * Whether a local commit still holds exactly what the remote does.
+   *
+   * Every file the remote reports, read out of that commit and compared. A path
+   * the commit does not have is a mismatch, which is the conservative end: the
+   * pair is only claimed where it is demonstrably true.
+   */
+  const matchesRemote = async (oid: string, remote: RemoteState): Promise<boolean> => {
+    const held = await Promise.all(
+      remote.files.map(
+        async (file) => (await readFileAt(workspaceId, repositoryId, oid, file.path)) === file.text,
+      ),
+    );
+    return held.every(Boolean);
+  };
+
   /** The remote's branch as the page found it: the sha, and the bytes at it. */
   const asRendered = (): RemoteState => ({
     sha: home.headSha,
@@ -361,6 +378,18 @@ export const bindRepository = (
 
   const ready = enqueue(async () => {
     const { created } = await openWorkingCopy(workspaceId, repositoryId, openedAt, asRendered());
+
+    /*
+     * Where this copy came from, written where git keeps it. On every open
+     * rather than only on creation: an address does not move, and a copy made
+     * before this was recorded gets it now rather than staying nameless on the
+     * workspace surface.
+     */
+    await recordOrigin(workspaceId, repositoryId, {
+      gitProvider: home.gitProvider,
+      host: home.host,
+      projectPath: home.projectPath,
+    });
 
     /*
      * A copy that already existed may be behind. The page just resolved the
@@ -526,6 +555,28 @@ export const bindRepository = (
       readRemoteBase(workspaceId, repositoryId, openedAt),
       head(workspaceId, repositoryId),
     ]);
+
+    /*
+     * A copy that predates push tracking has a base and no sha, and pairing
+     * them is a TEST rather than a guess.
+     *
+     * The base commit's content is what the remote held when it was taken. If
+     * that still matches what the remote holds now, the remote has not moved
+     * since, and `remote.sha` is a correct partner for that base — correct by
+     * the pair's own definition, since `markPushed` records "the local commit
+     * whose content the remote has" and nothing compares shas across the
+     * boundary. Content equality IS the relationship being asserted.
+     *
+     * When it does not match, the remote moved while this copy had work, which
+     * is the diverged case below and needs no special pleading.
+     * `docs/MILESTONE-33.md`
+     */
+    if (mirrored !== undefined && (await matchesRemote(mirrored, remote))) {
+      await markPushed(workspaceId, repositoryId, openedAt, mirrored, remote.sha);
+      publish({ remoteSha: remote.sha, lastPush: undefined, failure: undefined });
+      await refresh();
+      return;
+    }
 
     if (pending.length > 0 || (localHead !== undefined && localHead !== mirrored)) {
       // Says where the remote is rather than that it moved: a copy with no

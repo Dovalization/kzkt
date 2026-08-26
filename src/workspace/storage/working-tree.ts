@@ -90,6 +90,29 @@ export const readFile = async (
 };
 
 /**
+ * What a file said at a particular commit.
+ *
+ * `undefined` when that commit does not have the path at all, which a caller
+ * comparing two versions needs to tell apart from an empty file.
+ */
+export const readFileAt = async (
+  workspaceId: string,
+  id: RepositoryId,
+  oid: string,
+  path: string,
+): Promise<string | undefined> => {
+  const { readBlob } = await git();
+  const found = await readBlob({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    oid,
+    filepath: path,
+  }).catch(() => undefined);
+
+  return found === undefined ? undefined : new TextDecoder().decode(found.blob);
+};
+
+/**
  * What a commit holds: path to blob oid.
  *
  * Walked with `TREE` alone rather than alongside `WORKDIR`. A union walk over
@@ -125,12 +148,21 @@ export const blobsAt = async (
   return new Map(entries.filter((entry) => entry !== undefined));
 };
 
-/** Every file actually on disk, hashed as git would hash it. */
-const workingBlobs = async (
-  workspaceId: string,
-  id: RepositoryId,
-): Promise<Map<string, string>> => {
-  const { hashBlob } = await git();
+/**
+ * Every file in the working tree, by path, relative to the repository root.
+ *
+ * Walked rather than read off the index, which is the same reason `changes`
+ * hashes both sides: the index is not consulted anywhere in this context, and a
+ * caller asking what is on disk should be told what is on disk.
+ *
+ * Exported because the workspace surface asks it of a repository nobody has
+ * open — listing which designs a repository holds is a question about its
+ * files, and hashing them to answer it would be the expensive way.
+ *
+ * `[]` for a repository that is not there, which is what a caller enumerating
+ * a filesystem needs rather than a throw.
+ */
+export const workingPaths = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
   const fs = workspaceFilesystem(workspaceId).promises;
 
   const filesUnder = async (prefix: string): Promise<string[]> => {
@@ -147,7 +179,18 @@ const workingBlobs = async (
     return nested.flat();
   };
 
-  const paths = await filesUnder("").catch(() => []);
+  return await filesUnder("").catch(() => []);
+};
+
+/** Every file actually on disk, hashed as git would hash it. */
+const workingBlobs = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<Map<string, string>> => {
+  const { hashBlob } = await git();
+  const fs = workspaceFilesystem(workspaceId).promises;
+
+  const paths = await workingPaths(workspaceId, id);
   const hashed = await Promise.all(
     paths.map(async (path) => {
       const contents = await fs.readFile(pathIn(id, path));

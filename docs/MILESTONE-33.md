@@ -14,7 +14,7 @@ that is already live; the workspace surface and `scratch` add a surface that is 
 phase runs long, that is the seam to cut on, and the table in `docs/GIT-NATIVE.md` keeps one
 number either way.
 
-**Steps 0 and 1 built and verified 2026-08-26**, against a real GitHub repository rather than
+**Steps 0, 1 and 2 built and verified 2026-08-26**, against a real GitHub repository rather than
 only against tests — the practice Phase 32 adopted, for the same reason. It found three more,
 each of them invisible to a green suite:
 
@@ -370,6 +370,23 @@ unpushed, a bundle, and the designs inside.
 listed with their own state — and a repository with unpushed commits says so on a page where
 nobody has the design open. `workspace.ts` has a consumer.
 
+**Built 2026-08-26.** `readWorkspace` walks the directories under `/`, keeps the ones with a
+`.git`, and reads each one's remote out of `remote.origin.url`; `readRepositories` adds what is
+in it and how it stands. `/workspace` is a client route because the answer is in IndexedDB —
+the first page in this app whose content no server render can produce, which is the shape
+Phase 35 makes ordinary.
+
+**The manifest stayed unwritten and the origin needed one extra field.** A URL says where a
+repository is and not WHICH provider is on the other end — `https://git.example.com/t/a.git`
+could be either, and the design route is keyed by provider — so `kzkt.gitProvider` sits beside
+it in config. A fixed name, which is what config is for, and not the branch-keyed shape the
+library's variable-name regex silently breaks on.
+
+**The pairing fix landed with it**, per the gate answer below. It is the case with LOCAL WORK
+that needed it: a clean copy was already handled by fast-forwarding, which records the pair on
+its way through — so the first version of the test passed with the pairing deleted, and had to
+be rewritten around a commit that had not travelled.
+
 ### Step 3 — `scratch`, and publishing it
 
 A repository with no remote: created, edited, committed, bundled. Then given a remote, and
@@ -443,5 +460,6 @@ special-cases the absence of a remote except push.
   stuck state stops being "your copy predates a feature" and becomes "your branch and the
   remote have both moved", which is a thing that is actually true and that Phase 39 is for.
 
-  **Not built.** It is a dozen lines in `reconcile` and belongs with step 2's work rather than
-  as a patch on top of a verified step 1. Recorded so it is not re-asked from scratch.
+  **Built with step 2.** The case it was needed for is the one with LOCAL WORK — a clean copy
+  fast-forwards and records the pair on the way through, which is why the first version of its
+  test passed with the pairing deleted.

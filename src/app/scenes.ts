@@ -129,6 +129,8 @@ export const sceneHref = {
   design: (designId: string) => `/designs/${designId}`,
   connections: () => "/connections",
   repositories: () => "/repositories",
+  /** What this browser holds, as opposed to what a provider has. */
+  workspace: () => "/workspace",
   repository: (gitProvider: string, host: string, projectPath: string) =>
     `/repositories/${gitProvider}/${host}/${projectPath}`,
   /**
