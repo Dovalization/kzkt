@@ -2,11 +2,10 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
-import { commits } from "@/workspace/storage/history";
 import { commit } from "@/workspace/storage/history";
 import { readPublication, recordPublication } from "@/workspace/storage/publish";
 import { createScratchDesign } from "@/workspace/storage/scratch";
-import { readOrigin, readRemoteBase, readRemoteSha } from "@/workspace/storage/working-copy";
+import { readRemoteBase, readRemoteSha } from "@/workspace/storage/working-copy";
 import { writeFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
 
@@ -83,65 +82,67 @@ describe("what a local design would publish", () => {
 });
 
 describe("once it has been published", () => {
-  it("looks exactly like a copy that arrived from a provider", async () => {
+  it("lets go of the local copy, because the remote has its history now", async () => {
     const workspace = freshWorkspace();
     const { repositoryId } = await withTwoCommits(workspace);
     const publication = await publicationOrThrow(workspace, repositoryId);
-    const tip = publication.commits.at(-1);
 
-    const published = await recordPublication(workspace, repositoryId, publication, {
-      localOid: tip?.oid ?? "",
-      sha: "f".repeat(40),
-    });
+    const published = await recordPublication(
+      workspace,
+      repositoryId,
+      publication,
+      { localOid: publication.commits.at(-1)?.oid ?? "", sha: "f".repeat(40) },
+      true,
+    );
 
-    // The directory its address maps to, so the design route finds this copy
-    // with its history rather than cloning a fresh one beside it.
-    expect(published).toEqual({ repositoryId: "github-github-com-acme-platform", moved: true });
-    expect(await readOrigin(workspace, published.repositoryId)).toEqual(ORIGIN);
-    // Both halves of the pair, so the next push is an ordinary one.
-    expect(await readRemoteBase(workspace, published.repositoryId, "main")).toBe(tip?.oid);
-    expect(await readRemoteSha(workspace, published.repositoryId, "main")).toBe("f".repeat(40));
+    /*
+     * A repository holds MANY designs, which is what makes discarding right.
+     * Renaming this to the directory the address maps to would make a copy
+     * with one design in it claim to be the whole repository — and where one
+     * already existed, leave two working copies of the same thing. The design
+     * is an ordinary design in an ordinary repository now.
+     */
+    expect(published).toEqual({ discarded: true });
+    expect(await readRepositories(workspace)).toEqual([]);
   });
 
-  it("keeps its history through the move", async () => {
+  it("keeps it when only some of the commits arrived", async () => {
     const workspace = freshWorkspace();
     const { repositoryId } = await withTwoCommits(workspace);
     const publication = await publicationOrThrow(workspace, repositoryId);
+    const first = publication.commits[0];
 
-    const published = await recordPublication(workspace, repositoryId, publication, {
-      localOid: publication.commits.at(-1)?.oid ?? "",
-      sha: "f".repeat(40),
-    });
+    const published = await recordPublication(
+      workspace,
+      repositoryId,
+      publication,
+      { localOid: first?.oid ?? "", sha: "f".repeat(40) },
+      false,
+    );
 
-    expect((await commits(workspace, published.repositoryId)).map((each) => each.message)).toEqual([
-      "raise capacity",
-      "Add design: Payments",
-    ]);
-    // And nothing left behind under the id nobody chose.
-    expect((await readRepositories(workspace)).map((each) => each.repository.id)).toEqual([
-      "github-github-com-acme-platform",
-    ]);
+    // The tail exists here and nowhere else, so discarding would delete it.
+    // The copy stays, with a remote recorded, and an ordinary push finishes.
+    expect(published).toEqual({ discarded: false });
+    const [kept] = await readRepositories(workspace);
+    expect(kept?.origin).toEqual(ORIGIN);
+    expect(kept?.unpushed).toBe(1);
   });
 
-  it("stays where it is when a copy of that repository is already here", async () => {
+  it("records both halves of the pair, so the next push is an ordinary one", async () => {
     const workspace = freshWorkspace();
-    const settled = await createScratchDesign(workspace, {
-      title: "Already here",
-      author: AUTHOR,
-      id: () => "x",
-    });
-    const { renameRepository } = await import("@/workspace/storage/workspace");
-    await renameRepository(workspace, settled.repositoryId, "github-github-com-acme-platform");
-
     const { repositoryId } = await withTwoCommits(workspace);
     const publication = await publicationOrThrow(workspace, repositoryId);
-    const published = await recordPublication(workspace, repositoryId, publication, {
-      localOid: publication.commits.at(-1)?.oid ?? "",
-      sha: "f".repeat(40),
-    });
+    const first = publication.commits[0];
 
-    // The commits are on the provider by then; refusing to move a directory is
-    // better than either losing a history or interleaving two.
-    expect(published).toEqual({ repositoryId, moved: false });
+    await recordPublication(
+      workspace,
+      repositoryId,
+      publication,
+      { localOid: first?.oid ?? "", sha: "f".repeat(40) },
+      false,
+    );
+
+    expect(await readRemoteBase(workspace, repositoryId, "main")).toBe(first?.oid);
+    expect(await readRemoteSha(workspace, repositoryId, "main")).toBe("f".repeat(40));
   });
 });

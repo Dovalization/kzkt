@@ -140,20 +140,33 @@ export function PublishDialog({ workspaceId, repositoryId, design }: PublishDial
       return;
     }
 
-    const published = await recordPublication(workspaceId, repositoryId, publication, landed);
+    const isComplete =
+      answer.data.kind === "pushed" && answer.data.landed.length === publication.commits.length;
 
-    if (!published.moved) {
-      // The commits are there; only the directory could not move, because a
-      // working copy of that repository was already here. Saying so beats
-      // undoing a push to tidy a name.
+    const published = await recordPublication(
+      workspaceId,
+      repositoryId,
+      publication,
+      landed,
+      isComplete,
+    );
+
+    if (!published.discarded) {
+      /*
+       * Some of it arrived and some did not, so the local copy stays: it holds
+       * the commits that are here and nowhere else, and it now has a remote to
+       * send them to. An ordinary push finishes the job.
+       */
       toast.add({
-        title: `Published to ${target.projectPath}`,
-        description:
-          "You already had a copy of that repository here, so this one stays where it is.",
+        title: `Partly published to ${target.projectPath}`,
+        description: "The rest is still here. Push again to send it.",
+        type: "error",
       });
       return;
     }
 
+    // The design is an ordinary design in an ordinary repository now, and its
+    // working copy is built the way every other one is — from the remote.
     router.push(
       sceneHref.repositoryDesign(target.gitProvider, target.host, target.projectPath, design),
     );

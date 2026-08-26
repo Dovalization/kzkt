@@ -1,4 +1,4 @@
-import { expect, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { commit } from "@/workspace/storage/history";
@@ -114,5 +114,38 @@ export const NoRemote: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("No remote")).toBeVisible();
     expect(canvas.queryByRole("link", { name: "systems/checkout" })).toBeNull();
+  },
+};
+
+/**
+ * Taking one out of this browser, and the warning that depends on what is here.
+ *
+ * **The warning is about what has no other copy, not about the act.** A
+ * repository with a remote and nothing outstanding is a clone of something that
+ * still exists; one with no remote is the only copy there is. Only the second
+ * asks for the name typed out, which is what `confirmPhrase` is for —
+ * "requiring it is a judgement about what is recoverable."
+ */
+export const RemovingTheOnlyCopy: Story = {
+  args: { workspaceId: "story-workspace-forget" },
+  loaders: [
+    async () => {
+      const workspaceId = "story-workspace-forget";
+      await initRepository(workspaceId, "scratch");
+      await writeFile(workspaceId, "scratch", DESIGN, TEXT);
+      await commit(workspaceId, "scratch", "start something", AUTHOR);
+      return {};
+    },
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /remove scratch/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await expect(await owner.findByRole("dialog")).toBeVisible();
+    await expect(owner.getByText(/the only copy/i)).toBeVisible();
+
+    // Nothing to restore it from, so the name has to be typed rather than
+    // clicked past.
+    await expect(owner.getByRole("textbox")).toBeVisible();
   },
 };

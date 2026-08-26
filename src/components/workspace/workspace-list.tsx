@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { ArrowUp, GitBranch, HardDrive } from "lucide-react";
+import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
+import { Button } from "@/components/ui/button";
+import { DestructiveDialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import { TEXT_TONE } from "@/shared/lib/colours";
-import { readRepositories } from "@/workspace/storage/workspace";
+import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
@@ -42,6 +45,12 @@ interface WorkspaceListProps {
 
 interface RepositoryRowProps {
   repository: WorkspaceRepository;
+  onForget: (id: string) => void;
+}
+
+interface ForgetRepositoryProps {
+  repository: WorkspaceRepository;
+  onForget: (id: string) => void;
 }
 
 interface DesignLinkProps {
@@ -83,10 +92,23 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
     );
   }
 
+  const forget = (id: string) => {
+    void forgetRepository(workspaceId, id)
+      .then(() => {
+        setListing({
+          kind: "read",
+          repositories: listing.repositories.filter((each) => each.repository.id !== id),
+        });
+      })
+      .catch(() => {
+        toast.add({ title: "That could not be removed", type: "error" });
+      });
+  };
+
   return (
     <ul className="flex flex-col">
       {listing.repositories.map((each) => (
-        <RepositoryRow key={each.repository.id} repository={each} />
+        <RepositoryRow key={each.repository.id} repository={each} onForget={forget} />
       ))}
     </ul>
   );
@@ -99,7 +121,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * things in both places, and a reader who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
-function RepositoryRow({ repository }: RepositoryRowProps) {
+function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed } = repository;
   const { name, remote } = repository.repository;
 
@@ -140,6 +162,10 @@ function RepositoryRow({ repository }: RepositoryRowProps) {
             No remote
           </span>
         )}
+
+        <span className="ml-auto">
+          <ForgetRepository repository={repository} onForget={onForget} />
+        </span>
       </div>
 
       {designs.length === 0 ? (
@@ -177,5 +203,61 @@ function DesignLink({ repository, design }: DesignLinkProps) {
     >
       {design}
     </Link>
+  );
+}
+
+/**
+ * Take a repository out of this browser.
+ *
+ * **The only way anything leaves**, and a workspace without one accumulates
+ * whatever is ever put in it — which is how a directory named after an absent
+ * value ended up in one with nothing that could remove it.
+ *
+ * **The warning is about what has no other copy**, not about the act. A
+ * repository with a remote and nothing outstanding is a clone of something that
+ * still exists, and removing it costs a re-read; one with unpushed commits or
+ * no remote at all is the only copy there is. The dialog says which, and asks
+ * for the name typed out only in the case that cannot be undone — which is what
+ * `confirmPhrase` is for: "requiring it is a judgement about what is
+ * recoverable."
+ */
+function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
+  const { uncommitted, unpushed, designs } = repository;
+  const { id, name, remote } = repository.repository;
+
+  const isOnlyCopy = remote === undefined || unpushed > 0 || uncommitted > 0;
+
+  return (
+    <DestructiveDialog
+      trigger={
+        <Button variant="ghost" size="icon-xs" aria-label={`Remove ${name} from this browser`}>
+          <Trash2 aria-hidden />
+        </Button>
+      }
+      title="Remove this from your browser?"
+      subject={{
+        icon: <HardDrive aria-hidden className="size-7" />,
+        name,
+        meta: `${designs.length === 1 ? "1 design" : `${designs.length.toString()} designs`}${
+          remote === undefined ? " · no remote" : ""
+        }`,
+      }}
+      warning={
+        isOnlyCopy
+          ? "This browser holds the only copy of some of this. Nothing else has it."
+          : "This removes the local copy only."
+      }
+      consequences={
+        isOnlyCopy
+          ? "Anything not pushed goes with it — there is nothing to restore it from. Publish it or download a bundle first if you want to keep it."
+          : "The repository stays where it is. Opening a design from it makes a fresh copy."
+      }
+      {...(isOnlyCopy ? { confirmPhrase: name } : {})}
+      confirmLabel="Remove"
+      pendingLabel="Removing…"
+      onConfirm={() => {
+        onForget(id);
+      }}
+    />
   );
 }

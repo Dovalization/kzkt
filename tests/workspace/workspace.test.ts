@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { commit } from "@/workspace/storage/history";
 import { openWorkingCopy, recordOrigin } from "@/workspace/storage/working-copy";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
-import { readRepositories, readWorkspace } from "@/workspace/storage/workspace";
+import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
 import { repositoriesIn } from "@/workspace/workspace";
 
 /**
@@ -123,5 +123,30 @@ describe("what a repository holds, without opening it", () => {
     // site would need the provider guessed from the host, and only the
     // connection that opened the repository ever knew it.
     expect(found?.origin).toEqual(ORIGIN);
+  });
+});
+
+describe("taking a repository out of this browser", () => {
+  it("removes it and everything under it", async () => {
+    const workspace = freshWorkspace();
+    await opened(workspace, "acme-platform");
+    await opened(workspace, "acme-checkout", { ...ORIGIN, projectPath: "acme/checkout" });
+
+    await forgetRepository(workspace, "acme-platform");
+
+    // The only way anything leaves a workspace. Without one it accumulates
+    // whatever is ever put in it, which is how a directory named after an
+    // absent value ended up in one with nothing that could remove it.
+    expect(repositoriesIn(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
+      "acme-checkout",
+    ]);
+  });
+
+  it("says nothing about one that is not there", async () => {
+    const workspace = freshWorkspace();
+    await opened(workspace, "acme-platform");
+
+    await expect(forgetRepository(workspace, "never-existed")).resolves.toBeUndefined();
+    expect(repositoriesIn(await readWorkspace(workspace))).toHaveLength(1);
   });
 });

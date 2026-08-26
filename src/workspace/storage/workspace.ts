@@ -110,31 +110,37 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
 };
 
 /**
- * Move a repository to the directory its address maps to.
+ * Take a repository out of this browser.
  *
- * **What publishing does last.** A repository created here has an id nobody
- * chose — it had no address to derive one from — and the moment it gets one,
- * the design route will look for its working copy under `toRepositoryId` of
- * that address. Renaming the directory is what makes the copy findable there,
- * with its history, rather than leaving it orphaned beside a fresh clone.
+ * **The only way anything leaves a workspace**, and a workspace with no such
+ * door accumulates whatever is ever put in it — which is how a directory named
+ * after an absent value ended up sitting in one with no way to remove it.
  *
- * **It refuses rather than merging**, and that is the conservative end: a
- * directory already at the destination is a working copy of that repository
- * with its own commits, and moving another one on top of it would either lose
- * one history or interleave two. Somebody with both wants to be told.
+ * **It says nothing about what is lost, because it cannot.** A repository with
+ * a remote is a copy of something that still exists; one without is the only
+ * copy there is. The surface that offers this is what has to know the
+ * difference, and `workspace-list.tsx` is where that judgement lives.
+ *
+ * Depth-first, because `rmdir` removes an empty directory and nothing else.
  */
-export type RenameResult = "renamed" | "already-there" | "occupied";
+export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
+  await removeTree(workspaceId, repositoryRoot(id));
+};
 
-export const renameRepository = async (
-  workspaceId: string,
-  from: RepositoryId,
-  to: RepositoryId,
-): Promise<RenameResult> => {
-  if (from === to) return "already-there";
-
+const removeTree = async (workspaceId: string, path: string): Promise<void> => {
   const fs = workspaceFilesystem(workspaceId).promises;
-  if (await isRepository(workspaceId, to)) return "occupied";
+  const names = await fs.readdir(path).catch(() => undefined);
 
-  await fs.rename(repositoryRoot(from), repositoryRoot(to));
-  return "renamed";
+  // Not a directory, so it is a file and `unlink` is the whole of it.
+  if (names === undefined) {
+    await fs.unlink(path).catch(() => undefined);
+    return;
+  }
+
+  await names.reduce(async (done, name) => {
+    await done;
+    return await removeTree(workspaceId, `${path}/${name}`);
+  }, Promise.resolve());
+
+  await fs.rmdir(path).catch(() => undefined);
 };
