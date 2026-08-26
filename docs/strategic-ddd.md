@@ -198,6 +198,8 @@ Where a concept drifted into two names, the canonical form is:
 | A scenario's starting topology | `starter`             | `seed` (already means "a fresh empty design")                      |
 | The compressed-URL export      | `share-link.ts`       | `share.ts` (reads as a verb, and sits next to `shared/`)           |
 | A repository, in Workspace     | `Repository`          | `Repo` (an abbreviation this codebase does not use anywhere else)  |
+| How something ended, as a word | `Status`              | `Outcome` — a synonym of `Result`, and both were in use            |
+| What an action answered        | `Result`              | `Outcome`; and never `.outcome` as its discriminant — use `kind`   |
 | The load pinned to a solve     | `Workload`            | `WorkloadInput` (the suffix said nothing the glossary did not)     |
 | A contributed block definition | `ComponentDefinition` | `ComponentDef` (spelled out, like every other word here)           |
 | A repository's files on disk   | `working tree`        | `tree` (a git object type), `workdir` (isomorphic-git's spelling)  |
