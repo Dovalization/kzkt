@@ -54,6 +54,7 @@ a number against reality.
 | `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.         |
 | `docs/MILESTONE-25.md`    | Phase 25 in detail — the magic link retires. Closed.                                            |
 | `docs/MILESTONE-26.md`    | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                |
+| `docs/MILESTONE-27.md`    | Phase 27 in detail — sharing retires, and a design is one person's. Scoped, not started.        |
 | `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                |
 | `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.            |
 | `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                        |

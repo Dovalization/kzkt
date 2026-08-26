@@ -1456,6 +1456,30 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 27 — sharing retires, and a design is one person's
+
+**Scoped 2026-08-26; not started.** Full breakdown in `docs/MILESTONE-27.md`. Phase 14 made a
+design a shared document; this takes it back, so the phase that moves designs into git has one
+owner to move rather than a many-to-many grant to translate.
+
+**A strict narrowing — nothing new is built.** Every mutation goes back to owner-only, which is
+what shipped before Phase 14. ~1,870 lines across 15 files, one Prisma model, two enums.
+
+**It runs before Phase 35, not after.** `docs/scoping/scope-demolition-2.md` argued in
+2026-08-19 that sharing should retire before repo-connect, "because running it after would mean
+building forge-permission plumbing for a surface that is being deleted." Repo-connect shipped,
+so the sentence now points at 35: roughly a third of the reads Phase 35 has to translate into
+git are about sharing, and the answer for every one of them is _gone_.
+
+**The access change itself is one line.** `getDesign` widens its `where` to include
+collaborators and public visibility; narrowing it to the owner IS the security change, and the
+rest of the phase removes the surface that made it worth having. `listDesigns` was already
+owner-only, so a shared design never appeared in anybody else's list — reaching one always
+meant holding the URL.
+
+Also the last of Phase 36's three outstanding prerequisites, and the last consumer of Resend,
+which the magic link's retirement at Phase 25 left behind.
+
 ### Phase 34 — out of Postgres
 
 **Built 2026-08-26; step 2 waits for Phase 37.** Full breakdown in `docs/MILESTONE-34.md`. The
