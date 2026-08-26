@@ -74,19 +74,52 @@ export const writeFile = async (
   await fs.writeFile(full, text, "utf8");
 };
 
-/** What a file currently says in the working tree. */
+/**
+ * What a file currently says in the working tree, or nothing when it is not
+ * there.
+ *
+ * **`undefined` rather than a throw, the way `readFileAt` already answers.** A
+ * repository holds many designs and a branch is a different set of them, so
+ * "this design is not on this branch" is an ordinary state rather than a
+ * failure — and it used to travel as an exception into `repository-binding`'s
+ * catch, which calls every throw a storage failure. The status bar then said
+ * "Could not write to this browser's storage" about a file that was read and
+ * was not there. `docs/MILESTONE-37.md`
+ */
 export const readFile = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
-): Promise<string> => {
-  const contents = await workspaceFilesystem(workspaceId).promises.readFile(
-    pathIn(id, path),
-    "utf8",
-  );
+): Promise<string | undefined> => {
+  const contents = await workspaceFilesystem(workspaceId)
+    .promises.readFile(pathIn(id, path), "utf8")
+    .catch(() => undefined);
+  if (contents === undefined) return undefined;
+
   // The overload returns `Uint8Array` without an encoding; with one it is a
   // string, and the declaration is wide enough to cover both.
   return typeof contents === "string" ? contents : new TextDecoder().decode(contents);
+};
+
+/**
+ * Which branches hold this path, for offering somewhere to go.
+ *
+ * Walked per branch rather than kept anywhere, and only asked when a design
+ * turns out to be absent — `refresh` runs on every edit and this is N tree
+ * walks, which is the wrong cost to pay for a question nobody usually has.
+ */
+export const branchesHolding = async (
+  workspaceId: string,
+  id: RepositoryId,
+  path: string,
+  branches: readonly string[],
+): Promise<string[]> => {
+  const found = await Promise.all(
+    branches.map(async (branch) =>
+      (await blobsAt(workspaceId, id, branch)).has(path) ? branch : undefined,
+    ),
+  );
+  return found.filter((branch) => branch !== undefined);
 };
 
 /**

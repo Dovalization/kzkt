@@ -62,8 +62,13 @@ describe("a design with no remote", () => {
     });
 
     const text = await readFile(workspace, repositoryId, toDesignPath(design));
+    // `undefined` is the absent answer since Phase 37; a design just created
+    // is the one case where it must not be.
+    expect(text).toBeDefined();
 
-    expect(fromDesignDocument(parseDesignText(text).document).title).toBe("Checkout write path");
+    expect(fromDesignDocument(parseDesignText(text ?? "").document).title).toBe(
+      "Checkout write path",
+    );
   });
 
   it("appears in the workspace with no remote and its design listed", async () => {

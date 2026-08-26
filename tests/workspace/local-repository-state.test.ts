@@ -26,7 +26,34 @@ const inputs = (over: Partial<LocalRepositoryInputs> = {}): LocalRepositoryInput
   isPushing: false,
   lastPush: undefined,
   droppedOnRebase: 0,
+  isDesignAbsent: false,
   ...over,
+});
+
+describe("a design that is not on the branch HEAD is on", () => {
+  it("beats every other state, because they are all about a document that is not there", () => {
+    // Every input that would otherwise win, set at once. `conflicted` is the
+    // top of the ordinary precedence and lost work is the loudest thing this
+    // model says — and it still loses to a file that is not there, because
+    // "uncommitted" would send somebody to commit something that does not
+    // exist.
+    expect(
+      toLocalRepositoryState(
+        inputs({
+          isDesignAbsent: true,
+          droppedOnRebase: 3,
+          lastPush: "unreachable",
+          isPushing: true,
+          hasUncommittedChanges: true,
+          hasUnpushedCommits: true,
+        }),
+      ),
+    ).toBe("absent");
+  });
+
+  it("is something to do about, unlike the two ordinary states", () => {
+    expect(needsAttention("absent")).toBe(true);
+  });
 });
 
 describe("where a design's local repository stands", () => {

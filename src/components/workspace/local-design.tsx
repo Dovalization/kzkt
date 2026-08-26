@@ -56,6 +56,14 @@ export function LocalDesign({
 
     void readFile(workspaceId, repositoryId, designPath)
       .then((text) => {
+        // Absent answers as `undefined` rather than a throw since Phase 37, so
+        // the two ways there is nothing to draw are one branch again — the
+        // catch below still covers a file that will not parse.
+        if (text === undefined) {
+          if (mounted.isCurrent) setOpened({ kind: "missing" });
+          return;
+        }
+
         const parsed = parseDesignText(text);
         const scene: CanvasScene = {
           name: "design",

@@ -82,7 +82,18 @@ export type LocalRepositoryState =
   /** A rebase could not replay work onto the newer document. */
   | "conflicted"
   /** The last push could not be made. */
-  | "unreachable";
+  | "unreachable"
+  /**
+   * This design is not on the branch HEAD is on.
+   *
+   * **Not a failure, and that is why it needed a state of its own.** A
+   * repository holds many designs and a branch is a different set of them, so
+   * a design added on `main` is simply not on a branch cut before it. It used
+   * to arrive as an exception out of `readFile` and land in the catch that
+   * calls every throw a storage failure, so the bar said "cannot reach the
+   * repository" about a repository it had just read. `docs/MILESTONE-37.md`
+   */
+  | "absent";
 
 export interface LocalRepositoryInputs {
   /** The working tree differs from the last commit. */
@@ -102,6 +113,8 @@ export interface LocalRepositoryInputs {
    * not survive.
    */
   droppedOnRebase: number;
+  /** The design this canvas is about is not on the branch HEAD is on. */
+  isDesignAbsent: boolean;
 }
 
 /**
@@ -109,8 +122,10 @@ export interface LocalRepositoryInputs {
  *
  * Read top to bottom as "what does this person most need to know":
  *
- * 1. **`conflicted`** — work was lost in a rebase. Nothing else competes with
- *    that, including a push currently succeeding.
+ * 0. **`absent`** — the design is not on this branch, which beats everything
+ *    including lost work: every other state is a claim about a document that is
+ *    not there, and reading "uncommitted" while the file is missing sends
+ *    somebody to commit something that does not exist.
  * 2. **`unreachable`** — the last push could not be made. It beats the two
  *    ordinary states because the reason the work has not travelled is the
  *    failure, and showing "uncommitted" would suggest committing is enough.
@@ -124,6 +139,7 @@ export interface LocalRepositoryInputs {
  * 7. **`saved`** — everything is everywhere.
  */
 export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
+  if (inputs.isDesignAbsent) return "absent";
   if (inputs.droppedOnRebase > 0) return "conflicted";
   if (inputs.lastPush === "unreachable") return "unreachable";
 
@@ -145,4 +161,4 @@ export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepo
  * replaced it.
  */
 export const needsAttention = (state: LocalRepositoryState): boolean =>
-  state === "conflicted" || state === "unreachable";
+  state === "conflicted" || state === "unreachable" || state === "absent";

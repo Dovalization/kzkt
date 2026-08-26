@@ -28,6 +28,7 @@ import {
   type RemoteState,
 } from "@/workspace/storage/working-copy";
 import {
+  branchesHolding,
   changes,
   initRepository,
   readFile,
@@ -103,6 +104,14 @@ export interface LocalRepositorySnapshot {
    */
   hasRemote: boolean;
   /**
+   * Branches whose tree holds this design, for a copy sitting on one that does
+   * not.
+   *
+   * Empty in the ordinary case, and only computed when the design IS absent —
+   * `refresh` runs on every edit and asking this costs a tree walk per branch.
+   */
+  designOn: string[];
+  /**
    * How many commits are here and nowhere else.
    *
    * A number rather than the boolean `unpushed` already implies, because a
@@ -134,6 +143,7 @@ export const initialSnapshot = (
   // name. `headSha` beside it is the REMOTE's, which is a different fact.
   head: undefined,
   changes: [],
+  designOn: [],
   droppedOnRebase: 0,
   unpushed: 0,
   hasRemote,
@@ -262,6 +272,7 @@ export const bindRepository = (
     lastPush: undefined as PushStatus | undefined,
     isPushing: false,
     hasUnpushedCommits: false,
+    isDesignAbsent: false,
   };
 
   const designText = (): string => {
@@ -269,8 +280,16 @@ export const bindRepository = (
     return toDesignText(toDesignDocument(design, workload));
   };
 
-  /** The document a working-tree file holds, or nothing when it does not parse. */
-  const adopt = (text: string) => {
+  /**
+   * The document a working-tree file holds, or nothing when there is none to
+   * hold — the file is absent, or it does not parse.
+   *
+   * Both answer the same way because both mean the same thing to a caller: do
+   * not touch the board. Absence arrives here since `readFile` stopped throwing
+   * for it, which is what stopped it being reported as a storage failure.
+   */
+  const adopt = (text: string | undefined) => {
+    if (text === undefined) return undefined;
     try {
       const parsed = parseDesignText(text);
       return {
@@ -291,11 +310,13 @@ export const bindRepository = (
         isPushing: at.isPushing,
         lastPush: at.lastPush,
         droppedOnRebase: at.droppedOnRebase,
+        isDesignAbsent: at.isDesignAbsent,
       }),
       changes: at.changes,
       branches: at.branches,
       branch: at.branch,
       head: at.head,
+      designOn: at.designOn,
       droppedOnRebase: at.droppedOnRebase,
       unpushed: at.unpushed,
       hasRemote: at.hasRemote,
@@ -317,22 +338,37 @@ export const bindRepository = (
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
-    const [pending, localHead, mirrored, allBranches] = await Promise.all([
+    const [pending, localHead, mirrored, allBranches, onDisk] = await Promise.all([
       changes(workspaceId, repositoryId),
       head(workspaceId, repositoryId),
       readRemoteBase(workspaceId, repositoryId, current),
       listBranches(workspaceId, repositoryId),
+      readFile(workspaceId, repositoryId, designPath),
     ]);
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
     const hasUnpushedCommits = localHead !== undefined && localHead !== mirrored;
 
+    /*
+     * A repository with no commits at all has no design anywhere yet, and that
+     * is `createScratchDesign` mid-flight rather than a design on the wrong
+     * branch. Saying "not on this branch" there would name a branch that holds
+     * nothing and offer nowhere to go.
+     */
+    const isDesignAbsent = onDisk === undefined && localHead !== undefined;
+
     publish({
       changes: pending,
       branches: allBranches,
       branch: current,
       head: localHead,
+      isDesignAbsent,
+      // Asked only when it is absent: a tree walk per branch is the wrong cost
+      // for a question nobody usually has.
+      designOn: isDesignAbsent
+        ? await branchesHolding(workspaceId, repositoryId, designPath, allBranches)
+        : [],
       hasUnpushedCommits,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
