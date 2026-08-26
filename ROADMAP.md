@@ -1458,13 +1458,13 @@ the guard.
 
 ### Phase 27 — sharing retires, and a design is one person's
 
-**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
-`docs/MILESTONE-27.md`. Phase 14 made a design a shared document; this takes it back, so the
+**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-27.md`. ~1,800 lines out across 14
+files, one Prisma model, two enums, two columns. Phase 14 made a design a shared document; this takes it back, so the
 phase that moves designs into git has one owner to move rather than a many-to-many grant to
 translate.
 
-**A strict narrowing — nothing new is built.** Every mutation goes back to owner-only, which is
-what shipped before Phase 14. ~1,870 lines across 15 files, one Prisma model, two enums.
+**A strict narrowing — nothing new was built.** Every mutation goes back to owner-only, which is
+what shipped before Phase 14.
 
 **It runs before Phase 35, not after.** `docs/scoping/scope-demolition-2.md` argued in
 2026-08-19 that sharing should retire before repo-connect, "because running it after would mean

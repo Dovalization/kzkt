@@ -5,9 +5,9 @@ designs into git has one owner to move rather than a many-to-many grant to trans
 
 ## Status
 
-**Scoped 2026-08-26, and its three gate questions answered the same day. Not started.** Entry
-gate passed: its one dependency was Demolition I, and `src/realtime/` has not existed since
-Phase 20.
+**Closed 2026-08-26.** Scoped, its three gate questions answered, and built the same day.
+Verified in the browser: a design opens for its owner with no share control, the history panel
+still names who made each edit, and the design this developer held a viewer grant on 404s.
 
 **A strict narrowing, and nothing new is built.** Every mutation goes back to owner-only,
 which is what shipped before Phase 14. There is no new capability anywhere in this phase,
