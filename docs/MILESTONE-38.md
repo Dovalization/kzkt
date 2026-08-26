@@ -5,7 +5,11 @@ address stops being a query string.
 
 ## Status
 
-**Scoped 2026-08-26.**
+**Closed 2026-08-26.** Every address resolves, verified in a browser: `/designs`, a host, a
+repository, a repo-backed design on the canvas, and a local repository. `pnpm check`,
+`pnpm test` and `pnpm test:stories` all pass.
+
+**The shape changed once during the build**, and for the better — see "`repositories/` went too".
 
 ## Why now
 
@@ -32,11 +36,39 @@ Phase 35 left one kind of design. This gives it one kind of address.
 | What this browser holds | `/designs`                                                          |
 | A local repository      | `/designs/local/<repositoryId>`                                     |
 | A local design          | `/designs/local/<repositoryId>/<design>`                            |
-| What the providers have | `/designs/repositories`                                             |
-| A repository            | `/designs/repositories/<host>/<projectPath>`                        |
-| A design in one         | `/designs/repositories/<host>/<projectPath>/-/<design>`             |
+| A server                | `/designs/<host>`                                                   |
+| A repository            | `/designs/<host>/<projectPath>`                                     |
+| A design in one         | `/designs/<host>/<projectPath>/-/<design>`                          |
 | Import                  | `/designs/import`                                                   |
 | Scenarios               | `/scenarios`, `/scenarios/<id>` — **outside `/designs`, unchanged** |
+
+### `repositories/` went too, and that was decided mid-build
+
+The scope had `/designs/repositories/<host>/<projectPath>`, with the cross-host repository
+browser at `/designs/repositories`. Asked whether the segment earned its place, the answer turned
+out to be **no, and the reason is a property worth naming: every prefix of a design's URL is a
+page.**
+
+```
+/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout   a design
+/designs/github.com/Dovalization/test-kzkt-repo                      its repository
+/designs/github.com                                                  that server's repositories
+/designs                                                             this browser, and every server
+```
+
+A `repositories/` segment sat in the middle of that chain and broke it —
+`/designs/repositories/github.com` was not a page and never could be, because a project path is
+two-or-more segments. Removing it costs one new page (`/designs/<host>`) and buys a URL a person
+can truncate.
+
+**The cross-host browser did not survive, and is not missed.** It fanned out a provider call per
+connection before anything rendered. `/designs` names the servers instead — connections come off
+the JWT, so that page asks nobody anything — and `/designs/<host>` asks exactly one. With more
+than one connection that is one extra click, in exchange for a root page that costs no network.
+
+**Two reserved words**, `local` and `import`. Next resolves a static segment ahead of a catch-all,
+so both win on their own; a Git server literally named one of them would be unreachable, and a
+hostname with a dot in it — which every real one has — cannot collide.
 
 ### `/-/`, and why a separator is needed at all
 
@@ -58,6 +90,7 @@ literally `-` is therefore unaddressable, and that is the trade GitLab makes too
 
 `github/github.com` becomes `github.com`. The provider is resolved by finding the connection
 whose host matches — `connectionKey` is `provider:host`, and a host serves one provider.
+`connectionByHost` is the lookup.
 
 This makes the route the repository's own URL minus the scheme, which
 `repositoryUrl` already computes as `https://${host}/${projectPath}`. The address a user sees in
@@ -69,47 +102,63 @@ installation cannot reach.
 
 ## Steps
 
-### Step 0 — the address, as a pure pair
+### Step 0 — the address, as a pure pair — **done**
 
-`repositoryAddress` and `parseRepositoryAddress`, formatter and parser, tested as exact inverses
+`designAddressSegments` and `parseDesignAddress`, formatter and parser, tested as exact inverses
 over the corpus of shapes: `github.com/owner/repo`, a GitLab nested group, a nested design name,
 and every malformed case that must be rejected rather than guessed at.
 
 Pure and dependency-free, because it is the one piece where being wrong is silent — a parser that
 mis-splits produces a plausible repository that is not the one asked for.
 
-**Acceptance.** Round-trip property holds for every valid shape. `owner` alone, a bare `-`, an
-empty design and a path with one segment all reject.
+**A three-depth UNION rather than optional fields**, which the `/designs/<host>` decision made
+necessary and better: two of the four combinations of `{projectPath?, design?}` are nonsense — a
+design with no repository, a project path with no host — and a shape that cannot express them
+needs no test proving it rejects them.
 
-### Step 1 — `sceneHref` says the new addresses
+**Acceptance, met.** Sixteen tests: the round-trip property for every valid shape, and refusals
+for `owner` alone, a bare `-`, an empty design, a one-segment path, a URL where a hostname
+belongs. **Four mutations were run against it** — `indexOf`→`lastIndexOf`, dropping the
+empty-design guard, an off-by-one slice, and skipping host validation — and all four were killed.
 
-Every helper rewritten, `workspace` renamed to `designs`, `localDesign` and `repositoryDesign`
-taking the new shape. Nothing else moves yet: the old routes stay and the new hrefs 404, which is
-a broken app for one commit and a green gate.
+### Steps 1 and 2 — `sceneHref`, and the routes move — **done, together**
 
-**Not shipped alone.** Steps 1 and 2 land together.
+The type system named every call site the moment `sceneHref` changed shape, which is why these
+landed as one commit rather than a broken app for one of them. Seven route trees became five,
+and the two provider/host trees collapsed into one catch-all with three depths.
 
-### Step 2 — the routes move
+**Acceptance, met.** Every address resolves, checked in a browser: a repo-backed design opens with
+its branch and short oid, and the repository page walks up to its host.
 
-Seven route folders, and `connectionByHost` beside them. `/workspace` → `/designs`,
-`/repositories` → `/designs/repositories`, `/import` → `/designs/import`, and the two
-provider/host route trees collapse into one catch-all.
+**One test had gone quiet rather than failed.** `repository-binding.test.tsx` mocked
+`@/app/repositories/actions`, and the component now imports `@/app/designs/repository-actions` —
+the mock stopped intercepting, and nine tests failed loudly. That is the good version of this
+failure mode; a `vi.mock` on a path nothing imports is otherwise silent.
 
-**Acceptance.** Every address in the table above resolves. Opening a design, committing and
-pushing all still work, verified in a browser rather than inferred.
+### Step 3 — the local repository page — **done**
 
-### Step 3 — the local repository page
+`/designs/local/<repositoryId>` had no equivalent, so a local design was addressable only in full,
+which made it reachable exactly once — at the moment you created one. It is now the local mirror
+of a repository's design list.
 
-`/designs/local/<repositoryId>` has no equivalent today; a local design is reachable only at its
-full address. It becomes the local mirror of a repository's design list, so both halves of the
-table have the same page at the same depth.
+**Words rather than a 404 when the repository is not held.** Only the client can know: the server
+never learns whether a local repository exists, so a 404 would have to be rendered after mount
+anyway, and words can say WHY — a cleared profile is the ordinary cause and is not a broken link.
 
-### Step 4 — the word leaves the copy
+Three stories, and a mutation confirming the nested-name assertion bites: encoding a design name
+as one segment rather than per-segment fails two of them, which is the bug that would make
+`systems/checkout` unaddressable.
 
-"Workspace" as a heading, a title and a sentence. `src/workspace/**` keeps its name and so does
-`kzkt-workspace-<accountId>`: the context is the git-in-the-browser mechanism, which is what the
-word is accurate for, and renaming the IndexedDB prefix orphans every local design — the hazard
-Phase 36 spent a step avoiding.
+### Step 4 — the word leaves the copy — **done**
+
+"Workspace" as a heading and a page title, and a second "Repositories" entry in the account menu
+that pointed at a page which no longer exists.
+
+`src/workspace/**` keeps its name and so does `kzkt-workspace-<accountId>`: the context is the
+git-in-the-browser mechanism, which is what the word is accurate for, and renaming the IndexedDB
+prefix orphans every local design — the hazard Phase 36 spent a step avoiding. The collision with
+`components/canvas/workspace.tsx`, which is the board frame, is resolved by the word leaving the
+routes rather than by renaming either.
 
 ## What this is not
 
@@ -122,10 +171,32 @@ that reason is untouched. They sit under one prefix; they are still two pages.
 a stable public URL yet, and a redirect table is a thing to maintain for a reader who does not
 exist.
 
-## Open, to answer at the gate
+## Answered at the gate, 2026-08-26
 
-- **Whether `/designs` should be the menu's design entry point or stay a second click.** `/` lists
-  ways in; with one prefix, the menu could point at `/designs` alone.
-- **Whether `parseRepositoryAddress` belongs in `git-provider/`** rather than beside `sceneHref`.
-  It is repository identity, which that context owns; it is also route vocabulary, which the pair
-  argues should sit with the formatter.
+### Whether `/designs` is the menu's one design entry point — **yes**
+
+The account menu had "Workspace" and "Repositories" as two entries pointing at two pages. With the
+cross-host browser folded in, there is one page and one entry. `/` keeps its cards, because that
+page is about describing the product rather than navigating it.
+
+The install callback also changed target: it lands on `/designs/<host>` now rather than a
+cross-host list, because the repositories the user just picked on GitHub's consent screen are
+exactly what that page is about.
+
+### Where `parseDesignAddress` belongs — **`git-provider/`, with the identity it parses**
+
+Beside `repositoryKey`, `repositoryUrl` and `repositoryName`, which are the other three ways a
+repository gets written down. `sceneHref` imports the formatter and does the percent-encoding,
+which is the one thing that genuinely belongs to the URL layer — a parser is handed segments Next
+has already decoded, so a pair that encoded on one side only could not be round-tripped, and the
+round trip is the test that matters.
+
+## Left undone, deliberately
+
+**No redirect layer.** The old addresses stop working. Nothing has been shared, no design has a
+stable public URL, and a redirect table is a thing to maintain for a reader who does not exist.
+
+**`/designs/<host>` does not exist for a host you have not connected**, which means a link
+somebody pastes 404s rather than offering to connect that server. That is the same answer an
+unreachable repository already gets, and making it an offer is a sign-up flow rather than a
+routing decision.

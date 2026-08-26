@@ -120,11 +120,15 @@ export const NoRemote: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("No remote")).toBeVisible();
 
-    // Addressed by REPOSITORY id rather than by provider and project path,
-    // which a repository with no remote does not have. The workspace id is
-    // the session's and never appears in a URL.
+    // Addressed by REPOSITORY id rather than by host and project path, which a
+    // repository with no remote does not have. The workspace id is the
+    // session's and never appears in a URL.
+    //
+    // No `/-/` on this side, and the asymmetry is the point: a repository id is
+    // exactly one segment, so nothing is ambiguous about where it stops and a
+    // nested design name begins. `docs/MILESTONE-38.md`
     const design = await canvas.findByRole("link", { name: "systems/checkout" });
-    await expect(design).toHaveAttribute("href", "/workspace/scratch?design=systems%2Fcheckout");
+    await expect(design).toHaveAttribute("href", "/designs/local/scratch/systems/checkout");
   },
 };
 

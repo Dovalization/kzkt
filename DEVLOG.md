@@ -3510,3 +3510,112 @@ attempt is no longer a `Design` row. None of them would have been caught by a te
 checker only sees the ones inside `src/`. A long invariant is a document that needs re-reading on
 the phase that changes what it is about, which is an argument for landing v3 here rather than
 carrying the interim text one phase further.
+
+---
+
+## Phase 38 — one address for a design, and a URL you can truncate
+
+Three route families answered the same question and none of them said so.
+
+```
+/workspace/<repositoryId>?design=orders-write-path
+/repositories/design/github/github.com/Dovalization/test-kzkt-repo?design=systems/checkout
+/import
+```
+
+The first is named after the mechanism rather than the thing — a workspace is how a design is
+stored, not what it is — and it collided with `components/canvas/workspace.tsx`, which is the
+board frame and unrelated. The second spells `design` twice and carries `github/github.com`,
+which is one fact written as two segments. Both put the design's identity in a query while the
+repository's is in the path, so the two halves of one address lived in different parts of the URL.
+
+Phase 35 left one kind of design. This gives it one kind of address.
+
+### The constraint that shapes all of it
+
+**Next requires a catch-all to be the last segment of a route.** A project path is two or more
+segments and nests arbitrarily on GitLab; a design name nests at any depth. Two variable-length
+paths cannot both be route segments — which is not a preference and not a thing that can be
+designed around. It is why `?design=` existed at all: `docs/MILESTONE-30.md` records it as the one
+place "a design is a resource, not a mode" bends.
+
+So making the design a real route means putting a separator inside one catch-all, and the choice
+is which token. `/-/` is GitLab's, at exactly this boundary, for exactly this reason —
+`gitlab.com/group/project/-/blob/main/file`. Borrowing a convention the audience has already read
+beat inventing one, and `/design/` repeats a word the path now starts with. The cost is GitLab's
+too: the FIRST `-` wins, so a repository whose last segment is literally `-` is unaddressable,
+which is why GitLab reserves the name.
+
+### The shape changed mid-build, and the question that changed it
+
+The plan had `/designs/repositories/<host>/<projectPath>/-/<design>`. Asked whether that segment
+earned its place, the answer was no — and finding out why produced the property the whole scheme
+now rests on.
+
+**Every prefix of a design's URL is a page.**
+
+```
+/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout   a design
+/designs/github.com/Dovalization/test-kzkt-repo                      its repository
+/designs/github.com                                                  that server's repositories
+/designs                                                             this browser, and every server
+```
+
+A `repositories/` segment sat in the middle of that chain and broke it.
+`/designs/repositories/github.com` was not a page and never could be, because a project path is
+two-or-more segments — so deleting a chunk off the end of the URL, which is a thing people
+actually do, landed on a 404 in the middle.
+
+Removing it cost one new page and killed another. `/designs/<host>` is new. The cross-host
+repository browser is gone, and is not missed: it fanned out a provider call per connection before
+anything rendered, where `/designs` now names the servers straight off the JWT and asks nobody
+anything. With more than one connection that is one extra click, in exchange for a root page that
+costs no network at all.
+
+Two reserved words fall out of it, `local` and `import`. Next resolves a static segment ahead of a
+catch-all so both win on their own; a Git server literally named one of them would be unreachable,
+and a hostname with a dot in it — which every real one has — cannot collide.
+
+### The provider came off the host
+
+`github/github.com` became `github.com`, and the provider is now resolved by finding the
+connection whose host matches. A host serves one provider, so this is a lookup rather than a
+choice, and `connectionKey` keying on both is about two connections to the same provider on
+different servers.
+
+What the address reads as, after that, is the repository's own URL minus the scheme — which
+`repositoryUrl` was already computing for the "see it on GitHub" link. The address a user sees in
+KZKT is the address they see on GitHub, which is the kind of thing you cannot design toward
+directly; it fell out of removing a segment that was carrying no information.
+
+### Where the risk actually was
+
+Everything in this phase either compiles or 404s, except one function. A parser that mis-splits an
+address produces a plausible repository that is not the one asked for, and nothing on the page
+says so.
+
+So `parseDesignAddress` is pure, dependency-free, and a three-depth **union** rather than a record
+of optional fields — two of the four combinations of `{projectPath?, design?}` are nonsense, and a
+shape that cannot express them needs no test proving it rejects them. Sixteen tests, and then four
+mutations run against it: `indexOf`→`lastIndexOf`, dropping the empty-design guard, an off-by-one
+slice, and skipping host validation. All four killed. That last part is the only reason the
+sixteen mean anything.
+
+### Two things the tooling caught that a reader would not
+
+**A `vi.mock` on a path nothing imports is silent.** `repository-binding.test.tsx` mocked
+`@/app/repositories/actions`; the component now imports `@/app/designs/repository-actions`, so the
+mock stopped intercepting. Nine tests failed loudly, which is the good version of this — a mock
+that quietly stops applying looks exactly like a passing suite.
+
+**`NX002` wanted a Zod schema on the catch-all's params**, which felt redundant next to
+`parseDesignAddress` and is not: the rule is about the boundary, and the address parser is a
+second step past it. The schema says the shape Next promised; the parser says what it means.
+
+### What kept its name
+
+`src/workspace/**` and `kzkt-workspace-<accountId>`. The context is the git-in-the-browser
+mechanism, which is what the word is genuinely accurate for, and renaming the IndexedDB prefix
+orphans every local design — the hazard Phase 36 spent an entire step avoiding. The collision with
+`canvas/workspace.tsx` resolved anyway, by the word leaving the routes rather than by renaming
+either of them.

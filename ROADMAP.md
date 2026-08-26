@@ -1652,8 +1652,8 @@ have.
 
 ### Phase 38 — one address for a design
 
-**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-38.md`. Every design moves under
-`/designs`, the word "workspace" leaves the URLs, and a design's address stops being a query
+**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-38.md`. Every design moved under
+`/designs`, the word "workspace" left the URLs, and a design's address stopped being a query
 string.
 
 **Three route families answered one question and none of them said so.** `/workspace/<id>?design=`
@@ -1663,19 +1663,28 @@ twice and writes one fact as two segments. Both put the design's identity in a q
 repository's is in the path.
 
 **A design in a repository is addressed the way GitLab addresses one** —
-`/designs/repositories/github.com/Dovalization/test-kzkt-repo/-/systems/checkout`. The separator
-is not a preference: Next requires a catch-all to be a route's last segment, and a project path
-and a design name both nest, so two variable-length paths cannot both be route segments. That is
-the same constraint that put `?design=` there at Phase 30. `/-/` is the convention this audience
-has already read.
+`/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout`. The separator is not a
+preference: Next requires a catch-all to be a route's last segment, and a project path and a
+design name both nest, so two variable-length paths cannot both be route segments. That is the
+same constraint that put `?design=` there at Phase 30. `/-/` is the convention this audience has
+already read.
+
+**`repositories/` went too, decided mid-build, and the property that decided it is worth naming:
+every prefix of a design's URL is a page.** Drop the design and you have the repository, drop the
+project path and you have the server, drop the server and you have what this browser holds. A
+`repositories/` segment sat in the middle of that chain and broke it — `/designs/repositories/github.com`
+was not a page and never could be. The cross-host repository browser went with it and is not
+missed: it fanned out a provider call per connection before rendering, where `/designs` now names
+the servers off the JWT and asks nobody anything.
 
 **The provider comes off the host**, so the route is the repository's own URL minus the scheme —
 which `repositoryUrl` already computes. The cost: a host with no connection 404s rather than
 being parseable from the URL alone.
 
-**Not a merge of the two lists.** `/designs` and `/designs/repositories` still answer different
-questions, and `docs/MILESTONE-30.md`'s reason for keeping them apart — a merged list needs an
-index cache and webhooks — is untouched. One prefix, two pages.
+**Not a merge of the two lists.** `/designs` shows what this browser holds and, separately, which
+servers you can reach; a server's repositories are one click away at `/designs/<host>`.
+`docs/MILESTONE-30.md`'s reason for not merging the DESIGN lists — a merged one needs an index
+cache and the webhooks to invalidate it — is untouched.
 
 ### Phase 33 — the workspace: several repos, and push
 
