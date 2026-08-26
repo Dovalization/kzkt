@@ -113,6 +113,18 @@ export type CommitResult =
   | { kind: "failed"; reason: string };
 
 /**
+ * What creating a branch did.
+ *
+ * `exists` is not a failure and is why this is not a boolean. A branch can
+ * arrive between the check and the request — a second tab, the CLI, somebody
+ * else — and the caller's next move is the same either way: push onto it, and
+ * find out from `writeCommit` whether it is where they thought. Collapsing it
+ * into `failed` would turn an ordinary race into an error somebody has to read.
+ */
+export type BranchResult =
+  { kind: "created" } | { kind: "exists" } | { kind: "failed"; reason: string };
+
+/**
  * What asking a provider for its repositories answered.
  *
  * **Three states because the app had one, and the missing two cost a session.**
@@ -171,6 +183,27 @@ export interface GitProviderPort {
   readHead(repository: Repository, ref: string): Promise<string | undefined>;
 
   /**
+   * Start a branch on the remote, at a commit it already has.
+   *
+   * **Local branching needs no provider and this is not that.** A branch made
+   * in the browser is a ref in the browser; it reaches the remote the first
+   * time somebody pushes it, and `writeCommit` cannot make it — it answers
+   * `no such branch` for a branch it cannot find, which is the right answer for
+   * a typo and the wrong one for a branch somebody just started. Widening
+   * `writeCommit` to create what it cannot find was the alternative and would
+   * make one method mean two things.
+   *
+   * `fromSha` is a commit the REMOTE has, never a local oid — a replayed
+   * history has different shas, so the only commit both sides can name is one
+   * the remote gave us. `docs/MILESTONE-33.md`.
+   *
+   * Both providers can do this, which is what earns it a place on an interface
+   * that is the intersection: GitHub `POST /git/refs`, GitLab
+   * `POST /projects/:id/repository/branches`.
+   */
+  createBranch(repository: Repository, fromSha: string, name: string): Promise<BranchResult>;
+
+  /**
    * One commit, containing every file given, or no commit at all.
    *
    * **A file SET rather than a file, because a commit carries a tree.** It was
@@ -197,8 +230,6 @@ export interface GitProviderPort {
 /**
  * Where this grows, written down so the shape does not foreclose it.
  *
- * - **`createBranch(repository, fromSha, name)`** — Phase 32, a session on a
- *   branch.
  * - **`openPullRequest(...)`** — Phase 38.
  * - **`createCheckRun(...)` / `verifyWebhook(...)` / `parseEvent(...)`** — the CI
  *   and webhook slices.

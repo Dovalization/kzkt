@@ -8,6 +8,7 @@ import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type {
+  BranchResult,
   CommitRequest,
   CommitResult,
   FileContent,
@@ -344,6 +345,36 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       if (landed) return landed;
 
       return { kind: "committed", sha: commitSha.data.sha };
+    },
+
+    /**
+     * `POST /git/refs` with a full ref name, which is git's own distinction:
+     * creating a branch is creating a ref, and moving one is `PATCH`.
+     *
+     * A 422 here is the one that means it is already there. GitHub uses that
+     * status for both "reference already exists" and a malformed request, so
+     * the body decides — and getting it wrong in the safe direction (reporting
+     * `exists` for a bad name) would send a caller on to a push that then
+     * answers `no such branch`, which is a worse message than the real one.
+     */
+    async createBranch(
+      repository: Repository,
+      fromSha: string,
+      name: string,
+    ): Promise<BranchResult> {
+      const answer = await client.send("POST", `/repos/${repository.projectPath}/git/refs`, {
+        ref: `refs/heads/${name}`,
+        sha: fromSha,
+      });
+      if (answer.outcome === "ok") return { kind: "created" };
+      if (answer.outcome === "failed" && answer.status === 422) {
+        return /already exists/i.test(answer.message)
+          ? { kind: "exists" }
+          : { kind: "failed", reason: `branch: ${githubSaid(answer.message)}` };
+      }
+
+      const refused = toCommitFailure(answer, "branch");
+      return { kind: "failed", reason: refused?.kind === "failed" ? refused.reason : "branch" };
     },
 
     async readHead(repository: Repository, ref: string): Promise<string | undefined> {
