@@ -4,8 +4,10 @@ The designs in the table become designs in git repositories, with their history 
 
 ## Status
 
-**Scoped 2026-08-26.** Depends on Phase 31; **needs Postgres alive**, which is why it cannot
-be deferred past Phase 36.
+**Built 2026-08-26, at the gate.** Steps 0 and 1 are done and all four designs replay;
+step 2 is a push, and which designs are worth keeping is the one judgement this phase
+deliberately does not make for you. Depends on Phase 31; **needs Postgres alive**, which is
+why it cannot be deferred past Phase 36.
 
 **It is a script, not a feature**, and that is the decision that shaped everything else.
 Scoping it assumed a migration screen — a list, a destination per design, a Move button — and
@@ -96,28 +98,32 @@ lets git be git.
 
 ## Steps
 
-### Step 0 — replay one design, and check it against the app
+### Step 0 — replay one design, and check it against the app — **done**
 
-The design with two entries first, because it is the one whose whole history fits on a screen.
-Replay it, open the resulting repository in the app, and confirm the design on the board is the
-design that was in the table.
+`Bob's capacity plan`, two entries, because its whole history fits on a screen. Three commits:
+`Add design: Bob's capacity plan`, `Scaled to 3`, `Scaled to 6`, and the diff between the last
+two is one line — `replicas: 3` to `replicas: 6`.
 
-**Acceptance.** `git log` reads the labels somebody wrote. The final tree parses to a `Design`
-that equals the row's `design` column, compared through `canonicalDesignForm` rather than by
-eye.
+**Acceptance met.** `git log` reads the labels somebody wrote. The final tree parses back to
+the row's `design` column through `canonicalDesignForm`, which `planMigration` checks itself
+before it writes anything.
 
-### Step 1 — the rest, including the one with 82 entries
+### Step 1 — the rest, including the one with 82 entries — **done**
 
-Snapshots, undo entries, and a base position that is not zero. `Untitled design` is the case
-that exercises all three.
+`Untitled design` exercises all three of the awkward cases: nine snapshots, three undo entries
+and a revert. It comes out as 83 commits reading `Undid scaled to 6`, `Reverted to scaled to
+5`, `Grouped 2 nodes` — the sentences somebody wrote, in the order they wrote them.
 
-**Acceptance.** Every migrated design's final tree equals its row. A design with no history at
-all gets one commit and says so in its message.
+**Acceptance met.** All four designs' final trees equal their rows. `A2 SECOND` is eleven
+consecutive `Renamed design` commits, which is what it is. A design with no history gets one
+commit whose body says why there is only one — and the only row in that state is the scenario
+attempt, which is refused by name rather than migrated.
 
-### Step 2 — push what is worth keeping
+### Step 2 — push what is worth keeping — **waiting on the judgement it exists for**
 
-The person who made them decides which. The script stops at a repository on disk; `git push`
-is the next command and it is git's, not ours.
+The script stops at a repository on disk. `git push` is the next command and it is git's, not
+ours, and which of the four are worth a remote is the decision this phase deliberately does not
+make.
 
 **Acceptance.** A migrated design opens in the app from its provider repository, with its
 history in the Commits tab — which is Phase 37, so until then, from `git log`.
@@ -131,14 +137,53 @@ history in the Commits tab — which is Phase 37, so until then, from `git log`.
 **Not retarget-on-push.** Phase 33's publish already is that, and a design migrated by this
 script is an ordinary repository-backed design when it arrives.
 
-## Open, to answer at the gate
+## Answered at the gate, 2026-08-26
 
-- **What a replayed design's `meta.writtenBy` says.** `docs/FORMAT.md` §5.2 forbids stamping it
-  on an ordinary write; a migration is not an ordinary write, and a reader finding these
-  commits later has no other way to know where they came from.
-- **Whether the script survives the phase.** `migrate-traffic-segments.ts` is still in the tree
-  from an earlier one. Keeping it until the tables go costs nothing; keeping it after is a
-  script that reads two tables that do not exist.
-- **What happens to a design whose history does not replay cleanly** — a command that no longer
-  applies to the shape it names. Stopping is the honest answer and it leaves the design
-  unmigrated; falling back to a single snapshot commit keeps it and loses the record.
+### `meta.writtenBy` says nothing, because the commits say it instead
+
+**Nothing is stamped into the file.** `docs/FORMAT.md` §5.2 reserves `writtenBy` and
+`migratedFrom` for a SCHEMA migration (§8.4) — `sdc/design@1 → @2` — and these designs never
+changed format. A file claiming one would make the two provenances indistinguishable to the
+reader the stamp exists for, which is worse than not answering.
+
+Where these commits came from is a fact about the COMMITS, so it lives in them, and git already
+has the field: **the author is the person who made the edit and the committer is the script.**
+That is what `git am` and `git rebase` use the split for. `git log --format=fuller` says
+`kzkt <migration@kzkt.invalid>` on every one of them, forever, at no cost to a diff — and the
+root commit carries `KZKT-Design-Id:` as a trailer, so the row can still be found while the
+table exists.
+
+### The script goes when the tables go
+
+Both of them. `migrate-traffic-segments.ts` reads `designs.design` and `designs.workload`, and
+this one reads `designs` and `design_history`; Phase 35 removes all four, and a script that
+reads a table that does not exist is a file that reads as usable and is not. They are deleted
+in the same commit as the schema.
+
+### A design that does not replay stops, and is left where it is
+
+**Two ways to fail and one answer.** A command that no longer applies to the shape it names,
+and a replay that ends anywhere but the design in the table — the second is the acceptance
+criterion turned into a gate. Either one prints the log position and writes nothing.
+
+Falling back to a single snapshot commit was the alternative and is the worse one: a repository
+with one commit in it looks complete, and the record is the whole reason this beats an export.
+The design stays in the table, unmigrated, which is where a person can go and look.
+
+## What the run found
+
+**All four replay, exactly.** Every design's log, folded from position 1's snapshot, produces
+the design in the `design` column, compared through `canonicalDesignForm` — and every migrated
+file parses back through `parseDesignText` to the same form. `pnpm kzkt check` reads all four
+repositories; `KZKT realtime path` even fires `cache.on-write-path`.
+
+**Seven of `Untitled design`'s 82 commits have an empty diff, and they are right to be there.**
+Every one is a drag of less than half a pixel. §4 of the format rounds `x` and `y` to integers,
+so a sub-pixel move is a real edit the file cannot express — the entry is what happened, and
+`--allow-empty` keeps `git log` and `design_history` at one commit per entry. A count that
+silently disagreed with the table would hide a difference nobody could then find.
+
+**The workload is written into every commit, unchanged.** It is not part of the `Design`
+(invariant 4) and no history entry touches it, so there is no record of when it changed. A
+constant claims nothing; introducing it in the last commit would invent an edit that did not
+happen.

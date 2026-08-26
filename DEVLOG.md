@@ -3130,3 +3130,68 @@ is a push and nothing else.
 
 `/workspace/[repositoryId]` is the first canvas in this app with no server render. Phase 35
 makes that the only kind there is.
+
+---
+
+## Phase 34 — out of Postgres
+
+One user collapsed most of this phase. It was scoped as a migration screen — a list, a
+destination per design, a Move button — and the constraint that removed it is the plainest kind:
+building a product surface for an audience of one is building the wrong thing. It is a script.
+
+Two things fell out of that. **Half of the phase had already shipped**, because the arc's table
+said "migration, and retarget-on-push" and Phase 33's publish IS retarget-on-push. And **the
+destination stopped being a repository in the browser**, for a mechanical reason that turned out
+to reveal a better one: a Node script cannot write to IndexedDB. A script makes a repository the
+way anything does — `git init`, write, commit — and `git push` sends it wherever. That is
+strictly better than a copy durable in one profile that needs publishing to become durable at
+all.
+
+### 146 rows become 146 commits
+
+The labels were already human sentences. Phase 15 made every mutation a `Command` with a
+hand-authored one and Phase 16 persisted them, so `design_history` holds `scaled to 6`,
+`undid scaled to 6`, `reverted to scaled to 5`, `grouped 2 nodes` — the log a tool whose undo
+stack was a set of snapshots could never have written. Squashing that into one "Migrated from
+KZKT" at the moment it finally becomes a git history would throw away the only thing that makes
+this better than an export.
+
+`created_at` becomes the commit date, because a migrated history that all lands at the moment of
+migration is a history in name only. `Bob's capacity plan` comes out as three commits and the
+diff between the last two is one line: `replicas: 3` to `replicas: 6`.
+
+### Where the provenance went, and why not into the file
+
+The open question was what a replayed design's `meta.writtenBy` should say. The answer is
+nothing. `docs/FORMAT.md` §5.2 reserves it for a SCHEMA migration, and these designs never
+changed format; a file claiming one would make the two provenances indistinguishable to the
+reader the stamp exists for.
+
+Git already has the field. **The author is the person who made the edit and the committer is the
+script** — which is what `git am` and `git rebase` use the split for. `git log --format=fuller`
+says `kzkt <migration@kzkt.invalid>` on all 146 of them, forever, at no cost to a diff.
+
+### Seven commits with an empty diff, and they are right
+
+`Untitled design` replays into 83 commits and seven of them change no bytes. Every one is a drag
+of less than half a pixel: the format rounds `x` and `y` to integers, so a sub-pixel move is a
+real edit the file cannot express. `--allow-empty` keeps `git log` and `design_history` at one
+commit per entry, because a count that silently disagreed with the table would hide a difference
+nobody could then find.
+
+### It refuses rather than approximating
+
+Two ways to fail and one answer. A command that no longer applies to the shape it names, and a
+replay that ends anywhere but the design in the table — the second is the acceptance criterion
+turned into a gate, checked before anything is written. Either one prints the log position and
+writes nothing.
+
+Falling back to a single snapshot commit was the alternative and is worse: a repository with one
+commit in it looks complete, and the record is the whole reason this beats an export. The design
+stays in the table, which is where somebody can go and look. Nothing hit either arm — all four
+designs replay exactly, and every migrated file parses back to its row and runs through
+`pnpm kzkt check`.
+
+The script reads and never deletes. Phase 35 drops the tables, after somebody has looked at the
+repositories and agreed they are right — and takes both migration scripts with them, since one
+that reads a table that does not exist is a file that reads as usable and is not.

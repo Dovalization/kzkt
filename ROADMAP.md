@@ -1458,8 +1458,10 @@ the guard.
 
 ### Phase 34 — out of Postgres
 
-**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-34.md`. The designs in the table become
-designs in git repositories, with their history intact.
+**Built 2026-08-26, at the gate.** Full breakdown in `docs/MILESTONE-34.md`. The designs in the
+table become designs in git repositories, with their history intact. Steps 0 and 1 are done and
+all four replay exactly; step 2 is a push, and which designs are worth keeping is the one
+judgement this phase deliberately does not make.
 
 **It is a script, not a feature**, and the constraint that decided it is the plainest kind:
 there is one user, and building a product surface for an audience of one is building the wrong
@@ -1479,8 +1481,14 @@ discarding that at the moment it finally becomes a git history would throw away 
 makes this better than an export. `created_at` becomes the commit date, and an undo becomes a
 commit that says it undid something, because that is what happened.
 
+**Nothing is stamped into the file, because git already has the field.** `docs/FORMAT.md` §5.2
+reserves `meta.writtenBy` for a schema migration and these designs never changed format, so the
+provenance goes where it is a fact about — the commits. The author is the person who made the
+edit; the committer is the script, which is what `git am` and `git rebase` use the split for.
+
 It reads and never deletes. Phase 35 drops the tables, after somebody has looked at the
-repositories and agreed they are right.
+repositories and agreed they are right — and takes both migration scripts with them, since one
+that reads a table that does not exist is a file that reads as usable and is not.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 
