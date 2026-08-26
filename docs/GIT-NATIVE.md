@@ -205,6 +205,13 @@ one thing.
   Phase 31's automatic commits, its debounce, and the WIP-versus-checkpoint machinery on top.
   `docs/MILESTONE-32.md`.
 
+  **Re-examined 2026-08-26, and the record is `docs/BROWSER-GIT.md`.** Nothing is reversed: it
+  is evidence, an argument and a recommendation, opened because local designs turned out to be
+  the weakest case for a repository and the reasoning generalised. Its sharpest finding is that
+  no git object ever crosses the push boundary — `ReplayCommit` is a message, some file texts and
+  some paths — so the object model is a local data structure whose identity is discarded at the
+  wire. Read it before extending the working copy.
+
   What survives unchanged: **no server-side clones, no git binary, no hosted repos**, and
   structural three-way merge in pure TypeScript. **Push is still provider APIs** rather than
   git's wire protocol — GitHub sends no CORS headers on its git endpoints, so a browser push

@@ -47,6 +47,7 @@ a number against reality.
 | `docs/MILESTONE-17.md`    | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
 | `docs/MILESTONE-18.md`    | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
 | `docs/GIT-NATIVE.md`      | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
+| `docs/BROWSER-GIT.md`     | Git in the browser, re-examined — 2026-08-26. Evidence and a recommendation, not a decision.    |
 | `docs/MILESTONE-19.md`    | Phase 19 in detail — the file format, which is public API. Closed.                              |
 | `docs/MILESTONE-20.md`    | Phase 20 in detail — multiplayer comes out. Closed.                                             |
 | `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                     |
