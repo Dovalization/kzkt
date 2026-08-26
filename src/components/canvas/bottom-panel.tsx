@@ -7,6 +7,8 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
+import { CommitsPanel } from "./commits-panel";
+import { useRepositoryBinding } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { HistoryTimeline } from "./history-timeline";
 import { IssuesPanel } from "./issues-panel";
@@ -28,8 +30,13 @@ import type { ReactNode } from "react";
  * about the whole design; a bottom panel is also a claim about the whole design.
  */
 
-/** Which tab is showing. Local to the session — see `BottomPanel`. */
-type TabId = "issues" | "timeline";
+/**
+ * Which tab is showing. Local to the session — see `BottomPanel`.
+ *
+ * `commits` is present only for a design with a repository, which since Phase 35
+ * is every design that is not a scenario. A scenario keeps two.
+ */
+type TabId = "issues" | "timeline" | "commits";
 
 interface TabButtonProps {
   tab: TabDefinition;
@@ -118,10 +125,23 @@ interface TabDefinition {
 export function BottomPanel() {
   const findings = useFindings();
   const { activeId, select, isCollapsed, toggleCollapsed } = usePanelShell();
+  const repository = useRepositoryBinding();
 
+  /*
+   * **Three tabs is a temporary shape, and it is the cost of narrowing.**
+   * `docs/MILESTONE-37.md`'s gate settled that git names the two states — work
+   * committed is in the log, work not committed is in the working tree — and
+   * that the Timeline is a third account of the same thing. That resolution
+   * arrives with the Changes tab, which is deferred. Until it does, retiring
+   * the Timeline would leave uncommitted work with no surface but the status
+   * bar's `*`, so it stays and Commits joins it.
+   */
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
     { id: "timeline", label: "Timeline", panel: <HistoryTimeline /> },
+    ...(repository === null
+      ? []
+      : [{ id: "commits", label: "Commits", panel: <CommitsPanel /> } as const]),
   ];
 
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[1];

@@ -99,12 +99,16 @@ interface ChangeListProps {
 /**
  * The structural changes, as lines someone can read.
  *
+ * Exported for `commits-panel.tsx`, which asks the same question of two commits
+ * that this asks of two log positions. One vocabulary for "what changed", or a
+ * reader learns two.
+ *
  * Node ids are useless on their own — "4badaa52 ×3 → ×8" names nothing — so
  * every line resolves through `nodeLabel`, and against the side the node
  * actually exists on: a removed node is not in the current design, and looking
  * it up there would print a truncated id for the one case the line is about.
  */
-const describeChanges = (
+export const describeChanges = (
   diff: DesignDiff,
   before: Design,
   after: Design,

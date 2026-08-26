@@ -71,6 +71,16 @@ export interface LocalRepositorySnapshot {
   branches: string[];
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
+  /**
+   * The commit HEAD points at, or `undefined` before the first one.
+   *
+   * **Published so a reader can tell when the log moved.** `refresh` already
+   * resolves it to decide whether anything is unpushed; nothing else on this
+   * snapshot changes reliably when a commit lands, which the Commits tab found
+   * the hard way — a repository opens `saved` and stays `saved`, so a panel
+   * keyed on `state` read an empty log once and never looked again.
+   */
+  head: string | undefined;
   droppedOnRebase: number;
   /**
    * The remote commit the branch HEAD is on was last seen at.
@@ -120,6 +130,9 @@ export const initialSnapshot = (
   state: "saved",
   branches: [branch],
   branch,
+  // The working copy has not been opened yet, so there is no local commit to
+  // name. `headSha` beside it is the REMOTE's, which is a different fact.
+  head: undefined,
   changes: [],
   droppedOnRebase: 0,
   unpushed: 0,
@@ -282,6 +295,7 @@ export const bindRepository = (
       changes: at.changes,
       branches: at.branches,
       branch: at.branch,
+      head: at.head,
       droppedOnRebase: at.droppedOnRebase,
       unpushed: at.unpushed,
       hasRemote: at.hasRemote,
@@ -318,6 +332,7 @@ export const bindRepository = (
       changes: pending,
       branches: allBranches,
       branch: current,
+      head: localHead,
       hasUnpushedCommits,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
