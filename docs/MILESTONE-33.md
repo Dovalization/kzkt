@@ -505,19 +505,49 @@ arrives as `Add design: Search read path`, authored as the user.
 
 ## Open, to answer at the gate
 
-- **Whether a partial push should be undoable.** The remote ends up holding a prefix, and
-  nothing offers to take it back. Git has no such affordance either, so the default answer is
-  no — but git also cannot get there, and a state only this tool can produce deserves the
-  question asked once.
-- **What the workspace does with a repository whose designs it cannot parse.** Listing it
-  needs to read its working tree; a file that does not parse is a repository row with an
-  unknown number of designs. Reporting the count as unknown is honest and ugly.
-- **Whether `/workspace` and `/repositories` should be one page.** They answer different
-  questions — what this browser holds, and what the provider has — and merging them is the
-  cached index `docs/MILESTONE-30.md` declined. Two pages is the safe answer and possibly the
-  wrong one for somebody who just wants their designs.
-- **Whether OPFS should replace LightningFS.** Carried forward from Phase 32, unchanged:
-  measure first. Several repositories is the first workload that would show it.
+- ~~**Whether a partial push should be undoable.**~~ — **answered 2026-08-26: no, and the
+  reason is a rule this arc already keeps.** Taking a prefix back means moving the remote's ref
+  BACKWARDS, which is a force-push — and the adapter refuses one by name: "No `force`. A
+  non-fast-forward is somebody else's commit, and the answer is to rebase onto it rather than
+  to overwrite it." A partial push is not somebody else's commit, but the ref move is the same
+  move, and having one caller allowed to make it is how the rule stops being a rule.
+
+  The remedy is to finish rather than to reverse, and it already exists: replay resumes from
+  what landed, so pressing push again sends exactly the rest. What was missing was saying how
+  much is still here, and the count beside the reason is that.
+
+- ~~**What the workspace does with a repository whose designs it cannot parse.**~~ —
+  **answered 2026-08-26: the name is a prefilter and the route is the answer**, which is the
+  rule `git-provider/tree.ts` already states in those words.
+
+  Listing counts `*.design.yaml` by NAME, which is cheap and is what the format makes
+  meaningful — `docs/FORMAT.md` §3 puts a design's identity in its path. Deciding by CONTENT
+  is `discoverDesigns`' job and costs a read of every file in every repository to draw a list.
+  A file that turns out not to parse is discovered where it is opened, and `LocalDesign`
+  already answers that with a state of its own rather than an empty canvas.
+
+  The cost, accepted: a row can overstate its design count until somebody opens one. That is
+  the same trade the repository browser makes, and the alternative is a listing that reads
+  every file to avoid being wrong about a number.
+
+- **Whether `/workspace` and `/repositories` should be one page.** — **carried into Phase 37
+  rather than answered here.** They answer different questions and merging their LISTS is the
+  cached index `docs/MILESTONE-30.md` declined; what is genuinely unresolved is whether a
+  person looking for their designs should have to know which question they are asking. That is
+  a judgement about the surface rather than about the data, and Phase 37 is the pass that makes
+  it. `ROADMAP.md`
+- **Whether OPFS should replace LightningFS.** Carried forward from Phase 32 for a second
+  phase, and now with a trigger rather than an intention: **measure when a workspace listing
+  is slow enough to notice.** `readRepositories` does a handful of reads per repository and
+  `changes` hashes every file in a working tree, so the listing is the first thing that will
+  feel it. Nothing has yet.
+
+- **Whether a second local design should join an existing local repository.** New, and raised
+  by the confirmation above. One repository per local design is what ships, because a
+  brand-new design has nothing to join and because it keeps "publish this design" meaning
+  exactly that — a local repository holding several makes publishing ambiguous about how much
+  travels. The shape that would settle it is somebody with two local designs that belong
+  together, and nobody has been able to have that yet.
 - ~~**What a working copy made before push tracking should do.**~~ — **answered 2026-08-26:
   pair it when the content still matches, and only then.** What fell out was: a clean tree
   self-heals, because reconciling on open finds no recorded sha, treats the branch as moved and

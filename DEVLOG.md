@@ -3018,3 +3018,115 @@ The checker also stopped scanning `src` alone — `packages/kzkt/` had fifteen e
 never been shown.
 
 1567 tests, 214 stories. Phase 32 is closed.
+
+---
+
+## Phase 33 — the workspace, and push
+
+Phase 32 shipped local branches, and shipped push as the tail of `commit()`, and never joined
+the two. Scoping found four defects before a line was written, all leaning the same way: **git's
+account of where work is and the app's account of it were two accounts.**
+
+A commit made on a local branch was pushed to the branch the design had been OPENED at —
+silently and successfully, because the parent sha had not moved. Work deliberately kept off
+`main` landed on `main`. A push that failed could never be retried, because `commit()` was the
+only caller of the write path and returns early when there is nothing to commit, so the one
+state the risk section is about had no action attached to it. A second local commit never
+reached the remote under its own message. And a refresh that brought a newer head replayed the
+command log onto it and left the tracking refs pointing where the old remote had been.
+
+Four defects, one shape: the app knew and the repository did not.
+
+### Four more came from using it, which is now the habit
+
+Everything above was found by reading. Everything below was found by opening a real design in a
+real browser against a real repository, which is what Phase 32 started doing and what this
+phase confirms is not optional.
+
+**Reconciling on open read the branch off the published snapshot.** On mount that still holds
+the PAGE's value, because the first refresh has not run — so a working copy left on a local
+branch would have had the default branch's files written over it and committed there. Every
+test starts on the branch the page names, so none of them could see it.
+
+**`isomorphic-git` silently drops a config write whose variable name contains a digit.** It
+validates with `/^[A-Za-z][A-Za-z-]*$/` where real git allows `[A-Za-z][A-Za-z0-9-]*`. The
+remote's sha was keyed `kzkt.remote.<branch>`, so `main` was stored and `phase-33-branch-push`
+was not, with no error at all: a branch with a number in its name could be committed to and
+never pushed. It is a ref now — `refs/kzkt/remote/<branch>` — because ref names take exactly
+the characters branch names do, and `writeRef` will hold an oid the repository does not have.
+
+**A push sent a target the Server Action refused**, with a message about a field nothing reads.
+One schema served both actions and required `designPath`, which `pushCommits` never touches. The
+client test mocks the action and so never meets its parser; the schemas are split now and the
+caller's target is typed, which makes it a compile error.
+
+**Publishing recorded its first commit as "Initialize repository."** `parentSha: undefined` meant
+two things at once — "I have no parent" and "this repository is empty" — and the second sent
+every such write down the Contents-API bootstrap, which carries a message of its own. Harmless
+while the only parentless caller was a genuinely empty repository. Publishing sends a history
+the remote has nothing of into a repository that usually does, so the one promise publishing
+makes was broken on its first line. Nothing had ever tested the adapter, which is how an
+eight-line branch could mean the wrong thing for two phases.
+
+### And two more came from writing stories
+
+The status bar had no story, and covering it found things.
+
+**The bottom panel's collapse control sat inside `role="tablist"`**, which may contain nothing
+but tabs. Axe had never seen it, because no story had ever mounted the panel.
+
+**`isomorphic-git` needs a `Buffer` and Storybook's Vite does not supply one.** Next's client
+build does, so the app had always worked. Under Vite the working copy threw on its first write,
+the binding caught it the way it catches a full disk, and the bar said "cannot reach the
+repository" — at which point a story asserting a `*` on the branch PASSED, because a
+half-created repository has a dirty tree too. A story passing for the wrong reason is the
+failure the suite exists to prevent, and it took four attempts to find because the message it
+reported was `"Could not write to this browser's storage."` for every possible cause. It carries
+the real one now.
+
+### The status bar, and what a sentence could not say
+
+The repository state was a sentence in the header — "Only on this device" — and the sentence
+said less than two marks do. Seven states under one label meant the two axes Phase 32 split
+apart arrived back at the reader fused: a design with uncommitted edits AND an unpushed commit
+read as "Uncommitted", with the unpushed commit invisible behind it.
+
+It is an editor's status bar now: `main*` for a tree that differs from its last commit, `↑1`
+for a commit that has not travelled, and the words back only for the states `needsAttention`
+already names. The design's file name went with it — it named the one thing on screen that was
+never in question.
+
+Putting the branch and the commit side by side then exposed a third thing: the sha was
+server-rendered for the DEFAULT branch, so on `sale-prep-2026` it printed `main`'s. Nobody could
+see that while the branch was not on screen.
+
+### A repository holds many designs, and publishing did not act like it
+
+Asked at the gate and confirmed. It was already true everywhere else — a design's identity is
+its path, `discoverDesigns` returns a list, the repository page lists them, and the wedge depends
+on it.
+
+Publishing renamed the local directory to the one the address maps to, so a copy with ONE design
+in it became "the working copy of acme/platform", missing every other design that repository
+holds. Where a copy already existed the rename refused and left two working copies of the same
+thing side by side. Both were visible in a real workspace within an hour of shipping.
+
+The fix is to let go rather than to rename. The commits are on the remote by the time publishing
+finishes, so the design is an ordinary design in an ordinary repository and its working copy is
+built the way every other one is. Only when everything landed — a partial push leaves commits
+that exist here and nowhere else.
+
+`forgetRepository` came out of the same conversation and had to exist before any of it could be
+tidied: a workspace with no door accumulates whatever is put in it, which is how a directory
+named after an absent value ended up in one with nothing that could remove it.
+
+### What it leaves
+
+Four steps, all shipped: push is an operation that goes where HEAD is and carries every commit;
+pull takes the remote's newer state when there is nothing to lose and refuses with git's own
+reasoning when there is; a workspace holds several repositories, read off the disk with no
+manifest anywhere; and a design can start with no remote at all and be published later, which
+is a push and nothing else.
+
+`/workspace/[repositoryId]` is the first canvas in this app with no server render. Phase 35
+makes that the only kind there is.

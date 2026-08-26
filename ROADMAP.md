@@ -1458,7 +1458,7 @@ the guard.
 
 ### Phase 33 — the workspace: several repos, and push
 
-**Scoped 2026-08-25.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
+**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
 branches and shipped push as the tail of `commit()`, and never joined the two. Scoping found
 four defects, all in one direction — **git's account of where work is and the app's account of
 it are two accounts**:
@@ -1488,8 +1488,28 @@ through an API that moves the ref each time, so the remote can hold a prefix; a 
 rather than restarts, which is better than squashing (loses the messages) or buffering (a rate
 limit throws away work that had already arrived).
 
-Steps 0 and 1 — push and pull — fix something already live and ship independently of steps 2
-and 3.
+All four steps shipped, and the phase produced more defects than plan. **Four more came out of
+using it against a real repository**, which is now this project's habit: reconciling on open
+read the branch off the published snapshot rather than off HEAD, so a copy left on a local
+branch would have had the default branch's files written over it; `isomorphic-git` silently
+drops a config write whose variable name contains a digit, so a branch called
+`phase-33-branch-push` could be committed to and never pushed; a push sent a target the Server
+Action refused, about a field nothing reads; and publishing recorded its first commit as
+"Initialize repository" because `parentSha: undefined` meant both "I have no parent" and "this
+repository is empty".
+
+**Two more came out of writing stories**, which is the argument for the convention: the bottom
+panel's collapse control sat inside `role="tablist"`, and `isomorphic-git` needs a `Buffer` that
+Next supplies and Vite does not — under which a story asserting an uncommitted mark PASSED,
+because a half-created repository has a dirty tree too.
+
+**A repository holds many designs**, asked at the gate and confirmed. It was already true
+everywhere except publishing, which renamed a one-design local copy into "the working copy of
+acme/platform" and left two copies of one repository where a copy already existed. Publishing
+lets go of its local copy now: the commits are on the remote, so the design is an ordinary
+design in an ordinary repository. `forgetRepository` is how anything leaves a workspace, and it
+had to exist before any of this could be tidied — a workspace with no door accumulates whatever
+is put in it.
 
 ### Phase 32 — the working tree: git in the browser
 
