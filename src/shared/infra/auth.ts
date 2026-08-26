@@ -43,16 +43,6 @@ declare module "next-auth" {
     connect?: GitProviderConnection;
     /** Input to `unstable_update` only. The key of a connection to remove. */
     disconnect?: string;
-    /**
-     * The id this account's browser stores were keyed on before Phase 36.
-     *
-     * **Present only until every browser has migrated, and then deleted.** The
-     * workspace and the attempt store are named after `session.user.id`, which
-     * was the Prisma adapter's uuid and is the provider's account id now — so a
-     * session minted before the change carries both, and the copier uses it
-     * once. `docs/MILESTONE-36.md`
-     */
-    legacyUserId?: string;
   }
 }
 
@@ -175,26 +165,17 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
        * **The provider's own id for this account, not the adapter's.**
        *
        * `token.sub` was `user.id` — a uuid the Prisma adapter minted — and both
-       * browser stores are named after it. Phase 36 removes the adapter, at
-       * which point Auth.js derives `sub` from the profile on its own and every
-       * workspace would be looking under a name nothing wrote. Taking the
-       * provider's id NOW, while both are in hand, makes that removal a no-op
-       * for storage rather than a data loss. `docs/MILESTONE-36.md`
+       * browser stores are named after it, so the adapter's removal would have
+       * left every workspace looking under a name nothing wrote. Taking the
+       * provider's id while both were in hand made it a no-op for storage
+       * instead. With no adapter the two are the same value, and this line is
+       * what makes that true rather than incidental. `docs/MILESTONE-36.md`
        *
        * `user.id` is the fallback because Auth.js's own types make both
        * optional, and a sign-in with neither has nothing to key on at all.
        */
       const signedInAs = account?.providerAccountId ?? user?.id;
       if (signedInAs !== undefined) token.sub = signedInAs;
-
-      /*
-       * What the stores are named after today, carried for exactly one job.
-       *
-       * Set only when the two differ, which is a session minted before this
-       * change — so it is absent the moment somebody signs in fresh, and the
-       * copier that reads it has a visible end.
-       */
-      if (user?.id !== undefined && user.id !== token.sub) token["legacyUserId"] = user.id;
 
       // `unstable_update` arrives here, and it is the only way a connection is
       // added or removed after sign-in. What it may ask for, and what it is
@@ -240,11 +221,6 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      */
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
-
-      // Passed through rather than acted on: the copy has to happen in a
-      // browser, and this callback runs on a server.
-      const legacy = token["legacyUserId"];
-      if (typeof legacy === "string") session.legacyUserId = legacy;
 
       session.connections = summariseConnections(readConnections(token["gitProviders"]));
       return session;
