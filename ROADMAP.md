@@ -1492,6 +1492,13 @@ It reads and never deletes. Phase 35 drops the tables, after somebody has looked
 repositories and agreed they are right — and takes both migration scripts with them, since one
 that reads a table that does not exist is a file that reads as usable and is not.
 
+**Which makes one thing a prerequisite of Phase 35 rather than of Phase 37: the kept design has
+to be pushed and opened on the board first.** Step 2's acceptance names the Commits tab, Phase
+37 waits for Phase 35, and Phase 35 is the deletion — read literally that checks the destination
+after removing the source. It resolves because the acceptance is two claims: whether the design
+on the board is the design that was in the table is answerable today, and only whether its
+history is legible needs a new surface. `git log` answers the second meanwhile.
+
 ### Phase 37 — the git surfaces, and the one that is missing
 
 **Scoped 2026-08-26; waits for Phase 35.** Full breakdown in `docs/MILESTONE-37.md`.

@@ -136,8 +136,17 @@ deterministic, so any of them can be replayed again in one command. Phase 35 is 
 these do we keep" becomes irreversible, and it asks again there rather than inheriting an answer
 given to a different question.
 
-**Acceptance, when it is met.** The migrated design opens in the app from its provider
-repository, with its history in the Commits tab.
+**The waiting has a trap in it, and Phase 35 is where it springs.** Step 2's acceptance names
+the Commits tab, which is Phase 37; Phase 37 waits for Phase 35; and Phase 35 drops the tables.
+Read literally that orders the deletion of the source before anything has checked the
+destination — the one thing this milestone's status note says not to do.
+
+It resolves because the acceptance is two claims and only one of them needs a new surface. **Is
+the design on the board the design that was in the table** is answerable today: a repository-
+backed design renders on the board now, and has since Phase 31. Only **is its history legible**
+needs the Commits tab, and `git log` answers that meanwhile. So the gate on Phase 35 is the
+first claim, checked in the app, on a design that has been pushed — and pushing is therefore a
+prerequisite of Phase 35 rather than of Phase 37.
 
 ## What this is not
 
