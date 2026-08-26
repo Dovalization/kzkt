@@ -14,7 +14,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * hold it fixed while the document stays yours.
  *
  * That split is the axis these stories vary. In a scenario the panel is a
- * readout, because a design graded against a workload its own author chose
+ * reading, because a design graded against a workload its own author chose
  * would make the grade meaningless.
  */
 const meta = {

@@ -427,7 +427,7 @@ body {
   display: block;
 }
 
-/* Above the board. The controls and the readout are the frame you read the
+/* Above the board. The controls and the readings are the frame you read the
    canvas THROUGH — what the traffic is, what the system is doing about it —
    and putting them first means the numbers are in view before the picture they
    describe rather than after it. */

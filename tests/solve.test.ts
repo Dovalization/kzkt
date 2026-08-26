@@ -718,7 +718,7 @@ describe("cost", () => {
   });
 
   it("totals the fleet regardless of how much load it carries", () => {
-    // Provisioned, not served — a readout over the design, not the fixed
+    // Provisioned, not served — a reading over the design, not the fixed
     // point. Every other headline in this file moves with trafficFactor;
     // this one must not.
     const quiet = solve(at(1), components);

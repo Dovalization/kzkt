@@ -14,7 +14,7 @@ import { useDesignStore } from "../design-provider";
 import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
-import { Readout } from "./readout";
+import { Reading } from "./reading";
 import { STATUS_LABEL } from "./status";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -41,25 +41,25 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <Readout
+            <Reading
               label={STATUS_LABEL[state.status]}
               value={formatUtilisation(state.utilisation)}
             />
-            {/* Capitalised at the call site, not inside `Readout`. That component also renders
+            {/* Capitalised at the call site, not inside `Reading`. That component also renders
               the WHY panel's derivation terms, which are identifiers lifted out of the
               equation beside them — `RpsPerReplica` would stop matching
               `utilisation = offered / (replicas × rpsPerReplica)`. */}
-            <Readout
+            <Reading
               label={capitaliseLabel("offered")}
               value={`${formatRps(state.offeredRps)} rps`}
             />
-            <Readout label={capitaliseLabel("p99")} value={formatLatency(state.latencyMs)} />
+            <Reading label={capitaliseLabel("p99")} value={formatLatency(state.latencyMs)} />
             {/* Shed and queue depth live here rather than on the face: the two
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
-            <Readout label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
-            <Readout label={capitaliseLabel("queued")} value={formatRps(state.queueDepth)} />
+            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
+            <Reading label={capitaliseLabel("queued")} value={formatRps(state.queueDepth)} />
           </section>
         </>
       )}

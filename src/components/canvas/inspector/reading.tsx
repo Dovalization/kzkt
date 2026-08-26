@@ -1,7 +1,7 @@
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-interface ReadoutProps {
+interface ReadingProps {
   label: string;
   /** Pre-formatted, including its unit. This decides layout, never precision. */
   value: string;
@@ -14,10 +14,10 @@ interface ReadoutProps {
  *
  * Monospaced and right-aligned so a column of them lines up digit for digit —
  * which is the entire reason this is a shared component rather than a class
- * string copied around: a stack of readouts that disagree about alignment
+ * string copied around: a stack of readings that disagree about alignment
  * reads as unrelated facts instead of one measurement.
  */
-export function Readout({ label, value, isWorse = false }: ReadoutProps) {
+export function Reading({ label, value, isWorse = false }: ReadingProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>

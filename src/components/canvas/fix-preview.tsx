@@ -23,7 +23,7 @@ import { isVisibleChange, signedFixed } from "@/shared/lib/format";
 
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
-import { Readout } from "./inspector/readout";
+import { Reading } from "./inspector/reading";
 import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -53,7 +53,7 @@ import type { ReactElement } from "react";
  * modal twice over (`CLAUDE.md`, "Do not put node properties in a modal" —
  * a popover and a toggling card were both built and both removed for that
  * surface). Neither precedent quite fits here: a fix's own content — a full
- * sentence, two readouts, two lists of cleared/introduced findings, and a
+ * sentence, two readings, two lists of cleared/introduced findings, and a
  * real commit action — outgrew a findings-popover row expanding in place,
  * and unlike a node's properties, a preview is one transient decision, not
  * a workspace someone leaves open while working. Re-examine if a future
@@ -279,14 +279,14 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
             </p>
 
             <div className="flex flex-col gap-1">
-              <Readout
+              <Reading
                 label="p99"
                 value={signedFixed(outcome.preview.solves.p99Ms, " ms")}
                 isWorse={
                   outcome.preview.solves.p99Ms > 0 && isVisibleChange(outcome.preview.solves.p99Ms)
                 }
               />
-              <Readout
+              <Reading
                 label="errors"
                 value={signedFixed(outcome.preview.solves.errorRate * 100, "%", 1)}
                 isWorse={

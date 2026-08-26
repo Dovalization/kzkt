@@ -32,7 +32,7 @@ interface EntryRatesProps {
 }
 
 /**
- * Everything about the load: one readout in the bar, every knob behind it.
+ * Everything about the load: one reading in the bar, every knob behind it.
  *
  * The bar is one row, and the load has four controls — a multiplier, a split,
  * a headline rate and an entry point — so what stays out here is the answer

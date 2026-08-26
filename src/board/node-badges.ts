@@ -41,7 +41,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * archetype guard against `toQueueDepth`'s in-flight-count wart; the status it would
  * attach to cannot occur.
  */
-const statusReadout = (state: NodeState): string | undefined => {
+const statusReading = (state: NodeState): string | undefined => {
   if (state.status === "shedding")
     return formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate);
   if (state.status === "queueing") return formatIfAbove(state.queueDepth, 1, formatRps);
@@ -74,7 +74,7 @@ const statusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
-  const value = statusReadout(state);
+  const value = statusReading(state);
 
   return [
     {

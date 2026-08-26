@@ -121,7 +121,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * load and wait and adds a residual of its own — both are opt-in per edge, and
  * no fixture in this file declares either. `NodePin` doesn't carry cost either,
  * so the registry's `costUnits` rollout (step 0) has nothing here to move —
- * cost is a readout over the settled design, never a term the fixed point
+ * cost is a reading over the settled design, never a term the fixed point
  * feeds back into. All three are exercised where they belong instead:
  * `tests/solve.test.ts`'s "retries and timeouts" and "circuit breakers" suites
  * assert the numbers move in the direction each name claims, and its "cost"

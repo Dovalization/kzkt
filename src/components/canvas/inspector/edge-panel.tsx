@@ -13,7 +13,7 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
-import { Readout } from "./readout";
+import { Reading } from "./reading";
 
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
@@ -292,10 +292,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <Readout label="carries" value={`${formatRps(state.baseRps)} rps`} />
-            <Readout label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
-            <Readout label="amplification" value={`${state.amplification.toFixed(2)}×`} />
-            <Readout label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
+            <Reading label="carries" value={`${formatRps(state.baseRps)} rps`} />
+            <Reading label="attempted" value={`${formatRps(state.attemptedRps)} rps`} />
+            <Reading label="amplification" value={`${state.amplification.toFixed(2)}×`} />
+            <Reading label="timeout rate" value={`${(state.timeoutRate * 100).toFixed(1)}%`} />
             {/*
             What the CALLER waits here, which is not what the target takes: an
             edge widens its target's tail for fan-out, truncates it at the
@@ -308,11 +308,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           */}
             {state.callerWaitMs && (
               <>
-                <Readout
+                <Reading
                   label="caller waits"
                   value={`${state.callerWaitMs.p99.toFixed(1)}ms p99`}
                 />
-                <Readout
+                <Reading
                   label="caller waits"
                   value={`${state.callerWaitMs.p50.toFixed(1)}ms p50`}
                 />

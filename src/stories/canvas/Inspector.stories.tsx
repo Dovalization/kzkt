@@ -32,7 +32,7 @@ type Story = StoryObj<typeof meta>;
 
 const PANEL = "w-(--inspector-width) border border-border bg-card";
 
-/** An app server: params, live readouts, its derivation, and what it takes down. */
+/** An app server: params, live readings, its derivation, and what it takes down. */
 export const NodeSelected: Story = {
   decorators: [canvasHarness({ nodeId: NODE.orders, className: PANEL })],
 };

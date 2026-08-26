@@ -103,7 +103,7 @@ export interface SolveResult {
     errorRate: number;
     availability: number;
     /**
-     * Dimensionless total across every node. Always reported — a readout, not
+     * Dimensionless total across every node. Always reported — a reading, not
      * a projection.
      *
      * No `costMonthly` sits beside it. `solve()` never sees a currency —
@@ -270,7 +270,7 @@ export interface NodeState {
    * optional the way `hitRate` is: every node has a cost, even a zero one,
    * where only a `cache` has a hit rate at all.
    *
-   * A readout over the settled design, not a term in the fixed point —
+   * A reading over the settled design, not a term in the fixed point —
    * nothing here feeds back into capacity, latency or errors, and must not:
    * `docs/MILESTONE-5.md` is explicit that cost does not get an opinion about
    * the physics.

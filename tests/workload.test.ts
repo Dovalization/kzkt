@@ -49,7 +49,7 @@ describe("segment entry rates", () => {
 
   it("leaves an absolute rate alone, however far the slider goes", () => {
     // Turning up user traffic does not speed up your nightly batch job. The
-    // readout has to show this holding still, which is why the flag is carried
+    // reading has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
       toSegmentEntryRates(mixed, factor).find((each) => each.segmentId === "batch");
@@ -66,7 +66,7 @@ describe("segment entry rates", () => {
   /**
    * The reason this is one function rather than two. The breakdown above the
    * canvas and the load the solver injects are the same claim, so a divergence
-   * between them is a readout that lies — the class of bug nobody reports
+   * between them is a reading that lies — the class of bug nobody reports
    * because the numbers each look plausible alone.
    */
   it("agrees with what the solver actually injects, per segment and per source", () => {

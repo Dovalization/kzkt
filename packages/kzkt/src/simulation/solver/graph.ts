@@ -84,7 +84,7 @@ export interface DesignIndex {
    *
    * It rides along because every consumer of it already holds this index and
    * would otherwise need the workload threaded beside it — a second parameter
-   * following the first through the walk, the round and the edge readouts, to
+   * following the first through the walk, the round and the edge readings, to
    * answer one question. Ids only, so no language-layer field reaches the
    * solver (invariant 10).
    */
@@ -178,7 +178,7 @@ export const servedFrom = (
  * A share scales with the traffic slider and an absolute rate does not, which
  * is the correct behaviour rather than a simplification: turning up user
  * traffic does not speed up your nightly batch job. That rule lives in
- * `../workload` because the readout above the canvas quotes the same
+ * `../workload` because the reading above the canvas quotes the same
  * numbers; this only groups them by the node they arrive at.
  */
 export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {

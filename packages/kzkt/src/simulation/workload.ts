@@ -130,7 +130,7 @@ export interface SegmentEntryRate {
  * What each segment contributes at its entry point, at a given slider position.
  *
  * The share-versus-absolute rule lives here rather than inside the solver
- * because the readout above the canvas states the same numbers the solver
+ * because the reading above the canvas states the same numbers the solver
  * injects. Two copies of this would drift the moment either grew a case, and
  * the symptom would be a breakdown that does not add up to the total beside it.
  */

@@ -14,7 +14,7 @@ import { cn } from "@/shared/utils/cn";
 import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolution, useSolveInput } from "../solution-provider";
-import { Readout } from "./readout";
+import { Reading } from "./reading";
 import { STATUS_LABEL } from "./status";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -104,12 +104,12 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
 
         {comparison && (
           <div className="flex flex-col gap-1">
-            <Readout
+            <Reading
               label="p99"
               value={signedFixed(comparison.p99Ms, " ms")}
               isWorse={comparison.p99Ms > 0 && isVisibleChange(comparison.p99Ms)}
             />
-            <Readout
+            <Reading
               label="errors"
               value={signedFixed(comparison.errorRate * 100, "%", 1)}
               isWorse={comparison.errorRate > 0 && isVisibleChange(comparison.errorRate * 100, 1)}
@@ -122,7 +122,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
             the field stays on `SolveComparison`.
           */}
             {comparison.totalRps !== 0 && (
-              <Readout
+              <Reading
                 label="traffic"
                 value={signed(
                   comparison.totalRps,

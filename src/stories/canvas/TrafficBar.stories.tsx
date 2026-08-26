@@ -30,7 +30,7 @@ export const Default: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
 };
 
-/** Turned up until it gives way, so the readout carries errors and the badge grows. */
+/** Turned up until it gives way, so the reading carries errors and the badge grows. */
 export const UnderLoad: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
 };

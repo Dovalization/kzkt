@@ -44,7 +44,7 @@ const argsFor = (id: string, trafficFactor: number) => ({
  */
 export const RetriesWithoutATimeout: Story = { args: argsFor(EDGE.ordersToRecords, 1) };
 
-/** The same edge under load, where the readouts turn and the wait shows. */
+/** The same edge under load, where the readings turn and the wait shows. */
 export const UnderLoad: Story = { args: argsFor(EDGE.ordersToRecords, 12) };
 
 /** The entry edge, whose numbers are the traffic arriving rather than a fan-out. */

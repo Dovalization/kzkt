@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Kinds: Story = {
-  // See Readout.stories.tsx — required props must be satisfied even when
+  // See Reading.stories.tsx — required props must be satisfied even when
   // `render` ignores them.
   args: { kind: "read" },
   render: () => (

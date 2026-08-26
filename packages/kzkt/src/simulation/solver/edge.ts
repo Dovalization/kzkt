@@ -380,7 +380,7 @@ export function edgeReach(
 /**
  * One edge's contribution to its target's offered load, for one segment —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
- * segment. The single site the propagation round and the readouts
+ * segment. The single site the propagation round and the readings
  * (`contributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
  * applied exactly once rather than risking three copies of the formula
  * drifting apart. Before this extraction, `contributorsTo` and `edgeStates`

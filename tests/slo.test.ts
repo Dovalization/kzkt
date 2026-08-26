@@ -99,7 +99,7 @@ describe("grading one SLO", () => {
 });
 
 describe("grading a scenario's whole list", () => {
-  it("keeps the declared order, so a readout does not reshuffle between solves", () => {
+  it("keeps the declared order, so a reading does not reshuffle between solves", () => {
     const slos = [
       Slo.parse({ metric: "p99", op: "<=", value: 200, unit: "ms" }),
       Slo.parse({ metric: "errorRate", op: "<=", value: 1, unit: "percent" }),

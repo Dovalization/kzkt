@@ -52,10 +52,10 @@ const argsFor = (id: string, trafficFactor: number) => {
   };
 };
 
-/** An app server keeping up: params, readouts, derivation, caveats. */
+/** An app server keeping up: params, readings, derivation, caveats. */
 export const Healthy: Story = { args: argsFor(NODE.orders, 1) };
 
-/** The same node at twelve times the traffic, where the readouts turn. */
+/** The same node at twelve times the traffic, where the readings turn. */
 export const Saturated: Story = { args: argsFor(NODE.orders, 12) };
 
 /** A datastore, whose caveats and params differ from a service's. */

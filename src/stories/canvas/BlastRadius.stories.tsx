@@ -44,7 +44,7 @@ export const Unasked: Story = {
   args: { node: nodeFrom(NODE.records), hasCapacity: true },
 };
 
-/** Asked. The readouts and the list underneath only exist after the second solve. */
+/** Asked. The readings and the list underneath only exist after the second solve. */
 export const Answered: Story = {
   args: { node: nodeFrom(NODE.records), hasCapacity: true },
   play: async ({ canvas, userEvent }) => {

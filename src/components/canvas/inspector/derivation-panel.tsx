@@ -16,13 +16,13 @@ const round = (value: number) =>
   Math.abs(value) >= 100 ? Math.round(value) : Number(value.toFixed(2));
 
 /**
- * A `percent` term stores the same 0–1 fraction every status readout in the
+ * A `percent` term stores the same 0–1 fraction every status reading in the
  * inspector does (see `shared/lib/format.ts`'s `formatUtilisation`) — it is
  * not pre-scaled, so the renderer is what turns it into the number and the
  * `%` a reader expects, the same way every other percent in this app is shown.
  *
  * An `rps` term goes through `formatRps` so the working quotes the same figure
- * the readouts above it do. A derivation exists to be argued with, and one that
+ * the readings above it do. A derivation exists to be argued with, and one that
  * says `24000` beside a panel saying `24k` invites the reader to wonder whether
  * they are the same number.
  */
