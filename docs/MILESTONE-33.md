@@ -410,10 +410,37 @@ returns early, and no other operation asks. The status bar grew one item — `No
 loud tone, because `unpushed` reads "committed here, and nowhere else" and with no remote there
 is no somewhere.
 
-**One repository per local design**, which is not what a remote-backed design does. A
-repository somebody already has is a place their designs go together; one created here has no
-such shape to fit, and giving each its own is what lets any of them be published to a
-different repository later. Merging two afterwards is a thing git does; splitting one is not.
+**A repository holds MANY designs — asked and confirmed 2026-08-26.** It was already true
+everywhere except the one place it mattered: a design's identity is its path (`docs/FORMAT.md`
+§3), `discoverDesigns` returns a list, the repository page lists them, and the wedge depends on
+it — designs live beside the code they describe, and a service repository holds a few.
+
+Publishing did not act like it. It renamed the local directory to the one the address maps to,
+so a copy with ONE design in it became "the working copy of acme/platform" — missing every
+other design that repository holds — and where a copy already existed the rename refused and
+left two working copies of the same repository side by side. Both were visible in a real
+workspace within an hour of shipping.
+
+**The fix is to let go rather than to rename.** The commits are on the remote by the time
+publishing finishes, so the design is an ordinary design in an ordinary repository, and its
+working copy is built the way every other one is: from the remote, when it is opened. Nothing
+is lost — the local shas differ from the replayed ones and nothing compares them, and the
+messages and content are what travelled. Only when EVERYTHING landed: a partial push leaves
+commits that exist here and nowhere else.
+
+**One repository per LOCAL design survives that**, and for a reason the confirmation does not
+touch. A repository somebody already has is a place their designs go together; one created here
+has no such shape to fit. It also keeps "publish this design" meaning exactly that — a local
+repository holding several would make publishing ambiguous about how much of it travels. Open,
+deliberately: whether a second local design should be able to join an existing local
+repository.
+
+**`forgetRepository` is how anything leaves a workspace**, and it had to exist before this
+could be tidied at all: a workspace with no door accumulates whatever is put in it, which is
+how a directory named after an absent value sat in one with nothing that could remove it. The
+warning is about what has no other copy rather than about the act — a repository with a remote
+and nothing outstanding is a clone of something that still exists, and only the only-copy case
+asks for the name typed out.
 
 **Publishing is built (2026-08-26), and it is a push.** There is no upload path of its own:
 the repository gets an origin, and every commit in it replays through the same loop step 0
