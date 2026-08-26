@@ -57,14 +57,26 @@ const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
 /**
  * Where the remote's OWN sha for that same point is kept.
  *
- * Git config rather than a second ref, because a ref holds an oid this
- * repository has and this is an oid it does not — a replayed history gets new
- * shas, so the remote's name for a commit is a fact about the remote and not
- * an object here. Config is where git already keeps repository-local
- * bookkeeping, it survives a reload, and `getConfig`/`setConfig` are the same
- * API `remote.origin.url` uses one key over.
+ * A ref outside `refs/heads` and `refs/remotes`, holding an oid this repository
+ * does NOT have — `writeRef` checks only that the value is forty hex characters
+ * and never that the object is here, which is exactly right for recording what
+ * the remote calls a commit whose local twin has a different sha.
+ *
+ * **It was git config, and `isomorphic-git` silently dropped half the writes.**
+ * `kzkt.remote.<branch>` puts the branch name in the config VARIABLE position,
+ * and that library validates variable names with `/^[A-Za-z][A-Za-z-]*$/` — no
+ * digits, where real git allows `[A-Za-z][A-Za-z0-9-]*`. So `main` was stored
+ * and `phase-33-branch-push` was not, with no error: a branch with a number in
+ * its name could be committed to and never pushed. Branch names routinely carry
+ * digits, slashes and dots, and a ref namespace accepts exactly the characters
+ * a branch name does, because they are the same rules. Found by pushing a real
+ * branch called `phase-33-branch-push`. `docs/MILESTONE-33.md`
+ *
+ * Invisible to everything that reads branches: `listBranches` is
+ * `refs/heads/*`, and the bundle walks from those, so a ref pointing at an
+ * object this repository does not hold never reaches `packObjects`.
  */
-const remoteShaKey = (branch: string): string => `kzkt.remote.${branch}`;
+const remoteShaRef = (branch: string): string => `refs/kzkt/remote/${branch}`;
 
 /**
  * The remote's branch, as the server last read it.
@@ -251,14 +263,12 @@ export const readRemoteSha = async (
   id: RepositoryId,
   branch: string,
 ): Promise<string | undefined> => {
-  const { getConfig } = await import("isomorphic-git");
-  const value = await getConfig({
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
-    path: remoteShaKey(branch),
+    ref: remoteShaRef(branch),
   }).catch(() => undefined);
-
-  return typeof value === "string" && value !== "" ? value : undefined;
 };
 
 /**
@@ -273,14 +283,7 @@ const writeRemoteBase = async (
   branch: string,
   localOid: string,
 ): Promise<void> => {
-  const { writeRef } = await import("isomorphic-git");
-  await writeRef({
-    fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
-    ref: remoteRef(branch),
-    value: localOid,
-    force: true,
-  });
+  await writeOid(workspaceId, id, remoteRef(branch), localOid);
 };
 
 const writeRemoteSha = async (
@@ -289,12 +292,22 @@ const writeRemoteSha = async (
   branch: string,
   sha: string,
 ): Promise<void> => {
-  const { setConfig } = await import("isomorphic-git");
-  await setConfig({
+  await writeOid(workspaceId, id, remoteShaRef(branch), sha);
+};
+
+const writeOid = async (
+  workspaceId: string,
+  id: RepositoryId,
+  ref: string,
+  oid: string,
+): Promise<void> => {
+  const { writeRef } = await import("isomorphic-git");
+  await writeRef({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
-    path: remoteShaKey(branch),
-    value: sha,
+    ref,
+    value: oid,
+    force: true,
   });
 };
 

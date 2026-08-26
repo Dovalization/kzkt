@@ -3,7 +3,12 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
-import { openWorkingCopy, readRemoteBase, readRemoteSha } from "@/workspace/storage/working-copy";
+import {
+  markPushed,
+  openWorkingCopy,
+  readRemoteBase,
+  readRemoteSha,
+} from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -17,7 +22,7 @@ import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 const BRANCH = "main";
 const DESIGN = "systems/checkout.design.yaml";
 const REMOTE_TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
-const REMOTE_SHA = "ffffff1";
+const REMOTE_SHA = "fffffffffffffffffffffffffffffffffffffff1";
 
 /** The remote's branch as the server read it: a commit, and what it holds. */
 const REMOTE = { sha: REMOTE_SHA, files: [{ path: DESIGN, text: REMOTE_TEXT }] };
@@ -78,6 +83,30 @@ describe("opening a working copy of a remote design", () => {
     expect(await readRemoteSha(workspace, "designs", BRANCH)).toBe(REMOTE_SHA);
   });
 
+  it("records the pair for a branch with digits in its name", async () => {
+    const workspace = freshWorkspace();
+    await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
+    const [snapshot] = await commits(workspace, "designs");
+
+    await markPushed(
+      workspace,
+      "designs",
+      "phase-33-branch-push",
+      snapshot?.oid ?? "",
+      "d".repeat(40),
+    );
+
+    /*
+     * This is where the sha lived in git CONFIG, and `isomorphic-git` validates
+     * a config variable name with `/^[A-Za-z][A-Za-z-]*$/` — no digits, where
+     * real git allows them. So the write was dropped with no error, and a
+     * branch with a number in its name could be committed to and never pushed.
+     * Branch names carry digits all the time; a ref namespace takes the same
+     * characters a branch name does.
+     */
+    expect(await readRemoteSha(workspace, "designs", "phase-33-branch-push")).toBe("d".repeat(40));
+  });
+
   it("has no remote-tracking ref for a branch it never snapshotted", async () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
@@ -112,7 +141,7 @@ describe("opening a design that already has a working tree", () => {
     // is handed different bytes than last time. The local copy is the one being
     // worked in and stays — reconciling the two is push and pull, Phase 33.
     const { created } = await openWorkingCopy(workspace, "designs", BRANCH, {
-      sha: "ffffff2",
+      sha: "fffffffffffffffffffffffffffffffffffffff2",
       files: [{ path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" }],
     });
 
@@ -128,7 +157,7 @@ describe("opening a design that already has a working tree", () => {
     await openWorkingCopy(workspace, "designs", BRANCH, REMOTE);
 
     await openWorkingCopy(workspace, "designs", BRANCH, {
-      sha: "ffffff2",
+      sha: "fffffffffffffffffffffffffffffffffffffff2",
       files: [{ path: DESIGN, text: "schema: sdc/design@2\ntitle: Theirs\n" }],
     });
 

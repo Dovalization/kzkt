@@ -276,16 +276,17 @@ export function RepositoryIndicator() {
             the server log; "Resource not accessible by integration" sends them
             to the App's permissions, which is where the answer is.
 
-            `behind` is not a failure and does not read as one: the branch moved
-            and this copy has work of its own, which is an ordinary thing that
-            happens and has a remedy one button down. */}
+            Red for `unreachable` alone, rather than for anything with a reason
+            attached. A branch that moved and a copy with nowhere to push both
+            arrive here with a sentence to read and a commit that LANDED —
+            calling either one a failed commit says the wrong thing twice. */}
         {failure &&
-          (state === "behind" ? (
-            <p className="text-sm leading-snug text-muted-foreground">{failure}</p>
-          ) : (
+          (state === "unreachable" ? (
             <p className="text-sm leading-snug text-destructive">
               The last commit failed: {failure}
             </p>
+          ) : (
+            <p className="text-sm leading-snug text-muted-foreground">{failure}</p>
           ))}
 
         {/*

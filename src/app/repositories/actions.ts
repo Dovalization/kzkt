@@ -35,14 +35,32 @@ import type { Result } from "@/shared/utils/result";
  * to.
  */
 
-const Target = z.object({
+/**
+ * A branch of a repository — everything a write needs to find its target.
+ *
+ * **Without `designPath`, because a push does not have one.** It was on one
+ * schema shared by both actions, and pushing sent a target with no design path
+ * and was refused with "that is not a repository path" — a message about a
+ * field the action never reads. Found in a browser, because the client test
+ * mocks the action and so never meets its parser. `docs/MILESTONE-33.md`
+ */
+const RepositoryTarget = z.object({
   gitProvider: z.string().min(1),
   host: z.string().min(1),
   projectPath: z.string().min(1),
-  designPath: z.string().min(1),
   branch: z.string().min(1),
 });
-type Target = z.infer<typeof Target>;
+type RepositoryTarget = z.infer<typeof RepositoryTarget>;
+
+/**
+ * The exported shape a caller builds, so a missing field is a compile error
+ * rather than a refusal at runtime. The parameter stays `unknown` — a client is
+ * not a trust boundary, and this type is a convenience for the honest caller.
+ */
+export type PushTarget = RepositoryTarget;
+
+/** A repository, a branch, and the file within it. */
+const DesignTarget = RepositoryTarget.extend({ designPath: z.string().min(1) });
 
 /**
  * The port for a target, or the reason there is not one.
@@ -52,7 +70,7 @@ type Target = z.infer<typeof Target>;
  * does not exist, which is the rule the rest of this codebase already follows
  * for anything owned by another user.
  */
-async function openRepository(target: Target) {
+async function openRepository(target: RepositoryTarget) {
   const session = await auth();
   if (!session?.user?.id) return undefined;
 
@@ -102,7 +120,7 @@ export async function pushCommits(
   commits: unknown,
   parentSha: string,
 ): Promise<Result<PushResult>> {
-  const parsed = Target.safeParse(target);
+  const parsed = RepositoryTarget.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 
   const found = await openRepository(parsed.data);
@@ -140,7 +158,7 @@ export async function createDesignInRepository(
   target: unknown,
   title: string,
 ): Promise<Result<{ designPath: string; sha: string }>> {
-  const parsed = Target.safeParse(target);
+  const parsed = DesignTarget.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 
   const found = await openRepository(parsed.data);

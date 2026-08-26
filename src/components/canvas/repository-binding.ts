@@ -28,6 +28,7 @@ import {
 } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
+import type { PushTarget } from "@/app/repositories/actions";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { CommitResult } from "@/git-provider/port";
@@ -406,22 +407,37 @@ export const bindRepository = (
     }
 
     if (work.kind === "no-base") {
+      /*
+       * Not `unreachable`. The provider was never asked — there is no commit to
+       * build on, so there is nothing to send — and a header reading "cannot
+       * reach the repository" would be a claim about the network that nobody
+       * checked. The work IS committed and here alone, which `unpushed` says
+       * exactly; the reason it cannot travel goes in the panel beside it.
+       *
+       * Reachable in practice for a branch made before this app recorded the
+       * pair, and for one whose base is no longer in its history. The bundle is
+       * the way out either way, which is why it is named.
+       */
       publish({
-        lastPush: "unreachable",
-        failure: `This branch has no record of where ${target} begins on the remote.`,
+        failure: `This copy has no record of where ${target} begins on the remote, so there is nothing to push onto. Download a bundle to keep this work.`,
       });
       return;
     }
 
     publish({ isPushing: true });
 
+    // Typed, so a field the action requires and this forgets is a compile
+    // error. It was neither, and a push was refused with a message about a
+    // field nothing reads.
+    const where: PushTarget = {
+      gitProvider: home.gitProvider,
+      host: home.host,
+      projectPath: home.projectPath,
+      branch: target,
+    };
+
     const answer = await pushCommits(
-      {
-        gitProvider: home.gitProvider,
-        host: home.host,
-        projectPath: home.projectPath,
-        branch: target,
-      },
+      where,
       work.commits.map((each) => ({
         localOid: each.oid,
         message: each.message,
@@ -469,9 +485,17 @@ export const bindRepository = (
    * the default branch; if somebody has moved to a local branch, what the
    * default branch is doing is not this working tree's business, and rewriting
    * their files to say so would be the checkout nobody asked for.
+   *
+   * **The branch is asked of the repository, not of `at`.** It was `at.branch`,
+   * which is right for every caller except the one that matters: on open this
+   * runs BEFORE the first refresh, so `at.branch` still holds the page's value
+   * — and a working copy sitting on a local branch would have had the default
+   * branch's files written over it and committed there. Found by opening a real
+   * design that had been left on a branch; no test had it, because every test
+   * starts on the branch the page names. `docs/MILESTONE-33.md`
    */
   const reconcile = async (remote: RemoteState) => {
-    if (at.branch !== openedAt) return;
+    if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
     if (remote.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;
 
     const [pending, mirrored, localHead] = await Promise.all([
@@ -481,10 +505,13 @@ export const bindRepository = (
     ]);
 
     if (pending.length > 0 || (localHead !== undefined && localHead !== mirrored)) {
+      // Says where the remote is rather than that it moved: a copy with no
+      // recorded sha at all reaches here too, and "main moved" would be a
+      // claim nobody checked.
       publish({
         lastPush: "rejected",
         basedOn: remote.sha,
-        failure: `${openedAt} moved on the remote and this copy has work of its own. Start a branch to keep it.`,
+        failure: `${openedAt} is at ${remote.sha.slice(0, 7)} on the remote and this copy has work of its own. Start a branch to keep it.`,
       });
       return;
     }

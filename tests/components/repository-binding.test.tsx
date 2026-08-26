@@ -38,7 +38,7 @@ const HOME = {
   projectPath: "acme/platform",
   designPath: "checkout.design.yaml",
   branch: "main",
-  headSha: "aaaaaaa",
+  headSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   workspaceId: "test-user",
   author: { name: "Ada", email: "ada@example.com" },
 };
@@ -50,7 +50,7 @@ const allLanded = (commits: unknown) => ({
     kind: "pushed",
     landed: (commits as { localOid: string }[]).map((each, index) => ({
       localOid: each.localOid,
-      sha: `bbbbbb${(index + 1).toString()}`,
+      sha: `${"b".repeat(39)}${(index + 1).toString()}`,
     })),
   },
 });
@@ -243,6 +243,31 @@ describe("pushing", () => {
     ]);
   });
 
+  it("does not claim a network failure when there is nowhere to push", async () => {
+    const { store, binding, seen, nodeId, home } = await bound();
+    await binding.startBranch("legacy");
+
+    // What a working copy from an older build looks like: a branch with no
+    // record of where the remote's copy of that line begins.
+    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    await workspaceFilesystem(home.workspaceId).promises.unlink(
+      `/${workingCopyId(home)}/.git/refs/remotes/origin/legacy`,
+    );
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 5 }, "scaled it to 5");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("work that cannot travel");
+
+    /*
+     * The provider was never asked, so saying the repository could not be
+     * reached would be a claim about the network that nobody checked. The
+     * commit landed and is here alone, which is what `unpushed` means.
+     */
+    expect(pushCommits).not.toHaveBeenCalled();
+    expect(seen.at(-1)?.state).toBe("unpushed");
+    expect(seen.at(-1)?.failure).toContain("no record of where legacy begins");
+  });
+
   it("resumes from what landed rather than sending it all again", async () => {
     const { store, binding, seen, nodeId } = await bound();
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 2 }, "scaled it to 2");
@@ -319,7 +344,7 @@ describe("when the remote has moved", () => {
   it("takes the remote's version when there is nothing here to lose", async () => {
     const { store, binding, home } = await bound();
 
-    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+    await binding.pull({ sha: "ccccccccccccccccccccccccccccccccccccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
 
     expect(store.getState().design.title).toBe("Theirs");
     expect(await readFile(home.workspaceId, workingCopyId(home), home.designPath)).toContain(
@@ -333,7 +358,7 @@ describe("when the remote has moved", () => {
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
 
-    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: remote }] });
+    await binding.pull({ sha: "ccccccccccccccccccccccccccccccccccccccc1", files: [{ path: home.designPath, text: remote }] });
 
     // A design is one file, so both sides changed the same thing. Overwriting
     // is the one answer that loses work silently; the merge is Phase 39.
@@ -354,7 +379,7 @@ describe("when the remote has moved", () => {
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
     await binding.commit("scale the app tier");
 
-    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: remote }] });
+    await binding.pull({ sha: "ccccccccccccccccccccccccccccccccccccccc1", files: [{ path: home.designPath, text: remote }] });
 
     expect(store.getState().design.title).not.toBe("Theirs");
     expect(seen.at(-1)?.state).toBe("behind");
@@ -364,16 +389,50 @@ describe("when the remote has moved", () => {
     const { store, binding, home } = await bound();
     await binding.startBranch("sale-prep");
 
-    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+    await binding.pull({ sha: "ccccccccccccccccccccccccccccccccccccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
 
     // A refresh resolves the DEFAULT branch. Rewriting these files to say what
     // it holds would be the checkout nobody asked for.
     expect(store.getState().design.title).not.toBe("Theirs");
   });
 
+  it("does nothing on OPEN either, when the copy was left on a branch", async () => {
+    const first = await bound();
+    const remote = theirs(first.store);
+    await first.binding.startBranch("sale-prep");
+    await first.binding.commit("work in progress");
+    first.binding.stop();
+
+    /*
+     * The same rule, at the moment it was actually broken. Reconciling on open
+     * runs before the first refresh, so reading the branch off the published
+     * snapshot gave the PAGE's value — and a copy sitting on a local branch had
+     * the default branch's files written over it and committed there. Found in
+     * a browser, not here: every other test starts on the branch the page names.
+     */
+    const reopened = createDesignStore(
+      createSeedDesign(() => crypto.randomUUID()),
+      createDefaultWorkload(first.nodeId),
+    );
+    const seen: LocalRepositorySnapshot[] = [];
+    const binding = bindRepository(
+      reopened,
+      { ...first.home, headSha: "ccccccccccccccccccccccccccccccccccccccc1", text: remote },
+      (snapshot) => seen.push({ ...snapshot }),
+    );
+    await binding.ready;
+
+    expect(seen.at(-1)?.branch).toBe("sale-prep");
+    expect(reopened.getState().design.title).not.toBe("Theirs");
+    expect(
+      await readFile(first.home.workspaceId, workingCopyId(first.home), first.home.designPath),
+    ).not.toContain("Theirs");
+    binding.stop();
+  });
+
   it("records the remote's sha, so the next push builds on it", async () => {
     const { store, binding, seen, home, nodeId } = await bound();
-    await binding.pull({ sha: "cccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
+    await binding.pull({ sha: "ccccccccccccccccccccccccccccccccccccccc1", files: [{ path: home.designPath, text: theirs(store) }] });
 
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled it to 4");
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
@@ -381,7 +440,7 @@ describe("when the remote has moved", () => {
 
     // Defect 4: the store used to learn and the repository did not, so a push
     // after a rebase still built on the commit the OLD remote had.
-    expect(pushCommits.mock.calls.at(-1)?.[2]).toBe("cccccc1");
+    expect(pushCommits.mock.calls.at(-1)?.[2]).toBe("ccccccccccccccccccccccccccccccccccccccc1");
   });
 
   it("takes it on reopen, without asking the provider for anything", async () => {
@@ -397,7 +456,7 @@ describe("when the remote has moved", () => {
     );
     const binding = bindRepository(
       reopened,
-      { ...first.home, headSha: "cccccc1", text: remote },
+      { ...first.home, headSha: "ccccccccccccccccccccccccccccccccccccccc1", text: remote },
       () => undefined,
     );
     await binding.ready;

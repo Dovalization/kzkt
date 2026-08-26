@@ -23,7 +23,7 @@ import type { UnpushedWork } from "@/workspace/storage/push";
 const AUTHOR = { name: "Ada", email: "ada@example.com" };
 const DESIGN = "checkout.design.yaml";
 const BRANCH = "main";
-const REMOTE_SHA = "ffffff1";
+const REMOTE_SHA = "fffffffffffffffffffffffffffffffffffffff1";
 
 const opened = async (): Promise<{ workspace: string; repo: string }> => {
   const workspace = (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
@@ -124,13 +124,21 @@ describe("what a branch owes the remote", () => {
     const { workspace, repo } = await opened();
     await editAndCommit(workspace, repo, 2, "scale to 2");
     const mirrored = pending(await readUnpushed(workspace, repo, BRANCH))[0];
-    await markPushed(workspace, repo, BRANCH, mirrored?.oid ?? "", "ffffff2");
+    await markPushed(
+      workspace,
+      repo,
+      BRANCH,
+      mirrored?.oid ?? "",
+      "fffffffffffffffffffffffffffffffffffffff2",
+    );
     await editAndCommit(workspace, repo, 3, "scale to 3");
 
     const work = await readUnpushed(workspace, repo, BRANCH);
 
     expect(pending(work).map((each) => each.message)).toEqual(["scale to 3"]);
-    expect(work.kind === "pending" && work.parentSha).toBe("ffffff2");
+    expect(work.kind === "pending" && work.parentSha).toBe(
+      "fffffffffffffffffffffffffffffffffffffff2",
+    );
   });
 });
 
