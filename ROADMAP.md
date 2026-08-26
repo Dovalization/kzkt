@@ -1531,6 +1531,38 @@ after removing the source. It resolves because the acceptance is two claims: whe
 on the board is the design that was in the table is answerable today, and only whether its
 history is legible needs a new surface. `git log` answers the second meanwhile.
 
+### Phase 35 — designs leave the table
+
+**Scoped 2026-08-26, gate questions answered; not started.** Full breakdown in
+`docs/MILESTONE-35.md`. Every design lives in a git repository; the `designs` and
+`design_history` tables go, and with them the last storage model that is not git.
+
+**Roughly 3,000 lines, two tables, seven Server Actions, three routes.** Phase 27 already shrank
+it — sharing was about a third of the reads this phase has to answer for, and every answer was
+_gone_.
+
+**New designs land in a scratch repository**, which Phase 33 already built. **New design** and
+**Import** retarget to `createScratchDesign` and stop being `/designs/<uuid>` routes. Asking for
+a repository up front was the alternative and was declined: it puts a provider round trip in
+front of the first node.
+
+**A scenario attempt becomes IndexedDB, and stops pretending to be a design.** It is a `Design`
+row today so a reload keeps your work; that durability stays, and the commits, branches, remote
+and workspace row it never needed do not. `designs.ts` already calls a continuity row "scratch
+state for a scenario" and the storage should agree with that rather than contradict it.
+Invariant 12 permits it on its own test — `proxy.ts` gates the route, so nobody reaches it
+without an account.
+
+**A gap is accepted: between this phase and Phase 37 no design has a history panel.**
+`design_history` is Phase 16's persisted log and dies with the table it is; `history-panel.tsx`
+and `history-timeline.tsx` are 750 lines about reading it and go too, because Phase 37 already
+decided the Timeline retires and Commits becomes the history. Nothing is lost — the commits are
+real, and `git log` reads them.
+
+**Entry gate passed.** `docs/MILESTONE-34.md` made the migration's own check a prerequisite of
+this phase rather than of 37, and `KZKT realtime path` is on its provider repository with its 52
+commits, opened and read on the board.
+
 ### Phase 37 — the git surfaces, and the one that is missing
 
 **Scoped 2026-08-26; waits for Phase 35.** Full breakdown in `docs/MILESTONE-37.md`.
