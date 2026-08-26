@@ -119,14 +119,25 @@ consecutive `Renamed design` commits, which is what it is. A design with no hist
 commit whose body says why there is only one — and the only row in that state is the scenario
 attempt, which is refused by name rather than migrated.
 
-### Step 2 — push what is worth keeping — **waiting on the judgement it exists for**
+### Step 2 — push what is worth keeping — **decided, and deliberately not pushed**
 
-The script stops at a repository on disk. `git push` is the next command and it is git's, not
-ours, and which of the four are worth a remote is the decision this phase deliberately does not
-make.
+**One of the four is worth a remote: `KZKT realtime path`.** Five nodes, a read/write workload
+and an async edge, and the only one that fires a rule with nothing broken by hand. It is held
+at `~/Developer/kzkt-designs/kzkt-realtime-path`, 52 commits, no origin — a repository waiting
+for one rather than a copy of anything.
 
-**Acceptance.** A migrated design opens in the app from its provider repository, with its
-history in the Commits tab — which is Phase 37, so until then, from `git log`.
+**Not pushed, because the app cannot yet be the thing that checks it.** A migrated design should
+be opened from its provider repository and read on the board before its history goes somewhere
+permanent, and the surface that shows a history is Phase 37. Pushing first would put commits on
+a remote on the strength of `git log` alone.
+
+**Nothing is deleted by that decision.** All four rows are still in the table and the script is
+deterministic, so any of them can be replayed again in one command. Phase 35 is where "which of
+these do we keep" becomes irreversible, and it asks again there rather than inheriting an answer
+given to a different question.
+
+**Acceptance, when it is met.** The migrated design opens in the app from its provider
+repository, with its history in the Commits tab.
 
 ## What this is not
 

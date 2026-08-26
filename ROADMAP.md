@@ -1458,10 +1458,12 @@ the guard.
 
 ### Phase 34 — out of Postgres
 
-**Built 2026-08-26, at the gate.** Full breakdown in `docs/MILESTONE-34.md`. The designs in the
-table become designs in git repositories, with their history intact. Steps 0 and 1 are done and
-all four replay exactly; step 2 is a push, and which designs are worth keeping is the one
-judgement this phase deliberately does not make.
+**Built 2026-08-26; step 2 waits for Phase 37.** Full breakdown in `docs/MILESTONE-34.md`. The
+designs in the table become designs in git repositories, with their history intact. All four
+replay exactly. One is worth a remote — `KZKT realtime path` — and it is held on disk rather
+than pushed, because a migrated design should be READ on the board before its history goes
+somewhere permanent, and the surface that shows a history is Phase 37. Nothing is deleted by
+waiting: the rows are still there and the script is deterministic.
 
 **It is a script, not a feature**, and the constraint that decided it is the plainest kind:
 there is one user, and building a product surface for an audience of one is building the wrong
