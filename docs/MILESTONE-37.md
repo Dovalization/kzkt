@@ -243,6 +243,36 @@ something. Stories for each.
 
 **Acceptance.** Every git surface has a story, and axe passes at `error` across all of them.
 
+## A defect found while verifying Phase 34, 2026-08-26
+
+**Opening a design that is not on the branch the working copy happens to be on reports
+"Could not write to this browser's storage".** Nothing was written; a file was read and was
+not there.
+
+Found by pushing a migrated design to `main` of a repository whose local working copy was
+still on a leftover branch that predates it. `ready` opens the copy, `reconcile` returns early
+because HEAD is not on the branch the page names — correct, that is the Phase 33 defect-4 fix
+doing its job — and then `readFile` throws `ENOENT` for a design that genuinely is not on this
+branch. `repository-binding.ts`'s `enqueue` catch turns every throw into
+`lastPush: "unreachable"` plus a storage sentence, which was written for a quota failure and is
+wrong for this one. The status bar then says **Cannot reach the repository** about a repository
+it reached fine.
+
+**The board is correct throughout**, which is what makes this a surface defect rather than a
+data one: the design on screen comes from the server's read of the remote, so the right design
+renders while the chrome reports a failure about it.
+
+Two things it wants, and both are this phase's:
+
+- **`readFile` returning `undefined` for an absent path**, the way `readFileAt` already does,
+  so "not on this branch" stops travelling as an exception.
+- **A state for it.** "This design is not on `<branch>`" with the branches that do have it is a
+  real answer; `unreachable` is a guess. `switchTo` already exists, so the offer is a control
+  rather than a sentence.
+
+Not fixed when found, deliberately: Phase 34 was being verified, and a repository-binding
+change is this phase's subject rather than that one's.
+
 ## What this is not
 
 **Not a redesign of the board.** Nothing here touches the canvas, the inspector or the traffic
