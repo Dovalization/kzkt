@@ -5,7 +5,24 @@ never had.
 
 ## Status
 
-**Scoped 2026-08-26. Waits for Phase 35** — see below.
+**Scoped 2026-08-26, narrowed the same day. Phase 35 is done, so this can start.**
+
+**Narrowed to two steps, and the rest is deferred rather than dropped.** This was widened at
+its own gate from the arc's "the panel reads git" into a pass over every git surface — and that
+widening is still the right diagnosis, just not the right next thing to build. Three reasons,
+recorded so the deferral is a decision rather than a drift:
+
+- **A size-L UX pass immediately after a day of demolition is redesign by momentum.** Phases 27
+  and 35 removed about 6,700 lines between them; the surfaces have not been used in their new
+  shape for a day.
+- **Half the deferred work touches surfaces the substrate question might move.**
+  `docs/BROWSER-GIT.md` (2026-08-26) leaves open whether the working copy stays a git repository
+  at all. The commit popover, the workspace row and the local-design route are exactly what
+  changes if it does not; the Commits tab is not, because it reads a LIST of
+  `{ oid, message, author, timestamp }` and that shape survives either answer.
+- **The Commits tab is itself the experiment `docs/BROWSER-GIT.md` asks for.** If a local
+  history is worth a surface, git earns more of its keep. Building the tab answers that; more
+  analysis does not.
 
 **Sequencing decided at the gate: this runs AFTER the migration, not before it.** Scoping it
 surfaced that a quarter of the phase existed only because a design has two possible homes, and
@@ -100,6 +117,11 @@ the status bar, beside `@sha`, with nothing saying what they are about.
 
 ## Decided in the gate interview, 2026-08-26
 
+**Three of these were overtaken by Phase 35 the same day, and are marked below rather than
+edited away.** The gate is a record of what was decided and why; a decision that events made
+moot is more useful with the event written beside it than deleted. Everything unmarked still
+stands.
+
 Seven answers, and together they make one shape rather than seven fixes: **the bottom panel is
 where git is read and written, and the status bar is an indicator.** Everything below follows
 from that.
@@ -145,7 +167,7 @@ table under it goes is a phase early. So the panel is `Issues · Changes · Comm
 repository-backed design and `Issues · Timeline` for a Postgres one — which is the same rule
 that already decides whether a status bar renders at all.
 
-### The persisted history stays, and this is where it is written down
+### The persisted history stays, and this is where it is written down — **DONE, Phase 35**
 
 Asked immediately after the Timeline went, and it is the right question: if git names the two
 states, what is `design_history` doing? Phase 16's persisted, authored log, its paging, and the
@@ -169,7 +191,12 @@ about than it looks now.
 So the deletion list for 35/36 gains three concrete entries: `history-panel.tsx`,
 `history-timeline.tsx`, and `design_history` with `revertToPosition`.
 
-### `/designs` is the one door
+**Two of the three went at Phase 35, and the third stayed for a reason this section got wrong.**
+`history-panel.tsx` and `design_history` are gone. `history-timeline.tsx` is NOT — it reads the
+STORE, not the table: `useDesign(state => state.history)` is the session command log, which
+survives. It is still this phase's to retire, and now cannot go until the Changes tab exists.
+
+### `/designs` is the one door — **STALE, Phase 35**
 
 Not `/workspace`, which redirects to it: the URL and the name people already have are worth
 keeping, and folding is cheaper than moving. It lists what is in this browser and what is in
@@ -182,10 +209,19 @@ KZKT has never opened. It stops being a place you go to work.
 **This is not the merged index `docs/MILESTONE-30.md` declined.** That was one LIST blending
 provider repositories with local ones, needing an index cache and webhooks to invalidate it.
 
-### A local design lives at `/designs/local/[repositoryId]`
+**`/designs` no longer exists.** Phase 35 deleted the route with the table behind it, so "fold
+`/workspace` into the URL people already have" describes a URL nobody has any more. The QUESTION
+survives — two doors, and a menu card pointing at one of them — and the answer will have to be
+built rather than folded.
+
+### A local design lives at `/designs/local/[repositoryId]` — **STALE, Phase 35**
 
 Beside `/designs/[id]`, so the two kinds of design are visibly two kinds under one parent — and
 Phase 35 collapses them when Postgres goes.
+
+**It collapsed them by deleting the other kind.** There is one kind of design now and it lives
+at `/workspace/[repositoryId]`, so the parent this was to sit under is gone and the distinction
+it drew no longer exists.
 
 ### A commit's diff is structural AND solved
 
@@ -201,7 +237,8 @@ records the deletion; this records why it comes back.
 
 ## What this phase is
 
-Four steps, and the first is the one that is missing rather than untidy.
+**Two steps.** The first is the thing that is missing rather than untidy; the second is a defect
+found while verifying Phase 34.
 
 ### Step 0 — the panel reads git
 
@@ -216,34 +253,55 @@ becomes reachable.
 says what it changed and what that did to the numbers. A Postgres design grows no tab it cannot
 fill.
 
-### Step 1 — the Changes tab, and the popover goes
+### Step 1 — the defect below
 
-Branch row, message, changed files, commit — plus a `⋯` menu for publish and bundle. The status
-bar keeps its marks and loses its controls: every item opens the tab.
+`readFile` returns `undefined` for an absent path, the way `readFileAt` already does, so "not on
+this branch" stops travelling as an exception through a catch that calls every throw a storage
+failure. The state it produces says what is true — this design is not on `<branch>` — and offers
+`switchTo`, which already exists.
 
-The Timeline tab goes for repository-backed designs, and `history-timeline.tsx` stays exactly as
-it is for Postgres ones.
+**Acceptance.** Opening a design that is not on the current branch says so and offers the
+branches that have it. Nothing reports a write that never happened.
 
-**Acceptance.** The commit path is branch, message, files, button, with nothing else on it. No
-raw `<select>` survives. `repository-indicator.tsx` is no longer 578 lines.
+## Deferred, and what would bring it back
 
-### Step 2 — one door
+**The decisions below are unchanged** — the gate settled them and they are still what should be
+built. What moved is when.
 
-`/designs` lists everything: repositories in this browser, and Postgres designs while they
-exist. `/workspace` redirects. `/workspace/[repositoryId]` becomes `/designs/local/…`.
+### The Changes tab, and the popover
 
-**Acceptance.** One link leads to every design somebody has, and nothing on it waits on a
-provider.
+Branch row, message, changed files, commit, and a `⋯` menu for publish and bundle. The status bar
+keeps its marks and loses its controls. `repository-indicator.tsx` stops being 578 lines.
 
-### Step 3 — the surfaces themselves
+**Cost of deferring it, named.** The gate's two-tab shape — committed work in the log,
+uncommitted work in the working tree — arrives with this, so shipping Commits alone leaves three
+tabs: Issues, Timeline, Commits. That is the "third account of the same thing" the gate objected
+to, temporarily and knowingly. **The Timeline therefore stays** for now: retiring it before
+Changes exists would leave uncommitted work with no surface but the status bar's `*`.
 
-The row for a repository gets hierarchy and the actions that resolve what it states. The local
-design route gets a way back and a title. The provenance marks get somewhere they read as
-something. Stories for each.
+**Trigger.** Three tabs reading badly is the evidence, and it will be visible within a session of
+using the Commits tab.
 
-**Acceptance.** Every git surface has a story, and axe passes at `error` across all of them.
+### One door
 
-## A defect found while verifying Phase 34, 2026-08-26
+**Stale as written, and Phase 35 is why.** This step said "`/designs` lists everything:
+repositories in this browser, and Postgres designs while they exist" — and `/designs` was deleted
+along with the Postgres designs. What survives is the question rather than the plan: `/workspace`
+and `/repositories` are two doors to "my designs", and `/` now has one card pointing at the first
+of them.
+
+**Trigger.** Whenever the menu is designed, which is the same question — `app/page.tsx` carries a
+comment saying so.
+
+### The surfaces themselves
+
+Hierarchy on a repository row and the actions that resolve what it states; a way back and a title
+on the local-design route; provenance marks that read as something. Stories for each.
+
+**Trigger.** After `docs/BROWSER-GIT.md` settles, because most of these surfaces are about a
+repository and would be redrawn if one stops being a repository.
+
+## The defect Step 1 fixes, found while verifying Phase 34
 
 **Opening a design that is not on the branch the working copy happens to be on reports
 "Could not write to this browser's storage".** Nothing was written; a file was read and was
@@ -270,17 +328,20 @@ Two things it wants, and both are this phase's:
   real answer; `unreachable` is a guess. `switchTo` already exists, so the offer is a control
   rather than a sentence.
 
-Not fixed when found, deliberately: Phase 34 was being verified, and a repository-binding
-change is this phase's subject rather than that one's.
+Not fixed when found, deliberately: Phase 34 was being verified, and a repository-binding change
+is this phase's subject rather than that one's. It is Step 1 here.
 
 ## What this is not
 
 **Not a redesign of the board.** Nothing here touches the canvas, the inspector or the traffic
 bar.
 
-**Not a merged provider index.** See step 2.
+**Not a merged provider index.** See the deferred "one door".
 
 **Not multi-repository editing.** One design at a time on a canvas, unchanged.
+
+**Not the popover, the doors, or the surfaces pass.** All three are scoped above and deferred,
+with what would bring each back written beside it.
 
 ## Open, to answer at the gate
 
@@ -290,6 +351,10 @@ bar.
 - **Whether solving a commit is worth caching across selections.** `solve()` is memoised by
   input, so scrolling a log re-solves each parent once — cheap, and still N solves for N
   commits looked at.
-- **What the Changes tab shows for a design with no repository.** A Postgres design has no
-  working tree, so the tab is absent — but it is absent for a reason a reader cannot see, and
-  the same is true of the whole status bar.
+- ~~**What the Changes tab shows for a design with no repository.**~~ **Answered by Phase 35:
+  there is no such design.** Every design has a working tree now, so the tab is never absent and
+  the reason a reader could not see does not need explaining. The status bar's own conditional
+  goes the same way — `useRepositoryBinding` answering `null` was invariant 12's interim clause,
+  and the clause has no second home left to gate on.
+
+  The first two above are Step 0's, and are the only ones this narrowed phase has to answer.

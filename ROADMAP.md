@@ -1565,7 +1565,17 @@ commits, opened and read on the board.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 
-**Scoped 2026-08-26; waits for Phase 35.** Full breakdown in `docs/MILESTONE-37.md`.
+**Scoped 2026-08-26, narrowed the same day; Phase 35 is done, so it can start.** Full breakdown
+in `docs/MILESTONE-37.md`.
+
+**Two steps, and the rest deferred rather than dropped.** The Commits tab a repository-backed
+design has never had, and the defect that reports "could not write to this browser's storage"
+when a file was read and was not there. The popover redesign, the doors and the surfaces pass are
+scoped and waiting, each with what would bring it back written beside it — because a size-L UX
+pass straight after two demolition phases is redesign by momentum, and because half of it touches
+surfaces `docs/BROWSER-GIT.md` leaves open. The Commits tab does not: it reads a list of
+`{ oid, message, author, timestamp }`, which survives either answer, and it is itself the
+experiment that record asks for.
 
 **It runs after the migration rather than before it**, decided at the gate once scoping showed
 that a quarter of the phase existed only because a design has two possible homes — and Phase 35
