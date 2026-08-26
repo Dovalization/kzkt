@@ -1456,6 +1456,25 @@ behaviour was right by accident. `isStale` is three refusals now rather than one
 that happened to work, and the test says plainly that it pins the behaviour and cannot pin
 the guard.
 
+### Phase 37 — the git surfaces, and the one that is missing
+
+**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-37.md`. **Wider than the arc scoped
+it**, and the widening is the decision: `docs/GIT-NATIVE.md` has this as "the panel reads git",
+size M, and that is still its core and now about a quarter of it. The rest is that the git
+surfaces work and none of them was ever designed — they arrived one phase at a time, each
+appending to whatever was there.
+
+**One thing is missing rather than untidy.** A repository-backed design has no history panel at
+all: `/designs/[id]` passes `history` and the repository route does not, so you can commit,
+push, branch and revert and never see any of it. `commits` has existed since Phase 32 with
+nothing reading it.
+
+The rest is a pass: a commit popover that is six controls in a column with a paragraph each and
+the app's only raw `<select>` in it; three doors to "my designs" that require knowing which
+question you are asking before you can ask it; a workspace surface that states "No remote"
+loudly on a page with no control that resolves it. Four steps — the panel, the commit surface,
+one door, and the surfaces themselves.
+
 ### Phase 33 — the workspace: several repos, and push
 
 **Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
