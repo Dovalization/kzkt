@@ -1,4 +1,4 @@
-import type { CheckOutcome } from "./check";
+import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
@@ -230,7 +230,7 @@ export const formatReport = (report: Report, format: ReportFormat): string => {
 
 /** What the outcome of a whole run is, before a threshold is applied. */
 export const toReport = (
-  outcomes: readonly CheckOutcome[],
+  outcomes: readonly CheckResult[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,
 ): Report => ({

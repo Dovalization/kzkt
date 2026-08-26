@@ -6,7 +6,7 @@ import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
 import {
   type LocalRepositoryState,
-  type PushOutcome,
+  type PushStatus,
   toLocalRepositoryState,
 } from "@/workspace/local-repository-state";
 import {
@@ -17,12 +17,12 @@ import {
 } from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
-import { markPushed, openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
+import { markPushed, openWorkingCopy, readRemoteBase } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
-import type { CommitOutcome } from "@/git-provider/port";
+import type { CommitResult } from "@/git-provider/port";
 import type { FileChange } from "@/workspace/status";
 import type { DesignStore } from "kzkt/design/store";
 
@@ -60,8 +60,8 @@ export interface LocalRepositorySnapshot {
   /**
    * Why the last push could not be made, in words somebody can read.
    *
-   * Translated here rather than carried as a `CommitOutcome`, for the same
-   * reason `PushOutcome` exists: a retry delay in milliseconds and a provider's
+   * Translated here rather than carried as a `CommitResult`, for the same
+   * reason `PushStatus` exists: a retry delay in milliseconds and a provider's
    * reason string are the remote context's shape, and a component drawing a
    * sentence should not be the thing that knows how to phrase either.
    */
@@ -125,10 +125,10 @@ export const repositoryIdFor = (home: RepositoryHome): string =>
  * collapse belongs. `components/` reads every context and is read by none,
  * which is why the translation lives here rather than in either of them.
  *
- * Exhaustive by construction — a fifth arm on `CommitOutcome` stops this
+ * Exhaustive by construction — a fifth arm on `CommitResult` stops this
  * compiling, which is the point of translating at all rather than importing.
  */
-const pushOutcomeOf = (outcome: CommitOutcome): PushOutcome => {
+const toPushStatus = (outcome: CommitResult): PushStatus => {
   switch (outcome.kind) {
     case "committed":
       return "pushed";
@@ -155,12 +155,12 @@ export const bindRepository = (
    */
   const at = {
     ...initialSnapshot(home.headSha, home.branch),
-    lastPush: undefined as PushOutcome | undefined,
+    lastPush: undefined as PushStatus | undefined,
     isPushing: false,
     hasUnpushedCommits: false,
   };
 
-  const textOf = (): string => {
+  const designText = (): string => {
     const { design, workload } = store.getState();
     return toDesignText(toDesignDocument(design, workload));
   };
@@ -202,7 +202,7 @@ export const bindRepository = (
     const [pending, localHead, mirrored, allBranches, current] = await Promise.all([
       changes(workspaceId, repositoryId),
       head(workspaceId, repositoryId),
-      remoteBaseOf(workspaceId, repositoryId, branch),
+      readRemoteBase(workspaceId, repositoryId, branch),
       listBranches(workspaceId, repositoryId),
       readCurrentBranch(workspaceId, repositoryId),
     ]);
@@ -257,7 +257,7 @@ export const bindRepository = (
     ]);
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
-    if (onDisk === textOf()) {
+    if (onDisk === designText()) {
       await refresh();
       return;
     }
@@ -274,7 +274,7 @@ export const bindRepository = (
   const unsubscribe = store.subscribe((state, previous) => {
     if (state.design === previous.design && state.workload === previous.workload) return;
     void enqueue(async () => {
-      await writeFile(workspaceId, repositoryId, designPath, textOf());
+      await writeFile(workspaceId, repositoryId, designPath, designText());
       await refresh();
     });
   });
@@ -327,7 +327,7 @@ export const bindRepository = (
 
       publish({
         isPushing: false,
-        lastPush: pushOutcomeOf(outcome),
+        lastPush: toPushStatus(outcome),
         failure: describeCommitFailure(outcome),
         // The union already says whether there is a new head; a separate
         // `sha` field beside it was a second place to read the same fact.

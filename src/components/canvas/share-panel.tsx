@@ -54,7 +54,7 @@ interface PersonIdentityProps {
   name: string | null;
   email: string | null;
   image: string | null;
-  /** `nameOf`, resolved once by the caller so both halves agree. */
+  /** `personName`, resolved once by the caller so both halves agree. */
   displayName: string;
 }
 
@@ -142,7 +142,7 @@ const VISIBILITY_CONFIRMATION: Record<Visibility, string> = {
   public: "Anyone with the link can open this design now",
 };
 
-const nameOf = (person: { name: string | null; email: string | null }): string =>
+const personName = (person: { name: string | null; email: string | null }): string =>
   person.name ?? person.email ?? "Unknown";
 
 /**
@@ -266,7 +266,7 @@ export function SharePanel({
         reportFailure(result.message);
         return;
       }
-      reportSuccess(`${nameOf(collaborator)} can now ${ROLE_VERB[next]} this design`);
+      reportSuccess(`${personName(collaborator)} can now ${ROLE_VERB[next]} this design`);
     });
   };
 
@@ -283,7 +283,9 @@ export function SharePanel({
       setCollaborators((current) =>
         current.filter((collaborator) => collaborator.userId !== userId),
       );
-      reportSuccess(removed ? `${nameOf(removed)} no longer has access` : "Collaborator removed");
+      reportSuccess(
+        removed ? `${personName(removed)} no longer has access` : "Collaborator removed",
+      );
     });
   };
 
@@ -513,7 +515,7 @@ export function SharePanel({
  * pressing it demotes them.
  */
 function PersonRow({ name, email, image, role, onToggleRole, onRemove, isBusy }: PersonRowProps) {
-  const displayName = nameOf({ name, email });
+  const displayName = personName({ name, email });
 
   if (role === "Owner") {
     return (

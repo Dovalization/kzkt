@@ -1,6 +1,6 @@
 import { solve } from "kzkt/simulation/solver";
 
-import { type Attempt, solveInputOf } from "./attempt";
+import { type Attempt, toSolveInput } from "./attempt";
 import { gradeSlos, type SloReading } from "./slo";
 
 import type { Scenario } from "./scenario";
@@ -44,7 +44,7 @@ const gradeAttempt = (
   components: ReadonlyMap<string, ComponentDefinition>,
   costRate: number | undefined,
 ): AttemptVerdict => {
-  const solution = solve(solveInputOf(attempt), { components });
+  const solution = solve(toSolveInput(attempt), { components });
   const readings = gradeSlos(scenario.slos, solution.system, costRate);
 
   return {

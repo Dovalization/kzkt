@@ -103,7 +103,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     nodeId: string,
   ): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
 
-  const latencyOf = (nodeId: string) => worstSegmentValue(flow.latencyByNodeSegment, nodeId);
+  const nodeLatency = (nodeId: string) => worstSegmentValue(flow.latencyByNodeSegment, nodeId);
 
   /**
    * The split belonging to the segment that PRODUCED `latencyMs`, not a split
@@ -113,7 +113,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
    * downstream need not be the one queueing hardest — so the card would show
    * three bars adding up to more than the number beside them.
    */
-  const latencySplitOf = (nodeId: string): LatencySplit | undefined => {
+  const nodeLatencySplit = (nodeId: string): LatencySplit | undefined => {
     const bySegment = flow.latencyByNodeSegment.get(nodeId);
     const splits = flow.latencySplitByNodeSegment.get(nodeId);
     if (!bySegment || !splits) return undefined;
@@ -134,8 +134,8 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
       toNodeState(settled, {
-        latencyMs: latencyOf(nodeId),
-        latencySplit: latencySplitOf(nodeId),
+        latencyMs: nodeLatency(nodeId),
+        latencySplit: nodeLatencySplit(nodeId),
         failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
         latencyBySegment: ratesAt(flow.latencyByNodeSegment, nodeId),
@@ -311,7 +311,7 @@ const MAX_QUOTED_MULTIPLE = 1000;
  * Non-finite lands in the bounded branch too — an overflowed ratio is still
  * "enormous", and `NaN×` would read as a crash.
  */
-const asMultipleOf = (ratio: number): string =>
+const asMultiple = (ratio: number): string =>
   Number.isFinite(ratio) && ratio < MAX_QUOTED_MULTIPLE
     ? `at ${ratio.toFixed(1)}×`
     : `past ${String(MAX_QUOTED_MULTIPLE)}×`;
@@ -324,7 +324,7 @@ const asPercent = (fraction: number): string =>
  * not name a node.
  *
  * Leading space and trailing full stop live here so a caller writes
- * `` `…ceiling.${worstOf(facts)}` `` and gets a clean sentence either way.
+ * `` `…ceiling.${worstClause(facts)}` `` and gets a clean sentence either way.
  * The two arms quote different quantities because they ARE different: see
  * `Divergence`.
  *
@@ -333,11 +333,11 @@ const asPercent = (fraction: number): string =>
  * all — it is flipping direction, which is the case that arm most often
  * reports.
  */
-const worstOf = ({ flow }: SolveFacts): string => {
+const worstClause = ({ flow }: SolveFacts): string => {
   if (!flow.divergence) return "";
 
   return flow.divergence.kind === "over-capacity"
-    ? ` The worst is ${asMultipleOf(flow.divergence.utilisation)} its own capacity.`
+    ? ` The worst is ${asMultiple(flow.divergence.utilisation)} its own capacity.`
     : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per round.`;
 };
 
@@ -347,7 +347,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load never settles",
     message: (facts) =>
-      `Load keeps growing each pass — nothing in this loop has a capacity ceiling.${worstOf(facts)}`,
+      `Load keeps growing each pass — nothing in this loop has a capacity ceiling.${worstClause(facts)}`,
     explain:
       "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation.",
     when: ({ flow }) => flow.outcome === "growing",
@@ -358,7 +358,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load oscillates",
     message: (facts) =>
-      `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstOf(facts)}`,
+      `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstClause(facts)}`,
     explain:
       "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
     when: ({ flow }) => flow.outcome === "oscillating",
@@ -369,7 +369,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "warn",
     title: "Still settling",
     message: (facts) =>
-      `The solve hit its iteration cap while still closing in on a fixed point.${worstOf(facts)}`,
+      `The solve hit its iteration cap while still closing in on a fixed point.${worstClause(facts)}`,
     explain:
       "Round-over-round movement was small and shrinking, not growing or cycling — this is an unfinished sum at the cap, not a finding about the design. The numbers below are close to settled rather than exact.",
     when: ({ flow }) => flow.outcome === "unfinished",

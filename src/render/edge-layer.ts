@@ -7,7 +7,7 @@ import {
   type EdgeEndpoint,
   edgeMarkCentre,
 } from "@/board/edge-geometry";
-import { type EdgeMarkKind, type FlowTrack, flowTracksOf } from "@/board/edge-marks";
+import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { type Point, type Projector } from "@/board/projection";
 import { mixColour, MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
@@ -159,7 +159,7 @@ interface DrawnTrack {
  * separating in time — and they could not be told apart by phase anyway now
  * that colour means health rather than segment.
  */
-const flowTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
+const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
   if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0, speed: 1 }];
 
   return tracks.map((track) => ({
@@ -300,7 +300,7 @@ export const renderEdges = (
     if (state && state.attemptedRps > 0) {
       const onCurve: [Point, Point, Point] = [startScreen, control, endScreen];
 
-      flowTracks(isSelected, flowTracksOf(state, writeSegmentIds)).forEach((track) => {
+      drawnTracks(isSelected, flowTracks(state, writeSegmentIds)).forEach((track) => {
         strokeFlowDashes(
           graphics,
           offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bowPoint)),

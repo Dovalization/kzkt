@@ -166,7 +166,7 @@ export const markPushed = async (
  * is why that commit is the answer; a real fetch would move this ref and
  * nothing reading it would need to change.
  */
-export const remoteBaseOf = async (
+export const readRemoteBase = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,

@@ -109,7 +109,7 @@ const emit = (value: unknown): string => {
 export const toDesignText = (document: DesignDocument): string => emit(document);
 
 /** `nodes.zeta.replicas`, `workload.profiles.peak.segments[0]` — a `FormatError`'s spelling. */
-const pathOf = (segments: readonly PropertyKey[]): string =>
+const segmentPath = (segments: readonly PropertyKey[]): string =>
   segments
     .map((segment) => (typeof segment === "number" ? `[${segment}]` : `.${String(segment)}`))
     .join("")
@@ -127,7 +127,7 @@ const schemaFailure = (error: z.ZodError): FormatError => {
   const [first, ...rest] = error.issues;
   const trailer = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
   return new FormatError(
-    pathOf(first?.path ?? []),
+    segmentPath(first?.path ?? []),
     `${first?.message ?? "did not match the schema"}${trailer}`,
   );
 };

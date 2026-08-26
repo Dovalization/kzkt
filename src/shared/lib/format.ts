@@ -14,7 +14,7 @@
  * A runaway cycle reaches ratios around 4e18 by the solver's iteration cap, so
  * `Math.round(utilisation * 100)` is twenty-one digits — which overflows the
  * 168-unit node face, and reads as a crash rather than as a number. The digits
- * are also a precision an unsettled solve does not have; `SolveOutcome` says as
+ * are also a precision an unsettled solve does not have; `SolveStatus` says as
  * much, and `solve.did-not-converge` says it in words.
  *
  * 999 leaves every ordinary saturation case — 320%, 480% — printing in full.
@@ -61,7 +61,7 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
  * reveal and the inspector both print it, and two derivations of one quantity is
  * how they end up disagreeing.
  */
-export const shedFractionOf = (state: { offeredRps: number; servedRps: number }): number =>
+export const shedFraction = (state: { offeredRps: number; servedRps: number }): number =>
   state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.servedRps) / state.offeredRps : 0;
 
 const MILLISECONDS = { scale: 1, suffix: "ms" } as const;

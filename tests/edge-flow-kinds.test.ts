@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flowKindsOf, flowTracksOf } from "@/board/edge-marks";
+import { flowKinds, flowTracks } from "@/board/edge-marks";
 
 import type { EdgeState } from "kzkt/simulation/output";
 
@@ -39,7 +39,7 @@ const WRITES = new Set(["writes"]);
  */
 describe("the kinds flowing on an edge", () => {
   it("reads a mixed edge as both, which is what draws two trains", () => {
-    const kinds = flowKindsOf(
+    const kinds = flowKinds(
       stateWith({
         default: { attemptedRps: 1400, baseRps: 1400 },
         writes: { attemptedRps: 600, baseRps: 600 },
@@ -51,12 +51,10 @@ describe("the kinds flowing on an edge", () => {
   });
 
   it("reads a write-only edge as writes alone", () => {
-    expect(flowKindsOf(stateWith({ writes: { attemptedRps: 600, baseRps: 600 } }), WRITES)).toEqual(
-      {
-        hasReads: false,
-        hasWrites: true,
-      },
-    );
+    expect(flowKinds(stateWith({ writes: { attemptedRps: 600, baseRps: 600 } }), WRITES)).toEqual({
+      hasReads: false,
+      hasWrites: true,
+    });
   });
 
   it("ignores a segment carried at zero, because nothing is flowing on it", () => {
@@ -65,7 +63,7 @@ describe("the kinds flowing on an edge", () => {
     // set membership would have painted this magenta with no write traffic
     // on it at all.
     expect(
-      flowKindsOf(
+      flowKinds(
         stateWith({
           default: { attemptedRps: 1400, baseRps: 1400 },
           writes: { attemptedRps: 0, baseRps: 0 },
@@ -80,12 +78,12 @@ describe("the kinds flowing on an edge", () => {
     // only `writes` must not fail closed into "no kinds at all" — an edge
     // with no train would look like an edge with no traffic.
     expect(
-      flowKindsOf(stateWith({ mutations: { attemptedRps: 600, baseRps: 600 } }), WRITES),
+      flowKinds(stateWith({ mutations: { attemptedRps: 600, baseRps: 600 } }), WRITES),
     ).toEqual({ hasReads: true, hasWrites: false });
   });
 
   it("falls back to a read with no breakdown at all", () => {
-    expect(flowKindsOf(stateWith(undefined), WRITES)).toEqual({
+    expect(flowKinds(stateWith(undefined), WRITES)).toEqual({
       hasReads: true,
       hasWrites: false,
     });
@@ -104,12 +102,12 @@ describe("the kinds flowing on an edge", () => {
  */
 describe("the tracks an edge draws", () => {
   const trackFor = (state: EdgeState, kind: "read" | "write") =>
-    flowTracksOf(state, WRITES).find((track) => track.kind === kind);
+    flowTracks(state, WRITES).find((track) => track.kind === kind);
 
   it("draws one read track for a workload with no segment breakdown", () => {
     // The single-segment case: the edge's own headline IS the one track's
     // health, because there is nothing to average over.
-    const tracks = flowTracksOf(
+    const tracks = flowTracks(
       { attemptedRps: 100, baseRps: 80, amplification: 1.25, timeoutRate: 0.4 },
       WRITES,
     );
@@ -188,7 +186,7 @@ describe("the tracks an edge draws", () => {
       },
     };
 
-    expect(flowTracksOf(state, WRITES).map((track) => track.kind)).toEqual(["read"]);
+    expect(flowTracks(state, WRITES).map((track) => track.kind)).toEqual(["read"]);
   });
 
   it("puts reads first, so a write track is the one that appears", () => {
@@ -197,6 +195,6 @@ describe("the tracks an edge draws", () => {
       writes: { attemptedRps: 100, baseRps: 100 },
     });
 
-    expect(flowTracksOf(both, WRITES).map((track) => track.kind)).toEqual(["read", "write"]);
+    expect(flowTracks(both, WRITES).map((track) => track.kind)).toEqual(["read", "write"]);
   });
 });

@@ -6,7 +6,7 @@ import { edgeById } from "kzkt/design/lookup";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { Eye, Pencil } from "lucide-react";
 
-import { type FlowTrack, flowTracksOf } from "@/board/edge-marks";
+import { type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { trackLevel } from "@/render/edge-layer";
 import { TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
 import { formatErrorRate, formatRps } from "@/shared/lib/format";
@@ -39,7 +39,7 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
  * The board draws a track only when traffic is moving and colours it by health,
  * which is exactly the sentence a reader cannot get without opening the
  * inspector and reading the blended, edge-wide numbers off it —
- * `state.bySegment` has always had this broken out by kind, `flowTracksOf`
+ * `state.bySegment` has always had this broken out by kind, `flowTracks`
  * already does the per-kind reduction for the render loop, and until now
  * nothing on the board surfaced it. `interaction-store` carried an unread
  * `edge` hover for exactly this reason: "the hit test already distinguishes
@@ -72,7 +72,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   if (!edge || !state) return null;
 
   // The same gate `renderEdges` checks before it draws a single dash: the
-  // single-segment branch of `flowTracksOf` reports one track unconditionally,
+  // single-segment branch of `flowTracks` reports one track unconditionally,
   // since it has no `bySegment` breakdown to find zero traffic in. Without
   // this, an idle single-segment edge would raise a panel for a track nothing
   // drew.
@@ -81,7 +81,7 @@ export function EdgeHoverTooltip({ hostRef }: EdgeHoverTooltipProps) {
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
   // every segment is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = flowTracksOf(state, toWriteSegmentIds(workload));
+  const tracks = flowTracks(state, toWriteSegmentIds(workload));
 
   const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
     (level, track) => worseOf(level, trackLevel(track)),

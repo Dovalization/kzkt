@@ -36,7 +36,7 @@ import type {
   ErrorBreakdown,
   LatencySplit,
   SolveInput,
-  SolveOutcome,
+  SolveStatus,
 } from "kzkt/simulation/output";
 
 /**
@@ -338,21 +338,6 @@ function walkNode(
 
   const seen = new Set(visiting).add(nodeId);
 
-  // What fraction of this node's requests, for this segment, actually make
-  // the call down each edge: the node's nodeP99 forwarded fraction (a cache
-  // sends only its misses), times the edge's share, and zero outright when
-  // `carries` excludes the segment. One number drives both halves below, because the wait
-  // a request might suffer and the failure it might inherit are both
-  // conditional on the same event — the request actually going down the edge.
-  const reachOf = (edge: Edge): number =>
-    edgeReach(
-      edge,
-      segmentId,
-      entry?.component,
-      entry?.resolved,
-      designIndex.writeSegmentIds.has(segmentId),
-    );
-
   // Each child's edge failure rate is computed once, up front, because both
   // halves of this node's answer need it: the wait, because it decides how many
   // attempts actually happen, and the residual, because it is what survives
@@ -362,7 +347,20 @@ function walkNode(
     const result = walkNode(round, edge.to.node, segmentId, seen);
     return {
       edge,
-      reach: reachOf(edge),
+      // What fraction of this node's requests, for this segment, actually make
+      // the call down this edge: the node's nodeP99 forwarded fraction (a cache
+      // sends only its misses), times the edge's share, and zero outright when
+      // `carries` excludes the segment. One number drives both halves below,
+      // because the wait a request might suffer and the failure it might
+      // inherit are both conditional on the same event — the request actually
+      // going down the edge.
+      reach: edgeReach(
+        edge,
+        segmentId,
+        entry?.component,
+        entry?.resolved,
+        designIndex.writeSegmentIds.has(segmentId),
+      ),
       result,
       edgeFailure: edgeFailureRate(
         edge,
@@ -811,7 +809,7 @@ export const classifyStalledOutcome = (
   offered: ReadonlyMap<string, SegmentRates>,
   previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
   nodeIds: readonly string[],
-): Exclude<SolveOutcome, "settled"> => {
+): Exclude<SolveStatus, "settled"> => {
   if (alpha < 1) return "oscillating";
 
   const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
@@ -899,7 +897,7 @@ export const divergenceAt = (
 export interface Settled {
   offered: Map<string, SegmentRates>;
   iterations: number;
-  outcome: SolveOutcome;
+  outcome: SolveStatus;
   /** Which node to blame, and in what sense. Absent when it settled. */
   divergence?: Divergence;
 }

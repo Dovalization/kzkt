@@ -3,7 +3,7 @@ import {
   formatErrorRate,
   formatRps,
   isFailing,
-  shedFractionOf,
+  shedFraction,
 } from "@/shared/lib/format";
 
 import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
@@ -43,7 +43,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  */
 const statusValueFor = (state: NodeState): string | undefined => {
   if (state.status === "shedding")
-    return formatIfAbove(shedFractionOf(state), ERROR_FLOOR, formatErrorRate);
+    return formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate);
   if (state.status === "queueing") return formatIfAbove(state.queueDepth, 1, formatRps);
   return undefined;
 };
@@ -186,7 +186,7 @@ const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
  * dependency rejects everything, so trusting it would put a green-ish level on a
  * node losing every request.
  */
-export const badgeLevelOf = (mark: StatusBadge): BadgeLevel => {
+export const badgeLevel = (mark: StatusBadge): BadgeLevel => {
   if (mark.severity) return LEVEL_BY_SEVERITY[mark.severity];
   if (mark.status) return mark.isFailing ? "lost" : LEVEL_BY_STATUS[mark.status];
 
@@ -221,7 +221,7 @@ export const statusBadgeGroupsFor = (
   const badges = statusBadgesFor(state, finding);
 
   return LEVEL_ORDER.flatMap((level) => {
-    const inLevel = badges.filter((badge) => badgeLevelOf(badge) === level);
+    const inLevel = badges.filter((badge) => badgeLevel(badge) === level);
     return inLevel.length > 0 ? [{ level, badges: inLevel }] : [];
   });
 };

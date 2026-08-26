@@ -50,7 +50,7 @@ export interface CheckedProfile {
   findings: readonly Finding[];
 }
 
-export type CheckOutcome =
+export type CheckResult =
   | { kind: "checked"; design: DiscoveredDesign; migrated: boolean; profiles: CheckedProfile[] }
   /** The file is the problem: it did not parse, or it does not hold together. */
   | { kind: "rejected"; design: DiscoveredDesign; reason: string }
@@ -102,7 +102,7 @@ const findingsFor = (
   return collectFindings(rules, ruleContext(design, solution, components, workload));
 };
 
-export function checkDesign(source: DesignSource, options: CheckOptions): CheckOutcome {
+export function checkDesign(source: DesignSource, options: CheckOptions): CheckResult {
   const { design } = source;
 
   try {

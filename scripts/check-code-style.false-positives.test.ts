@@ -544,7 +544,7 @@ export function check(count: number): boolean {
   /**
    * The regression from generalising the verb list to "a word ending in `s`,
    * then a capital". English marks a plural noun and a third-person verb the
-   * same way, so `portsOf` matched, `isBooleanCallName` called it
+   * same way, so `nodePorts` matched, `isBooleanCallName` called it
    * boolean-returning, and a `string[]` local became a PR003 violation in a
    * rule path the change was not aimed at.
    */
@@ -555,7 +555,7 @@ export function check(count: number): boolean {
       "src/engine/ports.ts",
       `
 export function portsFor(nodeId: string): string[] {
-  const keys = portsOf(nodeId);
+  const keys = nodePorts(nodeId);
   return keys ?? [];
 }
 `.trim(),

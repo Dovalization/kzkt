@@ -99,7 +99,7 @@ Six failures, each with a real instance from this codebase. They are listed beca
 every one of them shipped, was found in review, and had to be renamed afterwards.
 
 **A dangling preposition with a vague head noun.** `xOf(y)` and `xFor(y)` are fine —
-`layerOf(node)`, `endpointsFor(connection)` — when the head noun is precise, because the
+`nodeLayer(node)`, `endpointsFor(connection)` — when the head noun is precise, because the
 argument completes the phrase at the call site. They fail when the head noun is not:
 `reasonFor(outcome)` never says reason for _what_, and the answer — why the commit
 failed — is the whole content of the name. Ask what the missing noun is; if the name

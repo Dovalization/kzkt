@@ -36,7 +36,7 @@ export interface FileChange {
   kind: ChangeKind;
 }
 
-const kindOf = (versions: FileVersions): ChangeKind | undefined => {
+const toChangeKind = (versions: FileVersions): ChangeKind | undefined => {
   const { committed, working } = versions;
 
   if (committed === undefined && working !== undefined) return "added";
@@ -61,7 +61,7 @@ const kindOf = (versions: FileVersions): ChangeKind | undefined => {
 export const toChanges = (files: readonly FileVersions[]): FileChange[] =>
   files
     .flatMap((versions): FileChange[] => {
-      const kind = kindOf(versions);
+      const kind = toChangeKind(versions);
       return kind === undefined ? [] : [{ path: versions.path, kind }];
     })
     .sort((left, right) => left.path.localeCompare(right.path));

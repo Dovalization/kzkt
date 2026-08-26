@@ -7,7 +7,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
-  shedFractionOf,
+  shedFraction,
 } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
@@ -58,10 +58,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
-            <Readout
-              label={capitaliseLabel("shed")}
-              value={formatErrorRate(shedFractionOf(state))}
-            />
+            <Readout label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
             <Readout label={capitaliseLabel("queued")} value={formatRps(state.queueDepth)} />
           </section>
         </>

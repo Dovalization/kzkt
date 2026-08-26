@@ -176,7 +176,7 @@ so the old word is not reintroduced by someone reading older code.
 | **Traffic segment** | One stream within a workload, with a `kind` of read or write. An open set; rules key on `kind`, never on `id`.                                           |
 | **Traffic factor**  | The slider. Multiplies share-based segments and leaves absolute ones alone.                                                                              |
 | **SLO / Objective** | A checkable threshold the quest log grades live. Distinct from a **Requirement**, which is prose and is never ticked.                                    |
-| **Fixed point**     | Where the retry loop settles. `SolveOutcome` says whether it got there.                                                                                  |
+| **Fixed point**     | Where the retry loop settles. `SolveStatus` says whether it got there.                                                                                   |
 | **Amplification**   | Attempted calls over base calls on an edge. `1` is a call tried once.                                                                                    |
 | **Skew penalty**    | How many times over an even key would out-serve this one. Pairs with `utilisation` to ask about the gap.                                                 |
 | **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                         |

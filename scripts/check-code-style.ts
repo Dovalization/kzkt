@@ -597,8 +597,8 @@ function isBooleanType(typeNode: ts.TypeNode | undefined): boolean {
  * checker has been caught on six times, and it is not. Generalising it to the
  * structure — a word ending in `s` followed by a second word — was tried and
  * reverted, because English marks a plural noun and a third-person verb
- * identically. `portsOf` matched it, so `portsOf(node, side)` was read as
- * boolean-returning via `isBooleanCallName`, and `const keys = portsOf(...)`
+ * identically. `nodePorts` matched it, so `nodePorts(node, side)` was read as
+ * boolean-returning via `isBooleanCallName`, and `const keys = nodePorts(...)`
  * became a false positive in a rule path the change was not even aimed at.
  *
  * The distinction worth keeping: the earlier six proxies each had a real

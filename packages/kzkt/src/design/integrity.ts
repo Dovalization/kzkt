@@ -69,7 +69,7 @@ const portProblems = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] => {
-  const portsOf = (nodeId: string, side: "in" | "out"): string[] | undefined => {
+  const nodePorts = (nodeId: string, side: "in" | "out"): string[] | undefined => {
     const node = nodeById(design, nodeId);
     const ports = node && components.get(node.component)?.ports[side];
     return ports?.map((port) => port.key);
@@ -83,7 +83,7 @@ const portProblems = (
       ] as const
     ).flatMap(([side, nodeId, portKey]) => {
       if (portKey === undefined) return [];
-      const keys = portsOf(nodeId, side);
+      const keys = nodePorts(nodeId, side);
       if (!keys || keys.includes(portKey)) return [];
       return [
         {

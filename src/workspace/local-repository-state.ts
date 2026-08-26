@@ -48,7 +48,7 @@
  * `basedOn` and the reason becomes `failure`, both in `repository-binding.ts`,
  * one line from this translation.
  */
-export type PushOutcome =
+export type PushStatus =
   /** The remote has this work. */
   | "pushed"
   /** The remote refused it: it holds work this copy does not. */
@@ -92,7 +92,7 @@ export interface LocalRepositoryInputs {
   /** A push is in flight right now. */
   isPushing: boolean;
   /** What the last push answered, or nothing before the first one. */
-  lastPush: PushOutcome | undefined;
+  lastPush: PushStatus | undefined;
   /**
    * Commands a rebase could not replay onto the newer document.
    *

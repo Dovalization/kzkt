@@ -209,7 +209,7 @@ export const SEVERITY_COLOUR: Record<Severity, Tone> = {
  * The colour of a badge LEVEL, and the only place a level becomes a hex value.
  *
  * It used to take a mark and sniff its label, which put the ramp's meaning in a
- * renderer and made a finding's colour a third case. `badgeLevelOf` answers the
+ * renderer and made a finding's colour a third case. `badgeLevel` answers the
  * "how bad" question in the engine now, where grouping and hit-testing also need
  * it, and this is the last step.
  *

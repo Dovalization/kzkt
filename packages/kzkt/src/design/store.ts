@@ -252,7 +252,7 @@ export function createDesignStore(
      * the original command, which keeps `undoesLogPosition` a chain rather than
      * a set — and means undo after a redo needs no special case.
      */
-    const reverseTopOf = (direction: "undo" | "redo") => {
+    const reverseTop = (direction: "undo" | "redo") => {
       const state = get();
       if (state.readOnly) {
         rejectReadOnly(direction === "undo" ? "undo the last edit" : "redo the last edit");
@@ -384,11 +384,11 @@ export function createDesignStore(
       },
 
       undo: () => {
-        reverseTopOf("undo");
+        reverseTop("undo");
       },
 
       redo: () => {
-        reverseTopOf("redo");
+        reverseTop("redo");
       },
 
       setWorkload: (workload) => {

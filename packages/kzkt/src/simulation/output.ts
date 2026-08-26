@@ -42,7 +42,7 @@ export interface SolveInput {
  * `converged: false`. `growing` is the narrower, less interesting case a
  * cycle with no ceiling anywhere produces. See `docs/MILESTONE-2.md` §4.
  */
-export type SolveOutcome = "settled" | "growing" | "oscillating" | "unfinished";
+export type SolveStatus = "settled" | "growing" | "oscillating" | "unfinished";
 
 /**
  * Which node to blame when the iteration did not settle, and in what sense.
@@ -80,16 +80,16 @@ export type Divergence =
  *
  * **A predicate rather than a field, since 2026-08-25.** `SolveResult` carried a
  * `converged: boolean` beside `outcome`, and it was provably the same fact:
- * `classifyStalledOutcome` returns `Exclude<SolveOutcome, "settled">`, so the
+ * `classifyStalledOutcome` returns `Exclude<SolveStatus, "settled">`, so the
  * only site that wrote `converged: true` also wrote `outcome: "settled"`. Two
  * places to read one fact is one place for them to disagree, and this one was on
  * the package's published surface where the disagreement would have shipped.
  */
-export const isSettled = (result: { outcome: SolveOutcome }): boolean =>
+export const isSettled = (result: { outcome: SolveStatus }): boolean =>
   result.outcome === "settled";
 
 export interface SolveResult {
-  outcome: SolveOutcome;
+  outcome: SolveStatus;
   iterations: number;
   /** Absent when `outcome` is `"settled"`, or when no node carries any load. */
   divergence?: Divergence;

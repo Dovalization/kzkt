@@ -55,7 +55,7 @@ export type Attempt = z.infer<typeof Attempt>;
  * interface rather than a schema — nothing parses solver output — so the stored
  * shape mirrors it here instead of extending it.
  */
-export const solveInputOf = (attempt: Attempt): SolveInput => ({
+export const toSolveInput = (attempt: Attempt): SolveInput => ({
   design: attempt.design,
   workload: attempt.workload,
   registryVersion: attempt.registryVersion,

@@ -43,7 +43,7 @@ export interface PlacedNode {
  * out. Pairing them up front deletes the lookup and the guard together.
  */
 export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNode[] {
-  const layerOf = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+  const nodeLayer = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
 
   return (
     design.nodes
@@ -63,7 +63,7 @@ export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNod
        * so `layer: 0` everywhere means exactly what the board did before layers
        * existed.
        */
-      .sort((left, right) => layerOf(left.node.id) - layerOf(right.node.id))
+      .sort((left, right) => nodeLayer(left.node.id) - nodeLayer(right.node.id))
   );
 }
 

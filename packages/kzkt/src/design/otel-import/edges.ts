@@ -20,7 +20,7 @@ export interface InferredServiceEdge {
   fanout: number;
 }
 
-const spanByIdOf = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =>
+const toSpanById = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =>
   new Map(spans.map((span) => [span.spanId, span]));
 
 /**
@@ -56,7 +56,7 @@ const crossServiceParentOf = (
  * than a fresh call, and counts for neither an edge nor an invocation.
  */
 export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
-  const spanById = spanByIdOf(spans);
+  const spanById = toSpanById(spans);
   const counts = new Map<string, number>();
 
   spans.forEach((span) => {
@@ -77,7 +77,7 @@ export function invocationCountsFor(spans: readonly OtelSpan[]): ReadonlyMap<str
  * than evidence of being the entry point.
  */
 export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined {
-  const spanById = spanByIdOf(spans);
+  const spanById = toSpanById(spans);
   const rootSpanCounts = new Map<string, number>();
 
   spans.forEach((span) => {
@@ -111,7 +111,7 @@ export function entryServiceFor(spans: readonly OtelSpan[]): string | undefined 
  * naming it as caller exists at all.
  */
 export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
-  const spanById = spanByIdOf(spans);
+  const spanById = toSpanById(spans);
   const invocationCounts = invocationCountsFor(spans);
   const callCounts = new Map<string, number>();
 

@@ -29,7 +29,7 @@ import type { Command } from "kzkt/design/history";
  */
 
 /** Higher paints in front. Absent is zero, which is what an untouched board is. */
-const layerOf = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+const nodeLayer = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
 
 interface Restack {
   commands: Command[];
@@ -70,7 +70,7 @@ const restack = (
 
   const stayingLayers = placed
     .filter(({ node }) => !selection.nodes.has(node.id))
-    .map(({ node }) => layerOf(design, node.id));
+    .map(({ node }) => nodeLayer(design, node.id));
 
   const base = toFront
     ? Math.max(...stayingLayers) + 1

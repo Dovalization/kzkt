@@ -14,7 +14,7 @@ import { designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { CommitOutcome } from "@/git-provider/port";
+import type { CommitResult } from "@/git-provider/port";
 import type { Result } from "@/shared/utils/result";
 
 /**
@@ -83,7 +83,7 @@ export async function commitDesign(
   workload: unknown,
   parentSha: string,
   message: string,
-): Promise<Result<CommitOutcome>> {
+): Promise<Result<CommitResult>> {
   const parsed = Target.safeParse(target);
   if (!parsed.success) return fail("That is not a repository path.", 400);
 

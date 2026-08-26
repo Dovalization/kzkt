@@ -106,7 +106,7 @@ export interface CommitRequest {
  * `expectedTip`, and this gives it a second caller rather than a second
  * implementation.
  */
-export type CommitOutcome =
+export type CommitResult =
   | { kind: "committed"; sha: string }
   | { kind: "stale" }
   | { kind: "rate-limited"; retryAfterMs: number }
@@ -191,7 +191,7 @@ export interface GitProviderPort {
     repository: Repository,
     branch: string,
     request: CommitRequest,
-  ): Promise<CommitOutcome>;
+  ): Promise<CommitResult>;
 }
 
 /**
@@ -222,7 +222,7 @@ export interface GitProviderPort {
  * `undefined` for a commit that landed, and for `stale` — which is not a
  * failure but a race, and the caller that cares says so in its own words.
  */
-export const describeCommitFailure = (outcome: CommitOutcome): string | undefined => {
+export const describeCommitFailure = (outcome: CommitResult): string | undefined => {
   if (outcome.kind === "failed") return outcome.reason;
   if (outcome.kind === "rate-limited") {
     return `Rate limited by the provider — try again in ${Math.ceil(outcome.retryAfterMs / 1000)}s.`;

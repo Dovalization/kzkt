@@ -8,8 +8,8 @@ import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type {
-  CommitOutcome,
   CommitRequest,
+  CommitResult,
   FileContent,
   GitProviderPort,
   ReadResult,
@@ -88,7 +88,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
     accessToken: connection.credential.accessToken,
   });
 
-  const repositoryOf = (response: z.infer<typeof RepositoryResponse>): RepositorySnapshot => ({
+  const toRepository = (response: z.infer<typeof RepositoryResponse>): RepositorySnapshot => ({
     repository: {
       gitProvider: connection.gitProvider,
       host: connection.host,
@@ -146,7 +146,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       // through two organisations should still see the one that answered. That
       // is a PARTIAL failure and stays partial — unlike the total one above,
       // where nothing could be listed at all.
-      return { kind: "listed", repositories: perInstallation.flat().map(repositoryOf) };
+      return { kind: "listed", repositories: perInstallation.flat().map(toRepository) };
     },
 
     async listTree(repository: Repository, ref: string): Promise<TreeListing | undefined> {
@@ -231,7 +231,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       repository: Repository,
       branch: string,
       request: CommitRequest,
-    ): Promise<CommitOutcome> {
+    ): Promise<CommitResult> {
       const project = repository.projectPath;
 
       /*
@@ -298,7 +298,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
           content: file.text,
         })),
       });
-      const written = failureOf(tree, "tree");
+      const written = toCommitFailure(tree, "tree");
       if (written) return written;
 
       const treeSha = TreeCreated.safeParse(tree.outcome === "ok" ? tree.data : undefined);
@@ -309,7 +309,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
         tree: treeSha.data.sha,
         parents: parentSha === undefined ? [] : [parentSha],
       });
-      const committed = failureOf(commit, "commit");
+      const committed = toCommitFailure(commit, "commit");
       if (committed) return committed;
 
       const commitSha = TreeCreated.safeParse(commit.outcome === "ok" ? commit.data : undefined);
@@ -340,7 +340,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       // and gets the same answer.
       if (moved.outcome === "failed" && moved.status === 422) return { kind: "stale" };
 
-      const landed = failureOf(moved, "ref");
+      const landed = toCommitFailure(moved, "ref");
       if (landed) return landed;
 
       return { kind: "committed", sha: commitSha.data.sha };
@@ -381,7 +381,7 @@ const bootstrap = async (
   project: string,
   branch: string,
   request: CommitRequest,
-): Promise<Extract<CommitOutcome, { kind: "committed" }> | CommitOutcome> => {
+): Promise<Extract<CommitResult, { kind: "committed" }> | CommitResult> => {
   const first = request.files[0];
   if (!first) return { kind: "failed", reason: "a commit with no files" };
 
@@ -395,7 +395,7 @@ const bootstrap = async (
     branch,
   });
 
-  const refused = failureOf(written, "initial commit");
+  const refused = toCommitFailure(written, "initial commit");
   if (refused) return refused;
 
   const parsed = ContentWriteResponse.safeParse(
@@ -453,7 +453,7 @@ const treeOfParent = async (
  * `contents: write`, which is the difference between a five-minute fix and an
  * afternoon. It reaches the user, so it is trimmed rather than dumped.
  */
-const failureOf = (answer: GitHubResult<unknown>, step: string): CommitOutcome | undefined => {
+const toCommitFailure = (answer: GitHubResult<unknown>, step: string): CommitResult | undefined => {
   if (answer.outcome === "ok") return undefined;
   if (answer.outcome === "rate-limited") {
     return { kind: "rate-limited", retryAfterMs: answer.retryAfterMs };

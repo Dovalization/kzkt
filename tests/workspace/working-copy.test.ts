@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
-import { openWorkingCopy, remoteBaseOf } from "@/workspace/storage/working-copy";
+import { openWorkingCopy, readRemoteBase } from "@/workspace/storage/working-copy";
 import { changes, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -61,14 +61,14 @@ describe("opening a working copy of a remote design", () => {
 
     const [snapshot] = await commits(workspace, "designs");
 
-    expect(await remoteBaseOf(workspace, "designs", BRANCH)).toBe(snapshot?.oid);
+    expect(await readRemoteBase(workspace, "designs", BRANCH)).toBe(snapshot?.oid);
   });
 
   it("has no remote-tracking ref for a branch it never snapshotted", async () => {
     const workspace = freshWorkspace();
     await openWorkingCopy(workspace, "designs", BRANCH, [{ path: DESIGN, text: REMOTE_TEXT }]);
 
-    expect(await remoteBaseOf(workspace, "designs", "other")).toBeUndefined();
+    expect(await readRemoteBase(workspace, "designs", "other")).toBeUndefined();
   });
 });
 
