@@ -1,9 +1,3 @@
-// Next loads `.env` itself; Vitest does not. The integration suite in
-// `tests/db/**` needs DATABASE_URL, and without this it fails with the
-// "supported configuration" message from `lib/prisma.ts` — which is correct
-// but wildly misleading as a test failure.
-import "dotenv/config";
-
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath } from "node:url";
@@ -32,20 +26,14 @@ export default defineConfig({
     /**
      * Three projects. `node` and `dom` split on environment cost — `jsdom`
      * costs startup per worker, so making it global would tax seven hundred
-     * tests that have no DOM to speak of. `db` splits on a different axis
-     * entirely: it needs a real Postgres, which `node` and `dom` must not
-     * depend on, since `pnpm test`/`pnpm check` are documented to run with
-     * nothing but Node.
+     * tests that have no DOM to speak of.
      *
-     * A `projects` array runs every entry in it by default, so `db` living
-     * here and `pnpm test` staying database-free are only both true because
-     * `package.json`'s `test` script explicitly allow-lists `node`/`dom` via
-     * `--project`, rather than invoking `vitest run` bare. `test:db` is the
-     * mirror: `--project db` rather than `--dir tests/db`, which silently
-     * matched nothing — neither `node` (excludes `tests/db/**`) nor `dom`
-     * (only matches component tests under `tests/components`) — so
-     * `pnpm test:db` had been running zero tests from `tests/db/` and
-     * reporting success.
+     * **There was a fourth, and Phase 35 took its subject away.** `db` ran
+     * `tests/db/**` against a real Postgres; designs left the table, the last
+     * suite there went with them, and a project whose glob matches nothing
+     * enforces nothing — silently, which this repo has been bitten by once
+     * already and records under "when a glob's subject stops existing, delete
+     * the rule". Phase 36 removes what is left of Postgres.
      *
      * `extends: true` inherits the `resolve` block above — the `@/` alias and
      * the `server-only` stub — which every project needs.
@@ -60,13 +48,12 @@ export default defineConfig({
           // false-positives twin live beside the checker they cover, and
           // scoping to a directory silently dropped both.
           include: ["**/*.test.ts"],
-          // `tests/db/**` needs a real Postgres — that's the `db` project.
           //
           // `**/node_modules/**` rather than the top-level one: since the engine
           // became a workspace package, pnpm puts a `node_modules` inside it
           // too, and a bare `node_modules/**` left `packages/kzkt/node_modules`
           // matched — which collected `zod`'s own test suite into ours.
-          exclude: ["**/node_modules/**", ".next/**", "tests/db/**"],
+          exclude: ["**/node_modules/**", ".next/**"],
         },
       },
       {
@@ -133,27 +120,6 @@ export default defineConfig({
             instances: [{ browser: "chromium" }],
             headless: true,
           },
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "db",
-          environment: "node",
-          include: ["tests/db/**/*.test.ts"],
-          // Every file in here truncates the whole `design`/`user` tables in
-          // its own `beforeEach` — a real database, shared across the suite,
-          // per `designs.db.test.ts`'s own rationale for not mocking it. Two
-          // files racing in separate workers means one's `beforeEach` can
-          // delete a row another file's test just created. Sequential file
-          // execution is what a truncate-and-own-the-table fixture needs.
-          fileParallelism: false,
-          // Points `getPrisma()` at `.env.test`'s DATABASE_URL instead of
-          // `.env`'s, and refuses to run at all if the two are the same or
-          // `.env.test` is missing — see tests/setup-db.ts. Once, before
-          // this existed, this project's own dev database was the thing
-          // getting truncated.
-          setupFiles: ["tests/setup-db.ts"],
         },
       },
     ],

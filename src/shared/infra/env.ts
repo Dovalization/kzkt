@@ -132,9 +132,8 @@ const parseEnv = (): Env => {
  *
  * There was a `getEnv()` in front of this and it bought nothing: the parse
  * already happens once at import, so the function was never lazy, never
- * memoised anything, and had no seam anybody used — no test mocks it, and
- * `tests/setup-db.ts` deliberately reads `process.env` directly rather than
- * going through here at all. What it did buy was fourteen call sites writing
- * `getEnv().NODE_ENV` where `env.NODE_ENV` says the same thing.
+ * memoised anything, and had no seam anybody used. What it did buy was
+ * fourteen call sites writing `getEnv().NODE_ENV` where `env.NODE_ENV` says
+ * the same thing.
  */
 export const env = parseEnv();

@@ -6,10 +6,13 @@
 # itself drifts from the script the moment either changes, and then green
 # means two different things depending on where you ran it.
 #
-# The two suites `check` deliberately leaves out run here as their own steps.
-# `test:db` needs a real Postgres and `test:stories` needs a browser on disk,
-# which is exactly why `pnpm test` allow-lists `node` and `dom` and stays
-# runnable with nothing but Node.
+# The one suite `check` deliberately leaves out runs here as its own step:
+# `test:stories` needs a browser on disk, which is exactly why `pnpm test`
+# allow-lists `node` and `dom` and stays runnable with nothing but Node.
+#
+# There were two. `test:db` ran against a real Postgres service container and
+# went with Phase 35 — designs left the table, so `tests/db/**` matched nothing
+# and a project whose glob matches nothing enforces nothing.
 name: check
 
 on:
@@ -99,39 +102,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # `docker/postgres-init.sql` creates this locally, and a service container
-      # has no way to run an init script — so the one database it makes that the
-      # image does not is created here instead. The shadow database is skipped:
-      # only `prisma migrate dev` wants one, and CI only ever deploys migrations.
-      # `prisma db execute` rather than `psql`, which the Playwright image does
-      # not carry — and installing a Postgres client would put back the apt
-      # call this image was chosen to remove. It reads its datasource from
-      # `prisma.config.ts`, so the URL arrives as the env var above.
-      - name: Create the test database
-        run: echo 'CREATE DATABASE kzkt_test' | pnpm exec prisma db execute --stdin
-
-      # `pnpm check` migrates `kzkt_dev` through `prebuild`. Nothing migrates
-      # the one `test:db` truncates, so it is done here.
-      - name: Migrate the test database
-        run: pnpm exec prisma migrate deploy
-        env:
-          DATABASE_URL: postgres://kzkt:kzkt@postgres:5432/kzkt_test
-
-      # `tests/setup-db.ts` loads this file explicitly and refuses to run if it
-      # is missing or names the same database as the live one — the suite
-      # truncates tables, and it wiped a real local database once.
-      - name: Write .env.test
-        run: |
-          {
-            echo 'DATABASE_URL="postgres://kzkt:kzkt@postgres:5432/kzkt_test"'
-            echo 'REDIS_URL="redis://redis:6379/1"'
-          } > .env.test
-
       - name: Check
         run: pnpm check
-
-      - name: Database suite
-        run: pnpm test:db
 
       - name: Story suite
         run: pnpm test:stories
