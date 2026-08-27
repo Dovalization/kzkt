@@ -6,19 +6,29 @@ import { toDesignName } from "kzkt/design/format/discover";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   CloudUpload,
   GitBranch,
   GitBranchPlus,
   GitCommitVertical,
   HardDrive,
   Package,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 
 import { StatusItem } from "@/components/canvas/status-bar";
 import { Button } from "@/components/ui/button";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
@@ -31,6 +41,7 @@ import { needsAttention } from "@/workspace/local-repository-state";
 import { useRepositoryBinding } from "./design-provider";
 
 import type { BoundRepository } from "./design-provider";
+import type { RemoteHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Tone } from "@/shared/lib/colours";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
@@ -104,12 +115,12 @@ const CHANGE_TONE: Record<ChangeKind, string> = {
 
 interface GitSummaryProps {
   /**
-   * The actions, split across the two lines by what they are about.
+   * Every action, on the branch's own line.
    *
-   * Branching belongs beside the branch; publishing, pushing and taking a copy
-   * away belong beside the line that says where the work lives. A single row of
-   * four icons made a reader match each one to a subject; two rows of two do it
-   * for them.
+   * Split across two lines by subject for a while — branching beside the
+   * branch, pushing beside the line saying where the work lives — which spent a
+   * whole row on two icons. One line of four is smaller than the labels it
+   * replaced, and it makes the panel one line when there is nothing to commit.
    */
   branchActions: ReactNode;
   remoteActions: ReactNode;
@@ -118,9 +129,15 @@ interface GitSummaryProps {
   branches: string[];
   onSwitch: (name: string) => void;
   changes: FileChange[];
+  /** Whether the branch list is expanded, owned above so a switch can close it. */
+  isListOpen: boolean;
+  onToggleBranches: () => void;
+  onDelete: (name: string) => void;
   state: LocalRepositoryState;
   failure: string | undefined;
   hasRemote: boolean;
+  /** Where it pushes, when it has somewhere — the header links to it. */
+  remote: RemoteHome | undefined;
   unpushed: number;
 }
 
@@ -134,6 +151,14 @@ interface ActionRowProps {
    */
   label: string;
   onClick?: (() => void) | undefined;
+}
+
+interface BranchListProps {
+  branch: string;
+  branches: string[];
+  changes: FileChange[];
+  onSwitch: (name: string) => void;
+  onDelete: (name: string) => void;
 }
 
 interface CommitFormProps {
@@ -154,6 +179,15 @@ export function GitControls() {
    */
   const [isOpen, setIsOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
+  /*
+   * The branch list, closed on every open.
+   *
+   * It expands the panel, and a panel that reopens taller than it was left is
+   * one that remembers a disclosure nobody asked it to remember. Reset in
+   * `onPinnedChange` rather than tracked here, since a hover peek is not an
+   * interaction that should collapse anything.
+   */
+  const [isListOpen, setIsListOpen] = useState(false);
 
   /*
    * One panel, and a press only decides whether it stays.
@@ -189,6 +223,7 @@ export function GitControls() {
     if (isPinned) {
       setIsPinned(false);
       setIsOpen(false);
+      setIsListOpen(false);
       return;
     }
 
@@ -202,6 +237,7 @@ export function GitControls() {
 
     setIsOpen(false);
     setIsPinned(false);
+    setIsListOpen(false);
   };
 
   /** A commit lands and the panel has said what it was for. */
@@ -215,9 +251,27 @@ export function GitControls() {
   const { state, failure, changes, branch, branches, unpushed, hasRemote } = repository.snapshot;
 
   const onSwitch = (name: string) => {
+    setIsListOpen(false);
     void repository.switchTo(name).catch(() => {
       toast.add({ title: `Could not switch to ${name}` });
     });
+  };
+
+  /*
+   * The list stays open, unlike a switch.
+   *
+   * Deleting is the one action here somebody plausibly does twice in a row —
+   * tidying up after a session of branching — and collapsing the list would
+   * make the second one start over.
+   */
+  const onDelete = (name: string) => {
+    void repository.dropBranch(name).catch(() => {
+      toast.add({ title: `Could not delete ${name}` });
+    });
+  };
+
+  const onToggleBranches = () => {
+    setIsListOpen(!isListOpen);
   };
 
   return (
@@ -291,7 +345,6 @@ export function GitControls() {
         repository stands. `docs/MILESTONE-38.5.md`
       */}
       <PopoverContent
-        aria-label="Git"
         side="top"
         align="start"
         /*
@@ -309,9 +362,13 @@ export function GitControls() {
           state={state}
           failure={failure}
           hasRemote={hasRemote}
+          remote={repository.home.remote}
           unpushed={unpushed}
           branches={branches}
           onSwitch={onSwitch}
+          onDelete={onDelete}
+          isListOpen={isListOpen}
+          onToggleBranches={onToggleBranches}
           branchActions={<BranchActions repository={repository} />}
           remoteActions={<RemoteActions repository={repository} />}
         />
@@ -342,131 +399,195 @@ function GitSummary({
   branch,
   branches,
   onSwitch,
+  onDelete,
+  isListOpen,
+  onToggleBranches,
   changes,
   state,
   failure,
   hasRemote,
+  remote,
   unpushed,
 }: GitSummaryProps) {
   return (
-    <div className="flex flex-col gap-1 px-3 py-2">
+    <div className="flex flex-col">
       {/*
-        No word for a clean tree, because the absence of a list is the word.
+        A title, and the state beside it.
 
-        This said "Clean" on its own line, then inline before the branch, and
-        neither earned the space: a `*` on the branch and a list below it
-        already answer "is there anything", and a panel that states the negative
-        case out loud is a panel that says something every time it has nothing
-        to say.
+        The panel had neither, and both gaps were the same gap: a reader
+        arriving at it had to infer the subject from the controls, and the one
+        fact the controls cannot state — whether anything outside this browser
+        has a copy — was a disc wedged between the branch name and the action
+        icons, where it read as a fourth button.
+
+        **A header is where a state word fits**, which is what makes this better
+        than the badge it replaces rather than merely different: at the end of a
+        title row there is room for `Local only` in words, so nobody has to have
+        learned the glyph. The icon stays because it is what the eye lands on.
       */}
-      <div className="flex items-center gap-1.5 text-xs">
-        <GitBranch aria-hidden className="size-3 text-muted-foreground" />
+      {/*
+        `PopoverHeader`/`PopoverTitle` rather than an `h2` of the right size.
 
+        Both are `text-sm font-medium`, so this was written by hand first and
+        looked identical — but the primitive is `Popover.Title`, which sets
+        `aria-labelledby` on the popup, and a hand-rolled heading leaves that to
+        the `aria-label` it was carrying instead. The name is now the thing on
+        screen rather than a second string that can drift from it.
+      */}
+      <PopoverHeader className="flex-row items-center gap-2 border-b border-border px-3 py-2">
+        <PopoverTitle>Repository</PopoverTitle>
         {/*
-          The name IS the switcher, when there is anywhere to switch to.
+          Where the work lives, as a link when there is somewhere to go.
 
-          It was a labelled `<select>` in a row of its own, which does not fit a
-          line of icons — and a branch name that opens the branch list is the
-          shape an editor already taught. Offered only with a clean tree:
-          `checkoutBranch` overwrites uncommitted work exactly as `git checkout`
-          does, so the honest place to stop somebody is before they ask, with
-          the reason on the control. `branches.ts` records why it is not
-          softened.
+          **Two facts in one slot, because they are the same fact.** A design
+          with a remote answers "where is this" by naming it, and the mark plus
+          the path is the shortest way to say `github.com/owner/repo` — a logo
+          alone would say which SERVICE and leave the reader to guess which
+          repository, which is the half that changes.
+
+          A design without one gets the words instead. `Local only` is not a
+          worse version of a link, it is the answer to the same question, and it
+          is the one thing about a local design somebody has to know.
         */}
-        {branches.length > 1 ? (
-          <>
-            <label htmlFor="git-branch" className="sr-only">
-              Switch branch
-            </label>
-            <select
-              id="git-branch"
-              value={branch}
-              disabled={changes.length > 0}
-              onChange={(event) => {
-                onSwitch(event.target.value);
-              }}
-              className="focus-ring -mx-1 cursor-pointer rounded-sm bg-transparent px-1 font-mono text-xs disabled:cursor-not-allowed disabled:opacity-70"
-              title={
-                changes.length > 0
-                  ? "Commit first — moving branches rewrites these files, the way git checkout does."
-                  : "Switch branch"
-              }
-            >
-              {branches.map((each) => (
-                <option key={each} value={each}>
-                  {each}
-                </option>
-              ))}
-            </select>
-            {changes.length > 0 && <span className="font-mono">*</span>}
-          </>
+        {remote ? (
+          <a
+            href={`https://${remote.host}/${remote.projectPath}`}
+            target="_blank"
+            rel="noreferrer"
+            title={`${remote.host}/${remote.projectPath}`}
+            className="focus-ring ml-auto flex min-w-0 items-center gap-1.5 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <GitProviderMark gitProvider={remote.gitProvider} className="size-3.5 shrink-0" />
+            <span className="truncate font-mono">{remote.projectPath}</span>
+          </a>
         ) : (
-          <span className="font-mono">
-            {branch}
-            {changes.length > 0 && "*"}
-          </span>
-        )}
-        <span className="ml-auto">{branchActions}</span>
-      </div>
-
-      {changes.length > 0 && (
-        <ul className="flex flex-col gap-0.5 font-mono text-2xs text-muted-foreground">
-          {changes.slice(0, 4).map((change) => (
-            <li key={change.path} className="flex items-center gap-1.5">
-              <span aria-hidden className={CHANGE_TONE[change.kind]}>
-                {CHANGE_MARK[change.kind]}
-              </span>
-              <span className="truncate">{change.path}</span>
-            </li>
-          ))}
-          {changes.length > 4 && <li>+{changes.length - 4} more</li>}
-        </ul>
-      )}
-
-      {/*
-        Said once, and short.
-
-        `↑N` is already on the item this hangs off, so repeating it here would
-        be the third place the same number appears. What the trigger cannot say
-        is whether anything else has a copy — a disc icon is a shape somebody
-        has to have learned — so that is the line worth spending.
-
-        Toned by risk rather than by condition: having no remote is permanent,
-        and a permanent amber is an indicator nobody reads by the time it
-        matters. `docs/DESIGN.md`
-      */}
-      <div className="flex items-center gap-1.5 text-xs">
-        {!hasRemote && (
           <span
             className={cn(
-              "flex items-center gap-1.5",
+              "ml-auto flex items-center gap-1 text-xs",
+              /*
+                Toned by risk rather than by condition. Having no remote is
+                permanent, and a permanent amber is an indicator nobody reads by
+                the time it matters — so it takes the tone only once there is
+                something here that exists nowhere else. `docs/DESIGN.md`
+              */
               unpushed > 0 || changes.length > 0
                 ? TEXT_TONE["status-queueing"]
                 : "text-muted-foreground",
             )}
           >
-            <HardDrive aria-hidden className="size-3" />
+            <HardDrive aria-hidden className="size-3.5" />
             Local only
           </span>
         )}
+      </PopoverHeader>
 
-        {hasRemote && unpushed > 0 && (
-          <span className="text-muted-foreground">
-            {unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`} not pushed
+      <div className="flex flex-col gap-1 px-3 py-2">
+        {/*
+          No word for a clean tree, because the absence of a list is the word.
+
+          This said "Clean" on its own line, then inline before the branch, and
+          neither earned the space: a `*` on the branch and a list below it
+          already answer "is there anything", and a panel that states the
+          negative case out loud is a panel that says something every time it
+          has nothing to say.
+        */}
+        <div className="flex items-center gap-1.5 text-xs">
+          <GitBranch aria-hidden className="size-3 text-muted-foreground" />
+
+          {/*
+            The name opens the list, and the list is where a branch can also be
+            deleted.
+
+            It was a `<select>`, which switches and can do nothing else — a
+            native option list holds text, so a delete had nowhere to go. What
+            replaced it expands IN PLACE rather than in a menu: a `DropdownMenu`
+            portals to the body, and a press inside it reads as an outside-press
+            to the popover this sits in, which would close the panel underneath
+            it. Nothing nests.
+          */}
+          {branches.length > 1 ? (
+            <button
+              type="button"
+              onClick={onToggleBranches}
+              aria-expanded={isListOpen}
+              title="Branches"
+              className="focus-ring -mx-1 flex cursor-pointer items-center gap-1 rounded-sm px-1 font-mono text-xs hover:bg-accent focus-visible:ring-inset"
+            >
+              {branch}
+              {changes.length > 0 && "*"}
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  "size-3 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+                  isListOpen && "rotate-180",
+                )}
+              />
+            </button>
+          ) : (
+            <span className="font-mono">
+              {branch}
+              {changes.length > 0 && "*"}
+            </span>
+          )}
+
+          {/*
+            `↑N` is on the status-bar item this hangs off as well, and it is
+            repeated here on purpose: the item says a number, and this says what
+            the number is about, beside the branch it counts commits on.
+          */}
+          {hasRemote && unpushed > 0 && (
+            <span
+              title={`${unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`} not pushed`}
+              className="font-mono text-muted-foreground"
+            >
+              ↑{unpushed}
+            </span>
+          )}
+
+          {/*
+            Every action on the branch's own line: four icons take less room
+            than the row of labels they replaced, and one line is the whole
+            panel when there is nothing to commit.
+          */}
+          <span className="ml-auto flex items-center gap-0.5">
+            {branchActions}
+            {remoteActions}
           </span>
+        </div>
+
+        {isListOpen && (
+          <BranchList
+            branch={branch}
+            branches={branches}
+            changes={changes}
+            onSwitch={onSwitch}
+            onDelete={onDelete}
+          />
         )}
 
-        <span className="ml-auto">{remoteActions}</span>
-      </div>
+        {changes.length > 0 && (
+          <ul className="flex flex-col gap-0.5 font-mono text-2xs text-muted-foreground">
+            {changes.slice(0, 4).map((change) => (
+              <li key={change.path} className="flex items-center gap-1.5">
+                <span aria-hidden className={CHANGE_TONE[change.kind]}>
+                  {CHANGE_MARK[change.kind]}
+                </span>
+                <span className="truncate">{change.path}</span>
+              </li>
+            ))}
+            {changes.length > 4 && <li>+{changes.length - 4} more</li>}
+          </ul>
+        )}
 
-      {/* The provider's own words. "Cannot reach the repository" sends people to
-          a server log; "Resource not accessible by integration" sends them to
-          the App's permissions, which is where the answer is. */}
-      {failure && (
-        <p className={cn("text-xs", needsAttention(state) && TEXT_TONE["status-saturated"])}>
-          {failure}
-        </p>
-      )}
+        {/* The provider's own words. "Cannot reach the repository" sends people
+            to a server log; "Resource not accessible by integration" sends them
+            to the App's permissions, which is where the answer is. */}
+        {failure && (
+          <p className={cn("text-xs", needsAttention(state) && TEXT_TONE["status-saturated"])}>
+            {failure}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -510,7 +631,7 @@ function CommitForm({ repository, onCommitted }: CommitFormProps) {
 
   if (state === "absent") {
     return (
-      <p className="text-sm leading-snug text-muted-foreground">
+      <p className="px-3 pb-3 text-sm leading-snug text-muted-foreground">
         <span className="font-mono">{branch}</span> does not hold this design. History lists the
         branches that do.
       </p>
@@ -523,7 +644,7 @@ function CommitForm({ repository, onCommitted }: CommitFormProps) {
   if (changes.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 px-3 pb-3">
       <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
         {changes.map((change) => (
           <li key={change.path} className="flex items-center gap-2">
@@ -756,4 +877,91 @@ export function CommitItem() {
   if (remoteSha === "") return null;
 
   return <StatusItem className="text-muted-foreground-subtle">@{remoteSha.slice(0, 7)}</StatusItem>;
+}
+
+/**
+ * Every branch, with the two things you can do to one that is not this one.
+ *
+ * **Switching and deleting share a list because they share a question** — which
+ * branch — and asking it twice, once in a picker and once in a confirm, is the
+ * step that makes a delete feel like a form. Here the row IS the answer.
+ *
+ * **The confirm is the row rather than a dialog.** A `DestructiveDialog` is what
+ * this app uses elsewhere and it cannot be used here: it would be a dialog
+ * inside a popover, and the press that opens it reads as an outside-press to
+ * the popover, which closes the thing the dialog was launched from. Two presses
+ * in place is a weaker guard than a typed phrase and a stronger one than
+ * nothing, which is the right weight for a branch — see `branches.ts` for why
+ * this does not refuse an unmerged one the way `git branch -d` does.
+ */
+function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchListProps) {
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const isDirty = changes.length > 0;
+
+  const onConfirm = (name: string) => {
+    setConfirming(null);
+    onDelete(name);
+  };
+
+  return (
+    <ul className="flex flex-col border-t border-border pt-1">
+      {branches.map((each) => {
+        const isCurrent = each === branch;
+
+        return (
+          <li key={each} className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={isCurrent || isDirty}
+              onClick={() => {
+                onSwitch(each);
+              }}
+              title={
+                isCurrent
+                  ? "Already on this branch"
+                  : isDirty
+                    ? "Commit first — moving branches rewrites these files, the way git checkout does."
+                    : `Switch to ${each}`
+              }
+              className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 font-mono text-2xs hover:bg-accent focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent"
+            >
+              <Check
+                aria-hidden
+                className={cn("size-3 shrink-0", isCurrent ? "opacity-100" : "opacity-0")}
+              />
+              <span className="truncate">{each}</span>
+            </button>
+
+            {/*
+              Not offered for the branch HEAD is on, because git refuses it and
+              for git's reason: deleting the ref you are standing on leaves a
+              repository with no branch and a working tree still full of its
+              files. Switch first, which this same row does.
+            */}
+            {!isCurrent &&
+              (confirming === each ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onConfirm(each);
+                  }}
+                  className="focus-ring cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs text-destructive hover:bg-destructive/10 focus-visible:ring-inset"
+                >
+                  Delete?
+                </button>
+              ) : (
+                <ActionRow
+                  icon={<Trash2 className="size-3" />}
+                  label={`Delete ${each}`}
+                  onClick={() => {
+                    setConfirming(each);
+                  }}
+                />
+              ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }

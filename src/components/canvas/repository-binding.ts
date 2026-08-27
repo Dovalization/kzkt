@@ -12,6 +12,7 @@ import {
 import {
   checkoutBranch,
   createBranch,
+  deleteBranch,
   listBranches,
   readCurrentBranch,
 } from "@/workspace/storage/branches";
@@ -192,6 +193,13 @@ export interface RepositoryBinding {
   switchTo(name: string): Promise<void>;
   /** Start a branch here and move onto it, carrying uncommitted work along. */
   startBranch(name: string): Promise<void>;
+  /**
+   * Delete a branch, taking any commits only it has with it.
+   *
+   * Refuses the branch HEAD is on, the way git does — see `branches.ts`. The
+   * caller confirms first: a local branch's commits may exist nowhere else.
+   */
+  dropBranch(name: string): Promise<void>;
   /** Resolves once the working copy exists and the first write has landed. */
   ready: Promise<void>;
   /**
@@ -770,6 +778,14 @@ export const bindRepository = (
         // Branching carries the working tree with it, uncommitted work
         // included — which is what somebody means by "not on main after all".
         await createBranch(workspaceId, repositoryId, name);
+        await refresh();
+      });
+    },
+
+    dropBranch: async (name: string) => {
+      await ready;
+      await enqueue(async () => {
+        await deleteBranch(workspaceId, repositoryId, name);
         await refresh();
       });
     },

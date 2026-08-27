@@ -140,3 +140,39 @@ export const revertCommit = async (
   await writeFile(workspaceId, id, path, new TextDecoder().decode(before.blob));
   return await makeCommit(workspaceId, id, message, author);
 };
+
+/**
+ * Delete a branch, and refuse the two cases that would lose work silently.
+ *
+ * **The current branch is refused**, because git refuses it too: deleting the
+ * ref HEAD points at leaves a repository with no branch, and the working tree
+ * still full of its files. Switch first, which is the same order `git branch
+ * -d` asks for.
+ *
+ * **A branch that is not merged anywhere is not refused**, and that is the one
+ * place this departs from `git branch -d` — it asks for `-D` there. A design's
+ * branches are not reviewed and merged the way code's are, so "unmerged" is the
+ * ordinary state rather than a warning, and refusing would make the control
+ * useless on exactly the branches somebody wants to tidy. What answers for it
+ * is the CALLER: the panel confirms first, and says the commits go with it.
+ *
+ * Returns whether anything was deleted, so a caller can tell "gone" from "was
+ * never there" without reading the error.
+ */
+export const deleteBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<boolean> => {
+  const current = await readCurrentBranch(workspaceId, id);
+  if (current === name) return false;
+
+  const { deleteBranch: remove } = await git();
+  return await remove({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: name,
+  })
+    .then(() => true)
+    .catch(() => false);
+};

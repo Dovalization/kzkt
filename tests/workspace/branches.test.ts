@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutBranch,
   createBranch,
+  deleteBranch,
   listBranches,
   readCurrentBranch,
   revertCommit,
@@ -75,6 +76,54 @@ describe("branching", () => {
     expect(await commits(workspace, repo)).toHaveLength(2);
     await checkoutBranch(workspace, repo, "main");
     expect(await commits(workspace, repo)).toHaveLength(1);
+  });
+});
+
+describe("deleting a branch", () => {
+  it("takes the branch out of the list", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await checkoutBranch(workspace, repo, "main");
+
+    expect(await deleteBranch(workspace, repo, "scale-up")).toBe(true);
+
+    expect(await listBranches(workspace, repo)).toEqual(["main"]);
+  });
+
+  /*
+   * The guard, and the reason it is here rather than in the component: deleting
+   * the ref HEAD points at leaves a repository with no branch and a working
+   * tree still full of its files. `git branch -d` refuses it and so does this.
+   */
+  it("refuses the branch HEAD is on, and leaves it alone", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+
+    expect(await deleteBranch(workspace, repo, "scale-up")).toBe(false);
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("scale-up");
+    expect(await listBranches(workspace, repo)).toEqual(
+      expect.arrayContaining(["main", "scale-up"]),
+    );
+  });
+
+  /*
+   * Deliberately NOT refused, which is where this departs from `git branch -d`.
+   * A design's branches are not reviewed and merged the way code's are, so
+   * "unmerged" is the ordinary state rather than a warning — see `branches.ts`.
+   * What answers for it is the two-press confirm in the panel.
+   */
+  it("deletes a branch holding commits nothing else has", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, DESIGN, "replicas: 9\n");
+    await commit(workspace, repo, "only here", AUTHOR);
+    await checkoutBranch(workspace, repo, "main");
+
+    expect(await deleteBranch(workspace, repo, "scale-up")).toBe(true);
+
+    expect(await listBranches(workspace, repo)).toEqual(["main"]);
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 2\n");
   });
 });
 

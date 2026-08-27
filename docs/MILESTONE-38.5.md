@@ -5,8 +5,13 @@ loses its controls.
 
 ## Status
 
-**Closed 2026-08-27.** Two tabs, Issues and History. `repository-indicator.tsx` is **246 lines,
-down from 641** and nothing in the status bar opens anything.
+**Closed 2026-08-27.** Two tabs, Issues and History. History is the commit log; every git action
+lives in one status-bar item, `git-controls.tsx`.
+
+**Step 2 reversed itself and Step 4 records why.** The milestone shipped a status bar that only
+reports, discovered the principle was too broad, and moved the actions back — to a popover that
+is no longer the only door, because the log now has a panel of its own. Read Step 4 before Step
+2; the second is the record of a position the first corrected.
 
 **The scope's own shape did not survive the build, and the milestone records both.** It planned a
 Changes tab beside a Commits tab and a deleted Timeline. What shipped is ONE panel — working tree,
@@ -171,6 +176,75 @@ work.
 
 What is uncovered meanwhile: the changed-file list, Commit, and the Push that follows a failed
 one. All three were verified in a browser; none is pinned.
+
+### Step 4 — git moves to the status bar, and the panel is the log — **added, done**
+
+**Not in the scope, and it reverses Step 2.** The milestone said a status bar reports and does
+not act, took the popover apart on that principle, and the principle was too broad. What made
+the 641-line component wrong was that it was the ONLY door — the commit log had no panel of its
+own, so the popover carried history as well as actions and the panel below it was decorative.
+
+Moving every control into the panel then produced two problems the scope did not predict:
+
+- a control row above the log stated the branch a second time, forty pixels from where the bar
+  already said it, and
+- a design with nothing uncommitted paid a row for controls it could not use.
+
+**The corrected rule is narrower and is the one worth keeping: the bar must not be the only door
+to a surface.** History is now purely the commit log, and `git-controls.tsx` is one status-bar
+item whose popover holds branch, remote, and the commit box. What would say this was wrong again
+is the panel going quiet: if History stops being where somebody reads what happened, this item
+has become the only door a second time and the same growth follows.
+
+`repository-indicator.tsx`, `working-tree.tsx` and `changes-panel.tsx` are gone.
+
+#### The panel's shape, and four things that were tried and are not there
+
+**One panel, not two depths.** Hover and press open the SAME popover — hover to read, press to
+pin. A compact-on-hover version that grew on press was built and removed once the actions moved
+behind icons: what the expansion revealed was three full-width buttons, and a line of icons needs
+no revealing. That also retired the state machine the two depths needed, which is where both
+interaction bugs lived — a press that closed the panel while the pointer was still on the
+trigger, and a press Base UI answered with a dismissal of its own.
+
+**A header, and the state in it.** `PopoverHeader`/`PopoverTitle` rather than a hand-rolled `h2`
+of the same size: the primitive is `Popover.Title`, which names the popup via `aria-labelledby`
+instead of leaving that to an `aria-label` that can drift from what is on screen.
+
+**The right of the header answers "where does this live".** With a remote, the provider's mark
+and the project path, linking out. Without one, the words `Local only`. They are the same
+question answered two ways, which is why they share a slot — and the words are what a badge with
+a tooltip could not give: a disc alone is a glyph somebody has to have learned.
+
+**The marks are paths this repository owns** — `ui/git-provider-mark.tsx`. `lucide-react` dropped
+brand icons at v1 and the packs that still carry them ship three thousand glyphs for the two used
+here. The cost is stated where the file is: a mark is a per-provider ASSET and the port is
+designed to take adapters, so an unknown provider falls back to `ExternalLink` rather than being
+blocked on artwork.
+
+**No word for a clean tree.** `Clean` was a line, then an inline label, and neither earned the
+space: a `*` on the branch and a list below it already answer "is there anything", and a panel
+that states the negative out loud says something every time it has nothing to say.
+
+#### Branch deletion, which the step turned up rather than planned
+
+Switching branches was a `<select>`, and a native option list holds text — so a delete had
+nowhere to go. The name became a disclosure over an inline list instead, where a row can carry
+both actions.
+
+**Inline rather than a `DropdownMenu`**, because a menu portals to the body and a press inside it
+reads as an outside-press to the popover it sits in, closing the panel underneath. Same reason
+the confirm is two presses in the row rather than a `DestructiveDialog`: a dialog launched from a
+popover dismisses the popover that launched it.
+
+`deleteBranch` refuses the branch HEAD is on, the way git does. It does NOT refuse an unmerged
+one, which is where it departs from `git branch -d`: a design's branches are not reviewed and
+merged the way code's are, so "unmerged" is the ordinary state rather than a warning, and
+refusing would make the control useless on exactly the branches somebody wants to tidy.
+
+**Acceptance.** Three tests in `tests/workspace/branches.test.ts`, one of them mutation-checked
+against removing the guard. The full flow — trash, `Delete?`, gone — verified in a browser on a
+scratch design.
 
 ## What this is not
 

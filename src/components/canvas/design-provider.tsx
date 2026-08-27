@@ -60,6 +60,12 @@ export interface BoundRepository {
   switchTo: (name: string) => Promise<void>;
   /** Start a branch here and move onto it, carrying uncommitted work along. */
   startBranch: (name: string) => Promise<void>;
+  /**
+   * Delete a branch, taking any commits only it has with it.
+   *
+   * Refuses the branch HEAD is on, the way git does — see `branches.ts`.
+   */
+  dropBranch: (name: string) => Promise<void>;
   draftMessage: () => DraftMessage;
   /**
    * Where this design's working copy is, for the things that act on the
@@ -405,6 +411,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         bundle: async () => await binding.current?.bundle(),
         switchTo: async (name) => await binding.current?.switchTo(name),
         startBranch: async (name) => await binding.current?.startBranch(name),
+        dropBranch: async (name) => await binding.current?.dropBranch(name),
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,
