@@ -1686,6 +1686,24 @@ servers you can reach; a server's repositories are one click away at `/designs/<
 `docs/MILESTONE-30.md`'s reason for not merging the DESIGN lists — a merged one needs an index
 cache and the webhooks to invalidate it — is untouched.
 
+### Phase 38.5 — the Changes tab, and a status bar that only reports
+
+**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
+built at the trigger it set for itself: _"three tabs reading badly, visible within a session."_
+
+**The Timeline is the odd tab, and the Commits tab is what made it visible.** It resets on reload
+— "Nothing yet. Change something and this fills in" — beside a Commits tab showing four days of
+authored history. Two surfaces claiming to be "what happened", one of which forgets. The gate's
+two-tab shape splits on a real distinction instead: uncommitted work in Changes, committed work in
+Commits.
+
+**And the status bar stops writing.** `repository-indicator.tsx` is 641 lines — it was 578 when
+this was deferred — because it is a popover holding the entire git UI behind a status-bar item:
+branch switcher, commit message, changed files, commit, branch, publish, bundle. A status bar says
+how things stand; making it the only door to every write action is why the component grew. The
+marks stay, since `main*` and `↑2` are readable from across the room and that is what they are
+for.
+
 ### Phase 33 — the workspace: several repos, and push
 
 **Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
