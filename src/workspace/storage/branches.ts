@@ -66,18 +66,35 @@ export const createBranch = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,
+  from?: string,
 ): Promise<void> => {
-  const from = await readCurrentBranch(workspaceId, id);
+  const current = await readCurrentBranch(workspaceId, id);
+  const isFromHead = from === undefined || from === current;
 
   const { branch } = await git();
   await branch({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
     ref: name,
-    checkout: true,
+    /*
+     * `object` is the start point, and omitting it means HEAD.
+     *
+     * `checkout` here only rewrites HEAD — it does NOT touch the working tree,
+     * which is exactly why branching from where you stand carries uncommitted
+     * work along. That makes it wrong for any OTHER start point: HEAD would
+     * move to a branch based on somewhere else while the files on disk still
+     * belonged to the old one, and every one of them would read as modified.
+     * So a branch from elsewhere is created detached and then checked out
+     * properly, which is the step that rewrites the files.
+     */
+    ...(isFromHead ? {} : { object: from }),
+    checkout: isFromHead,
   });
 
-  if (from !== undefined) await inheritRemoteTracking(workspaceId, id, from, name);
+  if (!isFromHead) await checkoutBranch(workspaceId, id, name);
+
+  const tracked = from ?? current;
+  if (tracked !== undefined) await inheritRemoteTracking(workspaceId, id, tracked, name);
 };
 
 /**
@@ -175,4 +192,50 @@ export const deleteBranch = async (
   })
     .then(() => true)
     .catch(() => false);
+};
+
+/**
+ * What honouring an address did, or why it could not.
+ *
+ * Named rather than a boolean because the three failures want three different
+ * answers: a branch that does not exist is a bad address and the caller sends
+ * you back to the default, a dirty tree is a refusal to destroy work and the
+ * caller says so, and being there already is not a failure at all.
+ */
+export type BranchArrival = "moved" | "already" | "missing" | "dirty";
+
+/**
+ * Put the working copy on the branch an address names, if it can.
+ *
+ * **The URL is what says which branch the canvas is on** — `?branch=scale-up`,
+ * and omitting it means `main`. That makes a design's address complete: it
+ * names the repository, the file AND the version, so a link carries all three.
+ * What it costs is that HEAD stops being the authority, which is why this
+ * exists rather than the working copy simply staying where it was.
+ *
+ * **A dirty tree is refused rather than honoured.** Checking out rewrites the
+ * files, so obeying the address there would discard uncommitted work to satisfy
+ * a query string. The canvas stays where the work is, and the caller says which
+ * branch that actually is.
+ */
+export const ensureOnBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+): Promise<BranchArrival> => {
+  const current = await readCurrentBranch(workspaceId, id);
+  if (current === name) return "already";
+
+  const branches = await listBranches(workspaceId, id);
+  if (!branches.includes(name)) return "missing";
+
+  const { statusMatrix } = await git();
+  const rows = await statusMatrix({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+  });
+  if (rows.some(([, head, workdir, stage]) => head !== workdir || head !== stage)) return "dirty";
+
+  await checkoutBranch(workspaceId, id, name);
+  return "moved";
 };

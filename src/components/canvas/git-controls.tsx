@@ -11,17 +11,18 @@ import {
   CloudUpload,
   GitBranch,
   GitBranchPlus,
-  GitCommitVertical,
   HardDrive,
   Package,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
 
+import { useBranchAddress } from "@/components/canvas/branch-address";
+import { BranchDialog } from "@/components/canvas/branch-dialog";
+import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
+import { CommitForm } from "@/components/canvas/commit-form";
 import { StatusItem } from "@/components/canvas/status-bar";
-import { Button } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -30,10 +31,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
-import { commitMessage, toBranchName } from "@/git-provider/commit-message";
+import { toBranchName } from "@/git-provider/commit-message";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -42,10 +42,9 @@ import { useRepositoryBinding } from "./design-provider";
 
 import type { BoundRepository } from "./design-provider";
 import type { RemoteHome } from "@/app/scenes";
-import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Tone } from "@/shared/lib/colours";
 import type { LocalRepositoryState } from "@/workspace/local-repository-state";
-import type { ChangeKind, FileChange } from "@/workspace/status";
+import type { FileChange } from "@/workspace/status";
 import type { ReactNode } from "react";
 
 /**
@@ -101,18 +100,6 @@ const toneClass = (state: LocalRepositoryState): string | undefined => {
   return tone === undefined ? undefined : TEXT_TONE[tone];
 };
 
-const CHANGE_MARK: Record<ChangeKind, string> = {
-  added: "A",
-  modified: "M",
-  deleted: "D",
-};
-
-const CHANGE_TONE: Record<ChangeKind, string> = {
-  added: "text-status-healthy",
-  modified: "text-status-queueing",
-  deleted: "text-destructive",
-};
-
 interface GitSummaryProps {
   /**
    * Every action, on the branch's own line.
@@ -159,11 +146,6 @@ interface BranchListProps {
   changes: FileChange[];
   onSwitch: (name: string) => void;
   onDelete: (name: string) => void;
-}
-
-interface CommitFormProps {
-  repository: BoundRepository;
-  onCommitted: () => void;
 }
 
 export function GitControls() {
@@ -240,6 +222,8 @@ export function GitControls() {
     setIsListOpen(false);
   };
 
+  const toAddress = useBranchAddress();
+
   /** A commit lands and the panel has said what it was for. */
   const onCommitted = () => {
     setIsOpen(false);
@@ -252,9 +236,16 @@ export function GitControls() {
 
   const onSwitch = (name: string) => {
     setIsListOpen(false);
-    void repository.switchTo(name).catch(() => {
-      toast.add({ title: `Could not switch to ${name}` });
-    });
+    void repository
+      .switchTo(name)
+      // The address follows the canvas, so a reload lands where you left and a
+      // link carries the version. `branch-address.ts` has the rule.
+      .then(() => {
+        toAddress(name, repository.home);
+      })
+      .catch(() => {
+        toast.add({ title: `Could not switch to ${name}` });
+      });
   };
 
   /*
@@ -265,9 +256,24 @@ export function GitControls() {
    * make the second one start over.
    */
   const onDelete = (name: string) => {
-    void repository.dropBranch(name).catch(() => {
-      toast.add({ title: `Could not delete ${name}` });
-    });
+    void repository
+      .dropBranch(name)
+      .then((isGone) => {
+        // Deleting is the one action here with nothing left on screen to show
+        // it worked — the row simply stops being there, which is also what a
+        // refused delete looks like. `dropBranch` answers, so this can say.
+        toast.add(
+          isGone
+            ? {
+                title: `Deleted ${name}`,
+                description: "Any commits only it had are gone with it.",
+              }
+            : { title: `Could not delete ${name}`, type: "error" },
+        );
+      })
+      .catch(() => {
+        toast.add({ title: `Could not delete ${name}`, type: "error" });
+      });
   };
 
   const onToggleBranches = () => {
@@ -593,120 +599,6 @@ function GitSummary({
 }
 
 /**
- * What is about to be committed, and what to call it.
- *
- * The paths are NAMED rather than counted — "3 changes" is a number somebody
- * has to trust; a list is one they can check. It is also the only place the
- * working tree is visible at all, since everywhere else in this app a design is
- * a picture.
- */
-function CommitForm({ repository, onCommitted }: CommitFormProps) {
-  /*
-   * The draft as its two parts, which is how it is edited and how it is
-   * displayed. `commitMessage` is the only thing that knows git joins them with
-   * a blank line, and it is called once, at the moment a commit needs one
-   * string. Nobody typing into a box has to know that convention exists.
-   */
-  const [draft, setDraft] = useState<DraftMessage | null>(null);
-  const [isCommitting, setIsCommitting] = useState(false);
-
-  const { state, changes, branch, hasRemote } = repository.snapshot;
-  const message = draft ?? repository.draftMessage();
-
-  const onCommit = () => {
-    setIsCommitting(true);
-    void repository
-      .commit(commitMessage(message))
-      .then(() => {
-        setDraft(null);
-        onCommitted();
-      })
-      .catch(() => {
-        toast.add({ title: "Could not commit" });
-      })
-      .finally(() => {
-        setIsCommitting(false);
-      });
-  };
-
-  if (state === "absent") {
-    return (
-      <p className="px-3 pb-3 text-sm leading-snug text-muted-foreground">
-        <span className="font-mono">{branch}</span> does not hold this design. History lists the
-        branches that do.
-      </p>
-    );
-  }
-
-  // Nothing to say when there is nothing to commit: the summary above already
-  // lists the paths, and an absent list is the answer. A line repeating it was
-  // the prose this panel exists to have removed.
-  if (changes.length === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2 px-3 pb-3">
-      <ul className="flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
-        {changes.map((change) => (
-          <li key={change.path} className="flex items-center gap-2">
-            <span aria-hidden className={CHANGE_TONE[change.kind]}>
-              {CHANGE_MARK[change.kind]}
-            </span>
-            <span className="truncate">{change.path}</span>
-            <span className="sr-only">{change.kind}</span>
-          </li>
-        ))}
-      </ul>
-
-      {/*
-        Two fields, not one.
-
-        A commit message is a subject and a body, and git joins them with a
-        blank line — a convention that belongs in `commitMessage` rather than in
-        a box somebody types into. The first build put the joined string in one
-        control, where the blank line was invisible and one keystroke from gone:
-        the draft rendered as "2 changes- moved node- scaled to 2".
-      */}
-      <Input
-        value={message.subject}
-        onChange={(event) => {
-          setDraft({ subject: event.target.value, body: message.body });
-        }}
-        aria-label="Commit message"
-        // Drafted from the command log rather than blank, which is possible
-        // only because commands are semantic — see `commit-message.ts`.
-        placeholder="What changed"
-      />
-
-      <Textarea
-        value={message.body}
-        onChange={(event) => {
-          setDraft({ subject: message.subject, body: event.target.value });
-        }}
-        rows={3}
-        aria-label="Details"
-        placeholder="Details (optional)"
-        className="font-mono text-sm"
-      />
-
-      <Button
-        size="sm"
-        onClick={onCommit}
-        isPending={isCommitting}
-        pendingLabel="Committing…"
-        title={
-          hasRemote
-            ? `Commits on ${branch} and pushes it.`
-            : `Commits on ${branch} — this repository has no remote, so it stays here.`
-        }
-      >
-        <GitCommitVertical aria-hidden data-icon="inline-start" />
-        Commit on {branch}
-      </Button>
-    </div>
-  );
-}
-
-/**
  * One action, as an icon.
  *
  * Small and quiet until hovered, because these sit on the same line as the
@@ -733,28 +625,39 @@ function ActionRow({ icon, label, onClick }: ActionRowProps) {
  * A branch carries uncommitted work with it, which is what somebody means by
  * "actually, not on main" — so unlike switching, this is offered whatever the
  * tree looks like.
+ *
+ * **The name is suggested rather than assumed.** It is derived from the commit
+ * subject, which is the only description that exists — but a derived name with
+ * no way to correct it produced `update-design` for the first branch anybody
+ * made here, since that is what an untouched draft says. `BranchDialog` opens
+ * with the guess in the field. `draftMessage()` is read during render, the way
+ * `CommitForm` already reads it, so the guess tracks the draft.
  */
 function BranchActions({ repository }: { repository: BoundRepository }) {
-  /**
-   * Named from the commit message, which is the only description that exists.
-   *
-   * A prompt would be the obvious alternative and is the wrong one here: the
-   * subject somebody has already typed says what they are about to do, and
-   * asking again for the same words in a different box is a step that teaches
-   * nothing. An empty subject falls back to a name git will accept.
-   */
-  const onStartBranch = () => {
-    const name = toBranchName(repository.draftMessage().subject);
-    void repository.startBranch(name).catch(() => {
-      toast.add({ title: `Could not start ${name}` });
-    });
+  const { branch, branches, changes } = repository.snapshot;
+  const toAddress = useBranchAddress();
+
+  const onStartBranch = (name: string, from: string) => {
+    void repository
+      .startBranch(name, from)
+      // Creating moves you onto it, so the address has to move too — the same
+      // rule a switch follows, for the same reason.
+      .then(() => {
+        toAddress(name, repository.home);
+      })
+      .catch(() => {
+        toast.add({ title: `Could not create ${name}` });
+      });
   };
 
   return (
-    <ActionRow
-      icon={<GitBranchPlus className="size-3.5" />}
-      label="Start a branch"
-      onClick={onStartBranch}
+    <BranchDialog
+      current={branch}
+      branches={branches}
+      isDirty={changes.length > 0}
+      suggested={toBranchName(repository.draftMessage().subject)}
+      onStart={onStartBranch}
+      trigger={<ActionRow icon={<GitBranchPlus className="size-3.5" />} label="Create branch" />}
     />
   );
 }

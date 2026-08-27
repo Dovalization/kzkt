@@ -191,15 +191,20 @@ export interface RepositoryBinding {
   basedOn(): string;
   /** Move to an existing branch, rewriting the working tree to match it. */
   switchTo(name: string): Promise<void>;
-  /** Start a branch here and move onto it, carrying uncommitted work along. */
-  startBranch(name: string): Promise<void>;
+  /**
+   * Create a branch and move onto it.
+   *
+   * From HEAD by default, which carries uncommitted work along. Naming another
+   * `from` makes it a checkout, so it needs a clean tree — see `branches.ts`.
+   */
+  startBranch(name: string, from?: string): Promise<void>;
   /**
    * Delete a branch, taking any commits only it has with it.
    *
    * Refuses the branch HEAD is on, the way git does — see `branches.ts`. The
    * caller confirms first: a local branch's commits may exist nowhere else.
    */
-  dropBranch(name: string): Promise<void>;
+  dropBranch(name: string): Promise<boolean>;
   /** Resolves once the working copy exists and the first write has landed. */
   ready: Promise<void>;
   /**
@@ -772,22 +777,37 @@ export const bindRepository = (
       });
     },
 
-    startBranch: async (name: string) => {
+    startBranch: async (name: string, from?: string) => {
       await ready;
       await enqueue(async () => {
-        // Branching carries the working tree with it, uncommitted work
-        // included — which is what somebody means by "not on main after all".
-        await createBranch(workspaceId, repositoryId, name);
+        // Branching from where you stand carries the working tree with it,
+        // uncommitted work included — which is what somebody means by "not on
+        // main after all". From anywhere else it is a checkout, and
+        // `createBranch` records why the two cannot be the same call.
+        await createBranch(workspaceId, repositoryId, name, from);
         await refresh();
       });
     },
 
     dropBranch: async (name: string) => {
       await ready;
+      /*
+       * The answer comes out sideways rather than through `enqueue`, which
+       * returns `void` because it is a chain every write shares — a queue that
+       * carried each caller's result would need a type per caller.
+       *
+       * It has to come out somehow: `deleteBranch` REFUSES two cases rather
+       * than throwing on them, so a caller that only sees "resolved" would
+       * announce a deletion that never happened. A const-owned holder is the
+       * shape the lint rule names for exactly this — mutation that cannot be
+       * expressed as a return value, kept to one object and one line.
+       */
+      const outcome = { isGone: false };
       await enqueue(async () => {
-        await deleteBranch(workspaceId, repositoryId, name);
+        outcome.isGone = await deleteBranch(workspaceId, repositoryId, name);
         await refresh();
       });
+      return outcome.isGone;
     },
 
     draftMessage: () => draftCommitMessage(pendingEntries(store)),

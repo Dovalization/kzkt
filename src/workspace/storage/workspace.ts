@@ -123,8 +123,28 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
  *
  * Depth-first, because `rmdir` removes an empty directory and nothing else.
  */
-export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
-  await removeTree(workspaceId, repositoryRoot(id));
+/**
+ * Take a repository out of this browser, and say whether it went.
+ *
+ * **It returned `void` and could not fail**, which is a worse contract than it
+ * looks: `removeTree` swallows every error on purpose — a partial tree should
+ * not stop the rest of it going — so the promise resolved whether or not
+ * anything had been deleted, and a caller's `.catch` toast was unreachable
+ * code. A removal that silently did nothing looked exactly like one that
+ * worked, until the list was reloaded.
+ *
+ * So the outcome is CHECKED rather than assumed: the root either reads as gone
+ * or it does not, and that is the answer regardless of which recursive step
+ * failed.
+ */
+export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+  const path = repositoryRoot(id);
+  await removeTree(workspaceId, path);
+
+  return await workspaceFilesystem(workspaceId)
+    .promises.readdir(path)
+    .then(() => false)
+    .catch(() => true);
 };
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {

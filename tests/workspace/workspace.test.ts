@@ -142,11 +142,25 @@ describe("taking a repository out of this browser", () => {
     ]);
   });
 
-  it("says nothing about one that is not there", async () => {
+  /*
+   * `true` rather than the `undefined` this pinned when the call returned
+   * `void`: a repository that was never here IS gone, which is the question
+   * being asked, and answering `false` would send a caller to a failure toast
+   * about a removal that has nothing left to do.
+   */
+  it("calls one that is not there gone, and disturbs nothing", async () => {
     const workspace = freshWorkspace();
     await opened(workspace, "acme-platform");
 
-    await expect(forgetRepository(workspace, "never-existed")).resolves.toBeUndefined();
+    await expect(forgetRepository(workspace, "never-existed")).resolves.toBe(true);
     expect(repositoriesIn(await readWorkspace(workspace))).toHaveLength(1);
+  });
+
+  it("reports a repository it actually removed", async () => {
+    const workspace = freshWorkspace();
+    await opened(workspace, "acme-platform");
+
+    await expect(forgetRepository(workspace, "acme-platform")).resolves.toBe(true);
+    expect(repositoriesIn(await readWorkspace(workspace))).toHaveLength(0);
   });
 });

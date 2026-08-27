@@ -59,13 +59,13 @@ export interface BoundRepository {
   /** Move to an existing branch, rewriting the working tree to match it. */
   switchTo: (name: string) => Promise<void>;
   /** Start a branch here and move onto it, carrying uncommitted work along. */
-  startBranch: (name: string) => Promise<void>;
+  startBranch: (name: string, from?: string) => Promise<void>;
   /**
    * Delete a branch, taking any commits only it has with it.
    *
    * Refuses the branch HEAD is on, the way git does — see `branches.ts`.
    */
-  dropBranch: (name: string) => Promise<void>;
+  dropBranch: (name: string) => Promise<boolean>;
   draftMessage: () => DraftMessage;
   /**
    * Where this design's working copy is, for the things that act on the
@@ -410,8 +410,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         push: async () => await binding.current?.push(),
         bundle: async () => await binding.current?.bundle(),
         switchTo: async (name) => await binding.current?.switchTo(name),
-        startBranch: async (name) => await binding.current?.startBranch(name),
-        dropBranch: async (name) => await binding.current?.dropBranch(name),
+        startBranch: async (name, from) => await binding.current?.startBranch(name, from),
+        dropBranch: async (name) => (await binding.current?.dropBranch(name)) ?? false,
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,

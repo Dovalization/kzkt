@@ -6,6 +6,7 @@ import {
   checkoutBranch,
   createBranch,
   deleteBranch,
+  ensureOnBranch,
   listBranches,
   readCurrentBranch,
   revertCommit,
@@ -158,5 +159,85 @@ describe("reverting a commit", () => {
     expect(
       await revertCommit(workspace, repo, first?.oid ?? "", DESIGN, "Revert", AUTHOR),
     ).toBeUndefined();
+  });
+});
+
+/*
+ * The address decides which branch the canvas is on, so this is the one place
+ * that can refuse it — and each refusal has a different consequence upstream.
+ */
+describe("honouring the branch an address names", () => {
+  it("moves onto it", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await checkoutBranch(workspace, repo, "main");
+
+    expect(await ensureOnBranch(workspace, repo, "scale-up")).toBe("moved");
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("scale-up");
+  });
+
+  it("says so rather than moving when it is already there", async () => {
+    const { workspace, repo } = await freshRepository();
+
+    expect(await ensureOnBranch(workspace, repo, "main")).toBe("already");
+  });
+
+  /* A link that outlived the branch it named. The caller sends it to main. */
+  it("reports a branch this repository does not have", async () => {
+    const { workspace, repo } = await freshRepository();
+
+    expect(await ensureOnBranch(workspace, repo, "never-existed")).toBe("missing");
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("main");
+  });
+
+  /*
+   * The one that matters: a checkout rewrites the files, so honouring a query
+   * string here would discard work nobody asked it to.
+   */
+  it("refuses to overwrite uncommitted work, and leaves it exactly as it was", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, DESIGN, "replicas: 7\n");
+    await commit(workspace, repo, "on the branch", AUTHOR);
+    await checkoutBranch(workspace, repo, "main");
+    await writeFile(workspace, repo, DESIGN, "replicas: 99\n");
+
+    expect(await ensureOnBranch(workspace, repo, "scale-up")).toBe("dirty");
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("main");
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 99\n");
+  });
+});
+
+describe("creating a branch from somewhere else", () => {
+  /*
+   * `git branch --checkout` only moves HEAD, which is what lets a branch from
+   * where you stand carry uncommitted work. From another start point the files
+   * have to be rewritten, or every one of them reads as modified against a
+   * history they never came from.
+   */
+  it("brings the start point's files with it, not the old branch's", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, DESIGN, "replicas: 7\n");
+    await commit(workspace, repo, "on the branch", AUTHOR);
+    await checkoutBranch(workspace, repo, "main");
+
+    await createBranch(workspace, repo, "from-scale-up", "scale-up");
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("from-scale-up");
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 7\n");
+  });
+
+  it("still defaults to HEAD, carrying uncommitted work along", async () => {
+    const { workspace, repo } = await freshRepository();
+    await writeFile(workspace, repo, DESIGN, "replicas: 42\n");
+
+    await createBranch(workspace, repo, "carried");
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("carried");
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 42\n");
   });
 });

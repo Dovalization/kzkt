@@ -1,0 +1,66 @@
+import "client-only";
+
+/**
+ * Which branch a design was last open on, per design, in this browser.
+ *
+ * **The URL is the authority and this is the fallback.** `?branch=scale-up`
+ * says which version is on screen and travels in a link; arriving with no query
+ * — from the design list, from a bookmark — would otherwise always mean the
+ * default branch, which is wrong for anybody in the middle of a piece of work
+ * on another one. So the address wins when it says something, and this answers
+ * when it does not.
+ *
+ * **It is not Design data, and invariant 12 is not bent by it.** A branch name
+ * is a POINTER; the branch and everything in it live in the repository, and
+ * clearing this store loses nothing but a convenience — the next load opens on
+ * the default branch, which is where a stranger's link would land anyway. That
+ * is the same category as which panel is open or the grid step, and the
+ * invariant's own test settles it: this could not let somebody use the tool
+ * across a reload with no account, because every route is gated and a branch
+ * name on its own draws nothing.
+ *
+ * `localStorage` rather than the workspace's IndexedDB deliberately. Putting it
+ * beside the repository would make it look like part of the repository, and a
+ * reader would then have to ask whether it is replicated, pushed or committed.
+ * It is view state, so it lives where view state lives.
+ */
+
+/**
+ * Namespaced by workspace, because both browser stores already are.
+ *
+ * Two accounts on one browser never share a working copy, and a remembered
+ * branch that crossed between them would point one account's canvas at the
+ * other's history.
+ */
+const key = (workspaceId: string, repositoryId: string, designPath: string): string =>
+  `kzkt.branch.${workspaceId}.${repositoryId}.${designPath}`;
+
+export const rememberBranch = (
+  workspaceId: string,
+  repositoryId: string,
+  designPath: string,
+  branch: string,
+): void => {
+  /*
+   * Swallowed, because a browser can refuse this and none of it is worth a
+   * failed action: Safari's private mode throws on write, and a full quota
+   * throws too. The cost of losing it is opening on the default branch.
+   */
+  try {
+    localStorage.setItem(key(workspaceId, repositoryId, designPath), branch);
+  } catch {
+    return;
+  }
+};
+
+export const recallBranch = (
+  workspaceId: string,
+  repositoryId: string,
+  designPath: string,
+): string | undefined => {
+  try {
+    return localStorage.getItem(key(workspaceId, repositoryId, designPath)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};

@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
+import { toDesignPath } from "kzkt/design/format/discover";
 import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
+import { IMPLIED_BRANCH } from "@/components/canvas/branch-address";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { TEXT_TONE } from "@/shared/lib/colours";
+import { recallBranch } from "@/workspace/storage/last-branch";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -44,6 +47,8 @@ interface WorkspaceListProps {
 }
 
 interface RepositoryRowProps {
+  /** Passed down for the remembered branch on each design's link. */
+  workspaceId: string;
   repository: WorkspaceRepository;
   onForget: (id: string) => void;
 }
@@ -53,9 +58,21 @@ interface ForgetRepositoryProps {
   onForget: (id: string) => void;
 }
 
+/**
+ * A subscription to nothing.
+ *
+ * The remembered branch is written by another PAGE — the canvas — so it cannot
+ * change while this list is on screen, and there is no event to listen for.
+ * Module scope keeps the reference stable, which is what stops
+ * `useSyncExternalStore` resubscribing on every render.
+ */
+const subscribeToNothing = () => () => {};
+
 interface DesignLinkProps {
   repository: WorkspaceRepository;
   design: string;
+  /** Needed to read the remembered branch, which both stores key by account. */
+  workspaceId: string;
 }
 
 export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
@@ -94,10 +111,22 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
 
   const forget = (id: string) => {
     void forgetRepository(workspaceId, id)
-      .then(() => {
+      .then((isGone) => {
+        // A removal that did nothing used to look exactly like one that
+        // worked — the list filtered optimistically and a reload put the row
+        // back. `forgetRepository` answers now, so this can tell them apart.
+        if (!isGone) {
+          toast.add({ title: "That could not be removed", type: "error" });
+          return;
+        }
+
         setListing({
           kind: "read",
           repositories: listing.repositories.filter((each) => each.repository.id !== id),
+        });
+        toast.add({
+          title: "Removed from this browser",
+          description: "Anything in it that was never pushed is gone with it.",
         });
       })
       .catch(() => {
@@ -108,7 +137,12 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
   return (
     <ul className="flex flex-col">
       {listing.repositories.map((each) => (
-        <RepositoryRow key={each.repository.id} repository={each} onForget={forget} />
+        <RepositoryRow
+          key={each.repository.id}
+          repository={each}
+          onForget={forget}
+          workspaceId={workspaceId}
+        />
       ))}
     </ul>
   );
@@ -121,7 +155,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * things in both places, and a reader who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
-function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
+function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed } = repository;
   const { name, remote } = repository.repository;
 
@@ -174,7 +208,7 @@ function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {designs.map((design) => (
             <li key={design}>
-              <DesignLink repository={repository} design={design} />
+              <DesignLink repository={repository} design={design} workspaceId={workspaceId} />
             </li>
           ))}
         </ul>
@@ -197,11 +231,37 @@ function RepositoryRow({ repository, onForget }: RepositoryRowProps) {
  * lost it for good. A dead end no test could see, because the component was
  * doing exactly what it said.
  */
-function DesignLink({ repository, design }: DesignLinkProps) {
+function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
   const { origin } = repository;
-  const href = origin
+  /*
+   * The remembered branch rides on the LINK, not on what a bare URL means.
+   *
+   * Omitting `?branch=` is `main`, always and for everyone — otherwise the same
+   * address opens two different designs for two people and tells both of them
+   * it is the default. So the memory changes where this SENDS you rather than
+   * how the destination reads its own address, and the URL you arrive at says
+   * out loud which branch you got.
+   *
+   * `useSyncExternalStore` rather than an effect, because `localStorage` does
+   * not exist on the server and a href that differed between the two renders
+   * is a hydration mismatch. Its third argument is the server snapshot — the
+   * plain link, which is correct until the browser can say otherwise — and it
+   * is the one hook that expresses "this value has a different answer on each
+   * side" without a `setState` in an effect.
+   */
+  const remembered = useSyncExternalStore(
+    subscribeToNothing,
+    () => recallBranch(workspaceId, repository.repository.id, toDesignPath(design)),
+    () => undefined,
+  );
+
+  const path = origin
     ? sceneHref.repositoryDesign(origin.host, origin.projectPath, design)
     : sceneHref.localDesign(repository.repository.id, design);
+  const href =
+    remembered === undefined || remembered === IMPLIED_BRANCH
+      ? path
+      : `${path}?branch=${encodeURIComponent(remembered)}`;
 
   return (
     <Link href={href} className="font-mono text-sm text-primary underline-offset-4 hover:underline">

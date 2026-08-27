@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
@@ -8,6 +9,8 @@ import { parseDesignText } from "kzkt/design/format/text";
 
 import { Workspace } from "@/components/canvas/workspace";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
+import { ensureOnBranch } from "@/workspace/storage/branches";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -49,12 +52,67 @@ export function LocalDesign({
   account,
 }: LocalDesignProps) {
   const [opened, setOpened] = useState<Opened>({ kind: "reading" });
+  /*
+   * The branch is part of the address, so it is read here rather than pushed
+   * down: `readFile` reads whatever HEAD points at, and which commit that is
+   * has to be settled BEFORE the file is read or the canvas draws one branch's
+   * design and reports another's.
+   */
+  const wanted = useSearchParams().get("branch");
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const mounted = { isCurrent: true };
     const designPath = toDesignPath(design);
 
-    void readFile(workspaceId, repositoryId, designPath)
+    /*
+     * The address, and nothing else.
+     *
+     * **Omitting the query IS `main`** — that is the rule, and consulting a
+     * remembered branch here would break it: the same URL would open different
+     * designs for two people, and one of them would be told it was the default.
+     * The memory is real and lives one step earlier, in the LINKS into a
+     * design — `DesignLink` in `workspace-list.tsx` — where it changes where
+     * you are sent rather than what an address means.
+     *
+     * `main` is safe as the fallback here in a way it would not be for a
+     * remote-backed design: `initRepository` starts every local repository on
+     * it, so there is always one. `ensureOnBranch` refuses a branch that does
+     * not exist and a tree with uncommitted work in it, which is what makes a
+     * stale link harmless.
+     */
+    const branch = wanted ?? "main";
+
+    void ensureOnBranch(workspaceId, repositoryId, branch)
+      .catch(() => "missing" as const)
+      .then(async (arrival) => {
+        if (!mounted.isCurrent) return undefined;
+
+        /*
+         * A branch this repository does not have is a bad address — a link
+         * that outlived the branch it named, or one somebody typed. Sending it
+         * back to the default is the only place it can go, and saying so is
+         * what stops the design silently being a different one than the URL
+         * asked for.
+         */
+        if (arrival === "missing") {
+          toast.add({
+            title: `No branch ${branch}`,
+            description: "Opened the default branch instead.",
+          });
+          router.replace(pathname, { scroll: false });
+        }
+
+        if (arrival === "dirty") {
+          toast.add({
+            title: "Staying on this branch",
+            description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+          });
+        }
+
+        return await readFile(workspaceId, repositoryId, designPath);
+      })
       .then((text) => {
         // Absent answers as `undefined` rather than a throw since Phase 37, so
         // the two ways there is nothing to draw are one branch again — the
@@ -90,7 +148,7 @@ export function LocalDesign({
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, repositoryId, design, author]);
+  }, [workspaceId, repositoryId, design, author, wanted, router, pathname]);
 
   if (opened.kind === "reading") {
     return (
