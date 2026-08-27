@@ -1707,6 +1707,30 @@ designs for two people and telling both it was the default. A branch name is a p
 Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
 with no account.
 
+### Phase 39.5 — a branch on the server is a branch you can open
+
+**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.5.md`. The picker lists
+what this browser has, so a branch that exists only on the remote cannot be seen, checked out or
+deleted from here.
+
+**Recorded as a known gap during 38.5 and promoted to a phase by two things.** 38.5 taught the
+panel which branches the remote holds — so the app now KNOWS about branches it refuses to show.
+And removing a repository and reopening it became ordinary: it is the answer to a working copy
+whose history was rewritten under it, which is what verifying Phase 39 needed. After one of those,
+`test-kzkt-repo` had three branches on the server and the picker offered one. **A tool that
+fetches a list, marks two of its entries, then displays neither is not incomplete — it is
+inconsistent with itself.**
+
+**Small, because the mechanism already exists.** `arriveAt` already handles a branch the working
+copy lacks by creating it and writing the remote's bytes as a snapshot commit, and
+`readRemoteDesign` already fetches those bytes. Switching to a remote-only branch is a second
+caller for machinery that shipped three phases ago. The list becomes a union; the cloud mark
+already says which is which.
+
+The one thing worth writing down rather than assuming: **a branch checked out this way tracks
+nothing.** It is a snapshot, like every branch in this working copy, because the shas cannot mean
+anything across the boundary — `docs/BROWSER-GIT.md`.
+
 ### Phase 39 — a conflict is two designs you can run
 
 **Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.md`. The spine's next after

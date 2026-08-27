@@ -390,8 +390,12 @@ reported as none of it. It is last and unawaited now, and wrapped in `try` rathe
 — a Server Action can fail at the CALL rather than in the promise, and `.catch` never sees that
 one. That surfaced as thirty-four unhandled rejections in the suite rather than a failing test.
 
-**Known gap:** the picker lists LOCAL branches, so a branch that exists only on the remote does
-not appear at all — it cannot be checked out or deleted from here.
+~~**Known gap:** the picker lists LOCAL branches, so a branch that exists only on the remote does
+not appear at all.~~ — **promoted to Phase 39.5 on 2026-08-27.** A curiosity while every branch
+anybody used had been made in this browser, and a defect once this step taught the panel which
+branches the remote HOLDS: the app now knows about branches it refuses to show. Removing a
+repository and reopening it becoming ordinary is what made somebody meet it.
+`docs/MILESTONE-39.5.md`
 
 #### Pushing becomes its own status-bar item, the way an editor does it
 
