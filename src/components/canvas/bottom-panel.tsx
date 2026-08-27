@@ -163,19 +163,17 @@ export function BottomPanel() {
    * Issues is the other tab and not a second account: it answers what is WRONG
    * with the design, which is not the question History asks.
    *
-   * The badge counts UNCOMMITTED files — the one number a reader wants before
-   * opening anything, and the status bar's `*` says only that it is non-zero.
-   * Committed work needs no count; it is not waiting for anybody.
+   * **No badge on History, and the absence is the point.** It counted
+   * uncommitted files while the panel showed them; the working tree moved onto
+   * the status bar at Phase 38.5, so a count here would send a reader to a
+   * panel that has nothing of the sort in it. The number is on the Commit
+   * button, beside the thing it is about.
    */
-  const uncommitted = repository?.snapshot.changes.length ?? 0;
-
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
     ...(repository === null
       ? []
-      : ([
-          { id: "history", label: "History", badge: uncommitted, panel: <HistoryPanel /> },
-        ] as const)),
+      : ([{ id: "history", label: "History", panel: <HistoryPanel /> }] as const)),
   ];
 
   // `tabs[0]` is Issues, which is the one tab every document has: a scenario

@@ -2,6 +2,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CommitLog } from "@/components/canvas/commit-log";
+import { StatusBar } from "@/components/canvas/status-bar";
 import { commits } from "@/workspace/storage/history";
 import { markCommitPushed, openWorkingCopy } from "@/workspace/storage/working-copy";
 
@@ -120,14 +121,32 @@ export const TheFirstCommitHasNothingBeforeIt: Story = {
  */
 export const ACommitSaysWhatItDid: Story = {
   decorators: [inWorkspace("story-commits-made")],
-  render: () => <BottomPanel />,
-  play: async ({ canvas }) => {
+  // Both, because committing is the status bar's since Phase 38.5 and the log
+  // it lands in is the panel's — this story is about the two agreeing.
+  render: () => (
+    <>
+      <BottomPanel />
+      <StatusBar />
+    </>
+  ),
+  play: async ({ canvas, canvasElement }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
     await canvas.findByRole("button", { name: /opened from the repository/i }, { timeout: 8000 });
 
-    // Edit until the working tree is dirty, then commit through the Changes
-    // tab — the same path a person takes. It was the status bar's popover
-    // until Phase 38.5 moved every control off the bar.
+    const gitItem = await canvas.findByRole("button", { name: /— main/i });
+
+    /*
+     * Edit until the WORKING TREE says so, not until the store does.
+     *
+     * The store is satisfied by the first dispatch and the working-copy write
+     * lands after it, so asserting on `replicas` leaves a window where the
+     * panel is open, the control is there, and `changes` is still empty — and
+     * a commit form over an empty tree renders nothing at all. The `*` on the
+     * branch is the first observable sign a file actually changed.
+     *
+     * Slowly, too: every dispatch is an autosave and an IndexedDB write, and at
+     * `waitFor`'s default poll the backlog outlives the test.
+     */
     await waitFor(
       () => {
         const store = window.designStore;
@@ -135,26 +154,22 @@ export const ACommitSaysWhatItDid: Story = {
         if (store && nodeId !== undefined) {
           store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scaled it to 9");
         }
-        expect(window.designStore?.getState().design.nodes[0]?.replicas).toBe(9);
+        expect(gitItem).toHaveTextContent(/\*/);
       },
-      { timeout: 8000 },
+      { timeout: 15000, interval: 500 },
     );
 
-    /*
-     * Wait for Commit to be ENABLED, not merely present.
-     *
-     * The dispatch above satisfies the store immediately and the working copy
-     * write lands after it, so there is a window where the tab is open, the
-     * button is there, and `changes` is still empty — which is exactly when it
-     * is disabled. Clicking then fails on `pointer-events: none` rather than
-     * on anything a reader would recognise as a race.
-     */
-    const commit = await canvas.findByRole("button", { name: /^commit$/i });
-    await waitFor(() => {
-      expect(commit).toBeEnabled();
-    });
+    await userEvent.click(gitItem);
 
-    await userEvent.click(commit);
+    /*
+     * One press opens the panel expanded; the button inside commits. Phase
+     * 38.5 put the message behind the control that uses it — a
+     * form for work that does not exist was the tallest thing on a panel that
+     * is usually idle.
+     */
+    // Portalled, so it is outside the story root — queried on the document.
+    const owner = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await owner.findByRole("button", { name: /^commit on /i }));
 
     /*
      * The commit lands locally even though the push fails — Storybook has no

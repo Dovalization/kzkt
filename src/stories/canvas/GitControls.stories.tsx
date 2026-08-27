@@ -1,6 +1,6 @@
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 
-import { RepositoryIndicator } from "@/components/canvas/repository-indicator";
+import { GitControls } from "@/components/canvas/git-controls";
 
 import { canvasHarness, designScene, repositoryDesignScene } from "./harness";
 
@@ -26,8 +26,8 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * Postgres.
  */
 const meta = {
-  title: "Canvas/RepositoryIndicator",
-  component: RepositoryIndicator,
+  title: "Canvas/GitControls",
+  component: GitControls,
   tags: ["autodocs"],
   decorators: [
     canvasHarness({
@@ -35,7 +35,7 @@ const meta = {
       className: "flex items-center justify-end border border-border bg-card p-3",
     }),
   ],
-} satisfies Meta<typeof RepositoryIndicator>;
+} satisfies Meta<typeof GitControls>;
 
 export default meta;
 
@@ -55,25 +55,32 @@ export const Saved: Story = {
 };
 
 /**
- * Nothing here writes, and that is the assertion.
+ * One item, and pressing it is how you reach every git action.
  *
- * **This story used to open a popover and commit from it.** Every control was
- * behind a status-bar item, which is why the component reached 641 lines: a
- * status bar is where a control goes when there is nowhere else. Phase 38.5
- * gave uncommitted work a tab and the controls went with it, including the push
- * the `↑N` mark used to perform. `docs/MILESTONE-38.5.md`
+ * **This story asserted the opposite twice, and both were right at the time.**
+ * It first opened a popover and committed from it; Step 2 moved every control
+ * into the panel and it became "nothing here writes", asserting zero buttons.
+ * Then a control row above the log turned out to state the branch a second time
+ * and to charge a clean design a row for controls it could not use, so the
+ * actions came back here — one item now rather than a strip, with the commit
+ * log holding the panel. `docs/MILESTONE-38.5.md`
  *
- * A mark that is a `<span>` rather than a `<button>` is the mechanical version
- * of that, and `StatusItem` already drew the distinction — it renders one or
- * the other depending on whether it was given an `onClick`.
+ * What is pinned is the shape rather than the position: ONE control, opening
+ * onto the actions. A second bar item appearing beside it is the drift this
+ * catches.
  */
-export const NothingHereWrites: Story = {
-  play: async ({ canvas }) => {
-    await expect(canvas.getByLabelText(/pushed — main/i)).toBeVisible();
+export const OneDoorToEverything: Story = {
+  play: async ({ canvas, canvasElement }) => {
+    const trigger = await canvas.findByRole("button", { name: /pushed — main/i });
+    expect(canvas.getAllByRole("button")).toHaveLength(1);
 
-    // Not a queryByRole on one name: the claim is about the whole component,
-    // and a control added later would slip past a check for a specific one.
-    await expect(canvas.queryAllByRole("button")).toHaveLength(0);
+    await userEvent.click(trigger);
+
+    // Portalled, so it is outside `canvas` — queried on the document by the
+    // names a person would read.
+    const owner = within(canvasElement.ownerDocument.body);
+    await expect(await owner.findByRole("button", { name: /start a branch/i })).toBeVisible();
+    await expect(await owner.findByRole("button", { name: /download bundle/i })).toBeVisible();
   },
 };
 

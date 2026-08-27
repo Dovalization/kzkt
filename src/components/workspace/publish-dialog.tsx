@@ -24,6 +24,7 @@ import { cn } from "@/shared/utils/cn";
 import { readPublication, recordPublication } from "@/workspace/storage/publish";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { ReactElement } from "react";
 
 /**
  * Giving a design that lives here somewhere to go.
@@ -46,6 +47,15 @@ interface PublishDialogProps {
   repositoryId: string;
   /** The design's identity, so the new route can open the same one. */
   design: string;
+  /**
+   * The control that opens it, when a caller has one that says it better.
+   *
+   * The status bar states `No remote` and publishing is what answers it, so the
+   * mark and the fix are one item there rather than a fact beside a button
+   * repeating it. Defaults to a labelled button for every other caller.
+   * `docs/MILESTONE-38.5.md`
+   */
+  trigger?: ReactElement;
 }
 
 /** What the picker has, or has not yet, or could not get. */
@@ -61,7 +71,7 @@ interface TargetListProps {
   onPublish: (target: PublishTarget) => void;
 }
 
-export function PublishDialog({ workspaceId, repositoryId, design }: PublishDialogProps) {
+export function PublishDialog({ workspaceId, repositoryId, design, trigger }: PublishDialogProps) {
   const router = useRouter();
   const [targets, setTargets] = useState<Targets>({ kind: "unopened" });
   const [publishing, setPublishing] = useState<string | undefined>(undefined);
@@ -172,10 +182,14 @@ export function PublishDialog({ workspaceId, repositoryId, design }: PublishDial
 
   return (
     <Dialog onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
-        <Upload aria-hidden data-icon="inline-start" />
-        Publish to a repository
-      </DialogTrigger>
+      {trigger ? (
+        <DialogTrigger render={trigger} />
+      ) : (
+        <DialogTrigger render={<Button size="sm" variant="outline" />}>
+          <Upload aria-hidden data-icon="inline-start" />
+          Publish to a repository
+        </DialogTrigger>
+      )}
 
       <DialogContent className="flex max-h-[70vh] flex-col gap-4">
         <DialogHeader>

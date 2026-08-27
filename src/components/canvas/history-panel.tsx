@@ -1,55 +1,86 @@
 "use client";
 
+import { GitBranch } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
 import { CommitLog } from "./commit-log";
 import { useRepositoryBinding } from "./design-provider";
-import { WorkingTree } from "./working-tree";
 
 /**
- * Where this design has been, as one story.
+ * What this design's repository holds, and nothing else.
  *
- * **Two tabs became one, which is a stronger answer to the gate's objection
- * than splitting was.** `docs/MILESTONE-37.md` called three tabs "a third
- * account of the same thing" and asked for two, split on committed versus
- * uncommitted. Building that split raised the obvious question — what IS the
- * difference — and the honest answer made the case for merging: one tab telling
- * one story is fewer accounts than two, not more. `docs/MILESTONE-38.5.md`
+ * **The panel is the log; the bar is the flow.** Phase 38.5 arrived at that in
+ * three moves, and the middle one was wrong. The gate asked for two tabs split
+ * on committed versus uncommitted; building it raised the question of what
+ * separates them, and `git status` from `git log` turned out to be a division
+ * inside one subject — so they merged. Then the merged panel still carried a
+ * row of controls above the log, which put the branch a second time forty
+ * pixels from where the status bar already said it, and charged a design with
+ * nothing uncommitted for controls it could not use.
  *
- * **Git is the mental model, so git's two subjects are the only two here:** the
- * working tree, and the commits behind it. Newest first, in the order the
- * questions get asked:
+ * So the controls went to the bar — `git-controls.tsx` — and this is what is
+ * left: the commits, newest first. `docs/MILESTONE-38.5.md`
  *
- * 1. which branch, and the actions that change it
- * 2. what the working tree holds that the last commit does not
- * 3. the message, and the commit that turns 2 into 4
- * 4. what is already committed, and what each one did
- *
- * **The edit strip is gone, and so is the pin it owned.** Both showed the
- * command log — every keystroke as a point, and a comparison against any one of
- * them. That is a third subject, and not one git has: what is worth comparing
- * is a commit or the working tree, never an individual edit. The commands
- * survive as the undo and redo mechanism (invariant 8); they stopped being a
- * surface. `docs/MILESTONE-38.5.md`
- *
- * **A composition rather than a rewrite.** `WorkingTree` and `CommitLog` are
- * unchanged and still carry their own arguments; what stopped existing is the
- * tab strip between them. Each answers `null` on its own for a document with no
- * repository, so the guard here is about not drawing a rule between two
- * nothings.
+ * **The one thing it still answers for is a branch that does not hold this
+ * design**, because that is not a fact about the log — there is no log to show,
+ * and the useful thing to offer is the branches that do have it.
  */
 export function HistoryPanel() {
   const repository = useRepositoryBinding();
   if (!repository) return null;
 
-  return (
-    <div className="flex flex-col">
-      <WorkingTree />
+  const { state, branch, designOn, changes } = repository.snapshot;
 
-      {/* The seam between what is not committed and what is. A rule rather
-          than a heading: the rows below carry an author and a sha, which says
-          what they are without a word for it. */}
-      <div className="border-t border-border" />
+  /*
+   * A design that is not on this branch gets the offer instead of the log.
+   *
+   * There is nothing to show — the file is not there — and `switchTo` already
+   * exists, which is what lets this be a control rather than a sentence saying
+   * where to go. `docs/MILESTONE-37.md`
+   */
+  if (state === "absent") {
+    return (
+      <div className="flex flex-col gap-2 px-3 py-3">
+        <p className="text-sm font-medium">Not on this branch</p>
+        <p className="max-w-prose text-sm leading-snug text-muted-foreground">
+          <span className="font-mono">{branch}</span> does not hold this design. A repository holds
+          many designs, and a branch is a different set of them.
+        </p>
 
-      <CommitLog />
-    </div>
-  );
+        {designOn.length === 0 ? (
+          <p className="max-w-prose text-sm leading-snug text-muted-foreground">
+            No branch here holds it either — it exists on the remote, and this copy has not fetched
+            a branch that has it.
+          </p>
+        ) : (
+          <div className="flex flex-col items-start gap-1">
+            <p className="text-sm leading-snug text-muted-foreground">
+              {designOn.length === 1 ? "It is on:" : "It is on these branches:"}
+            </p>
+            {designOn.map((each) => (
+              <Button
+                key={each}
+                variant="outline"
+                size="sm"
+                disabled={changes.length > 0}
+                onClick={() => void repository.switchTo(each)}
+              >
+                <GitBranch aria-hidden data-icon="inline-start" />
+                <span className="font-mono">{each}</span>
+              </Button>
+            ))}
+            {changes.length > 0 && (
+              <p className="text-xs leading-snug text-muted-foreground">
+                Commit first — moving branches rewrites these files, the way{" "}
+                <span className="font-mono">git checkout</span> does.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return <CommitLog />;
 }

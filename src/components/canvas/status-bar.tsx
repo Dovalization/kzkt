@@ -2,7 +2,7 @@
 
 import { CircleX, TriangleAlert } from "lucide-react";
 
-import { CommitItem, RepositoryIndicator } from "@/components/canvas/repository-indicator";
+import { CommitItem, GitControls } from "@/components/canvas/git-controls";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -44,6 +44,17 @@ interface StatusItemProps {
   children?: ReactNode;
   "aria-label"?: string | undefined;
   title?: string | undefined;
+  /**
+   * Present when the item shows something on hover as well as on press.
+   *
+   * Named rather than spread from `ComponentProps<'button'>`: an item on this
+   * bar has a small, deliberate surface, and widening it to every DOM handler
+   * invites the next control to bring behaviour the bar has not agreed to.
+   */
+  onMouseEnter?: (() => void) | undefined;
+  onMouseLeave?: (() => void) | undefined;
+  onFocus?: (() => void) | undefined;
+  onBlur?: (() => void) | undefined;
 }
 
 interface StatusBarProps {
@@ -61,7 +72,7 @@ export function StatusBar({ provenance }: StatusBarProps) {
       className="status-bar flex h-6 w-full shrink-0 items-center gap-1 border-t border-border bg-card px-2 text-xs"
       aria-label="Status"
     >
-      <RepositoryIndicator />
+      <GitControls />
       <IssueCounts />
 
       <div className="ml-auto flex items-center gap-1 text-muted-foreground-subtle">

@@ -1,4 +1,4 @@
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { StatusBar } from "@/components/canvas/status-bar";
@@ -108,13 +108,24 @@ export const NoRemote: Story = {
       className: "w-full border border-border",
     }),
   ],
-  play: async ({ canvas }) => {
-    await canvas.findByLabelText(/— main$/i);
-    expect(canvas.getByText("No remote")).toBeVisible();
+  play: async ({ canvas, canvasElement }) => {
+    /*
+     * The bar names the branch; "no remote" is in the hover summary and the
+     * icon. The words were a bar item of their own until Phase 38.5 folded
+     * every git mark into one control — a permanent red item for the whole life
+     * of a local design is an indicator nobody reads by the time it matters.
+     */
+    const trigger = await canvas.findByRole("button", { name: /— main$/i });
+    await userEvent.click(trigger);
 
-    // What it OFFERS instead is the Changes tab's, and asserted there: the bar
-    // reports, and since Phase 38.5 that is the whole of what it does.
-    expect(canvas.queryByRole("button", { name: /^push /i })).toBeNull();
+    const owner = within(canvasElement.ownerDocument.body);
+
+    // The control that would do nothing is not offered; the one that gives the
+    // commits somewhere to go is.
+    await expect(
+      await owner.findByRole("button", { name: /publish to a repository/i }),
+    ).toBeVisible();
+    expect(owner.queryByRole("button", { name: /^push /i })).toBeNull();
   },
 };
 
