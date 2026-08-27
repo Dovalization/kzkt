@@ -400,3 +400,82 @@ Two things, both user-visible, neither touching storage:
 Note the inversion: the synthetic commit is the one place a TRUE remote sha is available, because
 `markPushed` records it. The row that is least honest as a commit is the one that can carry the
 only sha worth printing.
+
+## The experiment — 2026-08-26. Can the sha be made true?
+
+**Asked because retiring a fiction is worse than removing it.** If a local commit's sha were the
+sha that lands, the Commits tab would need no surgery and the object model would be doing work
+nothing else can. Four checks, in order, and the answer is no — for a structural reason worth
+writing down so nobody re-derives it.
+
+### 1. Git hashes the timezone offset
+
+A commit object is `tree`, `parent`, `author`, `committer` and message, and the identity lines
+carry an offset:
+
+```
+author Guilherme Doval <email> 1787767263 -0300
+```
+
+That `-0300` is inside the hashed bytes. Two commits identical but for the offset are two
+different shas.
+
+### 2. GitHub's JSON APIs discard it
+
+The same commit, read three ways:
+
+| Source                                 | Author date                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------- |
+| the object itself (`git cat-file`)     | `1787767263 **-0300**`                                                       |
+| `GET /git/commits/{sha}`               | `2026-08-26T18:01:03**Z**`                                                   |
+| `GET /repos/{o}/{r}/commits/{sha}`     | `2026-08-26T18:01:03**Z**`                                                   |
+| `Accept: application/vnd.github.patch` | `… **-0300**` — but a mailbox patch, not an object, and a SERIES for a merge |
+
+The instant survives; the offset does not. **So a commit object cannot be reconstructed
+byte-exactly from the REST API**, and therefore neither can its sha. Confirmed by rebuilding one
+with `writeCommit` and comparing: no match.
+
+The documentation does not settle it either way — the field is described as
+`YYYY-MM-DDTHH:MM:SSZ` while the request example shows `2008-07-09T16:13:30+12:00`. It is
+undocumented behaviour, established here by measurement.
+
+### 3. The wire protocol is unreachable from a browser
+
+Which leaves fetching real objects, and that needs git's smart-HTTP:
+
+```
+GET https://github.com/git/git.git/info/refs?service=git-upload-pack
+Origin: https://example.com
+→ HTTP/2 200, and NO access-control-allow-origin
+```
+
+Tested against a **public** repository, so this is not an authentication artefact. A browser
+cannot read packfiles from github.com without a CORS proxy — which is a server, in the path of
+every design read, and Phase 36 deleted every server this project had. `docs/GIT-NATIVE.md`'s
+"bulk object fetch, deferred" is deferred behind an architectural decision rather than behind
+effort.
+
+### 4. So the fiction is structural
+
+Local history is rooted in a synthetic commit the remote has never seen. A parent is hashed, so
+while that root is a fiction no descendant's sha can match. Making it real requires objects the
+browser cannot obtain. **The sha cannot be made true within this architecture.**
+
+That strengthens the decision rather than reopening it: "keep it, retire the fiction" is not a
+preference, it is the only available answer.
+
+### What the experiment found instead — the true sha is already in hand
+
+`repository-binding.ts` pushes and receives `result.landed`, which is **one `{ localOid, sha }`
+pair per commit that landed**. It keeps `.at(-1)` and discards the rest.
+
+So the remote sha of every pushed commit is computed on every push and thrown away. That is a
+better answer than dropping the oid column:
+
+- a **pushed** commit shows the sha GitHub actually has — true, and linkable to the commit page
+- an **unpushed** commit shows nothing, because it genuinely has no remote sha yet
+- the **synthetic root** stops rendering as a commit, because nobody wrote it
+
+The fiction goes, and what replaces it is a fact rather than a blank. Storage is the ref
+namespace already used for exactly this — `refs/kzkt/remote/<branch>` holds "an oid this
+repository does NOT have", and a per-commit pairing is the same idea keyed by local oid.
