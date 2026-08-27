@@ -775,7 +775,9 @@ export function PushItem() {
 
   return (
     <StatusItem
-      className={TEXT_TONE["status-queueing"]}
+      // Tighter than the bar's `gap-1.5`, because the arrow and the number are
+      // one reading — `↑3` — rather than two marks that happen to sit together.
+      className={cn("gap-0.5", TEXT_TONE["status-queueing"])}
       onClick={onPush}
       aria-label={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
       title={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
