@@ -51,6 +51,15 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       // canvas really was narrower than the window; the panel overlays the
       // board now, so there is nothing left to centre against but the screen.
       //
+      // **Below the chrome, not on top of it.** `top-4` put a toast over the
+      // app header — the design's name on the canvas, the page title on
+      // `/designs` — so the one thing on screen that says WHERE you are was
+      // what the message covered. `z-60` guarantees it wins that overlap, which
+      // makes the position the only thing that can prevent it. The canvas is
+      // the tallest chrome: a 40px header over a 42px traffic bar, so this
+      // clears both and lands on the board, which is the surface an overlay
+      // should cover.
+      //
       // `z-60` rather than the `z-50` everything else in `ui/` uses, because a
       // toast has to clear an open dialog's backdrop. Matching `z-50` is not
       // enough: `Dialog` portals to the end of `<body>` and this viewport is
@@ -58,7 +67,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       // simply later in the DOM and paints over the toast. A confirmation that
       // a dialog's own action succeeded cannot be the thing the dialog dims.
       className={cn(
-        "pointer-events-none fixed top-4 left-1/2 z-60 w-full max-w-lg -translate-x-1/2 outline-hidden",
+        "pointer-events-none fixed top-24 left-1/2 z-60 w-full max-w-lg -translate-x-1/2 outline-hidden",
         className,
       )}
       {...props}

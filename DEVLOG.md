@@ -4023,3 +4023,56 @@ lives on a repository whose default branch is `sale-prep-2026`, and the browser 
 ran on local designs. The remote half of the branch address — `openAtBranch` falling back and
 rendering `BranchNotice` — is covered by types and by the same code path the local one uses, and
 has not been seen with live eyes.
+
+### Verifying the remote half found two defects the local half could not
+
+The previous section ends by admitting the remote branch address had never been seen with live
+eyes. Opening `Dovalization/test-kzkt-repo` cost about ten minutes and turned up two things, both
+of the same shape: **an assumption that was true for every local repository and false for a
+remote one.**
+
+**`main` is not the default branch.** It is for every local repository — `initRepository` starts
+them there — so `IMPLIED_BRANCH = "main"` had been correct in every test and every local click.
+`test-kzkt-repo` had four branches and I spent a while convinced its default was `sale-prep-2026`,
+because that is what the designs list and the status bar both said. They were reporting the local
+clone's HEAD. GitHub's default is `main`, which the RSC payload said plainly once I looked.
+
+The consequence was exact: switching to `main` on that repository stripped the query, and the
+stripped URL reopened at whatever HEAD was, so the address named one branch and the canvas drew
+another. It also greyed out the wrong trash. `RemoteHome` carries `defaultBranch` now.
+
+That inverted the memory, for the better. `useBranchAddress` **forgets rather than storing the
+default**, so a stored value always means "not the default" — which is what lets `DesignLink`
+build a correct link from a repository row that cannot possibly know what the default is.
+
+**And a remote working copy ignored the address completely.** `openWorkingCopy` returns early when
+the clone already has commits, so it never checked out the branch the page had resolved. What made
+this hard to see is that everything downstream stayed CONSISTENT: the binding adopts the working
+tree's own file, so the canvas drew the copy's branch and the bar named the copy's branch, and the
+two agreed with each other while both disagreed with the URL. `reconcile` is gated on being on
+`openedAt` and so silently did nothing as well — three mechanisms quietly cooperating to hide it.
+
+`arriveAt` settles the branch before reconciling. The interesting part is what it does for a branch
+the copy does not have: create it and write the remote's bytes as a snapshot commit, which is
+exactly what opening a fresh clone does, because it is the same fact arriving later.
+
+**A pinned test inverted and I nearly mis-read it.** It asserted that a copy left on a local branch
+stays there, and its comment says it came from a browser-found bug where the default branch's files
+were written over somebody's branch. The instinct is to preserve a test that specific. But the
+property it was written for — no cross-branch contamination — is still impossible, and now for a
+better reason: the fix checks out FIRST rather than declining to act. The assertion that changed was
+the resolution of address-versus-working-copy, which is the thing this whole arc decided. It pins
+the new rule and the surviving property both, and removing `arriveAt` fails it.
+
+### And a toast nobody could see
+
+Chasing "the toast does not fire" on the remote route: the console proved `toast.add` ran, the
+viewport was mounted, the manager was wired. It fired every time. It was rendering at `top-4`,
+**underneath the app header** — over the design's name on the canvas and the page title on
+`/designs`, with `z-60` guaranteeing it won that overlap. The one thing on screen that says where
+you are was what every message covered.
+
+Worth recording as a method note: I spent three navigations proving a thing was broken that was
+working, because my DOM poll's timing kept missing a five-second toast on a page that takes eight
+seconds to load. What settled it was measuring the viewport's rect instead of racing the toast —
+the element is always there, and its position is the actual claim.

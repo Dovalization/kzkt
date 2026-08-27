@@ -13,6 +13,7 @@ import {
   checkoutBranch,
   createBranch,
   deleteBranch,
+  ensureOnBranch,
   listBranches,
   readCurrentBranch,
 } from "@/workspace/storage/branches";
@@ -502,8 +503,19 @@ export const bindRepository = (
        * branch and carries its bytes, so the ordinary case — reopening a design
        * somebody changed elsewhere, with nothing local to lose — is answered
        * here with no extra request at all.
+       *
+       * **The branch has to be settled first**, and this was the defect that
+       * hid behind `openWorkingCopy` returning early: a clone with commits in
+       * it stayed on whatever branch it was last left on, whatever the address
+       * said. The design still rendered consistently — the tree's own file is
+       * adopted below — so the bar and the canvas agreed with each other and
+       * BOTH disagreed with the URL. `reconcile` is gated on being on
+       * `openedAt`, so it silently did nothing as well.
        */
-      if (!created) await reconcile(seed);
+      if (!created) {
+        await arriveAt(seed);
+        await reconcile(seed);
+      }
 
       /*
        * The parent for the next push comes off the REPOSITORY, not off the page.
@@ -676,6 +688,36 @@ export const bindRepository = (
    * design that had been left on a branch; no test had it, because every test
    * starts on the branch the page names. `docs/MILESTONE-33.md`
    */
+  /**
+   * Put the working copy on the branch the address named.
+   *
+   * Three outcomes, and the first two are the whole point. **A branch this copy
+   * already has** is checked out. **A branch it does not have** is created here
+   * and given the remote's bytes as a snapshot commit — the same thing opening
+   * a fresh clone does, because it is the same fact: this is what the remote
+   * holds, and it is nobody's work.
+   *
+   * **A dirty tree keeps its branch**, and says so rather than being silently
+   * obeyed. `ensureOnBranch` refuses it because a checkout rewrites the files,
+   * and no address is worth discarding uncommitted work for — but the URL then
+   * names a branch the canvas is not on, which is a thing somebody has to be
+   * told rather than left to notice.
+   */
+  const arriveAt = async (seen: RemoteState) => {
+    const arrival = await ensureOnBranch(workspaceId, repositoryId, openedAt);
+    if (arrival === "moved" || arrival === "already") return;
+
+    if (arrival === "missing") {
+      await createBranch(workspaceId, repositoryId, openedAt);
+      await fastForward(workspaceId, repositoryId, openedAt, seen);
+      return;
+    }
+
+    publish({
+      failure: `This copy has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
+    });
+  };
+
   const reconcile = async (seen: RemoteState) => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
     if (seen.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;

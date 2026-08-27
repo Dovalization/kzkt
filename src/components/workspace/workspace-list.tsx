@@ -7,7 +7,6 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
-import { IMPLIED_BRANCH } from "@/components/canvas/branch-address";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -258,10 +257,7 @@ function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
   const path = origin
     ? sceneHref.repositoryDesign(origin.host, origin.projectPath, design)
     : sceneHref.localDesign(repository.repository.id, design);
-  const href =
-    remembered === undefined || remembered === IMPLIED_BRANCH
-      ? path
-      : `${path}?branch=${encodeURIComponent(remembered)}`;
+  const href = remembered === undefined ? path : `${path}?branch=${encodeURIComponent(remembered)}`;
 
   return (
     <Link href={href} className="font-mono text-sm text-primary underline-offset-4 hover:underline">

@@ -6,7 +6,6 @@ import { toDesignName } from "kzkt/design/format/discover";
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   ChevronDown,
   CloudUpload,
   GitBranch,
@@ -17,7 +16,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { IMPLIED_BRANCH, useBranchAddress } from "@/components/canvas/branch-address";
+import { impliedBranch, useBranchAddress } from "@/components/canvas/branch-address";
 import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
@@ -118,6 +117,8 @@ interface GitSummaryProps {
   branches: string[];
   onSwitch: (name: string) => void;
   changes: FileChange[];
+  /** The repository's default branch — the one an address with no query means. */
+  fallback: string;
   /** Whether the branch list is expanded, owned above so a switch can close it. */
   isListOpen: boolean;
   onToggleBranches: () => void;
@@ -162,6 +163,8 @@ interface ActionRowProps {
 interface BranchListProps {
   branch: string;
   branches: string[];
+  /** The repository's default branch — the one an address with no query means. */
+  fallback: string;
   changes: FileChange[];
   onSwitch: (name: string) => void;
   onDelete: (name: string) => void;
@@ -397,6 +400,7 @@ export function GitControls() {
           remote={repository.home.remote}
           unpushed={unpushed}
           branches={branches}
+          fallback={impliedBranch(repository.home)}
           onSwitch={onSwitch}
           onDelete={onDelete}
           isListOpen={isListOpen}
@@ -430,6 +434,7 @@ function GitSummary({
   remoteActions,
   branch,
   branches,
+  fallback,
   onSwitch,
   onDelete,
   isListOpen,
@@ -466,50 +471,54 @@ function GitSummary({
         the `aria-label` it was carrying instead. The name is now the thing on
         screen rather than a second string that can drift from it.
       */}
+      {/*
+        The repository names itself, when it has a name.
+
+        `Repository` above `Dovalization/test-kzkt-repo` is a label above the
+        thing it labels — the heading said the category and the value sat beside
+        it in the corner reserved for state, which is not what a project path
+        is. So the path IS the title when there is one, and the word only
+        appears for a design that has no repository to name.
+
+        The `Local only` badge keeps the right-hand slot for exactly that case,
+        because it IS state: a design with no remote is the one thing here
+        somebody has to be told.
+      */}
       <PopoverHeader className="flex-row items-center gap-2 border-b border-border px-3 py-2">
-        <PopoverTitle>Repository</PopoverTitle>
-        {/*
-          Where the work lives, as a link when there is somewhere to go.
-
-          **Two facts in one slot, because they are the same fact.** A design
-          with a remote answers "where is this" by naming it, and the mark plus
-          the path is the shortest way to say `github.com/owner/repo` — a logo
-          alone would say which SERVICE and leave the reader to guess which
-          repository, which is the half that changes.
-
-          A design without one gets the words instead. `Local only` is not a
-          worse version of a link, it is the answer to the same question, and it
-          is the one thing about a local design somebody has to know.
-        */}
         {remote ? (
-          <a
-            href={`https://${remote.host}/${remote.projectPath}`}
-            target="_blank"
-            rel="noreferrer"
-            title={`${remote.host}/${remote.projectPath}`}
-            className="focus-ring ml-auto flex min-w-0 items-center gap-1.5 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <GitProviderMark gitProvider={remote.gitProvider} className="size-3.5 shrink-0" />
-            <span className="truncate font-mono">{remote.projectPath}</span>
-          </a>
+          <PopoverTitle className="min-w-0">
+            <a
+              href={`https://${remote.host}/${remote.projectPath}`}
+              target="_blank"
+              rel="noreferrer"
+              title={`${remote.host}/${remote.projectPath}`}
+              className="focus-ring -mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 hover:text-primary"
+            >
+              <GitProviderMark gitProvider={remote.gitProvider} className="size-4 shrink-0" />
+              <span className="truncate font-mono">{remote.projectPath}</span>
+            </a>
+          </PopoverTitle>
         ) : (
-          <span
-            className={cn(
-              "ml-auto flex items-center gap-1 text-xs",
-              /*
-                Toned by risk rather than by condition. Having no remote is
-                permanent, and a permanent amber is an indicator nobody reads by
-                the time it matters — so it takes the tone only once there is
-                something here that exists nowhere else. `docs/DESIGN.md`
-              */
-              unpushed > 0 || changes.length > 0
-                ? TEXT_TONE["status-queueing"]
-                : "text-muted-foreground",
-            )}
-          >
-            <HardDrive aria-hidden className="size-3.5" />
-            Local only
-          </span>
+          <>
+            <PopoverTitle>Repository</PopoverTitle>
+            <span
+              className={cn(
+                "ml-auto flex items-center gap-1 text-xs",
+                /*
+                  Toned by risk rather than by condition. Having no remote is
+                  permanent, and a permanent amber is an indicator nobody reads
+                  by the time it matters — so it takes the tone only once there
+                  is something here that exists nowhere else. `docs/DESIGN.md`
+                */
+                unpushed > 0 || changes.length > 0
+                  ? TEXT_TONE["status-queueing"]
+                  : "text-muted-foreground",
+              )}
+            >
+              <HardDrive aria-hidden className="size-3.5" />
+              Local only
+            </span>
+          </>
         )}
       </PopoverHeader>
 
@@ -604,6 +613,7 @@ function GitSummary({
           <BranchList
             branch={branch}
             branches={branches}
+            fallback={fallback}
             changes={changes}
             onSwitch={onSwitch}
             onDelete={onDelete}
@@ -858,7 +868,7 @@ export function CommitItem() {
  * See `branches.ts` for why this does not refuse an unmerged branch the way
  * `git branch -d` does — the guard is here instead.
  */
-function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchListProps) {
+function BranchList({ branch, branches, changes, fallback, onSwitch, onDelete }: BranchListProps) {
   const isDirty = changes.length > 0;
 
   return (
@@ -868,6 +878,15 @@ function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchLis
 
         return (
           <li key={each} className="flex items-center gap-1">
+            {/*
+              The selected branch is painted, not ticked.
+
+              A check in a reserved column cost every row the width of an icon
+              to mark one of them, and the mark was the smallest thing on the
+              line. Colour reads at a glance and needs no column — and it says
+              "you are here" the way a selected row does everywhere else, so
+              nothing has to be learned.
+            */}
             <button
               type="button"
               disabled={isCurrent || isDirty}
@@ -881,12 +900,13 @@ function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchLis
                     ? "Commit first — moving branches rewrites these files, the way git checkout does."
                     : `Switch to ${each}`
               }
-              className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 font-mono text-2xs hover:bg-accent focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent"
+              className={cn(
+                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center rounded-sm px-1.5 py-1 font-mono text-2xs focus-visible:ring-inset disabled:cursor-default",
+                isCurrent
+                  ? "bg-accent text-foreground disabled:hover:bg-accent"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
+              )}
             >
-              <Check
-                aria-hidden
-                className={cn("size-3 shrink-0", isCurrent ? "opacity-100" : "opacity-0")}
-              />
               <span className="truncate">{each}</span>
             </button>
 
@@ -895,7 +915,11 @@ function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchLis
               Dropping the control left ragged rows and answered nothing; the
               reason travels as the label instead.
             */}
-            <DeleteBranch name={each} onDelete={onDelete} refusal={whyNotDelete(each, branch)} />
+            <DeleteBranch
+              name={each}
+              onDelete={onDelete}
+              refusal={whyNotDelete(each, branch, fallback)}
+            />
           </li>
         );
       })}
@@ -916,9 +940,9 @@ function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchLis
  * without one has a default address that opens nothing. Deleting it was
  * allowed from any other branch until this existed.
  */
-const whyNotDelete = (name: string, current: string): string | undefined => {
+const whyNotDelete = (name: string, current: string, fallback: string): string | undefined => {
   if (name === current) return "Switch to another branch to delete this one";
-  if (name === IMPLIED_BRANCH) return "Cannot delete the default branch";
+  if (name === fallback) return `Cannot delete ${name} — it is the default branch`;
   return undefined;
 };
 

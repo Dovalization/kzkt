@@ -222,6 +222,22 @@ here. The cost is stated where the file is: a mark is a per-provider ASSET and t
 designed to take adapters, so an unknown provider falls back to `ExternalLink` rather than being
 blocked on artwork.
 
+**The repository names itself, when it has a name.** `Repository` above
+`Dovalization/test-kzkt-repo` was a label above the thing it labelled — the heading said the
+category while the value sat in the corner reserved for STATE, which is not what a project path
+is. So the path is the title when there is one, with the provider's mark, linking out. The word
+only appears for a design with no repository to name, and `Local only` keeps the right-hand slot
+for exactly that case, because it IS state.
+
+**The selected branch in the list is painted, not ticked.** A check in a reserved column cost
+every row the width of an icon to mark one of them, and the mark was the smallest thing on the
+line.
+
+**And the toast viewport moved out from under the app header.** `top-4` put every toast over the
+design's name on the canvas and the page title on `/designs` — the one thing on screen that says
+where you are was what the message covered, and `z-60` guaranteed the toast won that overlap. It
+clears the canvas's 40px header and 42px traffic bar now and lands on the board.
+
 **The selected branch is a `Badge`, `outline`, with the icon inside it.** It was a bare
 `font-mono` string beside a loose `GitBranch`, which gave the one thing the panel is ABOUT the
 same weight as the `↑N` next to it and left the icon reading as decoration. `outline` rather than

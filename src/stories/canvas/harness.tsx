@@ -198,6 +198,7 @@ export const repositoryDesignScene = (workspaceId = "story"): CanvasScene => {
         remote: {
           ...ADDRESS,
           branch: "main",
+          defaultBranch: "main",
           headSha: "8f3c1de0000000000000000000000000000000aa",
           // Derived rather than pasted, so the working copy this seeds opens
           // clean — a hand-written literal would drift from the fixture and

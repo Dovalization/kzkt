@@ -108,7 +108,21 @@ export interface RemoteHome {
   gitProvider: string;
   host: string;
   projectPath: string;
+  /** The branch this design was opened at — the address's, or the default. */
   branch: string;
+  /**
+   * What the repository calls its default branch.
+   *
+   * **Carried rather than assumed to be `main`**, which is the bug this field
+   * exists to close. Omitting `?branch=` means the default, and `main` was
+   * hardcoded as that everywhere — true for every local repository, since
+   * `initRepository` starts them there, and false for any remote whose default
+   * is something else. `test-kzkt-repo` defaults to `sale-prep-2026`: switching
+   * to its `main` stripped the query, and the stripped URL reopened at
+   * `sale-prep-2026`, so the address named one branch and the canvas drew
+   * another. It also protected the wrong branch from deletion.
+   */
+  defaultBranch: string;
   headSha: string;
   /**
    * The design file as the repository holds it, byte for byte.

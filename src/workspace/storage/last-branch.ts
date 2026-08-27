@@ -35,6 +35,26 @@ import "client-only";
 const key = (workspaceId: string, repositoryId: string, designPath: string): string =>
   `kzkt.branch.${workspaceId}.${repositoryId}.${designPath}`;
 
+/**
+ * Stop remembering, which is how the DEFAULT branch is recorded.
+ *
+ * Only a non-default branch is ever stored, so a value present here always
+ * means "not the default" — which is what lets a caller with no idea what the
+ * default IS still build a correct link. `DesignLink` is that caller: it has a
+ * repository row, not a `RepositoryHome`, and cannot ask.
+ */
+export const forgetBranch = (
+  workspaceId: string,
+  repositoryId: string,
+  designPath: string,
+): void => {
+  try {
+    localStorage.removeItem(key(workspaceId, repositoryId, designPath));
+  } catch {
+    return;
+  }
+};
+
 export const rememberBranch = (
   workspaceId: string,
   repositoryId: string,

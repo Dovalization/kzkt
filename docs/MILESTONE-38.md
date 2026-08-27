@@ -249,6 +249,36 @@ branch and everything in it live in the repository, and clearing this store lose
 convenience. It could not let somebody use the tool across a reload with no account — every route
 is gated, and a branch name on its own draws nothing. Same category as which panel is open.
 
+### Two defects the remote verification found
+
+**The default branch was assumed to be `main`.** `IMPLIED_BRANCH` was that literal — true for
+every local repository, since `initRepository` starts them there, and false for any remote whose
+default is something else. On a repository defaulting to `sale-prep-2026`, switching to its `main`
+stripped the query and the stripped URL reopened at `sale-prep-2026`: the address named one branch
+and the canvas drew another. It also protected the wrong branch from deletion. `RemoteHome`
+carries `defaultBranch` now and `impliedBranch(home)` is what reads it.
+
+That turned the memory inside out, for the better. `useBranchAddress` **forgets rather than
+storing the default**, so a stored value always means "not the default" — which is what lets
+`DesignLink` build a correct link from a repository row that has no idea what the default is.
+
+**And a remote-backed working copy ignored the address entirely.** `openWorkingCopy` returns early
+when the clone already has commits, so it stayed on whatever branch it was last left on. The
+design still rendered consistently — the binding adopts the tree's own file — so the bar and the
+canvas agreed with each other and BOTH disagreed with the URL. `reconcile` is gated on being on
+`openedAt`, so it silently did nothing as well.
+
+`arriveAt` settles the branch before reconciling: check out one this copy has, create one it does
+not and give it the remote's bytes as a snapshot commit, and keep the branch when the tree is
+dirty — saying so, because the URL then names a branch the canvas is not on.
+
+**One pinned test inverted, and the property it was written for did not.** It asserted that a copy
+left on a local branch stays there, from a browser-found bug where the default branch's files were
+written over somebody's branch. That contamination is still impossible — it is prevented by
+checking out FIRST rather than by declining to act — and the test now pins the address winning
+while `sale-prep` keeps its commit and takes none of the remote's bytes. Mutation-checked by
+removing `arriveAt`.
+
 ### Acceptance
 
 Six tests in `tests/workspace/branches.test.ts` over `ensureOnBranch` and the start point, two of
@@ -256,6 +286,11 @@ them mutation-checked — ignoring the start point, and removing the dirty guard
 The round trip verified in a browser: create a branch and the URL gains `?branch=`; switch to
 main and it loses it; `?branch=does-not-exist` toasts, strips the query and opens main; the
 design list carries the remembered branch on one link and leaves the others clean.
+
+**Verified against a real repository**, `Dovalization/test-kzkt-repo`, which is what turned up both
+defects above: the header names the repository and links out, `main` is deletable there while its
+actual default is not, switching to `sale-prep-2026` writes the query and a reload holds it, and
+`?branch=no-such-branch` strips the query, toasts and opens the default.
 
 ## Left undone, deliberately
 

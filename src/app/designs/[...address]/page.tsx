@@ -260,6 +260,7 @@ export default async function DesignAddressPage({ params, searchParams }: Design
                       host: repository.host,
                       projectPath: repository.projectPath,
                       branch,
+                      defaultBranch,
                       headSha: head,
                       text: opened.text,
                     },

@@ -2,19 +2,24 @@
 
 import { usePathname, useRouter } from "next/navigation";
 
-import { rememberBranch } from "@/workspace/storage/last-branch";
+import { forgetBranch, rememberBranch } from "@/workspace/storage/last-branch";
 
 import type { RepositoryHome } from "@/app/scenes";
 
 /**
- * The default branch, which the address says by saying nothing.
+ * What a design's address means when it says nothing about a branch.
  *
- * `?branch=main` and no query mean the same thing, so only one of them may be
- * written or the same view has two addresses. Every local repository starts on
- * `main` — `initRepository` — and a remote-backed one is opened at its
- * provider's default, which is the branch this stands in for there.
+ * `?branch=<default>` and no query are the same view, so only one of them may
+ * be written or one view has two addresses.
+ *
+ * **The repository's OWN default, not the string `main`.** It was `main`
+ * outright, which is true for every local repository — `initRepository` starts
+ * them there — and false for any remote whose default is something else.
+ * `test-kzkt-repo` defaults to `sale-prep-2026`, so switching to its `main`
+ * stripped the query, and the stripped URL reopened at `sale-prep-2026`: the
+ * address named one branch and the canvas drew another.
  */
-const IMPLIED = "main";
+export const impliedBranch = (home: RepositoryHome): string => home.remote?.defaultBranch ?? "main";
 
 /**
  * Keep the address saying which branch is on screen.
@@ -37,10 +42,21 @@ export const useBranchAddress = () => {
    * wait for one.
    */
   return (branch: string, home: RepositoryHome) => {
-    rememberBranch(home.workspaceId, home.repositoryId, home.designPath, branch);
-    const query = branch === IMPLIED ? "" : `?branch=${encodeURIComponent(branch)}`;
-    router.replace(`${pathname}${query}`, { scroll: false });
+    const { workspaceId, repositoryId, designPath } = home;
+
+    /*
+     * The default is recorded by FORGETTING, so a stored value always means
+     * "not the default". `DesignLink` has a repository row rather than a
+     * `RepositoryHome` and cannot work out what the default is, so the store
+     * answers that for it by never holding one.
+     */
+    if (branch === impliedBranch(home)) {
+      forgetBranch(workspaceId, repositoryId, designPath);
+      router.replace(pathname, { scroll: false });
+      return;
+    }
+
+    rememberBranch(workspaceId, repositoryId, designPath, branch);
+    router.replace(`${pathname}?branch=${encodeURIComponent(branch)}`, { scroll: false });
   };
 };
-
-export { IMPLIED as IMPLIED_BRANCH };

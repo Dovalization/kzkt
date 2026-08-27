@@ -14,6 +14,7 @@ vi.mock("@/app/designs/repository-actions", () => ({
 
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { toRepositoryId } from "@/workspace/repository";
+import { listBranches } from "@/workspace/storage/branches";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";
@@ -43,6 +44,7 @@ const HOME = {
   remote: {
     ...ADDRESS,
     branch: "main",
+    defaultBranch: "main",
     headSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     text: "",
   },
@@ -413,7 +415,7 @@ describe("when the remote has moved", () => {
     expect(store.getState().design.title).not.toBe("Theirs");
   });
 
-  it("does nothing on OPEN either, when the copy was left on a branch", async () => {
+  it("goes to the branch the address names, and leaves the local branch intact", async () => {
     const first = await bound();
     const remote = theirs(first.store);
     await first.binding.startBranch("sale-prep");
@@ -421,11 +423,20 @@ describe("when the remote has moved", () => {
     first.binding.stop();
 
     /*
-     * The same rule, at the moment it was actually broken. Reconciling on open
-     * runs before the first refresh, so reading the branch off the published
-     * snapshot gave the PAGE's value — and a copy sitting on a local branch had
-     * the default branch's files written over it and committed there. Found in
-     * a browser, not here: every other test starts on the branch the page names.
+     * **The address wins, and the local branch survives it.**
+     *
+     * This pinned the opposite until the branch became part of a design's
+     * address: a copy left on a local branch stayed there and `reconcile`
+     * silently did nothing, so the URL named one branch and the canvas drew
+     * another. `arriveAt` settles the branch first now.
+     *
+     * The property the original test was written for is unchanged and is the
+     * one that matters — the default branch's files are never written onto
+     * somebody's local branch. It is answered by checking out FIRST rather than
+     * by declining to act: `sale-prep` still exists, still holds its commit,
+     * and has none of the remote's bytes on it.
+     *
+     * A dirty tree is the case that still refuses — see `ensureOnBranch`.
      */
     const reopened = createDesignStore(
       createSeedDesign(() => crypto.randomUUID()),
@@ -446,8 +457,13 @@ describe("when the remote has moved", () => {
     );
     await binding.ready;
 
-    expect(seen.at(-1)?.branch).toBe("sale-prep");
-    expect(reopened.getState().design.title).not.toBe("Theirs");
+    expect(seen.at(-1)?.branch).toBe("main");
+    expect(await listBranches(first.home.workspaceId, first.home.repositoryId)).toContain(
+      "sale-prep",
+    );
+
+    // The local branch kept its own work and took none of the remote's.
+    await binding.switchTo("sale-prep");
     expect(
       await readFile(first.home.workspaceId, first.home.repositoryId, first.home.designPath),
     ).not.toContain("Theirs");
