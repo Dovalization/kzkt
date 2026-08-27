@@ -2,6 +2,7 @@
 
 import { CircleX, TriangleAlert } from "lucide-react";
 
+import { BranchNotice } from "@/components/canvas/branch-notice";
 import { CommitItem, GitControls } from "@/components/canvas/git-controls";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -72,6 +73,13 @@ export function StatusBar({ provenance }: StatusBarProps) {
       className="status-bar flex h-6 w-full shrink-0 items-center gap-1 border-t border-border bg-card px-2 text-xs"
       aria-label="Status"
     >
+      {/*
+        Renders nothing, and lives here because this is the one component that
+        is always mounted inside the repository binding — which is what it has
+        to read to know whether a branch the address named exists anywhere.
+      */}
+      <BranchNotice />
+
       <GitControls />
       <IssueCounts />
 

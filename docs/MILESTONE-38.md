@@ -279,6 +279,25 @@ checking out FIRST rather than by declining to act — and the test now pins the
 while `sale-prep` keeps its commit and takes none of the remote's bytes. Mutation-checked by
 removing `arriveAt`.
 
+### A local-only branch is a real place to be, and the server said otherwise
+
+**Switching to a branch made in this browser bounced straight back to the default**, with "no
+design on it". The address is resolved server-side, the server can only ask the provider, and a
+branch nobody has pushed is invisible to it — so the one thing the working copy is FOR was the
+one thing the resolution could not see.
+
+The fix is a division of labour rather than a special case. **The page reports what it could not
+read; the working copy turns that into a verdict.** `RemoteHome.unresolvedBranch` carries the
+name, the page reads the default's bytes so there is something to seed with, and `arriveAt` aims
+at what was asked for. Only when the working copy has no such branch either does it become
+`unknownBranch`, which is what the toast and the URL correction are built from.
+
+`BranchNotice` moved with it — from a server-rendered component the page decided to mount, to one
+that reads the binding. It is the same pair of effects and a different authority.
+
+**`branch` on `RemoteHome` therefore means "where the SEED came from"**, which is not always where
+the canvas ends up, and the field says so.
+
 ### Acceptance
 
 Six tests in `tests/workspace/branches.test.ts` over `ensureOnBranch` and the start point, two of

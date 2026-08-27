@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { BranchNotice } from "@/components/canvas/branch-notice";
 import { Workspace } from "@/components/canvas/workspace";
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
@@ -143,14 +142,20 @@ const reach = async (host: string, projectPath: string): Promise<Reached | undef
  * **A branch that has nothing falls back rather than 404s.** A link outliving
  * the branch it named is ordinary — merged, deleted, or the design moved off it
  * — and "this page could not be found" sends somebody looking for a page rather
- * than for a branch. The design is on the default branch, which is where a
- * stranger's link lands anyway; `missing` is what tells the client to say so.
+ * than for a branch.
  *
- * The two failures are one case on purpose. "No such branch" and "that branch
- * does not hold this design" have the same answer and the same fix, and asking
- * the provider which it was costs a round trip to word a toast differently.
+ * **`missing` is a report, not a verdict.** The server can only ask the
+ * provider, and a branch made in this browser and never pushed is invisible to
+ * it while being a perfectly real place to be. So this reads the default's
+ * bytes so there is something to seed with, hands the name over, and lets the
+ * working copy decide — it is the only thing that can tell a local branch from
+ * a link that outlived its branch.
  *
- * `undefined` means neither branch had it, which IS a 404.
+ * The two provider-side failures are one case on purpose. "No such branch" and
+ * "that branch does not hold this design" have the same answer and the same
+ * fix, and asking which costs a round trip to word a message differently.
+ *
+ * `undefined` means the DEFAULT branch had nothing either, which IS a 404.
  */
 const openAtBranch = async (
   where: {
@@ -230,50 +235,48 @@ export default async function DesignAddressPage({ params, searchParams }: Design
   const canCommit = head !== undefined;
 
   return (
-    <>
-      {missing !== undefined && <BranchNotice branch={missing} />}
-      <Workspace
-        account={<AccountPanel />}
-        readOnly={!canCommit}
-        scene={{
-          name: "design",
-          design: {
-            id: `${repository.gitProvider}:${repository.host}:${repository.projectPath}:${designPath}`,
-            design: opened.design,
-            workload: opened.workload,
-            ...(head === undefined
-              ? {}
-              : {
-                  repository: {
-                    // Computed here, because only a design WITH a remote has an
-                    // address to compute one from — a repository with no remote
-                    // was given its id when it was created.
-                    repositoryId: toRepositoryId(repository),
-                    workspaceId: session.user.id,
-                    designPath,
-                    author: {
-                      name: session.user.name ?? "KZKT user",
-                      email: session.user.email ?? "noreply@kzkt.dev",
-                    },
-                    remote: {
-                      gitProvider: repository.gitProvider,
-                      host: repository.host,
-                      projectPath: repository.projectPath,
-                      branch,
-                      defaultBranch,
-                      headSha: head,
-                      text: opened.text,
-                    },
+    <Workspace
+      account={<AccountPanel />}
+      readOnly={!canCommit}
+      scene={{
+        name: "design",
+        design: {
+          id: `${repository.gitProvider}:${repository.host}:${repository.projectPath}:${designPath}`,
+          design: opened.design,
+          workload: opened.workload,
+          ...(head === undefined
+            ? {}
+            : {
+                repository: {
+                  // Computed here, because only a design WITH a remote has an
+                  // address to compute one from — a repository with no remote
+                  // was given its id when it was created.
+                  repositoryId: toRepositoryId(repository),
+                  workspaceId: session.user.id,
+                  designPath,
+                  author: {
+                    name: session.user.name ?? "KZKT user",
+                    email: session.user.email ?? "noreply@kzkt.dev",
                   },
-                }),
-          },
-        }}
-        // The status bar's right-hand end, not the share slot it used to borrow:
-        // a repo-backed design has no share panel, and putting one node in
-        // another's prop made the header's layout the reason it worked.
-        provenance={<ProvenanceNote provenance={opened.provenance} />}
-      />
-    </>
+                  remote: {
+                    gitProvider: repository.gitProvider,
+                    host: repository.host,
+                    projectPath: repository.projectPath,
+                    branch,
+                    defaultBranch,
+                    ...(missing === undefined ? {} : { unresolvedBranch: missing }),
+                    headSha: head,
+                    text: opened.text,
+                  },
+                },
+              }),
+        },
+      }}
+      // The status bar's right-hand end, not the share slot it used to borrow:
+      // a repo-backed design has no share panel, and putting one node in
+      // another's prop made the header's layout the reason it worked.
+      provenance={<ProvenanceNote provenance={opened.provenance} />}
+    />
   );
 }
 

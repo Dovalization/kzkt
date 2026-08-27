@@ -8,11 +8,7 @@ import {
 } from "@/app/designs/repository-actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
-import {
-  type LocalRepositoryState,
-  type PushStatus,
-  toLocalRepositoryState,
-} from "@/workspace/local-repository-state";
+import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import {
   checkoutBranch,
   createBranch,
@@ -43,13 +39,18 @@ import {
   writeFile,
 } from "@/workspace/storage/working-tree";
 
+import { initialSnapshot } from "./repository-snapshot";
+
+import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { PushTarget } from "@/app/designs/repository-actions";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { CommitResult } from "@/git-provider/port";
 import type { PushResult } from "@/git-provider/push";
-import type { FileChange } from "@/workspace/status";
 import type { DesignStore } from "kzkt/design/store";
+
+export type { LocalRepositorySnapshot } from "./repository-snapshot";
+export { initialSnapshot } from "./repository-snapshot";
 
 /**
  * What binds a design on the board to the repository it lives in.
@@ -69,105 +70,6 @@ import type { DesignStore } from "kzkt/design/store";
  *
  * **There is no timer in this file, and the absence is the deliverable.**
  */
-
-/** Everything a caller draws, in one value. */
-export interface LocalRepositorySnapshot {
-  state: LocalRepositoryState;
-  /** What the working tree has that the last commit does not. */
-  changes: FileChange[];
-  /** Every branch this repository has. */
-  branches: string[];
-  /**
-   * The names the REMOTE has, so the panel can say which branches are
-   * local-only. Empty for a repository with no remote — nothing is out there,
-   * which is the honest answer rather than a missing one.
-   *
-   * It cannot be derived here: a working copy's list is its own refs, and the
-   * tracking ref a new branch inherits from its parent records "based on a
-   * commit the remote has", not "the remote has this branch".
-   */
-  remoteBranches: string[];
-  /** The one HEAD is on, which is where a commit lands. */
-  branch: string;
-  /**
-   * The commit HEAD points at, or `undefined` before the first one.
-   *
-   * **Published so a reader can tell when the log moved.** `refresh` already
-   * resolves it to decide whether anything is unpushed; nothing else on this
-   * snapshot changes reliably when a commit lands, which the Commits tab found
-   * the hard way — a repository opens `saved` and stays `saved`, so a panel
-   * keyed on `state` read an empty log once and never looked again.
-   */
-  head: string | undefined;
-  droppedOnRebase: number;
-  /**
-   * The remote commit the branch HEAD is on was last seen at.
-   *
-   * **The branch HEAD is on, not the one the page was rendered for.** The
-   * status bar names both side by side, so a sha about the default branch
-   * sitting beside `sale-prep-2026` is a contradiction a reader can see. The
-   * `openedAt`-scoped value survives as `basedOn()`, which is a different
-   * question — whether a refresh brought a head this client has not built on.
-   */
-  remoteSha: string;
-  /**
-   * Whether this repository has anywhere to push at all.
-   *
-   * **A repository with no remote is not a broken one**, and the difference
-   * matters on screen: `unpushed` reads "committed here, and nowhere else",
-   * which is a step on the way somewhere. With no remote there is no
-   * somewhere, and clearing this browser's storage takes the work with it. The
-   * workspace surface says it loudly for the same reason.
-   */
-  hasRemote: boolean;
-  /**
-   * Branches whose tree holds this design, for a copy sitting on one that does
-   * not.
-   *
-   * Empty in the ordinary case, and only computed when the design IS absent —
-   * `refresh` runs on every edit and asking this costs a tree walk per branch.
-   */
-  designOn: string[];
-  /**
-   * How many commits are here and nowhere else.
-   *
-   * A number rather than the boolean `unpushed` already implies, because a
-   * partial push is a real state: replay stops at the first refusal and the
-   * remote keeps the prefix, so "three of five are still here" is a different
-   * thing to know from "some of it is". `docs/MILESTONE-33.md`
-   */
-  unpushed: number;
-  /**
-   * Why the last push could not be made, in words somebody can read.
-   *
-   * Translated here rather than carried as a `CommitResult`, for the same
-   * reason `PushStatus` exists: a retry delay in milliseconds and a provider's
-   * reason string are the remote context's shape, and a component drawing a
-   * sentence should not be the thing that knows how to phrase either.
-   */
-  failure: string | undefined;
-}
-
-export const initialSnapshot = (
-  headSha: string,
-  branch: string,
-  hasRemote = true,
-): LocalRepositorySnapshot => ({
-  state: "saved",
-  branches: [branch],
-  remoteBranches: [],
-  branch,
-  // The working copy has not been opened yet, so there is no local commit to
-  // name. `headSha` beside it is the REMOTE's, which is a different fact.
-  head: undefined,
-  changes: [],
-  designOn: [],
-  droppedOnRebase: 0,
-  unpushed: 0,
-  hasRemote,
-  remoteSha: headSha,
-  failure: undefined,
-});
 
 export interface RepositoryBinding {
   stop(): void;
@@ -345,6 +247,7 @@ export const bindRepository = (
       changes: at.changes,
       branches: at.branches,
       remoteBranches: at.remoteBranches,
+      unknownBranch: at.unknownBranch,
       branch: at.branch,
       head: at.head,
       designOn: at.designOn,
@@ -728,10 +631,31 @@ export const bindRepository = (
    * told rather than left to notice.
    */
   const arriveAt = async (seen: RemoteState) => {
-    const arrival = await ensureOnBranch(workspaceId, repositoryId, openedAt);
+    /*
+     * The address's branch, which is not always the seed's.
+     *
+     * `openedAt` is where the BYTES came from. When the address named a branch
+     * the provider does not have, the page fell back to the default to have
+     * something to seed with and passed the name through — and a branch made
+     * here and never pushed is exactly that case while being a real place to
+     * be. So this aims at what was asked for, and the working copy answers.
+     */
+    const wanted = remote?.unresolvedBranch ?? openedAt;
+    const arrival = await ensureOnBranch(workspaceId, repositoryId, wanted);
     if (arrival === "moved" || arrival === "already") return;
 
     if (arrival === "missing") {
+      /*
+       * Nothing has it. Creating it would invent a branch out of a typo, so
+       * this reports instead and the canvas stays on the branch it seeded from
+       * — except when the address never named one, where a missing `openedAt`
+       * IS a branch this copy has not made yet and the seed is what fills it.
+       */
+      if (remote?.unresolvedBranch !== undefined) {
+        publish({ unknownBranch: wanted });
+        return;
+      }
+
       await createBranch(workspaceId, repositoryId, openedAt);
       await fastForward(workspaceId, repositoryId, openedAt, seen);
       return;

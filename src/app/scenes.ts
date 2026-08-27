@@ -123,6 +123,20 @@ export interface RemoteHome {
    * another. It also protected the wrong branch from deletion.
    */
   defaultBranch: string;
+  /**
+   * A branch the address named that the REMOTE does not have.
+   *
+   * **Set instead of treating the address as wrong**, because the server is not
+   * in a position to say so: a branch made in this browser and never pushed
+   * exists, holds a design, and is invisible to the provider. The page reads
+   * the default's bytes so there is something to seed with, and hands the name
+   * over — the working copy is the only thing that can tell "a local branch"
+   * from "a link that outlived its branch".
+   *
+   * `branch` above is therefore where the SEED came from, which is not always
+   * where the canvas ends up.
+   */
+  unresolvedBranch?: string | undefined;
   headSha: string;
   /**
    * The design file as the repository holds it, byte for byte.

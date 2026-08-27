@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toDesignName } from "kzkt/design/format/discover";
 import {
   ArrowDown,
-  ArrowUp,
   ChevronDown,
   CloudUpload,
   GitBranch,
@@ -125,7 +124,6 @@ interface GitSummaryProps {
   onDelete: (name: string) => void;
   state: LocalRepositoryState;
   failure: string | undefined;
-  hasRemote: boolean;
   /** Where it pushes, when it has somewhere — the header links to it. */
   remote: RemoteHome | undefined;
   /** The branches the remote has, so the list can mark the local-only ones. */
@@ -353,7 +351,6 @@ export function GitControls() {
           changes={changes}
           state={state}
           failure={failure}
-          hasRemote={hasRemote}
           remote={repository.home.remote}
           remoteBranches={remoteBranches}
           unpushed={unpushed}
@@ -400,7 +397,6 @@ function GitSummary({
   changes,
   state,
   failure,
-  hasRemote,
   remote,
   remoteBranches,
   unpushed,
@@ -513,7 +509,17 @@ function GitSummary({
           {branches.length > 1 ? (
             <Badge
               variant="outline"
-              className="cursor-pointer font-mono"
+              /*
+                Capped, not merely shrinkable.
+                
+                `min-w-0` alone lets the name grow until the row runs out and
+                only then truncates, so the actions sit in a different place
+                for every branch — and `w-80` is fixed, so a long enough name
+                pushed them off the panel entirely. A ceiling means the icons
+                are always in the same spot and the name is the only thing that
+                varies.
+              */
+              className="max-w-40 min-w-0 cursor-pointer font-mono"
               render={
                 <button
                   type="button"
@@ -523,38 +529,28 @@ function GitSummary({
                 />
               }
             >
-              <GitBranch aria-hidden data-icon="inline-start" />
-              {branch}
-              {changes.length > 0 && "*"}
+              <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
+              <span className="truncate">
+                {branch}
+                {changes.length > 0 && "*"}
+              </span>
               <ChevronDown
                 aria-hidden
                 data-icon="inline-end"
                 className={cn(
-                  "text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+                  "shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
                   isListOpen && "rotate-180",
                 )}
               />
             </Badge>
           ) : (
-            <Badge variant="outline" className="font-mono">
-              <GitBranch aria-hidden data-icon="inline-start" />
-              {branch}
-              {changes.length > 0 && "*"}
+            <Badge variant="outline" className="max-w-40 min-w-0 font-mono">
+              <GitBranch aria-hidden data-icon="inline-start" className="shrink-0" />
+              <span className="truncate">
+                {branch}
+                {changes.length > 0 && "*"}
+              </span>
             </Badge>
-          )}
-
-          {/*
-            `↑N` is on the status-bar item this hangs off as well, and it is
-            repeated here on purpose: the item says a number, and this says what
-            the number is about, beside the branch it counts commits on.
-          */}
-          {hasRemote && unpushed > 0 && (
-            <span
-              title={`${unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`} not pushed`}
-              className="font-mono text-muted-foreground"
-            >
-              ↑{unpushed}
-            </span>
           )}
 
           {/*
@@ -562,7 +558,7 @@ function GitSummary({
             than the row of labels they replaced, and one line is the whole
             panel when there is nothing to commit.
           */}
-          <span className="ml-auto flex items-center gap-0.5">
+          <span className="ml-auto flex shrink-0 items-center gap-0.5">
             {branchActions}
             {remoteActions}
           </span>
@@ -716,7 +712,16 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
       */}
       {hasRemote && unpushed > 0 && (
         <ActionRow
-          icon={<ArrowUp className="size-3.5" />}
+          /*
+            The same cloud Publish uses, and they never collide: Publish is
+            offered only without a remote and Push only with one, so the glyph
+            means "send this there" in both places rather than two things.
+
+            A size larger than the row's other icons, because it sits over the
+            count and has to read as the thing in front.
+          */
+          icon={<CloudUpload className="size-[1.125rem]" />}
+          count={unpushed}
           label={
             isPushing
               ? "Pushing…"
