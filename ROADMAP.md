@@ -1707,6 +1707,28 @@ designs for two people and telling both it was the default. A branch name is a p
 Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
 with no account.
 
+### Phase 39 — a conflict is two designs you can run
+
+**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.md`. The spine's next after
+38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
+refusal behind it is a thing somebody meets. Today that refusal is one sentence and no exit — it
+does not say what differs, whether the difference matters, or offer anything but giving up on
+agreeing.
+
+**The constraint was proved before the scope.** There is no merge base and there cannot be: the
+working copy's history is snapshots, a push REPLAYS commits through the provider API and mints new
+shas, so the two histories share no commit by construction. **So this is not a git merge and must
+not present itself as one** — no three-way, no markers, no `ours`/`theirs`, all of which name an
+ancestor that does not exist. Two complete designs instead, which is a comparison this app is
+unusually well equipped to make.
+
+**Four of the five pieces are already in the tree**, which is the argument for the shape rather
+than a coincidence: `readRemoteDesign` for their bytes, `diffDesigns` for what differs,
+`compareSolves` for what the difference DOES, and `store.rebase` — which already replays this
+client's edits onto a newer document and reports what dropped, has exactly one caller, and was
+built for a problem that no longer exists in that form. What is missing is a surface that shows
+two designs at once.
+
 ### Phase 38.5 — one panel for git, and a status bar that only reports
 
 **Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
