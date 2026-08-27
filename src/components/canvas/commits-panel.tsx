@@ -10,6 +10,7 @@ import { createSolveCache } from "kzkt/simulation/cache";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { type Commit, commits as readCommits } from "@/workspace/storage/history";
+import { readPushedShas, SNAPSHOT_AUTHOR_EMAIL } from "@/workspace/storage/working-copy";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./design-diff";
@@ -31,6 +32,18 @@ import type { Design } from "kzkt/design/design";
  * `docs/BROWSER-GIT.md` leaves open. Every entry is
  * `{ oid, message, author, timestamp }`, and a working copy that stopped being
  * a git repository would produce the same shape.
+ *
+ * **The sha shown is the REMOTE's, and only where there is one.** A local oid is
+ * not the sha that lands — push replays commits and the remote mints its own —
+ * and `docs/BROWSER-GIT.md` established by experiment that no reachable API can
+ * make the two equal: GitHub's JSON normalises away the timezone offset that
+ * git hashes, and its wire protocol sends no CORS headers. So a column of local
+ * oids was a column of identifiers that are wrong everywhere except here, in
+ * front of an audience equipped to notice.
+ *
+ * What replaces it is the pairing the provider answers a push with, which was
+ * being computed and discarded. A pushed commit names the sha GitHub actually
+ * has; an unpushed one names nothing, because it has not got one yet.
  *
  * **Solved as well as diffed.** A commit that says "scaled to 6" has already
  * told you what changed; what a reader wants next is what it DID, and this is
@@ -107,7 +120,9 @@ export function CommitsPanel() {
    * once where the log is fetched, so the ages are as of a read rather than as
    * of a paint, which is also the honest reading of them.
    */
-  const [log, setLog] = useState<{ entries: Commit[]; readAt: number } | undefined>(undefined);
+  const [log, setLog] = useState<
+    { entries: Commit[]; pushed: Map<string, string>; readAt: number } | undefined
+  >(undefined);
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [reading, setReading] = useState<Reading | undefined>(undefined);
 
@@ -132,9 +147,18 @@ export function CommitsPanel() {
     if (workspaceId === undefined || repositoryId === undefined) return;
 
     const live = { mounted: true };
-    void readCommits(workspaceId, repositoryId).then((found) => {
-      if (live.mounted) setLog({ entries: found, readAt: Date.now() });
-    });
+    void readCommits(workspaceId, repositoryId)
+      .then(async (found) => ({
+        found,
+        pushed: await readPushedShas(
+          workspaceId,
+          repositoryId,
+          found.map((entry) => entry.oid),
+        ),
+      }))
+      .then(({ found, pushed }) => {
+        if (live.mounted) setLog({ entries: found, pushed, readAt: Date.now() });
+      });
 
     return () => {
       live.mounted = false;
@@ -229,36 +253,72 @@ export function CommitsPanel() {
 
   return (
     <ul className="flex flex-col overflow-y-auto">
-      {log.entries.map((entry) => (
-        <li key={entry.oid} className="flex flex-col border-b border-border last:border-b-0">
-          <button
-            type="button"
-            onClick={() => {
-              select(entry.oid);
-            }}
-            aria-expanded={entry.oid === selected}
-            className="flex items-baseline gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <span className="min-w-0 flex-1 truncate text-sm">{toSubject(entry.message)}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{entry.author.name}</span>
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">
-              {sinceThen(entry.timestamp, log.readAt)}
-            </span>
-            <span className="shrink-0 font-mono text-xs text-muted-foreground-subtle">
-              {entry.oid.slice(0, 7)}
-            </span>
-          </button>
+      {log.entries.map((entry) => {
+        const isBase = isBaseCommit(entry);
+        const remoteSha = log.pushed.get(entry.oid);
 
-          {entry.oid === selected && (
-            <div className="px-3 pb-3">
-              <CommitReading reading={reading} solved={solved} />
-            </div>
-          )}
-        </li>
-      ))}
+        return (
+          <li key={entry.oid} className="flex flex-col border-b border-border last:border-b-0">
+            <button
+              type="button"
+              onClick={() => {
+                select(entry.oid);
+              }}
+              aria-expanded={entry.oid === selected}
+              className="flex items-baseline gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate text-sm",
+                  isBase && "text-muted-foreground italic",
+                )}
+              >
+                {isBase ? "Opened from the repository" : toSubject(entry.message)}
+              </span>
+
+              {/* No author on the base row: nobody wrote it. Naming one would
+                  attribute a commit to somebody who did not make it, which is
+                  the rule `SNAPSHOT_AUTHOR` exists to keep. */}
+              {!isBase && (
+                <span className="shrink-0 text-xs text-muted-foreground">{entry.author.name}</span>
+              )}
+
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {sinceThen(entry.timestamp, log.readAt)}
+              </span>
+
+              {/* The remote's sha, or nothing. Never the local oid — see the
+                  note at the top of this file. */}
+              <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground-subtle">
+                {remoteSha === undefined ? "" : remoteSha.slice(0, 7)}
+              </span>
+            </button>
+
+            {entry.oid === selected && (
+              <div className="px-3 pb-3">
+                <CommitReading reading={reading} solved={solved} />
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
+
+/**
+ * The one commit nobody wrote.
+ *
+ * `openWorkingCopy` writes a snapshot of what the remote held as the root of
+ * local history, because there is no way to obtain the remote's real objects
+ * — `docs/BROWSER-GIT.md` has the four checks that establish it. Listing it as
+ * a commit by `kzkt` puts something in a person's history that they did not do,
+ * and the message body already apologises for it in prose nobody reads.
+ *
+ * Identified by author rather than by position: a repository with NO remote has
+ * a real first commit at the same place, and that one is somebody's work.
+ */
+const isBaseCommit = (commit: Commit): boolean => commit.author.email === SNAPSHOT_AUTHOR_EMAIL;
 
 /** The file a commit holds, as a design — or nothing when it cannot be read. */
 const toDesign = (text: string | undefined): Design | undefined => {

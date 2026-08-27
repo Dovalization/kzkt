@@ -54,7 +54,9 @@ export interface RemoteFile {
  * would put a commit in their name that they did not make. Phase 29's rule —
  * a commit says the USER wrote it — is about commits the user writes.
  */
-const SNAPSHOT_AUTHOR = { name: "kzkt", email: "kzkt@localhost" };
+export const SNAPSHOT_AUTHOR_EMAIL = "kzkt@localhost";
+
+const SNAPSHOT_AUTHOR = { name: "kzkt", email: SNAPSHOT_AUTHOR_EMAIL };
 
 /** Where the remote-tracking ref for a branch lives. */
 const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
@@ -82,6 +84,22 @@ const remoteRef = (branch: string): string => `refs/remotes/origin/${branch}`;
  * object this repository does not hold never reaches `packObjects`.
  */
 const remoteShaRef = (branch: string): string => `refs/kzkt/remote/${branch}`;
+
+/**
+ * Where the sha a local commit BECAME on the remote is kept.
+ *
+ * Keyed by the local oid, which is a 40-character hex string and so a legal ref
+ * name component. Same namespace and same reason as `remoteShaRef` above: this
+ * holds an oid the repository does not have, and refs take the characters
+ * config silently refuses.
+ *
+ * **The pairing is computed on every push and was thrown away.** `writeCommit`
+ * answers with one `{ localOid, sha }` per commit that landed, and only the
+ * last was kept — as a branch's tracking pair. Keeping all of them is what lets
+ * a history say which commits exist on the remote, and under what name.
+ * `docs/BROWSER-GIT.md`
+ */
+const pushedShaRef = (localOid: string): string => `refs/kzkt/pushed/${localOid}`;
 
 /**
  * The remote's branch, as the server last read it.
@@ -274,6 +292,52 @@ export const readRemoteSha = async (
     dir: repositoryRoot(id),
     ref: remoteShaRef(branch),
   }).catch(() => undefined);
+};
+
+/**
+ * Record what a local commit became on the remote.
+ *
+ * **The one true sha this app can show.** A local oid is not the sha that
+ * lands — `push.ts` replays commits and the remote mints its own, and
+ * `docs/BROWSER-GIT.md` establishes that no reachable API lets the two be made
+ * equal. What IS knowable is the pairing, because the provider answers with it.
+ *
+ * Separate from `markPushed`, which records a BRANCH's tracking pair. This is
+ * per commit, and a push writes one of these for each.
+ */
+export const markCommitPushed = async (
+  workspaceId: string,
+  id: RepositoryId,
+  localOid: string,
+  remoteSha: string,
+): Promise<void> => {
+  await writeOid(workspaceId, id, pushedShaRef(localOid), remoteSha);
+};
+
+/**
+ * The remote shas of the commits given, keyed by local oid.
+ *
+ * Absent rather than `undefined` for a commit that has not been pushed, so a
+ * caller distinguishes "landed as X" from "landed nowhere" by presence. Reads
+ * are per commit and independent, so they go out together.
+ */
+export const readPushedShas = async (
+  workspaceId: string,
+  id: RepositoryId,
+  localOids: readonly string[],
+): Promise<Map<string, string>> => {
+  const { resolveRef } = await import("isomorphic-git");
+  const fs = workspaceFilesystem(workspaceId);
+  const dir = repositoryRoot(id);
+
+  const pairs = await Promise.all(
+    localOids.map(async (localOid) => {
+      const sha = await resolveRef({ fs, dir, ref: pushedShaRef(localOid) }).catch(() => undefined);
+      return sha === undefined ? undefined : ([localOid, sha] as const);
+    }),
+  );
+
+  return new Map(pairs.filter((pair) => pair !== undefined));
 };
 
 /**

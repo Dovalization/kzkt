@@ -20,6 +20,7 @@ import { commit, head } from "@/workspace/storage/history";
 import { countUnpushed, readUnpushed } from "@/workspace/storage/push";
 import {
   fastForward,
+  markCommitPushed,
   markPushed,
   openWorkingCopy,
   readRemoteBase,
@@ -605,6 +606,22 @@ export const bindRepository = (
     }
 
     const result = answer.data;
+
+    /*
+     * Every pair, not just the last, and the difference is what the Commits
+     * tab shows.
+     *
+     * `landed` is one `{ localOid, sha }` per commit the remote accepted. The
+     * last one is the branch's new tracking pair; ALL of them are the only
+     * true shas this app can name, because a local oid is not the sha that
+     * lands and no reachable API makes them equal. `docs/BROWSER-GIT.md`
+     */
+    await Promise.all(
+      result.landed.map(
+        async (each) => await markCommitPushed(workspaceId, repositoryId, each.localOid, each.sha),
+      ),
+    );
+
     const arrived = result.landed.at(-1);
     if (arrived) {
       await markPushed(workspaceId, repositoryId, target, arrived.localOid, arrived.sha);

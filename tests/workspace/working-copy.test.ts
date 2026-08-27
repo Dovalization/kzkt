@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
 import {
+  markCommitPushed,
   markPushed,
   openWorkingCopy,
+  readPushedShas,
   readRemoteBase,
   readRemoteSha,
 } from "@/workspace/storage/working-copy";
@@ -169,5 +171,59 @@ describe("opening a design that already has a working tree", () => {
      * discovered by the write being refused.
      */
     expect(await readRemoteSha(workspace, "designs", BRANCH)).toBe(REMOTE_SHA);
+  });
+});
+
+/**
+ * What a local commit became on the remote.
+ *
+ * **The only true sha this app can name.** A local oid is not the sha that
+ * lands — push replays commits and the remote mints its own — and
+ * `docs/BROWSER-GIT.md` established by experiment that no reachable API makes
+ * the two equal: GitHub's JSON normalises away the timezone offset git hashes,
+ * and its wire protocol sends no CORS headers. The pairing is knowable only
+ * because the provider answers a push with it.
+ */
+describe("the sha a commit landed under", () => {
+  it("comes back for a commit that was pushed", async () => {
+    const workspaceId = "pushed-shas";
+    await markCommitPushed(workspaceId, "repo", "a".repeat(40), "b".repeat(40));
+
+    const found = await readPushedShas(workspaceId, "repo", ["a".repeat(40)]);
+
+    expect(found.get("a".repeat(40))).toBe("b".repeat(40));
+  });
+
+  it("is ABSENT for one that was not, rather than undefined", async () => {
+    const workspaceId = "pushed-shas-absent";
+    await markCommitPushed(workspaceId, "repo", "a".repeat(40), "b".repeat(40));
+
+    const found = await readPushedShas(workspaceId, "repo", ["a".repeat(40), "c".repeat(40)]);
+
+    // Presence is what a caller reads: "landed as X" and "landed nowhere" are
+    // different facts, and the panel shows a sha for one and nothing for the
+    // other. `undefined` in the map would make them one case.
+    expect(found.has("c".repeat(40))).toBe(false);
+    expect(found.size).toBe(1);
+  });
+
+  it("keeps a pair per commit, not one per branch", async () => {
+    const workspaceId = "pushed-shas-many";
+    // A push lands several commits at once and answers with a pair for each.
+    // Keeping only the last is what this replaced — the branch's tracking pair
+    // is a different fact, recorded by `markPushed`.
+    await markCommitPushed(workspaceId, "repo", "1".repeat(40), "a".repeat(40));
+    await markCommitPushed(workspaceId, "repo", "2".repeat(40), "b".repeat(40));
+
+    const found = await readPushedShas(workspaceId, "repo", ["1".repeat(40), "2".repeat(40)]);
+
+    expect(found.get("1".repeat(40))).toBe("a".repeat(40));
+    expect(found.get("2".repeat(40))).toBe("b".repeat(40));
+  });
+
+  it("survives a repository that has no such ref at all", async () => {
+    const found = await readPushedShas("pushed-shas-none", "repo", ["a".repeat(40)]);
+
+    expect(found.size).toBe(0);
   });
 });
