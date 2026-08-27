@@ -167,14 +167,12 @@ export function GitControls() {
    * controlled.
    */
   const [isOpen, setIsOpen] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
   /*
    * The branch list, closed on every open.
    *
    * It expands the panel, and a panel that reopens taller than it was left is
-   * one that remembers a disclosure nobody asked it to remember. Reset in
-   * `onPinnedChange` rather than tracked here, since a hover peek is not an
-   * interaction that should collapse anything.
+   * one that remembers a disclosure nobody asked it to remember, so
+   * `onOpenChange` clears it on the way out.
    */
   const [isListOpen, setIsListOpen] = useState(false);
 
@@ -193,40 +191,26 @@ export function GitControls() {
    * pointer was still on the trigger, and a press Base UI answered with a
    * dismissal of its own.
    */
-  const onPeek = () => {
-    setIsOpen(true);
-  };
-
-  const onLeave = () => {
-    if (!isPinned) setIsOpen(false);
-  };
-
   /**
-   * A press keeps it up, so the panel can be used rather than only read.
+   * A press opens it, a press closes it, and hover does nothing.
    *
-   * It OPENS as well as pins, which the first version did not: pinning only
-   * recorded the intent and left `onMouseEnter` as the one thing that could
-   * open anything, so a press on a closed panel did nothing at all.
+   * **Hover-to-open was right for a panel you read and wrong for one you use.**
+   * It arrived when this was a two-depth thing — a summary on hover that grew
+   * on press — and outlived the depth: the panel is a branch list, a commit
+   * form and two dialogs now, and every one of them needs the pointer to travel
+   * from the trigger into the content. That crossing is a gap, the gap is a
+   * `mouseleave`, and the panel would only survive it if you had ALREADY
+   * pressed to pin. So it flickered, and the things inside it could not be
+   * reached without knowing to press first.
+   *
+   * `isPinned` went with it. One press, one state, and the two interaction bugs
+   * that lived in the old machine cannot recur: a press that closed the panel
+   * while the pointer was still on the trigger, and a press Base UI answered
+   * with a dismissal of its own.
    */
-  const onPinnedChange = () => {
-    if (isPinned) {
-      setIsPinned(false);
-      setIsOpen(false);
-      setIsListOpen(false);
-      return;
-    }
-
-    setIsPinned(true);
-    setIsOpen(true);
-  };
-
-  const onOpenChange = (open: boolean, details: { reason: string | undefined }) => {
-    if (open) return;
-    if (details.reason === "trigger-press" || details.reason === "trigger-hover") return;
-
-    setIsOpen(false);
-    setIsPinned(false);
-    setIsListOpen(false);
+  const onOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) setIsListOpen(false);
   };
 
   const toAddress = useBranchAddress();
@@ -234,7 +218,7 @@ export function GitControls() {
   /** A commit lands and the panel has said what it was for. */
   const onCommitted = () => {
     setIsOpen(false);
-    setIsPinned(false);
+    setIsListOpen(false);
   };
 
   if (!repository) return null;
@@ -313,11 +297,6 @@ export function GitControls() {
               isOpen && "bg-accent ring-1 ring-foreground/15",
             )}
             aria-label={`${LABEL[state]} — ${branch}`}
-            onClick={onPinnedChange}
-            onMouseEnter={onPeek}
-            onMouseLeave={onLeave}
-            onFocus={onPeek}
-            onBlur={onLeave}
           />
         }
       >

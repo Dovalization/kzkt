@@ -119,25 +119,28 @@ export function BranchList({
                     : `Switch to ${each}`
               }
               className={cn(
-                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center rounded-sm px-1.5 py-1 font-mono text-2xs focus-visible:ring-inset disabled:cursor-default",
+                "focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 font-mono text-2xs focus-visible:ring-inset disabled:cursor-default",
                 isCurrent
                   ? "bg-accent text-foreground disabled:hover:bg-accent"
                   : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
               )}
             >
-              <span className="truncate">{each}</span>
-
               {/*
-                Where the branch lives, as a mark rather than a word.
+                Where the branch lives, as a mark rather than a word, and
+                BEFORE the name.
 
-                **Both states get one, which is a change from marking only the
-                local ones.** The absence of a mark reads as "not loaded yet"
-                as easily as "on the remote", and the cost of saying it twice
-                is one glyph in a column that was already reserved. The disc is
-                the same one the header uses for `Local only`, so it means one
-                thing in both places; the cloud is the same one Publish uses.
+                Trailing, it sat at the end of a truncating name, so its
+                position moved with every row and it read as punctuation on the
+                name rather than a fact about it. Leading, the marks line up in
+                a column of their own and the eye reads down them.
 
-                Absent entirely for a repository with no remote — there, every
+                **Both states get one, not just the local ones.** An absent mark
+                reads as "not loaded yet" as easily as "on the remote", and the
+                column costs the same either way. The disc is the header's own
+                `Local only` glyph so it means one thing in both places; the
+                cloud is the one Publish and the sync use.
+
+                Absent entirely for a repository with no remote — there every
                 branch is local, and a column repeating it says nothing the
                 header has not.
               */}
@@ -149,7 +152,7 @@ export function BranchList({
                       : `${each} is in this browser only. Pushing it puts it on ${remote}.`
                   }
                   aria-label={onRemote.includes(each) ? "on the remote" : "local only"}
-                  className="ml-auto flex shrink-0 items-center pl-2 text-muted-foreground-subtle"
+                  className="flex shrink-0 items-center text-muted-foreground-subtle"
                 >
                   {onRemote.includes(each) ? (
                     <Cloud aria-hidden className="size-3" />
@@ -158,6 +161,7 @@ export function BranchList({
                   )}
                 </span>
               )}
+              <span className="truncate">{each}</span>
             </button>
 
             {/*

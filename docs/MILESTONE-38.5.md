@@ -200,8 +200,16 @@ has become the only door a second time and the same growth follows.
 
 #### The panel's shape, and four things that were tried and are not there
 
-**One panel, not two depths.** Hover and press open the SAME popover — hover to read, press to
-pin. A compact-on-hover version that grew on press was built and removed once the actions moved
+**Press to open, and hover does nothing.** Hover-to-open was right for a panel you READ and wrong
+for one you use. It arrived when this had two depths — a summary on hover that grew on press —
+and outlived them: the panel is a branch list, a commit form and two dialogs now, and every one
+of those needs the pointer to travel from the trigger into the content. That crossing is a gap,
+the gap is a `mouseleave`, and the panel only survived it if you had already pressed to pin. So
+it flickered, and the things inside could not be reached without knowing to press first. `isPinned`
+went with it: one press, one state.
+
+**One panel, not two depths.** The two depths are what hover and press used to distinguish —
+hover to read, press to pin. A compact-on-hover version that grew on press was built and removed once the actions moved
 behind icons: what the expansion revealed was three full-width buttons, and a line of icons needs
 no revealing. That also retired the state machine the two depths needed, which is where both
 interaction bugs lived — a press that closed the panel while the pointer was still on the
