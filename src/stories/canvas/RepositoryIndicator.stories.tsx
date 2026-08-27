@@ -1,4 +1,4 @@
-import { expect, userEvent } from "storybook/test";
+import { expect } from "storybook/test";
 
 import { RepositoryIndicator } from "@/components/canvas/repository-indicator";
 
@@ -50,33 +50,30 @@ type Story = StoryObj<typeof meta>;
  */
 export const Saved: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: /pushed — main/i })).toBeVisible();
+    await expect(canvas.getByLabelText(/pushed — main/i)).toBeVisible();
   },
 };
 
 /**
- * Committing, which is the only way a commit happens.
+ * Nothing here writes, and that is the assertion.
  *
- * Phase 31 called this a checkpoint because it was the escape hatch from a
- * thirty-second debounce — a way to say "make this durable" without waiting.
- * With a working tree there is nothing to escape: saving already happened, and
- * this is somebody deciding the work has a name.
+ * **This story used to open a popover and commit from it.** Every control was
+ * behind a status-bar item, which is why the component reached 641 lines: a
+ * status bar is where a control goes when there is nowhere else. Phase 38.5
+ * gave uncommitted work a tab and the controls went with it, including the push
+ * the `↑N` mark used to perform. `docs/MILESTONE-38.5.md`
  *
- * The message is drafted from the command log rather than blank — possible only
- * because commands are semantic, which is what Phase 15 bought and Phase 16
- * persisted. A tool whose undo stack was snapshots would have nothing to write
- * here but a timestamp.
+ * A mark that is a `<span>` rather than a `<button>` is the mechanical version
+ * of that, and `StatusItem` already drew the distinction — it renders one or
+ * the other depending on whether it was given an `onClick`.
  */
-export const Committing: Story = {
-  play: async ({ canvas, canvasElement }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /pushed — main/i }));
+export const NothingHereWrites: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByLabelText(/pushed — main/i)).toBeVisible();
 
-    const owner = canvasElement.ownerDocument.body;
-    await expect(owner).toHaveTextContent(/Commit/);
-    // The branch is named in the panel as well as the control: "committed
-    // where" is the question somebody has the moment they notice this is not
-    // a database.
-    await expect(owner).toHaveTextContent(/main/);
+    // Not a queryByRole on one name: the claim is about the whole component,
+    // and a control added later would slip past a check for a specific one.
+    await expect(canvas.queryAllByRole("button")).toHaveLength(0);
   },
 };
 

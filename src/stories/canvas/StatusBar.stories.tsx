@@ -1,4 +1,4 @@
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { StatusBar } from "@/components/canvas/status-bar";
@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>;
 export const Clean: Story = {
   decorators: [inWorkspace("story-status-clean")],
   play: async ({ canvas }) => {
-    const branch = await canvas.findByRole("button", { name: /pushed — main/i });
+    const branch = await canvas.findByLabelText(/pushed — main/i);
 
     // No `*`: the tree is the last commit. The seed derives the file from the
     // fixture, so a working copy opens clean rather than showing a diff nobody
@@ -81,7 +81,7 @@ export const Clean: Story = {
 export const Uncommitted: Story = {
   decorators: [inWorkspace("story-status-uncommitted")],
   play: async ({ canvas }) => {
-    const branch = await canvas.findByRole("button", { name: /— main$/i });
+    const branch = await canvas.findByLabelText(/— main$/i);
     await editUntilDirty(branch);
     expect(branch).toHaveTextContent(/^main\*$/);
 
@@ -89,53 +89,7 @@ export const Uncommitted: Story = {
     // A half-created repository also shows a dirty tree, so a  on its own
     // would pass for the wrong reason — which is what it did until `Buffer`
     // reached this bundler.
-    expect(canvas.queryByRole("button", { name: /cannot reach/i })).toBeNull();
-  },
-};
-
-/**
- * A commit that has not reached the remote, and the control that retries it.
- *
- * **The state that had no action attached to it before.** `commit` was the only
- * caller of the write path and it returns early when there is nothing to
- * commit, so a push that failed could be retried only by inventing an edit.
- * Storybook has no provider behind the Server Action, so every push fails here
- * — which is exactly the situation this mark exists for.
- */
-export const Unpushed: Story = {
-  decorators: [inWorkspace("story-status-unpushed")],
-  play: async ({ canvas, canvasElement }) => {
-    const branch = await canvas.findByRole("button", { name: /— main$/i });
-    await editUntilDirty(branch);
-
-    // The popover is portalled, so it is outside `canvas` — queried on the
-    // document instead, by the name a person would read.
-    await userEvent.click(branch);
-    const owner = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await owner.findByRole("button", { name: /^commit$/i }));
-
-    /*
-     * The commit is local and real; only the push failed. Two items, because
-     * they are two facts: `↑ 1` is how much is stranded, and the words beside
-     * it are why. Pressing the count sends it again with no edit in between,
-     * which is the thing that had no control at all before.
-     */
-    await waitFor(
-      () => {
-        expect(canvas.getByRole("button", { name: /push 1 commit/i })).toBeVisible();
-      },
-      { timeout: 8000 },
-    );
-
-    // And the reason beside it, which is a separate item because it answers a
-    // separate question. Storybook has no provider behind the Server Action,
-    // so what a real one would say is a network sentence; here it is whatever
-    // the absent one said.
-    await waitFor(() => {
-      // Anchored: the branch item's own accessible name carries the state
-      // word too, so an unanchored match finds both.
-      expect(canvas.getByRole("button", { name: /^cannot reach the repository$/i })).toBeVisible();
-    });
+    expect(canvas.queryByLabelText(/cannot reach/i)).toBeNull();
   },
 };
 
@@ -154,19 +108,13 @@ export const NoRemote: Story = {
       className: "w-full border border-border",
     }),
   ],
-  play: async ({ canvas, canvasElement }) => {
-    const branch = await canvas.findByRole("button", { name: /— main$/i });
+  play: async ({ canvas }) => {
+    await canvas.findByLabelText(/— main$/i);
     expect(canvas.getByText("No remote")).toBeVisible();
 
-    await userEvent.click(branch);
-    const owner = within(canvasElement.ownerDocument.body);
-
-    // The control that would do nothing is not offered; the one that gives the
-    // commits somewhere to go is.
-    await expect(
-      await owner.findByRole("button", { name: /publish to a repository/i }),
-    ).toBeVisible();
-    expect(owner.queryByRole("button", { name: /^push /i })).toBeNull();
+    // What it OFFERS instead is the Changes tab's, and asserted there: the bar
+    // reports, and since Phase 38.5 that is the whole of what it does.
+    expect(canvas.queryByRole("button", { name: /^push /i })).toBeNull();
   },
 };
 

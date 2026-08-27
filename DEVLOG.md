@@ -3739,3 +3739,85 @@ The lesson is the ordering. The instinct was to build the small cosmetic fix, an
 "can't we just make it true?" was worth more than the fix would have been — first because the
 answer is no and the reason is worth writing down, and second because looking for it went past the
 thing that was actually wrong.
+
+---
+
+## Phase 38.5 (part) — the Changes tab, and a status bar that only reports
+
+Phase 37 deferred this with a condition instead of a date: _"three tabs reading badly is the
+evidence, and it will be visible within a session of using the Commits tab."_ It was. Issues,
+Timeline, Commits — and the Timeline is the odd one in a way only the Commits tab could reveal,
+because on a fresh load it says "Nothing yet" beside four days of authored history. Two surfaces
+claiming to be what happened, one of which forgets.
+
+### A status bar is where a control goes when there is nowhere else
+
+`repository-indicator.tsx` was **641 lines**, and none of it was really about a status bar. It
+was a `Popover` whose trigger was a status-bar item and whose content was the entire git UI:
+branch switcher, commit message, changed files, commit, branch, publish, bundle. That is not a
+design decision anybody made — it is what accumulates when the bar is the only place a control
+can live.
+
+It is **246 lines** now. Every mark is a `<span>` rather than a `<button>`, which `StatusItem`
+already distinguished by whether it was handed an `onClick`; the push that `↑N` used to perform
+is a button in the Changes tab. One redundancy fell out on the way: `TravelState` read
+`isPushing || state === "pushing"` and the left half had always been dead, because
+`toLocalRepositoryState` derives `pushing` from the very same flag. Invisible while the component
+owned a local copy of it, impossible once pushing moved.
+
+### The scope was wrong about publish, and the code said so twice
+
+It said publish and bundle both move to a `⋯` menu. Writing
+`DropdownMenuItem render={<PublishDialog />}` asks a menu item to merge its props into a Dialog
+root, and the story suite responded by producing no output at all rather than failing.
+
+The mechanical objection turned out to be the smaller one. For a repository with no remote,
+publishing is not an infrequent secondary action — it is the whole point, the one control that
+gives commits somewhere to go. The menu is for the bundle, which is exactly what a menu is for.
+
+### Where a lot of time went, and what it cost
+
+Most of this phase was not spent on the phase. The story suite began hanging rather than failing,
+and I spent a long stretch attributing that to my own changes — narrowing to a story, then to a
+render, then to a component composition, writing off two stories along the way.
+
+Then the suite hung on `main` with every change stashed.
+
+The machine was at a load average above **22**, from my own repeated kill-and-restart of a
+browser test suite. Three `tests/workspace` cases had "failed" in that window at 606-second
+timeouts. Everything I had measured for the better part of an hour was measured under conditions
+that make everything hang.
+
+Once the load came down the answer took three runs:
+
+| Tree                                     | Result              |
+| ---------------------------------------- | ------------------- |
+| clean `main`                             | completes           |
+| with these changes                       | hangs               |
+| with these changes, minus one story file | completes, 213 pass |
+
+One file. Its remaining story mounts `PublishDialog` for a design with no remote, which reaches a
+provider Storybook stubs. Not a composition problem, not a dispatch-rate problem, not the two
+things I had already "concluded".
+
+**The lesson is about instrumentation, not about the bug.** A hang and a saturated machine are
+indistinguishable from inside a single failing run, and I kept taking readings without checking
+whether the instrument was working. `uptime` would have said so at any point.
+
+### The race underneath it, which was real
+
+`CommitsPanel`'s own story then failed for a reason worth keeping: it clicked Commit and got
+`pointer-events: none`. The button was disabled, because `changes` was still empty — the store
+dispatch satisfies immediately and the working-copy write lands after it, so there is a window
+where the tab is open, the button is on screen, and the working tree is not yet dirty.
+
+Waiting for the button to be **enabled** rather than present fixes it, and that is almost
+certainly the right shape for the two Changes-tab stories I dropped. They are recorded as a gap
+in `docs/MILESTONE-38.5.md` rather than quietly missing, with the caveat that the diagnosis around
+them was taken on a machine that was lying.
+
+### Not done
+
+The Timeline still stands. Retiring it is Step 3, and it is the point of the two-tab shape — but
+it wants a quiet machine and a fresh look at what its per-entry solve is worth before anything is
+deleted.

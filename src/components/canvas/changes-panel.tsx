@@ -231,9 +231,28 @@ export function ChangesPanel() {
         </Button>
 
         {/*
-          Publish and bundle are neither frequent nor primary, and both were
-          full-width buttons in a popover with a paragraph under each. A menu is
-          what they are. `docs/MILESTONE-38.5.md`
+          Publish stays a control rather than joining the menu, and it is not a
+          layout preference.
+
+          **A `DropdownMenuItem render={<PublishDialog />}` hangs.** A menu item
+          merges its props into whatever it is given, and what it was given is a
+          Dialog root — the story suite stopped producing output at all rather
+          than failing, which is how this was found. It is also the wrong shape:
+          for a repository with no remote, publishing is THE action, and the
+          menu is for things that are neither frequent nor primary.
+        */}
+        {!hasRemote && (
+          <PublishDialog
+            workspaceId={repository.home.workspaceId}
+            repositoryId={repository.home.repositoryId}
+            design={toDesignName(repository.home.designPath)}
+          />
+        )}
+
+        {/*
+          The bundle is exactly what a menu is for: an escape hatch somebody
+          reaches for rarely, which was a full-width button with a paragraph
+          under it. `docs/MILESTONE-38.5.md`
         */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -244,17 +263,6 @@ export function ChangesPanel() {
             }
           />
           <DropdownMenuContent align="start" className="min-w-44">
-            {!hasRemote && (
-              <DropdownMenuItem
-                render={
-                  <PublishDialog
-                    workspaceId={repository.home.workspaceId}
-                    repositoryId={repository.home.repositoryId}
-                    design={toDesignName(repository.home.designPath)}
-                  />
-                }
-              />
-            )}
             <DropdownMenuItem onClick={onDownloadBundle}>Download bundle</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -2,7 +2,6 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CommitsPanel } from "@/components/canvas/commits-panel";
-import { StatusBar } from "@/components/canvas/status-bar";
 import { commits } from "@/workspace/storage/history";
 import { markCommitPushed, openWorkingCopy } from "@/workspace/storage/working-copy";
 
@@ -121,20 +120,14 @@ export const TheFirstCommitHasNothingBeforeIt: Story = {
  */
 export const ACommitSaysWhatItDid: Story = {
   decorators: [inWorkspace("story-commits-made")],
-  // Both, because this drives the commit through the status bar's own control
-  // rather than through the store — the same path a person takes.
-  render: () => (
-    <>
-      <BottomPanel />
-      <StatusBar />
-    </>
-  ),
-  play: async ({ canvas, canvasElement }) => {
+  render: () => <BottomPanel />,
+  play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
     await canvas.findByRole("button", { name: /opened from the repository/i }, { timeout: 8000 });
 
-    // Edit until the working tree is dirty, then commit through the status
-    // bar's own control — the same path a person takes.
+    // Edit until the working tree is dirty, then commit through the Changes
+    // tab — the same path a person takes. It was the status bar's popover
+    // until Phase 38.5 moved every control off the bar.
     await waitFor(
       () => {
         const store = window.designStore;
@@ -147,9 +140,24 @@ export const ACommitSaysWhatItDid: Story = {
       { timeout: 8000 },
     );
 
-    const owner = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await canvas.findByRole("button", { name: /— main/i }));
-    await userEvent.click(await owner.findByRole("button", { name: /^commit$/i }));
+    await userEvent.click(await canvas.findByRole("tab", { name: /changes/i }));
+
+    /*
+     * Wait for Commit to be ENABLED, not merely present.
+     *
+     * The dispatch above satisfies the store immediately and the working copy
+     * write lands after it, so there is a window where the tab is open, the
+     * button is there, and `changes` is still empty — which is exactly when it
+     * is disabled. Clicking then fails on `pointer-events: none` rather than
+     * on anything a reader would recognise as a race.
+     */
+    const commit = await canvas.findByRole("button", { name: /^commit$/i });
+    await waitFor(() => {
+      expect(commit).toBeEnabled();
+    });
+
+    await userEvent.click(commit);
+    await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
 
     /*
      * The commit lands locally even though the push fails — Storybook has no
