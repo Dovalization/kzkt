@@ -461,6 +461,14 @@ Local history is rooted in a synthetic commit the remote has never seen. A paren
 while that root is a fiction no descendant's sha can match. Making it real requires objects the
 browser cannot obtain. **The sha cannot be made true within this architecture.**
 
+> **Falsified 2026-08-27 — the clause, not the measurement. `docs/REAL-GIT.md`.** Everything above
+> reproduces exactly: smart-HTTP still serves no `access-control-*`, so a browser still cannot
+> read it directly. What went stale is "within this architecture". The objection below was that a
+> proxy "is a server… and Phase 36 deleted every server this project had" — Phase 36 deleted the
+> DATABASE, and Next is already in the path of every repository-backed design read. Measured: a
+> ~60-line route handler, and `isomorphic-git` clones the real repository into IndexedDB in
+> **1068 ms** with `main` at GitHub's own sha. Undecided, and re-opened at a gate.
+
 That strengthens the decision rather than reopening it: "keep it, retire the fiction" is not a
 preference, it is the only available answer.
 
