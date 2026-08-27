@@ -8,8 +8,16 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const pushCommits = vi.fn();
+/*
+ * Both actions, because the binding calls both — and a missing export here is
+ * not a compile error, it is a synchronous throw at the call site that Vitest
+ * reports as an unhandled rejection rather than a failure. `deleteRemoteBranch`
+ * has no test of its own yet and is stubbed to the shape a caller expects.
+ */
 vi.mock("@/app/designs/repository-actions", () => ({
   pushCommits: (...args: unknown[]) => pushCommits(...args),
+  listRemoteBranches: async () => ({ success: true, data: [] }),
+  deleteRemoteBranch: async () => ({ success: true, data: { kind: "absent" } }),
 }));
 
 import { bindRepository } from "@/components/canvas/repository-binding";

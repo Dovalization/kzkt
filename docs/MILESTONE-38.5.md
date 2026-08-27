@@ -337,6 +337,37 @@ while it was still disabled — `DestructiveDialog` wants the repository id type
 `docs/MILESTONE-38.5.md` already records about the story suite: a failure observed through a
 harness is a claim about the harness until it is checked.
 
+#### Deleting reaches the remote, and the panel says where a branch lives
+
+**A local delete left the branch on the server**, which the dialog then described
+inaccurately: it warned that the branch would go from `github.com` for branches the server had
+never heard of. Deleting now removes the remote branch too, and the panel marks which is which.
+
+**Where a branch lives cannot be derived here.** A working copy's branch list is its own refs,
+and the tracking ref a new branch inherits from its parent records "based on a commit the remote
+has", not "the remote has this branch" — so a branch nobody has pushed looked identical to one
+everybody has. `listBranches` joins the port for that one reason, and every row carries a mark:
+a cloud for what the remote holds, the header's own disc for what is in this browser only.
+
+**Both states are marked, not just the local one.** An absent mark reads as "not loaded yet" as
+easily as "on the remote", and the column was already reserved by the one being marked.
+
+**The remote goes first, so a refusal leaves both sides intact.** The other order leaves a branch
+on the server with no local ref naming it, which is the state nobody can act on from here. And
+the network is skipped entirely for a branch the remote does not have — `absent` already made the
+round trip harmless, but tidying up local work should not depend on being online.
+
+**One defect fell out of building it, and its shape is the lesson.** `refreshRemoteBranches` sat
+between the two deletes so the dialog's warning would be current. It is a DISPLAY read, and when
+it threw it rejected `dropBranch` before the local half ran: the branch went from the server,
+stayed in the browser, and the toast said the delete had failed. Half of a destructive action,
+reported as none of it. It is last and unawaited now, and wrapped in `try` rather than `.catch`
+— a Server Action can fail at the CALL rather than in the promise, and `.catch` never sees that
+one. That surfaced as thirty-four unhandled rejections in the suite rather than a failing test.
+
+**Known gap:** the picker lists LOCAL branches, so a branch that exists only on the remote does
+not appear at all — it cannot be checked out or deleted from here.
+
 ## What this is not
 
 **Not a redesign of the canvas.** The bottom panel, its tabs and the status bar's marks are

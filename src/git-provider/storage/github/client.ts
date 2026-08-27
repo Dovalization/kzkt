@@ -42,10 +42,15 @@ export interface GitHubClient {
    * arithmetic is per request rather than per commit because an atomic
    * three-file commit is three of these.
    */
+  /**
+   * `body` is optional because `DELETE` carries none — GitHub rejects a
+   * `Content-Type: application/json` with no body on some endpoints, so the
+   * header goes with it.
+   */
   send(
-    method: "POST" | "PATCH" | "PUT",
+    method: "POST" | "PATCH" | "PUT" | "DELETE",
     path: string,
-    body: unknown,
+    body?: unknown,
   ): Promise<GitHubResult<unknown>>;
   /**
    * Follows `Link: rel="next"` to the end. Every page is a fresh request.
@@ -150,11 +155,11 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         headers: {
           Authorization: `Bearer ${options.accessToken}`,
           Accept: "application/vnd.github+json",
-          "Content-Type": "application/json",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           "X-GitHub-Api-Version": API_VERSION,
           "User-Agent": USER_AGENT,
         },
-        body: JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         cache: "no-store",
       });
 

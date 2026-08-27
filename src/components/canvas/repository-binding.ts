@@ -1,7 +1,11 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
-import { pushCommits } from "@/app/designs/repository-actions";
+import {
+  deleteRemoteBranch,
+  listRemoteBranches,
+  pushCommits,
+} from "@/app/designs/repository-actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
 import {
@@ -73,6 +77,16 @@ export interface LocalRepositorySnapshot {
   changes: FileChange[];
   /** Every branch this repository has. */
   branches: string[];
+  /**
+   * The names the REMOTE has, so the panel can say which branches are
+   * local-only. Empty for a repository with no remote — nothing is out there,
+   * which is the honest answer rather than a missing one.
+   *
+   * It cannot be derived here: a working copy's list is its own refs, and the
+   * tracking ref a new branch inherits from its parent records "based on a
+   * commit the remote has", not "the remote has this branch".
+   */
+  remoteBranches: string[];
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
   /**
@@ -141,6 +155,7 @@ export const initialSnapshot = (
 ): LocalRepositorySnapshot => ({
   state: "saved",
   branches: [branch],
+  remoteBranches: [],
   branch,
   // The working copy has not been opened yet, so there is no local commit to
   // name. `headSha` beside it is the REMOTE's, which is a different fact.
@@ -329,6 +344,7 @@ export const bindRepository = (
       }),
       changes: at.changes,
       branches: at.branches,
+      remoteBranches: at.remoteBranches,
       branch: at.branch,
       head: at.head,
       designOn: at.designOn,
@@ -517,6 +533,10 @@ export const bindRepository = (
         await reconcile(seed);
       }
 
+      // Not awaited: the panel is usable without it, and a slow provider should
+      // not hold the board. It publishes when it lands.
+      void refreshRemoteBranches();
+
       /*
        * The parent for the next push comes off the REPOSITORY, not off the page.
        *
@@ -662,6 +682,10 @@ export const bindRepository = (
       ...(arrived && target === openedAt ? { basedOn: arrived.sha } : {}),
     });
     await refresh();
+
+    // A push is how a local branch stops being local, so the list the panel
+    // marks from has to be re-read here as well as after a delete.
+    if (result.kind === "pushed") void refreshRemoteBranches();
   };
 
   /**
@@ -716,6 +740,53 @@ export const bindRepository = (
     publish({
       failure: `This copy has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
     });
+  };
+
+  /**
+   * Ask the remote which branches it has, and publish it.
+   *
+   * Run on open and after anything that CHANGES the remote's branches — a
+   * delete, and a push that creates one. A stale list marks a branch local that
+   * is not, or offers to delete one that is already gone, and both of those are
+   * wrong in the direction that matters: the delete dialog's warning is built
+   * from this.
+   *
+   * A failure leaves the previous answer rather than emptying it. "Could not
+   * read" rendered as "all of these are local-only" would be the same
+   * conflation the port refuses one layer down.
+   */
+  const refreshRemoteBranches = async () => {
+    if (remote === undefined) return;
+
+    const target: PushTarget = {
+      gitProvider: remote.gitProvider,
+      host: remote.host,
+      projectPath: remote.projectPath,
+      branch: openedAt,
+    };
+    /*
+     * Swallowed, and that is the whole point of it being separate.
+     *
+     * This is a DISPLAY refresh — it decides whether a branch is labelled
+     * `local`. Letting it throw put it between the remote delete and the local
+     * one, where a failed action rejected `dropBranch` before the local half
+     * ran: the branch went from the server, stayed in the browser, and the
+     * toast said the delete had failed. A cosmetic read must never be able to
+     * abort the operation it decorates.
+     */
+    /*
+     * `try` rather than `.catch`, because the throw is not always from the
+     * promise: a Server Action can fail at the CALL — a stale action id after a
+     * deploy, or a missing export under a test mock — and `.catch` never sees
+     * that one. Found as thirty-four unhandled rejections rather than a failing
+     * test, which is the shape of an error nothing is watching.
+     */
+    try {
+      const answer = await listRemoteBranches(target);
+      if (answer.success) publish({ remoteBranches: answer.data });
+    } catch {
+      return;
+    }
   };
 
   const reconcile = async (seen: RemoteState) => {
@@ -833,6 +904,47 @@ export const bindRepository = (
 
     dropBranch: async (name: string) => {
       await ready;
+
+      /*
+       * **The remote goes first, so a refusal leaves both sides intact.**
+       *
+       * The other order looks safer and is not: deleting locally and then
+       * failing on the remote leaves a branch on the server with no local ref
+       * naming it, which is the state nobody can act on from here. Failing
+       * first costs a round trip and changes nothing.
+       *
+       * **Asked only for a branch the remote actually has.** `absent` already
+       * made the round trip harmless, so this is not about correctness — it is
+       * that deleting a purely local branch should not depend on the network at
+       * all. Tidying up local work on a plane is the case, and the common one.
+       */
+      if (remote !== undefined && at.remoteBranches.includes(name)) {
+        /*
+         * Annotated, because the action's parameter is `unknown` on purpose —
+         * a client is not a trust boundary, so it re-parses whatever arrives.
+         * That leaves the CALLER as the only place a missing field can be a
+         * compile error rather than a refusal at runtime, and this call shipped
+         * without `gitProvider` for exactly that reason: it type-checked, and
+         * the panel answered `That is not a repository path`.
+         */
+        const target: PushTarget = {
+          gitProvider: remote.gitProvider,
+          host: remote.host,
+          projectPath: remote.projectPath,
+          branch: name,
+        };
+        const sent = await deleteRemoteBranch(target);
+
+        if (!sent.success) {
+          publish({ failure: sent.message });
+          return false;
+        }
+        if (sent.data.kind === "refused" || sent.data.kind === "failed") {
+          publish({ failure: sent.data.reason });
+          return false;
+        }
+      }
+
       /*
        * The answer comes out sideways rather than through `enqueue`, which
        * returns `void` because it is a chain every write shares — a queue that
@@ -849,6 +961,12 @@ export const bindRepository = (
         outcome.isGone = await deleteBranch(workspaceId, repositoryId, name);
         await refresh();
       });
+
+      // Last, and not awaited: the remote's branches changed, and this list is
+      // what the panel marks `local` from. It must not sit between the two
+      // deletes — see `refreshRemoteBranches`.
+      void refreshRemoteBranches();
+
       return outcome.isGone;
     },
 
