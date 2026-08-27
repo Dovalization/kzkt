@@ -7,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
+import { ChangesPanel } from "./changes-panel";
 import { CommitsPanel } from "./commits-panel";
 import { useRepositoryBinding } from "./design-provider";
 import { useFindings } from "./findings-provider";
@@ -36,7 +37,7 @@ import type { ReactNode } from "react";
  * `commits` is present only for a design with a repository, which since Phase 35
  * is every design that is not a scenario. A scenario keeps two.
  */
-type TabId = "issues" | "timeline" | "commits";
+type TabId = "issues" | "timeline" | "changes" | "commits";
 
 interface TabButtonProps {
   tab: TabDefinition;
@@ -128,20 +129,30 @@ export function BottomPanel() {
   const repository = useRepositoryBinding();
 
   /*
-   * **Three tabs is a temporary shape, and it is the cost of narrowing.**
-   * `docs/MILESTONE-37.md`'s gate settled that git names the two states — work
-   * committed is in the log, work not committed is in the working tree — and
-   * that the Timeline is a third account of the same thing. That resolution
-   * arrives with the Changes tab, which is deferred. Until it does, retiring
-   * the Timeline would leave uncommitted work with no surface but the status
-   * bar's `*`, so it stays and Commits joins it.
+   * **Git names the two states, and the tabs follow it.** Work not committed is
+   * in the working tree; work committed is in the log. `docs/MILESTONE-37.md`'s
+   * gate settled that shape and could not have it while Changes did not exist —
+   * retiring the Timeline first would have left uncommitted work with no
+   * surface but the status bar's `*`. `docs/MILESTONE-38.5.md`
+   *
+   * Issues is a third tab and not a third account: it answers what is WRONG
+   * with the design, which is neither of the other two questions.
+   *
+   * Changes carries a count the way Issues does — it is the one number a reader
+   * wants before opening anything, and the status bar's `*` says only that it
+   * is non-zero.
    */
+  const changes = repository?.snapshot.changes.length ?? 0;
+
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
     { id: "timeline", label: "Timeline", panel: <HistoryTimeline /> },
     ...(repository === null
       ? []
-      : [{ id: "commits", label: "Commits", panel: <CommitsPanel /> } as const]),
+      : ([
+          { id: "changes", label: "Changes", badge: changes, panel: <ChangesPanel /> },
+          { id: "commits", label: "Commits", panel: <CommitsPanel /> },
+        ] as const)),
   ];
 
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[1];

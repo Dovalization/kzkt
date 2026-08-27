@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
-import { commitMessage } from "@/git-provider/commit-message";
+import { commitMessage, toBranchName } from "@/git-provider/commit-message";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { needsAttention } from "@/workspace/local-repository-state";
 
@@ -84,24 +84,6 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   conflicted: "status-saturated",
   unreachable: "status-saturated",
   absent: "status-saturated",
-};
-
-/**
- * A branch name git will take, from whatever somebody typed.
- *
- * git refuses spaces, `..`, `~`, `^`, `:` and a trailing `.lock`, and refusing
- * on its behalf with an error message teaches nobody anything — so the subject
- * becomes a name the same way a design title becomes a file name
- * (`git-provider/design-path.ts`), and for the same reason.
- */
-const toBranchName = (subject: string): string => {
-  const slug = subject
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-
-  return slug === "" ? "work" : slug;
 };
 
 /** `git status`'s own letters, which a reader of a diff already knows. */

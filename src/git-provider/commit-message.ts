@@ -85,3 +85,21 @@ export const commitMessage = (draft: DraftMessage): string => {
  * A commit subject starts a sentence.
  */
 const capitalised = (line: string): string => line.charAt(0).toUpperCase() + line.slice(1);
+
+/**
+ * A branch name git will take, from whatever somebody typed.
+ *
+ * git refuses spaces, `..`, `~`, `^`, `:` and a trailing `.lock`, and refusing
+ * on its behalf with an error message teaches nobody anything — so the subject
+ * becomes a name the same way a design title becomes a file name
+ * (`git-provider/design-path.ts`), and for the same reason.
+ */
+export const toBranchName = (subject: string): string => {
+  const slug = subject
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+  return slug === "" ? "work" : slug;
+};
