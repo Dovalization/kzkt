@@ -39,6 +39,18 @@ export interface LocalRepositorySnapshot {
    * this is where that report becomes a verdict.
    */
   unknownBranch: string | undefined;
+  /**
+   * The branch moved under work that is still here, and what it moved to.
+   *
+   * **A state rather than the sentence it used to be.** `reconcile` refused
+   * with a `failure` string, which a panel can print and nothing can act on —
+   * it did not say what differs, whether the difference matters, or offer
+   * anything but giving up. Carrying the remote's sha AND its bytes is what
+   * lets a comparison exist at all: two complete designs, which is the only
+   * shape available here because there is no merge base and cannot be.
+   * `docs/MILESTONE-39.md`
+   */
+  diverged: { sha: string; text: string } | undefined;
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
   /**
@@ -109,6 +121,7 @@ export const initialSnapshot = (
   branches: [branch],
   remoteBranches: [],
   unknownBranch: undefined,
+  diverged: undefined,
   branch,
   // The working copy has not been opened yet, so there is no local commit to
   // name. `headSha` beside it is the REMOTE's, which is a different fact.

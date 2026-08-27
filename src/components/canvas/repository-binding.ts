@@ -4,11 +4,11 @@ import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import {
   deleteRemoteBranch,
   listRemoteBranches,
-  pushCommits,
   readRemoteDesign,
 } from "@/app/designs/repository-actions";
+import { conflictAnswers } from "@/components/canvas/conflict-resolution";
+import { pushUnpushed } from "@/components/canvas/push-binding";
 import { draftCommitMessage } from "@/git-provider/commit-message";
-import { describeCommitFailure } from "@/git-provider/port";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import {
   checkoutBranch,
@@ -20,10 +20,9 @@ import {
 } from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, head } from "@/workspace/storage/history";
-import { countUnpushed, readUnpushed } from "@/workspace/storage/push";
+import { countUnpushed } from "@/workspace/storage/push";
 import {
   fastForward,
-  markCommitPushed,
   markPushed,
   openWorkingCopy,
   readRemoteBase,
@@ -118,6 +117,43 @@ export interface RepositoryBinding {
    * reason for the second.
    */
   sync(): Promise<"current" | "updated" | "refused" | "unreachable">;
+  /**
+   * Take the remote's version of this design, on a branch that diverged.
+   *
+   * **Destroys less than it sounds, which is why it is refused rather than
+   * confirmed.** `fastForward` commits on top of HEAD, so unpushed COMMITS
+   * survive as ancestors and `markPushed` moves the tracking base so they are
+   * not replayed either. What is lost is UNCOMMITTED work, because the file is
+   * overwritten before the commit captures it — so a dirty tree is refused,
+   * the way switching branches already is. `docs/MILESTONE-39.md`
+   */
+  takeTheirs(): Promise<boolean>;
+  /**
+   * Keep this copy's version on a branch of its own, and push it there.
+   *
+   * Named from the BRANCH — `main` becomes `main-local` — because in a conflict
+   * the work is already committed, so the commit-subject rule the Branch button
+   * uses has no draft to derive from. Returns the name it used.
+   */
+  keepMine(): Promise<string | undefined>;
+  /**
+   * Take theirs, then replay this session's edits onto it, then commit.
+   *
+   * **The composition of the other two answers rather than a third
+   * mechanism**, and the order is the whole of it: committing the replayed
+   * document WITHOUT taking theirs first would silently drop the remote's
+   * change while claiming to have merged it.
+   *
+   * **Only offered when there is something to replay.** `rebase` replays the
+   * store's pending history, and nothing advances `persistedThrough` on the git
+   * path — so that is the session's command log, which is empty after a reload.
+   * Replaying nothing onto theirs IS take-theirs, and would report
+   * `0 replayed, 0 dropped` while discarding a version somebody chose to keep.
+   * `hasReplayable` is what the caller checks first.
+   */
+  replayOntoTheirs(): Promise<{ replayed: string[]; dropped: string[] } | undefined>;
+  /** Whether this session has edits `replayOntoTheirs` could carry across. */
+  hasReplayable(): boolean;
   /** The message a commit dialog opens with, drafted from what was done. */
   draftMessage(): DraftMessage;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
@@ -263,6 +299,7 @@ export const bindRepository = (
       branches: at.branches,
       remoteBranches: at.remoteBranches,
       unknownBranch: at.unknownBranch,
+      diverged: at.diverged,
       branch: at.branch,
       head: at.head,
       designOn: at.designOn,
@@ -491,120 +528,31 @@ export const bindRepository = (
   });
 
   /**
-   * Replay every commit the remote has not seen, onto the commit it is at.
-   *
-   * **The whole list, not the tip.** Sending the current document as one commit
-   * was indistinguishable from replay only while every push succeeded: the
-   * moment one failed, two local commits shared one push and the first one's
-   * message was gone. `docs/MILESTONE-33.md`
-   *
-   * The branch is `at.branch` — where HEAD is — rather than the one the design
-   * was opened at, which is the defect this phase exists to fix.
-   *
-   * **The last commit that LANDED is what gets marked**, not the last one sent.
-   * A partial push is a real state here: replay stops at the first refusal and
-   * the remote keeps the prefix, so the next attempt resumes from what arrived
-   * rather than sending it all again.
+   * Replay every commit the remote has not seen. `push-binding.ts` has the
+   * whole of it — this is the wiring, and the readers are functions because
+   * the state they read is live.
    */
-  const sendUnpushed = async () => {
-    /*
-     * Nothing to do, and nothing to report. A repository with no remote has no
-     * push that failed — it has nowhere to push, which the bar says in its own
-     * item rather than as a failed operation.
-     */
-    if (remote === undefined) return;
-
-    const target = at.branch;
-    const work = await readUnpushed(workspaceId, repositoryId, target);
-
-    if (work.kind === "none") {
-      await refresh();
-      return;
-    }
-
-    if (work.kind === "no-base") {
-      /*
-       * Not `unreachable`. The provider was never asked — there is no commit to
-       * build on, so there is nothing to send — and a header reading "cannot
-       * reach the repository" would be a claim about the network that nobody
-       * checked. The work IS committed and here alone, which `unpushed` says
-       * exactly; the reason it cannot travel goes in the panel beside it.
-       *
-       * Reachable in practice for a branch made before this app recorded the
-       * pair, and for one whose base is no longer in its history. The bundle is
-       * the way out either way, which is why it is named.
-       */
-      publish({
-        failure: `This copy has no record of where ${target} begins on the remote, so there is nothing to push onto. Download a bundle to keep this work.`,
-      });
-      return;
-    }
-
-    publish({ isPushing: true });
-
-    // Typed, so a field the action requires and this forgets is a compile
-    // error. It was neither, and a push was refused with a message about a
-    // field nothing reads.
-    const where: PushTarget = {
-      gitProvider: remote.gitProvider,
-      host: remote.host,
-      projectPath: remote.projectPath,
-      branch: target,
-    };
-
-    const answer = await pushCommits(
-      where,
-      work.commits.map((each) => ({
-        localOid: each.oid,
-        message: each.message,
-        files: each.files,
-        deletions: each.deletions,
-      })),
-      work.parentSha,
-    );
-
-    if (!answer.success) {
-      publish({ isPushing: false, lastPush: "unreachable", failure: answer.message });
-      return;
-    }
-
-    const result = answer.data;
-
-    /*
-     * Every pair, not just the last, and the difference is what the Commits
-     * tab shows.
-     *
-     * `landed` is one `{ localOid, sha }` per commit the remote accepted. The
-     * last one is the branch's new tracking pair; ALL of them are the only
-     * true shas this app can name, because a local oid is not the sha that
-     * lands and no reachable API makes them equal. `docs/BROWSER-GIT.md`
-     */
-    await Promise.all(
-      result.landed.map(
-        async (each) => await markCommitPushed(workspaceId, repositoryId, each.localOid, each.sha),
-      ),
-    );
-
-    const arrived = result.landed.at(-1);
-    if (arrived) {
-      await markPushed(workspaceId, repositoryId, target, arrived.localOid, arrived.sha);
-    }
-
-    publish({
-      isPushing: false,
-      lastPush: toPushStatus(result),
-      failure: result.kind === "pushed" ? undefined : describeCommitFailure(result.reason),
-      // Only the branch the design was opened at answers the question
-      // `basedOn` is asked: whether the head a refresh brought is newer than
-      // what this client has. A push to a side branch says nothing about it.
-      ...(arrived && target === openedAt ? { basedOn: arrived.sha } : {}),
-    });
-    await refresh();
-
-    // A push is how a local branch stops being local, so the list the panel
-    // marks from has to be re-read here as well as after a delete.
-    if (result.kind === "pushed") void refreshRemoteBranches();
-  };
+  const sendUnpushed = pushUnpushed({
+    workspaceId,
+    repositoryId,
+    ...(remote === undefined
+      ? { remote: undefined }
+      : {
+          remote: {
+            gitProvider: remote.gitProvider,
+            host: remote.host,
+            projectPath: remote.projectPath,
+          },
+        }),
+    branch: () => at.branch,
+    openedAt,
+    toPushStatus,
+    publish,
+    refresh,
+    refreshRemoteBranches: () => {
+      void refreshRemoteBranches();
+    },
+  });
 
   /**
    * Take the remote's newer state when there is nothing here to lose.
@@ -761,13 +709,22 @@ export const bindRepository = (
     }
 
     if (pending.length > 0 || (localHead !== undefined && localHead !== mirrored)) {
-      // Says where the remote is rather than that it moved: a copy with no
-      // recorded sha at all reaches here too, and "main moved" would be a
-      // claim nobody checked.
+      /*
+       * Says where the remote is rather than that it moved: a copy with no
+       * recorded sha at all reaches here too, and "main moved" would be a
+       * claim nobody checked.
+       *
+       * **The bytes travel with the sha**, which is what turns this from a
+       * dead end into a comparison. The sentence stays as well: it is what a
+       * panel prints, and a design the remote does not hold on this branch
+       * reaches here with nothing to compare against.
+       */
+      const theirs = seen.files.find((file) => file.path === designPath);
       publish({
         lastPush: "rejected",
         basedOn: seen.sha,
-        failure: `${openedAt} is at ${seen.sha.slice(0, 7)} on the remote and this copy has work of its own. Start a branch to keep it.`,
+        ...(theirs === undefined ? {} : { diverged: { sha: seen.sha, text: theirs.text } }),
+        failure: `${openedAt} is at ${seen.sha.slice(0, 7)} on the remote and this copy has work of its own.`,
       });
       return;
     }
@@ -780,6 +737,51 @@ export const bindRepository = (
     publish({ basedOn: seen.sha, lastPush: undefined, failure: undefined });
     await refresh();
   };
+
+  /*
+   * The conflict answers are their own module: everything else here maintains
+   * a relationship that holds continuously, and those are three things
+   * somebody chooses between once, when it has broken.
+   */
+  const answers = conflictAnswers({
+    workspaceId,
+    repositoryId,
+    designPath,
+    author,
+    hasRemote: remote !== undefined,
+    branch: () => at.branch,
+    diverged: () => at.diverged,
+    isDirty: () => at.changes.length > 0,
+    hasReplayable: () => pendingEntries(store).length > 0,
+    reloadFromDisk: async () => {
+      const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+      if (adopted) store.getState().load(adopted.design, adopted.workload);
+    },
+    /*
+     * Theirs, or this copy's workload when their file carries no block. The
+     * workload is a pinned INPUT to `solve` rather than part of the design
+     * (invariant 4), so keeping the current one is the right default — it is
+     * not a thing the remote can be said to have changed.
+     */
+    replayOnto: (text) => {
+      const theirs = adopt(text);
+      if (!theirs) return undefined;
+
+      const { replayed, dropped } = store
+        .getState()
+        .rebase(theirs.design, theirs.workload ?? store.getState().workload);
+      return { replayed, dropped };
+    },
+    enqueue,
+    clearDivergence: () => {
+      publish({ diverged: undefined, lastPush: undefined, failure: undefined });
+    },
+    refresh,
+    sendUnpushed,
+    refreshRemoteBranches: () => {
+      void refreshRemoteBranches();
+    },
+  });
 
   return {
     ready,
@@ -804,6 +806,11 @@ export const bindRepository = (
       await ready;
       await sendUnpushed();
     },
+
+    hasReplayable: () => pendingEntries(store).length > 0,
+    takeTheirs: answers.takeTheirs,
+    keepMine: answers.keepMine,
+    replayOntoTheirs: answers.replayOntoTheirs,
 
     async sync() {
       await ready;

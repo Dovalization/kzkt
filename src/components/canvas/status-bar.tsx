@@ -3,6 +3,7 @@
 import { CircleX, TriangleAlert } from "lucide-react";
 
 import { BranchNotice } from "@/components/canvas/branch-notice";
+import { ConflictDialog } from "@/components/canvas/conflict-dialog";
 import { CommitItem, GitControls, SyncItem } from "@/components/canvas/git-controls";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -79,6 +80,12 @@ export function StatusBar({ provenance }: StatusBarProps) {
         to read to know whether a branch the address named exists anywhere.
       */}
       <BranchNotice />
+      {/*
+        Also renders nothing until it has something to say, and lives here for
+        the same reason: this is the one component always mounted inside the
+        repository binding. It opens ONLY on divergence — see the module note.
+      */}
+      <ConflictDialog />
 
       <GitControls />
       {/* Beside the branch, the way an editor puts it: the branch says where

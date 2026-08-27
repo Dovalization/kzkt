@@ -5,7 +5,18 @@ simulate, and choosing between them is a thing the tool does rather than a thing
 
 ## Status
 
-**Scoped 2026-08-27. Not built, and fully decided.** Six questions in two rounds, all settled the
+**Built 2026-08-27**, and verified against a real divergence on `Dovalization/test-kzkt-repo`:
+the remote moved twice, a local commit was rejected, sync opened the dialog, and replay produced
+`Replay 2 edits onto the remote's version` on top of the fast-forward. All six decisions below
+survived the build.
+
+**One thing the build changed, and it was a guard rather than a shape.** `replayOntoTheirs` is
+offered only when `hasReplayable()` — `rebase` replays the store's PENDING history, and nothing
+advances `persistedThrough` on the git path, so that is the session's command log and it is empty
+after a reload. Replaying nothing onto theirs IS take-theirs, and would have reported
+`0 replayed, 0 dropped` while discarding a version somebody chose to keep.
+
+**Scoped 2026-08-27. Fully decided.** Six questions in two rounds, all settled the
 day the scope was written and all settled by reading the code rather than by preference — which is
 what turned three of them from choices into findings. Nothing structural is open; see the last
 section for the one thing to watch while building.

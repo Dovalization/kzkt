@@ -62,6 +62,14 @@ export interface BoundRepository {
    * not be a button.
    */
   sync: () => Promise<"current" | "updated" | "refused" | "unreachable">;
+  /** Take the remote's version of a design whose branch moved. Phase 39. */
+  takeTheirs: () => Promise<boolean>;
+  /** Keep this copy's on a branch of its own, and push it there. */
+  keepMine: () => Promise<string | undefined>;
+  /** Take theirs, replay this session's edits onto it, commit. */
+  replayOntoTheirs: () => Promise<{ replayed: string[]; dropped: string[] } | undefined>;
+  /** Whether there is anything for `replayOntoTheirs` to carry across. */
+  hasReplayable: () => boolean;
   /** This repository as a `git clone`-able file, or nothing before the first commit. */
   bundle: () => Promise<Uint8Array | undefined>;
   /** Move to an existing branch, rewriting the working tree to match it. */
@@ -417,6 +425,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         commit: async (message) => binding.current?.commit(message),
         push: async () => await binding.current?.push(),
         sync: async () => (await binding.current?.sync()) ?? "unreachable",
+        takeTheirs: async () => (await binding.current?.takeTheirs()) ?? false,
+        keepMine: async () => await binding.current?.keepMine(),
+        replayOntoTheirs: async () => await binding.current?.replayOntoTheirs(),
+        hasReplayable: () => binding.current?.hasReplayable() ?? false,
         bundle: async () => await binding.current?.bundle(),
         switchTo: async (name) => await binding.current?.switchTo(name),
         startBranch: async (name, from) => await binding.current?.startBranch(name, from),

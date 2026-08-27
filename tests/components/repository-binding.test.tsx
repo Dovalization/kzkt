@@ -382,10 +382,20 @@ describe("when the remote has moved", () => {
     });
 
     // A design is one file, so both sides changed the same thing. Overwriting
-    // is the one answer that loses work silently; the merge is Phase 39.
+    // is the one answer that loses work silently.
     expect(store.getState().design.title).not.toBe("Theirs");
     expect(seen.at(-1)?.state).toBe("behind");
-    expect(seen.at(-1)?.failure).toContain("Start a branch");
+    expect(seen.at(-1)?.failure).toContain("work of its own");
+
+    /*
+     * **The bytes travel with the refusal**, which is what turns this from a
+     * dead end into a comparison — and is the whole of Phase 39's Step 0. It
+     * used to end at the sentence, which a panel can print and nothing can act
+     * on. The sentence lost "Start a branch to keep it" at the same time:
+     * branching is one of three answers now rather than the only offer.
+     */
+    expect(seen.at(-1)?.diverged?.sha).toBe("ccccccccccccccccccccccccccccccccccccccc1");
+    expect(seen.at(-1)?.diverged?.text).toBe(remote);
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {
