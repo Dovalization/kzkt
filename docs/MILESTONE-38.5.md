@@ -3,15 +3,28 @@
 Uncommitted work gets a surface, the edit strip goes, and the status bar keeps its marks and
 loses its controls.
 
+**The title is the scope's, and the scope was half wrong.** The status bar acts now: it holds the
+git panel and the sync control. Kept as written because a milestone that renames itself to match
+the answer hides that there was a question — Step 4 is where the correction lives, and the title
+is what it corrected.
+
 ## Status
 
-**Closed 2026-08-27.** Two tabs, Issues and History. History is the commit log; every git action
-lives in one status-bar item, `git-controls.tsx`.
+**Closed 2026-08-27.** Two tabs, Issues and History. History is the commit log; git lives in two
+status-bar items — `git-controls.tsx` for the branch and the panel, and the sync control beside
+it.
 
 **Step 2 reversed itself and Step 4 records why.** The milestone shipped a status bar that only
 reports, discovered the principle was too broad, and moved the actions back — to a popover that
 is no longer the only door, because the log now has a panel of its own. Read Step 4 before Step
 2; the second is the record of a position the first corrected.
+
+**Step 4 kept going after the gate**, which is why it is the longest section here. It began as
+"move git back to the bar" and turned into everything that followed from having a working git UI
+in front of a real repository: creating a branch, deleting one on both sides, saying where each
+branch lives, and one control for the exchange with the remote. Several of those found defects
+that only a live push could show; each is recorded where it was found rather than summarised
+here.
 
 **The scope's own shape did not survive the build, and the milestone records both.** It planned a
 Changes tab beside a Commits tab and a deleted Timeline. What shipped is ONE panel — working tree,
@@ -60,18 +73,24 @@ it is the reason the component grew: there is nowhere else for a control to go.
 
 ## What moves, and what does not
 
-| Thing                   | Before             | After                                    |
-| ----------------------- | ------------------ | ---------------------------------------- |
-| branch name, `*`, `↑N`  | status bar         | **unchanged** — marks are what it is for |
-| state label and tone    | status bar         | **unchanged**                            |
-| changed-file list       | popover            | History tab, `working-tree.tsx`          |
-| commit message + Commit | popover            | History tab, `working-tree.tsx`          |
-| branch switcher, Branch | popover            | History tab, branch row                  |
-| Publish                 | popover            | History tab, a control — not the menu    |
-| Download bundle         | popover            | History tab, a `⋯` menu                  |
-| the commit log          | Commits tab        | History tab, `commit-log.tsx`            |
-| the edit strip, the pin | Timeline tab       | **gone** — see Step 3                    |
-| the popover itself      | 641-line component | **gone**                                 |
+**Read this as Step 2's plan, not as the shipped shape.** Step 4 reversed most of the right-hand
+column: the popover came back as `git-controls.tsx`, and the History tab kept only the log. The
+table survives because the REASONING it encodes is still the record of why the move happened, and
+Step 4 is the record of what the move got wrong. Where they disagree, Step 4 is what is built.
+
+| Thing                     | Before             | After                                      |
+| ------------------------- | ------------------ | ------------------------------------------ |
+| branch name, `*`, `↑N`    | status bar         | **unchanged** — marks are what it is for   |
+| _(`↑N` again, at Step 4)_ | status-bar mark    | the sync item — a mark that can be pressed |
+| state label and tone      | status bar         | **unchanged**                              |
+| changed-file list         | popover            | History tab, `working-tree.tsx`            |
+| commit message + Commit   | popover            | History tab, `working-tree.tsx`            |
+| branch switcher, Branch   | popover            | History tab, branch row                    |
+| Publish                   | popover            | History tab, a control — not the menu      |
+| Download bundle           | popover            | History tab, a `⋯` menu                    |
+| the commit log            | Commits tab        | History tab, `commit-log.tsx`              |
+| the edit strip, the pin   | Timeline tab       | **gone** — see Step 3                      |
+| the popover itself        | 641-line component | **gone**                                   |
 
 **The marks stay because they answer a question from across the room.** `main*` and `↑2` are
 readable without opening anything, and `docs/MILESTONE-33.md` argues that is the point of them.
@@ -208,12 +227,10 @@ the gap is a `mouseleave`, and the panel only survived it if you had already pre
 it flickered, and the things inside could not be reached without knowing to press first. `isPinned`
 went with it: one press, one state.
 
-**One panel, not two depths.** The two depths are what hover and press used to distinguish —
-hover to read, press to pin. A compact-on-hover version that grew on press was built and removed once the actions moved
-behind icons: what the expansion revealed was three full-width buttons, and a line of icons needs
-no revealing. That also retired the state machine the two depths needed, which is where both
-interaction bugs lived — a press that closed the panel while the pointer was still on the
-trigger, and a press Base UI answered with a dismissal of its own.
+**One panel, not two depths**, which is what hover and press used to distinguish. The compact
+version that grew on press was removed once the actions moved behind icons: what the expansion
+revealed was three full-width buttons, and a line of icons needs no revealing. Removing the depth
+is also what left the hover with nothing to do, which took another pass to notice — see above.
 
 **A header, and the state in it.** `PopoverHeader`/`PopoverTitle` rather than a hand-rolled `h2`
 of the same size: the primitive is `Popover.Title`, which names the popup via `aria-labelledby`

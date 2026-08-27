@@ -1750,6 +1750,29 @@ routinely exist nowhere else, which is the unrecoverable case exactly. And `forg
 returned `void` and swallowed every error, so its caller's failure toast was unreachable code and
 a removal that did nothing looked identical to one that worked.
 
+**Then the step kept going, against a real repository, and that is where the defects were.** A git
+UI in front of `test-kzkt-repo` — four branches, two of them local-only, a default that is not
+what the status bar said — found three assumptions that were true for every local repository and
+false for a remote one: `main` taken as the default branch, a working copy that ignored the
+address entirely, and a local-only branch the server could not see and so bounced away from. The
+fix for the last is the shape worth keeping — **the page reports what it could not read and the
+working copy turns that into a verdict**, a division of labour between two things that know
+different halves rather than a special case.
+
+Deleting a branch reaches the remote now, and every row says where its branch lives — a cloud for
+what the remote holds, the header's disc for what is only here, because that cannot be derived
+locally. Push, pull and sync are **one** control, which is the correction of a version that had
+two: they are not two decisions, and reading the bar meant working out which arrow applied. And
+the panel opens on a press, because hover-to-open outlived the two depths it was built for and
+left a surface whose controls could not be reached without knowing to press first.
+
+Two defects worth carrying forward as shapes rather than incidents. **A cosmetic read must never
+be able to abort the operation it decorates** — a branch-list refresh sat between the remote
+delete and the local one, and when it threw the branch went from the server, stayed in the
+browser, and the toast said the delete had failed. And **a Server Action can fail at the CALL
+rather than in the promise**, which `.catch` never sees; that one surfaced as thirty-four
+unhandled rejections rather than a failing test.
+
 ### Phase 33 — the workspace: several repos, and push
 
 **Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local

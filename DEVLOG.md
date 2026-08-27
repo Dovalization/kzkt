@@ -4076,3 +4076,102 @@ Worth recording as a method note: I spent three navigations proving a thing was 
 working, because my DOM poll's timing kept missing a five-second toast on a page that takes eight
 seconds to load. What settled it was measuring the viewport's rect instead of racing the toast —
 the element is always there, and its position is the actual claim.
+
+---
+
+## Phase 38.5, still — a real repository finds what the tests could not
+
+The git UI worked. Then it met `Dovalization/test-kzkt-repo` — four branches, two of them local
+only, one of them not named `main` — and every session after that was a defect the suite had no
+way to hold an opinion about.
+
+### Three assumptions, all true locally and false against a remote
+
+**`main` is not the default branch.** It is for every LOCAL repository — `initRepository` starts
+them there — so the literal had been correct in every test and every local click. The consequence
+was exact on a repository defaulting to something else: switching to its `main` stripped the query,
+and the stripped URL reopened elsewhere, so the address named one branch and the canvas drew
+another. It also greyed out the wrong trash.
+
+I also spent a while convinced the default WAS `sale-prep-2026`, because that is what the designs
+list and the status bar both said. They were reporting the local clone's HEAD. GitHub's answer was
+in the RSC payload the whole time.
+
+**A remote working copy ignored the address entirely.** `openWorkingCopy` returns early when the
+clone already has commits, so it never checked out the branch the page had resolved. What made
+this hard to see is that everything downstream stayed CONSISTENT: the binding adopts the working
+tree's own file, so the canvas drew the copy's branch and the bar named the copy's branch, and the
+two agreed with each other while both disagreed with the URL. `reconcile` is gated on being on
+`openedAt` and so silently did nothing as well — three mechanisms quietly cooperating to hide one
+fact.
+
+**And a local-only branch could not be opened at all.** The address is resolved server-side, the
+server can only ask the provider, and a branch nobody has pushed is invisible to it — so switching
+to one bounced back to the default with "no design on it". The one thing a working copy is FOR was
+the one thing the resolution could not see.
+
+The fix for that last one is the shape worth keeping: the page REPORTS what it could not read and
+the working copy turns that into a verdict. Not a special case — a division of labour between the
+two things that know different halves.
+
+### Deleting a branch, four times
+
+It shipped without a dialog, then with one and no typed phrase, then with the phrase, then
+reaching the remote as well. Each step was a correction of the one before and only the last is
+right, so the milestone records all four rather than the winner.
+
+The one worth repeating is the second. I argued that a `DestructiveDialog` could not be used
+because a dialog launched from a popover would be dismissed by the press that opened it —
+and `PublishDialog` had been doing exactly that from the same panel the whole time. The
+constraint is real for a `DropdownMenu`, which portals to the body; I applied it one component
+too far and shipped a weaker guard on the strength of an argument I had not checked.
+
+Then a defect fell out of the remote half whose shape is the lesson. `refreshRemoteBranches` sat
+between the two deletes so the dialog's warning would stay current. It is a DISPLAY read, and when
+it threw it rejected `dropBranch` before the local half ran: the branch went from the server,
+stayed in the browser, and the toast said the delete had failed. **Half of a destructive action,
+reported as none of it.** A cosmetic read must never be able to abort the operation it decorates.
+
+It is wrapped in `try` rather than `.catch` now, because a Server Action can fail at the CALL
+rather than in the promise — a stale action id, or a missing export under a test mock. That one
+surfaced as thirty-four unhandled rejections in the suite rather than a failing test, which is the
+shape of an error nothing is watching.
+
+### Push, pull, sync — and pushing a branch that had never existed
+
+Push became a status-bar item, then push and pull became two arrows, then one control. The middle
+step was the mistake and it lasted about an hour: they are not two decisions. What somebody wants
+is for this copy and the remote to AGREE, and which direction that takes is a fact about the state
+rather than a choice worth offering — reading the bar meant working out which arrow applied.
+
+Pull needed building rather than moving. `pull` took bytes the caller already had, which was fine
+while the page was the only caller and is exactly why it could not be a button.
+
+**And the first real push of a local branch failed.** `undefined` for a parent means "the remote
+has nothing of this line", which is a repository being published for the first time when the
+repository is empty and a BRANCH nobody has pushed when it is not. One path, and the second 404s:
+the bootstrap writes through the Contents API onto a branch that is not there. Nothing in the
+suite covers a branch the remote lacks, and nothing would have.
+
+### The interaction model outlived its reason
+
+The panel opened on hover and stayed only if you pressed to pin. That was right when it had two
+depths — a summary on hover that grew on press. The depths went months ago in this session's terms;
+the hover did not.
+
+By the time it held a branch list, a commit form and two dialogs, every one of those needed the
+pointer to travel from the trigger into the content, and that crossing is a gap, and the gap is a
+`mouseleave`. So it flickered and nothing inside could be reached without knowing to press first.
+
+The diagnosis nearly went wrong: `elementFromPoint` at the branch badge returned a span inside the
+popover with `pointer-events: auto`, so hit-testing was fine and layering was fine. What was wrong
+was a model that had stopped matching what it was modelling.
+
+### A method note, twice earned
+
+Two of my styling edits this session silently did nothing, because I was string-replacing against
+text Prettier had already reformatted — which is how a counter "would not get smaller". A replace
+that matches nothing is a no-op that looks exactly like success. Asserting the replacement changed
+the file is what caught it, and it is the same class of mistake as the swallowed `.catch` above:
+**a failure with no signal is worse than a loud one, and both of these had to be given a voice
+before they could be found.**

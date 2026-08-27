@@ -200,6 +200,19 @@ disagreement, it's rework.
     reload without ever having an account? If yes, it's the kind that's gone. If no —
     it dies with the tab, or it isn't Design data at all — it was never the problem.
 
+    **The closest call so far is `workspace/storage/last-branch.ts`**, which survives a
+    reload on purpose and is worth naming because it looks like the banned kind. It is
+    a POINTER: a branch name in `localStorage`, where the branch and everything in it
+    live in the repository, so clearing it loses a convenience and nothing else. It
+    passes the test for the ordinary reason — every route is gated, and a branch name
+    on its own draws nothing.
+
+    What it does NOT do is decide what an address means: `?branch=` omitted is the
+    default branch for everybody, and the memory rides on the LINKS into a design
+    instead. That distinction is the load-bearing half — a remembered value that
+    changed how a URL READS would make one address open two different designs.
+    `docs/MILESTONE-38.md`
+
 ## Stack
 
 - TypeScript, **Next.js 16** (App Router, Turbopack)
