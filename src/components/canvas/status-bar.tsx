@@ -3,7 +3,7 @@
 import { CircleX, TriangleAlert } from "lucide-react";
 
 import { BranchNotice } from "@/components/canvas/branch-notice";
-import { CommitItem, GitControls } from "@/components/canvas/git-controls";
+import { CommitItem, GitControls, PushItem } from "@/components/canvas/git-controls";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
@@ -81,6 +81,9 @@ export function StatusBar({ provenance }: StatusBarProps) {
       <BranchNotice />
 
       <GitControls />
+      {/* Beside the branch, the way an editor puts it: the branch says where
+          you are, and this says how much of it exists only here. */}
+      <PushItem />
       <IssueCounts />
 
       <div className="ml-auto flex items-center gap-1 text-muted-foreground-subtle">

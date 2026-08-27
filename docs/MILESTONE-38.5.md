@@ -368,6 +368,28 @@ one. That surfaced as thirty-four unhandled rejections in the suite rather than 
 **Known gap:** the picker lists LOCAL branches, so a branch that exists only on the remote does
 not appear at all — it cannot be checked out or deleted from here.
 
+#### Pushing becomes its own status-bar item, the way an editor does it
+
+**Push is the one git action with a NUMBER attached** — how much work exists here and nowhere
+else — and a number that answers a question from across the room is what `docs/MILESTONE-33.md`
+says the marks are for. It spent a while as `↑3` beside the branch inside the popover, which said
+the figure and hid the control that acts on it two clicks away; then briefly as both, an `↑3` on
+the bar and a Push row in the panel, which is the same thing twice with only one of them
+pressable.
+
+So the mark and the action are one item, next to the branch: the branch says where you are, and
+this says how much of it is only here. Absent at zero rather than reading `0↑` — a control that
+cannot do anything is not a control, and a zero on a status bar is a thing to read past forever.
+
+**There is no `↓` count, and that is a refusal rather than an omission.** Incoming commits are
+never counted here: `behind` is derived from a push the remote REJECTED, not from comparing refs.
+Printing `0↓` beside a real `7↑` would be a figure nobody checked sitting next to one that was,
+which is the overclaiming `CLAUDE.md` rules out. It needs a provider comparison and a refresh
+cadence, and a stale `0↓` would be worse than none.
+
+**Pull did not move with it**, for a reason worth recording: `pull` takes the bytes the PAGE
+already fetched rather than fetching on demand, so there is nothing behind a pull button yet.
+
 ## What this is not
 
 **Not a redesign of the canvas.** The bottom panel, its tabs and the status bar's marks are

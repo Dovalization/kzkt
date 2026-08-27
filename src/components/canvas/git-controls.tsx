@@ -10,6 +10,7 @@ import {
   GitBranch,
   GitBranchPlus,
   HardDrive,
+  MoveUp,
   Package,
   TriangleAlert,
 } from "lucide-react";
@@ -322,7 +323,6 @@ export function GitControls() {
           {branch}
           {changes.length > 0 && "*"}
         </span>
-        {unpushed > 0 && <span>↑{unpushed}</span>}
       </PopoverTrigger>
 
       {/*
@@ -656,20 +656,7 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
  * and the bundle takes a package, which says "a file you keep".
  */
 function RemoteActions({ repository }: { repository: BoundRepository }) {
-  const [isPushing, setIsPushing] = useState(false);
-  const { branch, unpushed, hasRemote } = repository.snapshot;
-
-  const onPush = () => {
-    setIsPushing(true);
-    void repository
-      .push()
-      .catch(() => {
-        toast.add({ title: "Could not push" });
-      })
-      .finally(() => {
-        setIsPushing(false);
-      });
-  };
+  const { branch, hasRemote } = repository.snapshot;
 
   /**
    * Hand the bundle over as a file.
@@ -699,38 +686,6 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
 
   return (
     <div className="flex items-center gap-0.5">
-      {/*
-        Offered only when there is something committed that has not travelled,
-        and gated on there being anywhere to push.
-
-        Not a second way to do what Commit already does — `Commit` commits AND
-        pushes, deliberately, because a local commit nobody pushed is work that
-        lives in one browser. This is the other half: work already committed
-        that did not get there. A repository with no remote counts its commits
-        as unpushed — true, and exactly why offering to send them would be a
-        control that does nothing. Publishing is what gives them somewhere.
-      */}
-      {hasRemote && unpushed > 0 && (
-        <ActionRow
-          /*
-            The same cloud Publish uses, and they never collide: Publish is
-            offered only without a remote and Push only with one, so the glyph
-            means "send this there" in both places rather than two things.
-
-            A size larger than the row's other icons, because it sits over the
-            count and has to read as the thing in front.
-          */
-          icon={<CloudUpload className="size-[1.125rem]" />}
-          count={unpushed}
-          label={
-            isPushing
-              ? "Pushing…"
-              : `Push ${unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`}`
-          }
-          onClick={onPush}
-        />
-      )}
-
       {!hasRemote && (
         <PublishDialog
           workspaceId={repository.home.workspaceId}
@@ -774,4 +729,63 @@ export function CommitItem() {
   if (remoteSha === "") return null;
 
   return <StatusItem className="text-muted-foreground-subtle">@{remoteSha.slice(0, 7)}</StatusItem>;
+}
+
+/**
+ * Sending committed work, as its own item on the bar.
+ *
+ * **VS Code's shape, and the reason it is better than a popover row.** Pushing
+ * is the one git action with a NUMBER attached — how much work exists here and
+ * nowhere else — and a number that answers a question from across the room
+ * belongs on the bar, which is what `docs/MILESTONE-33.md` says the marks are
+ * for. It was `↑3` beside the branch inside the panel, which said the figure
+ * and hid the control that acts on it two clicks away.
+ *
+ * **The count is not `0↑` when there is nothing.** The item is absent instead:
+ * a control that cannot do anything is not a control, and a zero on a status
+ * bar is a thing to read past forever.
+ *
+ * **There is no `↓` count**, deliberately. Incoming commits are never counted —
+ * `behind` is derived from a push the remote rejected, not from comparing refs
+ * — and printing `0↓` would be a figure nobody checked. That needs a provider
+ * call and a refresh cadence, and it is scoped rather than faked.
+ */
+export function PushItem() {
+  const repository = useRepositoryBinding();
+  const [isPushing, setIsPushing] = useState(false);
+
+  const onPush = () => {
+    setIsPushing(true);
+    void repository
+      ?.push()
+      .catch(() => {
+        toast.add({ title: "Could not push", type: "error" });
+      })
+      .finally(() => {
+        setIsPushing(false);
+      });
+  };
+
+  if (!repository) return null;
+
+  const { unpushed, hasRemote, branch } = repository.snapshot;
+  if (!hasRemote || unpushed === 0) return null;
+
+  const commits = unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`;
+
+  return (
+    <StatusItem
+      className={TEXT_TONE["status-queueing"]}
+      onClick={onPush}
+      aria-label={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
+      title={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
+    >
+      {isPushing ? (
+        <Spinner aria-hidden className="size-3.5" />
+      ) : (
+        <MoveUp aria-hidden className="size-3.5" />
+      )}
+      {unpushed}
+    </StatusItem>
+  );
 }
