@@ -1747,6 +1747,20 @@ right.
 And **"keep mine" pushes**, because the point of keeping is that the work survives somewhere — a
 local-only branch survives in one browser, which 38.5 made the panel say out loud.
 
+**A second round settled the three that replaced them, and one was a finding rather than a
+choice.** "Take theirs" destroys less than it sounds: `fastForward` commits on top of HEAD, so
+unpushed COMMITS survive as ancestors and `markPushed` stops them being replayed — what is lost is
+UNCOMMITTED work. So it is refused while the tree is dirty rather than confirmed, which is the rule
+branch-switching already follows, in the same words. Removing the loss beats confirming it, and it
+avoids a dialog inside a dialog.
+
+"Keep mine" names the branch from the branch — `main` → `main-local` — because in a conflict the
+work is already committed, so the commit-subject rule the Branch button uses has nothing to derive
+from and yields `work`. And the dialog opens **only** on divergence: all three of its actions
+assume something to reconcile, so a deliberate "compare with remote" would be a mode where every
+one of them is greyed. That is a different, read-only feature, scopeable when there is evidence
+rather than a guess.
+
 ### Phase 38.5 — one panel for git, and a status bar that only reports
 
 **Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,

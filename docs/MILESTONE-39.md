@@ -5,9 +5,10 @@ simulate, and choosing between them is a thing the tool does rather than a thing
 
 ## Status
 
-**Scoped 2026-08-27. Not built.** The three questions the scope opened with were decided the same
-day, with the code in front of us — see Step 1, "the tool speaks only when the computation settles
-it", and Step 2. Three others replaced them and are genuinely open.
+**Scoped 2026-08-27. Not built, and fully decided.** Six questions in two rounds, all settled the
+day the scope was written and all settled by reading the code rather than by preference — which is
+what turned three of them from choices into findings. Nothing structural is open; see the last
+section for the one thing to watch while building.
 
 ## Why now
 
@@ -61,11 +62,23 @@ right mechanism for this one.
 
 **Three answers, and the tool can say which it recommends.**
 
-1. **Take theirs.** The remote's design becomes the working copy's. Already possible — it is
-   `fastForward`, gated today on there being nothing to lose.
-2. **Keep mine.** Branch here and push there instead, which is what the refusal already suggests
-   and is the only offer it makes.
+1. **Take theirs.** The remote's design becomes the working copy's — `fastForward`.
+2. **Keep mine.** Branch here, push it, and leave the remote's line alone.
 3. **Replay mine onto theirs.** `store.rebase`, which reports what would not apply.
+
+### What "take theirs" actually destroys — established 2026-08-27
+
+**Less than it sounds, and the difference decides how it is guarded.** `fastForward` writes the
+remote's files and then `commit`s, and `commit` parents off HEAD — so **unpushed commits survive as
+ancestors** of the new snapshot, and `markPushed` moves the tracking base to it so they are not
+replayed on the next push either. What is lost is **uncommitted** work: the file is overwritten
+before the commit captures it.
+
+**So it is refused while the tree is dirty rather than confirmed.** The app already refuses to
+switch branches with uncommitted work — `branch-list.tsx` disables the row and says _"Commit first
+— moving branches rewrites these files, the way git checkout does."_ This is the same rule for the
+same reason, and removing the loss beats confirming it. One rule, two places, and no dialog inside
+a dialog: the nesting that has bitten this panel twice.
 
 ### The tool speaks only when the computation settles it — decided 2026-08-27
 
@@ -127,6 +140,23 @@ somewhere, and a local-only branch survives in one browser, which Phase 38.5 mad
 out loud. Stopping at the branch leaves somebody one step short of the thing they chose, and the
 sync control already does the push — this only names the branch first.
 
+**And the name is derived from the branch, not from a commit subject — decided 2026-08-27.**
+`main` becomes `main-local`, numbered if that exists. The obvious alternative is `toBranchName` on
+the draft subject, which is how the Branch button names things — and it is wrong HERE for a
+concrete reason: in a conflict the work is already committed, so `draftMessage()` has no pending
+commands and the fallback yields `work`, then `work-2`. A name derived from the branch says what
+the thing IS: your line of the branch that moved.
+
+`createBranch` checks out, so the working copy ends on `main-local` and `main` is left where the
+remote has it. That is the point rather than a side effect.
+
+**Replaying needs an order, and it is the one thing the pieces do not already dictate.** `rebase`
+produces a document; a document has to become a commit on a branch. The sequence that follows from
+the parts is take-theirs first, then apply what replayed, then commit — which makes "replay" the
+composition of the other two answers rather than a third mechanism. Worth writing down because the
+alternative (commit the replayed document without taking theirs first) silently drops the remote's
+change while claiming to have merged it.
+
 **Acceptance.** A design edited on both sides can be resolved three ways, and the tool says
 "replaying changes nothing here" exactly when that is provable.
 
@@ -141,20 +171,25 @@ after 41. This is the thing that makes a PR possible to reason about, not the PR
 that file, which is the whole reason a two-design comparison is sufficient here and would not be
 in a source tree.
 
+## Reachable only on divergence — decided 2026-08-27
+
+Nothing opens this dialog but a sync that finds the branch moved. It is a RESOLUTION surface and
+all three of its actions assume something has to be reconciled; opened deliberately on a branch
+that agrees with its remote, every one of them is greyed and the dialog is a mode that does
+nothing.
+
+"Show me what the remote has" is a real want and a different feature — a read-only comparison with
+no actions — and it can be scoped when there is evidence somebody wants it rather than a guess
+that they might.
+
 ## Open, to answer at the gate
 
-The three the scope opened with are decided above. These replaced them, and two are consequences
-of those decisions rather than leftovers.
+Nothing structural. The scope's three questions were decided the day it was written and the three
+that replaced them the same day; what is left is copy, and copy is decided against the thing on
+screen rather than in a document.
 
-- **Whether "take theirs" needs a destructive guard.** It discards local commits, and a local
-  commit nobody pushed exists nowhere else — which is the exact test `git-controls.tsx` uses to
-  justify a typed phrase on branch deletion. The same reasoning points the same way here, and the
-  reason not to decide it now is that the dialog is ALREADY a confirmation: a second one inside it
-  may read as a tool that cannot make up its mind. Decide with it on screen.
-- **What "keep mine" calls the branch.** `toBranchName` exists and derives from the commit
-  subject, which is how `BranchDialog` fills its field. Whether a conflict should reuse that, ask,
-  or take something derived from the branch it forked from is a naming question best answered
-  against a real one.
-- **Whether the dialog is reachable deliberately**, or only when a sync finds divergence. It is
-  the only comparison surface in the app, and "show me what the remote has" is a reasonable thing
-  to want before anything has gone wrong.
+The one to watch while building: **whether the dialog earns its place at all when the difference
+is small.** A conflict where the two designs solve identically and every edit replays clean is one
+the tool could resolve without asking — and the scope's own rule says it may only say so when that
+is provable, which is exactly the case where it is. If that turns out to be most conflicts, the
+dialog is the wrong default and the sentence is the whole feature.
