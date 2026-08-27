@@ -12,6 +12,7 @@ import {
   HardDrive,
   MoveUp,
   Package,
+  RefreshCw,
   TriangleAlert,
 } from "lucide-react";
 
@@ -83,6 +84,28 @@ const LABEL: Record<LocalRepositoryState, string> = {
   conflicted: "Edits not reapplied",
   unreachable: "Cannot reach the repository",
   absent: "Not on this branch",
+};
+
+/**
+ * What a sync did, in the words somebody needs.
+ *
+ * `refused` is the one that matters and the one a bare "nothing happened" would
+ * hide: the remote HAS moved and this copy has work of its own, so the two have
+ * to be reconciled by pushing rather than by taking. The panel carries the
+ * longer reason `reconcile` publishes.
+ */
+const SYNC_SAID: Record<
+  "current" | "updated" | "refused" | "unreachable",
+  Parameters<typeof toast.add>[0]
+> = {
+  current: { title: "Already up to date" },
+  updated: { title: "Took the repository's newer version" },
+  refused: {
+    title: "Cannot take it without losing work",
+    description: "This copy has commits of its own. Push them first.",
+    type: "error",
+  },
+  unreachable: { title: "Could not reach the repository", type: "error" },
 };
 
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
@@ -732,62 +755,85 @@ export function CommitItem() {
 }
 
 /**
- * Sending committed work, as its own item on the bar.
+ * One control for the whole exchange with the remote, the way an editor has it.
  *
- * **VS Code's shape, and the reason it is better than a popover row.** Pushing
- * is the one git action with a NUMBER attached — how much work exists here and
- * nowhere else — and a number that answers a question from across the room
- * belongs on the bar, which is what `docs/MILESTONE-33.md` says the marks are
- * for. It was `↑3` beside the branch inside the panel, which said the figure
- * and hid the control that acts on it two clicks away.
+ * **Push and pull were two items and that was one too many.** They are not two
+ * decisions: what a person wants is for this copy and the remote to agree, and
+ * which direction that takes is a fact about the state rather than a choice
+ * worth offering. It shipped as separate arrows for about an hour and reading
+ * the bar meant working out which one applied.
  *
- * **The count is not `0↑` when there is nothing.** The item is absent instead:
- * a control that cannot do anything is not a control, and a zero on a status
- * bar is a thing to read past forever.
+ * So it takes first and sends second, which is git's own order and the only
+ * safe one: pushing onto a branch that has moved is what gets rejected, and
+ * taking first is what makes the push a fast-forward. A `refused` sync stops
+ * there rather than pushing anyway — the remote moved AND there is work here,
+ * so the send would fail for the same reason the take did.
  *
- * **There is no `↓` count**, deliberately. Incoming commits are never counted —
- * `behind` is derived from a push the remote rejected, not from comparing refs
- * — and printing `0↓` would be a figure nobody checked. That needs a provider
- * call and a refresh cadence, and it is scoped rather than faked.
+ * **The count is what the bar SHOWS, and it is outgoing only.** Incoming
+ * commits are never counted — `behind` comes from a push the remote rejected,
+ * not from comparing refs — so there is no `↓N` to pair with it, and printing
+ * `0↓` would be a figure nobody checked beside one that was.
  */
-export function PushItem() {
+export function SyncItem() {
   const repository = useRepositoryBinding();
-  const [isPushing, setIsPushing] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
-  const onPush = () => {
-    setIsPushing(true);
+  const onSync = () => {
+    setIsSyncing(true);
     void repository
-      ?.push()
+      ?.sync()
+      .then(async (taken) => {
+        // A refusal is not a reason to try the other direction: it means the
+        // branch moved under work that is still here, which is what a push
+        // would be rejected for as well.
+        if (taken === "refused" || taken === "unreachable") {
+          toast.add(SYNC_SAID[taken]);
+          return;
+        }
+
+        if (repository.snapshot.unpushed === 0) {
+          toast.add(SYNC_SAID[taken]);
+          return;
+        }
+
+        await repository.push();
+      })
       .catch(() => {
-        toast.add({ title: "Could not push", type: "error" });
+        toast.add({ title: "Could not reach the repository", type: "error" });
       })
       .finally(() => {
-        setIsPushing(false);
+        setIsSyncing(false);
       });
   };
 
   if (!repository) return null;
 
   const { unpushed, hasRemote, branch } = repository.snapshot;
-  if (!hasRemote || unpushed === 0) return null;
+  if (!hasRemote) return null;
 
-  const commits = unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`;
+  const said =
+    unpushed === 0
+      ? `Check ${branch} against the repository`
+      : `Sync ${branch} — ${unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`} to send`;
 
   return (
     <StatusItem
-      // Tighter than the bar's `gap-1.5`, because the arrow and the number are
-      // one reading — `↑3` — rather than two marks that happen to sit together.
-      className={cn("gap-0.5", TEXT_TONE["status-queueing"])}
-      onClick={onPush}
-      aria-label={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
-      title={isPushing ? "Pushing…" : `Push ${commits} from ${branch}`}
+      className={cn("gap-0.5", unpushed > 0 && TEXT_TONE["status-queueing"])}
+      onClick={onSync}
+      aria-label={isSyncing ? "Syncing…" : said}
+      title={isSyncing ? "Syncing…" : said}
     >
-      {isPushing ? (
+      {isSyncing ? (
         <Spinner aria-hidden className="size-3.5" />
       ) : (
-        <MoveUp aria-hidden className="size-3.5" />
+        <RefreshCw aria-hidden className="size-3.5" />
       )}
-      {unpushed}
+      {unpushed > 0 && (
+        <>
+          <MoveUp aria-hidden className="size-3" />
+          {unpushed}
+        </>
+      )}
     </StatusItem>
   );
 }

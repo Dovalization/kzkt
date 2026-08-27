@@ -54,6 +54,14 @@ export interface BoundRepository {
    * own: a push that failed used to be retriable only by making another edit.
    */
   push: () => Promise<void>;
+  /**
+   * Fetch what the remote holds and take it, when there is nothing to lose.
+   *
+   * Separate from `pull`, which takes bytes the caller already has — that was
+   * fine while the page was the only caller and is exactly why pulling could
+   * not be a button.
+   */
+  sync: () => Promise<"current" | "updated" | "refused" | "unreachable">;
   /** This repository as a `git clone`-able file, or nothing before the first commit. */
   bundle: () => Promise<Uint8Array | undefined>;
   /** Move to an existing branch, rewriting the working tree to match it. */
@@ -408,6 +416,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         snapshot: repositoryAt,
         commit: async (message) => binding.current?.commit(message),
         push: async () => await binding.current?.push(),
+        sync: async () => (await binding.current?.sync()) ?? "unreachable",
         bundle: async () => await binding.current?.bundle(),
         switchTo: async (name) => await binding.current?.switchTo(name),
         startBranch: async (name, from) => await binding.current?.startBranch(name, from),

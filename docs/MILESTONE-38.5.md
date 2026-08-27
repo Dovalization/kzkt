@@ -387,8 +387,22 @@ Printing `0↓` beside a real `7↑` would be a figure nobody checked sitting ne
 which is the overclaiming `CLAUDE.md` rules out. It needs a provider comparison and a refresh
 cadence, and a stale `0↓` would be worse than none.
 
-**Pull did not move with it**, for a reason worth recording: `pull` takes the bytes the PAGE
-already fetched rather than fetching on demand, so there is nothing behind a pull button yet.
+**Then pull got the fetch it was missing, and the two controls became one.** `pull` took bytes
+somebody already had — fine while the page was the only caller, and exactly why pulling could not
+be a button. `readRemoteDesign` is that fetch, and `sync` on the binding is the same reconcile
+behind a request.
+
+Push and pull shipped as separate arrows for about an hour, and that was one item too many. They
+are not two decisions: what a person wants is for this copy and the remote to AGREE, and which
+direction that takes is a fact about the state rather than a choice worth offering — reading the
+bar meant working out which arrow applied. One control now, taking first and sending second,
+which is git's own order and the only safe one: pushing onto a branch that has moved is what gets
+rejected, and taking first is what makes the send a fast-forward.
+
+A `refused` take stops there rather than pushing anyway — the branch moved AND there is work
+here, which is what the send would be rejected for as well. And every outcome says something,
+because three of them look identical on screen: already current, took the newer version, and
+refused because there is work here are all "the button flickered" without a word.
 
 ## What this is not
 

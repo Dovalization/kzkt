@@ -10,6 +10,7 @@ import { replayCommits } from "@/git-provider/push";
 import { Repository } from "@/git-provider/repository";
 import { connectionByKey } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { openDesign } from "@/git-provider/storage/read-design";
 import { canonicalDesignFile, designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
@@ -273,4 +274,35 @@ export async function deleteRemoteBranch(target: unknown): Promise<Result<Branch
   }
 
   return succeed(await found.port.deleteBranch(found.repository, parsed.data.branch));
+}
+
+/**
+ * What the remote holds for one design right now.
+ *
+ * **The fetch a pull needs, which nothing had.** `pull` on the binding takes
+ * the remote's bytes and reconciles against them, and until this existed the
+ * only caller was `design-provider.tsx` handing over what the PAGE had already
+ * read — so pulling happened on load and could not be asked for. A button needs
+ * a fetch, and this is it.
+ *
+ * `undefined` for a design the branch does not hold, which is not an error: the
+ * design was deleted there, or was never on that branch, and a caller reconciles
+ * against nothing rather than being told the repository is unreachable.
+ */
+export async function readRemoteDesign(
+  target: unknown,
+): Promise<Result<{ sha: string; text: string } | undefined>> {
+  const parsed = DesignTarget.safeParse(target);
+  if (!parsed.success) return fail("That is not a design path.", 400);
+
+  const found = await openRepository(parsed.data);
+  if (!found) return unauthorized();
+
+  const [opened, head] = await Promise.all([
+    openDesign(found.port, found.repository, parsed.data.branch, parsed.data.designPath),
+    found.port.readHead(found.repository, parsed.data.branch),
+  ]);
+
+  if (!opened || head === undefined) return succeed(undefined);
+  return succeed({ sha: head, text: opened.text });
 }

@@ -5,6 +5,7 @@ import {
   deleteRemoteBranch,
   listRemoteBranches,
   pushCommits,
+  readRemoteDesign,
 } from "@/app/designs/repository-actions";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { describeCommitFailure } from "@/git-provider/port";
@@ -103,6 +104,20 @@ export interface RepositoryBinding {
    * repository did not. `docs/MILESTONE-33.md`, defect 4.
    */
   pull(remote: RemoteState): Promise<void>;
+  /**
+   * Ask the remote what it holds, then take it if there is nothing to lose.
+   *
+   * **`pull` with the fetch attached.** `pull` takes bytes somebody already
+   * has, which was fine while the only caller was the page handing over what it
+   * had read on load — and is exactly why pulling could not be a BUTTON. This
+   * is the same reconcile behind a request.
+   *
+   * The answer says what a caller should tell somebody, because "nothing
+   * happened" has two meanings that must not look alike: already current, and
+   * refused because there is local work. `failure` on the snapshot carries the
+   * reason for the second.
+   */
+  sync(): Promise<"current" | "updated" | "refused" | "unreachable">;
   /** The message a commit dialog opens with, drafted from what was done. */
   draftMessage(): DraftMessage;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
@@ -788,6 +803,51 @@ export const bindRepository = (
     async push() {
       await ready;
       await sendUnpushed();
+    },
+
+    async sync() {
+      await ready;
+      if (remote === undefined) return "current";
+
+      const target = {
+        gitProvider: remote.gitProvider,
+        host: remote.host,
+        projectPath: remote.projectPath,
+        branch: at.branch,
+        designPath,
+      };
+
+      /*
+       * `try` rather than `.catch`: a Server Action can fail at the CALL — a
+       * stale action id after a deploy — and `.catch` never sees that one.
+       * `refreshRemoteBranches` records the same trap.
+       */
+      const answer = await (async () => {
+        try {
+          return await readRemoteDesign(target);
+        } catch {
+          return undefined;
+        }
+      })();
+
+      if (answer === undefined || !answer.success) return "unreachable";
+
+      /*
+       * A branch that no longer holds this design. Nothing to reconcile
+       * against, and inventing an empty state to reconcile TO would delete
+       * somebody's work to agree with a file that is not there.
+       */
+      const seen = answer.data;
+      if (seen === undefined) return "current";
+
+      const before = at.remoteSha;
+      const failed = at.failure;
+      await enqueue(async () => {
+        await reconcile({ sha: seen.sha, files: [{ path: designPath, text: seen.text }] });
+      });
+
+      if (at.failure !== undefined && at.failure !== failed) return "refused";
+      return at.remoteSha === before ? "current" : "updated";
     },
 
     bundle: async () => {
