@@ -5,7 +5,9 @@ simulate, and choosing between them is a thing the tool does rather than a thing
 
 ## Status
 
-**Scoped 2026-08-27. Not built.**
+**Scoped 2026-08-27. Not built.** The three questions the scope opened with were decided the same
+day, with the code in front of us — see Step 1, "the tool speaks only when the computation settles
+it", and Step 2. Three others replaced them and are genuinely open.
 
 ## Why now
 
@@ -65,11 +67,21 @@ right mechanism for this one.
    and is the only offer it makes.
 3. **Replay mine onto theirs.** `store.rebase`, which reports what would not apply.
 
-**The recommendation comes from a diff, not from a preference.** `diffDesigns` between theirs and
-the rebase result says whether replaying changed anything the remote did not already have;
-`compareSolves` says whether the two versions BEHAVE differently at the current workload. A
-conflict where both edited the same node is a different thing from one where they edited opposite
-ends of the design, and only the second is safe to replay without reading.
+### The tool speaks only when the computation settles it — decided 2026-08-27
+
+**One sentence, on one condition: `rebase` drops nothing AND `compareSolves` finds no behavioural
+difference.** Then replaying provably changes nothing here and saying so costs nobody anything.
+Every other case gets the figures and no advice.
+
+The rejected version is the tempting one: rank all three every time, using which edits "look"
+independent — both touched the cache, they touched opposite ends. That is a heuristic dressed as
+an answer, on a decision that can lose work, and it is the overclaiming `CLAUDE.md` says loses an
+engineering team permanently the first time somebody checks it. **A claim derived from a
+computation is defensible; a claim derived from a resemblance is not**, and the difference is
+invisible in the UI, which is exactly why the line has to be drawn in the code.
+
+Note what this costs and why it is worth it: in most conflicts the tool WILL know something useful
+and stay quiet. That is the trade — the one case it speaks in, it is right.
 
 ## Steps
 
@@ -81,25 +93,42 @@ a copy with no recorded base, which is a different situation and already has its
 
 **Acceptance.** The panel can distinguish "diverged" from "cannot reach" without parsing text.
 
-### Step 1 — both designs on one surface
+### Step 1 — the comparison is a dialog, following `fix-preview` — decided 2026-08-27
 
-A comparison view: their design and mine, each simulable at the current workload, with
-`compareSolves` between them. Not a diff of YAML — this app's answer to "what changed" is a board
-and a set of figures, and a conflict is the case where that is most obviously the right answer.
+**`fix-preview.tsx` already does this shape**, which is what settled it: it applies a candidate
+command, solves both designs, and renders `compareSolves` as `Reading` rows in a `Dialog` with the
+action in the footer. A conflict is the same question with a different source for the second
+design, so it is the same surface.
 
-**Open: where it lives.** A route (`?conflict`), a dialog, or the bottom panel gaining a third tab
-are all plausible and the milestone should not guess. The tab is the cheapest and the most likely
-to be wrong — `docs/MILESTONE-38.5.md` spent a phase learning that a third account of the same
-thing reads badly.
+- `fix-preview.tsx:233` — `solves: compareSolves(solution, after)`
+- `fix-preview.tsx:282` — the readings
+- `fix-preview.tsx:314` — the act-from-the-footer shape
 
-### Step 2 — the three answers, and the one that is recommended
+**Both designs are runnable without a second board.** That is what makes the dialog sufficient
+rather than a compromise: `solve()` is pure and cheap, so "run it" is a call, not a canvas. The
+figures ARE the run.
 
-Each of take/keep/replay as an action, with the diff and the solve comparison saying which is
-safe. Replay reports `dropped` before it commits to anything, because an edit that silently does
-not apply is the destructive failure `rebasedPatch`'s own comment names.
+**What was rejected, and why the cheap option was the wrong one.** A third bottom-panel tab is
+cheapest and is the thing `docs/MILESTONE-38.5.md` spent a phase learning not to do — a third
+account of the same subject reads badly, and this one is not even a persistent subject. Two boards
+side by side is what the phase title literally says and is technically open, since
+`createInteractionStore` and `createDesignStore` are per-instance factories behind providers — but
+it costs two `Application()`s and two WebGL contexts to halve the width of a 192×120 node face.
+And a one-board toggle puts the app into a MODE somebody can forget they set.
 
-**Acceptance.** A design edited on both sides can be resolved three ways, and the one the tool
-recommends is derived rather than fixed.
+### Step 2 — the three answers
+
+Each of take/keep/replay as an action from the dialog's footer. Replay reports `dropped` BEFORE it
+commits to anything, because an edit that silently does not apply is the destructive failure
+`rebasedPatch`'s own comment names.
+
+**"Keep mine" pushes — decided 2026-08-27.** The point of keeping is that the work survives
+somewhere, and a local-only branch survives in one browser, which Phase 38.5 made the panel say
+out loud. Stopping at the branch leaves somebody one step short of the thing they chose, and the
+sync control already does the push — this only names the branch first.
+
+**Acceptance.** A design edited on both sides can be resolved three ways, and the tool says
+"replaying changes nothing here" exactly when that is provable.
 
 ## What this is not
 
@@ -114,10 +143,18 @@ in a source tree.
 
 ## Open, to answer at the gate
 
-- **Where the comparison lives.** See Step 1.
-- **Whether "recommended" is a claim this tool should make.** `CLAUDE.md` is emphatic that
-  overclaiming loses an engineering team permanently. A recommendation derived from a solve
-  comparison is defensible; one derived from a heuristic about which edits "look" independent is
-  not, and the line between them is the thing to decide with the code in front of us.
-- **Whether the local branch created by "keep mine" is offered a push.** It is a local-only branch
-  the moment it exists, and Phase 38.5 just made that a thing the panel can say.
+The three the scope opened with are decided above. These replaced them, and two are consequences
+of those decisions rather than leftovers.
+
+- **Whether "take theirs" needs a destructive guard.** It discards local commits, and a local
+  commit nobody pushed exists nowhere else — which is the exact test `git-controls.tsx` uses to
+  justify a typed phrase on branch deletion. The same reasoning points the same way here, and the
+  reason not to decide it now is that the dialog is ALREADY a confirmation: a second one inside it
+  may read as a tool that cannot make up its mind. Decide with it on screen.
+- **What "keep mine" calls the branch.** `toBranchName` exists and derives from the commit
+  subject, which is how `BranchDialog` fills its field. Whether a conflict should reuse that, ask,
+  or take something derived from the branch it forked from is a naming question best answered
+  against a real one.
+- **Whether the dialog is reachable deliberately**, or only when a sync finds divergence. It is
+  the only comparison surface in the app, and "show me what the remote has" is a reasonable thing
+  to want before anything has gone wrong.

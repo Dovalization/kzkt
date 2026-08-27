@@ -1726,8 +1726,26 @@ unusually well equipped to make.
 than a coincidence: `readRemoteDesign` for their bytes, `diffDesigns` for what differs,
 `compareSolves` for what the difference DOES, and `store.rebase` — which already replays this
 client's edits onto a newer document and reports what dropped, has exactly one caller, and was
-built for a problem that no longer exists in that form. What is missing is a surface that shows
-two designs at once.
+built for a problem that no longer exists in that form.
+
+**Three decisions taken the same day, with the code in front of us.** The comparison is a DIALOG,
+because `fix-preview.tsx` already solves two designs and renders `compareSolves` as readings with
+the action in the footer — and both designs are runnable without a second board, since `solve()`
+is pure and cheap, so the figures ARE the run. Two boards is technically open (both stores are
+per-instance factories) and costs two WebGL contexts to halve the width of a 192×120 node face; a
+third bottom-panel tab is what 38.5 spent a phase learning not to build.
+
+**The tool speaks only when the computation settles it**: one sentence, on the condition that
+`rebase` drops nothing AND `compareSolves` finds no behavioural difference. Every other case gets
+the figures and no advice. The rejected version ranks all three every time using which edits
+"look" independent — a heuristic dressed as an answer, on a decision that can lose work. **A claim
+derived from a computation is defensible; one derived from a resemblance is not**, and the
+difference is invisible in the UI, which is why the line is drawn in the code. It costs the cases
+where the tool knows something useful and stays quiet; the trade is that when it speaks it is
+right.
+
+And **"keep mine" pushes**, because the point of keeping is that the work survives somewhere — a
+local-only branch survives in one browser, which 38.5 made the panel say out loud.
 
 ### Phase 38.5 — one panel for git, and a status bar that only reports
 
