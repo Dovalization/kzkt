@@ -136,10 +136,23 @@ export const IssueCountsOpenThePanel: Story = {
   play: async ({ canvas }) => {
     const counts = await canvas.findByRole("button", { name: /errors,.*warnings — open Issues/i });
 
-    // The panel arrives on Timeline, which is what the workspace has always
-    // done. Pressing the counts is the same control an editor puts in the same
-    // place, and a number that looks pressable and is not is worse than none.
-    expect(canvas.getByRole("tab", { name: /timeline/i })).toHaveAttribute("aria-selected", "true");
+    /*
+     * Pressing the counts moves to Issues from wherever you were, which is the
+     * claim — a number that looks pressable and is not is worse than none.
+     *
+     * Started from History deliberately. The panel arrives on Issues now, so
+     * asserting the destination without leaving it first would pass on a
+     * control that did nothing. It arrived on Timeline until Phase 38.5 removed
+     * that strip and merged the two git tabs into one.
+     */
+    await userEvent.click(canvas.getByRole("tab", { name: /history/i }));
+    await waitFor(() => {
+      expect(canvas.getByRole("tab", { name: /history/i })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
     await userEvent.click(counts);
     await waitFor(() => {
       expect(canvas.getByRole("tab", { name: /issues/i })).toHaveAttribute("aria-selected", "true");

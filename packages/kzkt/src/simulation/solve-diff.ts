@@ -6,8 +6,8 @@ import type { SolveResult } from "kzkt/simulation/output";
  *
  * Generic over WHY there are two: `blast-radius.tsx` diffs a real solve
  * against its own `withNodeDown`'s hypothetical one;
- * `design-diff.tsx` diffs the design's own solve before and after a real
- * edit, no counterfactual involved. Both need the same answer to "what moved
+ * `commit-log.tsx` diffs a commit's own solve against its parent's, no
+ * counterfactual involved. Both need the same answer to "what moved
  * and by how much", so it lives once, here, rather than twice with the two
  * callers quietly drifting apart on what counts as a material change.
  */

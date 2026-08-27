@@ -85,7 +85,7 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
             {/*
             A child of the grid, and placed into the board's own cell by
             `globals.css` — which is what makes it overlay the canvas without
-            reaching the traffic bar above it or the timeline below.
+            reaching the traffic bar above it or the bottom panel below.
 
             `floating` for the same reason: a panel that hovers over the board
             reads as being *about* what is under it, where one flush to three

@@ -137,17 +137,6 @@ export interface InteractionState {
   isRunning: boolean;
   gesture: Gesture;
   /**
-   * Which point in the history the design is being compared against, as a log
-   * position — `0` is the design as opened. `undefined` is "nothing pinned".
-   *
-   * Interaction state on the same reasoning as `trafficFactor`: comparing two
-   * points asks a question about a design rather than changing one, so it must
-   * not enter the history and must not survive into a saved document. Picking a
-   * point to compare against is not an edit, and a rail that made it one would
-   * put "I looked at this" in the undo stack.
-   */
-  comparisonPosition: number | undefined;
-  /**
    * How far a dragged node moves at a time.
    *
    * UI state rather than Design data — it decides how the board behaves, not
@@ -164,7 +153,6 @@ export interface InteractionState {
   setSelection: (selection: Selection) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
-  setComparisonPosition: (logPosition: number | undefined) => void;
   setSnapStep: (step: SnapStep) => void;
 }
 
@@ -181,7 +169,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     // paused, and the first thing anyone does with this tool is watch it move.
     isRunning: true,
     gesture: { kind: "idle" },
-    comparisonPosition: undefined,
     snapStep: GRID_STEP,
 
     setCamera: (next) => set({ camera: next }),
@@ -191,7 +178,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     setSelection: (selection) => set({ selection }),
     setHovered: (hovered) => set({ hovered }),
     setGesture: (next) => set({ gesture: next }),
-    setComparisonPosition: (logPosition) => set({ comparisonPosition: logPosition }),
     setSnapStep: (step) => set({ snapStep: step }),
   }));
 }

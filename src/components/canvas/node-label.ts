@@ -33,8 +33,8 @@ export const nodeLabel = (
 /**
  * What to call an edge on screen — "A → B" through `nodeLabel` at both ends,
  * the same fallback chain for each. Third occurrence rather than a fourth:
- * `edge-panel.tsx`'s own header and `design-diff.tsx`'s `describeChanges` each
- * built this inline before this existed; both now call this instead.
+ * `edge-panel.tsx`'s own header and `describe-changes.ts` each built this
+ * inline before this existed; both now call this instead.
  */
 export const edgeLabel = (
   edgeId: string,

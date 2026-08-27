@@ -1686,16 +1686,26 @@ servers you can reach; a server's repositories are one click away at `/designs/<
 `docs/MILESTONE-30.md`'s reason for not merging the DESIGN lists — a merged one needs an index
 cache and the webhooks to invalidate it — is untouched.
 
-### Phase 38.5 — the Changes tab, and a status bar that only reports
+### Phase 38.5 — one panel for git, and a status bar that only reports
 
-**Scoped 2026-08-26.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
+**Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
 built at the trigger it set for itself: _"three tabs reading badly, visible within a session."_
 
-**The Timeline is the odd tab, and the Commits tab is what made it visible.** It resets on reload
-— "Nothing yet. Change something and this fills in" — beside a Commits tab showing four days of
-authored history. Two surfaces claiming to be "what happened", one of which forgets. The gate's
-two-tab shape splits on a real distinction instead: uncommitted work in Changes, committed work in
-Commits.
+**The Timeline was the odd tab, and only the Commits tab could reveal it.** It reset on reload —
+"Nothing yet. Change something and this fills in" — beside a Commits tab showing four days of
+authored history.
+
+**Then the two-tab shape the gate asked for did not survive either, and the reason is the better
+finding.** Asked what actually separates Changes from Commits, the honest answer is `git status`
+versus `git log` — a division inside one subject, not two subjects. So they merged: one **History**
+panel, working tree above the commit log. One tab telling one story is fewer accounts of the same
+thing than two, which is what the gate objected to in the first place.
+
+**The edit strip went, and the pin with it.** Auditing before deleting made a case for keeping it:
+it solved every point, and it owned the only comparison against an arbitrary earlier state. The
+model answered that rather than the feature — git has two subjects, a working tree and the commits
+behind it, and an individual keystroke is neither. The commands survive as undo and redo
+(invariant 8); they stopped being a surface.
 
 **And the status bar stops writing.** `repository-indicator.tsx` is 641 lines — it was 578 when
 this was deferred — because it is a popover holding the entire git UI behind a status-bar item:

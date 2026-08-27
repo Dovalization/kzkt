@@ -7,7 +7,8 @@ import type { Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
  * the commands between them, so six edits that cancel out are no diff. Nothing
  * here knows the log exists, and nothing here knows the solver does either: what
  * a change DID is a separate question, asked one layer up by whoever has a
- * workload to pin. `design-diff.tsx` is that caller.
+ * workload to pin. `describe-changes.ts` turns the answer into words, and
+ * `commit-log.tsx` is the caller that has a workload.
  */
 
 const differs = (before: unknown, after: unknown): boolean =>

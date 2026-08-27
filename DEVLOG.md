@@ -3821,3 +3821,72 @@ them was taken on a machine that was lying.
 The Timeline still stands. Retiring it is Step 3, and it is the point of the two-tab shape — but
 it wants a quiet machine and a fresh look at what its per-entry solve is worth before anything is
 deleted.
+
+---
+
+## Phase 38.5, finished — the strip goes, and two tabs become one
+
+Step 3 was written as "retire the Timeline", with an instruction attached: **not a deletion on
+sight.** Check it for anything the commit log cannot say, and if something survives, move it
+rather than drop it.
+
+Something did survive, and the audit made a real case. The strip solved every point in the command
+log, which is finer than per-commit; and it owned the **pin** — `comparisonPosition`, read by
+`design-diff.tsx` and by nothing else — the only way in the app to compare an arbitrary earlier
+state against the current one. The commit log diffs adjacent pairs. There was no equivalent.
+
+So I argued for keeping it, and wrote that argument into `bottom-panel.tsx`.
+
+### The model answered what the feature could not
+
+The correction was one sentence: git is the mental model, and we don't need to record every little
+action.
+
+That is not a preference about tabs. **Git has two subjects — the working tree, and the commits
+behind it.** An individual keystroke is neither. A surface that made one into a pinnable,
+comparable point was a third account of the same thing after all, which is exactly what the gate
+said before any of it was built. My audit had measured the strip's capabilities and never asked
+whether the thing it was capable of belonged.
+
+The commands are untouched. Invariant 8 still holds and undo and redo still work off it. What
+stopped is showing them.
+
+### And then the two tabs went too
+
+Building the Changes/Commits split provoked the obvious question: what IS the difference?
+
+The honest answer — `git status` versus `git log` — is a division **inside** one subject rather
+than two subjects. Which makes merging them the stronger version of the gate's own objection: one
+tab telling one story is fewer accounts than two. So the panel is **Issues** and **History**, and
+History is the working tree, the commit box, and the log, in that order, newest first.
+
+### Naming, because three things were called history
+
+`HistoryPanel` would have been the fourth. The word already meant the command log
+(`design/history.ts`), git commits (`workspace/storage/history.ts`), and the strip component. The
+storage modules are fine — different contexts, and contexts own their types — but the component
+was the one whose name lied: `HistoryTimeline` rendered the command log, not git history.
+
+Deleting it took the collision with it. The two sections became `WorkingTree` and `CommitLog` —
+git's own words, and the vocabulary `workspace/storage/` already used — leaving `HistoryPanel` the
+only History component and the only one that is a tab.
+
+`describeChanges` was the one export of `design-diff.tsx` with a caller outside the strip, and it
+is a plain module now: `describe-changes.ts`, no React, no hooks, no store, which is what it always
+was.
+
+### What the tooling caught
+
+Nine dangling doc references, from `CS013`. Eight were repointing. The ninth was
+`bottom-panel.tsx`, where the comment arguing for keeping the strip was still sitting — a rule
+that catches stale file paths caught a stale argument, because the argument happened to cite a
+file that no longer existed.
+
+### One thing verified sideways
+
+The remote-backed design 404s right now: the GitHub token expired over a long session, and the
+host page says so in words — "GitHub rejected this connection, so KZKT cannot read anything with
+it." The merged panel was verified on a **local** design instead, which needs no provider: branch
+row, Publish as a control, the commit box, and one commit below the seam. The remote path is
+unchanged code and covered by stories, but it has not been seen with live eyes since the token
+went.

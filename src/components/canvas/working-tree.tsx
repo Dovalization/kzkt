@@ -27,11 +27,11 @@ import type { ChangeKind } from "@/workspace/status";
  * What the working tree holds that the last commit does not, and the one place
  * to do something about it.
  *
- * **The other half of the Commits tab, split where git splits.** Committed work
- * is in the log; uncommitted work is here. That is the two-tab shape
- * `docs/MILESTONE-37.md`'s gate settled and could not have while this did not
- * exist — retiring the Timeline before it would have left uncommitted work with
- * no surface at all but the status bar's `*`. `docs/MILESTONE-38.5.md`
+ * **The top half of the History panel, split where git splits.** Committed work
+ * is in `commit-log.tsx` below; uncommitted work is here. That is git's own
+ * division — `git status` and `git log` — and it is the whole of what the panel
+ * shows, because it is the whole of what git has to show.
+ * `docs/MILESTONE-38.5.md`
  *
  * **It arrived by moving rather than by being written.** All of this was a
  * popover hanging off a status-bar item, which is why
@@ -54,7 +54,7 @@ const CHANGE_TONE: Record<ChangeKind, string> = {
   deleted: "text-destructive",
 };
 
-export function ChangesPanel() {
+export function WorkingTree() {
   const repository = useRepositoryBinding();
   /*
    * The draft as its two parts, which is how it is edited and how it is
@@ -119,7 +119,7 @@ export function ChangesPanel() {
    * Hand the bundle over as a file.
    *
    * A blob URL and a synthetic click, because there is no server to fetch it
-   * from — the bytes were assembled in this tab and never left it, which is the
+   * from — the bytes were assembled in this browser and never left it, which is the
    * whole point of an escape hatch that works when nothing else does. Revoked
    * immediately: the download has already started by the time the click
    * returns, and an unrevoked blob URL pins its bytes for the life of the

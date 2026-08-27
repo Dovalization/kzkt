@@ -129,7 +129,7 @@ const describeEdgePatch = (patch: EdgePatch, target: string): string => {
 /**
  * One `Command` this file's fixes ever build, as a sentence someone can read
  * without knowing what a `Command` is. Deliberately narrower than
- * `design-diff.tsx`'s `describeChanges`: that one reads a structural DIFF, whose
+ * `describe-changes.ts`: that one reads a structural DIFF, whose
  * `edgesChanged` carries only the field NAMES that moved, not their values
  * (`EdgePatch` is minimal by construction — `design/diff.ts` — so there is
  * no "from" to show). A fix's own `Command` already carries the exact new

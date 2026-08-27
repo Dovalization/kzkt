@@ -105,7 +105,7 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   // Resolved once, here, rather than by every reader that wants to know
   // whether a scenario is active — `scenarioById` is a single `Map.get`, but
   // "ask the provider" (`useScenario`, below) is the one path, not one of
-  // several a reader has to choose correctly between. Even `history-timeline.tsx`,
+  // several a reader has to choose correctly between. Even `commit-log.tsx`,
   // which solves N *historical* designs rather than this one: `scenarioId` is
   // invariant across a document's history (no command touches it), so this
   // design's resolved workload is already correct for every one of them — see

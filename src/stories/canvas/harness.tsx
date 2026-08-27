@@ -225,7 +225,6 @@ interface Seeded {
    */
   hovered?: Hovered;
   /** Which point in the log the diff is pinned against. */
-  comparisonPosition?: number;
 }
 
 /**
@@ -241,22 +240,19 @@ function Seed({
   groupId,
   trafficFactor,
   hovered,
-  comparisonPosition,
   children,
 }: Seeded & { children: ReactNode }) {
   const interaction = useInteractionStore();
 
   useEffect(() => {
-    const { setSelection, setTrafficFactor, setHovered, setComparisonPosition } =
-      interaction.getState();
+    const { setSelection, setTrafficFactor, setHovered } = interaction.getState();
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
     if (hovered !== undefined) setHovered(hovered);
-    if (comparisonPosition !== undefined) setComparisonPosition(comparisonPosition);
     if (edgeId) setSelection(selectEdge(edgeId));
     else if (groupId) setSelection(selectGroup(groupId));
     else if (nodeId) setSelection(selectNodes([nodeId]));
-  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, comparisonPosition]);
+  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered]);
 
   return children;
 }
@@ -288,9 +284,6 @@ export const canvasHarness = (
         {...(options.groupId !== undefined && { groupId: options.groupId })}
         {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
         {...(options.hovered !== undefined && { hovered: options.hovered })}
-        {...(options.comparisonPosition !== undefined && {
-          comparisonPosition: options.comparisonPosition,
-        })}
       >
         <div className={options.className ?? ""}>
           <Story />

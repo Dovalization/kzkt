@@ -1,40 +1,40 @@
-# Milestone 38.5 — the Changes tab, and a status bar that only reports
+# Milestone 38.5 — one panel for git, and a status bar that only reports
 
-Uncommitted work gets a surface. The status bar keeps its marks and loses its controls.
+Uncommitted work gets a surface, the edit strip goes, and the status bar keeps its marks and
+loses its controls.
 
 ## Status
 
-**Steps 0–2 built 2026-08-26. Step 3 not started, and one story gap is open.**
+**Closed 2026-08-27.** Two tabs, Issues and History. `repository-indicator.tsx` is **246 lines,
+down from 641** and nothing in the status bar opens anything.
 
-The Changes tab exists and every write action has moved to it; `repository-indicator.tsx` is
-**246 lines, down from 641**, and nothing in the status bar opens anything. Verified in a browser:
-editing lists the changed file, the badge counts it, the message drafts itself, Commit enables,
-and the branch selector disables with its guard.
+**The scope's own shape did not survive the build, and the milestone records both.** It planned a
+Changes tab beside a Commits tab and a deleted Timeline. What shipped is ONE panel — working tree,
+commit box, commit log — because asking what separated Changes from Commits produced an answer
+that argued for merging them. See Step 3.
 
-**What is not done.** The Timeline still stands (Step 3), and two Changes-tab states have no
-story — see "The story gap" below.
+One story gap is open — see "The story gap" below.
 
 ## Why now — the trigger fired
 
 `docs/MILESTONE-37.md` deferred this with a condition rather than a date: _"Three tabs reading
 badly is the evidence, and it will be visible within a session of using the Commits tab."_
 
-There are three tabs — **Issues, Timeline, Commits** — and the gate's objection to them was
-written before any of it shipped: three is a "third account of the same thing". The gate's shape
-was two, split by a real distinction:
+There were three tabs — **Issues, Timeline, Commits** — and the gate's objection to them was
+written before any of it shipped: three is a "third account of the same thing".
 
-| Tab         | What it holds                               |
-| ----------- | ------------------------------------------- |
-| **Changes** | work in the working tree, not yet committed |
-| **Commits** | work that is committed, and what each did   |
+The Timeline was the odd one, and odd in a way only the Commits tab could reveal: **it resets on
+reload.** On a fresh load it read "Nothing yet. Change something and this fills in", beside a
+Commits tab showing four days of authored history. Two surfaces claiming to be what happened, one
+of which forgets.
 
-The Timeline is the odd one, and it is odd in a way the Commits tab made visible: **it resets on
-reload.** On a fresh load it reads "Nothing yet. Change something and this fills in", beside a
-Commits tab showing four days of history. Two surfaces claiming to be "what happened", one of
-which forgets.
+**It could not retire before uncommitted work had a surface**, which is exactly why it was
+deferred: doing it first would have left the working tree with nothing but a `*` in the status
+bar.
 
-**The Timeline cannot retire before this ships**, which is exactly why it was deferred: retiring
-it first would leave uncommitted work with no surface but a `*` in the status bar.
+What it retired INTO changed during the build. The gate's shape was two tabs split on committed
+versus uncommitted; the shipped shape is one, because that split turned out to be a division
+inside a single subject rather than two subjects. Step 3 has the argument.
 
 ## The other half — a status bar that reports
 
@@ -55,15 +55,18 @@ it is the reason the component grew: there is nowhere else for a control to go.
 
 ## What moves, and what does not
 
-| Thing                    | Now                | After                                    |
-| ------------------------ | ------------------ | ---------------------------------------- |
-| branch name, `*`, `↑N`   | status bar         | **unchanged** — marks are what it is for |
-| state label and tone     | status bar         | **unchanged**                            |
-| changed-file list        | popover            | Changes tab                              |
-| commit message + Commit  | popover            | Changes tab                              |
-| branch switcher, Branch  | popover            | Changes tab, branch row                  |
-| Publish, Download bundle | popover            | Changes tab, a `⋯` menu                  |
-| the popover itself       | 641-line component | **gone**                                 |
+| Thing                   | Before             | After                                    |
+| ----------------------- | ------------------ | ---------------------------------------- |
+| branch name, `*`, `↑N`  | status bar         | **unchanged** — marks are what it is for |
+| state label and tone    | status bar         | **unchanged**                            |
+| changed-file list       | popover            | History tab, `working-tree.tsx`          |
+| commit message + Commit | popover            | History tab, `working-tree.tsx`          |
+| branch switcher, Branch | popover            | History tab, branch row                  |
+| Publish                 | popover            | History tab, a control — not the menu    |
+| Download bundle         | popover            | History tab, a `⋯` menu                  |
+| the commit log          | Commits tab        | History tab, `commit-log.tsx`            |
+| the edit strip, the pin | Timeline tab       | **gone** — see Step 3                    |
+| the popover itself      | 641-line component | **gone**                                 |
 
 **The marks stay because they answer a question from across the room.** `main*` and `↑2` are
 readable without opening anything, and `docs/MILESTONE-33.md` argues that is the point of them.
@@ -71,14 +74,18 @@ What goes is everything that writes.
 
 ## Steps
 
-### Step 0 — the Changes tab exists, reading the same binding — **done**
+### Step 0 — the working tree gets a surface — **done**
 
-A `changes-panel.tsx` beside `commits-panel.tsx`, taking `useRepositoryBinding()` exactly as that
-one does. Branch row, changed files, message, Commit. No behaviour changes: the same
+Built as `changes-panel.tsx` beside `commits-panel.tsx`, taking `useRepositoryBinding()` exactly
+as that one does. Branch row, changed files, message, Commit. No behaviour changes: the same
 `repository.commit()` under a different roof.
 
-**Acceptance.** Editing a design shows the changed file in the tab; committing from it does what
-committing from the popover did, verified in a browser.
+**Renamed at Step 3** to `working-tree.tsx`, exporting `WorkingTree`, once it stopped being a tab
+and became a section — `git status` is what it shows, and that is the word for it. `CommitLog` is
+its pair.
+
+**Acceptance.** Editing a design lists the changed file; committing does what committing from the
+popover did, verified in a browser.
 
 ### Step 1 — bundle moves to a `⋯` menu; publish does not — **done, amended**
 
@@ -109,14 +116,31 @@ half was always dead: `toLocalRepositoryState` derives `pushing` from the same `
 binding publishes. It was invisible while the component owned a local flag, and became impossible
 once pushing moved.
 
-### Step 3 — the Timeline retires
+### Step 3 — the Timeline retires, and Changes and Commits become one — **done**
 
-Now that uncommitted work has a surface, the session command log is the third account the gate
-objected to. Two tabs: Changes and Commits, plus Issues, which is a different question entirely.
+**The audit the step asked for was run, made a case for keeping the strip, and the case was
+wrong.** It found two things the commit log has no equivalent for: per-edit granularity, and the
+PIN — `comparisonPosition`, read only by `design-diff.tsx`, the only way to compare an arbitrary
+earlier state against the current one.
 
-**Not a deletion of `history-timeline.tsx` on sight.** It is checked for anything the Commits tab
-cannot say — the Timeline solves per entry and shows a traffic factor, and if that survives
-scrutiny it belongs in the Commits tab rather than in a tab of its own.
+What answered it was the model rather than the feature. **Git is what this tool borrowed, and git
+has two subjects: the working tree, and the commits behind it.** An individual keystroke is
+neither. A surface that made one a comparable point was a third account of the same thing after
+all — exactly what the gate said before any of it existed. The commands survive as the undo and
+redo mechanism (invariant 8); they stopped being a surface.
+
+**And the two tabs merged**, which is a stronger answer to the gate's objection than splitting
+was. Asked what the difference between Changes and Commits actually is, the honest answer —
+`git status` versus `git log` — is a division inside one subject, not two subjects. One tab
+telling one story is fewer accounts than two.
+
+Deleted: `history-timeline.tsx`, its story, `DesignDiff` and its story, and
+`comparisonPosition`/`setComparisonPosition` from `board/store.ts` and the story harness.
+`describeChanges` survived as `describe-changes.ts` — a plain module, which is what it always was:
+no React, no hooks, no store.
+
+**Acceptance.** Two tabs, Issues and History. History is the working tree, the commit box, and the
+log, in that order. Verified in a browser on a local design.
 
 ## The story gap, and what was ruled out
 

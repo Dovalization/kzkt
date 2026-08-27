@@ -1,7 +1,7 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
-import { CommitsPanel } from "@/components/canvas/commits-panel";
+import { CommitLog } from "@/components/canvas/commit-log";
 import { commits } from "@/workspace/storage/history";
 import { markCommitPushed, openWorkingCopy } from "@/workspace/storage/working-copy";
 
@@ -37,11 +37,11 @@ import type { ReactNode } from "react";
  * on "Reading it…" for ever, and it is fixed and confirmed there.
  */
 const meta = {
-  title: "Canvas/CommitsPanel",
-  component: CommitsPanel,
+  title: "Canvas/CommitLog",
+  component: CommitLog,
   tags: ["autodocs"],
   decorators: [(Story: () => ReactNode) => <BottomPanelProvider>{Story()}</BottomPanelProvider>],
-} satisfies Meta<typeof CommitsPanel>;
+} satisfies Meta<typeof CommitLog>;
 
 export default meta;
 
@@ -69,8 +69,8 @@ export const OpenedFromARemote: Story = {
   decorators: [inWorkspace("story-commits-opened")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
-    await canvas.findByRole("tab", { name: /commits/i });
-    await userEvent.click(canvas.getByRole("tab", { name: /commits/i }));
+    await canvas.findByRole("tab", { name: /history/i });
+    await userEvent.click(canvas.getByRole("tab", { name: /history/i }));
 
     await waitFor(
       () => {
@@ -92,7 +92,7 @@ export const TheFirstCommitHasNothingBeforeIt: Story = {
   decorators: [inWorkspace("story-commits-first")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
-    await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
+    await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
 
     const first = await canvas.findByRole(
       "button",
@@ -122,7 +122,7 @@ export const ACommitSaysWhatItDid: Story = {
   decorators: [inWorkspace("story-commits-made")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
-    await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
+    await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
     await canvas.findByRole("button", { name: /opened from the repository/i }, { timeout: 8000 });
 
     // Edit until the working tree is dirty, then commit through the Changes
@@ -140,8 +140,6 @@ export const ACommitSaysWhatItDid: Story = {
       { timeout: 8000 },
     );
 
-    await userEvent.click(await canvas.findByRole("tab", { name: /changes/i }));
-
     /*
      * Wait for Commit to be ENABLED, not merely present.
      *
@@ -157,7 +155,6 @@ export const ACommitSaysWhatItDid: Story = {
     });
 
     await userEvent.click(commit);
-    await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
 
     /*
      * The commit lands locally even though the push fails — Storybook has no
@@ -194,7 +191,7 @@ export const AScenarioHasNoCommits: Story = {
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await canvas.findByRole("tab", { name: /issues/i });
-    expect(canvas.queryByRole("tab", { name: /commits/i })).toBeNull();
+    expect(canvas.queryByRole("tab", { name: /history/i })).toBeNull();
   },
 };
 
@@ -237,7 +234,7 @@ export const APushedCommitNamesItsRemoteSha: Story = {
     },
   ],
   play: async ({ canvas }) => {
-    await userEvent.click(await canvas.findByRole("tab", { name: /commits/i }));
+    await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
 
     const row = await canvas.findByRole(
       "button",

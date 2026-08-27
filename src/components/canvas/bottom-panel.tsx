@@ -7,11 +7,9 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
-import { ChangesPanel } from "./changes-panel";
-import { CommitsPanel } from "./commits-panel";
 import { useRepositoryBinding } from "./design-provider";
 import { useFindings } from "./findings-provider";
-import { HistoryTimeline } from "./history-timeline";
+import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
 
 import type { ReactNode } from "react";
@@ -37,7 +35,7 @@ import type { ReactNode } from "react";
  * `commits` is present only for a design with a repository, which since Phase 35
  * is every design that is not a scenario. A scenario keeps two.
  */
-type TabId = "issues" | "timeline" | "changes" | "commits";
+type TabId = "issues" | "history";
 
 interface TabButtonProps {
   tab: TabDefinition;
@@ -75,7 +73,16 @@ export function useBottomPanel(): BottomPanelState {
 }
 
 export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
-  const [activeId, setActiveId] = useState<TabId>("timeline");
+  /*
+   * Issues on arrival, and whatever you picked after that.
+   *
+   * It was the Timeline, which is where the workspace had always opened — and
+   * the Timeline is a section of History since Phase 38.5, so the default had
+   * to move. Issues rather than History because it is the one tab every
+   * document has: a scenario has no repository, so History is absent for it
+   * entirely.
+   */
+  const [activeId, setActiveId] = useState<TabId>("issues");
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const value = useMemo<BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void }>(
@@ -130,37 +137,57 @@ export function BottomPanel() {
 
   /*
    * **Git names the two states, and the tabs follow it.** Work not committed is
-   * in the working tree; work committed is in the log. `docs/MILESTONE-37.md`'s
-   * gate settled that shape and could not have it while Changes did not exist —
-   * retiring the Timeline first would have left uncommitted work with no
-   * surface but the status bar's `*`. `docs/MILESTONE-38.5.md`
+   * in the working tree; work committed is in the log. That is the shape
+   * `docs/MILESTONE-37.md`'s gate settled, and it arrived in two halves:
+   * Changes at Phase 38.5, and the Timeline folding into it.
    *
-   * Issues is a third tab and not a third account: it answers what is WRONG
-   * with the design, which is neither of the other two questions.
+   * **Two, and the second is one story rather than two halves.**
+   * `docs/MILESTONE-37.md`'s gate objected to "a third account of the same
+   * thing" and asked for a split on committed versus uncommitted. Building that
+   * split raised the question it answers — what IS the difference — and merging
+   * turned out to be the stronger version of the same objection: one tab
+   * telling one story is fewer accounts than two.
    *
-   * Changes carries a count the way Issues does — it is the one number a reader
-   * wants before opening anything, and the status bar's `*` says only that it
-   * is non-zero.
+   * **The Timeline went, and so did the pin it owned.** Auditing it first made
+   * a case for keeping it — it solved every point, and its pin was the only way
+   * to compare an arbitrary earlier state against the current one. That case
+   * was answered by the model rather than by the feature: git is what this tool
+   * borrowed, and git has two subjects, a working tree and the commits behind
+   * it. An individual keystroke is not one of them, and a surface that made it
+   * one was a third account of the same thing after all — which is what the
+   * gate said before any of it was built.
+   *
+   * The commands survive as the undo and redo mechanism (invariant 8). What
+   * stopped is showing them. `docs/MILESTONE-38.5.md`
+   *
+   * Issues is the other tab and not a second account: it answers what is WRONG
+   * with the design, which is not the question History asks.
+   *
+   * The badge counts UNCOMMITTED files — the one number a reader wants before
+   * opening anything, and the status bar's `*` says only that it is non-zero.
+   * Committed work needs no count; it is not waiting for anybody.
    */
-  const changes = repository?.snapshot.changes.length ?? 0;
+  const uncommitted = repository?.snapshot.changes.length ?? 0;
 
   const tabs: TabDefinition[] = [
     { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
-    { id: "timeline", label: "Timeline", panel: <HistoryTimeline /> },
     ...(repository === null
       ? []
       : ([
-          { id: "changes", label: "Changes", badge: changes, panel: <ChangesPanel /> },
-          { id: "commits", label: "Commits", panel: <CommitsPanel /> },
+          { id: "history", label: "History", badge: uncommitted, panel: <HistoryPanel /> },
         ] as const)),
   ];
 
-  const active = tabs.find((tab) => tab.id === activeId) ?? tabs[1];
+  // `tabs[0]` is Issues, which is the one tab every document has: a scenario
+  // has no repository, so Changes and Commits are both absent for it. The
+  // fallback was `tabs[1]` while that was the Timeline and every document had
+  // one.
+  const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
   return (
     <section
       className="bottom-panel flex flex-col border-t border-border bg-card"
-      aria-label="Issues and timeline"
+      aria-label="Issues, changes and commits"
     >
       {/*
         The tab strip and the tablist are not the same element.

@@ -1,0 +1,61 @@
+import { edgeLabel, nodeLabel } from "./node-label";
+
+import type { Design } from "kzkt/design/design";
+import type { DesignDiff } from "kzkt/design/diff";
+import type { ComponentDefinition } from "kzkt/registry/component";
+
+/**
+ * What changed between two designs, as lines somebody can read.
+ *
+ * **All that is left of a file called `design-diff`, and the rest went with
+ * the strip.** That file was a popover comparing a PINNED point in the command
+ * log against the current design, mounted by the edit strip and by nothing
+ * else. Phase 38.5
+ * retired both: the panel follows git's model now, where the things worth
+ * comparing are commits and the working tree, not individual keystrokes. The
+ * commands survive as the undo and redo mechanism — invariant 8 — they are
+ * simply not a surface. `docs/MILESTONE-38.5.md`
+ *
+ * A plain module rather than a component, which is what it always was: no
+ * React, no hooks, no store. `commit-log.tsx` is the caller.
+ *
+ * Node ids are useless on their own — "4badaa52 ×3 → ×8" names nothing — so
+ * every line resolves through `nodeLabel`, and against the side the node
+ * actually exists on: a removed node is not in the current design, and looking
+ * it up there would print a truncated id for the one case the line is about.
+ */
+export const describeChanges = (
+  diff: DesignDiff,
+  before: Design,
+  after: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): string[] => {
+  const labelBefore = (id: string) => nodeLabel(id, before, components);
+  const labelAfter = (id: string) => nodeLabel(id, after, components);
+
+  return [
+    ...(diff.titleChanged === undefined
+      ? []
+      : [`renamed “${diff.titleChanged.from}” → “${diff.titleChanged.to}”`]),
+    ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
+    ...diff.nodesRemoved.map((id) => `removed ${labelBefore(id)}`),
+    ...diff.replicasChanged.map(
+      ({ nodeId, from, to }) => `${labelAfter(nodeId)} ×${from.toString()} → ×${to.toString()}`,
+    ),
+    ...diff.paramsChanged.map(
+      ({ nodeId, key, from, to }) =>
+        `${labelAfter(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
+          to === undefined ? "default" : String(to)
+        }`,
+    ),
+    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, components)}`),
+    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, components)}`),
+    ...diff.edgesChanged.map(
+      ({ edgeId, patch }) =>
+        `${edgeLabel(edgeId, after, components)} — ${Object.keys(patch).join(", ")}`,
+    ),
+    ...diff.groupsAdded.map((id) => `grouped ${id}`),
+    ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),
+    ...diff.groupsChanged.map((id) => `regrouped ${id}`),
+  ];
+};

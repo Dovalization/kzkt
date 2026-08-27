@@ -13,7 +13,7 @@ import { type Commit, commits as readCommits } from "@/workspace/storage/history
 import { readPushedShas, SNAPSHOT_AUTHOR_EMAIL } from "@/workspace/storage/working-copy";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
-import { describeChanges } from "./design-diff";
+import { describeChanges } from "./describe-changes";
 import { useRepositoryBinding } from "./design-provider";
 import { components, registryVersion } from "./registry";
 import { useSolveInput } from "./solution-provider";
@@ -50,8 +50,8 @@ import type { Design } from "kzkt/design/design";
  * the one surface that can answer both. Solved under TODAY's workload rather
  * than the one in force at the time — the workload is not part of the design
  * (invariant 4) and no commit carries one, so the honest claim is attributable
- * rather than faithful, which is the claim `history-timeline.tsx` already makes
- * for the same reason.
+ * rather than faithful — the claim the edit strip used to make too, before
+ * Phase 38.5 removed it.
  */
 
 /**
@@ -109,7 +109,7 @@ interface ReadingProps {
   hasMoved: boolean;
 }
 
-export function CommitsPanel() {
+export function CommitLog() {
   const repository = useRepositoryBinding();
   const { workload, trafficFactor } = useSolveInput();
   /*
@@ -208,8 +208,8 @@ export function CommitsPanel() {
     });
   };
 
-  // One cache per mount, matching `history-timeline.tsx`: opening a different
-  // design must not answer from the last one's history.
+  // One cache per mount: opening a different design must not answer from the
+  // last one's history.
   const [cache] = useState(() => createSolveCache(components));
 
   /*
