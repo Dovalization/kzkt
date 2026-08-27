@@ -1686,6 +1686,27 @@ servers you can reach; a server's repositories are one click away at `/designs/<
 `docs/MILESTONE-30.md`'s reason for not merging the DESIGN lists — a merged one needs an index
 cache and the webhooks to invalidate it — is untouched.
 
+**Reopened 2026-08-27: the branch joins the address.** The milestone shipped an address that
+named the repository and the file and not the VERSION — in a tool whose claim is that a design is
+a file in a git repository, that is the third of its identity git exists to provide, and the
+consequence was concrete: two people opening one link saw different designs, because the answer
+came from whatever the working copy's HEAD happened to be.
+
+`?branch=scale-up`, and **omitting it is `main`** — one view, one address, so `?branch=main` is
+never written. The cost is that HEAD stops being the authority, and `ensureOnBranch` is what pays
+it: it answers with WHY rather than a boolean, because a branch that is not there should fall
+back to the default with a toast, while **uncommitted work should refuse the address outright** —
+a checkout rewrites the files, and no query string is worth discarding work for. A bad branch
+falls back rather than 404ing on both routes, because a link outliving the branch it named is
+ordinary and "page could not be found" sends somebody looking for a page rather than for a
+branch.
+
+**The last branch is remembered, and it rides on the LINKS into a design** rather than on how a
+bare address is read — consulting it at the destination would mean one URL opening different
+designs for two people and telling both it was the default. A branch name is a pointer, not
+Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
+with no account.
+
 ### Phase 38.5 — one panel for git, and a status bar that only reports
 
 **Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
@@ -1707,12 +1728,27 @@ model answered that rather than the feature — git has two subjects, a working 
 behind it, and an individual keystroke is neither. The commands survive as undo and redo
 (invariant 8); they stopped being a surface.
 
-**And the status bar stops writing.** `repository-indicator.tsx` is 641 lines — it was 578 when
-this was deferred — because it is a popover holding the entire git UI behind a status-bar item:
-branch switcher, commit message, changed files, commit, branch, publish, bundle. A status bar says
-how things stand; making it the only door to every write action is why the component grew. The
-marks stay, since `main*` and `↑2` are readable from across the room and that is what they are
-for.
+**And the status bar stops writing — then Step 4 put the actions back, and the correction is the
+finding.** `repository-indicator.tsx` was 641 lines because it was a popover holding the entire
+git UI behind a status-bar item. The rule drawn from that — a status bar reports and does not act
+— was too broad. What made the component wrong is that it was the **only door**: the commit log
+had no panel of its own, so the popover carried history as well as actions and the panel below it
+was decorative. Moving every control into the panel then stated the branch a second time forty
+pixels from where the bar already said it, and charged a design with nothing uncommitted for
+controls it could not use.
+
+So `git-controls.tsx` is one status-bar item again, and History is purely the log. **What would
+say this was wrong a second time is the panel going quiet.** The marks stay either way, since
+`main*` and `↑2` are readable from across the room and that is what they are for.
+
+**Three things the step turned up rather than planned.** Branching named the branch FOR you from
+the commit subject, which produced `update-design` for the first branch anybody made — so it is a
+prefilled dialog now, with the start point as a choice: from HEAD uncommitted work comes along,
+from anywhere else it is a checkout. Deleting a branch did not exist, and now takes a typed name
+— a design's branches live in one browser until somebody pushes them, so a local branch's commits
+routinely exist nowhere else, which is the unrecoverable case exactly. And `forgetRepository`
+returned `void` and swallowed every error, so its caller's failure toast was unreachable code and
+a removal that did nothing looked identical to one that worked.
 
 ### Phase 33 — the workspace: several repos, and push
 

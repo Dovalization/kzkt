@@ -11,6 +11,10 @@ repository, a repo-backed design on the canvas, and a local repository. `pnpm ch
 
 **The shape changed once during the build**, and for the better — see "`repositories/` went too".
 
+**Reopened 2026-08-27, and the milestone is the right place for it.** The address named the
+repository and the file and not the VERSION, which is a third of a design's identity in a
+git-native tool. See "The branch joins the address" below.
+
 ## Why now
 
 Three route families answer the same question and none of them says so.
@@ -190,6 +194,68 @@ repository gets written down. `sceneHref` imports the formatter and does the per
 which is the one thing that genuinely belongs to the URL layer — a parser is handed segments Next
 has already decoded, so a pair that encoded on one side only could not be round-tripped, and the
 round trip is the test that matters.
+
+## The branch joins the address — reopened 2026-08-27
+
+**The address was incomplete and the milestone did not notice.** `/designs/local/<id>/<design>`
+names where a design lives and which file it is, and says nothing about which commit is on
+screen. In a tool whose whole claim is that a design is a file in a git repository, that is the
+third of its identity that git exists to provide — and the consequence was concrete: two people
+opening the same link saw different designs, because the answer came from whatever the working
+copy's HEAD happened to be.
+
+### The rule
+
+`?branch=scale-up` says which branch the canvas is on. **Omitting it is `main`** — one view, one
+address, so `?branch=main` is never written. Switching or creating a branch rewrites the URL;
+`IMPLIED_BRANCH` in `branch-address.ts` is the one place that spelling lives.
+
+### What it costs, and where that is paid
+
+HEAD stops being the authority, so something has to reconcile the address with the working copy.
+`ensureOnBranch` is that something and it answers with WHY rather than a boolean, because the
+three failures want three different consequences:
+
+| It found                    | What happens                                    |
+| --------------------------- | ----------------------------------------------- |
+| the branch it is already on | nothing                                         |
+| a branch that is not there  | the default branch, a toast, and a stripped URL |
+| **uncommitted work**        | it stays put and says so                        |
+
+The third is the one that matters. A checkout rewrites the files, so honouring the address there
+would discard uncommitted work to satisfy a query string — the canvas stays where the work is,
+and the panel still says which branch that actually is.
+
+**A bad branch falls back rather than 404ing**, on both routes. A link outliving the branch it
+named is ordinary — merged, deleted, the design moved off it — and "this page could not be found"
+sends somebody looking for a page rather than for a branch. The remote route re-reads at the
+default and renders `BranchNotice`; the local one toasts inline. The two failures a repo-backed
+design can have — no such branch, and that branch does not hold this design — are deliberately
+ONE case: same answer, same fix, and distinguishing them costs a round trip to word a toast.
+
+### The remembered branch, and why it is not in the URL's meaning
+
+The last branch per design is kept in `localStorage`. **It rides on the LINKS into a design**,
+not on how a bare address is read — `DesignLink` appends `?branch=` when it remembers something
+other than the default. Consulting it at the destination instead would break the rule above: the
+same URL would open different designs for two people and tell both of them it was the default.
+
+`useSyncExternalStore` rather than an effect, because `localStorage` does not exist on the server
+and a href differing between the two renders is a hydration mismatch. Its server snapshot is the
+plain link, which is correct until the browser can say otherwise.
+
+**Invariant 12 is untouched, and the test is what settles it.** A branch name is a POINTER; the
+branch and everything in it live in the repository, and clearing this store loses nothing but a
+convenience. It could not let somebody use the tool across a reload with no account — every route
+is gated, and a branch name on its own draws nothing. Same category as which panel is open.
+
+### Acceptance
+
+Six tests in `tests/workspace/branches.test.ts` over `ensureOnBranch` and the start point, two of
+them mutation-checked — ignoring the start point, and removing the dirty guard, each fail one.
+The round trip verified in a browser: create a branch and the URL gains `?branch=`; switch to
+main and it loses it; `?branch=does-not-exist` toasts, strips the query and opens main; the
+design list carries the remembered branch on one link and leaves the others clean.
 
 ## Left undone, deliberately
 

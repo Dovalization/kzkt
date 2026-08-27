@@ -3890,3 +3890,136 @@ it." The merged panel was verified on a **local** design instead, which needs no
 row, Publish as a control, the commit box, and one commit below the seam. The remote path is
 unchanged code and covered by stories, but it has not been seen with live eyes since the token
 went.
+
+---
+
+## Phase 38.5, again — git moves back to the bar, and the address grows a branch
+
+Two commits, and both start from something the previous entry got wrong.
+
+### The rule was too broad, and the correction is narrower
+
+The last entry closed with a status bar that reports and does not act. Building on top of it made
+the argument visible from the other side: History carried a control row above the log that stated
+the branch a second time, forty pixels from where the bar already said it — and a design with
+nothing uncommitted paid a whole row for controls it could not use.
+
+**What made the 641-line popover wrong was not that a status bar held actions. It was that it was
+the only door.** The commit log had no panel of its own then, so the popover carried history as
+well, and the panel below it was decorative. That is fixed independently now, which is what makes
+the actions safe to move back.
+
+So `git-controls.tsx` is one status-bar item whose popover holds branch, remote and the commit
+box, and History is purely the log. The test for whether this was wrong again is written where
+somebody will hit it: if History stops being where you read what happened, this item has become
+the only door a second time and the same growth follows.
+
+### Four small things, one of which was a real gap
+
+**A header, using the primitive rather than an `h2` of the same size.** Both are
+`text-sm font-medium`; the difference is that `PopoverTitle` is `Popover.Title`, which names the
+popup via `aria-labelledby` instead of leaving that to an `aria-label` that can drift from what is
+on screen. Writing it by hand first and being told the heading was too small is how the primitive
+got found at all.
+
+**The right of the header answers "where does this live"** — the provider's mark and the project
+path, linking out, or the words `Local only`. It was an icon-only badge with a tooltip for about
+ten minutes, wedged between the branch name and the action icons where it read as a fourth
+button. A header is where a state word fits.
+
+**The marks are paths this repository owns.** `lucide-react` dropped brand icons at v1 and the
+packs that carry them ship three thousand glyphs for the two used here. The alternative worth
+recording is the one not taken: a host-and-path text link needs no artwork at all and works for a
+Gitea nobody has written an adapter for. The cost of owning them is stated in the file —
+GitLab redrew its tanuki in 2025, and a provider that changes its logo makes that file wrong in a
+way nothing can detect.
+
+**Branching named the branch for you, and the evidence was sitting in the repository.** The name
+came from the commit subject, which is the right idea: the words somebody already typed become
+the branch, rather than a prompt asking for the same words in a different box. But a guess with
+no way to correct it is a control that names your work — and the first branch anybody made here
+came out `update-design`, because that is what an untouched draft says. It sat there for days
+with no way to remove it, which is how branch deletion got scoped.
+
+It is a dialog now, opening with the guess in the field. `toBranchName` still normalises, and the
+rewrite is SHOWN before it happens: type `Scale Up Cache` and a line says it will be taken as
+`scale-up-cache`. Refusing on git's behalf teaches nobody anything; silently renaming what
+somebody typed is the other way to be unhelpful.
+
+### The confirm was wrong twice
+
+Branch deletion shipped with a two-press inline confirm, on the argument that a `DestructiveDialog`
+launched from a popover would be dismissed by the press that opened it. **`PublishDialog` had been
+doing exactly that from the same panel the whole time.** The popover closes and the dialog stays,
+which is the correct outcome rather than the predicted failure — the constraint is real for a
+`DropdownMenu`, which portals to the body, and I applied it one component too far.
+
+Then the dialog shipped without a `confirmPhrase`, reasoning that a branch is usually recoverable.
+It is not, here: a design's branches live in one browser until somebody pushes them, so a local
+branch's commits routinely exist nowhere else. That is the "nothing to come back to" test the prop
+documents, met exactly. The branch name has to be typed.
+
+**And every row keeps its trash now**, two of them greyed with the reason on them. Dropping the
+control for the current branch left ragged rows and answered nothing. The second refusal — the
+default branch — closed a break rather than expressing taste: omitting `?branch=` resolves to
+`main`, so deleting `main` would leave a repository whose default address opens nothing.
+
+### The address was a third short
+
+`/designs/local/<id>/<design>` names where a design lives and which file it is, and says nothing
+about which commit is on screen. In a tool whose claim is that a design is a file in a git
+repository, that is precisely the part git exists to provide — and two people opening one link
+saw different designs, because the answer came from whatever HEAD happened to be.
+
+`?branch=scale-up`, and omitting it is `main`. One view, one address, so `?branch=main` is never
+written.
+
+**What that costs is that HEAD stops being the authority**, and `ensureOnBranch` is where it is
+paid. It answers with a reason rather than a boolean, because the three failures want three
+different consequences — already there is not a failure, a branch that is gone falls back to the
+default with a toast, and **uncommitted work refuses the address outright**. That last one is the
+whole point: a checkout rewrites the files, and no query string is worth discarding work for.
+
+A bad branch falls back rather than 404ing, on both routes. A link outliving the branch it named
+is ordinary — merged, deleted, the design moved off it — and "this page could not be found" sends
+somebody looking for a page rather than for a branch.
+
+### Where the remembered branch had to go, and why it is not where it looks
+
+The last branch per design is kept in `localStorage`, and the interesting part is that it does
+**not** change what a bare URL means. It rides on the LINKS into a design instead: `DesignLink`
+appends `?branch=` when it remembers something other than the default. Reading it at the
+destination would break the rule — one URL would open different designs for two people and tell
+both of them it was the default.
+
+`useSyncExternalStore` rather than an effect, because `localStorage` does not exist on the server
+and a href that differs between the two renders is a hydration mismatch. Its third argument is the
+server snapshot, which is the plain link.
+
+Invariant 12 is untouched and the test is what settles it, not the storage mechanism: a branch
+name is a pointer, the branch lives in the repository, and this could not let anybody use the tool
+across a reload with no account.
+
+### A diagnosis I got wrong, out loud
+
+I reported `removeDesign` as a silent no-op after clicking Remove in a browser and watching the
+row stay. It was not: `DestructiveDialog` wants the repository id typed, and a scripted click had
+hit the confirm button while it was still disabled. The removal works.
+
+Reading the code afterwards found the real defect, which is smaller and worse-shaped:
+`forgetRepository` returned `void` and `removeTree` swallows every error on purpose, so the
+promise resolved whether or not anything was deleted — **the caller's `.catch` toast was
+unreachable code.** It returns whether the root is actually gone now, and `dropBranch` carries its
+answer out the same way, since `deleteBranch` refuses two cases rather than throwing on them.
+
+The lesson is the one the story-suite hang taught two entries ago, in a different costume: a
+failure observed through a harness is a claim about the harness until you check.
+
+### The token came back
+
+The previous entry ended with the GitHub connection refused and the remote path unverified by eye.
+It still is. Signing in again fixed the host page, but every remote-backed design in this account
+lives on a repository whose default branch is `sale-prep-2026`, and the browser verification here
+ran on local designs. The remote half of the branch address — `openAtBranch` falling back and
+rendering `BranchNotice` — is covered by types and by the same code path the local one uses, and
+has not been seen with live eyes.

@@ -233,18 +233,85 @@ nowhere to go. The name became a disclosure over an inline list instead, where a
 both actions.
 
 **Inline rather than a `DropdownMenu`**, because a menu portals to the body and a press inside it
-reads as an outside-press to the popover it sits in, closing the panel underneath. Same reason
-the confirm is two presses in the row rather than a `DestructiveDialog`: a dialog launched from a
-popover dismisses the popover that launched it.
+reads as an outside-press to the popover it sits in, closing the panel underneath. That is a real
+constraint and it was over-applied once — see below.
 
 `deleteBranch` refuses the branch HEAD is on, the way git does. It does NOT refuse an unmerged
 one, which is where it departs from `git branch -d`: a design's branches are not reviewed and
 merged the way code's are, so "unmerged" is the ordinary state rather than a warning, and
-refusing would make the control useless on exactly the branches somebody wants to tidy.
+refusing would make the control useless on exactly the branches somebody wants to tidy. **The
+guard lives in the dialog instead**, which is where it belongs — a storage function that refuses
+half the branches somebody wants to tidy is not a safer function, only a less useful one.
+
+**The confirm was wrong twice, and both corrections are the record.** It shipped as two presses in
+the row, on the argument that a `DestructiveDialog` launched from a popover would be dismissed by
+the press that opened it. `PublishDialog` had been doing exactly that from this same panel the
+whole time: the popover closes and the dialog stays, which is the right outcome rather than the
+predicted failure. The inline confirm was a weaker guard — unlabelled, a pointer-width from the
+trash it replaced, gone in a moment — for something that can destroy commits nothing else has.
+
+Then the dialog shipped without a `confirmPhrase`, on the grounds that a branch is usually
+recoverable. **It is not, here.** A design's branches live in ONE browser until somebody pushes
+them, so a local branch's commits routinely exist nowhere else, which is exactly the "nothing to
+come back to" test the prop documents. The branch name has to be typed, and it is the NAME rather
+than a fixed word for the reason `dialog.tsx` gives: `DELETE` becomes muscle memory, and a branch
+name cannot be typed without looking at which row you are on.
+
+**Every row keeps its trash, and two of them cannot use it.** Dropping the control for the
+current branch left ragged rows and answered nothing; the reason travels as the label on a
+disabled, greyed control instead — `Switch to another branch to delete this one`. The second
+refusal is the DEFAULT branch, and it closes a break rather than expressing taste: omitting
+`?branch=` resolves to `main`, so a repository without one has a default address that opens
+nothing. Deleting `main` from another branch was allowed until `whyNotDelete` existed. The trash
+is also the one control on that line painted `destructive`, which is the cue read before the
+pointer arrives — unlike the dialog behind it.
 
 **Acceptance.** Three tests in `tests/workspace/branches.test.ts`, one of them mutation-checked
-against removing the guard. The full flow — trash, `Delete?`, gone — verified in a browser on a
-scratch design.
+against removing the guard. The full flow — trash, typed name, gone, toast — verified in a
+browser.
+
+#### Creating a branch stops naming it for you
+
+Branching derived the name from the commit subject and asked nothing. That was right for one
+reason and wrong for another: the words somebody has already typed become the branch, which beats
+a prompt asking for the same words in a different box — but it is a GUESS, and a guess with no
+way to correct it names your work for you. **The first branch anybody made here came out
+`update-design`, because that is what an untouched draft says.** It then sat in the repository
+with no way to remove it, which is how branch deletion got scoped at all.
+
+So the guess stays and becomes a starting VALUE. `branch-dialog.tsx` opens with it in the field:
+open, Return, and it behaves exactly as the button did; type first and it does not.
+
+**Free text, normalised on submit, and the rewrite is shown before it happens.** `toBranchName`
+already existed and its own note says refusing on git's behalf teaches nobody anything — so
+`Scale Up Cache` is accepted and a line under the field says it will be taken as
+`scale-up-cache`. Silently renaming what somebody typed is the other way to be unhelpful.
+
+**And where it starts from is a choice, which turned out to be two behaviours rather than one.**
+`git branch --checkout` only moves HEAD — the files on disk are untouched, which is exactly why
+branching where you stand carries uncommitted work along. From any other start point the files
+have to be rewritten, which is a checkout and needs a clean tree. `createBranch` takes `object`
+and then checks out; the dialog says which of the two is about to happen, and the select goes
+flat when there is one branch or the tree is dirty rather than offering something that would
+fail.
+
+#### Every outcome says so, and one of them could not have
+
+Deleting a branch and removing a repository both end with the row simply not being there — which
+is also what a refusal looks like. Both now toast.
+
+**`forgetRepository` returned `void` and could not fail**, which is a worse contract than it
+looks: `removeTree` swallows every error on purpose, so the promise resolved whether or not
+anything was deleted and the caller's `.catch` toast was unreachable code. It returns whether the
+root is actually gone now. `dropBranch` carries its answer out the same way — `deleteBranch`
+REFUSES two cases rather than throwing on them, so "resolved" was never the same as "deleted".
+
+**A caution about how this was found.** It was first reported here as a silent no-op observed in
+a browser, and that was wrong: the removal works, and a scripted click had hit the confirm button
+while it was still disabled — `DestructiveDialog` wants the repository id typed. The unreachable
+`.catch` is real and was found by reading the code afterwards. The lesson is the one
+`docs/MILESTONE-38.5.md` already records about the story suite: a failure observed through a
+harness is a claim about the harness until it is checked.
 
 ## What this is not
 

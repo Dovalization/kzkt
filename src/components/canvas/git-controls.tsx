@@ -17,11 +17,12 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { useBranchAddress } from "@/components/canvas/branch-address";
+import { IMPLIED_BRANCH, useBranchAddress } from "@/components/canvas/branch-address";
 import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { StatusItem } from "@/components/canvas/status-bar";
+import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import {
   Popover,
@@ -131,6 +132,23 @@ interface GitSummaryProps {
 interface ActionRowProps {
   icon: ReactNode;
   /**
+   * Paint it as what it destroys.
+   *
+   * The trash sat in the same grey as Push and Publish, which made the one
+   * irreversible control on the row the least distinguishable thing on it —
+   * and a colour is the cue somebody reads BEFORE the pointer arrives, unlike
+   * the dialog behind it.
+   */
+  tone?: "destructive";
+  /**
+   * Present but unavailable, with the reason as its label.
+   *
+   * Rows that lost their trash entirely went ragged, and an absent control
+   * teaches nothing — a greyed one with `Cannot delete the default branch` on
+   * hover answers the question the missing one raised.
+   */
+  disabled?: boolean;
+  /**
    * The full phrase, because the icon is the only visible label.
    *
    * Carried as both `aria-label` and `title`: read aloud for anyone who cannot
@@ -146,6 +164,13 @@ interface BranchListProps {
   changes: FileChange[];
   onSwitch: (name: string) => void;
   onDelete: (name: string) => void;
+}
+
+interface DeleteBranchProps {
+  name: string;
+  onDelete: (name: string) => void;
+  /** What stops it, shown on the disabled control. `undefined` means it may go. */
+  refusal: string | undefined;
 }
 
 export function GitControls() {
@@ -605,14 +630,23 @@ function GitSummary({
  * branch name and a row of lit buttons would out-shout the thing they are
  * about.
  */
-function ActionRow({ icon, label, onClick }: ActionRowProps) {
+function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={label}
       title={label}
-      className="focus-ring flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-inset"
+      className={cn(
+        "focus-ring flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:ring-inset",
+        "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+        disabled ? "text-muted-foreground" : "cursor-pointer",
+        !disabled &&
+          (tone === "destructive"
+            ? "text-destructive hover:bg-destructive/10"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"),
+      )}
     >
       {icon}
     </button>
@@ -789,23 +823,29 @@ export function CommitItem() {
  * branch — and asking it twice, once in a picker and once in a confirm, is the
  * step that makes a delete feel like a form. Here the row IS the answer.
  *
- * **The confirm is the row rather than a dialog.** A `DestructiveDialog` is what
- * this app uses elsewhere and it cannot be used here: it would be a dialog
- * inside a popover, and the press that opens it reads as an outside-press to
- * the popover, which closes the thing the dialog was launched from. Two presses
- * in place is a weaker guard than a typed phrase and a stronger one than
- * nothing, which is the right weight for a branch — see `branches.ts` for why
- * this does not refuse an unmerged one the way `git branch -d` does.
+ * **The confirm is a `DestructiveDialog`, and the objection to it was wrong.**
+ * Two presses in the row shipped first, on the argument that a dialog launched
+ * from a popover would be dismissed by the press that opened it. `PublishDialog`
+ * had been doing exactly that from this same panel the whole time: the popover
+ * closes and the dialog stays, which is the correct outcome rather than the
+ * failure predicted. What the row-confirm actually was is a weaker guard —
+ * unlabelled, one pointer-width from the trash it replaces, and gone in a
+ * moment — for an action that can destroy commits nothing else has.
+ *
+ * **And it takes a `confirmPhrase`**, which the first version argued against on
+ * the grounds that a branch is usually recoverable. It is not, here. A design's
+ * branches live in ONE browser until somebody pushes them, so a local branch's
+ * commits routinely exist nowhere else — which is the "nothing to come back to"
+ * test the prop documents, met exactly. The name has to be typed, and it is the
+ * name rather than a fixed word for the reason `dialog.tsx` gives: `DELETE`
+ * becomes muscle memory, and a branch name cannot be typed without looking at
+ * which row you are on.
+ *
+ * See `branches.ts` for why this does not refuse an unmerged branch the way
+ * `git branch -d` does — the guard is here instead.
  */
 function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchListProps) {
-  const [confirming, setConfirming] = useState<string | null>(null);
-
   const isDirty = changes.length > 0;
-
-  const onConfirm = (name: string) => {
-    setConfirming(null);
-    onDelete(name);
-  };
 
   return (
     <ul className="flex flex-col border-t border-border pt-1">
@@ -837,34 +877,80 @@ function BranchList({ branch, branches, changes, onSwitch, onDelete }: BranchLis
             </button>
 
             {/*
-              Not offered for the branch HEAD is on, because git refuses it and
-              for git's reason: deleting the ref you are standing on leaves a
-              repository with no branch and a working tree still full of its
-              files. Switch first, which this same row does.
+              Every row keeps its trash, and two of them cannot use it.
+              Dropping the control left ragged rows and answered nothing; the
+              reason travels as the label instead.
             */}
-            {!isCurrent &&
-              (confirming === each ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onConfirm(each);
-                  }}
-                  className="focus-ring cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs text-destructive hover:bg-destructive/10 focus-visible:ring-inset"
-                >
-                  Delete?
-                </button>
-              ) : (
-                <ActionRow
-                  icon={<Trash2 className="size-3" />}
-                  label={`Delete ${each}`}
-                  onClick={() => {
-                    setConfirming(each);
-                  }}
-                />
-              ))}
+            <DeleteBranch name={each} onDelete={onDelete} refusal={whyNotDelete(each, branch)} />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Why this branch cannot be deleted, or `undefined` if it can.
+ *
+ * **The current branch** is git's own refusal and for git's reason: deleting
+ * the ref HEAD points at leaves a repository with no branch and a working tree
+ * still full of its files. `branches.ts` enforces it; this is the same rule
+ * said before the click.
+ *
+ * **The default branch** is this app's, and it closes a break rather than
+ * expressing taste: omitting `?branch=` resolves to `main`, so a repository
+ * without one has a default address that opens nothing. Deleting it was
+ * allowed from any other branch until this existed.
+ */
+const whyNotDelete = (name: string, current: string): string | undefined => {
+  if (name === current) return "Switch to another branch to delete this one";
+  if (name === IMPLIED_BRANCH) return "Cannot delete the default branch";
+  return undefined;
+};
+
+/**
+ * The guard on a branch, which is the same one every irreversible row here has.
+ *
+ * Named rather than inlined because `DestructiveDialog` takes eight props and
+ * a row that carries them inline stops being readable as a row.
+ */
+function DeleteBranch({ name, onDelete, refusal }: DeleteBranchProps) {
+  const onConfirm = () => {
+    onDelete(name);
+  };
+
+  if (refusal !== undefined) {
+    return (
+      <ActionRow
+        icon={<Trash2 className="size-3" />}
+        label={refusal}
+        disabled
+        onClick={undefined}
+      />
+    );
+  }
+
+  return (
+    <DestructiveDialog
+      trigger={
+        <ActionRow
+          icon={<Trash2 className="size-3" />}
+          label={`Delete ${name}`}
+          tone="destructive"
+        />
+      }
+      title="Delete this branch?"
+      subject={{ icon: <GitBranch aria-hidden className="size-4" />, name }}
+      consequences={
+        <>
+          Any commits only <span className="font-mono">{name}</span> has go with it. Commits it
+          shares with another branch stay, and anything already pushed is still on the remote.
+        </>
+      }
+      confirmPhrase={name}
+      confirmLabel="Delete branch"
+      pendingLabel="Deleting…"
+      onConfirm={onConfirm}
+    />
   );
 }

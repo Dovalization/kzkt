@@ -67,7 +67,8 @@ a number against reality.
 | `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                             |
 | `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                            |
 | `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Two steps closed; the rest deferred.                    |
-| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed.                                            |
+| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed, reopened for the branch.                   |
+| `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                       |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                   |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                                 |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                                |
