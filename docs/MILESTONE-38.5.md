@@ -222,6 +222,14 @@ here. The cost is stated where the file is: a mark is a per-provider ASSET and t
 designed to take adapters, so an unknown provider falls back to `ExternalLink` rather than being
 blocked on artwork.
 
+**The selected branch is a `Badge`, `outline`, with the icon inside it.** It was a bare
+`font-mono` string beside a loose `GitBranch`, which gave the one thing the panel is ABOUT the
+same weight as the `↑N` next to it and left the icon reading as decoration. `outline` rather than
+a fill because it reads as a control rather than a label — and because it matches the bordered
+`From` select in the Create branch dialog, so the two places you pick a branch look like the same
+kind of thing. `render` rather than a wrapper: `Badge` is a `useRender` component, so it BECOMES
+the button instead of nesting one.
+
 **No word for a clean tree.** `Clean` was a line, then an inline label, and neither earned the
 space: a `*` on the branch and a list below it already answer "is there anything", and a panel
 that states the negative out loud says something every time it has nothing to say.

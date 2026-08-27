@@ -22,6 +22,7 @@ import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { StatusItem } from "@/components/canvas/status-bar";
+import { Badge } from "@/components/ui/badge";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import {
@@ -523,42 +524,55 @@ function GitSummary({
           has nothing to say.
         */}
         <div className="flex items-center gap-1.5 text-xs">
-          <GitBranch aria-hidden className="size-3 text-muted-foreground" />
-
           {/*
-            The name opens the list, and the list is where a branch can also be
-            deleted.
+            The selected branch is a `Badge`, and the icon lives inside it.
 
-            It was a `<select>`, which switches and can do nothing else — a
-            native option list holds text, so a delete had nowhere to go. What
-            replaced it expands IN PLACE rather than in a menu: a `DropdownMenu`
-            portals to the body, and a press inside it reads as an outside-press
-            to the popover this sits in, which would close the panel underneath
-            it. Nothing nests.
+            It was a bare `font-mono` string beside a loose `GitBranch`, which
+            put the one thing this panel is ABOUT in the same weight as the
+            `↑N` next to it — and left the icon reading as decoration rather
+            than as part of the name. A pill makes the branch one object, which
+            is what it is, and gives the disclosure something to be.
+
+            `outline` rather than a fill: it reads as a control rather than a
+            label, which is what it is — and it matches the bordered `From`
+            select in the Create branch dialog, so the two places you pick a
+            branch look like the same kind of thing.
+
+            `render` rather than a wrapper: `Badge` is a `useRender` component,
+            so it BECOMES the button instead of nesting one, and there is no
+            second focusable element inside a control.
           */}
           {branches.length > 1 ? (
-            <button
-              type="button"
-              onClick={onToggleBranches}
-              aria-expanded={isListOpen}
-              title="Branches"
-              className="focus-ring -mx-1 flex cursor-pointer items-center gap-1 rounded-sm px-1 font-mono text-xs hover:bg-accent focus-visible:ring-inset"
+            <Badge
+              variant="outline"
+              className="cursor-pointer font-mono"
+              render={
+                <button
+                  type="button"
+                  onClick={onToggleBranches}
+                  aria-expanded={isListOpen}
+                  title="Branches"
+                />
+              }
             >
+              <GitBranch aria-hidden data-icon="inline-start" />
               {branch}
               {changes.length > 0 && "*"}
               <ChevronDown
                 aria-hidden
+                data-icon="inline-end"
                 className={cn(
-                  "size-3 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+                  "text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
                   isListOpen && "rotate-180",
                 )}
               />
-            </button>
+            </Badge>
           ) : (
-            <span className="font-mono">
+            <Badge variant="outline" className="font-mono">
+              <GitBranch aria-hidden data-icon="inline-start" />
               {branch}
               {changes.length > 0 && "*"}
-            </span>
+            </Badge>
           )}
 
           {/*
