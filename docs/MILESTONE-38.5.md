@@ -399,6 +399,17 @@ bar meant working out which arrow applied. One control now, taking first and sen
 which is git's own order and the only safe one: pushing onto a branch that has moved is what gets
 rejected, and taking first is what makes the send a fast-forward.
 
+**And pushing a branch the remote had never seen turned out to be broken**, which only a live
+push could show. `undefined` from the client means "the remote has nothing of this line", and
+that is a repository being published for the first time when the repository is EMPTY and a BRANCH
+nobody has pushed when it is not — the two took one path, and the second 404s, because the
+bootstrap writes through the Contents API onto a branch that is not there. `forkPoint` separates
+them: a non-empty repository answers with its default branch's head, which is a commit the remote
+definitely has and the only fork point available when the client kept no record of one. The graph
+then shows the branch forking from the default rather than from wherever it truly did, which is
+accepted — every replayed commit carries whole files rather than a diff, so the content is right
+either way and only the shape is approximate.
+
 A `refused` take stops there rather than pushing anyway — the branch moved AND there is work
 here, which is what the send would be rejected for as well. And every outcome says something,
 because three of them look identical on screen: already current, took the newer version, and

@@ -15,7 +15,7 @@ import { canonicalDesignFile, designFile } from "@/git-provider/storage/write-de
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { BranchDeletion } from "@/git-provider/port";
+import type { BranchDeletion, GitProviderPort } from "@/git-provider/port";
 import type { PushResult, ReplayCommit } from "@/git-provider/push";
 import type { Result } from "@/shared/utils/result";
 
@@ -150,9 +150,53 @@ export async function pushCommits(
   if (sendable.length !== canonical.length) return fail("That design could not be written.", 400);
 
   return succeed(
-    await replayCommits(found.port, found.repository, parsed.data.branch, sendable, parentSha),
+    await replayCommits(
+      found.port,
+      found.repository,
+      parsed.data.branch,
+      sendable,
+      parentSha ?? (await forkPoint(found, parsed.data.branch)),
+    ),
   );
 }
+
+/**
+ * Where a branch the remote has never seen should start.
+ *
+ * **`undefined` from the client means two different things, and only one of
+ * them is a bootstrap.** It means "the remote has nothing of this line" — which
+ * is a repository being published for the first time when the repository is
+ * empty, and a BRANCH nobody has pushed when it is not. Those took the same
+ * path until this existed, and the second one 404s: the bootstrap writes
+ * through the Contents API onto a branch that is not there.
+ *
+ * So a non-empty repository answers with its default branch's head, which is a
+ * commit the remote definitely has and the only fork point available when the
+ * client kept no record of one. The history then shows the branch forking from
+ * the default rather than from wherever it truly did — accepted, because every
+ * replayed commit carries whole files rather than a diff, so the CONTENT is
+ * right either way and only the shape of the graph is approximate.
+ *
+ * `undefined` still, for a genuinely empty repository: there is no commit to
+ * fork from, and the bootstrap is correct there.
+ */
+const forkPoint = async (
+  found: { port: GitProviderPort; repository: Repository },
+  branch: string,
+): Promise<string | undefined> => {
+  if ((await found.port.readHead(found.repository, branch)) !== undefined) return undefined;
+
+  const summary = await found.port.listRepositories();
+  const known =
+    summary.kind === "listed"
+      ? summary.repositories.find(
+          (each) => each.repository.projectPath === found.repository.projectPath,
+        )
+      : undefined;
+  if (!known) return undefined;
+
+  return await found.port.readHead(found.repository, known.defaultBranch);
+};
 
 /**
  * The first commit of a new design: one file where there was none.
