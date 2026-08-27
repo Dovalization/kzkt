@@ -283,21 +283,29 @@ Changes exists would leave uncommitted work with no surface but the status bar's
 **Trigger.** Three tabs reading badly is the evidence, and it will be visible within a session of
 using the Commits tab.
 
-### One door
+### ~~One door~~ — **done at Phase 38, 2026-08-26**
 
-**Stale as written, and Phase 35 is why.** This step said "`/designs` lists everything:
-repositories in this browser, and Postgres designs while they exist" — and `/designs` was deleted
-along with the Postgres designs. What survives is the question rather than the plan: `/workspace`
-and `/repositories` are two doors to "my designs", and `/` now has one card pointing at the first
-of them.
+**Resolved by a phase that was not about it.** This entry said `/workspace` and `/repositories`
+were two doors to "my designs" and waited on "whenever the menu is designed". Phase 38 deleted
+both routes: `/designs` is the one door, it lists what this browser holds and every server
+reachable from it, and the account menu lost its second entry along with the page it pointed at.
+`docs/MILESTONE-38.md`
 
-**Trigger.** Whenever the menu is designed, which is the same question — `app/page.tsx` carries a
-comment saying so.
+**Left here rather than deleted, because the stale version is the lesson.** This item was already
+stale once — written against a `/designs` that Phase 35 had removed — and re-stated in terms of
+routes Phase 38 then removed. A deferred item names the code as it was on the day it was
+deferred, and every phase after that moves it. The trigger is what stays true; the description
+rots. Checked when Phase 38 closed, which is when it should be.
 
-### The surfaces themselves
+### The surfaces themselves — **partly done at Phase 38**
 
-Hierarchy on a repository row and the actions that resolve what it states; a way back and a title
-on the local-design route; provenance marks that read as something. Stories for each.
+Hierarchy on a repository row and the actions that resolve what it states; provenance marks that
+read as something. Stories for each.
+
+**"A way back and a title on the local-design route" is done.** Phase 38 gave a local design a
+repository page above it (`/designs/local/<repositoryId>`), which carries both — and fixed the
+defect underneath the request: `DesignLink` rendered a local design as plain text, so it was
+reachable exactly once, at the moment it was created.
 
 **Trigger.** After `docs/BROWSER-GIT.md` settles, because most of these surfaces are about a
 repository and would be redrawn if one stops being a repository.

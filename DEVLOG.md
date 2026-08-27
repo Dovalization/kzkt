@@ -3619,3 +3619,123 @@ mechanism, which is what the word is genuinely accurate for, and renaming the In
 orphans every local design — the hazard Phase 36 spent an entire step avoiding. The collision with
 `canvas/workspace.tsx` resolved anyway, by the word leaving the routes rather than by renaming
 either of them.
+
+---
+
+## The substrate re-ask — asking whether git in the browser was ever the right thing
+
+Not a phase. A question with a scheduled date, and the date arrived.
+
+`docs/BROWSER-GIT.md` was written a week earlier as a re-examination of a settled decision, and
+it closed with an instruction to its future self: **"Re-ask before Phase 38/39, when pull requests
+and merge either justify the object model or confirm it is never used."** Phase 38 shipped, Phase
+36 had cleared the identity trap that blocked touching the working copy, and Phase 37 had built
+the Commits tab the record named as its evidence. All three conditions, in one day.
+
+### The record's own cost figure was wrong
+
+The case against the substrate rested on `src/workspace/` being 2,128 lines and `isomorphic-git`
+being 4.8 MB. Both numbers were true and neither was the price.
+
+**The two dependencies are separable**, and one already had a consumer that wanted no git at all:
+`scenario/storage/attempt.ts`, added at Phase 35, uses LightningFS and says in its own comment
+that it has "no commits, no branches, no remote". Nobody was arguing about substrates when that
+was written, which is what makes it good evidence. So the filesystem (140 KB, two consumers)
+stands on its own and survives any answer — the four-value model would need somewhere durable to
+put `base`, `text` and `pending`, and that is exactly what LightningFS is.
+
+What was actually under examination was 17 git operations across six files.
+
+**And 4.8 MB is installed size.** Asked whether a lighter library existed, measuring gave:
+
+|                      |                                                                         |
+| -------------------- | ----------------------------------------------------------------------- |
+| on disk              | 4.8 MB — source maps, three build formats, 188 KB of `.d.ts`            |
+| the chunk that ships | 256 KB raw, **74 KB gzip**, loaded lazily and never on the board's path |
+
+`sideEffects: false` is declared and tree-shaking is visibly working. So the replace case — delete
+`git bundle`, rewrite a tested subsystem — was buying 74 KB of JavaScript that most sessions never
+load. That is obviously a bad trade and was not obviously a bad trade at 4.8 MB. Corrected inside
+the record rather than quietly above it, because a wrong cost figure in a decision record is what
+gets cited later.
+
+There is also no lighter git. LightningFS, ZenFS and Filer are filesystems; `simple-git` and
+`nodegit` are Node-only; libgit2-via-WASM is heavier. The only lighter option is needing less git.
+
+### The Commits tab was better than the test it was set
+
+Recommendation #1 had said: if the tab is mostly "here is what you did", the session command log
+already showed that. It is not. It shows durable, cross-session, person-authored history with
+messages somebody wrote, and selecting a commit diffs it and re-solves. The Timeline cannot — on a
+fresh load it reads "Nothing yet."
+
+But every column on it was already in the four-value model's `pending` list **except the oid**.
+And the oid was the fiction: `fb8ed9a` is not the sha that lands.
+
+### The audience test, on screen instead of in an argument
+
+The original predicted that being almost-git is worse with people who know git than being clearly
+not-git. Phase 37 made that visible for the first time:
+
+```
+Snapshot of main    kzkt    1d ago    37…9
+```
+
+A bot commit at the root of somebody's branch, in a history presented as theirs, with the commit
+body apologising for it in prose nobody reads.
+
+### Then a better question than the one being asked
+
+The gate chose "keep it, retire the fiction" — drop the oid column, stop rendering the synthetic
+root as a commit. Reasonable, and about to be built, when the question came back: **can't we just
+make the sha work across local and remote?**
+
+That is the better question, because retiring a fiction is worse than removing one. Four checks
+settled it, in order:
+
+1. **Git hashes the timezone offset.** The real object reads `… 1787767263 -0300`.
+2. **GitHub's JSON APIs normalise it away.** Both `git/commits` and `repos/…/commits` answer
+   `…18:01:03Z`. The instant survives; the offset does not — so a commit object cannot be
+   reconstructed byte-exactly, confirmed by rebuilding one with `writeCommit` and comparing.
+   (`.patch` preserves it, but that is a mailbox patch, not an object, and a series for a merge.)
+   The documentation settles nothing: the field is specified as `YYYY-MM-DDTHH:MM:SSZ` while the
+   request example shows `+12:00`.
+3. **The wire protocol is unreachable.** `github.com/git/git.git/info/refs?service=git-upload-pack`
+   answers 200 with no `access-control-allow-origin` — tested against a **public** repository, so
+   it is not an authentication artefact. A browser needs a CORS proxy.
+4. **A CORS proxy is a server**, in the path of every design read, and Phase 36 deleted every
+   server this project had.
+
+So the fiction is structural. Local history cannot be made real, its root stays synthetic, and no
+descendant's sha can ever match. That does not reopen the decision — it turns it from a preference
+into the only available answer.
+
+### What the failed experiment found on the way past
+
+`repository-binding.ts` pushes and receives `result.landed`: **one `{ localOid, sha }` pair per
+commit the remote accepted.** It kept `.at(-1)` as the branch's tracking pair and discarded the
+rest.
+
+The true sha of every pushed commit was being computed on every push and thrown away.
+
+So the column was not deleted, it was corrected. Every pair now lands in
+`refs/kzkt/pushed/<localOid>` — the same namespace and the same argument as
+`refs/kzkt/remote/<branch>`, which has always held an oid the repository does not have. A pushed
+commit names the sha GitHub actually has; an unpushed one names nothing, because it has not got
+one. The column stopped being decoration and became the answer to "is this on the remote, and
+under what name".
+
+The root reads "Opened from the repository" now, muted and italic, with no author — identified by
+author email rather than by position, because a repository with no remote has a real first commit
+in the same slot and that one is somebody's work.
+
+### What it cost to find out
+
+Four `curl`s, one `gh api`, one clone, and a twenty-line script. The ambitious version died in
+about fifteen minutes, and the good version was sitting in a variable called `landed` that was
+already being computed.
+
+The lesson is the ordering. The instinct was to build the small cosmetic fix, and the question
+"can't we just make it true?" was worth more than the fix would have been — first because the
+answer is no and the reason is worth writing down, and second because looking for it went past the
+thing that was actually wrong.
