@@ -1,5 +1,6 @@
 import { writeRef } from "isomorphic-git";
 
+import { repositoryDesignScene } from "@/stories/canvas/harness";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
 import { recordOrigin } from "@/workspace/storage/remote";
@@ -45,4 +46,34 @@ export const asCloned = async (
   });
 
   return oid;
+};
+
+/**
+ * A Storybook loader that puts the scene's repository on disk first.
+ *
+ * **Every canvas story with a remote-backed scene needs one.** Mounting the
+ * board opens a working copy, and opening one CLONES since Phase 39.5 — through
+ * a proxy route Storybook does not serve. Without this the copy never opens, so
+ * nothing is dirty, no branch is current, and a story waiting for either waits
+ * forever.
+ *
+ * It is a loader rather than a decorator because it has to finish before the
+ * board mounts, and decorators do not await.
+ */
+export const seededRepository = (workspaceId: string) => async () => {
+  const scene = repositoryDesignScene(workspaceId);
+  if (scene.name !== "design" || !scene.design.repository) return {};
+
+  const { repositoryId, designPath, remote } = scene.design.repository;
+  if (!remote) return {};
+
+  const oid = await asCloned(
+    workspaceId,
+    repositoryId,
+    remote.branch,
+    designPath,
+    remote.text,
+    remote.projectPath,
+  );
+  return { oid };
 };

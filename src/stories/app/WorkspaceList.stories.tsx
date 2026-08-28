@@ -4,8 +4,6 @@ import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { commit } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
-import { asCloned } from "../as-cloned";
-
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -35,27 +33,46 @@ const DESIGN = "systems/checkout.design.yaml";
 const TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
 const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 
-/** A repository as opening a design leaves one: a clone, and an origin. */
-const seedRemote = async (workspaceId: string, id: string, projectPath: string) => {
-  await asCloned(workspaceId, id, "main", DESIGN, TEXT, projectPath);
+/**
+ * A repository that lives only in this browser.
+ *
+ * No `recordOrigin`, which is the whole of what makes it local: the list shows
+ * exactly the repositories with nowhere else to be.
+ */
+const seedLocal = async (workspaceId: string, id: string) => {
+  await initRepository(workspaceId, id);
+  await writeFile(workspaceId, id, DESIGN, TEXT);
+  await commit(workspaceId, id, "Add design", AUTHOR);
 };
 
 /**
- * Nothing yet, which is what a browser that has never opened a design holds.
+ * Nothing that lives only here, which renders nothing at all.
  *
- * It says WHEN one would appear rather than only that there is nothing, because
- * "no repositories" on a page called Workspace is a fact somebody has to
- * translate into an action.
+ * **The section is absent rather than empty**, and that is the change this
+ * story exists to pin. Every repository with a remote is listed under its host
+ * now, so this one holds only designs made in this browser — and a heading over
+ * an empty rule would promise a place that does not exist yet. Making a design
+ * is on the page's own heading, which is why nothing here depends on it.
  */
 export const Empty: Story = {
   args: { workspaceId: "story-workspace-empty" },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(/Nothing yet/)).toBeVisible();
+    // Waited for rather than sampled: the section renders its own heading over
+    // a skeleton while the disk is being read, and only disappears once the
+    // answer is in. Asserting immediately would catch the loading state.
+    await waitFor(() => {
+      expect(canvas.queryByText("This browser")).toBeNull();
+    });
   },
 };
 
 /**
- * Two repositories, each with its own state — the acceptance in one screen.
+ * Two repositories that live only here, each with its own state.
+ *
+ * **Seeded WITHOUT an origin**, which is what makes them appear at all: a
+ * repository with a remote belongs to its host's list, and this one shows what
+ * nothing else covers. `asCloned` records an origin, so these are built the way
+ * `scratch` builds one.
  *
  * The second has a commit that has not travelled and an edit that has not been
  * committed, and it says both: `main*` for the tree, `↑1` for the commit. A
@@ -67,8 +84,8 @@ export const SeveralRepositories: Story = {
   loaders: [
     async () => {
       const workspaceId = "story-workspace-several";
-      await seedRemote(workspaceId, "acme-platform", "acme/platform");
-      await seedRemote(workspaceId, "acme-checkout", "acme/checkout");
+      await seedLocal(workspaceId, "acme-platform");
+      await seedLocal(workspaceId, "acme-checkout");
 
       await writeFile(workspaceId, "acme-checkout", DESIGN, `${TEXT}# a change\n`);
       await commit(workspaceId, "acme-checkout", "raise capacity", AUTHOR);
@@ -78,8 +95,8 @@ export const SeveralRepositories: Story = {
   ],
   play: async ({ canvas }) => {
     await waitFor(async () => {
-      await expect(canvas.getByText("acme/platform")).toBeVisible();
-      await expect(canvas.getByText("acme/checkout")).toBeVisible();
+      await expect(canvas.getByText("acme-platform")).toBeVisible();
+      await expect(canvas.getByText("acme-checkout")).toBeVisible();
     });
 
     // Both facts, on the repository nobody has open. This is the whole point of

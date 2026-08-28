@@ -6,7 +6,7 @@ import { StatusBar } from "@/components/canvas/status-bar";
 import { commit } from "@/workspace/storage/history";
 import { writeFile } from "@/workspace/storage/working-tree";
 
-import { asCloned } from "../as-cloned";
+import { asCloned, seededRepository } from "../as-cloned";
 import { canvasHarness, repositoryDesignScene, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -53,31 +53,6 @@ const inWorkspace = (workspaceId: string) =>
     className: "flex w-full flex-col border border-border",
   });
 
-/**
- * Put a clone on disk before the board mounts over it.
- *
- * Opening a design clones, and Storybook serves no proxy route — so the story
- * arrives as a returning visitor does, with the repository already here.
- * `src/stories/as-cloned.ts` has the argument for seeding rather than stubbing.
- */
-const seeded = (workspaceId: string) => async () => {
-  const scene = repositoryDesignScene(workspaceId);
-  if (scene.name !== "design" || !scene.design.repository) return {};
-
-  const { repositoryId, designPath, remote } = scene.design.repository;
-  if (!remote) return {};
-
-  const oid = await asCloned(
-    workspaceId,
-    repositoryId,
-    remote.branch,
-    designPath,
-    remote.text,
-    remote.projectPath,
-  );
-  return { oid };
-};
-
 /** What the seeded commit is called, which is what its row reads. */
 const ROOT_ROW = /add checkout/i;
 
@@ -96,7 +71,7 @@ type Story = StoryObj<typeof meta>;
  */
 export const OpenedFromARemote: Story = {
   decorators: [inWorkspace("story-commits-opened")],
-  loaders: [seeded("story-commits-opened")],
+  loaders: [seededRepository("story-commits-opened")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await canvas.findByRole("tab", { name: /history/i });
@@ -120,7 +95,7 @@ export const OpenedFromARemote: Story = {
  */
 export const TheFirstCommitHasNothingBeforeIt: Story = {
   decorators: [inWorkspace("story-commits-first")],
-  loaders: [seeded("story-commits-first")],
+  loaders: [seededRepository("story-commits-first")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
@@ -147,7 +122,7 @@ export const TheFirstCommitHasNothingBeforeIt: Story = {
  */
 export const ACommitSaysWhatItDid: Story = {
   decorators: [inWorkspace("story-commits-made")],
-  loaders: [seeded("story-commits-made")],
+  loaders: [seededRepository("story-commits-made")],
   // Both, because committing is the status bar's since Phase 38.5 and the log
   // it lands in is the panel's — this story is about the two agreeing.
   render: () => (

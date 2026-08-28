@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { StatusBar } from "@/components/canvas/status-bar";
 
+import { seededRepository } from "../as-cloned";
 import { canvasHarness, designScene, localDesignScene, repositoryDesignScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -60,6 +61,7 @@ type Story = StoryObj<typeof meta>;
 /** The branch, the counts, and the commit it was last seen at. Nothing pending. */
 export const Clean: Story = {
   decorators: [inWorkspace("story-status-clean")],
+  loaders: [seededRepository("story-status-clean")],
   play: async ({ canvas }) => {
     const branch = await canvas.findByLabelText(/pushed — main/i);
 
@@ -80,6 +82,7 @@ export const Clean: Story = {
  */
 export const Uncommitted: Story = {
   decorators: [inWorkspace("story-status-uncommitted")],
+  loaders: [seededRepository("story-status-uncommitted")],
   play: async ({ canvas }) => {
     const branch = await canvas.findByLabelText(/— main$/i);
     await editUntilDirty(branch);
@@ -138,6 +141,7 @@ export const NoRemote: Story = {
  */
 export const IssueCountsOpenThePanel: Story = {
   decorators: [inWorkspace("story-status-issues", "flex w-full flex-col")],
+  loaders: [seededRepository("story-status-issues")],
   render: () => (
     <>
       <BottomPanel />

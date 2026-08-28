@@ -1,4 +1,4 @@
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { NewDesign } from "@/components/workspace/new-design";
 import { readRepositories } from "@/workspace/storage/workspace";
@@ -47,11 +47,17 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** What it says before you press it, which is the half that is not a button. */
+/**
+ * Closed, which is all the page shows.
+ *
+ * The name, the destinations and what each one costs are behind the trigger
+ * now. On the page they were four blocks of preamble above a list, describing
+ * a design that did not exist yet.
+ */
 export const Idle: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: /new local design/i })).toBeVisible();
-    await expect(canvas.getByText(/clearing this browser/i)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /new design/i })).toBeVisible();
+    await expect(canvas.queryByText(/clearing this browser/i)).toBeNull();
   },
 };
 
@@ -62,11 +68,14 @@ export const Idle: Story = {
  * the answer is yes, or it is a line everybody learns to skip.
  */
 export const Granted: Story = {
-  args: { workspaceId: "story-new-local-granted" },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: /new local design/i })).toBeVisible();
+  args: { workspaceId: "story-new-design-granted" },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await expect(await owner.findByRole("dialog")).toBeVisible();
     await waitFor(() => {
-      expect(canvas.queryByText(/will not promise to keep it/i)).toBeNull();
+      expect(owner.queryByText(/refused the storage permission/i)).toBeNull();
     });
   },
 };
@@ -81,12 +90,17 @@ export const Granted: Story = {
  */
 export const Denied: Story = {
   args: {
-    workspaceId: "story-new-local-denied",
+    workspaceId: "story-new-design-denied",
     storage: { persisted: async () => false, persist: async () => false },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    // On the option it is about, rather than under the whole dialog: it is what
+    // choosing THIS destination costs, and the others do not cost it.
+    const owner = within(canvasElement.ownerDocument.body);
     await waitFor(() => {
-      expect(canvas.getByText(/will not promise to keep it/i)).toBeVisible();
+      expect(owner.getByText(/refused the storage permission/i)).toBeVisible();
     });
   },
 };
@@ -99,14 +113,22 @@ export const Denied: Story = {
  * with the design in it, before the route it pushes to could show anything.
  */
 export const Creates: Story = {
-  args: { workspaceId: "story-new-local-creates" },
-  play: async ({ canvas }) => {
-    await userEvent.type(canvas.getByRole("textbox", { name: /design name/i }), "Payments fan out");
-    await userEvent.click(canvas.getByRole("button", { name: /new local design/i }));
+  args: { workspaceId: "story-new-design-creates" },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
+
+    const owner = within(canvasElement.ownerDocument.body);
+    await userEvent.type(
+      await owner.findByRole("textbox", { name: /design name/i }),
+      "Payments fan out",
+    );
+    // `This browser` is chosen by default, so this creates one without touching
+    // the picker — the destination somebody can always reach.
+    await userEvent.click(owner.getByRole("button", { name: /^create$/i }));
 
     await waitFor(
       async () => {
-        const [found] = await readRepositories("story-new-local-creates");
+        const [found] = await readRepositories("story-new-design-creates");
         expect(found?.designs).toEqual(["payments-fan-out"]);
         // Absent is a real state, and this is the surface that produces it.
         expect(found?.repository.remote).toBeUndefined();
